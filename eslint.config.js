@@ -12,6 +12,7 @@ import {defineConfig} from 'eslint/config'
 import tseslint from 'typescript-eslint'
 import {consideredPlugin} from './tools/scripts/considered-rule.mjs'
 import {constantsPlugin} from './tools/scripts/constants-rule.mjs'
+import {wordsPlugin} from './tools/scripts/words-rule.mjs'
 import {engineContracts, engineContractsRule} from './tools/scripts/engine-contracts.mjs'
 import {schemaContracts} from './tools/scripts/schema-contracts.mjs'
 import {lifecycleFiles, machinesPlugin} from './tools/scripts/check-machines/lifecycle-rule.mjs'
@@ -501,6 +502,13 @@ export default defineConfig(
     // (docs/maintainers/linting.md#rules-of-our-own). Tests too: a test's expectation should read as plainly as the code.
     files: ['**/*.{ts,tsx}'],
     rules: {'no-nested-ternary': 'error'},
+  },
+  {
+    // No word is derived from another: a count's words are declared for one and for any other count, and a kind nothing
+    // names is written as written (tools/scripts/words-rule.mjs, docs/maintainers/linting.md#rules-of-our-own).
+    files: ['**/*.{ts,tsx,js,mjs}'],
+    plugins: {words: wordsPlugin},
+    rules: {'words/no-derived-plurals': 'error'},
   },
   {
     // Sizes, thresholds, limits and timings are named and documented in a constants file (tools/scripts/constants-rule.mjs).

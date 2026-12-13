@@ -19,9 +19,11 @@ async function open(page: Page, id: string, theme: 'dark-modern' | 'light-modern
 
 test.use({viewport: {width: 1280, height: 800}})
 
-test('one revision: the bar sits along the bottom and counts each kind in the renderer words, with no changes', async ({page}) => {
+test('one revision: the bar sits along the bottom and counts each kind in the renderer words, in count order, with no changes', async ({
+  page,
+}) => {
   await open(page, 'summary-bar-extraction')
-  await expect(bar(page)).toHaveAttribute('data-sentence', /^3 workspaces · \d+ packages · \d+ dependencies/u)
+  await expect(bar(page)).toHaveAttribute('data-sentence', /^\d+ packages · 3 workspaces · \d+ dependencies/u)
   await expect(bar(page).locator('[data-summary-delta]')).toHaveCount(0)
   // The last thing in the view: below the stage, at the bottom (within the view's gap).
   const [root, strip] = await Promise.all([view(page).boundingBox(), bar(page).boundingBox()])
@@ -37,7 +39,7 @@ for (const theme of ['dark-modern', 'light-modern', 'dark-high-contrast'] as con
     await open(page, 'summary-bar', theme)
     await expect(bar(page)).toHaveAttribute(
       'data-sentence',
-      /workspaces.* · \d+ packages \+\d+ \u2212\d+ ~\d+ · \d+ dependencies \+\d+ \u2212\d+/u,
+      /^\d+ packages \+\d+ \u2212\d+ ~\d+ · \d+ workspaces[^·]* · \d+ dependencies \+\d+ \u2212\d+/u,
     )
     const colors = await bar(page).evaluate(element => {
       const probe = (name: string) => {

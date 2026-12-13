@@ -2184,6 +2184,68 @@ fn adopt_counts_failed_changes_as_failures_not_as_no_change() {
     assert!(!notes.contains("showed no change in"), "{notes}");
 }
 
+/// A candidate explore says fails as the working tree stands, because no package there declares its public API, is
+/// still swept: an older revision that declared one extracts.
+#[test]
+fn a_candidate_that_fails_in_the_working_tree_is_still_swept_where_an_older_revision_extracts() {
+    if !typescript_helper() {
+        eprintln!("skipped: typescript-public-api needs Node.js and the built TypeScript helper (npm run build)");
+        return;
+    }
+    let repo = repository(None);
+    let root = repo.path();
+    fs::write(root.join(".gitignore"), "node_modules/\n").unwrap();
+    fs::write(
+        root.join("package.json"),
+        r#"{"name": "lib", "version": "1.0.0", "exports": {".": "./index.ts"}}"#,
+    )
+    .unwrap();
+    fs::write(root.join("tsconfig.json"), "{}").unwrap();
+    fs::write(root.join("index.ts"), "export const x = 1;\n").unwrap();
+    fs::create_dir_all(root.join("node_modules")).unwrap();
+    let typescript = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../node_modules/typescript");
+    let copied = Command::new("cp")
+        .arg("-R")
+        .arg(&typescript)
+        .arg(root.join("node_modules/typescript"))
+        .status();
+    assert!(copied.is_ok_and(|status| status.success()));
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    fs::write(root.join("index.ts"), "export const x = 1;\nexport const y = 2;\n").unwrap();
+    git(root, &["commit", "--quiet", "-am", "Add y"]);
+    // HEAD drops the last declaration of its public API.
+    fs::write(root.join("package.json"), r#"{"name": "lib", "version": "1.0.0"}"#).unwrap();
+    fs::write(root.join("index.ts"), "export const x = 1;\nexport const y = 3;\n").unwrap();
+    git(root, &["commit", "--quiet", "-am", "Drop exports"]);
+
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let candidate = listed["candidates"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{listed}"))
+        .iter()
+        .find(|candidate| candidate["id"] == "typescript-public-api")
+        .unwrap_or_else(|| panic!("{listed}"));
+    assert_eq!(candidate["needs"][0]["fails"], true, "{candidate}");
+
+    let output = cli(root, &["explore", "--sweep", "--json", "--trust"]);
+    let swept: Value = serde_json::from_slice(&output.stdout).unwrap_or_else(|_| panic!("{}", String::from_utf8_lossy(&output.stderr)));
+    let row = swept["projections"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{swept}"))
+        .iter()
+        .find(|row| row["projection"] == "typescript-public-api")
+        .unwrap_or_else(|| panic!("{swept}"));
+    assert_ne!(row["status"], "blocked", "{row}");
+    let cells: Vec<&Value> = swept["cells"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{swept}"))
+        .iter()
+        .filter(|cell| cell["projection"] == "typescript-public-api")
+        .collect();
+    assert!(cells.iter().any(|cell| cell["status"] != "failed"), "{cells:?}");
+}
+
 #[test]
 #[cfg(unix)]
 fn adopt_after_a_sweep_extracts_an_environmental_projection_from_the_cache() {
@@ -2593,6 +2655,77 @@ fn a_sweep_where_every_extraction_failed_says_so_and_fails() {
     assert!(error.contains("timed out") && error.contains("execution.timeoutMs"), "{error}");
 }
 
+/// A `-p` ID that names no projection fails the sweep before it starts, saying which ID and what it most likely
+/// meant. It used to fail only its own row, and a sweep that extracted nothing exited 0, as one whose every projection
+/// needs --trust still does.
+#[test]
+#[cfg(unix)]
+fn a_sweep_of_an_unknown_projection_fails_and_suggests_the_nearest() {
+    let repo = repository(None);
+    let root = repo.path();
+    let workflow = |job: &str| {
+        fs::write(
+            root.join(".github/workflows/ci.yml"),
+            format!("on: push\njobs:\n  {job}:\n    runs-on: x\n"),
+        )
+        .unwrap();
+    };
+    fs::create_dir_all(root.join(".github/workflows")).unwrap();
+    workflow("build");
+    fs::create_dir_all(root.join(".github/projections/custom")).unwrap();
+    fs::write(
+        root.join(".github/projections/custom/projection.json"),
+        serde_json::to_vec(&json!({"id": "custom", "renderer": "graph",
+            "extractor": {"command": ["/bin/sh", "-c", "exit 3"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    for job in ["test", "lint"] {
+        workflow(job);
+        git(root, &["commit", "--quiet", "-am", &format!("Run {job}")]);
+    }
+
+    // The extractor's ID fails before anything is swept, naming the extractor's projection: in text on stderr, and
+    // with --json as the error document.
+    let unknown = "github-actions-jobs is neither a projection this repository defines nor one explore proposes for it; did you mean `github-actions-jobs-ci`?";
+    let output = cli(root, &["explore", "--sweep", "-p", "github-actions-jobs"]);
+    assert!(output.stdout.is_empty(), "{}", String::from_utf8_lossy(&output.stdout));
+    let stderr = fail(output);
+    assert!(stderr.contains(unknown), "{stderr}");
+    assert!(!stderr.contains("Swept"), "{stderr}");
+    let output = cli(root, &["explore", "--sweep", "--json", "-p", "github-actions-jobs"]);
+    assert!(!output.status.success());
+    let error: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(error["format"], "projections.error", "{error}");
+    assert!(error["error"]["message"].as_str().unwrap().starts_with(unknown), "{error}");
+    // Far from any, it is named alone; a known ID beside it doesn't hide it.
+    let output = cli(
+        root,
+        &["explore", "--sweep", "-p", "github-actions-jobs-ci", "-p", "no-such-projection"],
+    );
+    let stderr = fail(output);
+    assert!(
+        stderr.contains("no-such-projection is neither a projection this repository defines nor one explore proposes for it\n"),
+        "{stderr}"
+    );
+    assert!(!stderr.contains("github-actions-jobs-ci is neither"), "{stderr}");
+
+    // A candidate still sweeps.
+    let swept: Value = serde_json::from_str(&succeed(cli(
+        root,
+        &["explore", "--sweep", "--json", "-p", "github-actions-jobs-ci"],
+    )))
+    .unwrap();
+    assert_eq!(swept["projections"][0]["projection"], "github-actions-jobs-ci", "{swept}");
+    assert_eq!(swept["projections"][0]["status"], "ready", "{swept}");
+    // A defined projection that needs --trust is skipped, extracting nothing, and the sweep still succeeds.
+    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json", "-p", "custom"]))).unwrap();
+    assert_eq!(swept["projections"][0]["status"], "trust", "{swept}");
+    assert_eq!(swept["cells"], json!([]), "{swept}");
+}
+
 /// A projection whose subject a change adds, and whose extractor fails once it is there, ran only on nothing at the
 /// change's parent and on an older change without it: that doesn't show it can run here, so every extraction failed
 /// and it is blocked, as one that failed at both revisions is, never ready with the failed signal.
@@ -2873,6 +3006,69 @@ fn a_sweep_keeps_extracting_a_projection_whose_timeouts_are_not_consecutive() {
     assert!(cells.iter().all(|cell| cell.get("skipped").is_none()), "{cells:?}");
     assert_eq!(cells.iter().filter(|cell| cell["status"] == "unchanged").count(), 1, "{cells:?}");
     assert!(!stderr.contains("timed out on 3 consecutive"), "{stderr}");
+}
+
+/// A projection whose extraction fails the same way on three consecutive revisions has the rest skipped, saying why,
+/// rather than extracted only to fail again; the others sweep as before.
+#[test]
+#[cfg(unix)]
+fn a_sweep_skips_the_rest_of_a_projection_that_fails_the_same_way_three_times_running() {
+    let (repo, _listed) = timing_out_repository([false; 7]);
+    let root = repo.path();
+    fs::write(
+        root.join(".github/projections/broken.json"),
+        serde_json::to_vec(&json!({"id": "broken", "renderer": "graph",
+            "extractor": {"command": ["/bin/sh", "-c", "cat >/dev/null; echo 'error: no API to read here' >&2; exit 1"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Add broken"]);
+    let sweep = [
+        "explore",
+        "--sweep",
+        "--trust",
+        "--concurrency",
+        "1",
+        "--last",
+        "6",
+        "-p",
+        "broken",
+        "-p",
+        "fast",
+    ];
+    let output = cli(root, &[&sweep[..], &["--json"]].concat());
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let swept: Value = serde_json::from_str(&String::from_utf8_lossy(&output.stdout)).unwrap();
+    let cells: Vec<&Value> = swept["cells"].as_array().unwrap().iter().collect();
+    let mine: Vec<&&Value> = cells.iter().filter(|cell| cell["projection"] == "broken").collect();
+    assert_eq!(mine.len(), 6);
+    assert!(mine.iter().all(|cell| cell["status"] == "failed"), "{mine:?}");
+    // Its 3 newest revisions failed, so the other 4 of its 7 were skipped, each saying why.
+    let skipped: Vec<&&&Value> = mine.iter().filter(|cell| cell["skipped"] == true).collect();
+    assert_eq!(skipped.len(), 4, "{mine:?}");
+    let error = skipped[0]["error"].as_str().unwrap();
+    assert!(
+        error.starts_with("Skipped: it failed the same way on 3 consecutive revisions before this one: ")
+            && error.contains("no API to read here"),
+        "{error}"
+    );
+    assert!(
+        stderr.contains("projections: note: broken failed the same way on 3 consecutive revisions, so the sweep skipped its other 4: "),
+        "{stderr}"
+    );
+    // Its row says what it failed on, not that it was skipped.
+    let row = swept["projections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["projection"] == "broken")
+        .unwrap();
+    assert!(row["error"].as_str().unwrap().contains("no API to read here"), "{row}");
+    // A projection that never fails sweeps as it would alone.
+    let theirs: Vec<&&Value> = cells.iter().filter(|cell| cell["projection"] == "fast").collect();
+    assert_eq!(theirs.len(), 6);
+    assert!(theirs.iter().all(|cell| cell["status"] == "unchanged"), "{theirs:?}");
 }
 
 /// Without a browser to draw a change, adopt can't ask what its picture draws, so it judges the change by the items it

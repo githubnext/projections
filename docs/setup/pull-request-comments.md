@@ -14,12 +14,12 @@ on:
     workflows: [Projections] # the name of the workflow that runs the Action
     types: [completed]
 concurrency:
-  group: projections-pull-request-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
-  cancel-in-progress: true
+  # A pull request's newer run supersedes its older one; each base branch commit's run is compared on its own.
+  group: projections-pull-request-${{ github.event.workflow_run.event == 'push' && github.event.workflow_run.head_sha || format('{0}-{1}', github.event.workflow_run.head_repository.full_name, github.event.workflow_run.head_branch) }}
+  cancel-in-progress: ${{ github.event.workflow_run.event == 'pull_request' }}
 permissions: {}
 jobs:
   pull-request:
-    if: github.event.workflow_run.event == 'pull_request'
     uses: githubnext/projections/.github/workflows/pull-request.yml@v0
     permissions:
       actions: read # compare: the runs and their artifacts
@@ -27,7 +27,23 @@ jobs:
       pull-requests: write # comment
 ```
 
-It runs three jobs, each with only the permissions it needs:
+**Already calling it?** Earlier versions of this page showed the job with
+`if: github.event.workflow_run.event == 'pull_request'` and a concurrency group
+keyed by branch alone. Remove that condition, so base branch runs reach it too,
+and use the concurrency group above, so one base commit's run doesn't cancel
+another's.
+
+When a pull request's run completes, it compares that run. When a push run of a
+base branch completes, it compares each open pull request into that branch whose
+merge commit, as GitHub has it, merges into that commit and whose newest run at
+its head is waiting on that commit's artifact, so a pull request synced just
+after a merge, while the base branch's run was still going, is compared as soon
+as that run finishes. A pull request whose merge commit merges into another
+commit is left to that commit's run: it's never compared with a different
+ancestor. A first `plan` job (`actions: read`, `pull-requests: read`) picks the
+runs from the event and GitHub's API alone, at most 20 for one base branch run,
+the most recently updated first. Each comparison then runs three jobs, each with
+only the permissions it needs:
 
 1. **compare** (`actions: read`, `contents: read`, `pull-requests: read`) finds
    the pull request run's artifact (its merge commit) and the base branch's push
@@ -39,17 +55,21 @@ It runs three jobs, each with only the permissions it needs:
    newer of the two CLI releases that produced them, and draws each changed
    projection light and dark, in the browser's sandbox, with the built-in
    renderer for its schema. Only its first step gets the token.
-2. **publish** (`contents: write`, `pull-requests: read`) commits the images
-   under `pull/<number>/compare/` on the `snapshots-branch` input's dedicated
-   branch (by default `projections-snapshots`; empty skips it, and the comment
-   links the comparison artifact instead).
-3. **comment** (`pull-requests: write`) creates or updates the one sticky
-   comment, or deletes it when the pull request changes no projection.
+2. **publish** (`contents: write`, `pull-requests: read`, and `actions: read` to
+   read the compared run) commits the images under `pull/<number>/compare/` on
+   the `snapshots-branch` input's dedicated branch (by default
+   `projections-snapshots`; empty skips it, and the comment links the comparison
+   artifact instead).
+3. **comment** (`pull-requests: write`, and `actions: read` to read the compared
+   run) creates or updates the one sticky comment, or deletes it when the pull
+   request changes no projection.
 
 So the workflow that runs the Action must run on `push` to the base branch as
 well as on `pull_request`, as [the step](ci.md#the-step) does. When the base
 branch's run hasn't projected its commit yet, the comment says so and never
-extracts it; it updates when the pull request's workflow next completes. A pull
+extracts it; it updates when that run finishes. If the base branch moves on
+again before then, the comment says the comparison is out of date: push to the
+pull request or re-run its workflow to compare it with the current base. A pull
 request that changes a projection's definition can't be compared from saved
 extractions, so the comment shows its head alone. A projection with a custom
 comparator is listed as not compared: CI's artifacts don't carry its
@@ -58,6 +78,18 @@ Custom renderers aren't in the artifacts either, so each projection is drawn
 with the built-in renderer for its schema. Because `workflow_run` runs the
 default branch's workflow with the base repository's token, and nothing checks
 out or extracts the pull request, pull requests from forks get the comment too.
+
+**Interactive viewers.** With `html: true` (an input of the workflow and of the
+compare command), compare also exports each projection the pull request changes
+as a self-contained HTML viewer, `<id>.html`, drawn with the same built-in
+renderer as the images and needing no server or network. It uploads them
+together as the `<comparison-artifact-name>-html` artifact (the workflow's is
+`projections-comparison-<run ID>-html`; an unarchived artifact holds a single
+file, so they're in one archive), and lists them in its `html` output. The
+workflow passes `html` and `html-artifact-url` on as outputs (when a base branch
+run's completion compares several pull requests, one comparison's), and
+compare's `cli-path` output names the CLI it installed, for later steps of its
+job.
 
 To arrange the jobs yourself, use the commands directly, for example
 `githubnext/projections/compare@v0` in a job with `actions: read`,
@@ -69,3 +101,8 @@ and refuses anything ambiguous.
 
 The commands' inputs and outputs are in the
 [GitHub Action reference](../reference/github-action.md#compare).
+
+To post a Mermaid diagram instead of images, or beside them, draw the compare
+command's comparisons with a script of your own:
+[Draw a comparison as Mermaid](../guides/mermaid.md#on-pull-requests) has one,
+and a workflow that posts it.

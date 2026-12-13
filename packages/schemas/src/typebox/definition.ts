@@ -1,5 +1,6 @@
 import Type from 'typebox'
 import {
+  builtinComparators,
   kindColors,
   maxAttributeNameLength,
   maxBuildOutputGlobs,
@@ -8,6 +9,9 @@ import {
   maxDurationMs,
   maxEntities,
   maxExtractionBytes,
+  maxFieldPhraseLength,
+  maxKindFieldLength,
+  maxKindFields,
   maxKindLength,
   maxKindNounLength,
   maxKinds,
@@ -20,6 +24,7 @@ import {
   maxUpstreamExtractions,
   maxVersionAttributes,
   minDurationMs,
+  type BuiltinComparatorId as BuiltinId,
 } from '../constants.js'
 import {Data} from './extraction.js'
 import {Closed, define, Dictionary, MaxTimeoutMs} from './support.js'
@@ -111,7 +116,7 @@ export const CommandExtractorSchema = Closed({
 /** The JSON Schema of a `DefaultComparator`, `{options?}`. */
 export const DefaultComparatorSchema = Closed(
   {options: Type.Optional(DefaultComparatorOptionsSchema)},
-  {description: 'The default comparator, with its options. An object without `file` is always the default comparator.'},
+  {description: 'The default comparator, with its options. An object without `file` or `builtin` is always the default comparator.'},
 )
 /**
  * A comparator file's path, a `RepositoryPath` (relative to the project) named `comparator.yaml` or ending in
@@ -125,6 +130,25 @@ export const ComparatorFilePath = define(
       "A comparator file (`comparator.yaml` in the projection's folder, `.github/projections/<id>/comparator.yaml`, or any `<name>.comparator.yaml`; or `.yml`), relative to the definition's project: the custom comparator, run sandboxed over the default comparator.",
     allOf: [RepositoryPath, {type: 'string', pattern: '(?:^|[/.])comparator\\.ya?ml$'}],
   }),
+)
+/** A built-in comparator's ID (`builtinComparators`); the definition schema's `$defs/builtinComparator`. */
+export const BuiltinComparatorId = define(
+  document,
+  'builtinComparator',
+  Type.Unsafe<BuiltinId>({
+    type: 'string',
+    enum: [...builtinComparators],
+    description:
+      'A comparator that ships with the CLI, named by its ID as a built-in renderer is: `api-compatibility` classifies public-API changes as breaking, additive or compatible for review (never a CI gate).',
+  }),
+)
+/** The JSON Schema of a `BuiltinComparator`, `{builtin, options?}`. */
+export const BuiltinComparatorSchema = Closed(
+  {
+    builtin: BuiltinComparatorId,
+    options: Type.Optional(Data),
+  },
+  {description: 'A built-in comparator, with options it reads as `options`.'},
 )
 /** The JSON Schema of a `CustomComparator`, `{file, sources?, options?}`. */
 export const CustomComparatorSchema = Closed(
@@ -174,6 +198,26 @@ export const ProjectionNounSchema = define(
   ),
 )
 
+/** The JSON Schema of a `FieldPresentation`, the definition schema's `$defs/fieldPresentation`. */
+export const FieldPresentationSchema = define(
+  document,
+  'fieldPresentation',
+  Closed(
+    {
+      phrase: Type.Optional(
+        Type.String({
+          minLength: 1,
+          maxLength: maxFieldPhraseLength,
+          pattern: '\\S',
+          description:
+            "The words that join the item a relationship comes from to this field's change, on the card the relationship points to, exactly as written: `requires` reads `@acme/web requires ^5.1.0 → ^5.2.0`. Without one the card says the field by name, led by where it comes from: `← @acme/web version`.",
+        }),
+      ),
+    },
+    {description: "How viewers present one data field of the kind's items."},
+  ),
+)
+
 /** The JSON Schema of a `KindPresentation`, the definition schema's `$defs/kindPresentation`. */
 export const KindPresentationSchema = define(
   document,
@@ -189,8 +233,19 @@ export const KindPresentationSchema = define(
       noun: Type.Optional(
         Closed(
           {singular: KindNounText, plural: KindNounText},
-          {description: 'The words for one item and for any other count, such as `{"singular": "hidden key", "plural": "hidden keys"}`.'},
+          {
+            description:
+              'The words for one item and for any other count, such as `{"singular": "hidden key", "plural": "hidden keys"}`: counts and folds say them, and a graph card\'s kind line says the singular, exactly as written, before the renderer\'s own word for the kind.',
+          },
         ),
+      ),
+      fields: Type.Optional(
+        Dictionary(FieldPresentationSchema, {
+          description:
+            'How viewers present the data fields of its items, keyed by field name, such as `{"version": {"phrase": "requires"}}` for a dependency\'s version range.',
+          maxProperties: maxKindFields,
+          propertyNames: {minLength: 1, maxLength: maxKindFieldLength},
+        }),
       ),
     },
     {description: 'How viewers present one extraction kind.'},
@@ -206,7 +261,7 @@ export const KindsSchema = define(
   'kinds',
   Dictionary(KindPresentationSchema, {
     description:
-      "How viewers present extraction kinds, keyed by kind: a color for renderers that color items by kind, and the summary bar's noun. A kind's key also names the flag of that name (`data.flags`) where a renderer draws flags.",
+      "How viewers present extraction kinds, keyed by kind: a color for renderers that color items by kind, the summary bar's noun, and how its data fields read. A kind's key also names the flag of that name (`data.flags`) where a renderer draws flags.",
     maxProperties: maxKinds,
     propertyNames: {minLength: 1, maxLength: maxKindLength},
   }),
@@ -328,9 +383,10 @@ export const DefinitionSchema = define(
       description: Type.Optional(NonEmpty),
       extractor: Type.Union([NonEmpty, CommandExtractorSchema]),
       comparator: Type.Optional(
-        Type.Union([ComparatorFilePath, CustomComparatorSchema, DefaultComparatorSchema], {
+        Type.Union([BuiltinComparatorId, ComparatorFilePath, BuiltinComparatorSchema, CustomComparatorSchema, DefaultComparatorSchema], {
           description:
-            'How changes are matched, explained and ordered. A string or an object with `file` names a custom comparator file (`comparator.yaml` or `<name>.comparator.yaml`); an object without `file` is the default comparator, with its options. Omitted, the default comparator with no options.',
+            "How changes are matched, explained and ordered. A built-in comparator's ID (`api-compatibility`) or an object with `builtin` names a comparator that ships with the CLI; " +
+            'a path or an object with `file` names a custom comparator file (`comparator.yaml` or `<name>.comparator.yaml`); an object with neither is the default comparator, with its options. Omitted, the default comparator with no options.',
         }),
       ),
       renderer: RendererReference,

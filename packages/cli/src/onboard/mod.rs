@@ -148,13 +148,15 @@ pub fn adopt(
 fn definition_change(root: &Path, directory: &str, candidates: &[Value], id: &str) -> Result<Change> {
     let Some(candidate) = candidates.iter().find(|candidate| candidate["id"] == id) else {
         let proposed: Vec<&str> = candidates.iter().filter_map(|candidate| candidate["id"].as_str()).collect();
+        let meant = crate::explore::unknown::did_you_mean(id, &candidates.iter().collect::<Vec<_>>());
         bail!(
-            "{id} is neither a projection explore proposes for this repository nor a built-in extractor{}",
+            "{id} is neither a projection explore proposes for this repository nor a built-in extractor{}{}",
             if proposed.is_empty() {
                 String::new()
             } else {
                 format!(" (it proposes {})", proposed.join(", "))
-            }
+            },
+            meant.map(|meant| format!("; {meant}")).unwrap_or_default()
         );
     };
     if let Some(adopted) = candidate["adopted"].as_str() {

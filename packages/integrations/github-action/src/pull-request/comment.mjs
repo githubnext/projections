@@ -1,7 +1,8 @@
 // The comment command's sticky comment, and the checks it makes of the index the compare command wrote before it
 // trusts any of it. Repository text is escaped; the body fits GitHub's limit. No dependencies.
 import {commentLimit, commitSha, htmlText, markdownCode, markdownText, projectionId} from '../lib.mjs'
-import {imageName, maxChangeText, maxNoteText, maxNotes, themes} from './lib.mjs'
+import {invalidBaseField} from './base-state.mjs'
+import {htmlName, imageName, maxChangeText, maxNoteText, maxNotes, themes} from './lib.mjs'
 
 /** Starts the sticky comment, so a later run finds and updates it; the Action's own `comment` input uses another. */
 export const comparisonMarker = '<!-- projections:pull-request-comparison -->'
@@ -40,6 +41,8 @@ export function checkIndex(index) {
   const id = value => Number.isSafeInteger(value) && value > 0
   if (!id(index.head.run) || (index.base.run !== undefined && !id(index.base.run))) fail('a run ID is invalid')
   if (typeof index.base.ref !== 'string' || !index.base.ref) fail('no base branch')
+  const invalid = invalidBaseField(index.base)
+  if (invalid) fail(`base.${invalid} is invalid`)
   if (!Array.isArray(index.projections) || index.projections.length > maxIndexed) fail('no projections')
   for (const projection of index.projections) {
     if (!projectionId.test(projection?.id ?? '')) fail('a projection ID is invalid')
@@ -56,8 +59,29 @@ export function checkIndex(index) {
         fail(`${projection.id} lists an invalid image`)
       }
     }
+    if (
+      projection.html !== undefined &&
+      (projection.html?.path !== htmlName(projection.id) || !/^[0-9a-f]{64}$/u.test(projection.html?.sha256 ?? ''))
+    ) {
+      fail(`${projection.id} lists an invalid viewer`)
+    }
   }
   return index
+}
+
+/**
+ * The comment's record of what it shows, on the line after its marker: the pull request head it compared, and the base
+ * commit it compared with, or `missing` while it waited for one.
+ */
+export function comparisonState(index) {
+  return `<!-- projections:compared head=${index.head.head} base=${index.base.missing ? 'missing' : index.base.revision} -->`
+}
+
+/** What an earlier comment recorded it shows (comparisonState): `{head, base}`, or undefined when it recorded none. */
+export function shownState(body) {
+  const [, head, base] =
+    /^<!-- projections:compared head=([0-9a-f]{40,64}) base=([0-9a-f]{40,64}|missing) -->$/mu.exec(String(body ?? '')) ?? []
+  return head ? {head, base} : undefined
 }
 
 const short = sha => markdownCode(String(sha).slice(0, 7))
@@ -127,10 +151,11 @@ export function comparisonComment(index, {images, artifactUrl, runUrl, server = 
   const run = id => (id ? ` ([run](${server}/${index.repository}/actions/runs/${id}))` : '')
   const shown = index.projections.filter(projection => projection.notable)
   const rest = index.projections.filter(projection => !projection.notable)
-  const head = [comparisonMarker, '### Projections', '']
+  const head = [comparisonMarker, comparisonState(index), '### Projections', '']
   if (index.base.missing) {
+    const lead = index.base.moved ? "This pull request's comparison is out of date" : "This pull request can't be compared yet"
     head.push(
-      `This pull request can't be compared yet: ${markdownText(String(index.base.missing).slice(0, maxNoteText))} Projections compares the artifacts CI uploads and never extracts the base itself; this comment updates when the pull request's workflow next completes.`,
+      `${lead}: ${markdownText(String(index.base.missing).slice(0, maxNoteText))} Projections compares the artifacts CI uploads and never extracts the base itself.`,
     )
   } else if (shown.length) {
     head.push(

@@ -1,6 +1,7 @@
 # Projections on pull requests, in one step: what each pull request changes in your projections, with diff images, in
 # one sticky comment. Call it from a workflow of yours that runs on workflow_run, when the workflow that runs the
-# Projections Action completes, pinned at the same version (docs/setup/ci.md#pull-request-comments):
+# Projections Action completes (on pull requests and on pushes to their base branches), pinned at the same version
+# (docs/setup/pull-request-comments.md):
 #
 #   on:
 #     workflow_run:
@@ -8,15 +9,17 @@
 #       types: [completed]
 #   jobs:
 #     pull-request:
-#       if: github.event.workflow_run.event == 'pull_request'
 #       uses: githubnext/projections/.github/workflows/pull-request.yml@v0
 #       permissions: {actions: read, contents: write, pull-requests: write}
 #
-# It wires three commands, each in a job with only the permissions it needs: compare (actions, contents and pull-requests:
-# read) joins the pull request run's artifact with the base branch's and draws what changed; publish (contents: write)
-# commits the images to a dedicated branch; comment (pull-requests: write) posts them. It never checks out or extracts
-# a commit, so it is safe for pull requests from forks: on workflow_run it runs the default branch's workflow with the
-# base repository's token. `$/` runs each command at this workflow's own commit.
+# When a pull request's run completes, it compares that run. When a base branch's push run completes, it compares each
+# open pull request whose newest run is waiting on that commit's artifact, so a pull request synced just after a merge
+# is compared once the base branch's run finishes. Each comparison (pull-request-run.yml) wires three commands, each in
+# a job with only the permissions it needs: compare (actions, contents and pull-requests: read) joins the pull request
+# run's artifact with the base branch's and draws what changed; publish (contents: write) commits the images to a
+# dedicated branch; comment (pull-requests: write) posts them. It never checks out or extracts a commit, so it is safe
+# for pull requests from forks: on workflow_run it runs the default branch's workflow with the base repository's token.
+# `$/` runs each command at this workflow's own commit.
 name: Projections pull request
 on:
   workflow_call:
@@ -36,53 +39,54 @@ on:
         description: Days to keep the comparison artifact (0 uses the repository default)
         type: number
         default: 0
+      html:
+        description: >-
+          Also export each projection the pull request changes as a self-contained interactive viewer, uploaded as the
+          projections-comparison-<run ID>-html artifact
+        type: boolean
+        default: false
+    outputs:
+      html:
+        description: >-
+          With html, a JSON array of the viewers exported, [{id, path}], each path in the html artifact (when a base
+          branch run's completion compares several pull requests, one of them)
+        value: ${{ jobs.compare.outputs.html }}
+      html-artifact-url:
+        description: With html, URL of the viewers' artifact (of the same comparison as html)
+        value: ${{ jobs.compare.outputs.html-artifact-url }}
 permissions: {}
 jobs:
-  compare:
-    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request'
+  plan:
+    if: github.event_name == 'workflow_run'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     permissions:
       actions: read
+      # Each pull request's merge commit, to tell whether it merges into the pushed commit.
       contents: read
       pull-requests: read
     outputs:
-      skip: ${{ steps.compare.outputs.skip }}
-      notable: ${{ steps.compare.outputs.notable }}
-      artifact-url: ${{ steps.compare.outputs.artifact-url }}
+      runs: ${{ steps.plan.outputs.runs }}
+      expected-base: ${{ steps.plan.outputs.expected-base }}
     steps:
-      - id: compare
-        uses: $/compare
-        with:
-          artifact-name: ${{ inputs.artifact-name }}
-          retention-days: ${{ inputs.retention-days }}
-  publish:
-    needs: compare
-    if: needs.compare.outputs.skip == 'false' && needs.compare.outputs.notable == 'true' && inputs.snapshots-branch != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+      - id: plan
+        uses: $/.github/actions/pull-request-plan
+  compare:
+    needs: plan
+    if: needs.plan.outputs.runs != '' && needs.plan.outputs.runs != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.runs) }}
+    uses: $/.github/workflows/pull-request-run.yml
     permissions:
+      actions: read
       contents: write
-      # Which pull request a run from a fork ran for: its open pull requests.
-      pull-requests: read
-    outputs:
-      images: ${{ steps.publish.outputs.images }}
-    steps:
-      - id: publish
-        uses: $/publish
-        with:
-          artifact-name: projections-comparison
-          branch: ${{ inputs.snapshots-branch }}
-  comment:
-    needs: [compare, publish]
-    # Without images when publish was skipped or failed: the comment links the artifact instead.
-    if: ${{ !cancelled() && needs.compare.outputs.skip == 'false' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
       pull-requests: write
-    steps:
-      - uses: $/comment
-        with:
-          images: ${{ needs.publish.outputs.images }}
-          artifact-url: ${{ needs.compare.outputs.artifact-url }}
+    with:
+      run-id: ${{ matrix.run }}
+      expected-base: ${{ needs.plan.outputs.expected-base }}
+      artifact-name: ${{ inputs.artifact-name }}
+      snapshots-branch: ${{ inputs.snapshots-branch }}
+      retention-days: ${{ inputs.retention-days }}
+      html: ${{ inputs.html }}

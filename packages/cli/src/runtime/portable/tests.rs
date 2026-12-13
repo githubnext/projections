@@ -1,6 +1,10 @@
 use serde_json::json;
 
-use super::{names_directory, percent_decoded};
+use super::{naming_directory, percent_decoded};
+
+fn names_directory(extraction: &serde_json::Value, root: &str, windows: bool) -> bool {
+    naming_directory(extraction, root, windows).is_some()
+}
 
 #[test]
 fn a_windows_directory_is_found_however_the_extraction_spells_it() {
@@ -89,4 +93,25 @@ fn a_sibling_whose_name_begins_with_the_roots_is_not_the_root() {
     }
     assert!(!named(r"C:\Users\me\my repo2\src\Program.cs", r"C:\Users\me\my repo", true));
     assert!(named(r"C:\Users\me\MY REPO", r"C:\Users\me\my repo", true));
+}
+
+#[test]
+fn the_field_that_names_a_directory_is_reported_without_its_value() {
+    let extraction = json!({
+        "entities":[{"id":"one","data":{"path":"src/App.csproj"}}],
+        "metadata":{"limitations":["Restored each project.", "Skipped src/Lib.csproj: /tmp/repo/shared/Common.props is missing."]}
+    });
+    assert_eq!(
+        naming_directory(&extraction, "/tmp/repo", false).as_deref(),
+        Some("metadata.limitations[1]")
+    );
+    let key = json!({"entities":[{"id":"one","data":{"by file":{"/tmp/repo/src/App.csproj":1}}}]});
+    assert_eq!(
+        naming_directory(&key, "/tmp/repo", false).as_deref(),
+        Some(r#"a key of entities[0].data["by file"]"#)
+    );
+    assert_eq!(
+        naming_directory(&json!("/tmp/repo"), "/tmp/repo", false).as_deref(),
+        Some("the extraction")
+    );
 }

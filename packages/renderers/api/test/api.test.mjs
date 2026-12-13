@@ -1322,10 +1322,13 @@ test('an unclassified comparison keeps its change status in a column of one widt
 
 test("a changed signature's runs are in source order, each insert in place, and its parts cut them there", () => {
   const head = '-Recurse <switch> · alias '
+  // `s`, `r` and `t` are aliases, not endings.
+  /* eslint-disable words/no-derived-plurals -- the cases append alias letters, not a plural */
   for (const [where, was, now, inserted] of [
     ['end', `${head}s`, `${head}s, r`, [', r']],
     ['start', `${head}s`, `${head}r, s`, ['r, ']],
     ['middle', `${head}s, t`, `${head}s, r, t`, ['r, ']],
+    /* eslint-enable words/no-derived-plurals */
   ]) {
     const segments = signatureSegments(was, now)
     assert.equal(signatureLayout(segments), 'inline', where)

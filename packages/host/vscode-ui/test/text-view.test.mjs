@@ -40,7 +40,8 @@ test("the text view's summary says a change added what the projection describes,
       summary: summaryFigures(subject),
     }),
   )
-  assert.match(markup, /data-summary-sentence="">Summary: Added in this change · 2 jobs\.</u)
+  // No renderer names the kind, so it is written as written.
+  assert.match(markup, /data-summary-sentence="">Summary: Added in this change · job \(2\)\.</u)
 })
 
 test('with no figures, the text view still says the subject is absent, as the summary bar does', () => {

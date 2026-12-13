@@ -29,6 +29,12 @@ inputs:
   message:
     description: Commit message for a push's snapshots
     default: Update Projections snapshots
+  run-id:
+    description: >-
+      Only on a workflow_run event: the ID of the pull request run whose comparison's images these are. Set it when a
+      base branch's push run triggered the workflow, from the compare command's run. Empty uses the run that triggered
+      the workflow.
+    default: ''
   token:
     description: >-
       Token that commits them; it needs contents write, and on a workflow_run event pull-requests read, to tell which
@@ -66,4 +72,5 @@ runs:
         INPUT_BRANCH: ${{ inputs.branch }}
         INPUT_PATH: ${{ inputs.path }}
         INPUT_MESSAGE: ${{ inputs.message }}
+        INPUT_RUN_ID: ${{ inputs.run-id }}
       run: node "$GITHUB_ACTION_PATH/../packages/integrations/github-action/src/publish.mjs"

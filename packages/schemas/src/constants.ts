@@ -6,6 +6,14 @@
  * any other version are rejected, never upgraded.
  */
 export const protocolVersion = 0 as const
+/**
+ * The built-in comparators: comparator files that ship with the CLI, which a definition names by ID
+ * (`"comparator": "api-compatibility"`), as it names a built-in renderer. `api-compatibility` classifies public-API
+ * changes as breaking, additive or compatible for review; it never gates CI.
+ */
+export const builtinComparators = ['api-compatibility'] as const
+/** A built-in comparator's ID, from `builtinComparators`. */
+export type BuiltinComparatorId = (typeof builtinComparators)[number]
 /** Every domain schema an extraction can declare as its `schema`, in documentation order. */
 export const domainSchemas = ['graph/v0', 'dag/v0', 'treemap/v0', 'metrics/v0', 'api/v0', 'database/v0', 'architecture/v0'] as const
 /** A domain schema name, such as `graph/v0`: what an extraction's items mean and which rules apply to them. */
@@ -135,6 +143,8 @@ export const maxScenarios = 1000
 export const maxRendererHandles = 100
 /** The most domain schema and vocabulary pairs one renderer bundle accepts (`accepts`). */
 export const maxRendererAccepts = 32
+/** The most kinds one renderer bundle declares nouns for (`nouns`). */
+export const maxRendererNouns = 256
 
 // Definitions
 
@@ -150,6 +160,12 @@ export const maxKindNounLength = 64
 export const maxKinds = 64
 /** The longest kind a definition's `presentation.kinds` names, in characters. */
 export const maxKindLength = 256
+/** The most data fields one kind's presentation presents (`presentation.kinds.<kind>.fields`). */
+export const maxKindFields = 16
+/** The longest data field name a kind's `fields` names, in characters. */
+export const maxKindFieldLength = 64
+/** The longest phrase a kind's field presentation gives it (`presentation.kinds.<kind>.fields.<field>.phrase`), in characters. */
+export const maxFieldPhraseLength = 64
 /** The shortest playback `presentation.durationMs` may set, in milliseconds: half a second. */
 export const minDurationMs = 500
 /** The longest playback `presentation.durationMs` may set, in milliseconds: two minutes. */

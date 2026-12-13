@@ -19,6 +19,14 @@
   flex-direction: column;
   background-color: var(--graph-bg);
 }
+/* The stage the drawing scrolls on, which the footer strip floats over (see `.graph-footer`). */
+.graph-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 /*
  * The dot grid behind zoomable content, on its scroll container: the grid scrolls with the content (`local`), and
  * zoom.ts (`useDotGrid`, part of `useStageZoom`) spaces it by the zoom, keeps it on the content and fades it out
@@ -334,7 +342,19 @@
 .edge-hit:focus-visible {
   outline: none;
 }
+/*
+ * The footer strip floats over the stage's foot, above what the host overlays there (`stage-inset-bottom`): the stage
+ * runs under both to the frame's bottom edge, and the drawing scrolls under them, keeping its last row clear of them
+ * (`LaidOutGraph` pads its foot by the strip's reach, see `useGraphPadding`; while the strip is blank, the drawing is
+ * centred across its band). Only its controls and a truncated caption take the pointer; elsewhere it falls through to
+ * the drawing.
+ */
 .graph-footer {
+  position: absolute;
+  inset-inline: 0;
+  bottom: var(--projections-stage-inset-bottom, 0px);
+  z-index: 1;
+  pointer-events: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -363,6 +383,11 @@
 }
 .shared-routes {
   position: relative;
+  pointer-events: auto;
+}
+/* A caption cut short takes the pointer too, so its title shows the whole of it on hover. */
+.graph-footer > span[data-truncated] {
+  pointer-events: auto;
 }
 .shared-routes > button {
   min-height: var(--projections-control-height-sm);
@@ -399,21 +424,21 @@
   }
 }
 /*
- * A graph's notice (`Notice`, saying what a capped graph left out) sits under the drawing, so the drawing starts at the
- * frame's top: its rule is above it, and the footer strip's rule, when one is drawn, under it. With no strip drawn, it
- * keeps clear of what the host overlays at the frame's foot (`stage-inset-bottom`) as the strip would.
+ * A graph's notice (`Notice`, saying what a capped graph left out) sits under the stage, so the drawing starts at the
+ * frame's top: its rule is above it, and it keeps clear of what the host overlays at the frame's foot
+ * (`stage-inset-bottom`). The footer strip then floats at the stage's foot, just above it.
  */
-.graph-scroll + .graph-notice {
+.graph-stage + .graph-notice {
   border-bottom: none;
   border-top: var(--projections-border-width) solid var(--border);
-}
-.graph-scroll + .graph-notice:has(+ .sr-only) {
   margin-bottom: var(--projections-stage-inset-bottom, 0px);
 }
-/* The strip sits below the scrolling drawing, so scrolling can't bring it out from under what the host overlays at the
-   frame's foot (`stage-inset-bottom`): it reserves that room under its own content. */
-.graph-footer {
-  padding-bottom: calc(var(--projections-space-2) + var(--projections-stage-inset-bottom, 0px));
+.graph-stage:has(+ .graph-notice) > .graph-footer {
+  bottom: 0;
+}
+/* A view opened on one item keeps its notice's band when the notice has nothing to say, so the stage never resizes. */
+.graph-notice-reserved {
+  visibility: hidden;
 }
 @media (prefers-reduced-motion: reduce) {
   .pk *,

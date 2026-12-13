@@ -62,6 +62,10 @@ Here's why each setting matters:
 The Action automatically runs every projection defined in your repository, so
 adopting more projections later requires no CI changes.
 
+To run the same CLI in a later step of the job, use the step's `cli-path`
+output: see
+[Running the Action's CLI](action-cli.md#running-it-in-a-later-step).
+
 ## The commands
 
 The Action is a set of commands, each its own action in this repository, like
@@ -229,11 +233,11 @@ and gives the commands that [compare it](#comparing-a-pull-request) with
 Before running anything, the Action downloads the matching CLI binary for the
 runner's OS and architecture from GitHub Releases and verifies both its
 `.sha256` digest and its build provenance attestation, with no token
-([where the CLI comes from](action-cli.md)). By default, it picks the CLI
-release matching the Action's version tag: `@v0.7.0` installs v0.7.0, and `@v0`
-the release `v0` points to, without jumping to v1. Each stable release advances
-its major tag (`v0`), while pinning a commit SHA, branch, or `@latest` installs
-the latest release.
+([where the CLI comes from](action-cli.md#where-it-comes-from)). By default, it
+picks the CLI release matching the Action's version tag: `@v0.7.0` installs
+v0.7.0, and `@v0` the release `v0` points to, without jumping to v1. Each stable
+release advances its major tag (`v0`), while pinning a commit SHA, branch, or
+`@latest` installs the latest release.
 
 <!-- prettier-ignore -->
 | Input | Default | Meaning |
@@ -249,10 +253,10 @@ the latest release.
 | `sarif` | `false` | Upload the structural verification to [code scanning](../guides/structural-verification.md#sarif-and-code-scanning) instead of annotating its violations. Needs `security-events: write`, and in a private repository `actions: read` and GitHub Code Security. Skipped from forks' pull requests. |
 | `snapshots` | none | Projection IDs to render as PNG [snapshots](#snapshots), light and dark. |
 | `snapshots-commit`, `snapshots-path`, `snapshots-commit-message`, `snapshots-branch` | | Deprecated: the [publish command](#publishing-snapshots) replaces them. |
-| `version` | the Action's version | A CLI release such as `v0.1.0`, a major version such as `v0` (its newest stable release), or `latest`. |
+| `version` | the Action's version | A CLI release such as `v0.7.0`, a major version such as `v0` (on an Action at that tag), or `latest`, which trusts github.com's redirect to pick the version (never older than the Action's own): pin an exact tag for rollback resistance. |
 | `build-from-source` | `false` | Build the CLI from the Action's source instead (needs Rust), for testing unreleased versions. |
-| `cli-path` | none | Use a CLI an earlier step installed and verified instead, [where the job can't reach github.com](action-cli.md). |
-| `working-directory`, `artifact-name`, `hosted-url`, `token`, `cli-repository` | | Less common settings, documented in `action.yml`. |
+| `cli-path` | none | Use a CLI an earlier step installed and verified instead, which the Action neither downloads nor verifies, and says so: for GitHub Enterprise Server that syncs actions with actions-sync (which copies no release assets), or a runner that can't reach `release-assets.githubusercontent.com` or Sigstore. See [a CLI the Action doesn't install](action-cli.md#a-cli-the-action-doesnt-install). |
+| `working-directory`, `artifact-name`, `hosted-url`, `token` | | Less common settings, documented in `action.yml`. |
 
 ### Not produced
 
@@ -442,6 +446,9 @@ report.
 - **On the pull request:** [the pull request workflow](#pull-request-comments)
   compares a pull request run's artifact with its base branch's and keeps one
   comment with images of what changed.
+- **As Mermaid:** the comparison is a JSON document, so a short script can draw
+  it as a Mermaid diagram for a pull request comment or a README:
+  [Draw a comparison as Mermaid](../guides/mermaid.md).
 - **Without CI:** [`projections pr <number>`](../runner/pull-requests.md)
   compares a pull request's merge base with its head on your machine, from Git
   objects, without trusting the pull request's code. It's a local tool and
@@ -528,7 +535,8 @@ pull request run's artifact with the base branch's, commits images of what
 changed and keeps one comment, each in a job with only the permission it needs,
 and never checks out or extracts the pull request.
 [Pull request comments](pull-request-comments.md) shows the workflow and what
-each job does.
+each job does, and [Draw a comparison as Mermaid](../guides/mermaid.md) posts a
+Mermaid diagram instead.
 
 **Migrating from `comment: true`.** The step's `comment` input posted the run's
 own summary as a comment. It still works in this release, with a warning, and

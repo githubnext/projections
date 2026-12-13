@@ -7,6 +7,7 @@ import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {labelsInWords} from './label-font.js'
 import {cardChanges, cardFacts, drawnKinds, factControls, factFields, parallelKinds, pointerField, withRelationships} from './facts.js'
+import {graphKindLabel} from './kind-labels.js'
 
 /**
  * A graph whose cards can show a data field's text as a subtitle, the icon a field names before their kind, and its values as badges or labels, be sized by a
@@ -105,6 +106,7 @@ export function FactGraph(
   return (
     <GraphCanvas
       changedFields={changedFields}
+      kindLabel={graphKindLabel}
       {...canvas}
       model={graph}
       badges={facts.badges}

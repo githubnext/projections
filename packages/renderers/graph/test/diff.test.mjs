@@ -11,7 +11,7 @@ import {rootChanges} from '../node_modules/.cache/test/dependencies/project-data
 import {packageFields} from '../node_modules/.cache/test/dependencies/package-fields.js'
 import {actionPart, attributeChanges, infrastructureStatus, presentsPlan} from '../node_modules/.cache/test/infrastructure/resources.js'
 import {infrastructureFacts, planFacts} from '../node_modules/.cache/test/infrastructure/facts.js'
-import {graphNouns} from '../node_modules/.cache/test/nouns.js'
+import {declaredNouns} from '../node_modules/.cache/test/declared-nouns.js'
 
 const engine = createNativeEngine()
 const fixture = name => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'))
@@ -244,7 +244,7 @@ test('the bicep plan facts', async () => {
   assert.deepEqual(words(planFacts(await compare(fixture('azure-before'), fixture('azure-after')))), ['3 to add', '2 to change'])
 })
 
-test('the dependency graph names its kinds for the summary bar: workspaces, packages, then dependencies', async () => {
+test('the dependency graph names its kinds for the summary bar: workspaces, packages and dependencies, in count order', async () => {
   const before = fixture('npm-workspace-v1'),
     after = fixture('npm-workspace-v2')
   const model = await compare(before, after)
@@ -255,12 +255,16 @@ test('the dependency graph names its kinds for the summary bar: workspaces, pack
   assert.deepEqual(nouns['devDependencies'], {singular: 'dev dependency', plural: 'dev dependencies'})
   assert.equal(nouns['resolved'], false)
   const items = summaryItems({mode: 'comparison', before, after, comparison: await engine.compare(before, after)}, nouns)
+  const workspaces = items.find(item => item.kind === 'package')
+  assert.deepEqual(workspaces?.noun.plural, 'workspaces')
+  assert.equal(workspaces.count, after.entities.filter(entity => entity.kind === 'package').length)
+  assert.equal(items.find(item => item.kind === 'external-package')?.noun.plural, 'packages')
+  // Entities, then relationships, each by count: the nouns don't order them.
+  const entities = items.filter(item => item.collection === 'entities').map(item => item.count)
   assert.deepEqual(
-    items.map(item => item.noun.plural),
-    ['workspaces', 'packages', 'dependencies'].filter(plural => items.some(item => item.noun.plural === plural)),
+    entities,
+    entities.toSorted((a, b) => b - a),
   )
-  assert.equal(items[0].kind, 'package')
-  assert.equal(items[0].count, after.entities.filter(entity => entity.kind === 'package').length)
 })
 
 test("the Composer monorepo's summary bar counts projects, packages and dependencies, and its root's PHP is a line", async () => {
@@ -290,13 +294,31 @@ test("a DAG's summary bar counts its precedes relationships as dependencies, not
     entities: [job('build'), job('test'), job('deploy')],
     relationships: [precedes('build', 'test'), precedes('test', 'deploy')],
   }
-  const items = summaryItems({mode: 'extraction', extraction}, graphNouns)
+  const items = summaryItems({mode: 'extraction', extraction}, declaredNouns)
   assert.deepEqual(
     items.map(item => summaryCountText(item.count, item.noun)),
     ['3 jobs', '2 dependencies'],
   )
-  const one = summaryItems({mode: 'extraction', extraction: {...extraction, relationships: [precedes('build', 'test')]}}, graphNouns)
+  const one = summaryItems({mode: 'extraction', extraction: {...extraction, relationships: [precedes('build', 'test')]}}, declaredNouns)
   assert.equal(summaryCountText(one[1].count, one[1].noun), '1 dependency')
+})
+
+test('the graph and DAG count the containment and memberships they draw as edges', () => {
+  const extraction = {
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [
+      {id: 'a', kind: 'module', label: 'a'},
+      {id: 'b', kind: 'module', label: 'b'},
+    ],
+    relationships: [{id: 'a>b', kind: 'contains', from: 'a', to: 'b'}],
+  }
+  // Architecture and infrastructure draw containment as boundaries and leave it out in their \`nounsOf\`.
+  const items = summaryItems({mode: 'extraction', extraction}, declaredNouns)
+  assert.deepEqual(
+    items.map(item => summaryCountText(item.count, item.noun)),
+    ['2 modules', '1 containment link'],
+  )
 })
 
 test("a package's card shows what changed beside its version, but not what only restates it", () => {

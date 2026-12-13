@@ -6,7 +6,7 @@ This file guides you, a coding agent, to build a Projections projection for this
 
 ## Your task
 
-1. Check the CLI: `projections --version`. If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.5.0/docs/agents/install.md.
+1. Check the CLI: `projections --version`. If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.6.0/docs/agents/install.md.
 2. Scaffold: `projections init <id>`, with a short ID for what the person wants to see (for example `service-map`). It writes the definition, a starter extractor in this project’s toolchain and the projections skill, which holds the guide below, in the skills directory the repository already uses (else `.agents/skills/`), and prints where. Tell the person where it went; if the repository keeps its skills somewhere else, pass `--skills-dir DIR`, and if they don’t want the skill, `--no-skill`. If you are Claude Code, or the person uses it, add `--claude` so Claude Code finds the skill too. Then run the repository’s own formatter and linter on the files it wrote, and install the renderer through the package registry the repository configures (“Make the files the repository’s own” below).
 3. Build the extractor and its renderer using the guide below, aiming for a picture a long-time maintainer recognizes as their codebase (see “Aim for recognition”). For a system characteristic of this codebase, write a custom renderer on the renderer kit (`projections init <id> --renderer custom`); built-ins suit standard systems such as Actions workflows, database schemas or package dependencies. Keep in `data` only facts about each item itself: a count or list of things elsewhere (“files importing this module”) or a line number makes an item modified on changes that didn’t touch it.
 4. Verify: `projections check -p <id> --trust` (or the `check` tool) passes. Fix everything it reports; don’t weaken the projection to make it pass.
@@ -213,7 +213,9 @@ adopt.
    candidate once it has finished (`status` `ready`; `trust` when it runs
    repository code and needs `--trust`: ask before passing it; or `timedOut`
    when its extraction timed out on 3 consecutive revisions, so the sweep
-   skipped the rest and says how many in `skipped`); and the last, `summary`,
+   skipped the rest and says how many in `skipped`; one that failed the same
+   way on 3 consecutive revisions has the rest skipped too, each skipped cell
+   saying why); and the last, `summary`,
    is the whole result, as `--json` prints it, with ready rows best first. A
    timed-out projection isn't quiet: it showed nothing because it never
    finished, so raise its `execution.timeoutMs` or leave it out. Each ready
@@ -1078,7 +1080,12 @@ Fix what fails, redraw and check again before showing the person.
 ### Comparator
 
 Leave `comparator` out of the definition unless the default comparison
-misses what a change means. Configure the default one first for order:
+misses what a change means, or a built-in comparator fits: a public-API
+projection (`go-public-api`, `dotnet-public-api`, `typescript-public-api`,
+`rust-public-api`, with the `api` renderer) names `"comparator":
+"api-compatibility"`, which ships with the CLI and classifies each change as
+breaking, additive or compatible for review (never as a CI gate); explore
+proposes it, so keep it when adopting. Configure the default one first for order:
 `{"comparator": {"options": {"order": {"by": "dependents", "direction": "descending"}}}}`.
 Write a custom one when the domain knows something about change that the
 extraction can't say alone, because only the comparator sees both revisions:

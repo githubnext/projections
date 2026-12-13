@@ -65,6 +65,11 @@ export interface StageLoad {
   /** Frame width in CSS pixels; the page width by default. */
   width?: number
   /**
+   * Theme tokens the host adds to its default theme, by name without `--projections-`: for example the
+   * `stage-inset-bottom` and `stage-cover` a host sends for what it overlays at the frame's foot.
+   */
+  tokens?: Record<string, string>
+  /**
    * Frame height in CSS pixels: the frame fills it, as a host that sizes its frames does (a tab, a pane). By default
    * the frame follows the height the renderer asks for, as a content-sized host does.
    */
@@ -194,6 +199,7 @@ export type ProbeCall =
   | 'headerCounts'
   | 'accents'
   | 'dashes'
+  | 'dashUnderlays'
   | 'frames'
   | 'insets'
   | 'labels'
@@ -211,6 +217,7 @@ export type ProbeCall =
   | 'labelLines'
   | 'textCuts'
   | 'viewport'
+  | 'frameState'
 
 /** An entity element as painted: its box, effective opacity, paint and visible text. */
 export interface EntitySample {
@@ -594,6 +601,14 @@ export interface UnremovedDash {
   property: string
   /** Its longest dash, in CSS px (a border's `dashed` style is a dash of about three widths). */
   dash: number
+}
+
+/** A dashed edge drawn over another stroke along the same outline, which shows in its gaps (probe call `dashUnderlays`). */
+export interface DashUnderlay {
+  /** The dashed shape (`describe`). */
+  element: string
+  /** The shape under it whose stroke shows between its dashes. */
+  under: string
 }
 
 /** A change or accent color drawn inside another's surface (probe call `accents`). */

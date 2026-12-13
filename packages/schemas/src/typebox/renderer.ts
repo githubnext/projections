@@ -3,11 +3,15 @@ import {
   comparisonModes,
   domainSchemas,
   maxDisplayNameLength,
+  maxKindNounLength,
   maxRendererAccepts,
+  maxRendererNouns,
   maxRendererHandles,
   vocabularyNames,
 } from '../constants.js'
-import {Closed, NonBlank} from './support.js'
+import {Closed, Dictionary, NonBlank} from './support.js'
+
+const NounText = Type.String({minLength: 1, maxLength: maxKindNounLength, pattern: '\\S'})
 
 /**
  * The JSON Schema of `renderer.json`, the manifest a renderer bundle ships beside its `index.html`, as the renderer
@@ -38,9 +42,29 @@ export const RendererManifestSchema = Closed(
         description: 'The extractions the bundle presents, by domain schema and optional vocabulary; absent means any.',
       }),
     ),
+    nouns: Type.Optional(
+      Dictionary(
+        Type.Union([
+          Type.Literal(false),
+          Closed({
+            singular: NounText,
+            plural: NounText,
+            summary: Type.Optional(
+              Type.Literal(false, {description: 'The summary bar leaves the kind out, though the renderer names it.'}),
+            ),
+          }),
+        ]),
+        {
+          description:
+            "The renderer's words for the kinds it draws, keyed by kind or by collection and kind (`entities:index`): a singular and plural noun, or `false` for a kind it never draws.",
+          maxProperties: maxRendererNouns,
+          propertyNames: {pattern: '^(?:(?:entities|relationships):)?[\\s\\S]{1,256}$'},
+        },
+      ),
+    ),
   },
   {
     description:
-      '`renderer.json`, the manifest a renderer bundle ships beside its `index.html`: its name, the definition renderers it presents, and optionally the comparison modes and extractions it supports.',
+      '`renderer.json`, the manifest a renderer bundle ships beside its `index.html`: its name, the definition renderers it presents, and optionally the comparison modes and extractions it supports and its words for the kinds it draws.',
   },
 )

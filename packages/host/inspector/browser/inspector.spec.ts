@@ -814,9 +814,10 @@ test('the built-in renderer presents a saved review in a sandboxed frame', async
   await expect(frames).toHaveCount(2)
   for (const frame of await frames.all()) await expect(frame).toHaveAttribute('sandbox', 'allow-scripts')
   await expect(page.locator('iframe.ph-frame').first().contentFrame().getByText('Inventory worker').first()).toBeVisible()
-  // Animated presents both in one frame; Home on the transition slider shows the before revision.
+  // Animated presents both in one frame (the before pane is kept, hidden); Home on the transition slider shows the
+  // before revision.
   await chooseMode(page, 'Animated')
-  await expect(frames).toHaveCount(1)
+  await expect(frames.filter({visible: true})).toHaveCount(1)
   // Playback joins the toolbar, which replans over a few frames; a key pressed while the slider moves is retried.
   await expect(async () => {
     await page.getByRole('group', {name: 'Comparison playback'}).getByRole('slider', {name: 'Transition'}).press('Home')

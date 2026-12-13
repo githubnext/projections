@@ -33,11 +33,11 @@ renderer's
   that restores only with properties its build passes (`NU1015` for a version
   from `$(RELEASE_VERSION)`, or no assets when it imports the SDK only if
   `$(SDKToUse)` is set). The extraction's limitations name it and its first
-  error, without any credentials in a feed's URL; the extraction fails only when
-  every project is skipped. `explore` adds a configuration need naming the
-  projects whose package version is an unset environment-variable-style property
-  or whose every SDK import is conditional on properties nothing in the
-  repository sets.
+  error, without any credentials in a feed's URL and with the checkout's paths
+  made relative to the project; the extraction fails only when every project is
+  skipped. `explore` adds a configuration need naming the projects whose package
+  version is an unset environment-variable-style property or whose every SDK
+  import is conditional on properties nothing in the repository sets.
 
 Consumes NuGet assets schema versions 3 and 4. Project entities are identified
 by the project file's path, relative to the project examined: the restored

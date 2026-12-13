@@ -8,6 +8,7 @@ import {
   isComparisonReview,
   parseComparisonModes,
   parseHostMessage,
+  parseDeclaredNouns,
   parseRendererManifest,
   supportedComparisonModes,
   parseRendererMessage,
@@ -221,11 +222,24 @@ test('parseHostMessage validates structure and envelope', () => {
     hidden: {color: 'teal'},
     odd: {color: '#ff0000'},
     blank: {noun: {singular: ' ', plural: 'x'}},
+    // A field's phrase passes as declared; a blank or overlong one, or a field without one, is dropped.
+    dependencies: {fields: {version: {phrase: 'requires'}, resolved: {}, range: {phrase: ' '}, pin: {phrase: '𝑥'.repeat(65)}}},
+    'depends-on': {fields: {version: {phrase: '𝑥'.repeat(64)}}},
+    // Parsed from JSON, as a host's message is: a field named `__proto__` is an own field like any other.
+    proto: JSON.parse('{"fields": {"__proto__": {"phrase": "requires"}}}'),
   }
   assert.deepEqual(parseHostMessage(envelope({...init, projection: {...init.projection, kinds}}), channel).projection, {
     ...init.projection,
-    kinds: {secret: kinds.secret, hidden: kinds.hidden},
+    kinds: {
+      secret: kinds.secret,
+      hidden: kinds.hidden,
+      dependencies: {fields: {version: {phrase: 'requires'}}},
+      'depends-on': kinds['depends-on'],
+      proto: {fields: JSON.parse('{"__proto__": {"phrase": "requires"}}')},
+    },
   })
+  const proto = parseHostMessage(envelope({...init, projection: {...init.projection, kinds}}), channel).projection.kinds.proto.fields
+  assert.ok(Object.hasOwn(proto, '__proto__'))
   assert.deepEqual(
     parseHostMessage(envelope({...init, projection: {...init.projection, kinds: 'red'}}), channel).projection,
     init.projection,
@@ -340,6 +354,26 @@ test('renderer fragments round-trip and reject short or missing channels', () =>
   assert.equal(readRendererFragment(''), undefined)
 })
 
+test('a manifest declares nouns by kind or by collection and kind, each a noun or false', () => {
+  const nouns = {
+    service: {singular: 'service', plural: 'services'},
+    'entities:index': {singular: 'index', plural: 'indexes', summary: false},
+    'relationships:contains': false,
+  }
+  const manifest = {format: 'projections.renderer', version: 0, name: 'basic', title: 'Basic', handles: [], nouns}
+  assert.deepEqual(parseRendererManifest(manifest).nouns, nouns)
+  assert.deepEqual(parseDeclaredNouns(nouns), nouns)
+  assert.equal(parseDeclaredNouns([]), undefined)
+  // Words are at most 64 characters counted as code points, as the manifest schema counts them.
+  assert.ok(parseDeclaredNouns({star: {singular: '🧭'.repeat(64), plural: '🧭'.repeat(64)}}))
+  assert.equal(parseDeclaredNouns({star: {singular: '🧭'.repeat(65), plural: 'stars'}}), undefined)
+  // A kind named `__proto__` is an entry like any other, never the result's prototype.
+  const proto = parseRendererManifest(
+    JSON.parse('{"format": "projections.renderer", "version": 0, "name": "p", "title": "P", "handles": [], "nouns": {"__proto__": false}}'),
+  ).nouns
+  assert.deepEqual(Object.entries(proto), [['__proto__', false]])
+})
+
 test('parseRendererManifest validates bundle manifests', () => {
   const manifest = {format: 'projections.renderer', version: 0, name: 'basic', title: 'Basic', handles: ['graph', 'dag']}
   assert.deepEqual(parseRendererManifest(manifest), manifest)
@@ -361,6 +395,13 @@ test('parseRendererManifest validates bundle manifests', () => {
     {...manifest, handles: 'graph'},
     {...manifest, handles: ['Graph']},
     {...manifest, handles: Array.from({length: 101}, (_, i) => `h${i}`)},
+    {...manifest, nouns: {service: {singular: 'service'}}},
+    {...manifest, nouns: {service: {singular: 'service', plural: ' '}}},
+    {...manifest, nouns: {service: {singular: 'service', plural: 'services', summary: true}}},
+    {...manifest, nouns: {service: {singular: 'service', plural: 'services', article: 'a'}}},
+    {...manifest, nouns: {service: true}},
+    {...manifest, nouns: {'': false}},
+    {...manifest, nouns: Object.fromEntries(Array.from({length: 257}, (_, i) => [`k${i}`, false]))},
   ]) {
     assert.throws(() => parseRendererManifest(invalid), Error, JSON.stringify(invalid)?.slice(0, 80))
   }
@@ -825,16 +866,26 @@ test('a drawn report says how much a picture draws, never more changes than item
     assert.equal(parseRendererMessage(envelope({type: 'drawn', ...size}), channel), undefined, JSON.stringify(size))
   }
   assert.equal(parseRendererMessage(envelope({type: 'drawn', items: 4, changes: 1, ids: []}), channel), undefined)
+  // Opened on an item, whether it draws it.
+  assert.deepEqual(parseRendererMessage(envelope({type: 'drawn', items: 4, changes: 1, focused: false}), channel), {
+    type: 'drawn',
+    items: 4,
+    changes: 1,
+    focused: false,
+  })
+  assert.equal(parseRendererMessage(envelope({type: 'drawn', items: 4, changes: 1, focused: 'yes'}), channel), undefined)
 
   const fake = fakeWindow()
   const client = connectRenderer({}, {capabilities: {changeHighlighting: 'none'}, window: fake.view})
   client.drawn({items: 40.4, changes: 7})
   client.drawn({items: 3, changes: 9})
   client.drawn({items: -2, changes: Number.NaN})
-  const [, rounded, capped, floored] = fake.posted.map(({data}) => parseRendererMessage(data, channel))
+  client.drawn({items: 5, changes: 1, focused: true})
+  const [, rounded, capped, floored, focused] = fake.posted.map(({data}) => parseRendererMessage(data, channel))
   assert.deepEqual(rounded, {type: 'drawn', items: 40, changes: 7})
   assert.deepEqual(capped, {type: 'drawn', items: 3, changes: 3})
   assert.deepEqual(floored, {type: 'drawn', items: 0, changes: 0})
+  assert.deepEqual(focused, {type: 'drawn', items: 5, changes: 1, focused: true})
 })
 
 test("a renderer's details of a selection are validated strictly, skip unknown item types, and the client fits them", () => {
@@ -1436,6 +1487,37 @@ test("a renderer's rendered carries its frame's size only to a host that reads i
   manual.rendered(1)
   assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 320}})
   manual.dispose()
+})
+
+test("a frame that runs no animation frames still acknowledges its renderer's paint at its new size", () => {
+  const fake = fakeWindow()
+  const resizes = new Set()
+  const view = {
+    ...fake.view,
+    innerWidth: 1280,
+    innerHeight: 480,
+    // The browser throttles the frame (hidden, offscreen or occluded): its animation frames never run.
+    requestAnimationFrame: () => 0,
+    cancelAnimationFrame: noop,
+    addEventListener: (type, listener) => (type === 'resize' ? resizes.add(listener) : fake.view.addEventListener(type, listener)),
+    removeEventListener: (type, listener) => (type === 'resize' ? resizes.delete(listener) : fake.view.removeEventListener(type, listener)),
+  }
+  const init = {type: 'init', mode: 'extraction', extraction, projection: {id: 'p', title: 'P', renderer: 'graph'}, ...environment}
+  const client = connectRenderer({}, {capabilities: {changeHighlighting: 'none'}, window: view})
+  const rendered = () => parseRendererMessage(fake.posted.at(-1).data, channel)
+  fake.deliver(envelope({...init, paintSize: true}))
+  client.rendered(1)
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 480}})
+  // The host grows the frame; the renderer's paint is acknowledged before the resize counts as painted.
+  view.innerWidth = 1276
+  view.innerHeight = 767
+  for (const listener of resizes) listener()
+  client.rendered(1)
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 480}})
+  // The paint fallback acknowledges it again at the size the frame was resized to, as a renderer's own does.
+  fake.expire()
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1276, height: 767}})
+  client.dispose()
 })
 
 test("a renderer that holds its acknowledgement is acknowledged for after a resize only while it doesn't, for its latest document", () => {

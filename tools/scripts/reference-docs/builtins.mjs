@@ -54,7 +54,7 @@ function fillRegions(file, text, regions) {
   })
   const missing = Object.keys(regions).filter(name => !seen.has(name))
   if (missing.length) {
-    fail(`${file}: add the generated region${missing.length > 1 ? 's' : ''} ${missing.map(name => `"${name}"`).join(', ')}`)
+    fail(`${file}: add the generated ${missing.length > 1 ? 'regions' : 'region'} ${missing.map(name => `"${name}"`).join(', ')}`)
   }
   return filled
 }

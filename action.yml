@@ -15,20 +15,21 @@ inputs:
     default: 'false'
   version:
     description: >-
-      CLI release to install: a release tag such as v0.1.0, a major version such as v0 (its newest stable release), or
-      latest. Defaults to the action's own version tag (for @v0, v0's newest stable release), else latest.
+      CLI release to install: a release tag such as v0.7.0, a major version such as v0 (only from an Action at that tag,
+      where it's the Action's own release), or latest. Defaults to the Action's own version tag (for @v0, the release v0
+      points to), else latest. latest trusts github.com's releases/latest redirect to choose the release, never older
+      than the Action's own; pin an exact tag where a rollback to an older signed release matters.
     default: ''
-  cli-repository:
-    description: Repository whose releases publish the CLI
-    default: githubnext/projections
   build-from-source:
     description: Build the CLI from the action's source instead of installing a release (needs Rust; for testing unreleased versions)
     default: 'false'
   cli-path:
     description: >-
-      Path of a Projections CLI an earlier step installed, to use instead of installing one, for example where the job
-      can't reach github.com. The Action neither downloads nor verifies it, so verify it in that step (gh attestation
-      verify --bundle with the release's <asset>.sigstore.json). Empty installs a verified release.
+      Path of a Projections CLI an earlier step installed, to use instead of installing one: on GitHub Enterprise Server
+      that syncs actions with actions-sync (which copies no release assets), or a runner that can't reach github.com's
+      release assets or Sigstore. The Action neither downloads nor verifies it, and says so in the log, so verify it in
+      that step (gh attestation verify --bundle with the release's <asset>.sigstore.json). Empty installs a verified
+      release.
     default: ''
   working-directory:
     description: The checkout to examine
@@ -157,6 +158,9 @@ outputs:
   attestation-url:
     description: URL of the artifact manifest's attestation, when attest is true
     value: ${{ steps.attest.outputs.attestation-url }}
+  cli-path:
+    description: The Projections CLI the Action installed, for later steps of the job
+    value: ${{ steps.install.outputs.cli-path }}
   cli-version:
     description: The CLI's --version output
     value: ${{ steps.install.outputs.cli-version }}
@@ -188,7 +192,8 @@ runs:
       shell: bash
       env:
         INPUT_VERSION: ${{ inputs.version }}
-        INPUT_CLI_REPOSITORY: ${{ inputs.cli-repository }}
+        # The checkout, so no tool the install runs comes from it.
+        INPUT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
         INPUT_BUILD_FROM_SOURCE: ${{ inputs.build-from-source }}
         INPUT_CLI_PATH: ${{ inputs.cli-path }}
         # The runner leaves GITHUB_ACTION_REF empty in a composite action's run steps; the expressions have them.

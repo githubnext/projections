@@ -190,7 +190,7 @@ fn an_invalid_definition_is_swept_and_fails_with_its_error() {
             changes: Vec::new(),
             cache: &Cache::default(),
             concurrency: 1,
-            stop_on_timeouts: false,
+            stop_early: false,
             reuse: None,
             sampling: None,
         },
@@ -666,7 +666,7 @@ const DEPENDENCIES: &[&str] = &["version", "resolved", "revision"];
 
 #[test]
 fn only_timeouts_on_consecutive_revisions_run_together() {
-    let run = |revisions: &[usize], index| super::timeouts::consecutive(&revisions.iter().copied().collect(), index);
+    let run = |revisions: &[usize], index| super::stops::consecutive(&revisions.iter().copied().collect(), index);
     assert_eq!(run(&[0, 1, 2], 2), 3);
     // Revisions finishing out of order still make a run once the middle one does.
     assert_eq!(run(&[0, 2, 1], 1), 3);
@@ -676,26 +676,61 @@ fn only_timeouts_on_consecutive_revisions_run_together() {
 }
 
 #[test]
+fn a_projection_stops_once_it_fails_the_same_way_on_consecutive_revisions() {
+    let failed = |stops: &super::stops::Stops, index, reason: &str| {
+        let error = anyhow::anyhow!("sh exited with exit status: 1");
+        stops.failed(
+            "p",
+            index,
+            &error,
+            &json!({"error": "Extractor p exited with exit status: 1", "reason": reason}),
+        );
+    };
+    let stops = super::stops::Stops::new(true);
+    failed(&stops, 0, "no API");
+    // Another reason, or a revision between that didn't fail, breaks a run.
+    failed(&stops, 1, "TS2322");
+    failed(&stops, 2, "no API");
+    failed(&stops, 4, "no API");
+    assert!(stops.skip("p", "next").is_none());
+    // Revisions finishing out of order make a run once the middle one fails the same way.
+    failed(&stops, 3, "no API");
+    let skipped = stops.skip("p", "next").unwrap();
+    assert_eq!(
+        skipped,
+        json!({"error": "Skipped: it failed the same way on 3 consecutive revisions before this one: no API", "skipped": true})
+    );
+    assert!(stops.skip("other", "next").is_none());
+    // Without a reason the runner's error is compared; a sweep that doesn't stop early never stops.
+    let stops = super::stops::Stops::new(false);
+    for index in 0..5 {
+        failed(&stops, index, "no API");
+    }
+    assert!(stops.skip("p", "next").is_none());
+    assert_eq!(super::stops::same_reason(&json!({"error": "Not extracted"})), "Not extracted");
+}
+
+#[test]
 fn a_change_with_a_skipped_side_is_skipped_whichever_side_failed_first() {
     let timeout = json!({"error": "sh timed out after 300 ms"});
     let skipped = json!({"error": "Skipped", "skipped": true});
     // Its before revision timed out while its after revision, finished later, was skipped.
-    let failure = super::timeouts::either(Some(timeout.clone()), Some(skipped.clone()));
+    let failure = super::stops::either(Some(timeout.clone()), Some(skipped.clone()));
     assert_eq!(
         (failure["error"].as_str(), failure["skipped"].as_bool()),
         (Some("sh timed out after 300 ms"), Some(true))
     );
-    assert_eq!(super::timeouts::either(None, Some(skipped))["skipped"], true);
-    assert!(super::timeouts::either(Some(timeout), None).get("skipped").is_none());
+    assert_eq!(super::stops::either(None, Some(skipped))["skipped"], true);
+    assert!(super::stops::either(Some(timeout), None).get("skipped").is_none());
 }
 
 #[test]
 fn only_an_extractor_running_past_its_own_timeout_counts_toward_stopping() {
     let timeout = |program: &str| anyhow::Error::from(crate::runtime::ProcessFailure::timeout(program)).context("Extraction failed");
-    assert!(super::timeouts::extractor_timed_out(&timeout("/bin/sh")));
+    assert!(super::stops::extractor_timed_out(&timeout("/bin/sh")));
     // Git materializing the revision has its own deadline, which execution.timeoutMs doesn't change.
-    assert!(!super::timeouts::extractor_timed_out(&timeout("git")));
-    assert!(!super::timeouts::extractor_timed_out(&anyhow::anyhow!(
+    assert!(!super::stops::extractor_timed_out(&timeout("git")));
+    assert!(!super::stops::extractor_timed_out(&anyhow::anyhow!(
         "sh exited with exit status: 1"
     )));
 }
@@ -1502,7 +1537,7 @@ fn counted_sweep(
             changes: changes.to_vec(),
             cache: &Cache::default(),
             concurrency: 2,
-            stop_on_timeouts: false,
+            stop_early: false,
             reuse: results,
             sampling: None,
         },
@@ -2596,7 +2631,7 @@ fn sweep_api(runner: &crate::runtime::Runner, changes: Vec<Change>, cache: &Cach
             changes,
             cache,
             concurrency: 1,
-            stop_on_timeouts: false,
+            stop_early: false,
             reuse: None,
             sampling: None,
         },

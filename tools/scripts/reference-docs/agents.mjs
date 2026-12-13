@@ -130,6 +130,7 @@ ${await agentBody('docs/setup/install.md')}`,
           'A candidate whose every extraction failed, those outside its relevance hints included, has `status` `blocked` and no `signal`: ' +
           'it can’t run here as defined, whatever explore predicted (a repository’s own code generation, a package it never installed). ' +
           'Report its `error`, the first of them, never as ready or quiet; `adopt` skips it, and `-p <id>` sweeps it again once that’s fixed. ' +
+          'A projection that fails the same way on 3 consecutive revisions has its other revisions skipped, and the sweep says so in a note. ' +
           'A candidate whose `needs` explore already reports as unmet (an install, such as the repository’s own TypeScript, or a need marked `blocking`) isn’t swept at all: its row is `blocked` with those `needs`, its `error` saying what meets them. ' +
           'Report what it needs and the command that meets it, and offer to run that and sweep it with `-p <id>`, which sweeps it anyway; and the pull requests where several changed. ' +
           'A change Renovate, Dependabot or a release bot made is marked `bot` and counts a quarter as much in the ranking (the sweep says how many there were). ' +

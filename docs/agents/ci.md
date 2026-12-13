@@ -78,6 +78,9 @@ Here's why each setting matters:
 The Action automatically runs every projection defined in your repository, so
 adopting more projections later requires no CI changes.
 
+To run the same CLI in a later step of the job, use the step's `cli-path`
+output: see [Running the Action's CLI](https://github.com/githubnext/projections/blob/main/docs/setup/action-cli.md).
+
 ## The commands
 
 The Action is a set of commands, each its own action in this repository, like
@@ -458,6 +461,9 @@ report.
 - **On the pull request:** [the pull request workflow](#pull-request-comments)
   compares a pull request run's artifact with its base branch's and keeps one
   comment with images of what changed.
+- **As Mermaid:** the comparison is a JSON document, so a short script can draw
+  it as a Mermaid diagram for a pull request comment or a README:
+  [Draw a comparison as Mermaid](https://github.com/githubnext/projections/blob/main/docs/guides/mermaid.md).
 - **Without CI:** [`projections pr <number>`](https://github.com/githubnext/projections/blob/main/docs/runner/pull-requests.md)
   compares a pull request's merge base with its head on your machine, from Git
   objects, without trusting the pull request's code. It's a local tool and
@@ -544,7 +550,8 @@ pull request run's artifact with the base branch's, commits images of what
 changed and keeps one comment, each in a job with only the permission it needs,
 and never checks out or extracts the pull request.
 [Pull request comments](https://github.com/githubnext/projections/blob/main/docs/setup/pull-request-comments.md) shows the workflow and what
-each job does.
+each job does, and [Draw a comparison as Mermaid](https://github.com/githubnext/projections/blob/main/docs/guides/mermaid.md) posts a
+Mermaid diagram instead.
 
 **Migrating from `comment: true`.** The step's `comment` input posted the run's
 own summary as a comment. It still works in this release, with a warning, and

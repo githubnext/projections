@@ -1,5 +1,5 @@
 import type {Entity} from '@githubnext/projections-schemas'
-import {sentenceCase, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {svgStatusWidth} from './svg-status.js'
 import {statusParts, type StatusPart} from './emphasis.js'
 import {cardIconRoom, hasIcon} from './card-icons.js'
@@ -28,14 +28,16 @@ export interface KindLineText {
 }
 
 /**
- * An entity kind as a card shows it when the renderer gives no kind line of its own. A plain word or phrase
- * (`resource`, `data-source`, `message_queue`) is a category, so it reads as a label in sentence case ("Resource",
- * "Data source", and "npm package", whose name is lowercase; see `sentenceCase`); anything code-like (dots, slashes,
- * colons, inner capitals, digits) is data, shown verbatim in mono.
+ * An entity kind as a card shows it when the renderer gives no kind line of its own: the renderer's declared word for
+ * it (`label`, `GraphCanvasProps.kindLabel`) exactly as declared, in sans ("Workspace"). Without one, a plain word or
+ * phrase (`resource`, `data-source`, `message_queue`) is a category, so it reads as words in sans, its case as
+ * written ("resource", "data source"; no casing is derived from it); anything code-like (dots, slashes, colons, inner
+ * capitals, digits) is data, shown verbatim in mono.
  */
-export function entityKindLine(kind: string): KindLineText {
+export function entityKindLine(kind: string, label?: string): KindLineText {
+  if (label !== undefined) return {text: label}
   if (!/^[a-z]+(?:[-_ ][a-z]+)*$/u.test(kind)) return {text: kind, identifier: true}
-  return {text: sentenceCase(kind.replaceAll(/[-_]+/gu, ' '))}
+  return {text: kind.replaceAll(/[-_]+/gu, ' ')}
 }
 
 /**
@@ -206,6 +208,8 @@ export function noteParts(shown: string, context: number): {text: string; contex
 export interface GraphCardText {
   /** The renderer's kind line for an entity (`GraphCanvasProps.kindLine`); `entityKindLine` of its kind otherwise. */
   kindLine?: ((entity: Entity) => KindLineText | undefined) | undefined
+  /** The renderer's declared word for a kind's kind line (`GraphCanvasProps.kindLabel`), which `entityKindLine` shows. */
+  kindLabel?: ((kind: string) => string | undefined) | undefined
   /** A short code identifier right of the kind line, such as a version, cut to `cardTextMetrics.detailLength`. */
   detail?: ((entity: Entity) => string | undefined) | undefined
   /** Whether an entity's label is human language, measured in semibold sans; otherwise it is measured as code. */
@@ -251,7 +255,7 @@ export function graphCardWidth(row: EntityChange<Entity>, text: GraphCardText = 
       need = Math.max(need, m.fileInset + label + m.inset)
       continue
     }
-    const kind = text.kindLine?.(entity) ?? entityKindLine(entity.kind)
+    const kind = text.kindLine?.(entity) ?? entityKindLine(entity.kind, text.kindLabel?.(entity.kind))
     const note = kindNote(kind, entity.confidence === 'inferred')
     const kindWidth =
       iconRoom +

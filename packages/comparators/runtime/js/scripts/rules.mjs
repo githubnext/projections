@@ -4,6 +4,7 @@ import {spawnSync} from 'node:child_process'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {chmod, copyFile, mkdir, writeFile} from 'node:fs/promises'
+import {cargoTargetDirectory} from '../../../../../tools/scripts/cargo-target-directory.mjs'
 
 const rules = spawnSync(process.execPath, [fileURLToPath(new URL('../../../rules/scripts/build.mjs', import.meta.url))], {stdio: 'inherit'})
 if (rules.error) throw rules.error
@@ -28,7 +29,7 @@ if (runner.error) throw runner.error
 if (runner.status !== 0) process.exit(runner.status ?? 1)
 const executable = `projections-rules${process.platform === 'win32' ? '.exe' : ''}`
 await mkdir(new URL('../dist/native/', import.meta.url), {recursive: true})
-await copyFile(join(root, 'target', 'release', executable), new URL(`../dist/native/${executable}`, import.meta.url))
+await copyFile(join(cargoTargetDirectory(root), 'release', executable), new URL(`../dist/native/${executable}`, import.meta.url))
 await chmod(new URL(`../dist/native/${executable}`, import.meta.url), 0o755)
 await writeFile(
   new URL('../dist/native/platform.json', import.meta.url),

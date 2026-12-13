@@ -28,7 +28,7 @@ import {dispatch, echoedGeneration, replayed, resumeSession, type RendererHandle
 import {documentRequests} from './client/documents.js'
 import {fittingDetails} from './client/details.js'
 import {fittingIds} from './client/scope.js'
-import {afterFrames, paintAcknowledgements, resizesAcknowledged} from './client/painted-size.js'
+import {paintAcknowledgements, resizesAcknowledged} from './client/painted-size.js'
 import {bundledFontsTimeoutMs, aspectPrecision, paintFallbackMs, reportPrecision} from './constants.js'
 
 export type {RendererHandlers} from './client/host-messages.js'
@@ -109,7 +109,8 @@ export interface RendererClient {
    * Tells the host how much the renderer draws now (`DrawnSize`): what it lays out after its folds and the Changes
    * scope, and how much of that is drawn as a change. Required: call it for every document before acknowledging its
    * first paint (`rendered`), and again whenever it changes; a picture that draws nothing says `{items: 0, changes: 0}`.
-   * Counts are rounded to whole numbers, none negative, with no more `changes` than `items`.
+   * Counts are rounded to whole numbers, none negative, with no more `changes` than `items`. Opened on an item
+   * (`RendererFocus.id`), say whether the picture draws it (`focused`).
    */
   drawn: (size: DrawnSize) => void
   /**
@@ -256,7 +257,7 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
     post,
     latestInit: () => messages.get('init'),
     again: resizesAcknowledged(options.acknowledgeResizes),
-    schedule: callback => afterFrames(callback, view),
+    schedule: callback => afterPaint(callback, view),
   })
   const client: RendererClient = {
     channel,

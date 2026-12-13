@@ -5,14 +5,16 @@ import {spawnSync} from 'node:child_process'
 import {randomUUID} from 'node:crypto'
 import {appendFileSync, chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync} from 'node:fs'
 import path from 'node:path'
+import {fileURLToPath} from 'node:url'
 import {githubOutput, sha256} from './lib.mjs'
 import {
   attestationIdentityProblem,
   bundleAsset,
+  compareTags,
   expectedDigest,
   isMajorTag,
-  isRepositoryName,
   lastReleaseWithoutBundle,
+  latestFloor,
   latestReleaseUrl,
   latestTagFromRedirect,
   majorFromCheckout,
@@ -26,7 +28,7 @@ import {
   releaseSignerPattern,
   releaseTag,
 } from './release.mjs'
-import {ghEnvironment, tokenVariables, tool} from './tools.mjs'
+import {ghEnvironment, tokenVariables, tool, toolEnvironment} from './tools.mjs'
 
 // Attempts curl makes at a transient failure of a request.
 const retries = 3
@@ -49,6 +51,8 @@ function run(command, args, options = {}) {
   if (result.status !== 0) throw new Error(`${path.basename(command)} ${args[0]} failed with exit status ${result.status}`)
   return result
 }
+/** `text` as a workflow command's message, so a line break or `%` in it can't end the command or start another. */
+const workflowCommandData = text => text.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A')
 function output(name, value) {
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, githubOutput(name, value, `ghadelimiter_${randomUUID()}`))
 }
@@ -87,6 +91,7 @@ function curl(url, args) {
   const limits = ['--connect-timeout', String(connectTimeoutSeconds), '--max-time', String(requestTimeoutSeconds)]
   const result = spawnSync(tool('curl'), [...common, ...limits, '--user-agent', userAgent, ...args, url], {
     cwd: temporary,
+    env: toolEnvironment(),
     stdio: ['ignore', 'pipe', 'pipe'],
     encoding: 'utf8',
   })
@@ -106,26 +111,32 @@ function latestTag(repository) {
   rmSync(page, {force: true})
   return latestTagFromRedirect(repository, Number(status), location)
 }
-/** The Action's own version, from its checkout's package.json; `undefined` when it can't be read. */
+/**
+ * The Action's own version, from the `package.json` beside this script in the Action's checkout, which every command
+ * (the project command, and compare from `compare/`) runs it from; `undefined` when it can't be read.
+ */
 function actionVersion() {
-  const manifest = path.join(process.env.GITHUB_ACTION_PATH ?? '', 'packages/integrations/github-action/package.json')
-  if (!process.env.GITHUB_ACTION_PATH || !existsSync(manifest)) return undefined
+  const manifest = fileURLToPath(new URL('../package.json', import.meta.url))
+  if (!existsSync(manifest)) return undefined
   return JSON.parse(readFileSync(manifest, 'utf8')).version
 }
 /**
  * The release tag to install: the one given, the Action's own version for a major tag (`@v0` installs the release
  * that Action release was cut with, read from its checkout), or the latest release from where `releases/latest`
- * redirects. No releases API is asked.
+ * redirects, never older than the Action itself (`latestFloor`). No releases API is asked.
  */
 async function resolveTag(repository) {
   const tag = releaseTag(process.env.INPUT_VERSION, process.env.ACTION_REF)
   if (isMajorTag(tag)) {
     const action = {ref: process.env.ACTION_REF, repository: process.env.ACTION_REPOSITORY, version: actionVersion()}
-    const fromAction = majorFromCheckout(tag, action, repository)
+    const fromAction = majorFromCheckout(tag, action)
     if (!fromAction.tag) {
-      throw new Error(
-        `${tag} is read from the Action's own release, but ${fromAction.reason}. Set version to a release tag (vX.Y.Z), or to latest`,
-      )
+      const ownRelease = (process.env.ACTION_REPOSITORY ?? '').toLowerCase() === projectionsRepository
+      const what =
+        (process.env.INPUT_VERSION ?? '').trim() && ownRelease
+          ? `Leave version empty to install the Action's own release, or set it to an exact release tag (vX.Y.Z) or to latest`
+          : `Set version to an exact release tag (vX.Y.Z) or to latest`
+      throw new Error(`${tag} is read from the Action's own release, but ${fromAction.reason}. ${what}`)
     }
     console.log(`${tag} is ${fromAction.tag}, the Action's own version`)
     return fromAction.tag
@@ -133,6 +144,12 @@ async function resolveTag(repository) {
   if (tag) return tag
   // latest (or an Action pinned to a commit or branch): one concrete release, so an older one can't be passed off as it.
   const latest = await needed(`find ${repository}'s latest release`, () => latestTag(repository))
+  const floor = latestFloor(actionVersion())
+  if (floor && compareTags(latest, floor) < 0) {
+    throw new Error(
+      `${latestReleaseUrl(repository)} redirected to ${latest}, older than this Action's own release ${floor}, so the Action won't install it. Set version to an exact release tag`,
+    )
+  }
   console.log(`The latest release is ${latest}`)
   return latest
 }
@@ -140,8 +157,8 @@ async function resolveTag(repository) {
  * Downloads release `tag`'s `asset`, checks its SHA-256, and verifies the release's attestation bundle for it locally
  * (`gh attestation verify --bundle`, which calls no GitHub API, only Sigstore's trust roots on their TUF CDNs). gh
  * checks the approved job's exact identity at this tag (`releaseSignerPattern`) and this tag's release; then every
- * verified certificate must name exactly that job at this tag, checked here as well, and, for
- * githubnext/projections, its repository ID, which no renamed or impostor repository has.
+ * verified certificate must name exactly that job at this tag, checked here as well, and githubnext/projections's
+ * repository ID, which no renamed or impostor repository has.
  */
 async function installRelease(repository, tag, asset, file) {
   console.log(`Downloading ${asset} from ${repository} ${tag}`)
@@ -176,12 +193,15 @@ async function installRelease(repository, tag, asset, file) {
     })
     if (verified.error) throw verified.error
     if (verified.status !== 0) throw new Error(`gh attestation verify --bundle failed with exit status ${verified.status}`)
-    // Another cli-repository's ID can't be known without asking the API, so only its name is pinned.
-    const repositoryId = repository.toLowerCase() === projectionsRepository ? projectionsRepositoryId : undefined
-    const problem = attestationIdentityProblem(JSON.parse(verified.stdout || 'null'), {repository, tag, repositoryId})
+    const problem = attestationIdentityProblem(JSON.parse(verified.stdout || 'null'), {
+      repository,
+      tag,
+      repositoryId: projectionsRepositoryId,
+    })
     if (problem) throw new Error(problem)
-    const id = repositoryId ? ` (ID ${repositoryId})` : ''
-    console.log(`Verified ${asset}'s attestation: signed by ${releaseSignerIdentity(repository, tag)} in repository ${repository}${id}`)
+    console.log(
+      `Verified ${asset}'s attestation: signed by ${releaseSignerIdentity(repository, tag)} in repository ${repository} (ID ${projectionsRepositoryId})`,
+    )
   })
 }
 
@@ -200,7 +220,9 @@ if (given) {
   if (process.env.INPUT_BUILD_FROM_SOURCE === 'true') throw new Error('Set cli-path or build-from-source, not both')
   installed = path.resolve(given)
   if (!existsSync(installed) || !statSync(installed).isFile()) throw new Error(`cli-path ${given} is not a file`)
-  console.log(`Using the CLI at ${installed} (cli-path); the Action neither downloads nor verifies it`)
+  console.log(
+    `::notice title=Projections CLI not verified::The Action did not download or verify the CLI at ${workflowCommandData(installed)}: cli-path uses it as the earlier step that put it there left it.`,
+  )
 } else if (process.env.INPUT_BUILD_FROM_SOURCE === 'true') {
   // The action's own checkout is the public workspace. Nothing from the examined repository is built.
   const root = process.env.GITHUB_ACTION_PATH
@@ -216,10 +238,16 @@ if (given) {
   run('cargo', ['build', '--locked', '--release', '-p', 'projections-cli'], {
     cwd: root,
   })
-  copyFileSync(path.join(root, 'target', 'release', windows ? 'projections.exe' : 'projections'), installed)
+  // Where Cargo built it: `target/`, unless CARGO_TARGET_DIR or the Cargo configuration moves it.
+  const metadata = run('cargo', ['metadata', '--locked', '--format-version', '1', '--no-deps'], {
+    cwd: root,
+    stdio: ['ignore', 'pipe', 'inherit'],
+    encoding: 'utf8',
+  })
+  const targetDirectory = JSON.parse(metadata.stdout).target_directory
+  copyFileSync(path.join(targetDirectory, 'release', windows ? 'projections.exe' : 'projections'), installed)
 } else {
-  const repository = process.env.INPUT_CLI_REPOSITORY || projectionsRepository
-  if (!isRepositoryName(repository)) throw new Error(`cli-repository must be owner/name, not ${repository}`)
+  const repository = projectionsRepository
   const asset = releaseAsset(process.env.RUNNER_OS, process.env.RUNNER_ARCH)
   const file = path.join(directory, asset)
   await installRelease(repository, await resolveTag(repository), asset, file)

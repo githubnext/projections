@@ -33,7 +33,15 @@ export {
   rendererMetaContentSecurityPolicy,
   rendererSandbox,
 } from './protocol/frame.js'
-export type {Envelope, ColorMode, RendererTheme, RendererProjection, RendererKind, RendererEnvironment} from './protocol/frame.js'
+export type {
+  Envelope,
+  ColorMode,
+  RendererTheme,
+  RendererProjection,
+  RendererKind,
+  RendererField,
+  RendererEnvironment,
+} from './protocol/frame.js'
 export {
   comparisonModes,
   defaultComparisonModes,
@@ -46,7 +54,7 @@ export type {ComparisonMode} from './protocol/comparison-modes.js'
 export {isPropertyPath, isEnvelope, rendererNamePattern} from './protocol/validation.js'
 export {summaryFactTones} from './protocol/summary/fact.js'
 export {parseSummaryItems} from './protocol/summary/items.js'
-export type {SummaryNoun} from './protocol/summary/figure.js'
+export type {DeclaredNoun, DeclaredNouns, SummaryNoun} from './protocol/summary/figure.js'
 export type {SummaryCountItem} from './protocol/summary/count.js'
 export type {SummaryFactTone, SummaryFactItem} from './protocol/summary/fact.js'
 export type {SummaryItem, RendererSummary} from './protocol/summary/items.js'
@@ -95,4 +103,5 @@ export type {
   RendererEnvelope,
 } from './protocol/messages.js'
 export {acceptsExtraction, describeAccepts, parseAccepts, parseRendererManifest} from './protocol/manifest.js'
+export {parseDeclaredNouns} from './protocol/declared-nouns.js'
 export type {RendererManifest, RendererAccepts, AcceptedExtraction} from './protocol/manifest.js'

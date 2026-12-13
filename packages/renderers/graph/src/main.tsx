@@ -27,25 +27,10 @@ import {dependencyContext} from './dependencies/scope.js'
 import {ArchitectureRenderer, architectureNouns} from './architecture/view.js'
 import {dependencyFacts, dependencyNouns} from './dependencies/facts.js'
 import {accepts} from './accepts.js'
-import {graphNouns} from './nouns.js'
+import {declaredNouns} from './declared-nouns.js'
 import {FactGraph} from './fact-graph.js'
 import {unknownIconFacts} from './facts.js'
-
-/**
- * Resources, data sources and their boundaries, in the infrastructure's words, with the variables, outputs and locals
- * a module's configuration declares; containment is drawn as boundaries, and a kind drawn only as boundaries round
- * others is no figure either (see `boundaryNouns`).
- */
-const infrastructureNouns = {
-  resource: {singular: 'resource', plural: 'resources'},
-  'data-source': {singular: 'data source', plural: 'data sources'},
-  module: {singular: 'module', plural: 'modules'},
-  'resource-group': {singular: 'resource group', plural: 'resource groups'},
-  variable: {singular: 'variable', plural: 'variables'},
-  output: {singular: 'output', plural: 'outputs'},
-  local: {singular: 'local value', plural: 'local values'},
-  contains: false,
-} satisfies SummaryNouns
+import {graphKindLabel} from './kind-labels.js'
 
 const infrastructureControls = defineControls([
   ...graphCanvasControls,
@@ -101,6 +86,7 @@ function InfrastructureRenderer(props: RendererProps) {
         {...props}
         compound={boundaryKinds}
         kindLine={kindLine}
+        kindLabel={graphKindLabel}
         icon={infrastructureIcon}
         describeStatus={comparing && planned ? infrastructureStatus : undefined}
         {...(props.controls.dependents === false ? {} : {focus})}
@@ -134,16 +120,17 @@ function graphFacts({model, rendererName, controls}: SummaryFactContext) {
 }
 
 /**
- * The summary bar's words, by renderer, from the whole document (the Changes scope lays out only part of it, and the
- * Changes scope of a comparison without changes draws no picture): a dependency graph's packages and projects, an
- * architecture's components and an infrastructure's resources, without the kinds drawn only as boundaries; the other
- * graphs' kinds as `graphNouns` words them.
+ * The summary bar's words for one document, by renderer, refining the static `declaredNouns` from the whole document
+ * (the Changes scope lays out only part of it, and the Changes scope of a comparison without changes draws no
+ * picture): a dependency graph's workspaces and packages and its NuGet target memberships, which are no figures, and
+ * an architecture or infrastructure graph's containment and the kinds it draws only as boundaries, which are no figures
+ * either.
  */
 function graphNounsOf({model, rendererName}: SummaryFactContext): SummaryNouns {
   if (rendererName === 'dependencies') return dependencyNouns(model)
   if (rendererName === 'architecture') return architectureNouns(model)
-  if (rendererName === 'infrastructure') return {...infrastructureNouns, ...boundaryNouns(model, boundaryKinds)}
-  return graphNouns
+  if (rendererName === 'infrastructure') return {contains: false, ...boundaryNouns(model, boundaryKinds)}
+  return {}
 }
 
 mountRenderer(GraphRenderer, {
@@ -159,7 +146,7 @@ mountRenderer(GraphRenderer, {
   accepts,
   capabilities: {changeHighlighting: 'supported', pace: graphCanvasPace, comparisonModes: ['side-by-side', 'animated', 'swipe', 'diff']},
   controls: graphCanvasControls,
-  nouns: graphNouns,
+  nouns: declaredNouns,
   nounsOf: graphNounsOf,
   facts: graphFacts,
 })

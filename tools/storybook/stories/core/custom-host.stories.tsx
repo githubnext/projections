@@ -7,7 +7,7 @@ import {
   playButton,
   rovingIndex,
   scopeChoice,
-  summaryCountText,
+  figureText,
   summaryFilterable,
   summaryToggle,
   summaryToggleTitle,
@@ -99,7 +99,7 @@ function Summary({projection: p}: {projection: ProjectionController}): ReactNode
   return (
     <ul aria-label="Summary" style={{...row, listStyle: 'none', padding: 0}}>
       {p.summary.map(figure => {
-        const text = summaryCountText(figure.count, figure.noun)
+        const text = figureText(figure, figure.count)
         // A fact that doesn't name its items has nothing to filter to: it is only a figure.
         if (!summaryFilterable(figure)) return <li key={figure.key}>{text}</li>
         const {pressed, next} = summaryToggle(p.summaryFilter, figure)

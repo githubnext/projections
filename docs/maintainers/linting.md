@@ -179,6 +179,14 @@ Left out:
   different places (a comparison's midpoint, an emphasis that is visible, a
   percentage, milliseconds, a size in bytes), which is what a name says. Numbers
   inside strings (`'12px'`) aren't literals and aren't reported.
+- `words/no-derived-plurals` (`tools/scripts/words-rule.mjs`): no word is
+  derived from another, so nothing appends an ending to a value (`${noun}s`),
+  picks one in a conditional (`count === 1 ? '' : 's'`) or calls the word rules
+  it replaced (`humanizeKind`, `pluralWord`, `pluralKind`, `sentenceCase`, …).
+  Declare a count's words for one and for any other count instead: a renderer's
+  `declaredNouns`, a `{one, other}` pair, or both literals in a ternary
+  (`count === 1 ? 'file' : 'files'`). A kind nothing names is written as written
+  with its count, `service (3)` (`kindCountText`).
 - Local hosts ask the CLI (`eslint.config.js`'s `localHosts`: the VS Code
   extension and the Copilot canvas). Every fact about the repository, its
   revisions and GitHub comes from the CLI (`GET /api/view`, `/api/files`,

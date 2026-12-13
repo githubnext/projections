@@ -61,7 +61,7 @@ export function classifyFile(facts: RepoFacts, rules: CiRules, path: string, con
   }
   const readNote = [
     ...(readBy.length ? [`read by ${list(readBy)}`] : []),
-    ...(generators.length ? [`an input or output of the ${list(generators)} generator${generators.length > 1 ? 's' : ''}`] : []),
+    ...(generators.length ? [`an input or output of the ${list(generators)} ${generators.length > 1 ? 'generators' : 'generator'}`] : []),
   ].join('; ')
   if (!rule) {
     if (owner) return code(`A file of ${owner}${readBy.length ? `, read by ${list(readBy)}` : ''}`)

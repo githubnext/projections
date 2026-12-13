@@ -112,6 +112,17 @@ export async function fakeGitHub(repository, {onRequest} = {}) {
       response.writeHead(302, {location: `http://127.0.0.1:${server.address().port}/blobs/${match[1]}`})
       return response.end()
     }
+    if (request.method === 'GET' && (match = /^\/actions\/workflows\/(\d+)\/runs$/u.exec(route))) {
+      const runs = state.runs
+        .filter(
+          run =>
+            run.workflow_id === Number(match[1]) &&
+            run.head_sha === url.searchParams.get('head_sha') &&
+            run.event === url.searchParams.get('event'),
+        )
+        .map(({artifacts, ...run}) => run)
+      return reply(200, {total_count: runs.length, workflow_runs: runs})
+    }
     if (request.method === 'GET' && route === '/actions/runs') {
       const runs = state.runs
         .filter(run => run.head_sha === url.searchParams.get('head_sha') && run.event === url.searchParams.get('event'))
@@ -121,6 +132,18 @@ export async function fakeGitHub(repository, {onRequest} = {}) {
     if (request.method === 'GET' && (match = /^\/commits\/(\w+)$/u.exec(route))) {
       const parents = state.commits.get(match[1])
       return parents ? reply(200, {sha: match[1], parents: parents.map(sha => ({sha}))}) : reply(404)
+    }
+    if (request.method === 'GET' && route === '/pulls') {
+      const base = url.searchParams.get('base')
+      const head = url.searchParams.get('head')
+      return reply(
+        200,
+        [...state.pulls.values()].filter(
+          pull =>
+            (!base || pull.base?.ref === base) &&
+            (!head || `${String(pull.head?.repo?.full_name).split('/')[0]}:${pull.head?.ref}` === head),
+        ),
+      )
     }
     if (request.method === 'GET' && (match = /^\/pulls\/(\d+)$/u.exec(route))) {
       const pull = state.pulls.get(Number(match[1]))

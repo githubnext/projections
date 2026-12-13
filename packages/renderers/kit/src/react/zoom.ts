@@ -3,7 +3,18 @@
 import {useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject} from 'react'
 import {openingFloorPx} from '@githubnext/projections-renderer-sdk/presentation'
 import {placedAttribute} from '../focus.js'
-import {clampZoom, dotGrid, maxZoom, openingZoom, zoomLimits, type ScrollStart, type StageZoom, type StageZoomOptions} from '../zoom.js'
+import {
+  clampZoom,
+  dotGrid,
+  heldZoom,
+  maxZoom,
+  openingZoom,
+  stepZoom,
+  zoomLimits,
+  type ScrollStart,
+  type StageZoom,
+  type StageZoomOptions,
+} from '../zoom.js'
 import {pageWheel, useDragPan} from './drag-pan.js'
 import {useStageCover, useStageInsetTop} from './shell/frame.js'
 import {useControlActions} from './shell/mount.js'
@@ -172,10 +183,16 @@ export function useStageZoom(
 ): StageZoom {
   // `undefined` until the person zooms or pans: the opening zoom, which follows the fit.
   const [chosen, setChosen] = useState<number>()
+  // Whether the person has zoomed or panned: a held scale (`options.hold`) is chosen too, but by the view, not them.
+  const [moved, setMoved] = useState(false)
+  const choose = useCallback((zoom: number) => {
+    setMoved(true)
+    setChosen(zoom)
+  }, [])
   const [held, setHeld] = useState<unknown>()
   if (options.hold && options.hold.key !== held && fit > 0 && options.hold.scale > 0) {
     setHeld(options.hold.key)
-    const zoom = clampZoom(options.hold.scale / fit, fit)
+    const zoom = heldZoom(options.hold.scale / fit, fit, options.hold.below)
     if (zoom !== chosen) setChosen(zoom)
   }
   const opening = options.opening ? clampZoom(options.opening.zoom, fit) : openingZoom(fit, options.floor ?? 0)
@@ -187,9 +204,9 @@ export function useStageZoom(
     current.current = chosen ?? opening
   })
   useControlActions(onAction, {
-    'zoom-in': () => setChosen(clampZoom(current.current * zoomLimits.step, fitted.current)),
-    'zoom-out': () => setChosen(clampZoom(current.current / zoomLimits.step, fitted.current)),
-    'zoom-fit': () => setChosen(1),
+    'zoom-in': () => choose(stepZoom(current.current, zoomLimits.step, fitted.current)),
+    'zoom-out': () => choose(stepZoom(current.current, 1 / zoomLimits.step, fitted.current)),
+    'zoom-fit': () => choose(1),
   })
   // A canvas gesture: Ctrl/⌘-wheel (and trackpad pinch, which browsers report the same way) zooms.
   // React's wheel listeners are passive, so this one is registered directly to be able to prevent page zoom.
@@ -199,13 +216,16 @@ export function useStageZoom(
     const onWheel = (event: globalThis.WheelEvent) => {
       if (!event.ctrlKey && !event.metaKey) return
       event.preventDefault()
-      setChosen(clampZoom(current.current * Math.exp(-event.deltaY / 400), fitted.current))
+      choose(stepZoom(current.current, Math.exp(-event.deltaY / 400), fitted.current))
     }
     element.addEventListener('wheel', onWheel, {passive: false})
     return () => element.removeEventListener('wheel', onWheel)
-  }, [scroller])
+  }, [scroller, choose])
   // Panning keeps the opening zoom: a later resize no longer recomputes it.
-  const onMove = useCallback(() => setChosen(previous => previous ?? current.current), [])
+  const onMove = useCallback(() => {
+    setMoved(true)
+    setChosen(previous => previous ?? current.current)
+  }, [])
   // A larger stage raises the fit, which can lower the most a zoom may be.
   const shown = Math.min(chosen ?? opening, maxZoom(fit))
   const keep = useScrollAnchor(
@@ -218,7 +238,7 @@ export function useStageZoom(
   )
   useDotGrid(scroller, fit * shown)
   useDragPan(scroller)
-  return {zoom: shown, scale: fit * shown, keep}
+  return {zoom: shown, scale: fit * shown, keep, moved}
 }
 
 /**

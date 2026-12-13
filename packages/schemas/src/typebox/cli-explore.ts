@@ -22,6 +22,12 @@ export const CandidateNeedSchema = define(
         description: "Whether the definition can't extract as proposed until it is met; `projections adopt` refuses such a candidate.",
       }),
     ),
+    fails: Type.Optional(
+      Type.Boolean({
+        description:
+          'Whether every extraction of the working tree as proposed fails until it is met, though the definition can still be adopted to configure. Older revisions may still extract, so a sweep and `projections adopt` still try it.',
+      }),
+    ),
     prepare: Type.Optional(PrepareStepSchema),
   }),
 )

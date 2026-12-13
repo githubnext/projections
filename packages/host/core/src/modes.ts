@@ -29,6 +29,12 @@ export {defaultComparisonMode, defaultComparisonModes, orderComparisonModes}
 /** Whether a mode presents both revisions in two frames (side by side or swipe). */
 export const twoPaneMode = (mode: ComparisonMode) => mode === 'side-by-side' || mode === 'swipe'
 
+/**
+ * The before pane the stage keeps, hidden, while one frame shows, so side by side and swipe show again at once: it
+ * isn't shown, so nothing it draws is an item's place on screen or covers another frame.
+ */
+export const keptPaneSelector = '[data-pane-kept]'
+
 /** A chosen mode if the renderer supports it, else its default: diff when supported, else side by side (`defaultComparisonMode`). */
 export function clampMode(chosen: ComparisonMode | undefined, available: readonly ComparisonMode[]): ComparisonMode {
   const modes = available.length ? available : defaultComparisonModes

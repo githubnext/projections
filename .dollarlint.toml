@@ -61,8 +61,11 @@ exclude = [
   # One view as both agent adapters read it, the shared input of packages/cli/src/tools/replay.rs and the VS Code
   # extension's agent-views test, which check every field of it.
   "packages/cli/tests/fixtures/agent-views.json",
-  # The polyglot example's sample application data, in the example's own format.
+  # The polyglot example's sample application data, in the example's own format, and the two revisions of it the
+  # Mermaid example's fixture compares.
   "examples/polyglot/services.json",
+  "examples/mermaid/test/fixtures/services.before.json",
+  "examples/mermaid/test/fixtures/services.after.json",
 ]
 
 [schemas]
@@ -183,6 +186,11 @@ schema = "https://schemas.projections.githubnext.com/definition/v0.json"
 [[schemas.associations]]
 file = "examples/polyglot/.projections/*/projection.json"
 schema = "https://schemas.projections.githubnext.com/definition/v0.json"
+
+# A saved comparison, as `projections compare --output` writes it: the Mermaid example's fixture.
+[[schemas.associations]]
+file = "examples/mermaid/test/fixtures/*.comparison.json"
+schema = "https://schemas.projections.githubnext.com/comparison-document/v0.json"
 
 # Saved extractions, as `projections show --output` writes them: the saved comparison example's inputs.
 [[schemas.associations]]

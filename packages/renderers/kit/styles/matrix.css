@@ -50,6 +50,17 @@
   display: inline-flex;
   border-radius: var(--projections-radius-sm);
 }
+/* A heading that names an item the host selects (`MatrixValue` `id`) is a button drawn as the heading. */
+.pk button.pk-matrix-value {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
 .pk .pk-matrix-value[data-change] {
   margin: 0 calc(-1 * var(--projections-space-1));
   padding: 0 var(--projections-space-1);

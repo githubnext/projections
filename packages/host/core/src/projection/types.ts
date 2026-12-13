@@ -461,6 +461,8 @@ export interface ProjectionController {
 /** @internal Everything `ProjectionStage` needs from the controller. */
 export interface StageBinding {
   init: InitPayload
+  /** The init of side by side's and swipe's panes, which a kept before pane holds while diff shows. */
+  pairedInit: InitPayload
   environment: RendererEnvironment
   progressPayload: ProgressPayload
   endpoints: Record<Side, ProgressPayload>

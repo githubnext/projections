@@ -60,6 +60,13 @@ Running `projections init --renderer custom` scaffolds a renderer wired up this
 way, and `projections check` will warn you if a renderer does not provide a diff
 mode.
 
+Declare the nouns for the kinds you draw as plain data in
+`rendererConfig({nouns})` (`DeclaredNouns`): a singular and a plural per kind,
+with `summary: false` for a kind you name but leave out of the summary bar, or
+`false` for a kind you never draw. The build writes them into `renderer.json`
+and, with `view`, passes them to the kit unless the view's `options` give nouns
+of their own; with `entry`, pass the same object to `mountRenderer`.
+
 ## Install @githubnext/projections-sdk
 
 Your renderer only needs one Projections dependency:

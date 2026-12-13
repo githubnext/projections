@@ -1,4 +1,4 @@
-import {humanizeKind, summaryItems, type SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
+import {summaryItems, type SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
 import {
   rendererLimits,
   type ControlValue,
@@ -67,24 +67,38 @@ function withoutIds({ids: _ids, ...fact}: SummaryFactItem): SummaryFactItem {
   return fact
 }
 
+/** One kind's entry in `nouns`: its collection's key (`entities:index`) first, then the bare kind. */
+function nounEntry(nouns: SummaryNouns, kind: string, collection: 'entities' | 'relationships') {
+  if (typeof nouns === 'function') return nouns(kind, collection)
+  const key = [`${collection}:${kind}`, kind].find(name => Object.hasOwn(nouns, name))
+  return key === undefined ? undefined : nouns[key]
+}
+
 /**
- * A kind's words, as the summary bar words its count: the definition's noun (`presentation.kinds.<kind>.noun`), else
- * the renderer's (`SummaryNouns`), else the host's (`humanizeKind`).
+ * `refined` over `base`: each kind's entry in `refined` where it has one, else in `base`. A renderer's static
+ * `declaredNouns` is the base its document's words (`nounsOf`) refine.
  */
-export function kindNoun(kind: string, kinds?: RendererProjection['kinds'], nouns?: SummaryNouns): SummaryNoun {
+export function refinedNouns(base: SummaryNouns | undefined, refined: SummaryNouns | undefined): SummaryNouns | undefined {
+  if (!base || !refined) return refined ?? base
+  return (kind, collection) => nounEntry(refined, kind, collection) ?? nounEntry(base, kind, collection)
+}
+
+/**
+ * A kind's declared words: the definition's noun (`presentation.kinds.<kind>.noun`), else the renderer's
+ * (`SummaryNouns`); `undefined` when neither declares one. What the kit draws counts a kind in them, never in words
+ * it derives (`kindCountText`).
+ */
+export function declaredKindNoun(kind: string, kinds?: RendererProjection['kinds'], nouns?: SummaryNouns): SummaryNoun | undefined {
   const defined = kinds !== undefined && Object.hasOwn(kinds, kind) ? kinds[kind]?.noun : undefined
   if (defined !== undefined) return {singular: defined.singular, plural: defined.plural}
-  const rendererEntry = () => {
-    if (typeof nouns === 'function') return nouns(kind, 'entities')
-    return nouns !== undefined && Object.hasOwn(nouns, kind) ? nouns[kind] : undefined
-  }
-  const entry = rendererEntry()
+  // An entity kind's key names its collection (`entities:index`) where a relationship kind shares its name.
+  const entry = nouns === undefined ? undefined : nounEntry(nouns, kind, 'entities')
   const entryWords = () => {
     if (typeof entry !== 'object') return undefined
     return 'distinct' in entry ? entry.noun : entry
   }
   const words = entryWords()
-  return words ? {singular: words.singular, plural: words.plural} : humanizeKind(kind)
+  return words ? {singular: words.singular, plural: words.plural} : undefined
 }
 
 /**
@@ -190,4 +204,4 @@ export type {
   SummaryNoun,
 } from '@githubnext/projections-renderer-sdk/protocol'
 export type {SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
-export {humanizeKind, summarySentence} from '@githubnext/projections-renderer-sdk/presentation'
+export {summarySentence} from '@githubnext/projections-renderer-sdk/presentation'

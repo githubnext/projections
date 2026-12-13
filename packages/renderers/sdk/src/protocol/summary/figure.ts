@@ -10,6 +10,19 @@ export interface SummaryNoun {
   plural: string
 }
 
+/**
+ * A kind's declared noun: its words, and `summary: false` for a kind a renderer draws and names (a fold of them reads
+ * `14 triggers removed`) but never counts in the summary bar.
+ */
+export type DeclaredNoun = SummaryNoun & {summary?: false}
+
+/**
+ * A renderer's static words for every kind it draws, by `kind` or `collection:kind` (`entities:index`): a
+ * `DeclaredNoun`, or `false` for a kind it never draws (a relationship or structure kind). Plain literals, so the
+ * built-ins projection reads them as source; a renderer's `nounsOf` only refines them for one document.
+ */
+export type DeclaredNouns = Readonly<Record<string, DeclaredNoun | false>>
+
 /** Whether a value is a summary count: a non-negative safe integer. */
 export const summaryCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0
 

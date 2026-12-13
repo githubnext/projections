@@ -26,6 +26,7 @@ export function createStageBinding({memo}: Memos, handlers: StageHandlers) {
       annotations: AnnotationMark[],
     ): StageBinding => ({
       init: payloads.init,
+      pairedInit: payloads.pairedInit,
       environment: payloads.environment,
       progressPayload: payloads.progressPayload,
       endpoints: payloads.endpoints,

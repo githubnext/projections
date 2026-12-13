@@ -43,13 +43,12 @@ conventions are often where a change's real meaning is.
 Here is an example. A large Go service registers its HTTP routes in the normal
 way, so `go-request-flows` draws them. Its agent tools are different: each tool
 is a string constant, and what a tool can do is decided by which predicate's
-`switch` lists that constant (a read-only predicate, a predicate for writes that
-must not repeat, a predicate for effects with receipts), and by a
-`switch call.ToolName` that dispatches it. A pull request that moves one
-constant from the read-only list to the two write lists changes what that tool
-can do, and that's exactly what a reviewer needs to see. No call changed,
-though, so a call-graph extractor can't tell, and no list of function names in
-an input could describe the convention well.
+`switch` lists that constant (a read-only list, or one of the lists of writes),
+and by a `switch` on the call's name that dispatches it. A pull request that
+moves one constant from the read-only list to the two write lists changes what
+that tool can do, and that's exactly what a reviewer needs to see. No call
+changed, though, so a call-graph extractor can't tell, and no list of function
+names in an input could describe the convention well.
 
 Before this rule, the team had two choices:
 
@@ -331,47 +330,78 @@ core instead of each inventing one.
    `repository-map`, `command-output`, `renderer-scenarios` and `gallery` come
    last because they have little to extend.
 
-### Next API gap: branch conditions and slice arguments
+### Path dispatch and method scopes (landed)
 
 The `go-request-flows` pilot expressed a large Go service's tools, events,
 commands, background loops and systems in passes of a few lines each. One
-convention it couldn't express is hand-written path dispatch: routes that a
-handler serves by testing path segments rather than by registering them.
+convention it couldn't express at first is hand-written path dispatch: routes
+that a handler serves by testing path segments rather than by registering them.
 
 ```go
-func (h *Handler) api(w http.ResponseWriter, r *http.Request) {
-	path := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/"), "/")
+func (h *Handler) shop(w http.ResponseWriter, r *http.Request) {
+	path := strings.Split(strings.TrimPrefix(r.URL.Path, "/shop/"), "/")
 	switch {
-	case len(path) == 2 && path[0] == "projects":
-		h.project(w, r, path[1])
-	case len(path) >= 3 && path[0] == "projects" && path[2] == "items":
-		h.items(w, r, path[1], path[2:])
+	case len(path) == 2 && path[0] == "stores":
+		h.store(w, r, path[1])
+	case len(path) >= 3 && path[0] == "stores" && path[2] == "orders":
+		h.orders(w, r, path[1], path[2:])
 	}
 }
 
-func (h *Handler) items(w http.ResponseWriter, r *http.Request, project string, path []string) {
-	if len(path) == 2 && path[1] == "archive" {
-		h.archive(w, r, project) // POST /api/projects/{}/items/archive
+func (h *Handler) orders(w http.ResponseWriter, r *http.Request, store string, path []string) {
+	if len(path) == 2 && path[1] == "refund" {
+		h.refund(w, r, store) // POST /shop/stores/{}/orders/refund
 	}
 }
 ```
 
-Each branch is a route: `/api/projects/{}` and `/api/projects/{}/items/…`, and
-`items` refines the second with the segments it tests in the slice it was given.
-Expressing this needs two facts the core doesn't have yet:
+Each branch is a route: `/shop/stores/{}`, and `orders` refines
+`/shop/stores/{}/orders/…` with the segments it tests in the slice it was given.
+`requestflows` now has the facts this needs, and utilities built on them:
 
-- **Branch conditions.** For each `if` and `case`, the conjunction of what its
-  condition tests (`len(path) == 2`, `path[0] == "projects"`, a call to a
-  predicate such as `remoteAttemptTool(call.ToolName)`) and what the branch
-  calls. A subject must be able to be an index expression (`path[0]`, whose
-  `Expression` gains an index step), and a test can be a comparison of `len(x)`.
-- **Slice-argument flow.** For each call, which caller expression each argument
-  is (`path[2:]` is the caller's `path` from index 2), so a pass can carry the
-  segments a dispatcher matched into the one it hands the rest of the path to.
+- **Branches.** Each `if` body and `case` with its conditions read structurally
+  (comparisons with constants of a value, an element at a constant index such as
+  `path[0]`, or a length; `||` alternatives; anything else an opaque term with
+  the functions it calls), the branch it's inside, its sibling cases and the
+  earlier branches that return before it.
+- **Calls.** Each call of a module function with its branch and the arguments
+  that are a variable or a slice of one (`path[2:]` is the caller's `path` from
+  index 2), mapped to the callee's parameters.
+- **Records.** Each struct literal in a table, field by field, so a table of
+  public routes names its rows.
+- **`Analysis.PathRoutes`** reads a path dispatcher's routes, following the
+  segments it hands on through any number of dispatchers.
+- **`Facts.ForMethod`** scopes reach to one request method, and
+  `BoundaryReachFor` gives each entry point its own `Classify`, so a `GET` route
+  doesn't take on what its handler does only for `PUT`.
 
-With those, the convention is a pass that walks from the handler, joins the
-segments each branch matches to its inherited prefix, and adds a route entry
-point running what the branch calls. A predicate-guarded branch, a case that
-runs only when a predicate lists the tool, uses the same branch facts. That's
-the remaining difference between the pilot's convention pass and the service's
-own extractor for its tools.
+On the service, a convention pass of about 120 lines on top of these finds every
+API route the service's own 580-line route extractor finds, several under more
+exact names.
+
+### Functions injected as fields (landed)
+
+Reach follows calls. One convention it couldn't see at first is a function
+injected into a struct field and handed on rather than called:
+
+```go
+type Service struct {
+	audit func(ctx context.Context, event string) error // set to the audit log at startup
+}
+
+func (s *Service) queue() *jobs.Queue {
+	return jobs.NewQueue(s.db).OnDone(s.audit) // the queue calls it later
+}
+```
+
+The module never calls `s.audit`, yet every job the queue finishes writes the
+audit log. The core already counted naming a declared function
+(`OnDone(s.flush)`) as reaching it, and it kept every function the module stores
+in a function-typed field, variable or parameter. Now handing such a holder on,
+as a call's argument or a struct literal's field value, also reaches every
+function stored there. That works however the field was set: directly, from a
+constructor's argument, or from another field. It also works when the component
+it's handed to is a boundary that reach doesn't follow, such as a client a
+convention's `Classify` crosses. `queue` then reaches the audit log, and so does
+every route that calls `queue`. The built-in's own output is unchanged on its
+fixtures.

@@ -372,6 +372,27 @@ test('comparison schema bounds shapes structurally without replacing engine vali
   )
 })
 
+test("a definition's kinds present their fields: a phrase of 1 to 64 characters for each of at most 16 fields", () => {
+  const presenting = fields => ({...definition, presentation: {kinds: {dependencies: {color: 'blue', fields}}}})
+  const fields = count => Object.fromEntries(Array.from({length: count}, (_, index) => [`field${index}`, {phrase: 'requires'}]))
+  for (const [presented, valid] of [
+    [{version: {phrase: 'requires'}}, true],
+    [{version: {phrase: 'is pinned to'}, resolved: {}}, true],
+    [{version: {phrase: 'x'.repeat(64)}}, true],
+    [fields(16), true],
+    [{version: {phrase: ''}}, false],
+    [{version: {phrase: '   '}}, false],
+    [{version: {phrase: 'x'.repeat(65)}}, false],
+    [{version: {phrase: 'requires', noun: 'range'}}, false],
+    [{version: 'requires'}, false],
+    [{'': {phrase: 'requires'}}, false],
+    [{['x'.repeat(65)]: {phrase: 'requires'}}, false],
+    [fields(17), false],
+  ]) {
+    assert.equal(validate('definition', presenting(presented)), valid, JSON.stringify(presented))
+  }
+})
+
 test('scenarios schema accepts inline, path, single-extraction, custom-comparator and bundle-renderer scenarios', () => {
   const scenarios = (...items) => ({format: 'projections.scenarios', version: 0, title: 'Graph', renderer: 'graph', scenarios: items})
   for (const valid of [

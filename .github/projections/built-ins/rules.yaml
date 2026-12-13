@@ -1,0 +1,58 @@
+# yaml-language-server: $schema=../../../packages/schemas/schemas/rules/v0.json
+# What every built-in declares, judged on each revision's built-ins extraction (docs/guides/structural-verification.md):
+# each kind a built-in extractor emits, as its golden outputs show, has words its default renderer declares, so
+# nothing the built-ins draw is counted in the undeclared form (`job (14) removed` rather than `14 jobs removed`).
+format: projections.rules
+version: 0
+
+selectors:
+  entities:
+    extractors:
+      description: The built-in extractors, in the catalog.
+      kind: class
+    kinds:
+      description: Each kind a built-in extractor's golden outputs hold, with its default renderer's declared entry.
+      kind: property
+    hidden:
+      description: Kinds their renderer declares `false`, never drawn.
+      in: kinds
+      data: {declared: hidden}
+
+rules:
+  - id: built-in-kinds-have-nouns
+    description: >-
+      Every kind a built-in extractor emits has an entry in its default renderer's declared nouns (`nouns` in its
+      rendererConfig): a singular and a plural noun, or `false` for a kind it never draws.
+    enforcement: required
+    must:
+      select: kinds
+      expression: >-
+        has(item.data.declared) && (item.data.declared == 'hidden' || (has(item.data.noun.singular) &&
+        has(item.data.noun.plural)))
+      message: >-
+        prose.code(item.data.kind) + ' (' + item.data.collection + ', from ' + prose.code(item.data.extractor) + ') '
+        + (has(item.data.declared) ? 'has no singular and plural noun' : 'has no entry') + ' in the declared nouns of '
+        + prose.code(item.data.renderer) + '.'
+
+  - id: only-relationships-are-hidden
+    description: >-
+      A renderer declares `false` only for relationship kinds: an entity kind is drawn, so it needs a noun (with
+      `summary: false` when the summary bar leaves it out).
+    enforcement: required
+    must:
+      select: hidden
+      expression: item.data.collection == 'relationships'
+      message: >-
+        prose.code(item.data.renderer) + ' declares the entity kind ' + prose.code(item.data.kind) + ' false; it is
+        drawn, so it needs a noun.'
+
+  # Advisory: a built-in without golden outputs has kinds no rule here can see.
+  - id: built-ins-have-golden-outputs
+    description: >-
+      Every built-in extractor has a golden output, an extraction its tests compare a run with, so the kinds it emits
+      can be checked.
+    enforcement: advisory
+    must:
+      select: extractors
+      expression: has(item.data.goldens)
+      message: prose.code(item.data.name) + ' has no golden output (a `*.expected.json` its tests compare with).'

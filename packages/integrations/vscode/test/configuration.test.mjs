@@ -52,7 +52,8 @@ test('the tab shows a provenance badge only when the result is unusual', () => {
 })
 
 test('Go to Source… lists the files behind a projection, grouped, in order', () => {
-  const docs = name => `${name}s/built-in.md`
+  const folders = {extractor: 'extractors', comparator: 'comparators', renderer: 'renderers'}
+  const docs = part => `${folders[part]}/built-in.md`
   // Built-ins only: the definition is the one file; the parts are their bundled docs and Configure….
   const builtIns = sourceItems({
     definition: '.github/projections/packages/projection.json',

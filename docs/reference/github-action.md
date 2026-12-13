@@ -55,6 +55,7 @@ Every input is optional.
 | `verification-failed` | Number of projections whose structural rules failed. |
 | `artifact-id` | ID of the uploaded Actions artifact. |
 | `attestation-url` | URL of the artifact manifest's attestation, when attest is true. |
+| `cli-path` | The Projections CLI the Action installed, for later steps of the job. |
 | `cli-version` | The CLI's --version output. |
 | `snapshots-directory` | The snapshots directory (PNG files and snapshots.json), when snapshots is set. |
 | `snapshots-artifact-id` | ID of the uploaded snapshots artifact. |
@@ -81,6 +82,7 @@ Every input is optional.
 | `branch` |  | A dedicated branch to commit to (created without history when missing; never the default branch or a pull request's base or head). Empty commits a push's snapshots to the default branch, while it is still at the projected commit. A pull request's snapshots go under pull/<number>/ on this branch and need it; a pull request run from a fork gets a read-only token and commits nothing. |
 | `path` | `.github/projections/snapshots` | Repository directory, on the branch committed to, for a push's snapshots (<id>.light.png and <id>.dark.png). |
 | `message` | `Update Projections snapshots` | Commit message for a push's snapshots. |
+| `run-id` |  | Only on a workflow_run event: the ID of the pull request run whose comparison's images these are. Set it when a base branch's push run triggered the workflow, from the compare command's run. Empty uses the run that triggered the workflow. |
 | `token` | `${{ github.token }}` | Token that commits them; it needs contents write, and on a workflow_run event pull-requests read, to tell which pull request the triggering run ran for. |
 
 ### Outputs
@@ -107,8 +109,10 @@ Every input is optional.
 | Input | Default | Description |
 |---|---|---|
 | `run-id` | `${{ github.event.workflow_run.id }}` | The pull request's Projections run to compare. The default, on a workflow_run event, is the run that triggered this one. |
+| `expected-base` |  | Compare only when the pull request's merge commit merges into this commit, else skip: the base branch commit whose run's completion triggered the comparison. Empty compares with whatever the merge commit merges into. |
 | `artifact-name` | `projections` | The artifact the Projections Action uploads in both runs (its artifact-name). |
 | `comparison-artifact-name` | `projections-comparison` | The name to upload the comparison under. |
+| `html` | `false` | Also export each projection the pull request changes as a self-contained interactive viewer, <id>.html, drawn as the images are, and upload them as the <comparison-artifact-name>-html artifact. 'true' exports them. |
 | `retention-days` | `0` | Days to keep the comparison artifact (0 uses the repository default). |
 | `token` | `${{ github.token }}` | Token that reads the runs, their artifacts and the pull request (actions read); installing the CLI takes none. |
 
@@ -120,6 +124,11 @@ Every input is optional.
 | `number` | The pull request's number. |
 | `directory` | The comparison directory (comparison.json, snapshots.json and the images). |
 | `notable` | 'true' when the pull request affects a projection, or the base wasn't projected yet. |
+| `html` | With html, a JSON array of the viewers exported, [{id, path}], each path relative to html-directory and to the html artifact. |
+| `html-directory` | With html, the directory holding the viewers. |
+| `html-artifact-id` | With html, ID of the uploaded viewers' artifact. |
+| `html-artifact-url` | With html, URL of the uploaded viewers' artifact. |
+| `cli-path` | The Projections CLI the comparison installed, for later steps of the job. |
 | `artifact-id` | ID of the uploaded comparison artifact. |
 | `artifact-url` | URL of the uploaded comparison artifact. |
 
@@ -143,7 +152,7 @@ Every input is optional.
 | `artifact-name` | `projections-comparison` | The comparison artifact to download when comparison is empty (the compare command's comparison-artifact-name). |
 | `images` |  | The publish command's images output, for the comparison's images. Empty links the comparison artifact instead. |
 | `artifact-url` |  | URL of the comparison artifact, for the comment to link (the compare command's artifact-url output). |
-| `token` | `${{ github.token }}` | Token that comments; it needs pull-requests write, and actions read outside a workflow_run event, to read the compared run. |
+| `token` | `${{ github.token }}` | Token that comments; it needs pull-requests write, and actions read unless the compared pull request run triggered this one, to read that run. |
 
 ### Outputs
 

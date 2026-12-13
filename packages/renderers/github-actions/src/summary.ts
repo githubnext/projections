@@ -1,16 +1,12 @@
 import type {SummaryFactContext, SummaryFactItem, SummaryNouns} from '@githubnext/projections-renderer-kit'
 import type {Entity} from '@githubnext/projections-schemas'
 import {jobData} from './model.js'
+import {declaredNouns} from './declared-nouns.js'
 
 const noun = (singular: string, plural: string) => ({singular, plural})
 
 /** The summary bar's words: jobs and the needs between them. The start card and its arrows are structure. */
-export const workflowNouns: SummaryNouns = {
-  job: noun('job', 'jobs'),
-  trigger: false,
-  'relationships:precedes': noun('need', 'needs'),
-  'relationships:triggers': false,
-}
+export const workflowNouns: SummaryNouns = declaredNouns
 
 /** How many runs a revision's jobs start, a matrix job its expanded runs and any other one, when every matrix is known. */
 function runs(entities: readonly (Entity | undefined)[]): number | undefined {

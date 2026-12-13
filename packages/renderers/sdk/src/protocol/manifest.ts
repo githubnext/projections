@@ -2,6 +2,8 @@
 import {domainSchemas, vocabularyNames, type DomainSchema, type ExtractionOf, type Vocabulary} from '@githubnext/projections-schemas'
 import {parseComparisonModes, type ComparisonMode} from './comparison-modes.js'
 import {record, keys} from './validation.js'
+import {parseDeclaredNouns} from './declared-nouns.js'
+import type {DeclaredNouns} from './summary/figure.js'
 import {protocolLimits} from '../constants.js'
 
 /** Manifest each renderer bundle ships as `renderer.json` beside its `index.html`. */
@@ -20,6 +22,8 @@ export interface RendererManifest {
   comparisonModes?: ComparisonMode[]
   /** The extractions the bundle presents; absent means any. See `RendererAccepts`. */
   accepts?: RendererAccepts[]
+  /** The renderer's words for the kinds it draws; absent means it declares none. See `DeclaredNouns`. */
+  nouns?: DeclaredNouns
 }
 
 /**
@@ -84,12 +88,12 @@ export function parseAccepts(value: unknown): RendererAccepts[] | undefined {
  * Validates a parsed `renderer.json` strictly and returns a normalized copy without unknown or absent fields.
  *
  * @throws `Error` naming the first problem: another format or version, an unknown field, a `name` that isn't a
- * lowercase identifier, a `title` outside 1-200 characters, `handles` that aren't at most 100 renderer names, or
- * `comparisonModes` or `accepts` that aren't distinct known entries.
+ * lowercase identifier, a `title` outside 1-200 characters, `handles` that aren't at most 100 renderer names,
+ * `comparisonModes` or `accepts` that aren't distinct known entries, or `nouns` that aren't declared nouns.
  */
 export function parseRendererManifest(value: unknown): RendererManifest {
   if (!record(value) || value.format !== 'projections.renderer' || value.version !== 0) throw new Error('Unsupported renderer manifest')
-  if (!keys(value, ['format', 'version', 'name', 'title', 'handles', 'comparisonModes', 'accepts'])) {
+  if (!keys(value, ['format', 'version', 'name', 'title', 'handles', 'comparisonModes', 'accepts', 'nouns'])) {
     throw new Error('Renderer manifest has unknown fields')
   }
   const name = value.name
@@ -110,6 +114,10 @@ export function parseRendererManifest(value: unknown): RendererManifest {
   if (value.accepts !== undefined && !accepts) {
     throw new Error('Renderer manifest accepts must be distinct domain schemas, each with an optional vocabulary')
   }
+  const nouns = value.nouns === undefined ? undefined : parseDeclaredNouns(value.nouns)
+  if (value.nouns !== undefined && !nouns) {
+    throw new Error('Renderer manifest nouns must map kinds to a singular and plural noun, or to false')
+  }
   return {
     format: 'projections.renderer',
     version: 0,
@@ -118,6 +126,7 @@ export function parseRendererManifest(value: unknown): RendererManifest {
     handles: [...handles],
     ...(modes ? {comparisonModes: modes} : {}),
     ...(accepts ? {accepts} : {}),
+    ...(nouns ? {nouns} : {}),
   }
 }
 

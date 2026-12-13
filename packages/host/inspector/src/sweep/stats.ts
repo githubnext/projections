@@ -1,5 +1,5 @@
 import type {Sweep, SweepCell, SweepChange, SweepProjection} from '../types.js'
-import {plural} from '../plural.js'
+import {countWords, plural} from '../plural.js'
 
 /** How a change reads: its pull request number, else its short commit. */
 export function changeLabel(change: Pick<SweepChange, 'number' | 'after'>): string {
@@ -16,7 +16,7 @@ export function cellSummary(cell: Pick<SweepCell, 'status' | 'changes' | 'steps'
   if (cell.presence === 'removed') return 'Removed in this change'
   if (cell.presence === 'absent') return 'Not in either revision'
   if (cell.status === 'unchanged') return 'No change'
-  return `${plural(cell.changes ?? 0, 'change')}, ${plural(cell.steps ?? 0, 'step')}${cell.versionOnly ? ', only versions' : ''}`
+  return `${plural(cell.changes ?? 0, countWords.change)}, ${plural(cell.steps ?? 0, countWords.step)}${cell.versionOnly ? ', only versions' : ''}`
 }
 
 /** Where a cell opens: the Inspector on that pair, with the working tree's projection code. */
@@ -110,7 +110,7 @@ export function statsText(stats: ColumnStats): {summary: string; hint?: string} 
   const ran = stats.swept - stats.failed - stats.added - stats.removed - stats.absent
   const changed = stats.failed
     ? `changed in ${stats.changed} of the ${ran} it ran on`
-    : `Changed in ${stats.changed} of ${plural(stats.swept, 'change')}`
+    : `Changed in ${stats.changed} of ${plural(stats.swept, countWords.change)}`
   const presence = [
     stats.added ? `added on ${stats.added}` : '',
     stats.removed ? `removed on ${stats.removed}` : '',
@@ -119,8 +119,8 @@ export function statsText(stats: ColumnStats): {summary: string; hint?: string} 
   const summary =
     stats.signal === 'failed'
       ? failed
-      : `${stats.failed ? `${failed} · ` : ''}${changed}${stats.changed ? ` · median ${plural(stats.median, 'change')}` : ''}${
-          stats.bots ? ` · ${plural(stats.bots, 'bot update')}` : ''
+      : `${stats.failed ? `${failed} · ` : ''}${changed}${stats.changed ? ` · median ${plural(stats.median, countWords.change)}` : ''}${
+          stats.bots ? ` · ${plural(stats.bots, countWords.botUpdate)}` : ''
         }${stats.versionOnly ? ` · only versions on ${stats.versionOnly}` : ''}${presence.length ? ` · ${presence.join(', ')}` : ''}`
   const hint = {
     failed: 'Failed on every change; a failed cell says why',

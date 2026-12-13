@@ -32,19 +32,19 @@ bar handles the change counts (see
 For modified cards, `changedFields(row)` supplies the field-level changes drawn
 inline. A modified relationship's changes (a dependency's version requirement, a
 call's weight) are drawn on the card it points to, after the card's own, each
-led by the card it comes from (`← checkout version`, then `2.3.1 → 2.4.0`): by
-default every data field that changed (`relationshipLines`), or what
-`changedRelationshipFields(row)` returns (`false` draws none). A relationship
-change the card's detail already shows (a dependency's resolved version) isn't
-repeated there, and a relationship whose ends changed is drawn as its old and
-new routes instead. Diff cards show their data in full (`diffCardText`): kind
-lines, names, versions, and values wrap with `wrapText` and the card expands to
-hold them. Lines break only between words: after a space or one of
-`, . _ / - :`, or before a capital that starts a word inside a camelCase name or
-a `(`, `[` or `<` that opens an argument list, index or generic, never inside a
-word. Only a word longer than a whole line is cut with an ellipsis, and the
-card's tooltip has it whole. If a value exceeds six lines, the card notes that
-the full value is in the detail panel.
+led by the card it comes from in the field's declared phrase, if any
+(`checkout requires 2.3.1 → 2.4.0`, else `← checkout version`): by default every
+changed data field (`relationshipLines`), or `changedRelationshipFields(row)`. A
+relationship change the card's detail already shows (a dependency's resolved
+version) isn't repeated there, and a relationship whose ends changed is drawn as
+its old and new routes instead. Diff cards show their data in full
+(`diffCardText`): kind lines, names, versions, and values wrap with `wrapText`
+and the card expands to hold them. Lines break only between words: after a space
+or one of `, . _ / - :`, or before a capital that starts a word inside a
+camelCase name or a `(`, `[` or `<` that opens an argument list, index or
+generic, never inside a word. Only a word longer than a whole line is cut with
+an ellipsis, and the card's tooltip has it whole. If a value exceeds six lines,
+the card notes that the full value is in the detail panel.
 
 Several props tailor how cards look and behave:
 
@@ -113,6 +113,12 @@ whole, then the most of the cards their changed relationships join, in the room
 the host's bands leave; its edges then move off cards they would cut, but never
 so far that a changed card it showed leaves the view.
 
+**Changing scope.** Switching between Changes and All moves the cards from one
+layout to the other, slowing to a stop as they land (`viewChangeMix`; at once
+with reduced motion), the card in view both scopes draw kept in place at the
+scale drawn. A fold's members open out of its card and fold back into it; a
+relationship only one scope draws stays on its cards and fades with them.
+
 Hubs widen automatically to provide a separate port for each incoming
 relationship (`fanInWidths`). Routes from a sibling block are counted once
 rather than once for each card. A hovered, focused or selected relationship is
@@ -130,17 +136,17 @@ while, a delayed status message appears; when step order changes, the previous
 layout stays on screen until the next one is ready. Framing is computed across
 all layouts so the view never zooms while scrubbing.
 
-In the DOM, cards carry `data-entity-id`, while links carry `data-entity-id`
-(the relationship ID), `data-edge-key`, `data-from`, `data-to`, and `data-end`
-(the arrow tip in SVG units). The scroll container carries
-`data-projections-scroll="graph"` and `data-zoom`. Users zoom with the
-host-drawn `graphCanvasControls` actions (`zoom-in`, `zoom-out`, `zoom-fit`) or
-Ctrl/⌘-wheel and pinch inside the frame, and pan by scrolling. For a single DAG
-extraction of `job`s, each complete shared-prerequisite stage routes through a
-single join/split junction node in the ELK graph with a menu to inspect each
-dependency. Up to `graphEntityLimit` (500) entities are rendered; past that the
-canvas keeps changes, then the most connected entities and the relationships
-among them, and its `Notice` says what it left out.
+Cards carry `data-entity-id`; links carry it too (the relationship ID), with
+`data-edge-key`, `data-from`, `data-to` and `data-end` (the arrow tip in SVG
+units); the scroll container carries `data-projections-scroll="graph"` and
+`data-zoom`. People zoom with `graphCanvasControls` (`zoom-in`, `zoom-out`,
+`zoom-fit`), Ctrl/⌘-wheel or pinch, and pan by scrolling. A DAG of `job`s routes
+each shared-prerequisite stage through one junction with a menu of its
+dependencies. Past `graphEntityLimit` (500) entities, the changes then the most
+connected are drawn, and a `Notice` says what was left out. Opened on an item it
+presents (`focus.id`, as `--entity` sends), it lays out the item and up to 40
+entities nearest it, centred on it, and until zoomed or panned draws only the
+cards wholly in view and the lines between them.
 
 **Graph layout.** Calling
 `layoutGraph(nodes, edges, {orientation, compound, junctions, hints})` runs
@@ -181,11 +187,16 @@ its loop.
 container, or at the top level, whose container stays. The card takes their kind
 and status, so it is drawn in the removed style, and counts them with the
 definition's noun (`presentation.kinds.<kind>.noun`, else the renderer's
-`nouns`, else the host's words): "48 tables removed". A renderer that draws
-cards under kinds of its own, other than the kinds the summary bar counts (the
-dependency graph draws an npm workspace's `external-package`s as packages),
-provides its words for them around the canvas with `KindNouns`, built from the
-frame's (`useKindNoun`). It stands for the cards, the parts they contain and
+`nouns`): "48 tables removed". With neither, it writes the kind exactly as
+extracted with the count after it, "table (48) removed": the kit never derives a
+plural from a kind's name (`kindCountText`). A renderer that draws cards under
+kinds of its own, other than the kinds the summary bar counts (the dependency
+graph draws an npm workspace's `external-package`s as packages), provides its
+words for them around the canvas with `KindNouns`, built from the frame's
+(`useKindNoun`, which gives `undefined` for a kind nothing declares words for).
+The Changes scope's folds and neighbour groups ("3 unchanged packages", else
+"package (3) unchanged") and a sibling block's tray ("11 tools", else "tool
+(11)") count the same way. It stands for the cards, the parts they contain and
 their relationships: a relationship to a card that stays is drawn once from the
 fold for each other end, kind and direction, and the fold and its links join the
 first step that changes any of them. Additions fold the same way. The card keeps
@@ -198,11 +209,12 @@ the card. Activating the card, or one of its links, opens its cards in place;
 the card stays, labeled "Hide 48 removed tables", as the way to fold them again,
 until the document changes. `CardGrid` folds its `EntityCard`s the same way, and
 folds a run of a dozen or more unchanged cards with nothing between them into a
-`Fold` band across the grid ("14 unchanged services"), except under the Changes
-scope, which shows its unchanged cards as context. A grid reads each card's
-status and kind from its `change` row, and a card a fold takes keeps its place,
-hidden. A single revision folds nothing. `Fold` takes an `id` and the IDs it
-`presents` for a fold the host can find its items on.
+`Fold` band across the grid ("14 unchanged services", else "service (14)
+unchanged": `Fold` takes the plural `noun`, or the `kind` as written), except
+under the Changes scope, which shows its unchanged cards as context. A grid
+reads each card's status and kind from its `change` row, and a card a fold takes
+keeps its place, hidden. A single revision folds nothing. `Fold` takes an `id`
+and the IDs it `presents` for a fold the host can find its items on.
 
 A renderer that lays out its own model, as the database renderer does, folds the
 same way with `useMassFolds(props)`: it returns the props to draw (`model` and
@@ -215,6 +227,10 @@ without a `data-entity-id`, since they stand for no item of the host's. Pass
 `{byNeighbours: false}` as its third argument when the top-level items share one
 namespace, as a schema's tables do, so they fold by status and kind alone rather
 than only when they share their neighbours.
+
+**Identical changes.** In the Changes scope, the canvas draws each group of
+identical changes as one card that counts them and opens in place: see
+[Renderer kit: identical changes](renderer-kit-change-groups.md).
 
 **Sibling blocks.** When six or more cards (`blockMinimum`) share every
 relationship, they wrap into a block instead of stretching their layer into one

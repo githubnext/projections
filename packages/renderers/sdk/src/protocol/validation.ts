@@ -33,6 +33,11 @@ export const envelopeKeys = ['projections', 'channel', 'type']
 export const tokenNamePattern = /^[a-z0-9][a-z0-9-]{0,63}$/u
 /** A renderer name, as `renderer.json` declares it. */
 export const rendererNamePattern = /^[a-z0-9][a-z0-9-]{0,63}$/u
+/**
+ * A `DeclaredNouns` key: a kind of at most `rendererLimits.summaryKind` characters, optionally after the collection it
+ * names it in (`entities:index`).
+ */
+export const declaredNounKeyPattern = /^(?:(?:entities|relationships):)?[\s\S]{1,256}$/u
 export const controlIdPattern = /^[A-Za-z0-9][\w.-]{0,63}$/u
 
 export function label(value: unknown, max = protocolLimits.label): value is string {

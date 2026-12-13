@@ -6,6 +6,7 @@ import type {ComparisonModel} from '../../model.js'
 import type {TransitionNode} from '../../graph-transition.js'
 import type {GraphCanvasProps} from './props.js'
 import {isMassFold} from '../../mass-fold.js'
+import {isIdenticalGroup} from '../../change-groups/model.js'
 
 /** A row as the node a renderer's `describeStatus` reads: its change, wherever it is drawn. */
 export function statusNode(row: EntityChange<Entity>): TransitionNode {
@@ -22,6 +23,10 @@ type Probe<V> = (value: V, model: ComparisonModel, props: GraphCanvasProps) => u
 const ofEntities: Probe<((entity: Entity) => unknown) | undefined> = (value, model) =>
   value && model.entities.map(row => sides(row).map(side => value(side)))
 
+/** Each entity revision's kind's answer: `kindLabel` is asked of a card's kind. */
+const ofKinds: Probe<((kind: string) => unknown) | undefined> = (value, model) =>
+  value && model.entities.map(row => sides(row).map(side => value(side.kind)))
+
 /** Each item ID's answer, entities and relationships: `synthetic` is asked of cards and links alike. */
 const ofIds: Probe<((id: string) => unknown) | undefined> = (value, model) =>
   value && [...model.entities, ...model.relationships].map(row => value(row.id))
@@ -36,7 +41,7 @@ const ofEntityIds: Probe<((id: string) => unknown) | undefined> = (value, model)
 const ofActions: Probe<GraphCanvasProps['syntheticAction']> = (value, model, props) =>
   value &&
   model.entities.map(row => {
-    const asked = (props.synthetic?.(row.id) ?? false) || isMassFold(row.id) || (props.compact?.(row) ?? false)
+    const asked = (props.synthetic?.(row.id) ?? false) || isMassFold(row.id) || isIdenticalGroup(row.id) || (props.compact?.(row) ?? false)
     return asked ? sides(row).map(side => value(side)) : undefined
   })
 
@@ -96,6 +101,7 @@ export function useSettledCallbacks(props: GraphCanvasProps): GraphCanvasProps {
     detail: useSettled(props.detail, props, ofEntities),
     prose: useSettled(props.prose, props, ofEntities),
     kindLine: useSettled(props.kindLine, props, ofEntities),
+    kindLabel: useSettled(props.kindLabel, props, ofKinds),
     describeStatus: useSettled(props.describeStatus, props, ofStatus),
     badges: useSettled(props.badges, props, ofEntities),
     subtitle: useSettled(props.subtitle, props, ofEntities),

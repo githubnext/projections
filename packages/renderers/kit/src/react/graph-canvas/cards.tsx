@@ -52,8 +52,8 @@ export function KindLine(props: {kind: KindLineText; text: string; note: string;
 }
 
 /** A boundary's heading prefix: `module: ` by default, or the renderer's kind line. */
-export function groupHeading(given: KindLineText | undefined, fallback: string, whole = false) {
-  const fromEntity = entityKindLine(fallback)
+export function groupHeading(given: KindLineText | undefined, fallback: string, whole = false, label?: string) {
+  const fromEntity = entityKindLine(fallback, label)
   if (!given && !fromEntity.identifier) return `${fromEntity.text}: `
   const kind = given ?? fromEntity
   return (

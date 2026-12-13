@@ -267,4 +267,10 @@ test("a snapshot measures its picture by the largest pane's drawn size, and not 
   assert.deepEqual(snapshotDrawn([{drawn: {items: 30, changes: 4}}, {drawn: {items: 31, changes: 4}}]), {items: 31, changes: 4})
   assert.equal(snapshotDrawn([{drawn: {items: 30, changes: 4}}, {}]), undefined)
   assert.equal(snapshotDrawn([{}]), undefined)
+  // Opened on an item: framed on it when a pane draws it, not when every pane says it draws nothing the ID names, and
+  // unknown when a pane doesn't say.
+  const framed = snapshotDrawn([{drawn: {items: 3, changes: 0, focused: false}}, {drawn: {items: 4, changes: 0, focused: true}}])
+  assert.deepEqual(framed, {items: 4, changes: 0, focused: true})
+  assert.equal(snapshotDrawn([{drawn: {items: 3, changes: 0, focused: false}}]).focused, false)
+  assert.equal(snapshotDrawn([{drawn: {items: 3, changes: 0, focused: false}}, {drawn: {items: 4, changes: 0}}]).focused, undefined)
 })

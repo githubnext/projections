@@ -1,10 +1,8 @@
 import type {Comparison, Entity, Extraction, Relationship} from '@githubnext/projections-schemas'
-import {rendererLimits, type SummaryItem, type SummaryNoun} from './protocol.js'
-import {humanizeKind} from './kind-nouns.js'
+import {rendererLimits, type DeclaredNoun, type SummaryItem, type SummaryNoun} from './protocol.js'
 import {compareIds} from './order.js'
 import {isKindCount, keyedFact, keyedFactId, type SummaryKindCount} from './summary-distinct.js'
 
-export {adjectivalKind, humanizeKind, kindWords, pluralWord, sentenceCase} from './kind-nouns.js'
 export type {SummaryKindCount} from './summary-distinct.js'
 
 /** What a summary counts: one extraction, or a comparison of two (the shape of `InitPayload` and the host's subject). */
@@ -34,14 +32,15 @@ export interface SummaryCount {
 }
 
 /**
- * A renderer's words for kinds: a noun per kind, `false` to hide a kind's count (leave it out of the summary), or a
- * `SummaryKindCount` to count a kind's items by a key, so items that share one count once. A key may name one
- * collection's kind (`relationships:index`), which wins over the bare kind. As an object, the kinds it lists come
- * first, in its order; as a function (given the kind and its collection), `undefined` keeps the host's words.
+ * A renderer's words for kinds: a noun per kind (`DeclaredNoun`, whose `summary: false` names a kind the summary leaves
+ * out), `false` to hide a kind's count (leave it out of the summary), or a `SummaryKindCount` to count a kind's items
+ * by a key, so items that share one count once. A key may name one collection's kind (`relationships:index`), which
+ * wins over the bare kind. As a function (given the kind and its collection), `undefined` keeps the host's words.
+ * Either way, the summary shows kinds in count order (`summaryCounts`), whatever order the nouns name them in.
  */
 export type SummaryNouns =
-  | Readonly<Record<string, SummaryNoun | SummaryKindCount | false>>
-  | ((kind: string, collection: 'entities' | 'relationships') => SummaryNoun | SummaryKindCount | false | undefined)
+  | Readonly<Record<string, DeclaredNoun | SummaryKindCount | false>>
+  | ((kind: string, collection: 'entities' | 'relationships') => DeclaredNoun | SummaryKindCount | false | undefined)
 
 type Collection = 'entities' | 'relationships'
 
@@ -95,42 +94,46 @@ const clip = (text: string) => (text.length <= rendererLimits.summaryNoun ? text
 
 /**
  * A subject's summary, as a renderer posts it: a count figure (`type: 'count'`) per kind and collection (`summaryCounts`), worded with `nouns` where it gives
- * a noun and the host's words (`humanizeKind`) otherwise, leaving out the kinds it maps to `false` and counting by key
- * the kinds it maps to a `SummaryKindCount` as a fact in the kind's place (`keyedFact`). The kinds an
- * object of nouns lists come first, in its order. At most `rendererLimits.summaryItems` figures.
+ * a noun and without one otherwise (the host writes the kind as written, `kindCountText`), leaving out the kinds it maps to `false` and counting by key
+ * the kinds it maps to a `SummaryKindCount` as a fact in the kind's place (`keyedFact`). It leaves out the kinds
+ * whose noun says `summary: false` too. In count order, at most `rendererLimits.summaryItems` figures.
  */
 export function summaryItems(subject: SummarySubject, nouns?: SummaryNouns): SummaryItem[] {
   const counts = summaryCounts(subject)
   const own = (key: string) => (nouns && typeof nouns === 'object' && Object.hasOwn(nouns, key) ? nouns[key] : undefined)
   const lookup = (count: SummaryCount) =>
     typeof nouns === 'function' ? nouns(count.kind, count.collection) : (own(`${count.collection}:${count.kind}`) ?? own(count.kind))
-  if (nouns && typeof nouns === 'object') {
-    const listed = Object.keys(nouns)
-    const rank = (count: SummaryCount) => {
-      const at = [listed.indexOf(`${count.collection}:${count.kind}`), listed.indexOf(count.kind)].find(index => index >= 0)
-      return at ?? listed.length
-    }
-    counts.sort((a, b) => rank(a) - rank(b))
-  }
   const items: SummaryItem[] = []
   for (const count of counts) {
     const entry = lookup(count)
-    if (entry === false || count.kind.length > rendererLimits.summaryKind) continue
-    const words = (isKindCount(entry) ? entry.noun : entry) ?? humanizeKind(count.kind)
-    const noun = {singular: clip(words.singular), plural: clip(words.plural)}
-    items.push(
-      isKindCount(entry) && keyedFactId(count).length <= rendererLimits.summaryKind
-        ? keyedFact(subject, count, entry.distinct, noun)
-        : {type: 'count', ...count, noun},
-    )
+    if (entry === false || (!isKindCount(entry) && entry?.summary === false) || count.kind.length > rendererLimits.summaryKind) continue
+    const words = isKindCount(entry) ? entry.noun : entry
+    const noun = words && {singular: clip(words.singular), plural: clip(words.plural)}
+    if (isKindCount(entry) && noun && keyedFactId(count).length <= rendererLimits.summaryKind) {
+      items.push(keyedFact(subject, count, entry.distinct, noun))
+    } else items.push({type: 'count', ...count, ...(noun ? {noun} : {})})
     if (items.length === rendererLimits.summaryItems) break
   }
   return items
 }
 
-/** A figure's total in words, in the locale's digits: `1 workspace`, `12 workspaces`. */
-export function summaryCountText(count: number, noun: SummaryNoun, locale?: string): string {
-  return `${count.toLocaleString(locale)} ${count === 1 ? noun.singular : noun.plural}`
+/**
+ * `count` items of `kind`, as every count of Projections says it: in the kind's declared words (`noun`), `3 packages`;
+ * else the kind exactly as written with the count after it, `service (3)`. Nothing derives a plural from a kind's name.
+ */
+export function kindCountText(count: number, kind: string, noun: SummaryNoun | undefined, locale?: string): string {
+  const number = count.toLocaleString(locale)
+  return noun ? `${number} ${count === 1 ? noun.singular : noun.plural}` : `${kind} (${number})`
+}
+
+/**
+ * A figure's total in words, in the locale's digits: `1 workspace`, `12 workspaces`; a count figure without a noun,
+ * its `kind` as written, `service (3)` (`kindCountText`). A noun that may be absent needs the kind to write instead.
+ */
+export function summaryCountText(count: number, noun: SummaryNoun, locale?: string): string
+export function summaryCountText(count: number, noun: SummaryNoun | undefined, locale: string | undefined, kind: string): string
+export function summaryCountText(count: number, noun: SummaryNoun | undefined, locale?: string, kind = ''): string {
+  return kindCountText(count, kind, noun, locale)
 }
 
 /** The sign before each kind of change count: plus, a minus sign (U+2212), or a tilde. */
@@ -152,7 +155,8 @@ export function summaryDeltaWords(delta: SummaryDelta, count: number, locale?: s
  */
 export function summarySentence(
   items: readonly {
-    noun: SummaryNoun
+    noun?: SummaryNoun | undefined
+    kind?: string | undefined
     count: number
     added?: number | undefined
     removed?: number | undefined
@@ -163,7 +167,7 @@ export function summarySentence(
   return items
     .map(item =>
       [
-        summaryCountText(item.count, item.noun, locale),
+        summaryCountText(item.count, item.noun, locale, item.kind ?? ''),
         ...summaryDeltas.filter(delta => (item[delta] ?? 0) > 0).map(delta => summaryDeltaText(delta, item[delta]!, locale)),
       ].join(' '),
     )

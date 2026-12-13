@@ -156,14 +156,15 @@ when omitted. At zero emphasis, the sign stays visible in a muted color, as it
 does on a chip. Marks are announced in words to assistive technology. Items are
 unboxed by default; `display="chips"` renders them as chips (`ChangePills`) for
 small or selectable sets. `ValueMark` marks one value the same way, and
-`ValueChange variant="text"` renders a single value change without pills, on one
-line where it fits and wrapping between its words where it doesn't. Either
-variant shows both values whole by default; pass `limit` to cut a long value in
-a dense row held to one line (`valueChangeLimit`, 48 characters). An item that
-arrives or leaves with an item already marked around it (the graders of an added
-stimulus, in its Added card) takes `paint: false`, as a `Chip` can. It keeps its
-sign, strike and words but takes no hue and marks no change of its own, so the
-card keeps its fill and change colors never nest.
+`ValueChange variant="text"` renders a single value change without pills, as a
+replacement in text (`Replacement`): `old → new` where both fit, else the new
+value under the old after the arrow turned down (`↳`). Either variant shows both
+values whole by default; pass `limit` to cut a long value in a dense row held to
+one line (`valueChangeLimit`, 48 characters). An item that arrives or leaves
+with an item already marked around it (the graders of an added stimulus, in its
+Added card) takes `paint: false`, as a `Chip` can. It keeps its sign, strike and
+words but takes no hue and marks no change of its own, so the card keeps its
+fill and change colors never nest.
 
 ## Prose that changed
 

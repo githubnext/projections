@@ -368,6 +368,13 @@ export interface DrawnSize {
    * draws, which is read at the items it joins. At most `items`.
    */
   changes: number
+  /**
+   * Whether the picture opened on the item the host's focus names (`RendererFocus.id`): `true` when it draws the item,
+   * or what holds it, and frames the view on it; `false` when the ID names nothing it draws, so it opened as it would
+   * without the request. Absent without such a request, and from a renderer that doesn't say. A host that crops an
+   * image to the item it opened on (`projections show --entity`) does so only when this is `true`.
+   */
+  focused?: boolean
 }
 
 /**

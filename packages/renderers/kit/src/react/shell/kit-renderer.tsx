@@ -7,9 +7,10 @@ import {NoChanges} from '../no-changes.js'
 import {RendererBoundary} from '../components.js'
 import {LegendContext} from '../legend-context.js'
 import {DrawnContext, useDrawnReport} from '../drawn-report.js'
-import {KindNouns, TouchedRows} from '../kind-nouns.js'
+import {DefinedFieldPhrases, DefinedKindNouns, KindNouns, TouchedRows} from '../kind-nouns.js'
 import {isChanged} from '../../emphasis.js'
-import {kindNoun} from '../../summary.js'
+import {declaredKindNoun, refinedNouns} from '../../summary.js'
+import {declaredFieldPhrase} from '../../field-phrases.js'
 import {useDocumentModel, useTimeline} from './document.js'
 import {
   ContentAspect,
@@ -44,7 +45,7 @@ import {showsNoChanges} from '../../scope.js'
 import type {ComparisonModel} from '../../model.js'
 import {partOwners} from '../../scope-filter.js'
 import {ScopeKeptContext, useScopeContextReport, useScopeView} from './scope.js'
-import {useHostFilter, useOpeningReveal} from './focus.js'
+import {useFocusProbe, useHostFilter, useOpeningReveal} from './focus.js'
 import {useSelection} from './selection.js'
 import {useSummaryReport} from './summary.js'
 import {useDetailsReport} from './details.js'
@@ -109,13 +110,13 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   )
   const reportLegend = useLegendReport(client)
   const reportSteps = useStepsReport(client)
-  const reportDrawn = useDrawnReport(client, init)
   // The renderer's words for its kinds: computed from the whole document when it gives `nounsOf`, so the summary bar's
   // words don't depend on whether the picture is drawn (`NoChanges`) or what the Changes scope shows.
   const documentNouns = useMemo((): SummaryNouns | undefined => {
     // Only from the document `init` names: a reused frame's new `init` arrives a render before its model.
     if (!options.nounsOf || !init || !resolved || model?.init !== init) return options.nouns
-    return options.nounsOf({init, model: resolved, controls, rendererName: init.projection.renderer})
+    // The document's words refine the renderer's static ones (`refinedNouns`).
+    return refinedNouns(options.nouns, options.nounsOf({init, model: resolved, controls, rendererName: init.projection.renderer}))
   }, [options, init, resolved, model, controls])
   const summaryOptions = useMemo(() => ({facts: options.facts, nouns: documentNouns}), [options.facts, documentNouns])
   const declareNouns = useSummaryReport(client, init, summaryOptions, onError, {
@@ -123,9 +124,13 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
     controls,
   })
   const pane = renderer.environment ? renderer.environment.pane : init?.pane
-  // A kind's words for the renderer's own text (a fold's `48 tables removed`), as the summary bar words its count.
+  // A kind's declared words for the renderer's own text (a fold's `48 tables removed`), as the summary bar words its
+  // count; none where neither the definition nor the renderer declares them (`kindCountText`).
   const definitionKinds = init?.projection.kinds
-  const nouns = useCallback((kind: string) => kindNoun(kind, definitionKinds, documentNouns), [definitionKinds, documentNouns])
+  const nouns = useCallback((kind: string) => declaredKindNoun(kind, definitionKinds, documentNouns), [definitionKinds, documentNouns])
+  // The definition's own words, apart from the renderer's: a card's kind line says them first (`useKindLabel`).
+  const definedNouns = useCallback((kind: string) => declaredKindNoun(kind, definitionKinds), [definitionKinds])
+  const definedPhrases = useCallback((kind: string, field: string) => declaredFieldPhrase(kind, field, definitionKinds), [definitionKinds])
   // The entity rows each changed relationship starts or ends at, so a card grid keeps their cards out of its bands.
   const touched = useMemo(() => {
     const rows = new Set<string>()
@@ -164,7 +169,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   const stageCover = useStageCoverOf(tokens?.['stage-cover'])
   const automatic = (options.steps ?? 'schedule') === 'schedule'
   const filter = useHostFilter(renderer.filter)
-  const {scope, document} = useScopeView(resolved, filter, model, options.scope, init?.projection.renderer)
+  const {scope, document} = useScopeView(resolved, filter, model, options.scope, init?.projection.renderer, nouns)
   const reportKept = useScopeContextReport(client, resolved, options.scope, init?.projection.renderer)
   const {comparing, diff, position, schedule, highlighting, emphasis, sign} = useTimeline(
     init,
@@ -186,6 +191,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
     [resolved, focus],
   )
   useOpeningReveal(root, focused, resolved, containers)
+  const reportDrawn = useDrawnReport(client, init, useFocusProbe(root, focus?.id, containers))
 
   const presence = useMemo(
     () =>
@@ -242,45 +248,49 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
                       <RendererBoundary resetKey={init} onError={onError}>
                         <LegendContext value={reportLegend}>
                           <KindNouns value={nouns}>
-                            <TouchedRows value={touched}>
-                              <Renderer
-                                init={init}
-                                model={document!.model as ComparisonModel}
-                                comparing={comparing}
-                                diff={diff}
-                                comparisonMode={init.mode === 'comparison' ? init.comparisonMode : undefined}
-                                pane={pane}
-                                focusRequest={focus}
-                                scope={scope}
-                                filtered={filter !== undefined}
-                                presence={presence}
-                                progress={position.progress}
-                                highlighting={highlighting}
-                                emphasis={emphasis}
-                                sign={sign}
-                                direction={position.direction}
-                                schedule={schedule}
-                                rendererName={init.projection.renderer}
-                                selectedId={selected}
-                                hoveredId={renderer.hovered}
-                                onSelect={onSelect}
-                                onOpen={onOpen}
-                                reportSteps={reportSteps}
-                                controls={controls}
-                                declareControls={declareControls}
-                                setControl={setControl}
-                                onAction={onAction}
-                                reportLegend={reportLegend}
-                                declareNouns={declareNouns}
-                                options={renderer.options}
-                                viewport={renderer.viewport}
-                                reducedMotion={renderer.environment?.reducedMotion ?? init.reducedMotion}
-                                locale={renderer.environment?.locale ?? init.locale}
-                                colorMode={renderer.environment?.theme.colorMode ?? init.theme.colorMode}
-                                environment={environment!}
-                                requestDocument={requestDocument}
-                              />
-                            </TouchedRows>
+                            <DefinedKindNouns value={definedNouns}>
+                              <DefinedFieldPhrases value={definedPhrases}>
+                                <TouchedRows value={touched}>
+                                  <Renderer
+                                    init={init}
+                                    model={document!.model as ComparisonModel}
+                                    comparing={comparing}
+                                    diff={diff}
+                                    comparisonMode={init.mode === 'comparison' ? init.comparisonMode : undefined}
+                                    pane={pane}
+                                    focusRequest={focus}
+                                    scope={scope}
+                                    filtered={filter !== undefined}
+                                    presence={presence}
+                                    progress={position.progress}
+                                    highlighting={highlighting}
+                                    emphasis={emphasis}
+                                    sign={sign}
+                                    direction={position.direction}
+                                    schedule={schedule}
+                                    rendererName={init.projection.renderer}
+                                    selectedId={selected}
+                                    hoveredId={renderer.hovered}
+                                    onSelect={onSelect}
+                                    onOpen={onOpen}
+                                    reportSteps={reportSteps}
+                                    controls={controls}
+                                    declareControls={declareControls}
+                                    setControl={setControl}
+                                    onAction={onAction}
+                                    reportLegend={reportLegend}
+                                    declareNouns={declareNouns}
+                                    options={renderer.options}
+                                    viewport={renderer.viewport}
+                                    reducedMotion={renderer.environment?.reducedMotion ?? init.reducedMotion}
+                                    locale={renderer.environment?.locale ?? init.locale}
+                                    colorMode={renderer.environment?.theme.colorMode ?? init.theme.colorMode}
+                                    environment={environment!}
+                                    requestDocument={requestDocument}
+                                  />
+                                </TouchedRows>
+                              </DefinedFieldPhrases>
+                            </DefinedKindNouns>
                           </KindNouns>
                         </LegendContext>
                       </RendererBoundary>

@@ -5,11 +5,13 @@ import type {DataOf, TypedKind} from './domains.js'
 import type {PresenceChange, PresenceSide} from './presence.js'
 import type {ChangeSchema, ComparisonSchema, ContextSchema, StepSchema, VariedSchema} from './typebox/comparison.js'
 import type {
+  BuiltinComparatorSchema,
   DefaultComparatorSchema,
   DefaultComparatorOptionsSchema,
   CommandExtractorSchema,
   DefinitionSchema,
   CustomComparatorSchema,
+  FieldPresentationSchema,
   KindPresentationSchema,
   PresentationSettingsSchema,
   ProjectionNounSchema,
@@ -60,10 +62,11 @@ export {
   type ArtifactRole,
   type ArtifactVersion,
 } from './artifact.js'
-export {customComparator, isComparatorFile} from './comparator.js'
+export {builtinComparator, customComparator, isComparatorFile, rulesComparator} from './comparator.js'
 export {extractionPresence, presenceChange} from './presence.js'
 export type {ExtractionPresence, PresenceChange, PresenceSide, PresenceTransition, SidePresence} from './presence.js'
 export {
+  builtinComparators,
   comparisonModes,
   comparisonSides,
   domainSchemas,
@@ -74,6 +77,7 @@ export {
   schemaBaseUrl,
   schemaUrl,
   vocabularyNames,
+  type BuiltinComparatorId,
   type DomainSchema,
   type Json,
   type KindColor,
@@ -269,6 +273,11 @@ export interface CommandExtractor extends Static<typeof CommandExtractorSchema> 
  */
 export interface DefaultComparator extends Static<typeof DefaultComparatorSchema> {}
 /**
+ * A built-in comparator in its object form, `{builtin, options?}`: a comparator file that ships with the CLI, named by
+ * its ID. A definition may also name it by its ID alone, as a string (`"comparator": "api-compatibility"`).
+ */
+export interface BuiltinComparator extends Static<typeof BuiltinComparatorSchema> {}
+/**
  * A custom comparator in its object form: a comparator file (`comparator.yaml` or `<name>.comparator.yaml`) run sandboxed over the
  * default comparator, with its options. A definition may also name the file alone, as a string.
  */
@@ -278,8 +287,13 @@ export interface CustomComparator extends Static<typeof CustomComparatorSchema> 
  * directories its code is built from, part of the definition digest; both relative to the definition's project.
  */
 export interface RendererBundle extends Static<typeof RendererBundleSchema> {}
-/** How viewers present one extraction kind (`presentation.kinds.<kind>`): its color and its summary noun. */
+/** How viewers present one extraction kind (`presentation.kinds.<kind>`): its color, its summary noun and its fields. */
 export interface KindPresentation extends Static<typeof KindPresentationSchema> {}
+/**
+ * How viewers present one data field of a kind's items (`presentation.kinds.<kind>.fields.<field>`): the `phrase` that
+ * joins a relationship's source to the field's change, `@acme/web requires ^5.1.0 → ^5.2.0`.
+ */
+export interface FieldPresentation extends Static<typeof FieldPresentationSchema> {}
 /**
  * What a projection tracks (`presentation.noun`), in the words for one and for any other count: what a comparison
  * without changes is scoped to ("No workflow changes").
@@ -298,8 +312,11 @@ export interface Definition extends Omit<
   '$schema' | 'extractor' | 'comparator' | 'renderer' | 'presentation'
 > {
   extractor: string | CommandExtractor
-  /** A comparator file's path or `{file, ...}` is a custom comparator; an object without `file` is the built-in one. */
-  comparator?: string | CustomComparator | DefaultComparator
+  /**
+   * A built-in comparator's ID or `{builtin, ...}` names a comparator that ships with the CLI; a comparator file's path
+   * or `{file, ...}` is a custom comparator; an object with neither is the default comparator.
+   */
+  comparator?: string | BuiltinComparator | CustomComparator | DefaultComparator
   renderer: string | RendererBundle
   /** Initial host and renderer settings for viewers, who can still change them. */
   presentation?: PresentationSettings

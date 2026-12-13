@@ -184,6 +184,25 @@ controlValues(controls: Array<RendererControl>, options?: RendererOptions): Reco
 
 Each control's value from `options`, or its default when absent or invalid.
 
+### `DeclaredNoun`
+
+```ts
+type DeclaredNoun = SummaryNoun & { summary?: false }
+```
+
+A kind's declared noun: its words, and `summary: false` for a kind a renderer draws and names (a fold of them reads
+`14 triggers removed`) but never counts in the summary bar.
+
+### `DeclaredNouns`
+
+```ts
+type DeclaredNouns = Readonly<Record<string, DeclaredNoun | false>>
+```
+
+A renderer's static words for every kind it draws, by `kind` or `collection:kind` (`entities:index`): a
+`DeclaredNoun`, or `false` for a kind it never draws (a relationship or structure kind). Plain literals, so the
+built-ins projection reads them as source; a renderer's `nounsOf` only refines them for one document.
+
 ### `defaultComparisonMode`
 
 ```ts
@@ -339,6 +358,7 @@ packages into the cards that pull them in draws those cards, not three hundred.
 | Member | Signature | Description |
 |---|---|---|
 | `changes` | `changes: number` | Of `items`, those drawn as a change: in an added, removed or modified style, presenting changes folded into them (a fold of removed tables, a card that says `3 changes below`), or joined by a changed relationship the picture draws, which is read at the items it joins. At most `items`. |
+| `focused` | `focused?: boolean` | Whether the picture opened on the item the host's focus names (`RendererFocus.id`): `true` when it draws the item, or what holds it, and frames the view on it; `false` when the ID names nothing it draws, so it opened as it would without the request. Absent without such a request, and from a renderer that doesn't say. A host that crops an image to the item it opened on (`projections show --entity`) does so only when this is `true`. |
 | `items` | `items: number` | What the picture lays out to be read on its own: each card, row, group or band once, a fold or summary that stands for many items counting as one, and nothing it leaves out (folded away, outside the Changes scope or past the renderer's own limits). Relationships drawn between them aren't counted: they are read with what they join. |
 
 ### `Envelope`
@@ -548,10 +568,11 @@ Whether a value is valid for a control; actions have no value.
 ### `isDrawnSize`
 
 ```ts
-isDrawnSize(value: { changes: unknown; items: unknown }): value is DrawnSize
+isDrawnSize(value: { changes: unknown; focused?: unknown; items: unknown }): value is DrawnSize
 ```
 
-A valid `DrawnSize`: two counts, none of them negative, with no more `changes` than `items`.
+A valid `DrawnSize`: two counts, none of them negative, with no more `changes` than `items`, and `focused`, when
+present, a boolean.
 
 ### `isEnvelope`
 
@@ -683,6 +704,15 @@ Validates control declarations strictly: unique IDs, at most
 `rendererLimits.controls` controls and `rendererLimits.choices` choices each,
 known types and icons, defaults that are valid values.
 
+### `parseDeclaredNouns`
+
+```ts
+parseDeclaredNouns(value: unknown): Readonly<Record<string, DeclaredNoun | false>> | undefined
+```
+
+Validated declared nouns (see `DeclaredNouns`), or undefined: at most `protocolLimits.nouns` keys, each a kind or a
+collection and a kind, and each value `false` or a summary noun with an optional `summary: false`.
+
 ### `parseDetails`
 
 ```ts
@@ -742,9 +772,9 @@ Validates a summary's figures strictly (the `items` of a `summary` message): at 
 A count item (`type` `count` or absent) names a non-empty `kind` once per collection (`collection`, optional); a
 fact item (`type` `fact`) has a distinct non-empty `id`, an optional `icon` name, an optional `tone`, at most
 `rendererLimits.summaryFactIds` non-empty `ids`, optional `added`, `removed` and `modified` counts and an optional
-`description` (non-empty, at most `rendererLimits.summaryDescription` characters). Both have a `noun` of exactly
-`singular` and `plural` (non-empty, at most `rendererLimits.summaryNoun` characters) and non-negative integer
-counts. An item of an unknown `type` is dropped and the rest kept, so later types stay additive; anything else
+`description` (non-empty, at most `rendererLimits.summaryDescription` characters). A fact has a `noun` of exactly
+`singular` and `plural` (non-empty, at most `rendererLimits.summaryNoun` characters), and a count item may (without
+one, hosts write its kind as written); both have non-negative integer counts. An item of an unknown `type` is dropped and the rest kept, so later types stay additive; anything else
 invalid refuses the whole summary.
 
 ### `ProgressPayload`
@@ -905,6 +935,18 @@ The host's presentation context: theme, motion preference, locale and frame role
 | `sizing` | `sizing?: "content" \| "fill"` | How the host sizes the frame. `content`: it gives the frame the height the renderer reports (`height`, within `rendererLimits`), so content fitted to the frame need only fit its width, from the first paint on, rather than the height the frame has before the host answers. `fill`: it sizes the frame itself, as a tab or pane does, and content fits both dimensions. Absent from hosts that don't say: fit both dimensions. |
 | `theme` | `theme: RendererTheme` | The host's theme tokens and color mode. |
 
+### `RendererField`
+
+```ts
+interface RendererField
+```
+
+How the definition presents one data field of a kind's items (see `RendererKind.fields`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `phrase` | `phrase?: string` | The words joining a relationship's source to this field's change, such as `requires`. |
+
 ### `RendererFocus`
 
 ```ts
@@ -943,6 +985,7 @@ How the definition presents one extraction kind (see `RendererProjection.kinds`)
 | Member | Signature | Description |
 |---|---|---|
 | `color` | `color?: "amber" \| "blue" \| "citron" \| "cyan" \| "danger" \| "emerald" \| "green" \| "indigo" \| "info" \| "lime" \| "neutral" \| "orange" \| "pink" \| "purple" \| "red" \| "rose" \| "sky" \| "success" \| "teal" \| "violet" \| "warning"` | The kind's color: a meaning or a categorical hue, which renderers paint with theme tokens. |
+| `fields` | `fields?: Record<string, RendererField>` | How its items' data fields read, keyed by field name (`presentation.kinds.<kind>.fields`): a relationship field's `phrase`, such as `{version: {phrase: 'requires'}}`, joins the card it comes from to the field's change on the card it points to, exactly as declared: `@acme/web requires ^5.1.0 → ^5.2.0`. |
 | `noun` | `noun?: { plural: string; singular: string }` | The kind's noun for counts, for example `{singular: 'service', plural: 'services'}`. |
 
 ### `RendererLegend`
@@ -981,6 +1024,7 @@ Manifest each renderer bundle ships as `renderer.json` beside its `index.html`.
 | `format` | `format: "projections.renderer"` | Identifies the file as a renderer manifest. |
 | `handles` | `handles: Array<string>` | Definition renderer names this bundle presents, for example `["graph", "dag"]`. |
 | `name` | `name: string` | Bundle directory name, for example `basic`. |
+| `nouns` | `nouns?: Readonly<Record<string, DeclaredNoun \| false>>` | The renderer's words for the kinds it draws; absent means it declares none. See `DeclaredNouns`. |
 | `title` | `title: string` | The renderer's human-readable name, which hosts show in their messages and menus; 1 to 200 characters. |
 | `version` | `version: 0` | The manifest format version; hosts reject any other. |
 
@@ -1051,7 +1095,7 @@ The projection a renderer presents, as `init` names it.
 | Member | Signature | Description |
 |---|---|---|
 | `id` | `id: string` | The projection definition's ID, stable across documents of the same projection. |
-| `kinds` | `kinds?: Record<string, RendererKind>` | How the definition presents extraction kinds (`presentation.kinds`), keyed by kind: a color for renderers that color items by kind (a meaning or a categorical hue, painted with theme tokens) and the summary bar's noun. Hosts send it when the definition sets it; renderers ignore kinds they don't draw. |
+| `kinds` | `kinds?: Record<string, RendererKind>` | How the definition presents extraction kinds (`presentation.kinds`), keyed by kind: a color for renderers that color items by kind (a meaning or a categorical hue, painted with theme tokens), the summary bar's noun and how its data fields read. Hosts send it when the definition sets it; renderers ignore kinds they don't draw. |
 | `noun` | `noun?: { plural: string; singular: string }` | What the projection tracks (`presentation.noun`), when the definition declares it: the words a comparison without changes says (`noChangesWords`), "No workflow changes". Hosts send it when the definition sets it. |
 | `renderer` | `renderer: string` | The definition's renderer: its renderer name (for example `graph-horizontal`), or the bundle path of a custom renderer. A bundle that handles several names uses it to choose a variant. |
 | `title` | `title: string` | The definition's title, for headings and accessible names. |
@@ -1163,7 +1207,7 @@ interface SummaryCountItem
 ```
 
 A count figure of the summary bar the host draws along every projection view: how many items of an extraction
-`kind` (entity or relationship) there are, in the renderer's own word for them. `count` is the total in the
+`kind` (entity or relationship) there are, in the renderer's own word for them, or with none, the kind as written. `count` is the total in the
 extraction, or in `after` for a comparison; `added`, `removed` and `modified` count the comparison's changes of that
 status whose item has the kind (an added or modified change by its `after` item, a removed one by its `before` item),
 and are omitted for one extraction. The previous total ("was N") is `count − added + removed`, so it is never sent.
@@ -1178,7 +1222,7 @@ order, are the renderer's. `type` is optional and defaults to `count`.
 | `count` | `count: number` | Items of the kind in the extraction, or in `after` for a comparison; a non-negative integer. |
 | `kind` | `kind: string` | The extraction kind counted, 1 to `rendererLimits.summaryKind` characters; each kind once per collection. |
 | `modified` | `modified?: number` | In a comparison, modified items of the kind (by their `after` item). |
-| `noun` | `noun: SummaryNoun` | The renderer's word for items of the kind. |
+| `noun` | `noun?: SummaryNoun` | The renderer's word for items of the kind; absent when nothing declares one, and hosts write the kind as written with its count, `service (3)` (`kindCountText`). |
 | `removed` | `removed?: number` | In a comparison, removed items of the kind (by their `before` item). |
 | `type` | `type?: "count"` | Marks a count figure; the default when absent. |
 

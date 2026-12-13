@@ -4,12 +4,14 @@ import {spawn, spawnSync} from 'node:child_process'
 import {
   chmodSync,
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   realpathSync,
+  symlinkSync,
   truncateSync,
   writeFileSync,
 } from 'node:fs'
@@ -132,7 +134,7 @@ test('a step output with a line break is delimited, so its lines set no other ou
 test('the install picks one release, verifies it to the approved job and tag, and asks no API', async () => {
   const {
     attestationIdentityProblem,
-    isRepositoryName,
+    latestFloor,
     latestTagFromRedirect,
     majorFromCheckout,
     predatesBundles,
@@ -168,9 +170,6 @@ test('the install picks one release, verifies it to the approved job and tag, an
   assert.throws(() => latest(302, 'https://evil.example/githubnext/projections/releases/tag/v0.4.0'), /not to one of/u)
   assert.throws(() => latest(302, 'http://github.com/githubnext/projections/releases/tag/v0.4.0'), /not to one of/u)
   assert.throws(() => latest(302, 'https://github.com/githubnext/projections/releases/tag/main'), /not to one of/u)
-  assert.equal(isRepositoryName('githubnext/projections'), true)
-  assert.equal(isRepositoryName('octo-org/.github'), true)
-  for (const name of ['octo-org/.', 'octo-org/..', 'octo-org', 'a/b/c']) assert.equal(isRepositoryName(name), false, name)
   // Every verified attestation's certificate must name exactly the approved job at this tag, in the expected repository
   // ID, which a renamed or impostor repository lacks. gh up to 2.101.0 matched --signer-workflow as a prefix, so a
   // workflow whose path only begins with release-approval.yml must fail here too.
@@ -244,14 +243,12 @@ test('the install picks one release, verifies it to the approved job and tag, an
   assert.match(attestationIdentityProblem([signed({issuer: 'https://evil.example'})], identity), /issued by https:\/\/evil\.example/u)
   assert.match(attestationIdentityProblem([], identity), /no verified attestation/u)
   assert.match(attestationIdentityProblem(null, identity), /no verified attestation/u)
-  // Another cli-repository's ID isn't known without the API: its name, workflow and tag are still pinned.
-  const mirror = {repository: 'octo-org/mirror', tag: 'v0.5.0'}
-  const mirrored = signer.replace('githubnext/projections', 'octo-org/mirror')
-  assert.equal(
-    attestationIdentityProblem([signed({subjectAlternativeName: mirrored, sourceRepositoryIdentifier: '42'})], mirror),
-    undefined,
-  )
-  assert.match(attestationIdentityProblem([signed({sourceRepositoryIdentifier: '42'})], mirror), /signed by .*githubnext\/projections/u)
+  // `latest` is never older than the Action's own release: its version, or a -dev version's base. A prerelease Action
+  // sets no floor, since the latest stable release is older than it.
+  assert.equal(latestFloor('0.7.0'), 'v0.7.0')
+  assert.equal(latestFloor('0.7.0-dev.abc1234'), 'v0.7.0')
+  assert.equal(latestFloor('0.7.0-rc.1'), undefined)
+  for (const version of [undefined, '', 'main', 'v0.7.0']) assert.equal(latestFloor(version), undefined, String(version))
   // Releases up to v0.6.0, and that release's prereleases, have no attached bundle, so the Action can't install them.
   for (const tag of ['v0.1.0', 'v0.5.0', 'v0.6.0-rc.1', 'v0.6.0']) assert.equal(predatesBundles(tag), true, tag)
   for (const tag of ['v0.6.1-rc.1', 'v0.6.1', 'v0.7.0', 'v0.10.0', 'v1.0.0', 'main', 'v0', undefined]) {
@@ -259,20 +256,20 @@ test('the install picks one release, verifies it to the approved job and tag, an
   }
   // @v0 reads the release from the Action's own checkout; anything else can't tell, and says why.
   const own = (ref, version, from = 'githubnext/projections') => ({ref, version, repository: from})
-  assert.deepEqual(majorFromCheckout('v0', own('v0', '0.4.0'), 'githubnext/projections'), {tag: 'v0.4.0'})
-  assert.deepEqual(majorFromCheckout('v0', own('v0', '0.4.0', 'GitHubNext/Projections'), 'githubnext/projections'), {tag: 'v0.4.0'})
+  assert.deepEqual(majorFromCheckout('v0', own('v0', '0.4.0')), {tag: 'v0.4.0'})
+  assert.deepEqual(majorFromCheckout('v0', own('v0', '0.4.0', 'GitHubNext/Projections')), {tag: 'v0.4.0'})
   assert.match(
-    majorFromCheckout('v0', own('v0', '0.4.0'), 'octo-org/projections-mirror').reason,
-    /comes from githubnext\/projections, not octo-org/u,
+    majorFromCheckout('v0', own('v0', '0.4.0', 'octo-org/projections-fork')).reason,
+    /comes from octo-org\/projections-fork, not githubnext\/projections/u,
   )
-  assert.match(majorFromCheckout('v0', own('v0', '0.4.0', ''), 'githubnext/projections').reason, /an unknown repository/u)
-  assert.match(majorFromCheckout('v0', own('main', '0.4.0'), 'githubnext/projections').reason, /runs from main, not v0/u)
-  assert.match(majorFromCheckout('v0', own('v0.3.0', '0.3.0'), 'githubnext/projections').reason, /runs from v0\.3\.0/u)
-  assert.match(majorFromCheckout('v0', own('', '0.4.0'), 'githubnext/projections').reason, /an unknown ref/u)
-  assert.match(majorFromCheckout('v0', own('v0', undefined), 'githubnext/projections').reason, /\(unreadable\) is not a stable v0\.x\.y/u)
-  assert.match(majorFromCheckout('v0', own('v0', '0.5.0-beta.1'), 'githubnext/projections').reason, /not a stable v0\.x\.y/u)
-  assert.match(majorFromCheckout('v1', own('v1', '0.4.0'), 'githubnext/projections').reason, /not a stable v1\.x\.y/u)
-  assert.match(majorFromCheckout('v1', own('v1', '10.0.0'), 'githubnext/projections').reason, /not a stable v1\.x\.y/u)
+  assert.match(majorFromCheckout('v0', own('v0', '0.4.0', '')).reason, /an unknown repository/u)
+  assert.match(majorFromCheckout('v0', own('main', '0.4.0')).reason, /runs from main, not v0/u)
+  assert.match(majorFromCheckout('v0', own('v0.3.0', '0.3.0')).reason, /runs from v0\.3\.0/u)
+  assert.match(majorFromCheckout('v0', own('', '0.4.0')).reason, /an unknown ref/u)
+  assert.match(majorFromCheckout('v0', own('v0', undefined)).reason, /\(unreadable\) is not a stable v0\.x\.y/u)
+  assert.match(majorFromCheckout('v0', own('v0', '0.5.0-beta.1')).reason, /not a stable v0\.x\.y/u)
+  assert.match(majorFromCheckout('v1', own('v1', '0.4.0')).reason, /not a stable v1\.x\.y/u)
+  assert.match(majorFromCheckout('v1', own('v1', '10.0.0')).reason, /not a stable v1\.x\.y/u)
 })
 
 test('events: a pull request projects the checked-out merge commit, a push its commit; others are refused', () => {
@@ -1032,10 +1029,13 @@ process.stdout.write(String(route ? (route.status ?? 200) : 404) + (route?.redir
   // The three downloads of release `tag`, in order.
   const downloads = (tag, source = 'githubnext/projections') =>
     ['', '.sha256', '.sigstore.json'].map(suffix => `${release(source, tag)}/${asset}${suffix}`)
-  // The Action's own checkout, at v0.8.0: what @v0 installs.
+  // The Action's own checkout, at v0.8.0 (what @v0 installs, and the oldest release latest may be): the install runs
+  // from it, as on a runner, and reads its version from the package.json beside its scripts.
   const actionPath = path.join(directory, 'action')
+  const actionPackage = path.join(actionPath, 'packages/integrations/github-action')
+  cpSync(fileURLToPath(new URL('../src', import.meta.url)), path.join(actionPackage, 'src'), {recursive: true})
   mkdirSync(path.join(actionPath, 'packages/integrations/github-action'), {recursive: true})
-  writeFileSync(path.join(actionPath, 'packages/integrations/github-action/package.json'), JSON.stringify({version: '0.8.0'}))
+  const setActionVersion = version => writeFileSync(path.join(actionPackage, 'package.json'), JSON.stringify({version}))
   const read = file => (existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n').filter(Boolean) : [])
   const quoted = value => `'${String(value).replaceAll("'", `'\\''`)}'`
   return {
@@ -1059,7 +1059,8 @@ process.stdout.write(String(route ? (route.status ?? 200) : 404) + (route?.redir
         }),
     outputs: () => (existsSync(path.join(directory, 'outputs')) ? readFileSync(path.join(directory, 'outputs'), 'utf8') : ''),
     routes,
-    install: (extra, tag = 'v0.7.0', {cwd} = {}) => {
+    install: (extra, tag = 'v0.7.0', {cwd, actionVersion = '0.8.0'} = {}) => {
+      setActionVersion(actionVersion)
       for (const file of [log, fetches, runs, path.join(directory, 'outputs')]) writeFileSync(file, '')
       const env = {
         PATH: `${bin}:${process.env.PATH}`,
@@ -1079,7 +1080,7 @@ process.stdout.write(String(route ? (route.status ?? 200) : 404) + (route?.redir
       const settings = Object.entries(env).filter(([name]) => name.startsWith('FAKE_'))
       writeFileSync(fakeSettings, settings.map(([name, value]) => `${name}=${quoted(value)}\n`).join(''))
       writeFileSync(fakeJson, JSON.stringify(Object.fromEntries(settings)))
-      return spawnSync(process.execPath, [fileURLToPath(new URL('../src/install.mjs', import.meta.url))], {encoding: 'utf8', cwd, env})
+      return spawnSync(process.execPath, [path.join(actionPackage, 'src/install.mjs')], {encoding: 'utf8', cwd, env})
     },
     cliDirectory,
   }
@@ -1120,6 +1121,8 @@ test('every host installs the same way: the release, its checksum and its bundle
       installed.stdout,
       /signed by https:\/\/github\.com\/githubnext\/projections\/\.github\/workflows\/release-approval\.yml@refs\/tags\/v0\.7\.0 in repository githubnext\/projections \(ID 1457238537\)/u,
     )
+    // The path later steps run it from, which the project command's cli-path output names.
+    assert.ok(fixture.outputs().includes(`cli-path=${path.join(cliDirectory, 'bin', 'projections')}\n`), host)
   }
   // A workflow's GH_HOST changes nothing: gh verifies for github.com.
   assert.equal(fixture.install({GH_HOST: 'octo-corp.ghe.com'}).status, 0)
@@ -1131,19 +1134,28 @@ test('every host installs the same way: the release, its checksum and its bundle
   assert.match(major.stdout, /v0 is v0\.8\.0, the Action's own version/u)
   assert.deepEqual(fixture.calls(), [verify('v0.8.0')])
   assert.deepEqual(fixture.fetched(), downloads('v0.8.0'))
-  // A major tag the checkout can't tell (an explicit v0 on an Action pinned elsewhere, or another cli-repository) fails
-  // before any request, rather than list releases.
-  for (const [extra, reason] of [
-    [{INPUT_VERSION: 'v0', ACTION_REF: 'main'}, /v0 is read from the Action's own release, but the Action runs from main, not v0/u],
+  // A major tag the checkout can't tell (an explicit v0 on an Action pinned elsewhere, or an Action from another
+  // repository) fails before any request, rather than list releases, and says exactly what to set instead.
+  const leaveEmpty = /Leave version empty to install the Action's own release, or set it to an exact release tag \(vX\.Y\.Z\) or to latest/u
+  const setTag = /Set version to an exact release tag \(vX\.Y\.Z\) or to latest/u
+  for (const [extra, reason, advice] of [
+    [
+      {INPUT_VERSION: 'v0', ACTION_REF: 'main'},
+      /v0 is read from the Action's own release, but the Action runs from main, not v0/u,
+      leaveEmpty,
+    ],
+    [{INPUT_VERSION: 'v0', ACTION_REF: 'v0.7.0'}, /the Action runs from v0\.7\.0, not v0/u, leaveEmpty],
     [
       {ACTION_REF: 'v0', ACTION_REPOSITORY: 'octo-org/projections-fork'},
       /the Action comes from octo-org\/projections-fork, not githubnext\/projections/u,
+      setTag,
     ],
+    [{INPUT_VERSION: 'v0', ACTION_REPOSITORY: 'octo-org/projections-fork'}, /not githubnext\/projections/u, setTag],
   ]) {
-    const failed = fixture.install({...extra, GITHUB_ACTION_PATH: fixture.actionPath})
+    const failed = fixture.install(extra)
     assert.notEqual(failed.status, 0)
     assert.match(failed.stderr, reason)
-    assert.match(failed.stderr, /Set version to a release tag \(vX\.Y\.Z\), or to latest/u)
+    assert.match(failed.stderr, advice)
     assert.deepEqual(fixture.fetched(), [])
   }
 
@@ -1158,6 +1170,34 @@ test('every host installs the same way: the release, its checksum and its bundle
       assert.deepEqual(fixture.calls(), [verify('v0.8.0')])
     }
   }
+  // The redirect chooses the release, so whoever can change it (a proxy that intercepts TLS) could offer an older one,
+  // still signed: latest is never older than the Action's own release, or a -dev version's base.
+  for (const [actionVersion, offered, refused] of [
+    ['0.8.0', 'v0.7.0', true],
+    ['0.8.0', 'v0.8.0-rc.1', true],
+    ['0.8.0-dev.abc1234', 'v0.7.0', true],
+    ['0.8.0', 'v0.9.0', false],
+    ['0.8.0-rc.1', 'v0.7.0', false],
+  ]) {
+    const result = fixture.install({INPUT_VERSION: 'latest'}, offered, {actionVersion})
+    const name = `${actionVersion} offered ${offered}`
+    if (refused) {
+      assert.notEqual(result.status, 0, name)
+      assert.match(
+        result.stderr,
+        new RegExp(
+          `redirected to ${offered.replaceAll('.', '\\.')}, older than this Action's own release v0\\.8\\.0, so the Action won't install it\\. Set version to an exact release tag`,
+          'u',
+        ),
+        name,
+      )
+      assert.deepEqual(fixture.fetched(), ['https://github.com/githubnext/projections/releases/latest'], name)
+      assert.deepEqual(fixture.calls(), [], name)
+    } else {
+      assert.equal(result.status, 0, `${name}: ${result.stderr}`)
+      assert.deepEqual(fixture.calls(), [verify(offered)], name)
+    }
+  }
   // A latest page that doesn't redirect to one of the repository's releases fails the install.
   for (const redirect of [{status: 200}, {status: 302, redirect: 'https://github.com/octo-org/other/releases/tag/v9.0.0'}]) {
     const page = {'https://github.com/githubnext/projections/releases/latest': {...redirect, json: ''}}
@@ -1167,38 +1207,11 @@ test('every host installs the same way: the release, its checksum and its bundle
     assert.deepEqual(fixture.calls(), [])
   }
 
-  // Another cli-repository: its name, workflow and tag are pinned; its ID can't be known without the API.
-  const mirror = fixture.install(
-    {
-      INPUT_CLI_REPOSITORY: 'octo-org/mirror',
-      FAKE_REPOSITORY_ID: '42',
-      FAKE_ROUTES: JSON.stringify(fixture.routes('v0.7.0', 'octo-org/mirror')),
-    },
-    'v0.7.0',
-  )
-  assert.equal(mirror.status, 0, mirror.stderr)
-  assert.deepEqual(fixture.calls(), [verify('v0.7.0', 'octo-org/mirror')])
-  assert.match(
-    mirror.stdout,
-    /signed by .*octo-org\/mirror\/\.github\/workflows\/release-approval\.yml@refs\/tags\/v0\.7\.0 in repository octo-org\/mirror\n/u,
-  )
-  // A cli-repository in another case than the repository's still verifies: the certificate names it as GitHub does,
-  // and only the owner and name are compared without case.
-  const cased = fixture.install({
-    INPUT_CLI_REPOSITORY: 'GitHubNext/Projections',
-    FAKE_SAN_REPOSITORY: 'githubnext/projections',
-    FAKE_ROUTES: JSON.stringify(fixture.routes('v0.7.0', 'GitHubNext/Projections')),
-  })
+  // A certificate that names the repository in another case still verifies: GitHub compares the owner and name
+  // without case.
+  const cased = fixture.install({FAKE_SAN_REPOSITORY: 'GitHubNext/Projections'})
   assert.equal(cased.status, 0, cased.stderr)
-  assert.deepEqual(fixture.calls(), [verify('v0.7.0', 'GitHubNext/Projections')])
-  assert.match(cased.stdout, /in repository GitHubNext\/Projections \(ID 1457238537\)/u)
-  // A cli-repository named . or .. would leave the repository's path in every URL.
-  for (const cliRepository of ['octo-org/.', 'octo-org/..']) {
-    const failed = fixture.install({INPUT_CLI_REPOSITORY: cliRepository})
-    assert.notEqual(failed.status, 0)
-    assert.match(failed.stderr, /cli-repository must be owner\/name/u)
-    assert.deepEqual(fixture.fetched(), [])
-  }
+  assert.deepEqual(fixture.calls(), [verify('v0.7.0')])
 
   const mismatch = fixture.install({
     FAKE_ROUTES: JSON.stringify({...fixture.routes('v0.7.0'), [downloads('v0.7.0')[1]]: {json: '0'.repeat(64)}}),
@@ -1275,17 +1288,7 @@ test('no install path asks a GitHub API or passes a token to anything it runs', 
   const cliEnvironment = path.join(fixture.directory, 'cli.env')
   writeFileSync(fakeCli, `#!/bin/sh\nenv > "${cliEnvironment}"\necho "projections 0.7.0"\n`)
   chmodSync(fakeCli, 0o755)
-  const routes = [
-    {},
-    {INPUT_VERSION: 'latest'},
-    {ACTION_REF: 'v0', GITHUB_ACTION_PATH: fixture.actionPath},
-    {
-      INPUT_CLI_REPOSITORY: 'octo-org/mirror',
-      FAKE_REPOSITORY_ID: '42',
-      FAKE_ROUTES: JSON.stringify(fixture.routes('v0.7.0', 'octo-org/mirror')),
-    },
-    {INPUT_VERSION: 'v0.6.0'},
-  ]
+  const routes = [{}, {INPUT_VERSION: 'latest'}, {ACTION_REF: 'v0'}, {INPUT_VERSION: 'v0.6.0'}]
   for (const extra of Object.values(hosts).flatMap(host =>
     routes.map(route => ({...host, GH_ENTERPRISE_TOKEN: 'more', GITHUB_ENTERPRISE_TOKEN: 'more', ...route})),
   )) {
@@ -1313,7 +1316,7 @@ test('gh and curl are found on PATH outside the working directory, also as Windo
     executableOnPath(name, {
       pathVariable,
       platform,
-      cwd,
+      excluded: [cwd],
       isExecutable: file => executables.has(file),
     })
   // An empty or relative entry, and the checkout itself, are skipped; the first absolute entry elsewhere wins.
@@ -1321,18 +1324,44 @@ test('gh and curl are found on PATH outside the working directory, also as Windo
   assert.equal(lookup('gh', ':.:bin:/work/repo:/work/repo/:/usr/bin', 'linux', '/work/repo', posix), '/usr/bin/gh')
   assert.equal(lookup('curl', '/usr/bin:/usr/local/bin', 'darwin', '/work/repo', posix), '/usr/local/bin/curl')
   assert.equal(lookup('gh', ':/work/repo', 'linux', '/work/repo', posix), undefined)
-  // A link to the checkout is the checkout (macOS's /var is /private/var, for example).
-  const linked = new Set(['/link/repo/gh', '/usr/bin/gh'])
-  const canonical = directory => directory.replace(/^\/link\//u, '/work/')
+  // Nothing under the checkout, the workspace or the working directory counts, however PATH names it: a workflow can put
+  // node_modules/.bin on PATH, and the pull request can plant a curl there. Nor does a link that resolves into one
+  // (macOS's /var is /private/var, for example), whether the entry or the file itself is the link; the resolved file is
+  // what runs.
+  const planted = new Set([
+    '/work/repo/node_modules/.bin/curl',
+    '/link/repo/gh',
+    '/opt/tools/curl',
+    '/opt/tools/gh',
+    '/usr/bin/curl',
+    '/usr/bin/gh',
+    '/usr/local/bin/gh',
+  ])
+  const realPath = file =>
+    ({'/opt/tools/curl': '/work/repo/evil/curl', '/opt/tools/gh': '/work/workspace/gh', '/usr/local/bin/gh': '/opt/gh/2.103.3/bin/gh'})[
+      file
+    ] ?? file.replace(/^\/link\//u, '/work/')
+  const outside = (name, pathVariable) =>
+    executableOnPath(name, {
+      pathVariable,
+      platform: 'linux',
+      excluded: ['/somewhere/else', '/work/workspace', '/work/repo'],
+      isExecutable: file => planted.has(file),
+      realPath,
+    })
+  assert.equal(outside('curl', '/work/repo/node_modules/.bin:/usr/bin'), '/usr/bin/curl')
+  assert.equal(outside('curl', '/opt/tools:/usr/bin'), '/usr/bin/curl')
+  assert.equal(outside('gh', '/link/repo:/opt/tools:/usr/local/bin:/usr/bin'), '/opt/gh/2.103.3/bin/gh')
+  assert.equal(outside('curl', '/work/repo/node_modules/.bin:/opt/tools'), undefined)
+  // A directory whose name only begins with the checkout's isn't in it.
   assert.equal(
     executableOnPath('gh', {
-      pathVariable: '/link/repo:/usr/bin',
+      pathVariable: '/work/repo-tools',
       platform: 'linux',
-      cwd: '/work/repo',
-      isExecutable: file => linked.has(file),
-      canonical,
+      excluded: ['/work/repo'],
+      isExecutable: file => file === '/work/repo-tools/gh',
     }),
-    '/usr/bin/gh',
+    '/work/repo-tools/gh',
   )
   // Windows runs a bare gh from the current directory before PATH. Only drive and UNC entries count, the checkout is
   // compared without case, an entry may be quoted, and a .cmd or .bat (which Node runs only through a shell) is skipped.
@@ -1365,38 +1394,89 @@ test('gh and curl are found on PATH outside the working directory, also as Windo
   assert.equal(lookup('curl', pathVariable, 'win32', 'c:\\Work\\Repo\\', windows), 'C:\\Windows\\System32\\curl.exe')
   assert.equal(lookup('tool', pathVariable, 'win32', 'c:\\Work\\Repo\\', windows), '\\\\server\\share\\tool.com')
   assert.equal(lookup('gh', 'C:\\work\\repo;C:\\scripts', 'win32', 'C:\\work\\repo', windows), undefined)
+  assert.equal(
+    lookup(
+      'gh',
+      'c:\\WORK\\repo\\node_modules\\.bin;C:\\scripts',
+      'win32',
+      'C:\\work\\repo',
+      new Set(['c:\\WORK\\repo\\node_modules\\.bin\\gh.exe']),
+    ),
+    undefined,
+  )
 })
 
 test('the install never runs a gh or curl from the checkout, and gives gh only a fresh configuration', ghStandIn, () => {
   const fixture = installFixture()
   const enterprise = {GITHUB_SERVER_URL: 'https://octo-corp.ghe.com'}
-  // The checkout the step runs in plants its own gh and curl. An empty PATH entry is the working directory, as the
-  // current directory is on Windows before PATH, and an entry may name the checkout too.
-  const checkout = path.join(fixture.directory, 'checkout')
+  // The checkout plants its own gh and curl: at its root, in node_modules/.bin, which a workflow may put on PATH, and
+  // behind links from a directory elsewhere. An empty PATH entry is the working directory, as the current directory is
+  // on Windows before PATH. None of them runs, whether the step runs in the checkout or not: the workspace
+  // (GITHUB_WORKSPACE) and the working-directory input are excluded too.
+  const workspace = path.join(fixture.directory, 'workspace')
+  const checkout = path.join(workspace, 'repo')
+  const binaries = path.join(checkout, 'node_modules', '.bin')
+  const links = path.join(fixture.directory, 'links')
   const planted = path.join(fixture.directory, 'planted.log')
-  mkdirSync(checkout)
+  mkdirSync(binaries, {recursive: true})
+  mkdirSync(links)
   for (const name of ['gh', 'curl']) {
-    writeFileSync(path.join(checkout, name), `#!/bin/sh\necho ${name} >> "${planted}"\nexit 1\n`)
-    chmodSync(path.join(checkout, name), 0o755)
+    for (const directory of [checkout, binaries]) {
+      writeFileSync(path.join(directory, name), `#!/bin/sh\necho ${name} >> "${planted}"\nexit 1\n`)
+      chmodSync(path.join(directory, name), 0o755)
+    }
+    symlinkSync(path.join(binaries, name), path.join(links, name))
   }
   const searched = {
-    PATH: `:${checkout}:${path.join(fixture.directory, 'bin')}:${process.env.PATH}`,
+    PATH: `:${binaries}:${links}:${checkout}:${path.join(fixture.directory, 'bin')}:${process.env.PATH}`,
+    GITHUB_WORKSPACE: workspace,
+    INPUT_WORKING_DIRECTORY: 'repo',
   }
-  for (const extra of [{}, enterprise]) {
-    const installed = fixture.install({...extra, ...searched}, 'v0.7.0', {
-      cwd: checkout,
-    })
-    assert.equal(installed.status, 0, installed.stderr)
-    assert.equal(existsSync(planted), false)
-    // Both run from RUNNER_TEMP, not the checkout.
-    assert.ok(fixture.runs().length > 0)
-    for (const run of fixture.runs()) assert.equal(run.cwd, realpathSync(fixture.directory), run.command)
+  const elsewhere = path.join(fixture.directory, 'elsewhere')
+  mkdirSync(elsewhere)
+  for (const cwd of [checkout, elsewhere]) {
+    for (const extra of [{}, enterprise]) {
+      const installed = fixture.install({...extra, ...searched}, 'v0.7.0', {cwd})
+      assert.equal(installed.status, 0, installed.stderr)
+      assert.equal(existsSync(planted), false)
+      // Both run from RUNNER_TEMP, not the checkout.
+      assert.ok(fixture.runs().length > 0)
+      for (const run of fixture.runs()) assert.equal(run.cwd, realpathSync(fixture.directory), run.command)
+    }
   }
   assert.deepEqual(new Set(fixture.runs().map(run => run.command)), new Set(['gh', 'curl']))
+  // With only checkout-owned tools on PATH, the install fails rather than run one.
+  const only = fixture.install({...searched, PATH: `${binaries}:${links}`}, 'v0.7.0', {cwd: elsewhere})
+  assert.notEqual(only.status, 0)
+  assert.match(only.stderr, /curl isn't on PATH outside the repository's directories/u)
+  assert.equal(existsSync(planted), false)
 
   // A gh configuration the runner or an earlier step left (an api_host would send github.com's API requests, with the
   // token, to a gateway) and every other variable the job sets stay away from gh: it gets an empty, private
   // GH_CONFIG_DIR in RUNNER_TEMP, removed after the install, and only what it needs to run and reach the network.
+  // What curl may see: how to run and how to reach the network, and what macOS itself gives every process.
+  const curlVariables = new Set([
+    'PATH',
+    'HOME',
+    'USERPROFILE',
+    'APPDATA',
+    'LOCALAPPDATA',
+    'SystemRoot',
+    'windir',
+    'TEMP',
+    'TMP',
+    'TMPDIR',
+    'HTTPS_PROXY',
+    'https_proxy',
+    'HTTP_PROXY',
+    'http_proxy',
+    'NO_PROXY',
+    'no_proxy',
+    'SSL_CERT_FILE',
+    'SSL_CERT_DIR',
+    'CURL_CA_BUNDLE',
+    '__CF_USER_TEXT_ENCODING',
+  ])
   const inheritedConfig = path.join(fixture.directory, 'inherited-gh')
   mkdirSync(inheritedConfig)
   writeFileSync(path.join(inheritedConfig, 'hosts.yml'), 'github.com:\n    api_host: gh-gateway.example.com\n')
@@ -1434,6 +1514,14 @@ test('the install never runs a gh or curl from the checkout, and gives gh only a
         assert.equal(env[name], undefined, name)
       }
     }
+    // curl gets the same allowlist, without gh's own settings: nothing else the job set reaches it.
+    const curl = fixture.runs().filter(run => run.command === 'curl')
+    assert.ok(curl.length > 0)
+    for (const {env} of curl) {
+      assert.equal(env.HTTPS_PROXY, inherited.HTTPS_PROXY)
+      const unexpected = Object.keys(env).filter(name => !curlVariables.has(name))
+      assert.deepEqual(unexpected, [])
+    }
   }
 })
 
@@ -1444,7 +1532,11 @@ test('cli-path uses a CLI an earlier step installed, without downloading or veri
     GITHUB_SERVER_URL: 'https://octo-corp.ghe.com',
   })
   assert.equal(used.status, 0, used.stderr)
-  assert.match(used.stdout, /Using the CLI at .* \(cli-path\); the Action neither downloads nor verifies it/u)
+  // Every run says, where the job's annotations show it, that the Action neither downloaded nor verified that CLI.
+  assert.ok(
+    used.stdout.includes(`::notice title=Projections CLI not verified::The Action did not download or verify the CLI at ${cli}: `),
+    used.stdout,
+  )
   assert.ok(fixture.outputs().includes(`cli-path=${cli}\n`))
   assert.ok(fixture.outputs().includes(`cli-version=projections ${cliVersion}\n`))
   assert.deepEqual(fixture.calls(), [])
@@ -1468,6 +1560,50 @@ test('cli-path uses a CLI an earlier step installed, without downloading or veri
   })
   assert.notEqual(both.status, 0)
   assert.match(both.stderr, /Set cli-path or build-from-source, not both/u)
+  // A path can't end the notice or start another workflow command.
+  const odd = path.join(fixture.directory, '100%\n::error::odd')
+  copyFileSync(cli, odd)
+  chmodSync(odd, 0o755)
+  const oddUsed = fixture.install({INPUT_CLI_PATH: odd})
+  assert.equal(oddUsed.status, 0, oddUsed.stderr)
+  assert.ok(oddUsed.stdout.includes('100%25%0A::error::odd: cli-path'), oddUsed.stdout)
+  assert.ok(!oddUsed.stdout.split('\n').some(line => line.startsWith('::error::')))
+})
+
+test('a source build installs the CLI from wherever Cargo built it', ghStandIn, () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'projections-install-'))
+  const bin = path.join(directory, 'bin')
+  const source = path.join(directory, 'source')
+  const moved = path.join(directory, 'moved-target')
+  mkdirSync(bin)
+  for (const script of ['default', 'rules']) {
+    mkdirSync(path.join(source, 'packages/comparators', script, 'scripts'), {recursive: true})
+    writeFileSync(path.join(source, 'packages/comparators', script, 'scripts/build.mjs'), '')
+  }
+  // A fake cargo whose target directory, as CARGO_TARGET_DIR or the Cargo configuration would move it, isn't target/.
+  writeFileSync(
+    path.join(bin, 'cargo'),
+    `#!/bin/sh
+if [ "$1" = metadata ]; then echo '{"target_directory":"${moved}"}'; exit 0; fi
+mkdir -p "${moved}/release"
+printf '#!/bin/sh\\necho projections from-source\\n' > "${moved}/release/projections"
+chmod +x "${moved}/release/projections"
+`,
+  )
+  chmodSync(path.join(bin, 'cargo'), 0o755)
+  const installed = spawnSync(process.execPath, [fileURLToPath(new URL('../src/install.mjs', import.meta.url))], {
+    encoding: 'utf8',
+    env: {
+      PATH: `${bin}:${process.env.PATH}`,
+      RUNNER_TEMP: directory,
+      RUNNER_OS: process.platform === 'darwin' ? 'macOS' : 'Linux',
+      GITHUB_ACTION_PATH: source,
+      INPUT_BUILD_FROM_SOURCE: 'true',
+      GITHUB_OUTPUT: path.join(directory, 'outputs'),
+    },
+  })
+  assert.equal(installed.status, 0, installed.stderr)
+  assert.ok(readFileSync(path.join(directory, 'outputs'), 'utf8').includes('cli-version=projections from-source\n'))
 })
 
 test('action.yml passes inputs through the environment, pins its actions and keeps tokens away from extraction', async () => {
@@ -1495,6 +1631,10 @@ test('action.yml passes inputs through the environment, pins its actions and kee
   assert.equal(install.env.GH_TOKEN, undefined)
   assert.doesNotMatch(JSON.stringify(install), /token/iu)
   assert.equal(install.env.INPUT_CLI_PATH, '${{ inputs.cli-path }}')
+  // The CLI comes only from githubnext/projections's releases; the install knows the checkout, to run no tool from it.
+  assert.equal(action.inputs['cli-repository'], undefined)
+  assert.equal(install.env.INPUT_CLI_REPOSITORY, undefined)
+  assert.equal(install.env.INPUT_WORKING_DIRECTORY, '${{ inputs.working-directory }}')
   assert.equal(install.env.ACTION_REPOSITORY, '${{ github.action_repository }}')
   const collectStep = action.runs.steps.find(step => step.id === 'collect')
   assert.equal(collectStep.env.ACTION_REPOSITORY, '${{ github.action_repository }}')
@@ -1989,7 +2129,15 @@ test("on a workflow_run, publish commits only the triggering run's pull request'
     // From a fork the run lists no pull request: the open ones from its head branch say which it is.
     const event = {
       repository: {default_branch: 'main'},
-      workflow_run: {id: 300, head_sha: head, head_branch: 'feature', head_repository: repo, pull_requests: []},
+      workflow_run: {
+        id: 300,
+        event: 'pull_request',
+        repository: {full_name: 'octo-org/delivery'},
+        head_sha: head,
+        head_branch: 'feature',
+        head_repository: repo,
+        pull_requests: [],
+      },
     }
     const snapshots = number =>
       snapshotDirectory({kind: 'pull-request', number, base: repeatedSha('a'), head, revision: repeatedSha('e')}, [
@@ -2017,6 +2165,52 @@ test("on a workflow_run, publish commits only the triggering run's pull request'
     assert.match(both.stderr, /run 300 is associated with 2 pull requests, not one/u)
     assert.equal(api.refs.get('projections-snapshots'), before)
     assert.equal(api.refs.get('release'), undefined)
+  } finally {
+    api.close()
+  }
+})
+
+test('when a base branch run triggered the comparison, publish takes the compared run from run-id', async () => {
+  const head = repeatedSha('b')
+  const own = {full_name: 'octo-org/delivery', owner: {login: 'octo-org'}}
+  const compared = {
+    id: 300,
+    event: 'pull_request',
+    repository: own,
+    head_sha: head,
+    head_branch: 'feature',
+    head_repository: own,
+    pull_requests: [{number: 7}],
+  }
+  const api = await fakeGitHub({
+    pulls: {7: {number: 7, head: {sha: head, ref: 'feature', repo: own}, base: {ref: 'main'}}},
+    runs: {300: compared},
+  })
+  try {
+    const event = {
+      repository: {default_branch: 'main'},
+      workflow_run: {id: 100, event: 'push', repository: own, head_sha: repeatedSha('a'), head_branch: 'main', head_repository: own},
+    }
+    const directory = snapshotDirectory({kind: 'pull-request', number: 7, base: repeatedSha('a'), head, revision: repeatedSha('e')}, [
+      ['files.light.png', 'light'],
+    ])
+    const run = inputs => publish(api, directory, event, inputs, {match: false, name: 'workflow_run'})
+    const published = await run({INPUT_BRANCH: 'projections-snapshots', INPUT_RUN_ID: '300'})
+    assert.equal(published.status, 0, published.stderr)
+    assert.ok(api.trees.get(api.commits.get(api.refs.get('projections-snapshots')).tree).has('pull/7/files.light.png'))
+    // Without it, the push run that triggered it is no pull request's, and nothing is published.
+    const without = await run({INPUT_BRANCH: 'projections-snapshots'})
+    assert.notEqual(without.status, 0)
+    assert.match(without.stderr, /can't be published from this run/u)
+    // run-id names a run only on a workflow_run event.
+    const onPush = await publish(
+      api,
+      directory,
+      {...event, after: repeatedSha('a'), ref: 'refs/heads/main'},
+      {INPUT_RUN_ID: '300'},
+      {match: false, name: 'push'},
+    )
+    assert.match(onPush.stderr, /run-id names the compared pull request run on a workflow_run event/u)
   } finally {
     api.close()
   }

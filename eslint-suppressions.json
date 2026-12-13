@@ -873,7 +873,7 @@
       "count": 3
     },
     "no-nested-ternary": {
-      "count": 4
+      "count": 3
     }
   },
   "packages/host/core/src/stage/cover.ts": {
@@ -3065,7 +3065,7 @@
   },
   "packages/renderers/graph/browser/architecture.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 18
+      "count": 16
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 3
@@ -3102,12 +3102,7 @@
   },
   "packages/renderers/graph/src/architecture/collapse.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
-    }
-  },
-  "packages/renderers/graph/src/architecture/view.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
+      "count": 7
     }
   },
   "packages/renderers/graph/src/dependencies/collapse.ts": {
@@ -3132,7 +3127,7 @@
   },
   "packages/renderers/graph/src/dependencies/paths.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
+      "count": 3
     }
   },
   "packages/renderers/graph/src/dependencies/versions.ts": {
@@ -3412,11 +3407,6 @@
     },
     "constants/no-bare-numbers": {
       "count": 7
-    }
-  },
-  "packages/renderers/kit/src/graph-canvas/view-change.ts": {
-    "constants/no-bare-numbers": {
-      "count": 4
     }
   },
   "packages/renderers/kit/src/graph-transition/bands.ts": {
@@ -3813,11 +3803,6 @@
       "count": 7
     }
   },
-  "packages/renderers/kit/src/react/graph-canvas/laid-out-graph.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
   "packages/renderers/kit/src/react/graph-canvas/subtitle.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
@@ -3926,7 +3911,7 @@
   },
   "packages/renderers/kit/src/scope-parts.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
+      "count": 7
     }
   },
   "packages/renderers/kit/src/scope.ts": {
@@ -4052,7 +4037,7 @@
   },
   "packages/renderers/sdk/src/kind-nouns.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/renderers/sdk/src/presentation/context.ts": {

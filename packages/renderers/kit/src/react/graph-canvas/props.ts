@@ -101,6 +101,13 @@ export interface GraphCanvasProps extends RendererProps {
    */
   kindLine?: ((entity: Entity) => KindLineText | undefined) | undefined
   /**
+   * A kind's word on its cards' kind line where `kindLine` gives none, exactly as declared ("Workspace", "Data
+   * source"): the renderer's own literal, since no casing is derived from a kind. The definition's declared singular
+   * for the kind (`presentation.kinds.<kind>.noun`) comes first, and without either the kind line is the kind as
+   * written (`entityKindLine`): the order counts and folds take (`useKindLabel`).
+   */
+  kindLabel?: ((kind: string) => string | undefined) | undefined
+  /**
    * Cards that hold changes drawn on them rather than changing themselves, such as an unchanged card presenting
    * changed items folded into it (`aliases`): drawn neutral (`pk-holds-changes`), as a boundary holding changed cards
    * is, so change colors never nest. Its status words still say what it holds (`describeStatus`).
@@ -111,9 +118,10 @@ export interface GraphCanvasProps extends RendererProps {
   /**
    * Entity rows to bring forward, for example what depends on the selection:
    * other cards and relationships recede. `label` says what is highlighted,
-   * for people who don't see the graph, in a strip under it. Passing `focus`,
-   * as `undefined` while nothing is focused, keeps that strip from the start,
-   * so a focus never refits the graph.
+   * for people who don't see the graph, in a strip that floats over the
+   * stage's foot. Passing `focus`, as `undefined` while nothing is focused,
+   * keeps room for that strip from the start, so a focus never refits the
+   * graph.
    */
   focus?: {ids: ReadonlySet<string>; label: string} | undefined
   /**
@@ -125,8 +133,9 @@ export interface GraphCanvasProps extends RendererProps {
   changedFields?: ((row: EntityChange<Entity>) => readonly FieldLine[] | undefined) | undefined
   /**
    * Diff mode's field changes of a modified relationship (a dependency's version range, a call's weight), drawn on the
-   * card it points to after that card's own, each led by the card it comes from (`← checkout version`): by default
-   * every data field that changed (`relationshipLines`). A relationship whose ends changed is drawn as its old and new
+   * card it points to after that card's own, each led by the card it comes from: in the phrase the definition declares
+   * for the field (`presentation.kinds.<kind>.fields.<field>.phrase`, `@acme/web requires ^5.1.0 → ^5.2.0`), else by
+   * the field's name (`← checkout version`). By default every data field that changed (`relationshipLines`). A relationship whose ends changed is drawn as its old and new
    * routes instead. `false` draws none, for a renderer that shows them another way.
    */
   changedRelationshipFields?: ((row: EntityChange<Relationship>) => readonly FieldLine[] | undefined) | false | undefined
@@ -161,6 +170,13 @@ export interface GraphCanvasProps extends RendererProps {
    * a card, such as a summary card that expands its group: see `GraphAnchor`. Pass a new object for each activation.
    */
   anchor?: GraphAnchor | undefined
+  /**
+   * Whether the Changes scope draws each group of identical changes as one card that counts them and opens in place
+   * (`identicalChangeGroups`, drawn by `foldIdenticalChanges`): the same change to items of one kind, such as one
+   * middleware call added to 40 routes. Every member is still a change of its own: the card presents them all to the
+   * host (`aliases`), and opening it draws each one. `true` by default; `false` draws every change on its own card.
+   */
+  groupIdenticalChanges?: boolean | undefined
 }
 
 /**

@@ -75,7 +75,8 @@
     {
       "id": "mass-removal",
       "title": "Reporting retired, 16 reports with it",
-      "description": "The reporting service leaves with the 16 reports it ran: a dozen or more siblings removed together fold into one card, 16 reports removed, which opens in place. An analytics service arrives.",
+      "description": "The reporting service leaves with the 16 reports it ran: a dozen or more siblings removed together fold into one card, 16 reports removed (in the noun the scenario declares for `report`), which opens in place. An analytics service arrives.",
+      "presentation": {"kinds": {"report": {"noun": {"singular": "report", "plural": "reports"}}}},
       "renderer": "graph",
       "before": "fixtures/mass-removal-before.json",
       "after": "fixtures/mass-removal-after.json"
@@ -1935,7 +1936,15 @@
       "description": "A small change to an npm workspace, read from its lockfile: the web app moves to React 19.2, which also updates the scheduler React DOM pulls in, and adds clsx. The scheduler's bump is part of React DOM's, so React DOM's card presents it; unchanged transitive packages stay collapsed into summary cards.",
       "renderer": "dependencies",
       "before": "fixtures/npm-workspace-v2.json",
-      "after": "fixtures/npm-workspace-v3.json"
+      "after": "fixtures/npm-workspace-v3.json",
+      "presentation": {
+        "kinds": {
+          "dependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "peerDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "optionalDependencies": {"fields": {"version": {"phrase": "requires"}}}
+        }
+      }
     },
     {
       "id": "npm-workspace-member-version",
@@ -1943,7 +1952,15 @@
       "description": "@shop/api moves from 1.5.0 to 1.6.0 and nothing it depends on changes. In the Changes scope no changed link connects it, so its three unchanged dependencies are drawn as one group card, counted as the graph names them: two packages and a workspace.",
       "renderer": "dependencies",
       "before": "fixtures/npm-workspace-v2.json",
-      "after": "fixtures/npm-workspace-api-version.json"
+      "after": "fixtures/npm-workspace-api-version.json",
+      "presentation": {
+        "kinds": {
+          "dependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "peerDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "optionalDependencies": {"fields": {"version": {"phrase": "requires"}}}
+        }
+      }
     },
     {
       "id": "npm-express-5",
@@ -1951,7 +1968,15 @@
       "description": "A major upgrade: the API moves to Express 5, which replaces most of its transitive packages, swaps lodash for zod, and the web app moves to React 19. The packages Express 5 replaces fold into its card, so the graph shows the direct changes; unchanged transitive packages collapse into summary cards.",
       "renderer": "dependencies",
       "before": "fixtures/npm-workspace-v1.json",
-      "after": "fixtures/npm-workspace-v2.json"
+      "after": "fixtures/npm-workspace-v2.json",
+      "presentation": {
+        "kinds": {
+          "dependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "peerDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "optionalDependencies": {"fields": {"version": {"phrase": "requires"}}}
+        }
+      }
     },
     {
       "id": "npm-bundler-migration",
@@ -1959,7 +1984,15 @@
       "description": "A bundler migration: the web app drops webpack, its CLI and dev server, and three loaders and plugins for Rspack. About 150 transitive packages leave or arrive with them, and fold into the summary cards of the direct dependencies they came with, so the graph leads with the eight direct changes.",
       "renderer": "dependencies",
       "before": "fixtures/npm-bundler-webpack.json",
-      "after": "fixtures/npm-bundler-rspack.json"
+      "after": "fixtures/npm-bundler-rspack.json",
+      "presentation": {
+        "kinds": {
+          "dependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "peerDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "optionalDependencies": {"fields": {"version": {"phrase": "requires"}}}
+        }
+      }
     },
     {
       "id": "npm-mass-removal",
@@ -1967,14 +2000,30 @@
       "description": "The admin app leaves the workspace with the 40 packages only it used. They fold into the summary cards of its removed direct dependencies; what the other members still use stays unchanged.",
       "renderer": "dependencies",
       "before": "fixtures/npm-bundler-rspack.json",
-      "after": "fixtures/npm-bundler-cleanup.json"
+      "after": "fixtures/npm-bundler-cleanup.json",
+      "presentation": {
+        "kinds": {
+          "dependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "peerDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "optionalDependencies": {"fields": {"version": {"phrase": "requires"}}}
+        }
+      }
     },
     {
       "id": "npm-workspace",
       "title": "npm workspace (one revision)",
       "description": "A single extraction: the workspace members and what they depend on directly, with transitive packages summarized per direct dependency.",
       "renderer": "dependencies",
-      "extraction": "fixtures/npm-workspace-v2.json"
+      "extraction": "fixtures/npm-workspace-v2.json",
+      "presentation": {
+        "kinds": {
+          "dependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "peerDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "optionalDependencies": {"fields": {"version": {"phrase": "requires"}}}
+        }
+      }
     },
     {
       "id": "large-workspace",
@@ -1982,7 +2031,15 @@
       "description": "Twenty apps share four internal libraries, React, TypeScript and lodash, and each has thirteen packages of its own: more cards than the graph lays out, so it keeps its changes and the hubs most members depend on. A new app arrives using those hubs, zod and three packages of every other app's, its added relationships reaching across the whole graph. Generated by fixtures/make-large-workspace.mjs.",
       "renderer": "dependencies",
       "before": "fixtures/large-workspace-before.json",
-      "after": "fixtures/large-workspace-after.json"
+      "after": "fixtures/large-workspace-after.json",
+      "presentation": {
+        "kinds": {
+          "dependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "peerDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "optionalDependencies": {"fields": {"version": {"phrase": "requires"}}}
+        }
+      }
     },
     {
       "id": "nuget-update",
@@ -2014,7 +2071,14 @@
       "description": "Three projects in a uv workspace, read from uv.lock a year apart. Most packages move up a version, each one modified package; the core adopts pydantic, which brings its own packages, the API drops httpx's HTTP/2 extra, so h2 and its packages leave, newer anyio no longer needs sniffio, and the root swaps tomli for structlog, while pytest still pulls tomli in.",
       "renderer": "dependencies",
       "before": "fixtures/python-workspace-2025.json",
-      "after": "fixtures/python-workspace-2026.json"
+      "after": "fixtures/python-workspace-2026.json",
+      "presentation": {
+        "kinds": {
+          "dependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "optionalDependencies": {"fields": {"version": {"phrase": "requires"}}}
+        }
+      }
     },
     {
       "id": "bundler-rails-update",
@@ -2022,7 +2086,13 @@
       "description": "A Rails application's Gemfile.lock, read by bundler-dependencies: Rails and its frameworks move up a patch release, each one modified package; Devise, from Git, moves to a new commit at the same version; bootsnap leaves with msgpack, solid_queue arrives with fugit and its gems, and the application is locked for aarch64-linux too.",
       "renderer": "dependencies",
       "before": "fixtures/bundler-rails-7.1.3.json",
-      "after": "fixtures/bundler-rails-7.1.4.json"
+      "after": "fixtures/bundler-rails-7.1.4.json",
+      "presentation": {
+        "kinds": {
+          "depends-on": {"fields": {"version": {"phrase": "requires"}}},
+          "devDependencies": {"fields": {"version": {"phrase": "requires"}}}
+        }
+      }
     },
     {
       "id": "composer-monorepo-update",
@@ -2030,7 +2100,14 @@
       "description": "A Composer monorepo, read by composer-dependencies: the application installs its packages/* from a path repository, locked together in its composer.lock. Guzzle, Monolog and their PSR packages move up, each one modified package; PHPUnit crosses a major version and Mockery leaves the dev dependencies; a search package arrives, required by the catalog, with the Meilisearch client and what it needs; and the application now asks for PHP 8.3 and ext-mbstring.",
       "renderer": "dependencies",
       "before": "fixtures/composer-storefront-2024.json",
-      "after": "fixtures/composer-storefront-2025.json"
+      "after": "fixtures/composer-storefront-2025.json",
+      "presentation": {
+        "kinds": {
+          "depends-on": {"fields": {"version": {"phrase": "requires"}}},
+          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "replaces": {"fields": {"version": {"phrase": "replaces"}}}
+        }
+      }
     },
     {
       "id": "bundler-ruby-update",
@@ -2160,6 +2237,12 @@
           }
         ],
         "metadata": {"lockfile": "Gemfile.lock"}
+      },
+      "presentation": {
+        "kinds": {
+          "depends-on": {"fields": {"version": {"phrase": "requires"}}},
+          "devDependencies": {"fields": {"version": {"phrase": "requires"}}}
+        }
       }
     },
     {
@@ -2168,7 +2251,12 @@
       "description": "A command-line tool's go.mod a year apart, read by go-dependencies: lipgloss crosses a major version in one module path (one modified package), go-github's /v62 gives way to /v72 (another module), cobra's fork is dropped, an in-repository module arrives by a directory replacement, and the indirect requirements fold into the module's summary, which carries their upgrades.",
       "renderer": "dependencies",
       "before": "fixtures/go-cli-2024.json",
-      "after": "fixtures/go-cli-2025.json"
+      "after": "fixtures/go-cli-2025.json",
+      "presentation": {
+        "kinds": {
+          "depends-on": {"fields": {"version": {"phrase": "requires"}}}
+        }
+      }
     },
     {
       "id": "mix-phoenix-update",
@@ -2176,7 +2264,12 @@
       "description": "A Phoenix application's mix.exs and mix.lock, read by mix-dependencies: Phoenix and Bandit move up, LiveView reaches 1.0 (one modified package, its requirement updated), the heroicons Git dependency moves to a new tag, dns_cluster leaves and Oban arrives.",
       "renderer": "dependencies",
       "before": "fixtures/mix-phoenix-1.7.14.json",
-      "after": "fixtures/mix-phoenix-1.7.18.json"
+      "after": "fixtures/mix-phoenix-1.7.18.json",
+      "presentation": {
+        "kinds": {
+          "depends-on": {"fields": {"version": {"phrase": "requires"}}}
+        }
+      }
     },
     {
       "id": "mix-requirement-update",
@@ -2184,7 +2277,12 @@
       "description": "The Phoenix application's mix.exs raises its requirement on Jason from ~> 1.2 to ~> 1.4 while mix.lock keeps 1.4.4: only the requirement changes, so Jason's card shows the old and new requirement of the dependency into it.",
       "renderer": "dependencies",
       "before": "fixtures/mix-phoenix-1.7.18.json",
-      "after": "fixtures/mix-phoenix-1.7.18-jason-1.4.json"
+      "after": "fixtures/mix-phoenix-1.7.18-jason-1.4.json",
+      "presentation": {
+        "kinds": {
+          "depends-on": {"fields": {"version": {"phrase": "requires"}}}
+        }
+      }
     },
     {
       "id": "mix-transitive-bump",
@@ -2404,6 +2502,11 @@
           }
         ],
         "metadata": {"lockfile": "mix.lock"}
+      },
+      "presentation": {
+        "kinds": {
+          "depends-on": {"fields": {"version": {"phrase": "requires"}}}
+        }
       }
     },
     {
@@ -2447,6 +2550,13 @@
       "id": "mcp-tools",
       "title": "MCP tools, toolsets and OAuth scopes",
       "description": "A toolset arrives with 11 tools, every one requiring the repo scope, among eight unchanged toolsets of the GitHub MCP Server: each toolset's tools that share their scopes wrap into a block, whose routes run as one.",
+      "presentation": {
+        "kinds": {
+          "tool": {"noun": {"singular": "tool", "plural": "tools"}},
+          "toolset": {"noun": {"singular": "toolset", "plural": "toolsets"}},
+          "scope": {"noun": {"singular": "OAuth scope", "plural": "OAuth scopes"}}
+        }
+      },
       "renderer": "graph",
       "before": "fixtures/mcp-tools-before.json",
       "after": "fixtures/mcp-tools-after.json"

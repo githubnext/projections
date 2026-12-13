@@ -165,6 +165,13 @@ const allowed = [
   },
   {
     file: 'packages/integrations/github-action/src/publish.mjs',
+    line: 'workflow_run: await request(',
+    rules: ['other-runs'],
+    commands: ['project'],
+    reason: "The publish command's run-id: the compared pull request run, which the project command never passes.",
+  },
+  {
+    file: 'packages/integrations/github-action/src/publish.mjs',
     line: 'pull.head?.sha !== run.head_sha',
     rules: ['other-commit'],
     commands: ['project'],
@@ -204,6 +211,7 @@ const commands = {
   publish: {file: 'publish/action.yml', rules: ['git', 'checkout', 'merge-base', 'extract']},
   compare: {file: 'compare/action.yml', rules: ['git', 'checkout', 'merge-base', 'extract']},
   comment: {file: 'comment/action.yml', rules: ['git', 'checkout', 'merge-base', 'extract']},
+  plan: {file: '.github/actions/pull-request-plan/action.yml', rules: ['git', 'checkout', 'merge-base', 'extract', 'writes']},
 }
 
 /**
@@ -353,6 +361,11 @@ test('the guard finds each command and the scripts and actions it runs', () => {
   }
   assert.ok(uses.includes('actions/upload-artifact'), uses.join(', '))
   assert.ok(actionFiles('publish/action.yml').files.includes('packages/integrations/github-action/src/publish.mjs'))
+  assert.ok(
+    actionFiles('.github/actions/pull-request-plan/action.yml').files.includes(
+      'packages/integrations/github-action/src/pull-request/plan.mjs',
+    ),
+  )
   // A module runs however it is loaded, so every form of import leads the guard to it.
   assert.deepEqual(
     relativeImports(

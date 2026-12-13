@@ -60,14 +60,14 @@ export const releaseHost = 'github.com'
  * The release a major tag such as `v0` installs, read from the Action's own checkout with no API request: at
  * `uses: githubnext/projections@v0`, the checkout is the commit `v0` points to, the newest stable v0 release's, and
  * its `package.json` carries that release's version (`tools version --tag` holds every shipped manifest to the tag
- * when the release is cut). That holds only for the Action's own releases, so `cliRepository` must be the Action's
- * repository. `{reason}` says why the checkout can't tell, and the install fails then rather than ask the releases API:
- * another `cli-repository`, or an explicit `version: v0` on an Action pinned to a branch, a commit or another version.
+ * when the release is cut). That holds only for an Action from githubnext/projections, whose releases publish the CLI.
+ * `{reason}` says why the checkout can't tell, and the install fails then rather than ask the releases API: an Action
+ * from another repository, or an explicit `version: v0` on an Action pinned to a branch, a commit or another version.
  */
-export function majorFromCheckout(major, action, cliRepository) {
+export function majorFromCheckout(major, action) {
   const {ref, repository, version} = action
-  if ((repository ?? '').toLowerCase() !== cliRepository.toLowerCase()) {
-    return {reason: `the Action comes from ${repository || 'an unknown repository'}, not ${cliRepository}`}
+  if ((repository ?? '').toLowerCase() !== projectionsRepository) {
+    return {reason: `the Action comes from ${repository || 'an unknown repository'}, not ${projectionsRepository}`}
   }
   if (ref !== major) return {reason: `the Action runs from ${ref || 'an unknown ref'}, not ${major}`}
   const tag = `v${version ?? ''}`
@@ -85,7 +85,7 @@ export function majorFromCheckout(major, action, cliRepository) {
  */
 export const projectionsRepositoryId = '1457238537'
 
-/** The repository whose releases publish the CLI, unless the workflow names another `cli-repository`. */
+/** The repository whose releases publish the CLI: the only one the Action installs from. */
 export const projectionsRepository = 'githubnext/projections'
 
 /** The workflow whose attestation the release's bundle holds: the approved job (release-approval.yml) signs every asset. */
@@ -105,9 +105,8 @@ const escapeRegex = text => text.replaceAll(/[.*+?^${}()|[\]\\/]/gu, '\\$&')
 
 /**
  * `releaseSignerIdentity(repository, tag)` as an anchored pattern for `gh attestation verify --cert-identity-regex`,
- * matching the owner and name without case, as GitHub compares them, and the rest exactly. gh's own
- * `--signer-workflow` compares the owner and name with case, so a `cli-repository` written in another case than the
- * repository's would never verify, and up to gh 2.101.0 it matched a prefix (GHSA-wjmr-j3rp-mh2g).
+ * matching the owner and name without case, as GitHub compares them, and the rest exactly. Unlike gh's own
+ * `--signer-workflow`, which up to gh 2.101.0 matched a prefix (GHSA-wjmr-j3rp-mh2g).
  */
 export const releaseSignerPattern = (repository, tag) =>
   `^${escapeRegex(`https://${releaseHost}/`)}(?i:${escapeRegex(repository)})${escapeRegex(`/.github/workflows/release-approval.yml@refs/tags/${tag}`)}$`
@@ -132,15 +131,15 @@ function isReleaseSigner(actual, repository, tag) {
 /**
  * Why `gh attestation verify --format json`'s results don't prove that the approved job of `repository` signed release
  * `tag`'s asset, or `undefined` when every verified attestation's certificate says exactly that: issued to GitHub
- * Actions, for `releaseSignerIdentity(repository, tag)`, from the source ref `refs/tags/<tag>`, and, when
- * `repositoryId` is given, in the repository with that ID.
+ * Actions, for `releaseSignerIdentity(repository, tag)`, from the source ref `refs/tags/<tag>`, in the repository with
+ * ID `repositoryId`.
  */
 export function attestationIdentityProblem(results, {repository, tag, repositoryId}) {
   if (!Array.isArray(results) || !results.length) return 'gh attestation verify reported no verified attestation'
   for (const result of results) {
     const certificate = result?.verificationResult?.signature?.certificate ?? {}
     const id = String(certificate.sourceRepositoryIdentifier ?? '')
-    if (repositoryId !== undefined && id !== repositoryId) {
+    if (id !== repositoryId) {
       return `an attestation comes from repository ID ${id || '(none)'}, not ${repositoryId}`
     }
     if (certificate.issuer !== actionsIssuer) {
@@ -211,8 +210,55 @@ export function latestTagFromRedirect(repository, status, location) {
   return tag
 }
 
-/** Whether `repository` is an `owner/name` the install may build URLs from: never `.` or `..`, which would leave the repository's path. */
-export const isRepositoryName = repository => /^[A-Za-z0-9-]+\/[\w.-]+$/u.test(repository) && !/\/\.\.?$/u.test(repository)
+/** Orders two strings by their characters' code points, as semantic versioning orders identifiers. */
+function byCodePoint(a, b) {
+  if (a === b) return 0
+  return a < b ? -1 : 1
+}
+
+/**
+ * Orders two prereleases (`rc.2`, `rc.10`) as semantic versioning does: identifier by identifier, numeric ones by
+ * value and before alphanumeric ones, which compare by code point; when one runs out first, it comes first.
+ */
+function comparePrereleases(a, b) {
+  const [left, right] = [a.split('.'), b.split('.')]
+  for (let index = 0; index < Math.max(left.length, right.length); index++) {
+    if (left[index] === undefined || right[index] === undefined) return left.length - right.length
+    const numeric = [left[index], right[index]].map(identifier => /^\d+$/u.test(identifier))
+    if (numeric[0] !== numeric[1]) return numeric[0] ? -1 : 1
+    const difference = numeric[0] ? Number(left[index]) - Number(right[index]) : byCodePoint(left[index], right[index])
+    if (difference) return difference
+  }
+  return 0
+}
+
+/** Orders release tags oldest first, as semantic versioning does: `v0.4.0-rc.2`, `v0.4.0-rc.10`, `v0.4.0`. */
+export function compareTags(a, b) {
+  const parse = tag => /^v(\d+)\.(\d+)\.(\d+)(?:-(.+))?$/u.exec(tag)
+  const [left, right] = [parse(a), parse(b)]
+  for (const index of [1, 2, 3]) {
+    const difference = Number(left[index]) - Number(right[index])
+    if (difference) return difference
+  }
+  if (left[4] === undefined || right[4] === undefined) return Number(left[4] === undefined) - Number(right[4] === undefined)
+  return comparePrereleases(left[4], right[4])
+}
+
+/**
+ * The oldest release `latest` may resolve to, given the version in the Action's own `package.json`, or `undefined`
+ * when it sets none. `latest` trusts the `releases/latest` redirect to choose the release, so whoever can change that
+ * answer (a proxy that intercepts TLS, say) could offer an older release that is still signed. The Action's version
+ * is a released version (`tools version --tag` holds it to the release tag, and between releases it stays at the last
+ * one), so a release older than the Action is never the latest. A `-dev` version's floor is its base release. A
+ * prerelease Action (`0.7.0-rc.1`) sets none: the latest stable release is older than it.
+ */
+export function latestFloor(version) {
+  const match = /^(\d+)\.(\d+)\.(\d+)(?:-(.+))?$/u.exec(version ?? '')
+  if (!match) return undefined
+  const [, major, minor, patch, prerelease] = match
+  if (prerelease !== undefined && !/^dev(?:\.|$)/u.test(prerelease)) return undefined
+  return `v${major}.${minor}.${patch}`
+}
 
 /** The expected digest of `asset` in a `sha256sum`-format checksum file, such as the release's `<asset>.sha256`. */
 export function expectedDigest(sums, asset) {

@@ -14,7 +14,7 @@ definitions into [`packages/schemas/schemas/definition/v0.json`](../../../packag
 | `title` | string |  | At least 1 character. |
 | `description` | string |  | At least 1 character. |
 | `extractor` | string or object | Yes |  |
-| `comparator` | [`comparatorFile`](#comparatorfile) or object or object |  | How changes are matched, explained and ordered. A string or an object with `file` names a custom comparator file (`comparator.yaml` or `<name>.comparator.yaml`); an object without `file` is the default comparator, with its options. Omitted, the default comparator with no options. |
+| `comparator` | [`builtinComparator`](#builtincomparator) or [`comparatorFile`](#comparatorfile) or object or object or object |  | How changes are matched, explained and ordered. A built-in comparator's ID (`api-compatibility`) or an object with `builtin` names a comparator that ships with the CLI; a path or an object with `file` names a custom comparator file (`comparator.yaml` or `<name>.comparator.yaml`); an object with neither is the default comparator, with its options. Omitted, the default comparator with no options. |
 | `renderer` | [`renderer`](#renderer) | Yes |  |
 | `inputs` | [`data`](extraction.md#data) |  |  |
 | `correspondence` | map of array of string |  |  |
@@ -79,6 +79,12 @@ A comparator file (`comparator.yaml` in the projection's folder, `.github/projec
 
 Type: [`path`](#path) and string.
 
+### `builtinComparator`
+
+A comparator that ships with the CLI, named by its ID as a built-in renderer is: `api-compatibility` classifies public-API changes as breaking, additive or compatible for review (never a CI gate).
+
+Type: `"api-compatibility"`.
+
 ### `renderer`
 
 Type: [`identifier`](#identifier) or object.
@@ -104,6 +110,16 @@ What the projection tracks, in the words for one and for any other count, such a
 
 No other properties are allowed.
 
+### `fieldPresentation`
+
+How viewers present one data field of the kind's items.
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `phrase` | string |  | The words that join the item a relationship comes from to this field's change, on the card the relationship points to, exactly as written: `requires` reads `@acme/web requires ^5.1.0 → ^5.2.0`. Without one the card says the field by name, led by where it comes from: `← @acme/web version`. Pattern `\S`. At least 1 character. At most 64 characters. |
+
+No other properties are allowed.
+
 ### `kindPresentation`
 
 How viewers present one extraction kind.
@@ -111,15 +127,16 @@ How viewers present one extraction kind.
 | Property | Type | Required | Description |
 |---|---|---|---|
 | `color` | `"danger"` or `"warning"` or `"success"` or `"info"` or `"neutral"` or `"blue"` or `"teal"` or `"pink"` or `"lime"` or `"purple"` or `"cyan"` or `"indigo"` or `"sky"` or `"orange"` or `"green"` or `"red"` or `"violet"` or `"emerald"` or `"rose"` or `"amber"` or `"citron"` |  | The color its items take where a renderer colors by kind: a meaning (`danger`, `warning`, `success`, `info`, `neutral`) or a categorical hue. Renderers paint it with theme tokens. |
-| `noun` | object |  | The words for one item and for any other count, such as `{"singular": "hidden key", "plural": "hidden keys"}`. |
+| `noun` | object |  | The words for one item and for any other count, such as `{"singular": "hidden key", "plural": "hidden keys"}`: counts and folds say them, and a graph card's kind line says the singular, exactly as written, before the renderer's own word for the kind. |
 | `noun.singular` | string | Yes | Pattern `\S`. At least 1 character. At most 64 characters. |
 | `noun.plural` | string | Yes | Pattern `\S`. At least 1 character. At most 64 characters. |
+| `fields` | map of [`fieldPresentation`](#fieldpresentation) |  | How viewers present the data fields of its items, keyed by field name, such as `{"version": {"phrase": "requires"}}` for a dependency's version range. At most 16 properties. |
 
 No other properties are allowed.
 
 ### `kinds`
 
-How viewers present extraction kinds, keyed by kind: a color for renderers that color items by kind, and the summary bar's noun. A kind's key also names the flag of that name (`data.flags`) where a renderer draws flags.
+How viewers present extraction kinds, keyed by kind: a color for renderers that color items by kind, the summary bar's noun, and how its data fields read. A kind's key also names the flag of that name (`data.flags`) where a renderer draws flags.
 
 Type: map of [`kindPresentation`](#kindpresentation). At most 64 properties.
 

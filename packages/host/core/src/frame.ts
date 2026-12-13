@@ -146,7 +146,8 @@ export class RendererFrame {
     // Numbered, so the gate drops a renderer's acknowledgement of an earlier one.
     this.gate.generation++
     if (this.status !== 'ready') return
-    this.send(initMessage(init, this.capabilities, this.gate.generation))
+    // The environment set since rides along: an init made earlier, sent again, carries the environment of its day.
+    this.send(initMessage(this.init, this.capabilities, this.gate.generation))
     this.reconcile(was)
     if (progress) this.setProgress(progress)
   }

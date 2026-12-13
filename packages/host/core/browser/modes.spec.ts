@@ -362,6 +362,20 @@ test('returning to side by side or swipe shows the same before pane at once, bro
   expect((await beforePaneWatch(page)).loading).toBe(0)
 })
 
+test('a mode shown again gets its init with the theme as it is now', async ({page}) => {
+  await page.emulateMedia({colorScheme: 'light'})
+  await open(page, 'mode=diff&before=v1&after=v3')
+  const shown = () => page.locator('iframe.ph-frame').filter({visible: true}).contentFrame().locator('html')
+  await expect(shown()).toHaveAttribute('data-color-mode', 'light')
+  await chooseMode(page, 'Animated')
+  await page.emulateMedia({colorScheme: 'dark'})
+  await expect(view(page)).toHaveAttribute('data-color-mode', 'dark')
+  await chooseMode(page, 'Diff')
+  await expect(view(page)).toHaveAttribute('data-comparison-mode', 'diff')
+  await expect(view(page)).toHaveAttribute('data-renderer-status', 'ready')
+  await expect(shown()).toHaveAttribute('data-color-mode', 'dark')
+})
+
 for (const {query, mode} of [
   {query: '', mode: 'Side by side'},
   {query: '&fill=false', mode: 'Side by side'},

@@ -19,14 +19,26 @@ export interface KeptPane extends PaneShape {
 const sameSize = (size: KeptPane['size'], box: ResizeObserverSize) => size?.width === box.inlineSize && size.height === box.blockSize
 
 /**
- * The before pane `StageBody` keeps while one frame shows, once side by side or swipe has shown it, and only while the
- * view compares: `undefined` while it shows (`paired`) or isn't kept. Kept, it keeps its renderer, so showing it again
+ * The before pane `StageBody` keeps while one frame shows, once side by side or swipe has shown it with the renderer's
+ * modes known, and only while the view compares: `undefined` while it shows (`paired`) or isn't kept. Kept, it keeps its renderer, so showing it again
  * needs no new frame, no loading and no layout (`keptPaneStyle`). `section` is its section, measured while it shows.
  */
-export function useKeptPane({paired, comparing, shape}: {paired: boolean; comparing: boolean; shape: PaneShape}) {
+export function useKeptPane({
+  paired,
+  comparing,
+  modesKnown,
+  shape,
+}: {
+  paired: boolean
+  comparing: boolean
+  modesKnown: boolean
+  shape: PaneShape
+}) {
   const section = useRef<HTMLElement>(null)
   const [kept, setKept] = useState<KeptPane>()
-  if (paired && (kept?.mode !== shape.mode || kept.stacked !== shape.stacked)) setKept({...kept, ...shape})
+  // Only once the renderer's modes are known: side by side shown while they aren't, before a renderer that opens in diff
+  // declares it, was never chosen, and a pane kept from it would only cost a frame.
+  if (paired && modesKnown && (kept?.mode !== shape.mode || kept.stacked !== shape.stacked)) setKept({...kept, ...shape})
   if (!comparing && kept) setKept(undefined)
   // Its size while it shows, which it keeps while hidden.
   useEffect(() => {

@@ -76,7 +76,12 @@ export function StageBody({
   const stacked = mode === 'side-by-side' && arrangement === 'stacked'
   const [layout, setLayout] = useState(0)
   // Once side by side or swipe has shown the before pane, it stays, hidden, while one frame shows.
-  const {section: before, kept: keptPane} = useKeptPane({paired: twoPanes, comparing: projection.comparing, shape: {mode, stacked}})
+  const {section: before, kept: keptPane} = useKeptPane({
+    paired: twoPanes,
+    comparing: projection.comparing,
+    modesKnown: projection.modesKnown,
+    shape: {mode, stacked},
+  })
   const [connector, setConnector] = useState<Connector>()
   const [focused, setFocused] = useState(false)
   const [dragging, setDragging] = useState(false)

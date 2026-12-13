@@ -4,6 +4,7 @@
 use anyhow::Result;
 use projections_extractor_sdk::Context;
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
 
 /// `relative`, a path in the project examined that `..` may leave (but not the repository), however it is spelled
 /// (`./src/App/App.csproj`, `src//App/App.csproj`): as one spelling, relative to the project.
@@ -61,24 +62,71 @@ pub(crate) fn labels(names: &[&str], paths: &[&str]) -> Vec<String> {
     labels
 }
 
-/// `said`, what a restore reported, with the project's and the repository's
-/// directories (and the checkout's, when dependencies are borrowed from another)
-/// made relative to the project (`src/App/App.csproj`, `../shared/Common.props`),
-/// as the extraction's paths are: MSBuild and NuGet name the files of the
-/// checkout by their absolute paths, which an extraction mustn't hold.
+/// `said`, what a restore reported, with the directories of the project, the
+/// repository and, when dependencies are borrowed from another checkout, that
+/// checkout's, made relative to the project (`src/App/App.csproj`,
+/// `../shared/Common.props`), as the extraction's paths are: MSBuild and NuGet
+/// name the files of the checkout by their absolute paths, which an extraction
+/// mustn't hold. Each is found in every spelling the runner refuses
+/// ([`spellings`]).
 pub(crate) fn unrooted(cx: &Context, said: &str) -> String {
     let Some(project) = cx.directory() else {
         return said.to_owned();
     };
-    let mut said = without_root(said, &project.to_string_lossy(), "", cfg!(windows));
-    if let Some(checkout) = cx.checkout().ok().filter(|checkout| checkout != project) {
-        said = without_root(&said, &checkout.to_string_lossy(), "", cfg!(windows));
-    }
-    if let Some(repository) = cx.repository_root().filter(|repository| *repository != project) {
-        let depth = cx.project().split('/').filter(|part| !part.is_empty()).count();
-        said = without_root(&said, &repository.to_string_lossy(), &"../".repeat(depth), cfg!(windows));
+    let depth = cx.project().split('/').filter(|part| !part.is_empty()).count();
+    let up = "../".repeat(depth);
+    let checkout = cx.checkout().ok();
+    // The project's directories before the roots that hold them.
+    let mut directories: Vec<(PathBuf, &str)> = vec![(project.to_owned(), "")];
+    directories.extend(checkout.clone().map(|checkout| (checkout, "")));
+    directories.extend(cx.repository_root().map(|repository| (repository.to_owned(), up.as_str())));
+    directories.extend(
+        checkout
+            .and_then(|checkout| checkout.ancestors().nth(depth).map(Path::to_owned))
+            .map(|root| (root, up.as_str())),
+    );
+    let windows = cfg!(windows);
+    let mut said = said.to_owned();
+    for (directory, prefix) in directories {
+        for spelling in spellings(&directory.to_string_lossy(), windows) {
+            said = without_root(&said, &spelling, prefix, windows);
+        }
     }
     said
+}
+
+/// How a message may spell the directory `root`, longest first: on Windows in
+/// its verbatim form (`\\?\C:\…`, `\\?\UNC\server\…`), percent-encoded as a
+/// `file:` URL spells it (`C:/src/my%20repo`), and as it is.
+pub(crate) fn spellings(root: &str, windows: bool) -> Vec<String> {
+    let mut spellings = vec![];
+    if windows {
+        match root.strip_prefix(r"\\") {
+            Some(share) if !share.starts_with('?') => spellings.push(format!(r"\\?\UNC\{share}")),
+            Some(_) => {}
+            None => spellings.push(format!(r"\\?\{root}")),
+        }
+    }
+    let encoded = percent_encoded(root);
+    if encoded != root {
+        spellings.push(encoded);
+    }
+    spellings.push(root.to_owned());
+    spellings
+}
+
+/// `path` as a URL spells it: each byte but a letter, a digit, `-`, `.`, `_`,
+/// `~`, `:` or a separator as `%XX`.
+fn percent_encoded(path: &str) -> String {
+    path.bytes()
+        .map(|byte| {
+            if byte.is_ascii_alphanumeric() || b"-._~:/\\".contains(&byte) {
+                char::from(byte).to_string()
+            } else {
+                format!("%{byte:02X}")
+            }
+        })
+        .collect()
 }
 
 /// `text` with each occurrence of the directory `root` replaced by `prefix`, a
@@ -149,7 +197,43 @@ pub(crate) fn joined(path: &str, relative: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::without_root;
+    use super::{spellings, without_root};
+
+    /// `said` with every spelling of `root` made `prefix`, as [`super::unrooted`] does.
+    fn unrooted(said: &str, root: &str, prefix: &str, windows: bool) -> String {
+        spellings(root, windows)
+            .iter()
+            .fold(said.to_owned(), |said, spelling| without_root(&said, spelling, prefix, windows))
+    }
+
+    #[test]
+    fn a_root_is_found_percent_encoded_and_in_its_verbatim_forms() {
+        let drive = r"C:\src\my repo";
+        for (said, expected) in [
+            ("feed file:///C:/src/my%20repo/feed failed", "feed file:///feed failed"),
+            (r"at \\?\C:\src\my repo\src\App.csproj", r"at src\App.csproj"),
+            (r"at \\?\c:\SRC\my repo", "at ."),
+        ] {
+            assert_eq!(unrooted(said, drive, "", true), expected, "{said}");
+        }
+        let share = r"\\server\share\repo";
+        for (said, expected) in [
+            (r"at \\?\UNC\server\share\repo\App.csproj", "at App.csproj"),
+            (r"at \\server\share\repo\App.csproj", "at App.csproj"),
+            ("at file://server/share/repo/App.csproj", "at file:App.csproj"),
+        ] {
+            assert_eq!(unrooted(said, share, "", true), expected, "{said}");
+        }
+        assert_eq!(
+            unrooted(
+                "file:///tmp/my%20repo/feed and /tmp/my repo/App.csproj",
+                "/tmp/my repo",
+                "../",
+                false
+            ),
+            "file://../feed and ../App.csproj"
+        );
+    }
 
     #[test]
     fn a_root_is_made_relative_however_windows_spells_it() {

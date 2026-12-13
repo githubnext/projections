@@ -34,14 +34,16 @@ export function cardsInView(scroller: HTMLElement): string[] {
 }
 
 /**
- * Reads the cards in view (`cardsInView`) into `setIds`: on the next animation frame after a new layout (`layout`)
- * is drawn or a view change stops moving the cards (`moving`), and once the view rests after the person scrolls, it
- * resizes or the frame drawn (`frame`) changes, as it does while an animated comparison plays or is scrubbed; never
+ * Reads the cards in view (`cardsInView`) into `setIds`: as soon as the scope asked for (`scope`) changes, while the
+ * old layout is still drawn, before the new one can arrive; on the next animation frame after a new layout (`layout`)
+ * is drawn or a view change stops moving the cards (`moving`); and once the view rests after the person scrolls, it
+ * resizes or the frame drawn (`frame`) changes, as it does while an animated comparison plays or is scrubbed. Never
  * while a view change moves the cards. The same cards keep the same value, so the drawing doesn't render again as the
  * person scrolls.
  */
 export function useCardsInView(
   scrollerRef: RefObject<HTMLElement | null>,
+  scope: unknown,
   layout: unknown,
   frame: unknown,
   moving: boolean,
@@ -54,6 +56,17 @@ export function useCardsInView(
     const next = cardsInView(element)
     setIds(current => (current.length === next.length && current.every((id, index) => id === next[index]) ? current : next))
   }, [scrollerRef, setIds])
+  useEffect(() => {
+    if (moving) return undefined
+    // Right after this commit, not a frame later: the layout the new scope asked for is on its way.
+    let live = true
+    queueMicrotask(() => {
+      if (live) read()
+    })
+    return () => {
+      live = false
+    }
+  }, [scope, moving, read])
   useEffect(() => {
     const view = scrollerRef.current?.ownerDocument.defaultView
     if (!view || moving) return undefined

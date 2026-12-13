@@ -151,7 +151,7 @@ export function useViewChange(
   const moving = morph?.to === transition && morph.mix < 1
   const frame = moving ? morphFrames(morph.from, target, morph.mix, morph.folds) : target
   const moved = morph?.from
-  useCardsInView(scrollerRef, transition, target, moving, setInView)
+  useCardsInView(scrollerRef, scopeKey, transition, target, moving, setInView)
   useEffect(() => {
     const view = scrollerRef.current?.ownerDocument.defaultView
     if (!moved || !view) return undefined

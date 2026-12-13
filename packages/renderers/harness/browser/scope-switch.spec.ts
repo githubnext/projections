@@ -117,9 +117,12 @@ async function settle(frame: Frame): Promise<void> {
 
 const viewBox = (frame: Frame) => frame.locator('svg.graph').getAttribute('viewBox')
 
-/** The frames of one scope switch, starting with the one at rest before it, the clock stepped by hand. */
-async function switchScope(page: Page, frame: Frame, payload: FilterPayload): Promise<Record<string, Drawn>[]> {
-  await settle(frame)
+/**
+ * The frames of one scope switch, starting with the one before it, the clock stepped by hand: once the view rests, or
+ * at once (`rested` false), as a person who scrolls and picks a scope straight away.
+ */
+async function switchScope(page: Page, frame: Frame, payload: FilterPayload, rested = true): Promise<Record<string, Drawn>[]> {
+  if (rested) await settle(frame)
   const frames = [await read(frame)]
   const laid = await viewBox(frame)
   await frame.evaluate(() => globalThis.frameClock?.manual(true))
@@ -279,4 +282,39 @@ test('from All fitted to the view, switching to Changes keeps the card in view i
   const held = await scale()
   await stage.action('zoom-out')
   expect(await scale(), 'zooming out never enlarges the drawing').toBeLessThanOrEqual(held + 1e-6)
+})
+
+test('a scope picked straight after scrolling keeps the card scrolled to, not one the view showed before', async ({page}, info) => {
+  test.skip(info.project.name !== 'chromium-desktop', 'Steps the animation clock frame by frame: one engine and size is enough.')
+  test.setTimeout(120_000)
+  await controlFrames(page)
+  const size = page.viewportSize()
+  const stage = await openStage(page, harnessInspector(), {
+    scenario: 'graph/npm-bundler-migration',
+    comparisonMode: 'diff',
+    ...(size ? {width: size.width, height: size.height} : {}),
+  })
+  await stage.filter(changes)
+  await stage.seek(1)
+  const frame = await (await page.locator('#stage-frame iframe').elementHandle()).contentFrame()
+  if (!frame) throw new Error('no renderer frame')
+  await switchScope(page, frame, all)
+  await settle(frame)
+  // A changed card out of view, scrolled to the view's centre, and the Changes scope asked for at once.
+  const scrolledTo = await frame.evaluate(() => {
+    const scroller = document.querySelector('.graph-scroll')
+    if (!scroller) return null
+    const view = scroller.getBoundingClientRect()
+    const away = [...document.querySelectorAll('svg.graph .graph-node[data-change]:not(.graph-group)')].find(card => {
+      const box = card.getBoundingClientRect()
+      return box.bottom < view.top || box.top > view.bottom
+    })
+    if (!away) return null
+    const box = away.getBoundingClientRect()
+    scroller.scrollTop += box.top + box.height / 2 - (view.top + view.height / 2)
+    return away.getAttribute('data-entity-id')
+  })
+  expect(scrolledTo, 'a changed card out of view to scroll to').not.toBeNull()
+  const {still} = problems(await switchScope(page, frame, changes, false))
+  expect(still, 'the card scrolled to stays put').toContain(`card ${scrolledTo}`)
 })

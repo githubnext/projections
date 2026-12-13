@@ -3,8 +3,11 @@
 
 import {objectPairBudget} from './constants.js'
 
-/** A member's name: after an optional `readonly`, an index signature's brackets or the word before `:`, `?`, `(` or `<`. */
-const memberName = /^(?:readonly\s+)?(\[[^\]]*\]|[^\s:?(<]+)/u
+/**
+ * A member's name: after an optional `readonly`, an index signature's brackets, a quoted name whole (`"x y"`, `'a:b'`,
+ * escapes included), or the word before `:`, `?`, `(` or `<`.
+ */
+const memberName = /^(?:readonly\s+)?(\[[^\]]*\]|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^\s:?(<]+)/u
 
 /** Whether a character closes a bracket: `)`, `]`, `}`, or a `>` that isn't an arrow's (`=>`). */
 const closes = (character: string, previous: string | undefined) => ')]}'.includes(character) || (character === '>' && previous !== '=')

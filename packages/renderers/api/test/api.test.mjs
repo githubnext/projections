@@ -21,6 +21,7 @@ import {parameterBreaks, partsAt} from '../node_modules/.cache/test/parts.js'
 import {Plain, Segments} from '../node_modules/.cache/test/runs.js'
 import {signatureLayout, signatureSegments, signatureTokens} from '../node_modules/.cache/test/signature.js'
 import {tokenize} from '../node_modules/.cache/test/tokenize.js'
+import {objectMembers} from '../node_modules/.cache/test/object-members.js'
 import {itemTexts} from '../node_modules/.cache/test/item-text.js'
 import {fieldIsCode} from '../node_modules/.cache/test/data-changes-view.js'
 import {ApiView} from '../node_modules/.cache/test/view.js'
@@ -1315,6 +1316,17 @@ test("contract facts read as a parameter's optionality, passing, variadic flag a
       'parameter event · id: id: number → undefined',
       'parameter event · name: name: string → name: number',
     ],
+  )
+  // Quoted property names are whole names, spaces, colons and escapes included: distinct ones are never merged.
+  assert.deepEqual(
+    [...(objectMembers(`{ "x y": A; "x z": B; 'a:b'?: C; "a\\"b": D; "a\\"c": E }`)?.keys() ?? [])],
+    [`"x y"`, `"x z"`, `'a:b'`, `"a\\"b"`, `"a\\"c"`],
+  )
+  assert.deepEqual(
+    dataChanges(union('{ kind: "x"; "x y": number; "x z": string }'), union('{ kind: "x"; "x y": number; "x z": boolean }')).map(
+      change => `${change.path}: ${change.before} → ${change.after}`,
+    ),
+    ['parameter event · "x z": "x z": string → "x z": boolean'],
   )
   // A contract only one revision has is compared fact by fact too, never drawn whole.
   const bare = {...was, data: {signature: was.data.signature}}

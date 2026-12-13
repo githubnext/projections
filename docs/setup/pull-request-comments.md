@@ -59,6 +59,16 @@ with the built-in renderer for its schema. Because `workflow_run` runs the
 default branch's workflow with the base repository's token, and nothing checks
 out or extracts the pull request, pull requests from forks get the comment too.
 
+**Interactive viewers.** With `html: true` (an input of the workflow and of the
+compare command), compare also exports each projection the pull request changes
+as a self-contained HTML viewer, `<id>.html`, drawn with the same built-in
+renderer as the images and needing no server or network. It uploads them
+together as the `projections-comparison-html` artifact (an unarchived artifact
+holds a single file, so they're in one archive), and lists them in its `html`
+output. The workflow passes `html` and `html-artifact-url` on as outputs, and
+compare's `cli-path` output names the CLI it installed, for later steps of its
+job.
+
 To arrange the jobs yourself, use the commands directly, for example
 `githubnext/projections/compare@v0` in a job with `actions: read`,
 `contents: read` and `pull-requests: read`, then

@@ -12,15 +12,20 @@ use serde_json::{Value, json};
 pub const STATUS: &str = "blocked";
 
 /// The first error of `projection`'s extractions, worded as [`failure_reason`] words a cell's: of a change it sampled by
-/// its relevance hints when one failed, else of one outside them.
+/// its relevance hints when one failed, else of one outside them; and of one it extracted before one it skipped once it
+/// stopped ([`super::stops`]), which only says it stopped.
 pub fn first_error<'a>(projection: &str, cells: impl IntoIterator<Item = &'a Value>) -> Option<String> {
     let failed: Vec<&Value> = cells
         .into_iter()
         .filter(|cell| cell["projection"] == projection && cell["status"] == "failed")
         .collect();
+    let extracted = |cell: &&&Value| cell["skipped"] != true;
+    let hinted = |cell: &&&Value| cell["outsideHints"] != true;
     failed
         .iter()
-        .find(|cell| cell["outsideHints"] != true)
+        .find(|cell| extracted(cell) && hinted(cell))
+        .or_else(|| failed.iter().find(extracted))
+        .or_else(|| failed.iter().find(hinted))
         .or(failed.first())
         .map(|cell| failure_reason(cell))
 }
@@ -99,7 +104,12 @@ pub fn text(id: &str, tally: &Tally, cells: &[Value]) -> String {
     if let Some(note) = super::signal::note(tally) {
         text.push_str(&format!("    {note}\n"));
     }
-    if let Some(cell) = cells.iter().find(|cell| cell["projection"] == id && cell["status"] == "failed") {
+    let failed = |cell: &&Value| cell["projection"] == id && cell["status"] == "failed";
+    if let Some(cell) = cells
+        .iter()
+        .find(|cell| failed(cell) && cell["skipped"] != true)
+        .or_else(|| cells.iter().find(failed))
+    {
         for line in context(cell, &failure_reason(cell)) {
             text.push_str(&format!("      {line}\n"));
         }

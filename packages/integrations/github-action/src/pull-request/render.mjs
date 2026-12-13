@@ -16,6 +16,7 @@ import {
   changeCounts,
   customComparator,
   comparisonIndex,
+  htmlName,
   imageName,
   maxChangeText,
   maxCliOutput,
@@ -40,7 +41,12 @@ const cli = path.join(inputs, 'cli', process.platform === 'win32' ? 'projections
 if (process.platform !== 'win32') chmodSync(cli, 0o755)
 
 const out = path.join(temporary, 'projections-pull-request')
+// With html, each drawn projection's interactive viewer, apart from the comparison so its artifact stays as it is.
+const htmlOut = path.join(temporary, 'projections-pull-request-html')
+const exportsHtml = environment.INPUT_HTML === 'true'
 rmSync(out, {recursive: true, force: true})
+rmSync(htmlOut, {recursive: true, force: true})
+mkdirSync(htmlOut, {recursive: true})
 mkdirSync(path.join(out, 'comparisons'), {recursive: true})
 // The CLI runs outside any repository, so it reads nothing but the files it is given.
 const work = mkdtempSync(path.join(tmpdir(), 'projections-compare-'))
@@ -158,6 +164,23 @@ async function draw(id, document) {
 }
 
 /**
+ * Writes `document` as a self-contained interactive viewer, `<id>.html`, with the same built-in renderer and sandbox
+ * as the images: its file and SHA-256, or undefined when the CLI couldn't, which is warned about.
+ */
+async function exportHtml(id, document) {
+  const name = htmlName(id)
+  const args = ['show', '--from', document, '--html', path.join(htmlOut, name)]
+  console.log(`projections ${args.join(' ')}`)
+  const result = await runBounded(args, {cwd: work, env: {...environment, NO_COLOR: '1'}})
+  if (result.stderr) printUntrusted(result.stderr)
+  if (result.status !== 0 || !existsSync(path.join(htmlOut, name))) {
+    console.log(annotation('warning', `Projection ${id}`, `Couldn't export its viewer: ${failure(result)}`))
+    return undefined
+  }
+  return {path: name, sha256: sha256(readFileSync(path.join(htmlOut, name)))}
+}
+
+/**
  * The CLI's account of a comparison from its count of changes on (`3 changes in 1 step: …` and each step), without
  * the lines before it, which name the projection, the commits and the definition the comment already shows.
  */
@@ -229,6 +252,10 @@ for (const id of ids) {
     if (images.length) projection.images = images
     if (text && projection.status === 'changed') projection.text = changeList(text).slice(0, maxChangeText)
     if (notes.length) projection.notes = notes
+    if (exportsHtml) {
+      const viewer = await exportHtml(id, drawing)
+      if (viewer) projection.html = viewer
+    }
   } else if (drawing) projection.notes = [`Not drawn: at most ${maxDrawn} projections are.`]
   projections.push(projection)
 }
@@ -261,3 +288,8 @@ console.log(
 )
 output('directory', out)
 output('notable', notable(index))
+// The viewers, for the step that uploads them and for callers that link them: [{id, path}], relative to html-directory.
+const viewers = projections.flatMap(projection => (projection.html ? [{id: projection.id, path: projection.html.path}] : []))
+output('html-directory', exportsHtml ? htmlOut : '')
+output('html', JSON.stringify(viewers))
+output('html-count', viewers.length)

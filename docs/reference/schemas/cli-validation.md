@@ -12,6 +12,7 @@ definitions into [`packages/schemas/schemas/cli/validation/v0.json`](../../../pa
 | `valid` | `true` | Yes |  |
 | `format` | `"projections.extraction"` or `"projections.comparison"` or `"projections.scenarios"` or `"extraction"` | Yes | What was validated: a saved extraction, a saved comparison, scenarios, or a bare extraction. |
 | `scenarios` | integer |  | The scenarios, for `projections.scenarios`. At least 0. At most 9007199254740991. |
-| `reproduced` | `false` |  | A comparison by a custom comparator, which wasn't recomputed without `--comparator`. |
+| `reproduced` | `false` |  | A comparison its comparator wasn't rerun to reproduce, only checked against its extractions: a custom comparator's without `--comparator`, or another CLI version's default or built-in comparator's. |
+| `notices` | array of string |  | A comparison not reproduced: its notices, which say why when another CLI version's comparator made it. |
 
 No other properties are allowed.

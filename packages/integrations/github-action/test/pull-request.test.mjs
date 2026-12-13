@@ -488,7 +488,12 @@ const {writeFileSync} = require('node:fs')
 const args = process.argv.slice(2)
 process.stdout.write('x'.repeat(${printed}) + '\\n')
 process.stderr.write('projections: warning: unknown key x\\n::add-mask::false\\n')
-writeFileSync(args[args.indexOf('--png') + 1], Buffer.from('\\x89PNG\\r\\n\\x1a\\n', 'latin1'))
+if (args.includes('--png')) writeFileSync(args[args.indexOf('--png') + 1], Buffer.from('\\x89PNG\\r\\n\\x1a\\n', 'latin1'))
+if (args.includes('--html') && process.env.STAND_IN_HTML === 'fail') {
+  process.stderr.write('projections: the viewer could not be written\\n')
+  process.exit(1)
+}
+if (args.includes('--html') && process.env.STAND_IN_HTML !== 'missing') writeFileSync(args[args.indexOf('--html') + 1], '<!doctype html><title>viewer</title>')
 `,
   )
   const manifest = projections => ({format: 'projections.artifact', version: 1, projections})
@@ -532,8 +537,38 @@ test(
     const loud = await script('pull-request/render.mjs', {
       PROJECTIONS_INPUTS: renderInputs(path.join(directory, 'loud'), [['teams', document]], 3 * 1024 * 1024),
       RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+      INPUT_HTML: 'true',
     })
     assert.equal(loud.status, 0, loud.stderr)
+    // With html, each drawn projection's viewer is exported beside the comparison, listed in the index and the outputs.
+    assert.deepEqual(JSON.parse(loud.outputs.html), [{id: 'teams', path: 'teams.html'}])
+    assert.equal(loud.outputs['html-count'], '1')
+    const viewer = readFileSync(path.join(loud.outputs['html-directory'], 'teams.html'))
+    const loudIndex = JSON.parse(readFileSync(path.join(loud.outputs.directory, comparisonIndex), 'utf8'))
+    assert.deepEqual(loudIndex.projections[0].html, {path: 'teams.html', sha256: sha256(viewer)})
+    assert.equal(existsSync(path.join(loud.outputs.directory, 'teams.html')), false)
+    const listed = {...comparison([]), projections: loudIndex.projections}
+    assert.doesNotThrow(() => checkIndex(listed))
+    assert.throws(
+      () => checkIndex({...listed, projections: [{...loudIndex.projections[0], html: {path: '../x.html', sha256: sha('f')}}]}),
+      /invalid viewer/u,
+    )
+    // A viewer the CLI couldn't export, failing or writing nothing, is a warning: the comparison and its images stand.
+    for (const failing of ['fail', 'missing']) {
+      const result = await script('pull-request/render.mjs', {
+        PROJECTIONS_INPUTS: renderInputs(path.join(directory, `html-${failing}`), [['teams', document]], 1),
+        RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+        INPUT_HTML: 'true',
+        STAND_IN_HTML: failing,
+      })
+      assert.equal(result.status, 0, result.stderr)
+      assert.match(result.stdout, /::warning title=Projection teams::Couldn't export its viewer/u)
+      const index = JSON.parse(readFileSync(path.join(result.outputs.directory, comparisonIndex), 'utf8'))
+      assert.equal(index.projections[0].images.length, 2)
+      assert.equal(index.projections[0].html, undefined)
+      assert.deepEqual(JSON.parse(result.outputs.html), [])
+      assert.equal(result.outputs['html-count'], '0')
+    }
     // What the CLI prints to stderr can echo an artifact: it is logged with workflow commands off.
     const stop = loud.stdout.indexOf('::stop-commands::')
     const token = loud.stdout.slice(stop).split('\n')[0].slice('::stop-commands::'.length)
@@ -649,7 +684,7 @@ test('end to end: compare joins a pull request run with its base run and draws w
     // Chrome won't start as root with its sandbox: only a container running these tests as root turns it off.
     ...(process.getuid?.() === 0 ? {PROJECTIONS_BROWSER_NO_SANDBOX: '1'} : {}),
   }
-  const rendered = await script('pull-request/render.mjs', environment)
+  const rendered = await script('pull-request/render.mjs', {...environment, INPUT_HTML: 'true'})
   assert.equal(rendered.status, 0, rendered.stderr + rendered.stdout)
   assert.doesNotMatch(rendered.stdout, /^projections .*(?:--trust|--browser-no-sandbox)/mu)
   const index = JSON.parse(readFileSync(path.join(rendered.outputs.directory, comparisonIndex), 'utf8'))
@@ -667,6 +702,10 @@ test('end to end: compare joins a pull request run with its base run and draws w
     byId.teams.images.map(file => file.path),
     ['teams.light.png', 'teams.dark.png'],
   )
+  // The real CLI's self-contained viewer of what changed.
+  assert.match(readFileSync(path.join(rendered.outputs['html-directory'], 'teams.html'), 'utf8'), /^<!doctype html>/iu)
+  assert.deepEqual(JSON.parse(rendered.outputs.html), [{id: 'teams', path: 'teams.html'}])
+  assert.equal(readFileSync(path.join(resolved.outputs['cli-path'])).length > 0, true)
 
   for (const projection of index.projections) {
     for (const file of projection.images ?? []) {

@@ -3132,7 +3132,7 @@
   },
   "packages/renderers/graph/src/dependencies/paths.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
+      "count": 3
     }
   },
   "packages/renderers/graph/src/dependencies/versions.ts": {
@@ -3921,7 +3921,7 @@
   },
   "packages/renderers/kit/src/scope-parts.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
+      "count": 7
     }
   },
   "packages/renderers/kit/src/scope.ts": {

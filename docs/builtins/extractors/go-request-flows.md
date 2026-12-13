@@ -157,11 +157,22 @@ don't show.
 
 <!-- end generated: inputs -->
 
-Build a `goHelperPath` helper with the project's own Go
-(`cd packages/extractors/go-support/helper && go build -o <destination> .`): it
-reads the export data that Go writes for each dependency, and a helper built
+Build a `goHelperPath` program with the project's own Go
+(`cd packages/extractors/sdk-go && go build -o <destination> ./cmd/go-request-flows`):
+it reads the export data that Go writes for each dependency, and a program built
 with an older Go than the project's can't, so the extraction fails saying to
-rebuild it.
+rebuild it. A `goHelperPath` built from the old `go-support/helper` before 0.6
+no longer works; rebuild it from the Go SDK.
+
+## Extending it with your conventions
+
+The built-in is a composition of the Go SDK's public
+[`requestflows`](../../../packages/extractors/sdk-go/requestflows/README.md)
+package. When your code follows a convention the built-in can't know, such as
+tools dispatched by a constant, or a capability decided by which predicate lists
+a name, write it as a pass of your own and run the built-in with it as a custom
+extractor. See
+[Extending](../../../packages/extractors/go-request-flows/README.md#extending).
 
 ## What a comparison shows
 

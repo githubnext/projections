@@ -16,6 +16,7 @@ mod authored;
 mod azure;
 pub mod cap;
 mod committed;
+mod comparators;
 mod django;
 mod dotnet;
 mod efcore;
@@ -460,6 +461,7 @@ pub fn text(candidates: &[Value]) -> String {
         );
         notes.extend(candidate["basis"]["reason"].as_str().map(str::to_owned));
         notes.extend(openapi::same_api_note(candidate));
+        notes.extend(comparators::note(candidate));
         notes.extend(needs::trust_note(candidate));
         notes.extend(timeouts::note(candidate));
         for need in candidate["needs"].as_array().into_iter().flatten() {

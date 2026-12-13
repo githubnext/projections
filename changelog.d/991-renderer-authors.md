@@ -1,0 +1,6 @@
+---
+section: renderer-authors
+---
+
+- **The kit counts kinds only in declared words** (#991). `KindNouns` and `useKindNoun` give a kind's declared words, the definition's noun else the renderer's, or `undefined` where neither declares one (`declaredKindNoun`); `kindNoun` still falls back to the host's words for the summary bar. `kindCountText(count, kind, noun)` counts items the way the kit's cards do: `3 packages`, else `service (3)`. `massFoldLabel` takes the fold's kind before its noun, which may be `undefined`; `foldLabel` and `scopedModel` take the declared words to count in (`KindNounOf`, `undeclaredNouns` by default); and `Fold` takes a `kind` in place of `noun` for items without a declared plural, counted as `declaration (12) unchanged`.
+- **Renderers declare their nouns statically, and `nounsOf` refines them** (#991). `DeclaredNouns` (`@githubnext/projections-renderer-sdk/protocol`) is a renderer's words for every kind it draws, by `kind` or `collection:kind`: a `{singular, plural}` noun, with `summary: false` for a kind that is drawn and named but never counted in the summary bar, or `false` for a kind that is never drawn. Pass it as `nouns`; a renderer's `nounsOf` now refines `nouns` for each document instead of replacing them (`refinedNouns`). Every built-in renderer declares its nouns in `src/declared-nouns.ts`.

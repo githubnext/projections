@@ -1,16 +1,20 @@
 // The Changes scope's group cards in the dependency graph's words: each counts its members as the graph names them.
 import type {Entity} from '@githubnext/projections-schemas'
 import type {ComparisonModel, ScopeView} from '@githubnext/projections-renderer-kit'
-import {foldLabel} from '@githubnext/projections-renderer-kit/policy'
+import {foldLabel, undeclaredNouns, type KindNounOf} from '@githubnext/projections-renderer-kit/policy'
 import {displayKind} from './kinds.js'
 
 /**
  * `model` with each neighbour group card (`ScopeView.groups`) labeled by the kit's `foldLabel`, its members counted
  * under the kinds the graph draws them as (`displayKind`) rather than as extracted: `3 unchanged packages`, not
- * `3 unchanged external packages`, and `Unchanged: 2 packages and 1 workspace`. The label is built from the members'
- * declared kinds, never by rewriting the kit's. The card's links are named with it too, from the model's revisions.
+ * `3 unchanged external packages`, and `Unchanged: 2 packages and 1 workspace`, in the words `noun` declares for the
+ * kinds it draws (`drawnNouns`). The label is built from the members' declared kinds, never by rewriting the kit's. The card's links are named with it too, from the model's revisions.
  */
-export function namedGroups(model: ComparisonModel, scope: Pick<ScopeView, 'all' | 'groups'> | undefined): ComparisonModel {
+export function namedGroups(
+  model: ComparisonModel,
+  scope: Pick<ScopeView, 'all' | 'groups'> | undefined,
+  noun: KindNounOf = undeclaredNouns,
+): ComparisonModel {
   const groups = scope?.groups
   if (!scope || groups === undefined || groups.size === 0) return model
   const rows = new Map(scope.all.entities.map(row => [row.id, row]))
@@ -20,6 +24,7 @@ export function namedGroups(model: ComparisonModel, scope: Pick<ScopeView, 'all'
       foldLabel(
         group.members.flatMap(member => rows.get(member) ?? []),
         displayKind,
+        noun,
       ),
     ]),
   )

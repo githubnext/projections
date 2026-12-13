@@ -2,7 +2,7 @@
 // (`connectingContext`), linked to it, which opens in place.
 import type {Extraction} from '@githubnext/projections-schemas'
 import type {ComparisonModel} from './model.js'
-import {foldLabel, partsOf, sides, type FoldedParts, type Side} from './scope-parts.js'
+import {extractedKind, foldLabel, partsOf, sides, undeclaredNouns, type FoldedParts, type KindNounOf, type Side} from './scope-parts.js'
 import type {NeighbourGroup} from './scope-neighbourhood.js'
 
 /**
@@ -17,6 +17,7 @@ export function groupRows<X extends Extraction>(
   entities: Set<string>,
   groups: ReadonlyMap<string, NeighbourGroup>,
   open: ReadonlySet<string>,
+  noun: KindNounOf = undeclaredNouns,
 ): FoldedParts<X> {
   const folds = new Map<string, string[]>()
   const rows: ComparisonModel<X>['entities'] = []
@@ -34,7 +35,7 @@ export function groupRows<X extends Extraction>(
     }
     const [[kind] = ['']] = [...kinds].toSorted((a, b) => b[1] - a[1])
     const opened = open.has(group.id)
-    const label = foldLabel(members)
+    const label = foldLabel(members, extractedKind, noun)
     folds.set(group.id, [...group.members])
     const card = {
       id: group.id,

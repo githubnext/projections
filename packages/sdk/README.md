@@ -100,8 +100,11 @@ entries at the end. Use `Graph.draw` for IDs in your own namespace, and
 escape hatch; it does not enforce namespace ownership. `Flow.entry` likewise
 lets a built-in add an entry in its reserved namespace; `addEntry` checks the
 namespace for extensions. Repeated entries keep their first data and add new
-steps. Each graph keeps the first item of a given ID and emits items sorted by
-ID. Data must be JSON objects.
+steps. Each graph keeps the first item of a given ID within the same item type
+and emits items sorted by ID. Entity and relationship IDs cannot collide;
+relationship IDs cannot identify different endpoints or kinds. `Graph.connect`
+accepts an explicit ID for parallel relationships, otherwise it derives one.
+Data must be JSON objects.
 
 `compose` from `/decomposition/testing` takes `builtIn` and `extend` callbacks
 that each perform a fresh analysis and run. It validates extraction structure

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {Flow, Graph, Namespace, Passes, type Node, type Pass} from '../src/decomposition.ts'
+import {canonicalJson, Flow, Graph, Namespace, Passes, type Node, type Pass} from '../src/decomposition.ts'
 import {compose} from '../src/decomposition-testing.ts'
 import {extraction} from '../src/extractor/result.ts'
+import {recordAnchor} from '../src/extractor/subject.ts'
 
 test('named passes compose without mutating their source and report failures', async () => {
   const seen: string[] = []
@@ -34,6 +35,16 @@ test('named passes compose without mutating their source and report failures', a
       return true
     },
   )
+})
+
+test('pass descriptors snapshot their name and callback', async () => {
+  const seen: string[] = []
+  const mutable = {name: 'original', run: () => void seen.push('original')}
+  const passes = new Passes([mutable])
+  mutable.name = 'changed'
+  mutable.run = () => void seen.push('changed')
+  await passes.after('original', {name: 'next', run: () => void seen.push('next')}).run(new Flow({}, []))
+  assert.deepEqual(seen, ['original', 'next'])
 })
 
 test('graph and entries enforce namespaces, object data and stable identity', () => {
@@ -70,6 +81,59 @@ test('graph and entries enforce namespaces, object data and stable identity', ()
   )
   assert.throws(() => flow.addEntry('widget', 'b', 'B', {}, []), /before reach/u)
   assert.throws(() => entry.run('late'), /after reach/u)
+})
+
+test('graph preserves getter-backed fields and rejects ambiguous identities', () => {
+  class Widget {
+    get id() {
+      return 'widget:a'
+    }
+    get kind() {
+      return 'widget'
+    }
+    get label() {
+      return 'A'
+    }
+  }
+  class Link {
+    get id() {
+      return 'link:one'
+    }
+    get kind() {
+      return 'uses'
+    }
+    get from() {
+      return 'widget:a'
+    }
+    get to() {
+      return 'widget:b'
+    }
+    get label() {
+      return 'parameter'
+    }
+  }
+  const graph = new Graph([])
+  graph.entity(new Widget())
+  graph.connect(new Link())
+  graph.connect({id: 'link:two', kind: 'uses', from: 'widget:a', to: 'widget:b'})
+  assert.deepEqual(graph.entities()[0], {id: 'widget:a', kind: 'widget', label: 'A'})
+  assert.equal(graph.relationships()[0]?.label, 'parameter')
+  assert.equal(graph.relationships().length, 2)
+  assert.throws(() => graph.connect({id: 'link:one', kind: 'uses', from: 'other', to: 'widget:b'}), /different endpoints/u)
+  assert.throws(() => graph.entity({id: 'link:one', kind: 'widget', label: ''}), /share ID/u)
+  assert.throws(() => graph.connect({id: 'widget:a', kind: 'uses', from: 'a', to: 'b'}), /share ID/u)
+  graph.connect({kind: 'uses', from: 'a->b', to: 'c'})
+  assert.throws(() => graph.connect({kind: 'uses', from: 'a', to: 'b->c'}), /different endpoints/u)
+  const flow = new Flow({}, [])
+  flow.entry(new Widget(), [])
+  flow.finish()
+  assert.deepEqual(flow.graph.entities()[0], {id: 'widget:a', kind: 'widget', label: 'A'})
+})
+
+test('canonical JSON rejects unpaired surrogates in values and keys', () => {
+  assert.throws(() => canonicalJson('\ud800'), /unpaired surrogates/u)
+  assert.throws(() => canonicalJson({['\udc00']: true}), /unpaired surrogates/u)
+  assert.equal(canonicalJson('😀'), '"😀"')
 })
 
 test('conformance checks preservation, endpoints, structure and determinism', async () => {
@@ -121,6 +185,21 @@ test('conformance checks preservation, endpoints, structure and determinism', as
     }),
     /changed built-in item/u,
   )
+  await assert.rejects(
+    compose({builtIn: base, extend: () => extraction({schema: 'dag/v0', entities: [{id: 'route:a', kind: 'route', label: 'A'}]})}),
+    /changed the built-in schema/u,
+  )
+  const metadata = {nested: {count: 0}}
+  await assert.rejects(
+    compose({
+      builtIn: base,
+      extend: () => {
+        metadata.nested.count++
+        return extraction({entities: [{id: 'route:a', kind: 'route', label: 'A'}], metadata})
+      },
+    }),
+    /not deterministic/u,
+  )
 })
 
 test('a library and an additive convention compose through the public primitives', async () => {
@@ -150,4 +229,12 @@ test('a library and an additive convention compose through the public primitives
   }
   const result = await compose({builtIn: () => run(defaults), extend: () => run(defaults.before('reach', widgets))})
   assert.deepEqual(result.added, ['links:widget:alpha->route:home', 'widget:alpha'])
+})
+
+test('conformance does not add process-wide subject state to callback results', async () => {
+  recordAnchor('missing-widget', false)
+  const document = {protocolVersion: 0 as const, schema: 'graph/v0' as const, entities: [], relationships: []}
+  const result = await compose({builtIn: () => document, extend: () => document})
+  assert.equal(result.extraction.missingInputs, undefined)
+  assert.equal(result.extraction.presence, undefined)
 })

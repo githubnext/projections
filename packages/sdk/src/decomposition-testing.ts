@@ -2,7 +2,7 @@ import {ExtractionSchema, JsonValue, SafeNumber} from '@githubnext/projections-s
 import type {Entity, Extraction, Relationship} from '@githubnext/projections-schemas'
 import {Value} from 'typebox/value'
 import {canonicalJson} from './decomposition.ts'
-import {extraction} from './extractor/result.ts'
+import {sortedItems} from './extractor/result.ts'
 
 /** What a conformance run returns for the extension's own assertions. */
 export interface Composition {
@@ -29,8 +29,7 @@ function normalize(document: Extraction): Extraction {
     const problem = [...Value.Errors(schema, document)][0]
     throw new Error(`Extraction is not well formed: ${problem?.instancePath ?? ''} ${problem?.message ?? 'invalid document'}`)
   }
-  const {protocolVersion: _protocolVersion, ...fields} = document
-  const normalized = extraction(fields)
+  const normalized = structuredClone({...document, ...sortedItems(document.entities, document.relationships)})
   const ids = new Set(normalized.entities.map(entity => entity.id))
   for (const edge of normalized.relationships) {
     if (!ids.has(edge.from) || !ids.has(edge.to)) throw new Error(`Relationship ${edge.id} has an endpoint not drawn by the extraction`)
@@ -43,6 +42,7 @@ export async function compose(options: ComposeOptions): Promise<Composition> {
   const builtIn = normalize(await options.builtIn())
   const extended = normalize(await options.extend())
   const repeated = normalize(await options.extend())
+  if (builtIn.schema !== extended.schema) throw new Error('The extension changed the built-in schema')
   if (canonicalJson(extended) !== canonicalJson(repeated)) throw new Error('The extension is not deterministic')
   const compare = (before: Entity | Relationship, after: Entity | Relationship) =>
     canonicalJson(before) === canonicalJson(after) || options.equivalent?.(before, after) === true

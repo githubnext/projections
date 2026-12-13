@@ -31,9 +31,11 @@ export interface Node<T extends object = Data> extends Pick<Entity, 'evidence' |
 
 /** A typed relationship before its deterministic ID is assigned. */
 export interface Edge<T extends object = Data> extends Pick<Entity, 'evidence' | 'confidence' | 'previousIds'> {
+  readonly id?: string
   readonly kind: string
   readonly from: string
   readonly to: string
+  readonly label?: string
   readonly data?: T
 }
 
@@ -68,6 +70,7 @@ export class Graph {
   /** Add a built-in item. Like the Go pilot's Entity, this is a low-level escape hatch. */
   entity<T extends object>(node: Node<T>): void {
     checkNode(node)
+    if (this.edges.has(node.id)) throw new Error(`Entity and relationship share ID ${JSON.stringify(node.id)}`)
     if (!this.nodes.has(node.id)) this.nodes.set(node.id, copyNode(node))
   }
 
@@ -75,10 +78,30 @@ export class Graph {
     if ([edge.kind, edge.from, edge.to].some(value => typeof value !== 'string' || !value.trim())) {
       throw new TypeError('An edge needs a kind and both endpoints')
     }
-    const {data, ...fields} = edge
+    const {id = relationshipId(edge.kind, edge.from, edge.to), kind, from, to, label, data, evidence, confidence, previousIds} = edge
+    if (typeof id !== 'string' || !id.trim()) throw new TypeError('A relationship needs a nonempty ID')
     if (data !== undefined) checkData(data)
-    const id = relationshipId(edge.kind, edge.from, edge.to)
-    if (!this.edges.has(id)) this.edges.set(id, structuredClone({...fields, id, ...(data === undefined ? {} : {data})}))
+    if (this.nodes.has(id)) throw new Error(`Entity and relationship share ID ${JSON.stringify(id)}`)
+    const existing = this.edges.get(id)
+    if (existing && (existing.kind !== kind || existing.from !== from || existing.to !== to)) {
+      throw new Error(`Relationship ID ${JSON.stringify(id)} identifies different endpoints or kinds`)
+    }
+    if (!existing) {
+      this.edges.set(
+        id,
+        structuredClone({
+          id,
+          kind,
+          from,
+          to,
+          ...(label === undefined ? {} : {label}),
+          ...(data === undefined ? {} : {data}),
+          ...(evidence === undefined ? {} : {evidence}),
+          ...(confidence === undefined ? {} : {confidence}),
+          ...(previousIds === undefined ? {} : {previousIds}),
+        }),
+      )
+    }
   }
 
   entities(): Node[] {
@@ -109,10 +132,17 @@ function checkNode(node: Node<object>): void {
 }
 
 function copyNode(node: Node<object>): Node {
-  const {data, ...fields} = node
-  if (data === undefined) return structuredClone(fields)
-  checkData(data)
-  return structuredClone({...fields, data})
+  const {id, kind, label, data, evidence, confidence, previousIds} = node
+  if (data !== undefined) checkData(data)
+  return structuredClone({
+    id,
+    kind,
+    label,
+    ...(data === undefined ? {} : {data}),
+    ...(evidence === undefined ? {} : {evidence}),
+    ...(confidence === undefined ? {} : {confidence}),
+    ...(previousIds === undefined ? {} : {previousIds}),
+  })
 }
 
 function compareId(left: {id: string}, right: {id: string}): number {
@@ -200,7 +230,12 @@ export class Passes<Analysis, Step = never> {
       if (!pass.name || names.has(pass.name)) throw new Error(`Pass names must be nonempty and unique: ${JSON.stringify(pass.name)}`)
       names.add(pass.name)
     }
-    this.passes = Object.freeze([...passes])
+    this.passes = Object.freeze(
+      passes.map(pass => {
+        const {name, run} = pass
+        return Object.freeze({name, run: (flow: Flow<Analysis, Step>) => run.call(pass, flow)})
+      }),
+    )
   }
 
   private index(name: string): number {

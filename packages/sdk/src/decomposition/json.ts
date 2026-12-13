@@ -7,7 +7,11 @@ export type Data = {[key: string]: Json}
 export function canonicalJson(value: unknown): string {
   const ancestors = new Set<object>()
   function encode(item: unknown): string {
-    if (item === null || typeof item === 'string' || typeof item === 'boolean') return JSON.stringify(item)
+    if (typeof item === 'string') {
+      if (/[\uD800-\uDFFF]/u.test(item)) throw new TypeError('JSON strings cannot contain unpaired surrogates')
+      return JSON.stringify(item)
+    }
+    if (item === null || typeof item === 'boolean') return JSON.stringify(item)
     if (typeof item === 'number') {
       if (!Number.isFinite(item) || Math.abs(item) > Number.MAX_SAFE_INTEGER) throw new TypeError('JSON numbers must be finite and safe')
       return JSON.stringify(item)
@@ -22,7 +26,7 @@ export function canonicalJson(value: unknown): string {
       }
       if (Object.getOwnPropertySymbols(item).length) throw new TypeError('JSON objects cannot have symbol keys')
       const entries = Object.entries(item).toSorted(([left], [right]) => compareText(left, right))
-      return `{${entries.map(([key, child]) => `${JSON.stringify(key)}:${encode(child)}`).join(',')}}`
+      return `{${entries.map(([key, child]) => `${encode(key)}:${encode(child)}`).join(',')}}`
     } finally {
       ancestors.delete(item)
     }

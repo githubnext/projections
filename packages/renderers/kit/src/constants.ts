@@ -211,8 +211,14 @@ export const focusMargin = 24
 
 // graph-canvas/view-change.ts
 
-/** How long the cards take to move to the new view, ms, slowing to a stop as they land (`viewChangeMix`). */
-export const viewChangeMs = 420
+/** The shortest a view change takes, ms: a card's short hop (see `viewChangeDuration`). */
+export const viewChangeShortestMs = 400
+/** The longest a view change takes, ms: the whole graph rearranging (see `viewChangeDuration`). */
+export const viewChangeLongestMs = 1000
+/** A view change's duration before its travel, ms (see `viewChangeDuration`). */
+export const viewChangeBaseMs = 300
+/** How much longer a view change takes per square root of its farthest card's travel in CSS px, ms. */
+export const viewChangeMsPerRootPx = 10
 /** The least mix a view change's frame draws: its first frame is already under way, never exactly at its start. */
 export const firstFrameMix = 1e-6
 /** Where in a view change (0 to 1) a card only the old view draws has faded out, where it was. */

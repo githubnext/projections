@@ -266,6 +266,22 @@
   white-space: normal;
 }
 /*
+ * A heading wraps between its words as its column's cells do, so headings longer than the values under them never
+ * widen the table past its frame (`fit-content`): it would scroll sideways, which a still image can't, leaving columns
+ * under the pinned Change column or, unpinned, the Change column out of view (the diff-clipping and status-text
+ * checks). Where the frame has room the table is as wide as its content, and every heading stays on one line. A
+ * heading's words are a label (`pk-label`), as a cell's own text is: trimmed to its capitals and padded back to whole
+ * line heights, so a wrapped heading keeps its lines' room from the header's lines, and a sliver more, as a cell's do,
+ * and lines up with its column. The Change heading, one word, never wraps.
+ */
+.pk .pk-table-head > .pk-table-heading:not(.pk-table-status) {
+  padding-block: calc(var(--projections-space-1) / 2);
+  white-space: normal;
+}
+.pk .pk-table-head > .pk-table-heading[data-align='end'] {
+  text-align: end;
+}
+/*
  * A column whose content wraps within it (`DataTableColumn.wrap`): its cells' content doesn't size the column (it is
  * contained inline), so the column takes its track's least width (`--pk-table-wrap-min`) and the width the table has to
  * spare, and wraps there rather than pushing the columns after it out of the frame; where the frame is too narrow even
@@ -403,6 +419,8 @@
 .pk .pk-table-sort {
   display: inline-flex;
   align-items: center;
+  /* A button centres its text: a wrapped heading's lines line up with its column, as its cell sets them. */
+  text-align: inherit;
   gap: var(--projections-space-1);
   margin: 0;
   padding: 0;

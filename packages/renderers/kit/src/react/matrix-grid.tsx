@@ -8,6 +8,9 @@ import {useHeldPane, useSelectable} from './shell/frame.js'
 import {useDrawnPart} from './drawn-report.js'
 import {useSelectControl} from './select-control.js'
 import type {TextFont} from './type.js'
+import {BreakableText} from './breakable.js'
+import {LineLimitedText} from './line-limit.js'
+import {tableHeadingLines} from '../constants.js'
 
 /** Whether an axis sets its values as code: its `font`, or the older `code`. */
 const codeAxis = (axis: MatrixAxis | undefined) => (axis?.font ?? (axis?.code ? 'code' : 'text')) === 'code'
@@ -20,6 +23,11 @@ export interface MatrixValue {
   label?: ReactNode
   /** The value's own change: it arrives or leaves along with its row or column. */
   change?: ChangeClassification | undefined
+  /**
+   * A column's heading's most lines, over the grid's (`MatrixGrid`'s `headingLines`); `null` for no limit. Read of the
+   * values headings run across, as `DataTableColumn.headingLines` is of a table's columns.
+   */
+  headingLines?: number | null
 }
 
 /** One axis of a `MatrixGrid`: its name, in words, and its values. */
@@ -69,16 +77,28 @@ const change = (value: ChangeClassification | undefined) => (value !== undefined
 const said = (value: ChangeClassification | undefined): value is Exclude<ChangeClassification, 'unchanged'> =>
   value !== undefined && value !== 'unchanged'
 
-function Heading({value, code}: {value: MatrixValue; code: boolean}) {
+/** A value's heading: its label, marked with its change (a kit change region, its status heard first). */
+function Heading({value, code, lines}: {value: MatrixValue; code: boolean; lines?: number | null}) {
   const pane = useHeldPane()
   const shown = paneChange(value.change ?? 'unchanged', pane)
   const changed = said(shown)
+  const status = said(shown) && <span className="sr-only">{statusLabels[shown]}: </span>
+  const label = value.label ?? value.key
   return (
     <span className={changed ? 'pk-matrix-value pk-region' : 'pk-matrix-value'} {...change(shown)} {...memberMark(shown, pane)}>
-      <span className="pk-label pk-diff-text" {...(code ? identifierAttributes : {})}>
-        {said(shown) && <span className="sr-only">{statusLabels[shown]}: </span>}
-        {value.label ?? value.key}
-      </span>
+      {lines !== undefined && typeof label === 'string' ? (
+        <span className="pk-matrix-heading" {...(code ? identifierAttributes : {})}>
+          {status}
+          <LineLimitedText className="pk-diff-text" label text={label} lines={lines}>
+            {code ? <BreakableText text={label} /> : label}
+          </LineLimitedText>
+        </span>
+      ) : (
+        <span className="pk-label pk-diff-text" {...(code ? identifierAttributes : {})}>
+          {status}
+          {label}
+        </span>
+      )}
     </span>
   )
 }
@@ -107,7 +127,7 @@ export function matrixDrawn(
  * (`paneShows`), struck through nowhere. A cell that draws an item of its own carries its `id`, and with `onSelect`
  * is a unit the host selects (`selectedId`). Leave out `columns` for a single list of cells along `rows`: down the
  * side, or with `across`, in one row under the values. `caption` names the grid when several stand together (one per
- * further dimension).
+ * further dimension). Headings across the top wrap onto at most `headingLines` lines.
  */
 export function MatrixGrid({
   label,
@@ -121,6 +141,7 @@ export function MatrixGrid({
   emphasis,
   onSelect,
   selectedId,
+  headingLines = tableHeadingLines,
 }: {
   /** The grid's accessible name. */
   label: string
@@ -143,6 +164,14 @@ export function MatrixGrid({
   onSelect?: ((id: string) => void) | undefined
   /** The item selected, whose cell is marked selected. */
   selectedId?: string | null | undefined
+  /**
+   * The most lines a heading across the top wraps onto (`tableHeadingLines`, 3, by default, as a `DataTable`'s), so a
+   * long one (`global.rel.tunnels.api.visualstudio.com`) never widens the grid past its frame: past them it ends in an
+   * ellipsis, its whole text its tooltip and its accessible name (`LineLimitedText`). Code breaks only where the kit's
+   * line-break rule breaks it (`BreakableText`), words between them. `null` for no limit; a value's own `headingLines`
+   * overrides it. A heading drawn by a label of the renderer's own (an element) is drawn as it is.
+   */
+  headingLines?: number | null
 }) {
   const style = emphasis === undefined ? undefined : ({'--emphasis': emphasis} as Record<string, number>)
   const pane = useHeldPane()
@@ -212,7 +241,11 @@ export function MatrixGrid({
             </th>
             {(line ? rows : columns)?.values.map(value => (
               <th key={value.key} scope="col">
-                <Heading value={value} code={codeAxis(line ? rows : columns)} />
+                <Heading
+                  value={value}
+                  code={codeAxis(line ? rows : columns)}
+                  lines={value.headingLines === undefined ? headingLines : value.headingLines}
+                />
               </th>
             ))}
           </tr>

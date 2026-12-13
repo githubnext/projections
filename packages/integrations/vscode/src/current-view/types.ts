@@ -56,6 +56,8 @@ export interface PageView {
   compared?: boolean
   rows?: number
   changes?: Record<string, number>
+  /** What the page says of a comparison without changes, scoped to what the projection tracks: `No workflow changes. …`. */
+  noChanges?: string
   /** The presented items, changed ones first (at most 100). */
   items?: ViewItem[]
   selection?: ViewItem
@@ -106,22 +108,6 @@ export interface TabFacts {
   page?: PageView
   /** The other open projection tabs' titles. */
   others?: string[]
-}
-
-/** What the tools take from the tab: its projection and the revisions it shows, resolved to commits. */
-export interface TabDefaults {
-  folder: string
-  projection: string
-  title: string
-  choice: string
-  pinned: boolean
-  /** The resolved pair; only `after` when it shows one revision. */
-  pair?: {before?: string; after: string}
-  /** The revision whose definition the tab applies to its projection (`working-tree` or `HEAD`). */
-  definitionRevision?: string
-  parts?: TabFacts['parts']
-  /** How the page presents it, for a screenshot of what the person sees. */
-  view?: {mode?: string; progress?: number; theme?: 'light' | 'dark'; width?: number; height?: number}
 }
 
 /** A side's resolved revision: its commit, else its ref (the working tree). */

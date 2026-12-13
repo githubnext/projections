@@ -22,7 +22,9 @@ export const graphCanvasControls = zoomControls
 
 /**
  * Props of `GraphCanvas`: the renderer's own props, passed through, and how the graph lays out and labels its cards.
- * Everything but the renderer props is optional; the defaults draw every entity as a card of its kind.
+ * Everything but the renderer props is optional; the defaults draw every entity as a card of its kind. The callbacks
+ * may be new functions on every render, written inline: the canvas compares what they return for the model's items,
+ * and lays out again only when that changes.
  */
 export interface GraphCanvasProps extends RendererProps {
   /** The layers' direction: `vertical` (the default) runs top to bottom, `horizontal` left to right. */
@@ -132,14 +134,13 @@ export interface GraphCanvasProps extends RendererProps {
    * Short facts drawn as badges in rows under a card's text, such as a data field's values: the card grows a row for
    * each row of badges either revision needs. They crossfade with the card's own step when they change; in the diff,
    * badges a modified card gained or lost are marked added or removed. A badge is code, in monospace (`network`), or
-   * `{text, prose: true}` for human words, in sans (`property tests`). Pass a stable function: a new one lays out again.
+   * `{text, prose: true}` for human words, in sans (`property tests`).
    */
   badges?: ((entity: Entity) => readonly CardBadge[] | undefined) | undefined
   /**
    * A few words under a card's label, such as what the entity is for: human text in sans, wrapped to the card on at
    * most `subtitleMetrics.lines` lines and ending in an ellipsis when longer (the tooltip has it whole). The card grows
-   * a line for each line either revision needs; a changed one crossfades with the card's own step. Pass a stable
-   * function: a new one lays out again.
+   * a line for each line either revision needs; a changed one crossfades with the card's own step.
    */
   subtitle?: ((entity: Entity) => string | undefined) | undefined
   /**
@@ -148,7 +149,7 @@ export interface GraphCanvasProps extends RendererProps {
    * draws the host's icon for it, or a Lucide name such as `terminal`), drawn 14 units square in the muted text color,
    * always beside the kind line's word. Any other name draws nothing, so a renderer may pass a data field's value as it is; the kind line
    * keeps room for the icon wherever either revision has one. A changed icon crossfades with the card's own step;
-   * the diff shows the After revision's. Pass a stable function: a new one lays out again.
+   * the diff shows the After revision's.
    */
   icon?: ((entity: Entity) => string | undefined) | undefined
   /** A card's accent: a band in its paint along the card's leading edge, its meaning in the card's accessible name. */

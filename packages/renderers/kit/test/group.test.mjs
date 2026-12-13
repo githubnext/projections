@@ -92,6 +92,9 @@ test('in a comparison the status states the change in proportion to emphasis, an
   // At zero emphasis the cell stays reserved and empty, and nothing else changes.
   const quiet = html({title: 'legacy', change: removed, emphasis: 0, mark: removed})
   assert.match(quiet, /<span class="pk-change-status pk-group-status" data-change-footer="" data-projections-surface="status"><\/span>/u)
+  // A status of two parts, which may wrap, is laid out unseen and unheard instead, so it keeps its height.
+  const twice = html({title: 'legacy', change: {status: 'modified', renamed: true}, emphasis: 0})
+  assert.match(twice, /<span class="pk-status-text" style="visibility:hidden" aria-hidden="true">/u)
   // An unchanged group carries no mark.
   assert.doesNotMatch(html({title: 'help', change: {status: 'unchanged'}, mark: {status: 'unchanged'}}), /data-change=|pk-diff-text/u)
   // The kit's React styles with the base styles and their partials (`styles/*.css`) inlined where they're imported.

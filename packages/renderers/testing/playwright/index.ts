@@ -10,7 +10,7 @@ import {expect, test as base, type FrameLocator, type Locator, type Page} from '
 import type {DefaultComparatorOptions, Comparison, Extraction} from '@githubnext/projections-schemas'
 import type {FilterPayload, RendererOptions} from '@githubnext/projections-renderer-sdk/protocol'
 import {type FixturesInspector, type InspectorOptions, startInspector} from './server.js'
-import {bounded, StageRecord} from './bounded.js'
+import {bounded, StageRecord, stageLiveness} from './bounded.js'
 import {checksPerStageRequest, framesPerStagePage, framesSinceNavigation, keepsRemovedFrames, stageNeedsFreshPage} from './frames.js'
 import {allChecks} from '../src/checks/catalog.js'
 import type {
@@ -111,11 +111,15 @@ export interface StageHandle {
   state: () => Promise<StageState>
 }
 
-/** A request of the stage page, bounded (see `bounded`) and named `what` in a failure. */
-const ask = <T>(record: StageRecord, what: string, run: () => Promise<T>): Promise<T> => bounded(record, what, run())
+/**
+ * A request of the stage page, bounded (see `bounded`) and named `what` in a failure, which says what the page and its
+ * renderer frame are doing then (`stageLiveness`).
+ */
+const ask = <T>(record: StageRecord, what: string, run: () => Promise<T>, page?: Page): Promise<T> =>
+  bounded(record, what, run(), undefined, page && (() => stageLiveness(page)))
 
 function handle(page: Page, subject: StageSubject, record: StageRecord): StageHandle {
-  const call = <T>(what: string, run: () => Promise<T>) => ask(record, what, run)
+  const call = <T>(what: string, run: () => Promise<T>) => ask(record, what, run, page)
   const seek = (progress: number, options: StageSeek = {}) =>
     call(`seek(${progress})`, () =>
       page.evaluate(([to, seekOptions]) => globalThis.projectionsStage.seek(to, seekOptions), [progress, options] as const),
@@ -172,13 +176,17 @@ export async function openStage(
   if ('scenario' in request) {
     const {scenario, ...overrides} = request
     record.scenario = scenario
-    await ask(record, 'loadScenario', () =>
-      page.evaluate(([key, scenarioOverrides]) => globalThis.projectionsStage.loadScenario(key, scenarioOverrides), [
-        scenario,
-        overrides,
-      ] as const),
+    await ask(
+      record,
+      'loadScenario',
+      () =>
+        page.evaluate(([key, scenarioOverrides]) => globalThis.projectionsStage.loadScenario(key, scenarioOverrides), [
+          scenario,
+          overrides,
+        ] as const),
+      page,
     )
-    const subject = await ask(record, 'subject', () => page.evaluate(() => globalThis.projectionsStage.subject()))
+    const subject = await ask(record, 'subject', () => page.evaluate(() => globalThis.projectionsStage.subject()), page)
     return handle(page, subject, record)
   }
   const {extraction, before, after, comparison, comparatorOptions, ...rest} = request as OpenRequest &
@@ -204,11 +212,15 @@ export async function openStage(
       ))
     subject = {mode: 'comparison', before, after, comparison: computed}
   } else throw new Error('openStage needs a scenario, an extraction, or before and after extractions')
-  await ask(record, 'load', () =>
-    page.evaluate(
-      json => globalThis.projectionsStage.load(JSON.parse(json) as StageLoad),
-      JSON.stringify({...rest, subject} satisfies StageLoad),
-    ),
+  await ask(
+    record,
+    'load',
+    () =>
+      page.evaluate(
+        json => globalThis.projectionsStage.load(JSON.parse(json) as StageLoad),
+        JSON.stringify({...rest, subject} satisfies StageLoad),
+      ),
+    page,
   )
   return handle(page, subject, record)
 }

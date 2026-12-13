@@ -164,7 +164,7 @@ test('the "All packages" control shows every transitive package', async ({page})
   await expect(renderer.frame.locator('[data-graph-synthetic]')).toHaveCount(0)
 })
 
-test('direct changes are cards, the packages they bring are on their cards, and version bumps read as upgrades', async ({page}) => {
+test('direct changes are cards, the packages they bring are on their cards, and version bumps name the part that moved', async ({page}) => {
   const renderer = await openRenderer(page, {renderer: 'dependencies', before, after, progress: 0})
   const frame = renderer.frame
   for (const id of ['package:express', 'package:lodash', 'package:react']) {
@@ -187,10 +187,10 @@ test('direct changes are cards, the packages they bring are on their cards, and 
     await renderer.seek(end, {highlighting: 1})
     const status = frame.locator('[data-entity-id="package:express"] .pk-svg-status')
     const text = (await status.allTextContents()).join(' ')
-    if (text.includes('Upgraded') && (await status.locator('[data-icon="upgraded"]').count())) upgraded = true
+    if (text.includes('Major upgrade') && (await status.locator('[data-icon="upgraded"]').count())) upgraded = true
   }
-  expect(upgraded, 'express states its upgrade as icon and word').toBe(true)
-  await expect(frame.locator('[data-entity-id="package:express"]')).toHaveAttribute('aria-label', /Modified, Upgraded/u)
+  expect(upgraded, 'express states its major upgrade as icon and word').toBe(true)
+  await expect(frame.locator('[data-entity-id="package:express"]')).toHaveAttribute('aria-label', /Modified, Major upgrade/u)
 })
 
 test("the Changes scope draws an added dependency with the path to its workspace, not the target's other dependents", async ({page}) => {

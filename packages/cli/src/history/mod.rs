@@ -12,6 +12,8 @@
 
 pub mod describe;
 pub(crate) mod edits;
+pub mod files;
+pub mod pulls;
 mod state;
 mod suggestions;
 

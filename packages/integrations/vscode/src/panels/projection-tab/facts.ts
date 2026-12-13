@@ -1,16 +1,15 @@
-// What the agent's current view says of a projection tab (`currentViewText`), and its tools default to (`tabDefaults`):
+// What the agent's current view says of a projection tab (`currentViewText`), and its tools default to (`tabView`):
 // its projection and definition, its choice and pair, and what its page presents (or reported last, when VS Code
 // dropped the hidden tab's page).
 import * as vscode from 'vscode'
 import type {Choice} from '../../choices/model.js'
 import type {PageView, TabFacts, ShownSide} from '../../current-view/types.js'
 import type {FolderModel} from '../../folder-model.js'
-import {sideText, type SideLabel} from '../../labels.js'
+import type {SideLabel} from '../../labels.js'
 import {definitionFile} from '../../projection-sources.js'
 import type {RevisionPair} from '../../projections/pairs.js'
 import type {TabSummary} from '../../projections/rows.js'
 import type {ControlRequest, TabPairLabels} from '../../protocol.js'
-import {describePair} from '../../refs.js'
 import type {TabStale} from './freshness.js'
 
 /** The tab, as its facts read it. */
@@ -53,10 +52,9 @@ function reportedPage(last: TabSummary): PageView {
 /** The pair's sides: their refs, commits and descriptions. */
 async function viewSides(tab: FactsTab, pair: RevisionPair | undefined): Promise<{before?: ShownSide; after?: ShownSide}> {
   const model = tab.model
-  const labels =
-    pair && (model.labels(pair) ?? (await describePair(tab.folder.uri.fsPath, pair, model.pairs?.refs ?? {}).catch(() => undefined)))
+  const labels = pair && (await model.labelsFor(pair))
   const side = (ref: string | undefined, label: SideLabel | undefined): ShownSide | undefined =>
-    ref ? {ref, ...(label?.commit ? {commit: label.commit} : {}), ...(label ? {text: sideText(label)} : {})} : undefined
+    ref ? {ref, ...(label?.commit ? {commit: label.commit} : {}), ...(label ? {text: label.text} : {})} : undefined
   const before = side(pair?.before, labels?.before)
   const after = side(pair?.after, labels?.after)
   return {...(before ? {before} : {}), ...(after ? {after} : {})}

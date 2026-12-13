@@ -10,11 +10,27 @@ test.use({projections: {fixtures: renderer, renderers: renderer}})
 /** The development server's record: where it serves the renderer. */
 const hasUrl = (value: unknown): value is {url: string} => isRecord(value) && typeof value.url === 'string'
 
+/** How late the Inspector's check probe arrives in the test of a loaded machine: after the renderer would be ready. */
+const lateProbeMs = 1500
+
 for (const key of scenarioKeys(renderer)) {
   test(`starter renderer ${key} from its development server: built-in renderer checks`, async ({page, inspector}) => {
     await expectScenarioToPass(page, inspector, key)
   })
 }
+
+test('a check probe that loads after the renderer could start is there for its measurements', async ({page, inspector}) => {
+  // The development page loads the Inspector's probe as a script of its own, which a loaded machine serves late. The
+  // renderer waits for it, so the Inspector, which connects once the renderer says it's ready, finds it listening.
+  await page.route('**/fixtures/probe.js', async route => {
+    await new Promise(resolve => {
+      setTimeout(resolve, lateProbeMs)
+    })
+    await route.continue()
+  })
+  const stage = await openStage(page, inspector, {scenario: 'renderer/split', progress: 1})
+  await stage.measure('settle')
+})
 
 test('an edit updates the renderer in place, keeping the host state', async ({page, inspector}) => {
   const stage = await openStage(page, inspector, {scenario: 'renderer/split', progress: 1})

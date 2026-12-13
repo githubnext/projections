@@ -149,16 +149,22 @@ pub(crate) fn without_root(text: &str, root: &str, prefix: &str, windows: bool) 
     };
     // The ways the text at `at` may continue: its byte as written, and the byte an escape there writes.
     let readings = |at: usize| text.get(at).map(|byte| (*byte, at + 1)).into_iter().chain(escaped(at));
-    // Where `root` ends when it is written at `at`, each byte as it is or escaped, trying both where a `%` could be
-    // either (a directory named `my%20repo`).
-    fn ends_at(root: &[u8], at: usize, readings: &dyn Fn(usize) -> Vec<(u8, usize)>, same: &dyn Fn(u8, u8) -> bool) -> Option<usize> {
+    // Where `root` ends when it is written at `at`, each byte as it is or escaped, where what follows ends its last
+    // name (`ends`), trying both readings where a `%` could be either (a directory named `my%20repo`).
+    fn ends_at(
+        root: &[u8],
+        at: usize,
+        readings: &dyn Fn(usize) -> Vec<(u8, usize)>,
+        same: &dyn Fn(u8, u8) -> bool,
+        ends: &dyn Fn(usize) -> bool,
+    ) -> Option<usize> {
         let Some((expected, rest)) = root.split_first() else {
-            return Some(at);
+            return ends(at).then_some(at);
         };
         readings(at)
             .into_iter()
             .filter(|(byte, _)| same(*byte, *expected))
-            .find_map(|(_, next)| ends_at(rest, next, readings, same))
+            .find_map(|(_, next)| ends_at(rest, next, readings, same, ends))
     }
     let read = |at: usize| readings(at).collect::<Vec<_>>();
     let continues_name = |byte: u8| byte.is_ascii_alphanumeric() || byte >= 0x80 || matches!(byte, b'-' | b'_' | b'~');
@@ -174,7 +180,7 @@ pub(crate) fn without_root(text: &str, root: &str, prefix: &str, windows: bool) 
     let mut result = Vec::with_capacity(text.len());
     let mut index = 0;
     while index < text.len() {
-        let Some(at) = ends_at(root, index, &read, &same).filter(|at| ends(*at)) else {
+        let Some(at) = ends_at(root, index, &read, &same, &ends) else {
             result.push(text[index]);
             index += 1;
             continue;
@@ -271,6 +277,11 @@ mod tests {
         ] {
             assert_eq!(unrooted(said, "/tmp/my%20repo", "", false), expected, "{said}");
         }
+        // Whichever reading of a `%` lets the whole root end where its name does.
+        assert_eq!(
+            unrooted("file:///tmp/repo%2525/shared/Common.csproj", "/tmp/repo%25", "", false),
+            "file://shared/Common.csproj"
+        );
         // What follows the root ends its name if it does as written or as an escape writes it.
         assert_eq!(unrooted("at /tmp/repo%41", "/tmp/repo", "", false), "at .%41");
     }

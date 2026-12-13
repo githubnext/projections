@@ -8,6 +8,7 @@ import {
   cutChange,
   cutKeepingEnd,
   declaredFieldPhrase,
+  diffCardMetrics,
   diffCardText,
   relationshipFieldLines,
   relationshipLines,
@@ -203,8 +204,13 @@ test("a relationship field's declared phrase reads it as a sentence on the card 
   assert.deepEqual(fieldText(wide), ['@acme/web[note: requires ][was:^5.107.2][arrow: → ][now:^5.108.5]'])
   assert.ok(wide.lines.filter(line => line.className.startsWith('node-field')).every(line => line.identifier))
   assert.deepEqual(wide.lines.find(line => line.className === 'node-field-key').of, ['web->query'])
-  // Where it doesn't, the lead on its line and the change on the next.
-  assert.deepEqual(fieldText(card(216)), ['@acme/web[note: requires]', '[was:^5.107.2][arrow: → ][now:^5.108.5]'])
+  // Where it doesn't, the lead on its line and the change on the next, set apart as fields are: a descender in the
+  // lead's words (`@typings/gql requires`) keeps clear of the values' tops.
+  const narrow = card(216)
+  assert.deepEqual(fieldText(narrow), ['@acme/web[note: requires]', '[was:^5.107.2][arrow: → ][now:^5.108.5]'])
+  const [lead, change] = narrow.lines.filter(line => line.className.startsWith('node-field'))
+  assert.equal(change.y - lead.y, diffCardMetrics.line + diffCardMetrics.fieldGap)
+  assert.ok(diffCardMetrics.fieldGap > 0, 'more room than between the lines of one wrapped value')
   // A phrase is used exactly as declared, its casing and all.
   const shouted = relationshipFieldLines(rangeUpdate('@acme/web'), undefined, () => 'REQUIRES at least')
   assert.equal(shouted.get('query')?.[0]?.phrase, 'REQUIRES at least')

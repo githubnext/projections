@@ -165,16 +165,6 @@ export function writeFields(card: CardLines, fields: readonly FieldLine[]): void
     const start = card.lines.length
     // The space above a field: wider above the first, which starts the fields.
     const fieldGap = index === 0 ? m.fieldsGap : m.fieldGap
-    if (field.summary) {
-      card.lines.push({
-        x: card.left,
-        y: nextLine(card, fieldGap),
-        className: 'node-field-key',
-        identifier: false,
-        spans: [{text: field.key, tone: 'note'}],
-      })
-      return
-    }
     const key = fieldKeyLines(card, field)
     key.lines.forEach((spans, line) => {
       card.lines.push({
@@ -186,6 +176,7 @@ export function writeFields(card: CardLines, fields: readonly FieldLine[]): void
         spans,
       })
     })
+    card.y += key.gapAfter
     if (!key.withChange) writeFieldValue(card, field, index)
     markOf(card.lines.slice(start), field.of)
   })

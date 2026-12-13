@@ -31,8 +31,9 @@ inputs:
     default: Update Projections snapshots
   run-id:
     description: >-
-      On a workflow_run event the base branch's run triggered, the pull request run whose comparison's images these
-      are (its id, from the compare command's run). Empty, on a workflow_run event, is the triggering run.
+      Only on a workflow_run event: the ID of the pull request run whose comparison's images these are. Set it when a
+      base branch's push run triggered the workflow, from the compare command's run. Empty uses the run that triggered
+      the workflow.
     default: ''
   token:
     description: >-

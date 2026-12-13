@@ -2,6 +2,7 @@
 // whether the pull request changed each projection (comment.mjs writes the comment command's comment). It compares
 // saved extractions only: CI runs project their own commits, and nothing here extracts or checks out the pull
 // request. No dependencies; Node 20 or later.
+import {pageSize} from '../github.mjs'
 import {artifactManifest, commitSha, markdownText} from '../lib.mjs'
 
 export {artifactManifest}
@@ -11,8 +12,16 @@ export const comparisonIndex = 'comparison.json'
 export const planFile = 'plan.json'
 /** The most bytes of a downloaded artifact, zipped and unzipped: 60 projections' documents, with room to spare. */
 export const maxArtifactBytes = 1024 * 1024 * 1024
-/** The most push runs of a base branch commit, of the compared run's workflow, read: there is one, but for re-runs. */
-export const maxBaseRuns = 3
+/** Pages of a base branch commit's push runs, of the compared run's workflow, read: there is one, but for re-runs. */
+export const baseRunPages = 1
+/** The most finished base runs a comparison records: every run on those pages. */
+export const maxBaseRuns = baseRunPages * pageSize
+/**
+ * Pages of open pull requests into the pushed branch a base branch run's completion reads, most recently updated first:
+ * room for maxFanOut once those that don't merge into the pushed commit, or have no completed run at their head, are
+ * left out.
+ */
+export const openPullPages = 3
 /** The most pull requests one base branch run's completion compares: each is three jobs. */
 export const maxFanOut = 20
 /** The most projections drawn: the comment shows each one's images, and GitHub limits how many a comment may hold. */

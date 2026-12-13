@@ -8,7 +8,7 @@ import path from 'node:path'
 import {gitHub} from '../github.mjs'
 import {runPullRequest} from '../run-pull-request.mjs'
 import {checkIndex, comparisonComment, comparisonMarker, shownState} from './comment.mjs'
-import {comparisonIndex, maxBaseRuns, notable} from './lib.mjs'
+import {baseRunPages, comparisonIndex, notable} from './lib.mjs'
 
 const environment = process.env
 const directory = environment.PROJECTIONS_COMPARISON
@@ -59,7 +59,7 @@ async function baseRunFinishedSince() {
   try {
     runs = await client.list(`/actions/workflows/${run.workflow_id}/runs?head_sha=${index.base.revision}&event=push`, {
       key: 'workflow_runs',
-      limit: maxBaseRuns,
+      limit: baseRunPages,
     })
   } catch (error) {
     if (error.status === 403 || error.status === 404) return false

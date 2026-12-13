@@ -10,7 +10,7 @@
 import {appendFileSync, readFileSync} from 'node:fs'
 import {gitHub} from '../github.mjs'
 import {commitSha} from '../lib.mjs'
-import {annotation, maxFanOut, mergeParents} from './lib.mjs'
+import {annotation, maxFanOut, mergeParents, openPullPages} from './lib.mjs'
 
 const environment = process.env
 const output = (name, value) => {
@@ -39,7 +39,9 @@ if (triggering.event !== 'push' || triggering.head_repository?.full_name !== rep
 
 const branch = triggering.head_branch
 const base = triggering.head_sha
-const pulls = await client.list(`/pulls?state=open&base=${encodeURIComponent(branch)}&sort=updated&direction=desc`, {limit: 3})
+const pulls = await client.list(`/pulls?state=open&base=${encodeURIComponent(branch)}&sort=updated&direction=desc`, {
+  limit: openPullPages,
+})
 const planned = []
 
 /** Whether `pull`'s merge commit, as GitHub has it now, merges its head into `commit`. */

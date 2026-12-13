@@ -5,6 +5,8 @@
 const apiVersion = '2022-11-28'
 /** The most redirects a download follows (artifact downloads redirect once, to blob storage). */
 const maxRedirects = 3
+/** The items a list reads per page: GitHub's most. */
+export const pageSize = 100
 
 /** An error carrying the HTTP status GitHub answered with. */
 export class GitHubError extends Error {
@@ -39,16 +41,16 @@ export function gitHub({api = 'https://api.github.com', repository, token}) {
     return response.status === 204 ? undefined : response.json()
   }
 
-  /** Every item of a paginated list, up to `limit` pages of 100; `key` names the array in an object response. */
+  /** Every item of a paginated list, up to `limit` pages of pageSize; `key` names the array in an object response. */
   async function list(route, {key, limit = 10} = {}) {
     const items = []
     for (let page = 1; page <= limit; page++) {
       const separator = route.includes('?') ? '&' : '?'
-      const value = await request(`${route}${separator}per_page=100&page=${page}`)
+      const value = await request(`${route}${separator}per_page=${pageSize}&page=${page}`)
       const batch = key ? value?.[key] : value
       if (!Array.isArray(batch)) throw new TypeError(`GitHub's answer to ${route} has no list`)
       items.push(...batch)
-      if (batch.length < 100) break
+      if (batch.length < pageSize) break
     }
     return items
   }

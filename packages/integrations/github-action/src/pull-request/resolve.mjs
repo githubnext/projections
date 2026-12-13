@@ -16,11 +16,11 @@ import {unzip, writeFiles} from '../zip.mjs'
 import {
   annotation,
   artifactManifest,
+  baseRunPages,
   baseRuns,
   cliCandidates,
   manifestProblem,
   maxArtifactBytes,
-  maxBaseRuns,
   mergeParents,
   planFile,
   producerTag,
@@ -132,7 +132,7 @@ const runs = movedTo
   ? []
   : await client.list(`/actions/workflows/${run.workflow_id}/runs?head_sha=${base}&event=push`, {
       key: 'workflow_runs',
-      limit: maxBaseRuns,
+      limit: baseRunPages,
     })
 let baseManifest
 let baseRun

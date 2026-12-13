@@ -498,7 +498,7 @@ pub fn validate(args: Validate) -> Result<()> {
         return Ok(());
     }
     if args.json {
-        return output(&result, None, 1024);
+        return output(&result, None, VALIDATION_BYTES);
     }
     let mut text = format!("Valid {}", result["format"].as_str().unwrap_or_default());
     if let Some(count) = result["scenarios"].as_u64() {
@@ -517,6 +517,12 @@ pub fn validate(args: Validate) -> Result<()> {
     println!("{text}");
     Ok(())
 }
+
+/// The most bytes `validate --json` prints: its own fields, and the notices of a comparison it didn't reproduce, each
+/// character of which JSON may escape into as many as [`JSON_ESCAPE_BYTES`].
+const VALIDATION_BYTES: usize = 1024 + artifact::MAX_NOTICES * artifact::MAX_NOTICE_CHARS * JSON_ESCAPE_BYTES;
+/// The most bytes JSON writes for one character: a control character's `\u0000` escape.
+const JSON_ESCAPE_BYTES: usize = 6;
 
 /// `check`: verifies projections end to end.
 pub async fn check(directory: &Path, args: Check) -> Result<()> {

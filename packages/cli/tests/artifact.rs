@@ -711,6 +711,8 @@ fn a_built_in_comparator_runs_from_the_cli_and_its_comparisons_are_reproduced_wi
         // Another CLI's version of it is checked against its extractions as saved, not reproduced, and validate says so.
         let mut older = comparison.clone();
         older["comparator"]["digest"] = json!(format!("sha256:{}", "0".repeat(64)));
+        // However many notices it already holds, and however long, the one saying why comes first and is printed.
+        older["notices"] = json!((0..20).map(|index| format!("{index} {}", "n".repeat(1200))).collect::<Vec<_>>());
         let (saved, reproduced) = checked_comparison(&older, None).unwrap();
         assert!(!reproduced);
         let notice = "Another version of the api-compatibility comparator";
@@ -726,7 +728,7 @@ fn a_built_in_comparator_runs_from_the_cli_and_its_comparisons_are_reproduced_wi
         assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         let validated: Value = serde_json::from_slice(&output.stdout).unwrap();
         assert_eq!(validated["reproduced"], false, "{validated}");
-        assert!(validated["notices"].to_string().contains(notice), "{validated}");
+        assert!(validated["notices"][0].as_str().unwrap().starts_with(notice), "{validated}");
     }
     // A comparator file of the same name is the repository's own, never the built-in.
     let file = json!("api-compatibility.comparator.yaml");

@@ -19,7 +19,7 @@ mod values;
 pub use attribution::{AttributionNotices, attribution_notices, document_attribution_notices, ordered_notices};
 pub use builtin::{BUILTIN_COMPARATORS, BuiltinComparator, builtin_comparator, builtin_comparator_ids, definition_builtin};
 pub use comparison::{
-    DEFAULT_COMPARATOR, MAX_NOTICES, checked_comparison, comparator_rules, compare_extractions, compare_extractions_from,
+    DEFAULT_COMPARATOR, MAX_NOTICE_CHARS, MAX_NOTICES, checked_comparison, comparator_rules, compare_extractions, compare_extractions_from,
     compare_extractions_with, custom_comparator, default_comparator, default_comparator_options, default_comparison, load_comparator,
     notices, pairing_mismatch, presence_summary, rules_interpreter, run_custom_comparator, run_custom_comparator_with_coverage,
     set_notices, validate_comparison, validate_comparison_with,

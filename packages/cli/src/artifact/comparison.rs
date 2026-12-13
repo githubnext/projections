@@ -347,6 +347,8 @@ pub fn presence_summary(document: &Value) -> Option<String> {
 
 /// At most this many notices accompany a comparison.
 pub const MAX_NOTICES: usize = 20;
+/// The most characters one notice of a comparison holds.
+pub const MAX_NOTICE_CHARS: usize = 4096;
 
 /// Records how the compared revisions define the projection differently on a
 /// comparison document. Notices are informational; an empty list is omitted.
@@ -377,8 +379,8 @@ fn comparison_notices(value: &Value) -> Result<Vec<String>> {
         .map(|notice| {
             let notice = notice
                 .as_str()
-                .filter(|text| !text.trim().is_empty() && text.chars().count() <= 4096)
-                .context("Comparison notices must be nonempty strings of at most 4096 characters")?;
+                .filter(|text| !text.trim().is_empty() && text.chars().count() <= MAX_NOTICE_CHARS)
+                .with_context(|| format!("Comparison notices must be nonempty strings of at most {MAX_NOTICE_CHARS} characters"))?;
             Ok(notice.to_owned())
         })
         .collect()
@@ -468,12 +470,16 @@ pub fn checked_comparison(value: &Value, rules: Option<&[u8]>) -> Result<(Value,
     let id = &value["comparator"]["id"];
     let embedded = definition_builtin(&value["before"]["provenance"]["definition"]).map_or(DEFAULT_COMPARATOR, |builtin| builtin.id);
     if rules.is_none() && *id == embedded && value["comparator"] != comparison["comparator"] {
+        // First of the saved notices, so it survives their limit ([`MAX_NOTICES`]): it says why this wasn't reproduced.
         let mut notices = notices;
-        notices.push(format!(
+        notices.insert(
+            0,
+            format!(
             "Another version of the {} comparator ({}) compared these extractions: this is the comparison as saved, checked against them. Compare them again to apply this version's.",
             id.as_str().unwrap_or_default(),
             value["comparator"]["digest"].as_str().unwrap_or_default()
-        ));
+            ),
+        );
         return Ok((as_saved(value, notices)?, false));
     }
     ensure!(

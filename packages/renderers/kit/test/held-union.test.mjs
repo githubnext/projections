@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {comparisonModel, createGraphTransition, scheduleSteps} from '../dist/index.js'
 import {heldUnion} from '../dist/graph-transition/held-union.js'
-import {heldRoutesCross, heldSamples} from '../dist/graph-transition/held-crossings.js'
+import {heldRoutesCross, heldRoutesOverlap, heldSamples} from '../dist/graph-transition/held-crossings.js'
 import {sampleSpline} from '../dist/splines.js'
 import {compare, entity, extraction, relationship} from './engine.mjs'
 
@@ -110,6 +110,41 @@ test('a kept card whose route would cross a card in the held union is found, whe
   assert.deepEqual([...heldRoutesCross(held, new Set(['kept']), ends)], ['kept'])
   assert.deepEqual([...heldRoutesCross(held, new Set(['between']), ends)], ['between'])
   assert.deepEqual([...heldRoutesCross(held, new Set(['target']), new Map())], [])
+})
+
+test('a kept card whose route would run along one drawn differently is found; one drawn alike may share its course', () => {
+  const line = y => [
+    {x: 0, y},
+    {x: 40, y},
+    {x: 80, y},
+    {x: 120, y},
+  ]
+  const held = {
+    ...layout({kept: {x: -50, y: 0}, other: {x: -50, y: 100}}),
+    routes: new Map([
+      ['kept-link', line(0)],
+      ['other-link', line(1)],
+    ]),
+  }
+  const ends = new Map([
+    ['kept-link', {from: 'kept', to: 'x'}],
+    ['other-link', {from: 'other', to: 'y'}],
+  ])
+  const looks = other =>
+    new Map([
+      ['kept-link', 'added'],
+      ['other-link', other],
+    ])
+  assert.deepEqual([...heldRoutesOverlap(held, new Set(['kept']), ends, looks('removed'))], ['kept'])
+  assert.deepEqual([...heldRoutesOverlap(held, new Set(['kept']), ends, looks('added'))], [])
+  const apart = {
+    ...held,
+    routes: new Map([
+      ['kept-link', line(0)],
+      ['other-link', line(30)],
+    ]),
+  }
+  assert.deepEqual([...heldRoutesOverlap(apart, new Set(['kept']), ends, looks('removed'))], [])
 })
 
 test('an end of a route through a shared-prerequisite junction stays where the union puts it', () => {

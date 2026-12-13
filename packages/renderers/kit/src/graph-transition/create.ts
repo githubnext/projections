@@ -122,7 +122,7 @@ export async function createGraphTransition(
       axis,
     })
   // Between the first step and the last, the union is held with no card moved one way that the last step moves back.
-  if (union) holdUnion(stages, union, ends, axis, moves, frameOf)
+  if (union) holdUnion(stages, union, ends, axis, moves, drawn, frameOf)
   const frame = frameOf(stages)
   const diff = union ? diffFrame(union, entities, edgeAliases) : frame(1)
   return Object.assign(frame, {layouts: stages.filter((stage, index) => stages.indexOf(stage) === index), diff})

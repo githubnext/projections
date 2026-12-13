@@ -4,7 +4,7 @@ import type {GraphLayout} from '../layout.js'
 import type {GraphFrame} from '../graph-transition.js'
 import type {Ends} from './timing.js'
 import {sampleSpline} from '../splines.js'
-import {heldCardInset, heldUnionSamples, heldVisible} from '../constants.js'
+import {heldCardInset, heldLineApart, heldLineRun, heldUnionSamples, heldVisible} from '../constants.js'
 
 /** A move between two stages, on the transition's progress (see `LayoutMove`). */
 export interface MoveWindow {
@@ -92,6 +92,52 @@ export function heldCrossings(
       for (const card of against) {
         if (card.id === edge.fromId || card.id === edge.toId || !points.some(point => inside(card, point))) continue
         for (const id of moved.has(card.id) ? [...ends, card.id] : ends) involved.add(id)
+      }
+    }
+  }
+  return involved
+}
+
+/**
+ * The cards `moved` whose routes, drawn again in the held union (`held`), run along a route drawn differently (`drawn`,
+ * each route's look by its key) for more than `heldLineRun`: whichever is painted last would hide the other, as the
+ * union's own routes, laid out on tracks apart, never do. Routes drawn alike may share a course (a trunk).
+ */
+export function heldRoutesOverlap(
+  held: GraphLayout,
+  moved: ReadonlySet<string>,
+  ends: ReadonlyMap<string, Ends>,
+  drawn: ReadonlyMap<string, string>,
+): Set<string> {
+  const involved = new Set<string>()
+  const cell = (point: Point) => `${Math.floor(point.x / heldLineApart)},${Math.floor(point.y / heldLineApart)}`
+  const grid = new Map<string, {key: string; point: Point}[]>()
+  for (const [key, route] of held.routes) {
+    for (const point of sampleSpline(route, 1)) grid.set(cell(point), [...(grid.get(cell(point)) ?? []), {key, point}])
+  }
+  // Whether a point lies along a route other than `key` drawn otherwise.
+  const along = (key: string, point: Point) => {
+    const [cx, cy] = [Math.floor(point.x / heldLineApart), Math.floor(point.y / heldLineApart)]
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (const other of grid.get(`${cx + dx},${cy + dy}`) ?? []) {
+          const apart = Math.hypot(other.point.x - point.x, other.point.y - point.y)
+          if (other.key !== key && drawn.get(other.key) !== drawn.get(key) && apart < heldLineApart) return true
+        }
+      }
+    }
+    return false
+  }
+  for (const [key, route] of held.routes) {
+    const edge = ends.get(key)
+    const own = edge ? [edge.from, edge.to].filter(id => moved.has(id)) : []
+    if (!own.length) continue
+    let run = 0
+    for (const point of sampleSpline(route, 1)) {
+      run = along(key, point) ? run + 1 : 0
+      if (run > heldLineRun) {
+        for (const id of own) involved.add(id)
+        break
       }
     }
   }

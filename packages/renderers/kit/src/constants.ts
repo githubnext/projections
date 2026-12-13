@@ -234,6 +234,10 @@ export const heldUnionAttempts = 4
 export const heldCardInset = 2
 /** The least opacity at which a card or relationship counts as drawn, for the held union's check. */
 export const heldVisible = 0.5
+/** How near two routes' courses come, layout units, to run along one another (their strokes overlap). */
+export const heldLineApart = 3
+/** How far, layout units, a kept card's route may run along a route drawn differently: past it, one hides the other. */
+export const heldLineRun = 12
 
 // graph-transition/crossing.ts
 

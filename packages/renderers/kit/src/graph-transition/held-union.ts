@@ -5,7 +5,7 @@ import type {GraphLayout} from '../layout.js'
 import type {GraphFrame} from '../graph-transition.js'
 import {followEndpoints} from '../splines.js'
 import {heldUnionAttempts} from '../constants.js'
-import {heldCrossings, heldRoutesCross, heldSamples, type MoveWindow} from './held-crossings.js'
+import {heldCrossings, heldRoutesCross, heldRoutesOverlap, heldSamples, type MoveWindow} from './held-crossings.js'
 import {moveCollides} from './collisions.js'
 import {directRoute, smoothJoins} from './morph.js'
 import type {Ends} from './timing.js'
@@ -78,7 +78,8 @@ export function heldUnion(
 /**
  * Holds `stages`' union (`union`, between the first and last) as `heldUnion` keeps it, and keeps only the cards whose
  * relationships the transition (`frame`, built from stages) then never draws through a card, and through which none
- * passes: while it is held, whatever is drawn when (`heldRoutesCross`), and across each move into and out of it
+ * passes, and that never runs along a relationship drawn differently (`drawn`, each route's look by its key): while it
+ * is held, whatever is drawn when (`heldRoutesCross`, `heldRoutesOverlap`), and across each move into and out of it
  * (`moves`, see `heldSamples`).
  */
 export function holdUnion(
@@ -87,6 +88,7 @@ export function holdUnion(
   ends: ReadonlyMap<string, Ends>,
   axis: Point,
   moves: readonly MoveWindow[],
+  drawn: ReadonlyMap<string, string>,
   frame: (stages: readonly GraphLayout[]) => (progress: number) => GraphFrame,
 ): void {
   const [first, last] = [stages[0], stages.at(-1)]
@@ -99,6 +101,7 @@ export function holdUnion(
     const moved = new Set([...held.points].filter(([id, point]) => union.points.get(id) !== point).map(([id]) => id))
     const crossing = new Set([
       ...heldRoutesCross(held, moved, ends),
+      ...heldRoutesOverlap(held, moved, ends, drawn),
       ...heldCrossings(frame(trial), moved, heldSamples(trial, moves, held)),
     ])
     if (!crossing.size) {

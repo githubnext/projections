@@ -9,6 +9,7 @@ import {checkoutPlanner, loadPlanner, mergedCommits, replay} from '../../lib/ci-
 import {loadCiRules} from '../../lib/ci-rules.ts'
 import {TOOLS} from '../../lib/gates.ts'
 import {git, relativeTo} from '../../lib/repo.ts'
+import {percentScale, shortCommitLength} from '../../constants.ts'
 
 export interface ExplainOptions {
   files: string[]
@@ -29,7 +30,7 @@ export function ciExplainReport(root: string, {files, base, event, labels}: Expl
     : changeSince(root, base)
   const plan = ciPlan(facts, rules, {paths: change.paths, event, labels, ...(change.contents ? {contents: change.contents} : {})})
   return {
-    base: files.length ? 'the named files' : `${base} (merge base ${(commit ?? '').slice(0, 12)})`,
+    base: files.length ? 'the named files' : `${base} (merge base ${(commit ?? '').slice(0, shortCommitLength)})`,
     ...explain(plan, rules, facts),
     next: [`node tools/scripts/ci-plan.mjs --base ${base}`, `${TOOLS} test tools/cli`],
   }
@@ -49,7 +50,7 @@ export async function ciReplayReport(root: string, {base, commits, files}: Repla
     const after = await loadPlanner(root, join(root, 'tools/cli/src/lib'), root)
     const tracked = files ? (git(root, ['ls-files']) ?? '').split('\n').filter(Boolean) : undefined
     const result = replay(before, after, mergedCommits(root, base, commits), tracked, root)
-    const percent = (a: number, b: number) => (a ? `${b >= a ? '+' : ''}${(((b - a) / a) * 100).toFixed(1)}%` : 'n/a')
+    const percent = (a: number, b: number) => (a ? `${b >= a ? '+' : ''}${(((b - a) / a) * percentScale).toFixed(1)}%` : 'n/a')
     const {before: was, after: is, selective} = result.commits
     return {
       base,

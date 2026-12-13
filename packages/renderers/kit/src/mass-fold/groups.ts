@@ -1,5 +1,5 @@
 // Folding mass changes: the siblings that fold, and the cards that stand for them.
-import {humanizeKind, isContainment} from '@githubnext/projections-renderer-sdk/presentation'
+import {isContainment} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Extraction} from '@githubnext/projections-schemas'
 import type {ComparisonModel} from '../model.js'
 import {sides, type Side} from '../scope-parts.js'
@@ -100,9 +100,9 @@ function neighbourhood(
   return new Map([...ends].map(([id, set]) => [id, [...set].toSorted().join('\n')]))
 }
 
-/** What folding adds and hides, as it is built. */
-export interface Folding<X extends Extraction> {
-  folds: Map<string, Omit<MassFold, 'presents'> & {presents: string[]}>
+/** What folding adds and hides, as it is built: by `foldMassChanges`, or by `foldIdenticalChanges` with its own folds. */
+export interface Folding<X extends Extraction, F extends {presents: string[]} = Omit<MassFold, 'presents'> & {presents: string[]}> {
+  folds: Map<string, F>
   /** Each hidden row and the card or link drawn for it. */
   hidden: Map<string, string>
   rows: ComparisonModel<X>['entities']
@@ -140,7 +140,7 @@ export function foldGroups<X extends Extraction>(
       stack.push(...(tree.childrenOf[side].get(item) ?? []).filter(child => rows.get(child)?.status === status).toReversed())
     }
     if (!opened) for (const member of members) folding.hidden.set(member, id)
-    const label = massFoldLabel(items.length, status, options.noun?.(kind) ?? humanizeKind(kind), opened, options.locale)
+    const label = massFoldLabel(items.length, status, kind, options.noun?.(kind), opened, options.locale)
     folding.folds.set(id, {id, status, kind, items, presents: members, open: opened, label})
     folding.stands.set(id, items)
     const entity: X['entities'][number] = {id, kind, label, data: {count: items.length, ...(opened ? {open: true} : {})}}

@@ -1,8 +1,8 @@
 // Card boxes as obstacles: the clearance arrows keep from them.
 import type {ArrowBox, Point} from '../edge-arrows.js'
 import {obstacleWork} from './obstacle-work.js'
-
-export const clearance = 12
+import {clearance} from '../constants.js'
+export {clearance} from '../constants.js'
 
 export function contains(box: ArrowBox, point: Point, pad = 0): boolean {
   return point.x > box.x - pad && point.x < box.x + box.width + pad && point.y > box.y - pad && point.y < box.y + box.height + pad

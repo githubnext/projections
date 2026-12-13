@@ -4,6 +4,7 @@ import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {parseControls} from '@githubnext/projections-renderer-sdk/protocol'
 import {
+  groupRows,
   nextSort,
   parseTableSort,
   scheduleSteps,
@@ -103,7 +104,7 @@ test('the table is a labelled table whose sorted heading says its direction', ()
   assert.equal(markup.match(/aria-sort="descending"/gu)?.length, 1)
   assert.match(
     markup,
-    /role="columnheader"[^>]*aria-sort="descending"[^>]*><button type="button" class="pk-table-sort"><span class="pk-table-text">Lines/u,
+    /role="columnheader"[^>]*aria-sort="descending"[^>]*><button type="button" class="pk-table-sort"><span class="pk-table-text pk-label">Lines/u,
   )
   assert.equal(markup.match(/role="rowheader"/gu)?.length, rows.length)
 })
@@ -322,6 +323,27 @@ test("a cell's own text is a label; a column's rendered content keeps its own li
   assert.match(markup, /<span class="pk-table-reserve-other" aria-hidden="true"><div class="owner">/u)
 })
 
+test("a column's `render` runs once for each version a cell shows, whatever it reads that content for", () => {
+  for (const diff of [false, true]) {
+    let calls = 0
+    const counted = [
+      {
+        id: 'name',
+        label: 'Name',
+        value: item => item.name,
+        render: item => {
+          calls += 1
+          return item.name
+        },
+      },
+    ]
+    table({columns: counted, progress: 1, diff})
+    // One call for each distinct version (an unchanged row's two are one item; a modified row has two).
+    const versions = new Set(rows.flatMap(row => [row.before, row.after].filter(Boolean)))
+    assert.equal(calls, versions.size, `diff: ${diff}`)
+  }
+})
+
 test("a wrapping column's changed value is drawn whole in the diff; another column cuts a long one", () => {
   const long = 'HealthCheckCreateSecretWhenNotFound, HealthCheckCreateQueueWhenNotFound, HealthCheckRetryOnTransientFailure'
   const row = {
@@ -348,4 +370,70 @@ test("a wrapping column's changed value is drawn whole in the diff; another colu
   assert.match(draw(true), /Transient/u)
   assert.doesNotMatch(draw(false), /Transient/u)
   assert.match(draw(false), /…/u)
+})
+
+test("a table's groups come where their first rows do, each its rows in order, rows of no group first", () => {
+  const listed = ['merge:a', 'setup:b', 'merge:c', 'loose', 'setup:d', 'merge:e']
+  const groups = groupRows(listed, row => (row.includes(':') ? row.split(':')[0] : undefined))
+  assert.deepEqual(groups, [
+    {key: undefined, rows: ['loose']},
+    {key: 'merge', rows: ['merge:a', 'merge:c', 'merge:e']},
+    {key: 'setup', rows: ['setup:b', 'setup:d']},
+  ])
+  assert.deepEqual(
+    groupRows([], () => 'x'),
+    [],
+  )
+})
+
+test("a group's heading is as present as its rows: absent with them while all enter or all leave, and kept in the diff", () => {
+  const entering = {id: 'e', after: {name: 'e', lines: 1, owner: 'x'}, status: 'added'}
+  const leaving = {id: 'l', before: {name: 'l', lines: 1, owner: 'y'}, status: 'removed'}
+  const ownerOf = row => (row.after ?? row.before).owner
+  const grouped = props =>
+    renderToStaticMarkup(
+      createElement(DataTable, {
+        label: 'Files',
+        columns,
+        rows: [entering, leaving],
+        comparing: true,
+        group: row => ({key: ownerOf(row), label: `Owner ${ownerOf(row)}`}),
+        ...props,
+      }),
+    )
+  // A heading's own attributes, before its cell.
+  const heading = (markup, owner) =>
+    markup.match(new RegExp(`<div role="row" class="pk-table-row pk-table-group"([^>]*)><div[^>]*><span[^>]*>Owner ${owner}<`, 'u'))?.[1]
+  const absent = /aria-hidden="true".*opacity:0/u
+  const whole = /aria-hidden|opacity/u
+  // At the start the entering group is absent and the leaving one wholly there; at the end, the other way round.
+  assert.match(heading(grouped({progress: 0}), 'x'), absent)
+  assert.doesNotMatch(heading(grouped({progress: 0}), 'y'), whole)
+  assert.doesNotMatch(heading(grouped({progress: 1}), 'x'), whole)
+  assert.match(heading(grouped({progress: 1}), 'y'), absent)
+  // Midway both fade in view; in the diff both are wholly there.
+  const midway = heading(grouped({progress: 0.5}), 'x')
+  assert.match(midway, /opacity:0\.5/u)
+  assert.doesNotMatch(midway, /aria-hidden/u)
+  for (const owner of ['x', 'y']) {
+    assert.doesNotMatch(heading(grouped({diff: true, progress: 0}), owner), whole)
+  }
+})
+
+test("a group's presence is its most present row's, for a group of any size", async () => {
+  const {groupPresence} = await import('../dist/react/data-table-presence.js')
+  // More rows than one call takes arguments: an extraction holds up to 250,000 entities.
+  const presences = Array.from({length: 300_000}, (_, index) => index / 300_000)
+  assert.equal(
+    groupPresence(presences, row => row),
+    299_999 / 300_000,
+  )
+  assert.equal(
+    groupPresence([0, 1, 0.5], row => row),
+    1,
+  )
+  assert.equal(
+    groupPresence([], () => 1),
+    0,
+  )
 })

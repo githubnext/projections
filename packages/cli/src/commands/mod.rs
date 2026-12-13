@@ -2,12 +2,14 @@
 //! parses the command line and dispatches here; options several commands share,
 //! and writing their documents, are here.
 
+mod argv;
 mod authoring;
 mod canvas;
 mod enforce;
 mod environment;
 mod explore;
 mod image;
+mod migrate;
 mod review;
 mod serve;
 mod show;
@@ -23,6 +25,7 @@ pub use enforce::{Enforce, enforce};
 pub use environment::{Cache, Doctor, Prepare, Workspace, cache, doctor, prepare, workspace};
 pub use explore::{Adopt, Explore, adopt, explore};
 pub use image::{FocusOn, ImageMode, Png, Side, Theme};
+pub use migrate::{Migrate, migrate};
 pub use review::{Bookmark, PullRequest, bookmark, pull_request};
 pub use serve::{Mcp, Serve, mcp, serve};
 pub use show::{Compare, Format, List, Show, compare, list, show};

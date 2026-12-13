@@ -107,7 +107,7 @@ const meta = {
               stageNotice: (
                 <StageNotice
                   label="Out of date"
-                  {...(args.outOfDate ? {detail: `${args.outOfDate} file${args.outOfDate === 1 ? '' : 's'} changed`} : {})}
+                  {...(args.outOfDate ? {detail: `${args.outOfDate} ${args.outOfDate === 1 ? 'file' : 'files'} changed`} : {})}
                   title="The working tree changed since this result. Nothing refreshes on its own: Refresh extracts it again."
                   action={{label: 'Refresh', icon: 'refresh', onClick: noop}}
                 />

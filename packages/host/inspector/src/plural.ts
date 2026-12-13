@@ -1,4 +1,17 @@
-import {pluralWord} from '@githubnext/projections-renderer-sdk/presentation'
+/** A fixed English word for one item and for any other count. */
+export interface CountWords {
+  one: string
+  other: string
+}
 
-/** `3 scenarios`, `1 check`: a count and its noun, in the noun's English plural when it isn't one. */
-export const plural = (count: number, noun: string) => `${count} ${count === 1 ? noun : pluralWord(noun)}`
+/** The inspector's counted words, each written out for one and for any other count: none is derived. */
+export const countWords = {
+  change: {one: 'change', other: 'changes'},
+  step: {one: 'step', other: 'steps'},
+  botUpdate: {one: 'bot update', other: 'bot updates'},
+  check: {one: 'check', other: 'checks'},
+  scenario: {one: 'scenario', other: 'scenarios'},
+} as const satisfies Record<string, CountWords>
+
+/** `3 scenarios`, `1 check`: a count and its words. */
+export const plural = (count: number, words: CountWords) => `${count} ${count === 1 ? words.one : words.other}`

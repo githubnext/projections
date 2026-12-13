@@ -1,5 +1,5 @@
 import type {SweepCell, SweepChange} from '@githubnext/projections-schemas/runner'
-import {plural} from '../plural.ts'
+import {countWords, plural} from '../plural.ts'
 
 /*
  * The Viewing view's model, which its quick pick shares: its rows (Current state, Uncommitted changes, Branch changes,
@@ -71,7 +71,7 @@ export function recentChanges(input: {
 
 /** What a recent commit changes, in a sentence: `Packages (3 changes), Cards (1 change)`. */
 export function changedProjections(change: Pick<RecentChange, 'projections'>): string {
-  return change.projections.map(item => `${item.title} (${plural(item.changes, 'change')})`).join(', ')
+  return change.projections.map(item => `${item.title} (${plural(item.changes, countWords.change)})`).join(', ')
 }
 
 /** A recent commit's tooltip: its subject, its commits, what it changes, its thumbnail when there is one. */
@@ -86,4 +86,9 @@ export function recentTooltip(change: RecentChange, thumbnail?: string): string 
     '',
     'Click to show it in every projection tab.',
   ].join('\n')
+}
+
+/** Two revisions as a short fact for a recent change's row: `a1b2c3d → e4f5a6b`, `main → working tree`. */
+export function pairFact(pair: {before?: string; after: string}): string {
+  return pair.before ? `${shortCommit(pair.before)} → ${shortCommit(pair.after)}` : shortCommit(pair.after)
 }

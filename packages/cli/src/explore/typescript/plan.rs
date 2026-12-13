@@ -15,6 +15,11 @@ use projections_extractor_catalog::candidacy::typescript_public_api::{
     types_versions::{TypesVersions, Version},
 };
 
+mod adopted;
+mod expansion;
+pub(super) use adopted::adopted;
+use expansion::{Expansion, MODULE_SYNTAX, expansion, module};
+
 /// What a package's proposal reads (`inputs`), what it still needs, how many sources its tsconfig includes, its entry
 /// points' sources, and, when it needs nothing, each subpath's sources (`subpaths`), which name it among several
 /// packages' entry points.
@@ -59,14 +64,6 @@ struct Sources {
     alone: bool,
     /// A target of several (an `import` and a `require` condition) that has no source.
     missing: Option<String>,
-}
-
-/// A pattern export's subpaths: those the extractor finds by itself, from the pattern alone in the tsconfig's program,
-/// or else those its sources' patterns match, which `inputs.entrypoints` must name; and the pattern that matched them.
-struct Expansion {
-    subpaths: Vec<(String, String)>,
-    alone: bool,
-    pattern: String,
 }
 
 /// A target's source, with whether the extractor finds it by itself: a committed file the tsconfig includes that the
@@ -157,59 +154,6 @@ fn sources(config: &Tsconfig, covered: &[&String], listed: &BTreeSet<&str>, pack
     }
 }
 
-/// A pattern export's subpaths in the tsconfig's program, through the pattern itself, else through its same-stem source
-/// patterns or those the tsconfig builds it from, among committed files.
-fn expansion(project: &Path, config: &Tsconfig, covered: &[&String], listed: &BTreeSet<&str>, export: &Export) -> Expansion {
-    let mut found = expanded(config, covered, listed, export);
-    // A file that isn't a module (an ambient `global.d.ts`) exports nothing, so it is no subpath.
-    found.subpaths.retain(|(_, file)| module(project, file));
-    found
-}
-
-/// A line that imports or exports something.
-static MODULE_SYNTAX: std::sync::LazyLock<Option<regex::Regex>> =
-    std::sync::LazyLock::new(|| regex::Regex::new(r"(?m)^\s*(?:import|export)\b").ok());
-
-/// Whether a source is a module: it imports or exports something.
-fn module(project: &Path, file: &str) -> bool {
-    std::fs::read_to_string(project.join(file)).map_or(true, |text| MODULE_SYNTAX.as_ref().is_none_or(|pattern| pattern.is_match(&text)))
-}
-
-fn expanded(config: &Tsconfig, covered: &[&String], listed: &BTreeSet<&str>, export: &Export) -> Expansion {
-    for target in &export.targets {
-        let subpaths = entries::expand(&export.subpath, target, covered.iter().map(|file| file.as_str()));
-        if !subpaths.is_empty() {
-            return Expansion {
-                subpaths,
-                alone: true,
-                pattern: target.clone(),
-            };
-        }
-    }
-    export
-        .targets
-        .iter()
-        .flat_map(|target| {
-            tsconfig::with_source_extensions(target)
-                .into_iter()
-                .chain(config.sources_of(target, covered))
-        })
-        .map(|pattern| (entries::expand(&export.subpath, &pattern, listed.iter().copied()), pattern))
-        .find(|(subpaths, _)| !subpaths.is_empty())
-        .map_or_else(
-            || Expansion {
-                subpaths: Vec::new(),
-                alone: false,
-                pattern: String::new(),
-            },
-            |(subpaths, pattern)| Expansion {
-                subpaths,
-                alone: false,
-                pattern,
-            },
-        )
-}
-
 /// Whether a tsconfig's program holds more than its entry points need: tests, a tooling directory, or sources outside
 /// the directory the entry points share.
 fn broader(config: &Tsconfig, covered: &[&String], found: &[Sources], expanded: &[Expansion]) -> bool {
@@ -238,7 +182,21 @@ fn need(message: String) -> Value {
 /// The tsconfig a package's proposal reads, as [`choice`] chooses it, and its entry points when the extractor wouldn't
 /// find them in its program by itself; `program` is what the compiler resolves its imports among.
 pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, package: &Package, program: &Program) -> Option<Plan> {
+    planned(project, files, listed, package, program, None)
+}
+
+/// [`plan`], reading `only` when given rather than the tsconfig [`choice`] chooses.
+fn planned(
+    project: &Path,
+    files: &[String],
+    listed: &BTreeSet<&str>,
+    package: &Package,
+    program: &Program,
+    only: Option<Tsconfig>,
+) -> Option<Plan> {
     let name = package.manifest["name"].as_str().unwrap_or_default();
+    // Every subpath key the manifest declares, and whether `null` excludes it: which key a pattern's match is Node's.
+    let keys = manifest::subpath_keys(package.manifest);
     let (fixed, patterns): (Vec<&Export>, Vec<&Export>) = package
         .exports
         .iter()
@@ -254,7 +212,7 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
             .collect();
         let expanded: Vec<Expansion> = patterns
             .iter()
-            .map(|export| expansion(project, &config, &covered, listed, export))
+            .map(|export| expansion(project, &config, &covered, listed, export, &keys))
             .collect();
         let reached = found
             .iter()
@@ -278,20 +236,24 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
             (found, expanded, covered, builds),
         )
     };
-    let mut ranked: Vec<_> = choice::candidates(project, files, package.directory)
+    let chosen = only.is_none();
+    let mut ranked: Vec<_> = only
+        .map_or_else(|| choice::candidates(project, files, package.directory), |config| vec![config])
         .into_iter()
         .map(evaluate)
         .collect();
-    let known: Vec<&str> = ranked.iter().map(|(_, config, _)| config.path.as_str()).collect();
-    let entry_sources = ranked.iter().flat_map(|(_, _, (found, expanded, _, _))| {
-        found.iter().flat_map(|sources| &sources.files).chain(
-            expanded
-                .iter()
-                .flat_map(|expansion| expansion.subpaths.iter().map(|(_, file)| file)),
-        )
-    });
-    let nearest = choice::nearest_to(project, listed, package.directory, entry_sources, &known);
-    ranked.extend(nearest.into_iter().map(evaluate));
+    if chosen {
+        let known: Vec<&str> = ranked.iter().map(|(_, config, _)| config.path.as_str()).collect();
+        let entry_sources = ranked.iter().flat_map(|(_, _, (found, expanded, _, _))| {
+            found.iter().flat_map(|sources| &sources.files).chain(
+                expanded
+                    .iter()
+                    .flat_map(|expansion| expansion.subpaths.iter().map(|(_, file)| file)),
+            )
+        });
+        let nearest = choice::nearest_to(project, listed, package.directory, entry_sources, &known);
+        ranked.extend(nearest.into_iter().map(evaluate));
+    }
     let (config, (found, mut expanded, covered, builds)) = choice::best(ranked)?;
     let mut inputs = json!({"tsconfig": config.path});
     let mut needs = Vec::new();
@@ -306,12 +268,21 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
     let fix = "set inputs.entrypoints to its source files";
     let mut unmatched = Vec::new();
     for (export, expansion) in patterns.iter().zip(&expanded) {
-        if expansion.subpaths.is_empty() {
+        if !expansion.matched {
             unmatched.push(need(format!(
                 "its pattern export {} matches no committed source: {fix}",
                 export.label()
             )));
         }
+    }
+    // Exclusions that leave a package of patterns no match at all leave the extractor no entry point.
+    if fixed.is_empty()
+        && expanded.iter().any(|expansion| expansion.matched)
+        && expanded.iter().all(|expansion| expansion.subpaths.is_empty())
+    {
+        needs.push(need(format!(
+            "its package.json excludes every module its pattern exports match (with null), so the extractor finds no entry point: {fix}"
+        )));
     }
     // A pattern's match that is a fixed export's own source (`./index` beside `.`) is that export, spelled again.
     let fixed_files: BTreeSet<String> = found.iter().flat_map(|sources| sources.files.iter().cloned()).collect();
@@ -440,9 +411,20 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
             })
             .collect();
         let faithful = expanded_compact.len() == concrete.len() && concrete.iter().all(|pair| expanded_compact.contains(pair));
+        let written: Vec<&Export> = pairs
+            .iter()
+            .filter(|(_, expansion)| faithful && !expansion.subpaths.is_empty())
+            .map(|(export, _)| **export)
+            .collect();
         let mut entrypoints = Map::new();
         for (label, file) in labelled(fixed).into_iter().chain(if faithful { compact } else { concrete }) {
             entrypoints.entry(label).or_insert_with(|| json!(file));
+        }
+        // A written pattern would reach what a key the map doesn't name under its label takes from it (a `null`, a data
+        // export), so each such key is written as a `null` too, labelled as the pattern is.
+        let proposed: BTreeSet<String> = entrypoints.keys().cloned().collect();
+        for label in entries::exclusions(&keys, &written, &proposed) {
+            entrypoints.entry(label).or_insert(Value::Null);
         }
         inputs["entrypoints"] = Value::Object(entrypoints);
     }

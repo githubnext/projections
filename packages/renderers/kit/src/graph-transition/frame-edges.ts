@@ -7,10 +7,8 @@ import {followEndpoints, type Spline} from '../splines.js'
 import {VISIBLE, type Geometry} from './geometry.js'
 import {directRoute, faceToFace, morphRoute, redrawPresence, smoothJoins} from './morph.js'
 import type {Ends, Timing} from './timing.js'
-
-const FADE_RADIUS = 0.055
-/** How far, in layout units, a redrawn route may be dragged with its cards before it has faded out. */
-const redrawReach = 4
+import {fadeRadius, redrawReach} from '../constants.js'
+import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 
 export function frameEdges(input: {
   geometry: Geometry
@@ -42,20 +40,24 @@ export function frameEdges(input: {
     const held = (layout: GraphLayout) =>
       directRoute(key, layout, layout, 0, source, target, axis) ??
       smoothJoins(followEndpoints(layout.routes.get(key)!, offset(edge.from, layout), offset(edge.to, layout)))
-    if (a && b && redraw?.has(key)) return held(mix < 0.5 ? from : to)
+    if (a && b && redraw?.has(key)) return held(showsAfter(mix) ? to : from)
     // A route that is one S stays one S between its moving cards.
     const direct = directRoute(key, from, to, mix, source, target, axis)
     if (direct) return direct
     if (a && b) return smoothJoins(morphRoute(a, b, mix))
     // A route only one layout has (a relationship arriving or leaving) moves with its cards.
-    const layout = a ? from : b ? to : stages.find(candidate => candidate.routes.has(key))
+    const layoutOf = () => {
+      if (a) return from
+      return b ? to : stages.find(candidate => candidate.routes.has(key))
+    }
+    const layout = layoutOf()
     if (layout) return held(layout)
     return faceToFace(points.get(edge.from)!, sizes.get(edge.from)!, points.get(edge.to)!, sizes.get(edge.to)!)
   }
   // A redrawn route is drawn only near the course its layout gave it: dragged along with its cards, it fades
   // before it could reach a neighbouring card (routes keep at least `edgeNode` spacing from cards).
   const redrawNearness = (edge: Ends) => {
-    const layout = mix < 0.5 ? from : to
+    const layout = showsAfter(mix) ? to : from
     const distance = (id: string) => {
       const {x, y} = offset(id, layout)
       return Math.hypot(x, y)
@@ -86,8 +88,8 @@ export function frameEdges(input: {
     }
     if (same && next) add(next, 1, change.id)
     else {
-      add(old, 1 - ramp(t, oldEvent, Math.min(FADE_RADIUS, oldRadius)), `${change.id}:before`)
-      add(next, ramp(t, nextEvent, Math.min(FADE_RADIUS, nextRadius)), `${change.id}:after`)
+      add(old, 1 - ramp(t, oldEvent, Math.min(fadeRadius, oldRadius)), `${change.id}:before`)
+      add(next, ramp(t, nextEvent, Math.min(fadeRadius, nextRadius)), `${change.id}:after`)
     }
   }
   return edges

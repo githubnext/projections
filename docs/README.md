@@ -21,7 +21,9 @@ to the next page you're likely to need.
    extension.
 4. Read the [how-it-works guide](guides/how-it-works.md) to see how projections,
    extractors, comparators, and renderers fit together and how to customize each
-   one.
+   one. If you'd rather draw what changed yourself, as a Mermaid diagram in a
+   pull request comment say, see
+   [draw a comparison as Mermaid](guides/mermaid.md).
 5. Check [support and compatibility](guides/support.md) and the
    [security architecture](guides/security.md) for supported platforms and
    execution boundaries.
@@ -66,7 +68,8 @@ the same tasks: [explore](agents/explore.md), [install](agents/install.md),
   [graphs](guides/renderer-kit-graphs.md) and
   [components](guides/renderer-kit-components.md),
   [type and values](guides/renderer-kit-type.md),
-  [tables](guides/renderer-kit-tables.md), and
+  [tables](guides/renderer-kit-tables.md),
+  [identical changes](guides/renderer-kit-change-groups.md), and
   [change emphasis](guides/change-emphasis.md)), and the
   [renderer SDK guide](guides/renderer-sdk.md). When you need API details, check
   the [renderer kit API](reference/renderer-kit.md), the
@@ -119,21 +122,22 @@ single renderer and comparator can work for all of them:
   [file standards](maintainers/file-standards.md),
   [what CI runs for what](maintainers/ci-plan.md),
   [flaky tests](maintainers/flaky-tests.md),
+  [test coverage](maintainers/test-coverage.md),
   [dependency advisories](maintainers/dependency-advisories.md), and
   [developing the VS Code extension](maintainers/vscode-extension.md).
 
 ## Layout
 
-| Directory                         | Holds                                                                                         |
-| --------------------------------- | --------------------------------------------------------------------------------------------- |
-| [`setup/`](setup/)                | Getting started: install, early access, quick start, first projection, adding to CI           |
-| [`builtins/`](builtins/README.md) | A page per built-in extractor, renderer and the default comparator; their facts are generated |
-| [`guides/`](guides/)              | How Projections works and how to extend it                                                    |
-| [`reference/`](reference/)        | Generated reference pages (`npm run docs:generate`); don't edit them by hand                  |
-| [`models/`](models/)              | The shared vocabulary specifications                                                          |
-| [`design/`](design/)              | Decision records; open proposals in [`design/proposals/`](design/proposals/)                  |
-| [`maintainers/`](maintainers/)    | Releasing and verifying Projections                                                           |
-| [`agents/`](agents/)              | Prompt files for coding agents                                                                |
+| Directory                         | Holds                                                                                            |
+| --------------------------------- | ------------------------------------------------------------------------------------------------ |
+| [`setup/`](setup/)                | Getting started: install, early access, quick start, first projection, CI, pull request comments |
+| [`builtins/`](builtins/README.md) | A page per built-in extractor, renderer and the default comparator; their facts are generated    |
+| [`guides/`](guides/)              | How Projections works and how to extend it                                                       |
+| [`reference/`](reference/)        | Generated reference pages (`npm run docs:generate`); don't edit them by hand                     |
+| [`models/`](models/)              | The shared vocabulary specifications                                                             |
+| [`design/`](design/)              | Decision records; open proposals in [`design/proposals/`](design/proposals/)                     |
+| [`maintainers/`](maintainers/)    | Releasing and verifying Projections                                                              |
+| [`agents/`](agents/)              | Prompt files for coding agents                                                                   |
 
 [`contracts.md`](contracts.md) and [`runner.md`](runner.md) sit at the top level
 because the rest of the docs link to them directly. Each one indexes its

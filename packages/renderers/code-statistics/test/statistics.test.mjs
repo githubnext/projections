@@ -19,6 +19,8 @@ import {controlValues, parseControls} from '@githubnext/projections-renderer-sdk
 import {languageColor, languageNamed} from '@githubnext/projections-renderer-sdk/languages'
 import {CodeStatisticsRenderer} from '../node_modules/.cache/test/renderer.js'
 import {codeStatisticsFacts} from '../node_modules/.cache/test/summary.js'
+import {isInteractive} from '../node_modules/.cache/test/presence.js'
+import {interactivePresence} from '../node_modules/.cache/test/constants.js'
 import {compared, extractionModel, scheduleSteps, stepEnds, stepHolds} from './engine.mjs'
 import {loadFixture, loadPair} from './fixtures.mjs'
 
@@ -366,8 +368,8 @@ test('generic measurements draw each entity’s data.value in its unit, with onl
   const [fact] = codeStatisticsFacts({init: {mode: 'comparison'}, model, controls: {}, rendererName: 'code-statistics'})
   assert.deepEqual(
     {count: fact.count, added: fact.added, noun: fact.noun},
-    {count: 46, added: 3, noun: {singular: 'method', plural: 'methods'}},
-    'the summary bar totals the shared unit',
+    {count: 46, added: 3, noun: {singular: 'methods', plural: 'methods'}},
+    'the summary bar totals the shared unit, as written: no singular is derived from it',
   )
   const mixed = structuredClone(pair.after)
   mixed.entities[0].data.unit = 'ms'
@@ -378,4 +380,11 @@ test('generic measurements draw each entity’s data.value in its unit, with onl
   )
   // Line counts keep the language view, whatever the value field says.
   assert.ok(codeStatisticsControlsFor([before]).some(control => control.id === 'measure'))
+})
+
+test("a fading language's slot is interactive from its least presence, not below it", () => {
+  assert.equal(isInteractive(interactivePresence), true)
+  assert.equal(isInteractive(interactivePresence - 0.001), false)
+  assert.equal(isInteractive(1), true)
+  assert.equal(isInteractive(0), false)
 })

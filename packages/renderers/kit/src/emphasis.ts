@@ -1,7 +1,17 @@
 import type {ChangeStatus, Entity, Relationship} from '@githubnext/projections-schemas'
-import {type EntityChange, type ScheduledStep, diffEmphasis, emphasisRise} from '@githubnext/projections-renderer-sdk/presentation'
+import {
+  type EntityChange,
+  type ScheduledStep,
+  diffEmphasis,
+  emphasisRise,
+  variedBeyond,
+} from '@githubnext/projections-renderer-sdk/presentation'
+import {crossfaded, showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 import {unitProgress} from './motion.js'
 import type {IconName} from '@githubnext/projections-renderer-sdk/protocol'
+import {isDrawn} from './policy/emphasis.js'
+import {presenceOpacity} from './policy/presence.js'
+export {graphEdgeWeight} from './constants.js'
 
 /** Identity change and content change are orthogonal; presentation folds them into one label. */
 export type ChangeClassification = ChangeStatus | 'renamed'
@@ -92,11 +102,21 @@ export function statusParts(change: Classifiable): StatusPart[] {
   })
   if (!isChanged(change)) return []
   const status = classifyChange(change)
-  return change.renamed && change.status !== 'unchanged'
-    ? [part('renamed'), part(change.status)]
-    : status === 'unchanged'
-      ? []
-      : [part(status)]
+  if (change.renamed && change.status !== 'unchanged') return [part('renamed'), part(change.status)]
+  return status === 'unchanged' ? [] : [part(status)]
+}
+
+/**
+ * The status parts a status draws at `emphasis`, and whether it draws them: all of them while it does; while it doesn't,
+ * with `reserve`, those of a status that may wrap (more than one part, or one beside the volatile marker), laid out
+ * unseen with the marker, so it keeps its height as it fades (a lone part fits the line its holder keeps anyway); else
+ * none.
+ */
+export function shownStatusParts(change: Classifiable, emphasis: number, reserve: boolean): {parts: StatusPart[]; drawn: boolean} {
+  const drawn = isDrawn(emphasis)
+  const all = statusParts(change)
+  const wraps = all.length > 1 || variedBeyond(change)
+  return {parts: drawn || (reserve && wraps) ? all : [], drawn}
 }
 
 /** Whether a row carries a change worth emphasizing. */
@@ -123,9 +143,6 @@ const edgeColors: Record<ChangeClassification, string> = {
   unchanged: 'var(--edge)',
 }
 
-/** How much heavier than a border a graph's relationship line is drawn, at rest: every graph renderer's edges. */
-export const graphEdgeWeight = 1.4
-
 /**
  * Explicit stroke paint for a relationship, blended toward its change color by
  * emphasis. `weight` is the line's weight relative to the host's border width
@@ -138,16 +155,13 @@ export function edgePaint(
   weight: number,
   base = 'var(--edge)',
 ): {stroke: string; strokeWidth: string} {
-  if (emphasis <= 0.01) return {stroke: base, strokeWidth: `calc(var(--stroke) * ${weight})`}
+  if (!isDrawn(emphasis)) return {stroke: base, strokeWidth: `calc(var(--stroke) * ${weight})`}
   const strength = Math.round(emphasis * 100)
   return {
     stroke: `color-mix(in srgb, ${base} ${100 - strength}%, ${edgeColors[classifyChange(change)]} ${strength}%)`,
     strokeWidth: `calc(var(--stroke) * ${weight} + (var(--stroke-strong) - var(--stroke)) * ${Math.round(emphasis * 1000) / 1000})`,
   }
 }
-
-/** Whether a row's change has passed its halfway point, where a viewer reads After instead of Before. */
-const pastHalfway = (progress: number) => progress >= 0.5
 
 /**
  * The version of a row a viewer should read at this point: before until halfway, then after. A row that exists on one
@@ -156,7 +170,7 @@ const pastHalfway = (progress: number) => progress >= 0.5
  * instead, which gives nothing where the row doesn't exist yet or any more.
  */
 export function current<T>(change: EntityChange<T>, progress: number): T {
-  return (pastHalfway(progress) ? (change.after ?? change.before) : (change.before ?? change.after))!
+  return crossfaded(change, progress)!
 }
 
 /**
@@ -166,13 +180,13 @@ export function current<T>(change: EntityChange<T>, progress: number): T {
  * so Before lists only what Before has. An item that fades with `presence()` takes `current` instead.
  */
 export function present<T>(change: EntityChange<T>, progress: number): T | undefined {
-  return pastHalfway(progress) ? change.after : change.before
+  return showsAfter(progress) ? change.after : change.before
 }
 
 /** Linear presence for renderers without staged timing: arrivals fade in, departures out. */
 export function entityPresence(change: EntityChange<unknown>, progress: number): number {
   const t = unitProgress(progress)
-  return change.before !== undefined ? (change.after !== undefined ? 1 : 1 - t) : t
+  return presenceOpacity(change.before !== undefined, change.after !== undefined, t)
 }
 
 /** A numeric `data` field interpolated between versions; a missing side counts as 0. */
@@ -202,6 +216,9 @@ export function edgePresence(edge: EntityChange<Relationship>, progress: number)
 /** One held pane of side by side or swipe (`RendererProps.pane`): the revision it shows. */
 export type Pane = 'before' | 'after'
 
+/** A changed item's classification; an item the comparison counts unchanged is unchanged, whatever it holds. */
+const classifiedOrUnchanged = (change: Classifiable): ChangeClassification => (isChanged(change) ? classifyChange(change) : 'unchanged')
+
 /**
  * Whether a held pane marks a change: each pane marks only the changes on its side. Before marks what was removed,
  * changed or renamed; After what was added, changed or renamed. Nothing else is marked, and unchanged items are neutral
@@ -209,7 +226,7 @@ export type Pane = 'before' | 'after'
  * diff, a transition), every change is marked.
  */
 export function paneShows(change: ChangeClassification | Classifiable, pane: Pane | undefined): boolean {
-  const classified = typeof change === 'string' ? change : isChanged(change) ? classifyChange(change) : 'unchanged'
+  const classified = typeof change === 'string' ? change : classifiedOrUnchanged(change)
   if (classified === 'unchanged') return false
   return pane === 'before' ? classified !== 'added' : pane === undefined || classified !== 'removed'
 }
@@ -255,7 +272,11 @@ export function stepEmphasis(schedule: readonly ScheduledStep[], progress: numbe
 export function stepSigns(schedule: readonly ScheduledStep[], progress: number, held?: 'diff' | 'before' | 'after'): EmphasisOf {
   const stepOf = new Map<string, ScheduledStep>()
   if (!held) for (const step of schedule) for (const id of [...step.entities, ...step.relationships]) stepOf.set(id, step)
-  const fade = held === 'diff' ? 1 : held ? 0 : diffEmphasis(progress)
+  const signsFade = () => {
+    if (held === 'diff') return 1
+    return held ? 0 : diffEmphasis(progress)
+  }
+  const fade = signsFade()
   return (change, id = change.id) => {
     if (!isChanged(change) || !fade) return 0
     return id === undefined ? fade : fade * emphasisRise(stepOf.get(id), progress)

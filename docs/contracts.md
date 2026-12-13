@@ -44,9 +44,9 @@ Register all referenced schemas together when validating.
 | `comparison` | `https://schemas.projections.githubnext.com/comparison/v0.json` | Comparator output |
 | `comparison-document` | `https://schemas.projections.githubnext.com/comparison-document/v0.json` | Saved comparison |
 | `scenarios` | `https://schemas.projections.githubnext.com/scenarios/v0.json` | Authored renderer scenarios (`scenarios.json`) |
-| `artifact` | `https://schemas.projections.githubnext.com/artifact/v0.json` | [CI artifact](contracts/saved-documents.md#ci-artifacts) manifest, `projections.artifact.json` |
-| `rules` | `https://schemas.projections.githubnext.com/rules/v0.json` | [Structural rules](contracts/structural-rules.md), `<id>.rules.yaml` |
-| `rule-tests` | `https://schemas.projections.githubnext.com/rule-tests/v0.json` | [Rule tests](contracts/structural-rules.md#rule-tests), `<id>.rules.test.yaml` |
+| `artifact` | `https://schemas.projections.githubnext.com/artifact/v1.json` (and `v0.json`, still read) | [CI artifact](contracts/saved-documents.md#ci-artifacts) manifest, `projections.artifact.json` |
+| `rules` | `https://schemas.projections.githubnext.com/rules/v0.json` | [Structural rules](contracts/structural-rules.md), `<id>/rules.yaml` |
+| `rule-tests` | `https://schemas.projections.githubnext.com/rule-tests/v0.json` | [Rule tests](contracts/structural-rules.md#rule-tests), `<id>/rules.test.yaml` |
 | `verification` | `https://schemas.projections.githubnext.com/verification/v0.json` | [Verification document](contracts/structural-rules.md#the-verification-document), what enforcing rules found |
 
 ### Versioning and publishing
@@ -91,7 +91,7 @@ would look like this:
 {
   "name": "Projections definition",
   "description": "A projection definition: an extractor, an optional comparator and a renderer",
-  "fileMatch": [".github/projections/*.json"],
+  "fileMatch": [".github/projections/*/projection.json", ".projections/*/projection.json"],
   "url": "https://schemas.projections.githubnext.com/definition/v0.json"
 }
 ```
@@ -108,13 +108,14 @@ Their SchemaStore catalog entry would be:
 {
   "name": "Projections comparator",
   "description": "A Projections custom comparator: identity passes, CEL classification, step operations and metadata over the default comparator",
-  "fileMatch": ["*.comparator.yaml", "*.comparator.yml"],
+  "fileMatch": ["*.comparator.yaml", "*.comparator.yml", ".github/projections/*/comparator.yaml", ".github/projections/*/comparator.yml"],
   "url": "https://schemas.projections.githubnext.com/comparator/v0.json"
 }
 ```
 
 Comparator test files use `comparator-tests/v0.json` and match
-`*.comparator.test.yaml` and `*.comparator.test.yml`.
+`*.comparator.test.yaml` and `*.comparator.test.yml`, and `comparator.test.yaml`
+and `comparator.test.yml` in a projection's folder.
 
 ### Schema-owned contracts
 
@@ -235,23 +236,17 @@ trust.**
   trust.
 - A **comparator** never needs trust, because comparator files are declarative
   data executed inside a sandboxed interpreter.
-- A **custom renderer** bundle is repository code, so it requires trust
-  (`rendererRequiresTrust`) regardless of which revision supplies it—the working
-  tree, `HEAD`, a base, or a head. There is one exception: if a bundle's
-  `index.html` and `renderer.json` bytes match the bundle declared by the same
-  projection at the revision's merge base with the repository's default branch
-  (`refs/remotes/origin/HEAD`, or `HEAD`'s merge base for the working tree), it
-  runs without extra trust. That bundle was already merged by the repository's
-  maintainers, and everything it receives comes from the same repository. If a
-  checkout lacks `refs/remotes/origin/HEAD` (you can set it with
-  `git remote set-head origin --auto`), the exception does not apply. Checking
-  out a pull request does not change the default branch, so any renderer added
-  or modified by a pull request still requires trust. Every host enforces this
-  rule: the Inspector and viewer, VS Code (where a trusted workspace passes
-  `--trust`), `show`/`compare --png`, the `screenshot` tool, and `check`'s
-  renderer checks. Because a renderer development server serves live package
-  sources rather than the compared bundle, the Inspector only connects to one
-  with `--trust`. Bundles referenced by a scenarios document follow
+- A **custom renderer** bundle is repository code, so it always requires trust
+  (`rendererRequiresTrust`), whichever revision supplies it—the working tree,
+  `HEAD`, a base, a head, or the default branch—just like an extractor that runs
+  repository code. One grant (`--trust`) covers a projection's extractor and
+  renderer. Without trust, the host draws with the built-in renderer for the
+  extraction's schema and says why. Every host enforces this rule: the Inspector
+  and viewer, VS Code (where a trusted workspace passes `--trust`),
+  `show`/`compare --png`, the `screenshot` tool, and `check`'s renderer checks.
+  Because a renderer development server serves live package sources rather than
+  the committed bundle, the Inspector only connects to one with `--trust`.
+  Bundles referenced by a scenarios document follow
   [the scenarios rule](contracts/scenarios.md).
 
 Renderer iframes run with `sandbox="allow-scripts"` and a content security

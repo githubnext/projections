@@ -1,17 +1,21 @@
 import {useCallback, useMemo, type ReactNode} from 'react'
 import type {ControlValue} from '@githubnext/projections-renderer-sdk/protocol'
-import {isSortable, nextSort, sortTableRows, type SortableColumn, type TableRow, type TableSort} from '../table.js'
+import {groupRows, isSortable, nextSort, sortTableRows, type SortableColumn, type TableRow, type TableSort} from '../table.js'
+import {foldList, keptBeyondScope, type ChangesScope, type Folded} from '../scope.js'
+import {useScopeKept} from './shell/scope.js'
 import {tableSortOf, tableSortValue} from '../table-controls.js'
 import {Row} from './data-table-row.js'
-import {Fold, useFolds} from './fold.js'
+import {absentAt, groupPresence, rowPresence} from './data-table-presence.js'
+import {Fold, useFoldState} from './fold.js'
 import {useSelectable} from './shell/frame.js'
-import {useDrawnPart} from './drawn-report.js'
+import {useDrawnItem, useDrawnPart} from './drawn-report.js'
 import {nothingDrawn} from '../drawn.js'
-import type {ChangesScope} from '../scope.js'
 import {unitProgress} from '../motion.js'
 import {stepProgress, type ScheduledStep} from '../timeline.js'
 import type {Tone} from '../tone.js'
 import {surfaceMark} from '../surfaces.js'
+import {LineLimitedText} from './line-limit.js'
+import {tableHeadingLines} from '../constants.js'
 
 /** One column of a `DataTable`: its heading, what its cells show and how it sorts. */
 export interface DataTableColumn<T> extends SortableColumn<T> {
@@ -29,6 +33,8 @@ export interface DataTableColumn<T> extends SortableColumn<T> {
   font?: 'text' | 'code' | ((item: T) => 'text' | 'code')
   /** The cells' alignment: `end` for numbers (the default for a numeric `sort`), else `start`. */
   align?: 'start' | 'end'
+  /** This column's heading's most lines, over the table's (`DataTableProps.headingLines`); `null` for no limit. */
+  headingLines?: number | null
   /**
    * `fill` takes the width the table has to spare (the first column's default); `fit` (the others') fits the content,
    * up to `--pk-table-fit-max` (24rem), past which its cells wrap between their words. Where the frame has less room, a
@@ -84,13 +90,74 @@ export interface DataTableProps<T> {
   /** Keep the first column in view when the table scrolls sideways; on by default. */
   frozen?: boolean
   /**
+   * The most lines a heading wraps onto before it ends in an ellipsis, its whole text its tooltip and, as ever, its
+   * accessible name: three by default (`tableHeadingLines`); `null` for no limit, every heading whole however many
+   * lines it takes. A column's own `headingLines` overrides it.
+   */
+  headingLines?: number | null
+  /**
    * The Changes scope (`RendererProps.scope`): each run of rows it doesn't show, in the sorted order, folds into one row
    * that opens in place.
    */
   scope?: ChangesScope | undefined
   /** The rows' plural noun, for a fold's words ("12 unchanged languages"); `rows` by default. */
   noun?: string
+  /**
+   * The group a row belongs to (the grant a clause is part of): its `key`, and the `label` its heading row says once,
+   * across the table, above its rows, so the rows don't repeat it in a column. Groups keep the order of their first rows
+   * in `rows`; a sort orders the rows within each group, and the Changes scope folds each group's rows it doesn't show
+   * on their own. A group's heading stays neutral: what changed in it is marked on its rows. Rows of no group
+   * (`undefined`) come first, under no heading.
+   */
+  group?: (row: TableRow<T>) => TableRowGroup | undefined
 }
+
+/** A row's group in a `DataTable` (`group`). */
+export interface TableRowGroup {
+  /** Stable within the table: the rows with one key are one group. */
+  key: string
+  /** The group's heading, in words or code. */
+  label: ReactNode
+}
+
+/** One entry of a grouped table: a group's heading, or one of its rows or folds (`Folded`). */
+type TableEntry<T> = Folded<TableRow<T>> | {type: 'group'; key: string; label: ReactNode; rows: readonly TableRow<T>[]}
+
+/**
+ * The table's entries: its rows, each run the Changes scope doesn't show folded (`foldList`); with `group`, each
+ * group's heading then its rows, folded within the group (`groupRows`).
+ */
+function tableEntries<T>(
+  rows: readonly TableRow<T>[],
+  group: DataTableProps<T>['group'],
+  shown: ReadonlySet<string> | undefined,
+  folds: ReadonlySet<string>,
+): TableEntry<T>[] {
+  const fold = (part: readonly TableRow<T>[]) => foldList(part, row => row.id, shown, folds)
+  if (!group) return fold(rows)
+  const labels = new Map<string, ReactNode>()
+  const keyOf = (row: TableRow<T>) => {
+    const found = group(row)
+    if (found && !labels.has(found.key)) labels.set(found.key, found.label)
+    return found?.key
+  }
+  return groupRows(rows, keyOf).flatMap(({key, rows: part}): TableEntry<T>[] =>
+    key === undefined ? fold(part) : [{type: 'group', key, label: labels.get(key), rows: part}, ...fold(part)],
+  )
+}
+
+/**
+ * An entry's React key: rows, folds and group headings each in their own namespace, so no row's ID (`group:merge`) can
+ * be another entry's key.
+ */
+const entryKeys: Record<TableEntry<unknown>['type'], (key: string) => string> = {
+  item: id => `row:${id}`,
+  fold: key => `fold:${key}`,
+  group: key => `group:${key}`,
+}
+
+/** The table's columns as assistive technology counts them: its own, and the Change column while comparing. */
+const columnCount = (columns: readonly unknown[], comparing: boolean) => columns.length + Number(comparing)
 
 /**
  * The widest a fitted column grows before its cells wrap between their words (`--pk-table-fit-max`, table.css): a long
@@ -172,8 +239,10 @@ export function DataTable<T>({
   onSortChange,
   locale,
   frozen = true,
+  headingLines = tableHeadingLines,
   scope,
   noun = 'rows',
+  group,
 }: DataTableProps<T>) {
   // The table reports a picture of nothing as its baseline, so an empty table says what it draws; its rows and folds
   // report themselves.
@@ -184,7 +253,15 @@ export function DataTable<T>({
     () => sortTableRows(rows, columns, sort, {changesFirst: comparing && changesFirst, locale}),
     [rows, columns, sort, comparing, changesFirst, locale],
   )
-  const {entries, expand, collapse} = useFolds(ordered, row => row.id, scope)
+  const {folds, expand, collapse} = useFoldState(scope)
+  const entries = useMemo(() => tableEntries(ordered, group, scope?.shown, folds), [ordered, group, scope, folds])
+  // A lone row kept between two shown ones is drawn, so the host doesn't count it hidden.
+  const kept = useMemo(() => {
+    if (!scope) return []
+    const listed = entries.filter((entry): entry is Folded<TableRow<T>> => entry.type !== 'group')
+    return keptBeyondScope(listed, row => row.id, scope.shown)
+  }, [entries, scope])
+  useScopeKept(scope, kept)
   const template = tableTracks(columns, comparing)
   const sorted = sort && columns.some(column => column.id === sort.column && isSortable(column)) ? sort : null
   return (
@@ -212,36 +289,60 @@ export function DataTable<T>({
                 >
                   {onSortChange && isSortable(column) ? (
                     <button type="button" className="pk-table-sort" onClick={() => onSortChange(nextSort(sorted, column))}>
-                      <span className="pk-table-text">{column.label}</span>
+                      <LineLimitedText
+                        className="pk-table-text"
+                        label
+                        text={column.label}
+                        lines={column.headingLines === undefined ? headingLines : column.headingLines}
+                      />
                       <SortMark direction={direction} />
                     </button>
                   ) : (
-                    <span className="pk-table-text">{column.label}</span>
+                    <LineLimitedText
+                      className="pk-table-text"
+                      label
+                      text={column.label}
+                      lines={column.headingLines === undefined ? headingLines : column.headingLines}
+                    />
                   )}
                 </div>
               )
             })}
             {comparing && (
               <div role="columnheader" className="pk-table-cell pk-table-heading pk-table-status">
-                <span className="pk-table-text">Change</span>
+                <span className="pk-table-text pk-label">Change</span>
               </div>
             )}
           </div>
-          {entries.map(entry =>
-            entry.type === 'fold' ? (
-              <div key={`fold:${entry.key}`} role="row" className="pk-table-row pk-table-fold">
-                <div role="cell" className="pk-table-fold-cell">
-                  <Fold
-                    count={entry.items.length}
-                    noun={noun}
-                    open={entry.open}
-                    onToggle={() => (entry.open ? collapse : expand)(entry.key)}
-                  />
+          {entries.map(entry => {
+            if (entry.type === 'group') {
+              const presence = groupPresence(entry.rows, row => rowPresence(row, rowProgress ? rowProgress(row) : progress, diff))
+              return (
+                <GroupHeading
+                  key={entryKeys.group(entry.key)}
+                  label={entry.label}
+                  span={columnCount(columns, comparing)}
+                  presence={presence}
+                />
+              )
+            }
+            if (entry.type === 'fold') {
+              return (
+                <div key={entryKeys.fold(entry.key)} role="row" className="pk-table-row pk-table-fold">
+                  <div role="cell" className="pk-table-fold-cell">
+                    <Fold
+                      count={entry.items.length}
+                      noun={noun}
+                      open={entry.open}
+                      onToggle={() => (entry.open ? collapse : expand)(entry.key)}
+                    />
+                  </div>
                 </div>
-              </div>
-            ) : (
+              )
+            }
+            return (
               <Row
-                key={entry.item.id}
+                key={entryKeys.item(entry.item.id)}
                 row={entry.item}
                 columns={columns}
                 comparing={comparing}
@@ -253,9 +354,35 @@ export function DataTable<T>({
                 onSelect={selectable ? onSelect : undefined}
                 locale={locale}
               />
-            ),
-          )}
+            )
+          })}
         </div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * A group's heading row (`DataTable`'s `group`): one cell across the table, a quiet band that names the group once, its
+ * words in view when the table scrolls sideways, and across every column (`span`) for assistive technology too. It is
+ * no item and holds no change mark of its own, and is drawn once as a band (`drawn`). It is as present as its most
+ * present row (`presence`, `rowPresence`): a group whose rows all enter or all leave fades with them, keeping its slot,
+ * and while they are all absent it is too, out of the accessibility tree and not drawn.
+ */
+function GroupHeading({label, span, presence}: {label: ReactNode; span: number; presence: number}) {
+  const absent = absentAt(presence)
+  // A band drawn once, which says no change of its own (`drawn`), while any of its rows is drawn.
+  useDrawnItem(false, !absent)
+  return (
+    <div
+      role="row"
+      className="pk-table-row pk-table-group"
+      {...surfaceMark('band')}
+      {...(absent ? {inert: true, 'aria-hidden': true} : {})}
+      {...(presence < 1 ? {style: {opacity: Math.max(0, presence)}} : {})}
+    >
+      <div role="rowheader" aria-colspan={span} className="pk-table-group-cell">
+        <span className="pk-table-group-label pk-label pk-type-label">{label}</span>
       </div>
     </div>
   )
@@ -314,7 +441,8 @@ export function useTableProps(props: TablePropsSource, id = 'sort') {
     const t = unitProgress(progress)
     return (row: TableRow<unknown>) => {
       const step = stepOf.get(row.id)
-      return step ? stepProgress(step, t) : t < 1 ? 0 : 1
+      if (step) return stepProgress(step, t)
+      return t < 1 ? 0 : 1
     }
   }, [schedule, stepOf, progress])
   return {

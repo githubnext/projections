@@ -5,30 +5,17 @@ import type {Point} from '../edge-arrows.js'
 import {routeRadius, routeTail} from '../routes/s-bend.js'
 import type {Alignment} from './alignment.js'
 import {cardWidth, cardHeight, type LayoutNode} from './model.js'
+import {edgeNodeSpacing, nodeSpacing} from '../constants.js'
+export {layerGapGrowth, layerGapAttempts, edgeNodeSpacing, nodeSpacing, rootPadding, alignedEdgeLimit} from '../constants.js'
 
 /** Space between layers: room for a route's tail stub, two full turns (`routeRadius`) and its arrowhead's lead-in. */
 export const layerGap = routeTail + 2 * routeRadius + arrowHeadReach + 2
-/** Most a layout grows its layer gap to fit parallel runs that share one. */
-export const layerGapGrowth = 60
-/** How many times a layout grows its layer gap: a grown gap can move routes so that they need a little more. */
-export const layerGapAttempts = 3
-/** Space a route keeps from a card it passes (ELK `spacing.edgeNode`). */
-export const edgeNodeSpacing = 20
-/**
- * Space ELK keeps between cards in a layer (ELK `spacing.nodeNode`), and between a card with no relationships and what
- * it is placed beside (see `placeUnlinked`). ELK's placement at this spacing decides each card's layer, order and
- * column; a graph on a grid then spreads its columns to `columnGap` (see `snapToGrid`), which leaves those decisions
- * as they are.
- */
-export const nodeSpacing = 24
 /**
  * Space between columns on the grid a top-to-bottom layout's cards snap to (see `columnGrid`): a channel for a route between two cards, clear
  * of both (`edgeNodeSpacing` each side), with room to spare, so columns read apart and a relationship can pass
  * between them.
  */
 export const columnGap = 2 * edgeNodeSpacing + 8
-/** The root's padding on every side. */
-export const rootPadding = 32
 
 /** The middle value (the mean of the middle two of an even count; 0 for none). */
 export function median(values: readonly number[]): number {
@@ -37,12 +24,6 @@ export function median(values: readonly number[]): number {
   const middle = Math.floor(sorted.length / 2)
   return sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2
 }
-
-/**
- * Graphs with more relationships than this are placed in one ELK run, with Brandes–Köpf's balanced placement and no
- * ordering pass (see `layOut`), so the largest graphs open as fast as they did before the tidier placement.
- */
-export const alignedEdgeLimit = 300
 
 /**
  * The tuned ELK layered configuration: Brandes–Köpf placement (`alignment`,

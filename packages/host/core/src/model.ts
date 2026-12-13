@@ -2,6 +2,7 @@ import {
   entityLabels,
   regenerated,
   relationshipLabel,
+  relationshipName,
   variedBeyond,
   variedWithinTolerance,
 } from '@githubnext/projections-renderer-sdk/presentation'
@@ -9,6 +10,7 @@ import {
   type ChangeContext,
   type ChangeStatus,
   type Comparison,
+  type ComparisonAttribution,
   type ComparisonReview,
   type Correspondence,
   type Entity,
@@ -25,10 +27,19 @@ const codes = (ids: readonly string[]): string => ids.map(codeSpan).join(', ')
  * What a view presents: one extraction, or a comparison of two with the engine's review of it
  * (`ComputedComparison.review`). Views count and word changes from the review (`reviewSentence`), never from
  * `comparison.changes`, which also lists changes that only varied within tolerance; without one, they show no count.
+ * A comparison's `attribution` (`ComputedComparison.attribution`) says whether what produced its extractions differs
+ * besides the code; views lead with it when it does (`subjectAttribution`).
  */
 export type ViewSubject =
   | {mode: 'extraction'; extraction: Extraction}
-  | {mode: 'comparison'; before: Extraction; after: Extraction; comparison: Comparison; review?: ComparisonReview}
+  | {
+      mode: 'comparison'
+      before: Extraction
+      after: Extraction
+      comparison: Comparison
+      review?: ComparisonReview
+      attribution?: ComparisonAttribution
+    }
 
 /** One entity, relationship or change as the host's table and text views present it. */
 export interface Row {
@@ -145,6 +156,29 @@ export function subjectRows(subject: ViewSubject): Row[] {
       })),
   )
   return [...changes, ...unchanged]
+}
+
+/** The extraction a side of a subject shows: a single extraction is its `after`. */
+function sideExtraction(subject: ViewSubject, side: 'before' | 'after'): Extraction | undefined {
+  if (subject.mode === 'comparison') return subject[side]
+  return side === 'after' ? subject.extraction : undefined
+}
+
+/**
+ * Names a subject's rows where they stand alone, as a heading or a button: a row's label, except for a relationship
+ * whose label the extraction gave (a version range, say), which doesn't say what it joins: then its name
+ * (`relationshipName`), its ends and kind, then that label ("web → ui, ^1.2.0"). Endpoints are named from the extraction
+ * the relationship is taken from (its after side, else its before), as `subjectRows` names them, so the parts of a
+ * split or merged entity keep their own names. Each side's labels are read once, for every row named.
+ */
+export function rowTitles(subject: ViewSubject): (row: Row) => string {
+  const labels: {before?: Labels; after?: Labels} = {}
+  const labelsOn = (side: 'before' | 'after') => (labels[side] ??= entityLabels(sideExtraction(subject, side)))
+  return row => {
+    if (row.collection !== 'relationships' || row.derivedLabel || !row.from || !row.to) return row.label
+    const side = row.after.length > 0 ? 'after' : 'before'
+    return relationshipName({from: row.from, to: row.to, kind: row.kind, label: row.label}, labelsOn(side))
+  }
 }
 
 const statusWords: Record<ChangeStatus, string> = {added: 'Added', removed: 'Removed', modified: 'Modified', unchanged: 'Unchanged'}

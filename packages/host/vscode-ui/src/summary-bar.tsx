@@ -3,7 +3,8 @@ import {
   figuresSentence,
   iconMaskStyle,
   presenceLabel,
-  summaryCountText,
+  figureText,
+  summaryDeltaTitle,
   summaryDeltas,
   summaryDeltaText,
   summaryDeltaWords,
@@ -59,7 +60,7 @@ function Fact({
   const content = (
     <>
       {figure.icon && <span aria-hidden="true" data-icon={figure.icon} style={factIcon(figure.icon)} />}
-      <span className="phv-cap">{summaryCountText(figure.count, figure.noun)}</span>
+      <span className="phv-cap">{figureText(figure, figure.count)}</span>
     </>
   )
   return (
@@ -138,7 +139,7 @@ function Figure({
         tabIndex={tab}
         onClick={() => toggle()}
       >
-        <span className="phv-cap">{summaryCountText(figure.count, figure.noun)}</span>
+        <span className="phv-cap">{figureText(figure, figure.count)}</span>
       </button>
       {p.comparing &&
         summaryDeltas
@@ -150,8 +151,8 @@ function Figure({
               className="phv-summary-button phv-summary-delta"
               data-summary-delta={delta}
               aria-pressed={pressed(delta)}
-              aria-label={`${summaryCountText(figure[delta], figure.noun)} ${delta}`}
-              title={pressed(delta) ? 'Show every item' : `Show only the ${figure.noun.plural} ${delta}`}
+              aria-label={`${figureText(figure, figure[delta])} ${delta}`}
+              title={summaryDeltaTitle(figure, delta, pressed(delta))}
               tabIndex={tab}
               onClick={() => toggle(delta)}
             >

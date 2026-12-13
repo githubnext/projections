@@ -1,5 +1,6 @@
 import type {Entity, Json} from '@githubnext/projections-schemas'
 import type {CardText, RowText, TextSizer} from './text.js'
+export {schemaMetrics} from './constants.js'
 
 /** The schema layout's model and geometry types (see layout.ts). */
 
@@ -15,31 +16,6 @@ export interface SchemaBox {
   width: number
   height: number
 }
-
-/**
- * Geometry shared with styles.css: 38px headers, 32px rows. A card is the kit's frame, bordered: the header's 38 include
- * its top edge, and its rows lie inside its edges, so its height adds its bottom edge (the sizer's `edge`).
- */
-export const schemaMetrics = {
-  header: 38,
-  row: 32,
-  /**
-   * Room between ranks for a link's tail stub, two turns of about 22 (short of the view's `linkRadius`, so measured
-   * card widths keep their share of a narrow frame) and its arrowhead's lead-in.
-   */
-  rankGap: 66,
-  tableGap: 24,
-  lane: 12,
-  /** The innermost lane's distance from the cards: an arrowhead's lead-in and a turn. */
-  gutterPad: 22,
-  minCard: 196,
-  maxCard: 300,
-  maxStackedCard: 380,
-  waypoint: 12,
-  clearance: 6,
-  /** The widest a card grows to show its text on one line, when the frame has room; beyond it, text wraps. */
-  maxContentCard: 440,
-} as const
 
 /** One state of the schema, in presented row IDs: an endpoint, or the state after some comparison steps. */
 export interface SchemaState {

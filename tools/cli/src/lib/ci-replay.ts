@@ -10,68 +10,11 @@ import {pathToFileURL} from 'node:url'
 import type {Change, CiPlan, Execution} from './ci-plan.ts'
 import type {CiRules} from './ci-rules.ts'
 import {git} from './repo.ts'
+import {ciPrices, kindExamples, kindsListed, oneDecimalPlace, plannerArchiveBytes, shortCommitLength} from '../constants.ts'
+import {isRecord, isString, parseJson, shape, type Guard} from './guards.ts'
 
-/**
- * Runner-minutes per check: medians of the last 8 full runs on main and of pull request runs (narrowed harness jobs,
- * docs), and `browser (rest)` as its setup and build plus each suite it runs. Measured 2026-11-21; public-product and
- * the Windows jobs 2026-11-22, from #183's warm run. Refresh them from a recent run's job times when they drift. A
- * check not listed costs nothing, and is named in the report.
- */
-export const PRICES = {
-  checks: {
-    docs: 0.6,
-    'public-product (ubuntu-latest, checks)': 16.4,
-    'public-product (ubuntu-latest, Node)': 11.1,
-    'public-product (ubuntu-latest, Rust)': 15,
-    'public-product (macos-latest, Rust)': 17.9,
-    'public-product (macos-latest, Node)': 22.4,
-    verus: 2,
-    windows: 21.1,
-    'windows-node': 19.9,
-    'windows-integration (browser)': 18.6,
-    'windows-integration (VS Code)': 15,
-    package: 12.7,
-    'release-config': 0.4,
-    coverage: 1.3,
-    'actions-lock': 0.2,
-    // Checks a replayed base may still have: public-product on Linux and windows-integration before #183 split them.
-    'public-product (ubuntu-latest)': 36.8,
-    'windows-integration': 32.8,
-  } as Record<string, number>,
-  /** A shard of a job the workflow shards (the rules' `shards`), by job. */
-  shards: {'mutants-diff': 2.1} as Record<string, number>,
-  /** A browser job by suite, or by Playwright project for the renderer harness. */
-  browser: {
-    'packages/host/core': 21.9,
-    'tools/storybook': 16.7,
-    'packages/host/inspector': 18,
-    'chromium-desktop': 18.1,
-    'webkit-desktop': 18.8,
-    'chromium-mobile': 20.2,
-    'webkit-mobile': 19.6,
-    // The timed checks alone: the job's build, and about three minutes of tests.
-    performance: 13,
-  } as Record<string, number>,
-  /** A harness job narrowed to some renderers, by project. */
-  narrowed: {
-    'chromium-desktop': 15.7,
-    'webkit-desktop': 16.4,
-    'chromium-mobile': 15.1,
-    'webkit-mobile': 19,
-    performance: 13,
-  } as Record<string, number>,
-  macos: {full: 27.1, narrowed: 18.6},
-  rest: {
-    setup: 12.4,
-    suites: {
-      'packages/host/vscode-ui': 8.2,
-      'packages/cli': 3.2,
-      'packages/engine/js': 0.7,
-      'examples/renderers/minimal': 0.25,
-      'packages/comparators/runtime/js': 0.05,
-    } as Record<string, number>,
-  },
-}
+/** Runner-minutes per check, from `constants.ts`. */
+export const PRICES = ciPrices
 
 export interface Priced {
   runners: number
@@ -126,6 +69,14 @@ interface PlannerModules {
   rules: {loadCiRules: (root: string) => CiRules}
 }
 
+// A planner module from another ref exports these functions, with the signatures this planner calls: a module can be
+// checked for them by name only. A plan module from before `executions` has none, and `fallback` stands in for it.
+const exportsFunction = (module: unknown, name: string) => isRecord(module) && typeof module[name] === 'function'
+const isFactsModule = (module: unknown): module is PlannerModules['facts'] => exportsFunction(module, 'repoFacts')
+const isPlanModule = (module: unknown): module is PlannerModules['plan'] =>
+  isRecord(module) && exportsFunction(module, 'ciPlan') && (module.executions === undefined || exportsFunction(module, 'executions'))
+const isRulesModule = (module: unknown): module is PlannerModules['rules'] => exportsFunction(module, 'loadCiRules')
+
 /** The planner in `lib` (a tools/cli/src/lib directory), with the rules under `rulesRoot`, on this checkout's graph. */
 export async function loadPlanner(
   root: string,
@@ -133,10 +84,14 @@ export async function loadPlanner(
   rulesRoot: string,
   fallback?: (plan: CiPlan, rules: CiRules) => Execution[],
 ): Promise<Planner> {
-  const load = async <T>(name: string) => (await import(pathToFileURL(join(lib, name)).href)) as T
-  const facts = await load<PlannerModules['facts']>('ci-facts.ts')
-  const plan = await load<PlannerModules['plan']>('ci-plan.ts')
-  const rules = (await load<PlannerModules['rules']>('ci-rules.ts')).loadCiRules(rulesRoot)
+  const load = async <T>(name: string, guard: Guard<T>) => {
+    const module: unknown = await import(pathToFileURL(join(lib, name)).href)
+    if (!guard(module)) throw new Error(`${join(lib, name)} isn't the planner module expected: a planner from another time?`)
+    return module
+  }
+  const facts = await load('ci-facts.ts', isFactsModule)
+  const plan = await load('ci-plan.ts', isPlanModule)
+  const rules = (await load('ci-rules.ts', isRulesModule)).loadCiRules(rulesRoot)
   const repo = facts.repoFacts(root)
   const executions = plan.executions
   const checks = executions ?? fallback
@@ -147,7 +102,11 @@ export async function loadPlanner(
 /** A copy of the planner and rules at `ref`, in a temporary directory, and how to remove it. */
 export function checkoutPlanner(root: string, ref: string): {directory: string; remove: () => void} {
   const directory = mkdtempSync(join(tmpdir(), 'ci-replay-'))
-  const archive = spawnSync('git', ['archive', ref, 'tools/cli/src/lib', '.github/ci-rules.json'], {cwd: root, maxBuffer: 1 << 28})
+  // All of tools/cli/src, not only lib/: the planner's modules import beyond it (`../constants.ts`).
+  const archive = spawnSync('git', ['archive', ref, 'tools/cli/src', '.github/ci-rules.json'], {
+    cwd: root,
+    maxBuffer: plannerArchiveBytes,
+  })
   if (archive.status !== 0) throw new Error(`git archive ${ref} failed: ${archive.stderr.toString()}`)
   const tar = spawnSync('tar', ['-x', '-C', directory], {input: archive.stdout})
   if (tar.status !== 0) throw new Error(`tar failed: ${tar.stderr.toString()}`)
@@ -171,7 +130,7 @@ export function mergedCommits(root: string, ref: string, count: number): Commit[
       const diff = git(root, ['diff-tree', '--no-commit-id', '--name-only', '-r', '--no-renames', `${sha}^`, sha])
       // A shallow clone's last commit has no parent to compare with: replaying it as an empty change would be wrong.
       if (diff === undefined) {
-        throw new Error(`Can't diff ${sha.slice(0, 12)} with its parent; fetch more history (git fetch --deepen ${count})`)
+        throw new Error(`Can't diff ${sha.slice(0, shortCommitLength)} with its parent; fetch more history (git fetch --deepen ${count})`)
       }
       return {sha, subject, paths: diff.split('\n').filter(Boolean)}
     })
@@ -207,7 +166,7 @@ export interface Replay {
 }
 
 /** A difference with its minutes rounded for the report, after any sums. */
-const round = (item: Difference): Difference => ({...item, minutes: Math.round(item.minutes * 10) / 10})
+const round = (item: Difference): Difference => ({...item, minutes: Math.round(item.minutes * oneDecimalPlace) / oneDecimalPlace})
 
 const side = (items: readonly Priced[]): Side => ({
   runners: items.reduce((sum, item) => sum + item.runners, 0),
@@ -215,12 +174,20 @@ const side = (items: readonly Priced[]): Side => ({
   macos: Math.round(items.reduce((sum, item) => sum + item.macos, 0)),
 })
 
+/** A priced check's name, from the execution `price` serialized. */
+const checkName = (check: string) => parseJson(check, shape({check: isString}), 'A priced check').check
+
 /** What differs between two priced plans: checks added and removed, and checks kept whose suites, shards or filters changed. */
 function difference(name: string, before: Priced, after: Priced): Difference | undefined {
-  const names = (priced: Priced) => priced.checks.map(check => (JSON.parse(check) as Execution).check)
-  const [a, b] = [names(before), names(after)]
+  const [a, b] = [before.checks.map(checkName), after.checks.map(checkName)]
   if (before.checks.join('\n') === after.checks.join('\n')) return undefined
-  const changedChecks = b.filter(check => a.includes(check) && !after.checks.includes(before.checks[a.indexOf(check)]!))
+  // Each name's first execution before, as `a.indexOf` finds it.
+  const was = new Map<string, string>()
+  for (const check of before.checks) if (!was.has(checkName(check))) was.set(checkName(check), check)
+  const changedChecks = b.filter(check => {
+    const execution = was.get(check)
+    return execution !== undefined && !after.checks.includes(execution)
+  })
   return {
     name,
     added: b.filter(check => !a.includes(check)),
@@ -275,14 +242,14 @@ export function replay(
       const key = JSON.stringify([found.added, found.removed, found.changedChecks])
       const kind = kinds.get(key) ?? {count: 0, added: found.added, removed: found.removed, changed: found.changedChecks, examples: []}
       kind.count++
-      if (kind.examples.length < 3) kind.examples.push(path)
+      if (kind.examples.length < kindExamples) kind.examples.push(path)
       kinds.set(key, kind)
     }
     result.files = {
       count: files.length,
       changed,
       minutes: Math.round(minutes),
-      kinds: [...kinds.values()].toSorted((a, b) => b.count - a.count).slice(0, 20),
+      kinds: [...kinds.values()].toSorted((a, b) => b.count - a.count).slice(0, kindsListed),
     }
   }
   result.unpriced = [...unpriced].toSorted()

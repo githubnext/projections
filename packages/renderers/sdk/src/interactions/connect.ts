@@ -13,10 +13,12 @@ import {
   itemRect,
   markFiltered,
   markHovered,
+  type BadgeAnchor,
   type Entities,
 } from './entities.js'
 import {createPulse} from './pulse.js'
 import {applyScroll, reveal, scrollKey, scrollTarget, type AppliedScrolls} from './scroll.js'
+import {measureFallbackMs} from '../constants.js'
 
 /** How `connectInteractions` finds entities and reports badge selections. */
 export interface InteractionOptions {
@@ -55,7 +57,14 @@ export interface InteractionController {
 }
 
 /** Capabilities a renderer using `connectInteractions` can declare. */
-export const interactionCapabilities = {hover: true, anchors: true, scrollSync: true, filter: true, annotations: true} as const
+export const interactionCapabilities = {
+  hover: true,
+  anchors: true,
+  scrollSync: true,
+  filter: true,
+  annotations: true,
+  annotationShapes: true,
+} as const
 
 /**
  * Implements hover, anchors, scroll mirroring, the host's filter and
@@ -120,7 +129,6 @@ export function connectInteractions(client: RendererClient, root: HTMLElement, o
     view,
     document,
     marks,
-    elementsOf,
     entityOf,
     hover: reportHover,
     activate(id) {
@@ -143,8 +151,10 @@ export function connectInteractions(client: RendererClient, root: HTMLElement, o
     markHovered(entities, hovered)
     markFiltered(entities, isVisible, isAnnotated)
     const clips = new Map<Element, boolean>()
-    const annotated = marks.size ? annotatedRects(entities, view, isAnnotated, isVisible, clips) : new Map<string, AnchorRect>()
-    badges.place(annotated)
+    const {anchors: annotated, badges: badged} = marks.size
+      ? annotatedRects(entities, view, isAnnotated, isVisible, clips)
+      : {anchors: new Map<string, AnchorRect>(), badges: new Map<string, BadgeAnchor>()}
+    badges.place(badged)
     anchors.report({
       primary: new Set([selected, hovered].filter((id): id is string => id !== null)),
       rectOf: id => itemRect(entities, view, id, clips),
@@ -159,7 +169,7 @@ export function connectInteractions(client: RendererClient, root: HTMLElement, o
     timer = view.setTimeout(() => {
       view.cancelAnimationFrame(frame)
       measure()
-    }, 150)
+    }, measureFallbackMs)
   }
 
   const onPointerOver = (event: PointerEvent) => reportHover(entityOf(event.target))

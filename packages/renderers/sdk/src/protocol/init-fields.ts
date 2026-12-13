@@ -2,12 +2,13 @@
 import {kindColors, type ComparisonReview, type KindColor} from '@githubnext/projections-schemas'
 import {rendererLimits, type RendererKind} from './frame.js'
 import {label, record} from './validation.js'
+import {protocolLimits} from '../constants.js'
 
 /** A definition's kind presentation, keeping only well-formed entries (see `RendererProjection.kinds`). */
 export function parseKinds(value: unknown): Record<string, RendererKind> | undefined {
   if (!record(value)) return undefined
   const kinds: Record<string, RendererKind> = {}
-  for (const [kind, entry] of Object.entries(value).slice(0, 64)) {
+  for (const [kind, entry] of Object.entries(value).slice(0, protocolLimits.kinds)) {
     if (!kind || kind.length > rendererLimits.summaryKind || !record(entry)) continue
     const {color, noun} = entry
     const parsed: RendererKind = {}
@@ -18,6 +19,21 @@ export function parseKinds(value: unknown): Record<string, RendererKind> | undef
     if (parsed.color || parsed.noun) kinds[kind] = parsed
   }
   return Object.keys(kinds).length ? kinds : undefined
+}
+
+/**
+ * One of a noun's words as the definition schema and the CLI accept it: text that isn't blank, at most `summaryNoun`
+ * characters (code points, not UTF-16 units).
+ */
+function nounWords(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0 && Array.from(value).length <= rendererLimits.summaryNoun
+}
+
+/** A definition's projection noun (`RendererProjection.noun`), or undefined when it is missing or malformed. */
+export function parseNoun(value: unknown): {singular: string; plural: string} | undefined {
+  if (!record(value)) return undefined
+  const {singular, plural} = value
+  return nounWords(singular) && nounWords(plural) ? {singular, plural} : undefined
 }
 
 /** A valid `RendererFocus`, or undefined when the init has none. */

@@ -1,9 +1,9 @@
 # The host's headless core
 
-If you want to embed Projections inside your own design system—or expose only a
-slice of the controls—start with the headless core. It manages playback,
-filtering, selection, and sandboxed renderer frames without dictating any chrome
-of its own:
+To embed Projections in your own design system—or expose only a slice of the
+controls—start with the headless core: playback, filtering, selection and
+sandboxed renderer frames, with no chrome of its own. It isn't on npm yet
+([build it from source](embedding.md#embedding-projections-in-your-own-app)):
 
 ```tsx
 import {ProjectionStage, rendererCatalog, resolveRenderer, useProjection} from '@githubnext/projections-host'
@@ -36,9 +36,9 @@ three groups of fields:
     `added`, `removed`, and `modified` counts (`summaryFigures`). Wording,
     ordering, and included kinds come from the renderer's `summary` message (the
     after pane's in two-pane modes); renderers that send none (such as version 0
-    bundles) fall back to `humanizeKind` (`depends-on` → dependencies,
-    `devDependencies` → dev dependencies), merging kinds with identical names
-    into one figure. Any renderer facts follow as sent, complete with deltas and
+    bundles) count every kind without words, which `figureText` writes as
+    written (`service (3)`); kinds a renderer names alike are merged into one
+    figure. Any renderer facts follow as sent, complete with deltas and
     `description`. `figuresSentence` formats the whole bar into one line, such
     as `12 workspaces +1 −1 · 18 dependencies +2 · 18 major upgrades`, and each
     row preserves its change's `varied` volatile diffs. `presence`

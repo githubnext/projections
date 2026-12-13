@@ -1,5 +1,7 @@
 import {defineControls} from '@githubnext/projections-renderer-sdk/protocol'
 import {openingFloorPx} from '@githubnext/projections-renderer-sdk/presentation'
+import {zoomLimits, floorTolerancePx, dotGridSpacing} from './constants.js'
+export {zoomLimits, dotGridSpacing} from './constants.js'
 
 /**
  * Zoom actions the host draws for a scalable stage (see `useStageZoom`); pass
@@ -12,18 +14,41 @@ export const zoomControls = defineControls([
   {id: 'zoom-in', label: 'Zoom in', type: 'action', icon: 'zoom-in', group: 'zoom'},
 ])
 
-/**
- * Zoom as a multiple of the fitted scale: 1 fits everything (the minimum, and
- * the opening view unless that draws text below `openingFloorPx`), each Zoom in or out multiplies or divides by `step`, and
- * the most is `max` times the fit or `readable` (CSS px per content unit),
- * whichever is larger, so a fit too small to read can always be zoomed to a
- * legible size.
- */
-export const zoomLimits = {max: 4, step: 1.5, readable: 2}
-
 /** The largest zoom multiple for a stage fitted at `fit`. */
 export function maxZoom(fit: number): number {
   return fit > 0 ? Math.max(zoomLimits.max, zoomLimits.readable / fit) : zoomLimits.max
+}
+
+/** A drawn scale a stage keeps across a change of its content (`StageZoomOptions.hold`). */
+export interface HeldScale {
+  /** What the scale is held for: a new key holds it again, once. */
+  key: unknown
+  /** The drawn scale to keep, CSS px per content unit. */
+  scale: number
+  /** Whether a scale below the new content's fit is kept too, rather than raised to it. */
+  below?: boolean
+}
+
+/**
+ * The zoom that draws a held scale (`value`, a multiple of `fit`): within the zoom range (`clampZoom`), except that
+ * one held `below` the fit stays there, so the cards keep their size when the content shrinks below the view.
+ */
+export function heldZoom(value: number, fit: number, below = false): number {
+  const zoom = clampZoom(value, fit)
+  return below ? Math.min(zoom, value) : zoom
+}
+
+/**
+ * The zoom a step from `current` by `factor` (a zoom control's or the wheel's) lands on: within the zoom range
+ * (`clampZoom`), but never the other way from the step. Below the fit, where only a held scale puts it (`heldZoom`),
+ * zooming in steps towards the fit by `factor` and zooming out keeps the zoom, rather than either enlarging the drawing
+ * to the fit at once.
+ */
+export function stepZoom(current: number, factor: number, fit: number): number {
+  const stepped = current * factor
+  if (current < 1 && stepped < 1) return factor < 1 ? current : stepped
+  const next = clampZoom(stepped, fit)
+  return factor < 1 ? Math.min(current, next) : Math.max(current, next)
 }
 
 /** `value` within 1 (fitted) and `maxZoom(fit)`, rounded to a millionth so stepping back lands exactly. */
@@ -47,8 +72,6 @@ export {openingFloorPx} from '@githubnext/projections-renderer-sdk/presentation'
 export {busiestWindow, contentStart, focusStart} from './content-start.js'
 export type {ContentBox, FocusCards} from './content-start.js'
 
-/** Rounding slack in a measured text size, CSS px: the opening check's tolerance. */
-const floorTolerancePx = 0.05
 /**
  * How far (as a share) a fit may fall below the floor and still open fitted: zooming a hair would only scroll a pixel.
  * Exactly the opening check's tolerance at the floor, so a fit whose smallest text is 0.05px short of it opens fitted
@@ -95,17 +118,10 @@ export interface StageZoomOptions {
   /**
    * A drawn scale (CSS px per content unit) to keep: whenever `key` changes, the zoom becomes the multiple of the fit
    * that draws at `scale` (within the zoom range), as though the person had zoomed there, so a view that changes its
-   * content's size, and with it the fit, keeps its zoom.
+   * content's size, and with it the fit, keeps its zoom. `below` keeps a scale below the new fit too (see `heldZoom`).
    */
-  hold?: {key: unknown; scale: number}
+  hold?: HeldScale
 }
-
-/**
- * The dot grid behind zoomable content (the kit's `pk-dot-grid` class on the scroll container): a dot every `units`
- * content units, so it is drawn `units * scale` CSS px apart and moves with the content as it pans and zooms; it fades
- * out between `fade.from` and `fade.to` CSS px apart, before it is dense enough to be noise.
- */
-export const dotGridSpacing = {units: 16, fade: {from: 10, to: 5}}
 
 /**
  * Where and how strongly to draw the dot grid at one zoom (`dotGrid`'s result), as CSS for the scroll container's
@@ -130,7 +146,12 @@ export interface DotGrid {
 export function dotGrid(scale: number, origin: {x: number; y: number}, spacing = dotGridSpacing): DotGrid {
   const step = spacing.units * scale
   const {from, to} = spacing.fade
-  const opacity = step >= from ? 1 : step <= to ? 0 : (step - to) / (from - to)
+  // Wholly drawn at `from` apart and wider, gone at `to` and closer, and fading linearly between.
+  const gridOpacity = () => {
+    if (step >= from) return 1
+    return step <= to ? 0 : (step - to) / (from - to)
+  }
+  const opacity = gridOpacity()
   const phase = (offset: number) => (step > 0 ? ((offset % step) + step) % step : 0)
   return {spacing: step, x: phase(origin.x), y: phase(origin.y), opacity: Math.round(opacity * 1000) / 1000}
 }

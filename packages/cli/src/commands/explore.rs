@@ -25,7 +25,7 @@ pub struct Explore {
     /// Try the candidates (and the projections already adopted) on recent changes and print what each shows
     #[arg(long)]
     pub sweep: bool,
-    /// With --sweep, the projections to try [default: the candidates and adopted projections, at most 5 of each extractor's per-project candidates]
+    /// With --sweep, the projections to try, each one the repository defines or explore proposes: an ID that names neither fails the sweep before it starts [default: the candidates and adopted projections, at most 5 of each extractor's per-project candidates]
     #[arg(short = 'p', long = "projection", value_name = "ID", requires = "sweep")]
     pub projections: Vec<String>,
     /// With --sweep, try every candidate, not only the 5 of each extractor's per-project candidates whose files the window's changes touched most
@@ -120,11 +120,12 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
     let mut notes = Vec::new();
     // The candidates found blocked, with their first errors: by the latest sweep, whatever adopt sweeps itself, then by
     // adopt's own sweep of those it sweeps.
-    let mut blocked: Vec<(String, String)> = sweep::results::latest(&runner)
+    let mut blocked: Vec<(String, String, sweep::blocked::Swept)> = sweep::results::latest(&runner)
         .map(|results| results.blocked_here())
         .unwrap_or_default()
         .into_iter()
         .filter(|(id, _)| args.projections.contains(id))
+        .map(|(id, error)| (id, error, sweep::blocked::Swept::Kept))
         .collect();
     if args.bookmarks > 0 {
         // Unset, the range is the latest sweep's: the very changes it swept, while HEAD hasn't moved.
@@ -172,7 +173,7 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                     changes: changes.clone(),
                     cache: &cache,
                     concurrency: sweep::DEFAULT_CONCURRENCY,
-                    stop_on_timeouts: false,
+                    stop_early: false,
                     reuse: results.as_ref(),
                     sampling: Some(&adopting.sampling),
                 },
@@ -216,11 +217,15 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
             let rows = rows.into_inner().unwrap();
             // A candidate whose every extraction failed can't run here as proposed: writing it would only fail later.
             let swept: Vec<&str> = cells.iter().filter_map(|cell| cell["projection"].as_str()).collect();
-            blocked.retain(|(id, _)| !swept.contains(&id.as_str()));
-            blocked.extend(sweep::blocked::among(&rows, &cells));
+            blocked.retain(|(id, _, _)| !swept.contains(&id.as_str()));
+            blocked.extend(
+                sweep::blocked::among(&rows, &cells)
+                    .into_iter()
+                    .map(|(id, error)| (id, error, sweep::blocked::Swept::Now)),
+            );
             for row in rows {
                 let id = row["projection"].as_str().unwrap_or_default();
-                if untouched(id) || blocked.iter().any(|(blocked, _)| blocked == id) {
+                if untouched(id) || blocked.iter().any(|(blocked, _, _)| blocked == id) {
                     continue;
                 }
                 if row["status"] != "ready" {
@@ -247,11 +252,14 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
     if crate::signals::received_code().is_some() {
         return Err(crate::signals::Interrupted::new("Interrupted, so nothing was adopted or bookmarked").into());
     }
-    notes.extend(blocked.iter().map(|(id, error)| sweep::blocked::not_adopted(id, error)));
+    notes.extend(blocked.iter().map(|(id, error, swept)| {
+        let candidate = candidates.iter().find(|candidate| candidate["id"] == id.as_str());
+        sweep::blocked::not_adopted(id, error, *swept, candidate)
+    }));
     let adopted: Vec<String> = args
         .projections
         .iter()
-        .filter(|id| !blocked.iter().any(|(blocked, _)| blocked == *id))
+        .filter(|id| !blocked.iter().any(|(blocked, _, _)| blocked == *id))
         .cloned()
         .collect();
     if adopted.is_empty() {
@@ -299,6 +307,13 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>, not_propose
         .with_cache_if_possible();
     install_cancellation(&runner)?;
     let requested = !args.projections.is_empty();
+    // With the candidates as trials, these are every definition the sweep can try.
+    let (definitions, invalid) = runner.discover_all("working-tree")?;
+    if requested {
+        let defaults = crate::extractors::default_definitions();
+        let known: Vec<&Value> = definitions.iter().chain(&invalid).chain(&defaults).collect();
+        crate::explore::unknown::require_known(&args.projections, &known)?;
+    }
     let projections = if requested {
         args.projections
     } else {
@@ -315,8 +330,8 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>, not_propose
     let pool = sweep::sample::pool(&runner, root, last, window.as_ref())?;
     // A shallow clone's missing history, then how sparsely a window was swept.
     let mut notes: Vec<String> = match &window {
-        None => sweep::shallow_note(&runner, root, pool.commits.len(), last),
-        Some(_) => sweep::shallow_window_note(&runner, root),
+        None => sweep::shallow_note(&runner, pool.commits.len(), last),
+        Some(_) => sweep::shallow_window_note(&runner),
     }
     .into_iter()
     .collect();
@@ -329,6 +344,8 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>, not_propose
             })
         );
     }
+    // A partial clone's missing files are fetched as the sweep reads each commit: said before any time is spent.
+    notes.extend(sweep::partial_note(&runner));
     // A candidate explore already knows can't run yet isn't extracted, unless named; nor does it take a capped place.
     let (swept, unmet) = if requested {
         (projections, Vec::new())
@@ -348,7 +365,6 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>, not_propose
         crate::explore::cap::select(&runnable, &pool.project_files())
     };
     projections.retain(|id| !capped.ids().contains(&id.as_str()));
-    let (definitions, _) = runner.discover_all("working-tree")?;
     let touched = sweep::sample::touching(&pool, &projections, &candidates, &definitions);
     let sampling = sweep::sample::Sampling::new(&pool, &touched, last);
     let changes = sweep::sample::changes(&runner, root, &pool, &sampling)?;
@@ -384,7 +400,7 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>, not_propose
             cache: &cache,
             concurrency: usize::from(args.concurrency),
             reuse: None,
-            stop_on_timeouts: true,
+            stop_early: true,
             sampling: Some(&sampling),
         },
         &|row| {

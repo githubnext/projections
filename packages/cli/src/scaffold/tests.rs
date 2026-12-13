@@ -376,6 +376,33 @@ fn a_development_build_outside_its_checkout_has_no_sdk_to_give_a_renderer() {
     );
 }
 
+/// A pack directory's tarball for a development build is the one packed with the build's own version when there is
+/// one, so each build's SDK has a name of its own and a lockfile written against an earlier build's can't fail its
+/// integrity check; else the one `npm pack` names for the package's version. As init finds it, so do doctor and check.
+#[test]
+fn a_development_build_prefers_the_tarball_packed_with_its_own_version() {
+    let development = "0.4.1-dev.95b0822";
+    let packs = tempfile::tempdir().unwrap();
+    let released = packs.path().join(format!("githubnext-projections-sdk-{VERSION}.tgz"));
+    let own = packs.path().join(format!("githubnext-projections-sdk-{development}.tgz"));
+    fs::write(&released, b"packed").unwrap();
+    assert_eq!(package::directory_tarball(packs.path(), development), released);
+    fs::write(&own, b"packed").unwrap();
+    assert_eq!(package::directory_tarball(packs.path(), development), own);
+    assert_eq!(package::directory_tarball(packs.path(), VERSION), released);
+    let executable = tempfile::tempdir().unwrap();
+    let shipped = executable.path().join(SHIPPED_PACKAGES);
+    fs::create_dir(&shipped).unwrap();
+    fs::rename(&own, shipped.join(format!("githubnext-projections-sdk-{development}.tgz"))).unwrap();
+    assert_eq!(
+        matching_sdk(development, None, Some(executable.path()), None),
+        MatchingSdk::Local {
+            tarball: shipped.join(format!("githubnext-projections-sdk-{development}.tgz")),
+            found: LocalSdk::Shipped,
+        }
+    );
+}
+
 #[test]
 fn a_renderer_on_another_sdk_is_told_the_matching_tarball_this_machine_has() {
     let file = format!("githubnext-projections-sdk-{VERSION}.tgz");
@@ -465,7 +492,7 @@ fn definitions_are_pretty_and_keep_an_existing_files_layout() {
         checkout: None,
         skills: Default::default(),
     };
-    let path = repository.path().join(".github/projections/deps.json");
+    let path = repository.path().join(".github/projections/deps/projection.json");
     init(options(
         Some(Renderer::Builtin("graph".into())),
         Some(Extractor::Builtin("workspace-dependencies".into())),
@@ -503,7 +530,7 @@ fn a_command_or_starter_extractor_drops_the_old_extractors_version_attributes() 
         checkout: None,
         skills: Default::default(),
     };
-    let path = repository.path().join(".github/projections/deps.json");
+    let path = repository.path().join(".github/projections/deps/projection.json");
     let definition = || serde_json::from_str::<Value>(&fs::read_to_string(&path).unwrap()).unwrap();
     let declared = r#"{"id": "deps", "title": "Deps", "extractor": "workspace-dependencies", "renderer": "graph""#;
     fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -650,13 +677,60 @@ fn a_new_custom_extractors_definition_pins_the_newest_token_estimator() {
             },
         })
         .unwrap();
-        let path = repository.path().join(format!(".github/projections/{id}.json"));
+        let path = repository.path().join(format!(".github/projections/{id}/projection.json"));
         serde_json::from_str::<Value>(&fs::read_to_string(path).unwrap()).unwrap()
     };
     let custom = init_with("prompts", Extractor::Starter(Some(Language::Node)));
     assert_eq!(custom["tokens"], json!({"estimator": projections_tokens::latest()}));
     let builtin = init_with("deps", Extractor::Builtin("workspace-dependencies".into()));
     assert!(builtin.get("tokens").is_none(), "{builtin}");
+}
+
+#[test]
+fn a_built_in_comparator_follows_the_extractor_and_a_repository_comparator_stays() {
+    let repository = tempfile::tempdir().unwrap();
+    let options = |extractor: Extractor| Options {
+        root: repository.path().to_path_buf(),
+        id: Some("api".into()),
+        title: None,
+        extractor: Some(extractor),
+        renderer: None,
+        comparator: false,
+        definition_directory: ".github/projections".into(),
+        checkout: None,
+        skills: Default::default(),
+    };
+    let path = repository.path().join(".github/projections/api.json");
+    let definition = || serde_json::from_str::<Value>(&fs::read_to_string(&path).unwrap()).unwrap();
+    let write = |comparator: &str| {
+        fs::write(
+            &path,
+            format!(r#"{{"id": "api", "extractor": "go-public-api", "renderer": "api", "comparator": {comparator}}}"#),
+        )
+        .unwrap();
+    };
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+
+    // A command or starter extractor writes no api/v0 facts for it to read.
+    for extractor in [
+        Extractor::Command(json!(["node", "x.mjs"])),
+        Extractor::Starter(Some(Language::Node)),
+    ] {
+        write(r#""api-compatibility""#);
+        init(options(extractor)).unwrap();
+        assert!(definition().get("comparator").is_none(), "{}", definition());
+    }
+    // Another public-API extractor names it again; one without it leaves the default comparator.
+    write(r#"{"builtin": "api-compatibility", "options": {"ecosystem": "go"}}"#);
+    init(options(Extractor::Builtin("rust-public-api".into()))).unwrap();
+    assert_eq!(definition()["comparator"], "api-compatibility");
+    write(r#""api-compatibility""#);
+    init(options(Extractor::Builtin("workspace-dependencies".into()))).unwrap();
+    assert!(definition().get("comparator").is_none(), "{}", definition());
+    // A comparator file is the repository's own.
+    write(r#""tools/api.comparator.yaml""#);
+    init(options(Extractor::Builtin("rust-public-api".into()))).unwrap();
+    assert_eq!(definition()["comparator"], "tools/api.comparator.yaml");
 }
 
 #[test]
@@ -704,10 +778,10 @@ fn a_built_in_extractor_takes_inputs_and_its_prompt_names_no_scaffold() {
     .unwrap();
     let definition = report.definition.unwrap();
     assert_eq!(definition["inputs"]["workflowPath"], ".github/workflows/release.yml");
-    assert!(!root.path().join(".projections/release-jobs").exists());
-    let prompt = project_prompt(Some("release-jobs"), None, ".projections/release-jobs.json");
+    assert_eq!(report.created, [".projections/release-jobs/projection.json"]);
+    let prompt = project_prompt(Some("release-jobs"), None, ".projections/release-jobs/projection.json");
     assert!(!prompt.contains("scaffold"), "{prompt}");
-    assert!(prompt.contains(".projections/release-jobs.json"), "{prompt}");
+    assert!(prompt.contains(".projections/release-jobs/projection.json"), "{prompt}");
 }
 
 #[test]
@@ -727,4 +801,102 @@ fn starter_code_passes_strict_linters() {
             );
         }
     }
+}
+
+#[test]
+fn init_lays_a_projection_out_in_its_own_folder() {
+    let repository = tempfile::tempdir().unwrap();
+    let options = |comparator: bool, extractor: Option<Extractor>| Options {
+        root: repository.path().to_path_buf(),
+        id: Some("map".into()),
+        title: None,
+        extractor,
+        renderer: None,
+        comparator,
+        definition_directory: ".github/projections".into(),
+        checkout: None,
+        skills: crate::skill::install::Options {
+            skip: true,
+            ..Default::default()
+        },
+    };
+    let report = init(options(false, Some(Extractor::Starter(Some(Language::Node))))).unwrap();
+    assert_eq!(
+        report.created,
+        [".github/projections/map/projection.json", ".github/projections/map/extract.mjs"]
+    );
+    assert!(!repository.path().join(".github/projections/map.json").exists());
+    // A comparator added later goes in the same folder, under its fixed name.
+    let report = init(options(true, None)).unwrap();
+    assert_eq!(report.updated, [".github/projections/map/projection.json"]);
+    assert_eq!(
+        report.created,
+        [
+            ".github/projections/map/comparator.yaml",
+            ".github/projections/map/comparator.test.yaml"
+        ]
+    );
+    assert_eq!(report.definition.unwrap()["comparator"], ".github/projections/map/comparator.yaml");
+}
+
+#[test]
+fn init_adds_parts_to_a_flat_definition_where_it_is_and_refuses_one_in_both_layouts() {
+    let repository = tempfile::tempdir().unwrap();
+    let flat = repository.path().join(".github/projections/deps.json");
+    fs::create_dir_all(flat.parent().unwrap()).unwrap();
+    fs::write(
+        &flat,
+        r#"{"id": "deps", "title": "Deps", "extractor": "workspace-dependencies", "renderer": "graph"}"#,
+    )
+    .unwrap();
+    let options = || Options {
+        root: repository.path().to_path_buf(),
+        id: Some("deps".into()),
+        title: None,
+        extractor: None,
+        renderer: None,
+        comparator: true,
+        definition_directory: ".github/projections".into(),
+        checkout: None,
+        skills: crate::skill::install::Options {
+            skip: true,
+            ..Default::default()
+        },
+    };
+    let report = init(options()).unwrap();
+    assert_eq!(report.updated, [".github/projections/deps.json"]);
+    assert!(!repository.path().join(".github/projections/deps/projection.json").exists());
+
+    fs::write(
+        repository.path().join(".github/projections/deps/projection.json"),
+        r#"{"id": "deps", "extractor": "workspace-dependencies", "renderer": "graph"}"#,
+    )
+    .unwrap();
+    let error = init(options()).err().unwrap().to_string();
+    assert!(error.contains("Projection deps is defined more than once"), "{error}");
+
+    // Nor in the other definition directory, and the environment file is never a definition.
+    let other = tempfile::tempdir().unwrap();
+    for (path, text) in [
+        (
+            ".github/projections/deps.json",
+            r#"{"id": "deps", "extractor": "workspace-dependencies", "renderer": "graph"}"#,
+        ),
+        (
+            ".projections/deps/projection.json",
+            r#"{"id": "deps", "extractor": "workspace-dependencies", "renderer": "graph"}"#,
+        ),
+        (
+            ".github/projections/environment.json",
+            r#"{"format": "projections.environment", "version": 0}"#,
+        ),
+    ] {
+        fs::create_dir_all(other.path().join(path).parent().unwrap()).unwrap();
+        fs::write(other.path().join(path), text).unwrap();
+    }
+    assert!(definition_file(other.path(), ".github/projections", "deps").is_err());
+    assert_eq!(
+        definition_file(other.path(), ".github/projections", "environment").unwrap(),
+        ".github/projections/environment/projection.json"
+    );
 }

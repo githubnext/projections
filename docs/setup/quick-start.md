@@ -126,7 +126,9 @@ Each projection gets one of these signals, listed best first:
 A projection whose every extraction failed, counting the changes outside its
 relevance hints, gets no signal: its status is `blocked`, with its first error.
 It can't run here as defined, whether or not explore predicted what it needs, so
-it is never `ready` and `quiet`, and `adopt` skips it.
+it is never `ready` and `quiet`, and `adopt` skips it. A projection that fails
+the same way on 3 consecutive revisions has the rest of its revisions skipped,
+and the sweep says so in a note.
 
 In a busy repository, the last 20 changes might cover only a few hours, so every
 projection looks quiet. Pass `--since` to widen the window:
@@ -156,19 +158,20 @@ Once you've decided which projections are worth keeping, adopt them by ID:
 projections adopt prisma-schema workspace-dependencies
 ```
 
-Adopting writes each projection's definition into `.github/projections/` and
-bookmarks the pull requests where it showed the most change, so your team can
-revisit them later with `projections bookmark run`. It skips any change too
-large to read, one whose picture draws more than 200 changes, bookmarks the next
-one instead, and says which it skipped and why. It judges what the picture
-draws, after the renderer folds and scopes it, so a lockfile update that moves
-hundreds of packages is still bookmarked when the dependency graph folds them
-into a few cards; for a renderer bundle built before renderers had to say what
-they draw, it judges the items the change changed. It never overwrites existing
-files, and you can commit the definitions whenever you're ready. If your
-`.gitignore` ignores `.projections-bookmarks.json` (a rule such as `.*`), adopt
-and `projections doctor` say which rule does: add `!.projections-bookmarks.json`
-to it, or commit the file with `git add -f`, so the bookmarks are found.
+Adopting writes each projection's definition into
+`.github/projections/<id>/projection.json` and bookmarks the pull requests where
+it showed the most change, so your team can revisit them later with
+`projections bookmark run`. It skips any change too large to read, one whose
+picture draws more than 200 changes, bookmarks the next one instead, and says
+which it skipped and why. It judges what the picture draws, after the renderer
+folds and scopes it, so a lockfile update that moves hundreds of packages is
+still bookmarked when the dependency graph folds them into a few cards; for a
+renderer bundle built before renderers had to say what they draw, it judges the
+items the change changed. It never overwrites existing files, and you can commit
+the definitions whenever you're ready. If your `.gitignore` ignores
+`.projections-bookmarks.json` (a rule such as `.*`), adopt and
+`projections doctor` say which rule does: add `!.projections-bookmarks.json` to
+it, or commit the file with `git add -f`, so the bookmarks are found.
 
 To find those pull requests, `adopt` reuses what the latest
 `projections explore --sweep` found, as long as it swept the same changes with

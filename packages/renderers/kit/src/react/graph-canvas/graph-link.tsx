@@ -1,16 +1,21 @@
 // A relationship as drawn: its hit target and emphasised line, and its arrowhead and origin dot over the cards.
 import type {KeyboardEvent} from 'react'
+import {annotationAtAttribute} from '@githubnext/projections-renderer-sdk/interactions'
 import {relationshipName} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Relationship} from '@githubnext/projections-schemas'
 import {arrowHeadStyle} from '../../arrowhead.js'
 import {cardBorderOutset, type BorderWidths} from '../../border.js'
-import {classifyChange, edgePaint, graphEdgeWeight, type ChangeClassification} from '../../emphasis.js'
+import {type ChangeClassification, classifyChange, edgePaint, graphEdgeWeight} from '../../emphasis.js'
+import {crossfaded} from '@githubnext/projections-renderer-sdk/crossover'
 import type {TransitionBlock, TransitionEdge, TransitionNode} from '../../graph-transition.js'
 import {changeMark} from '../../diff/model.js'
 import {drawnEdge, edgeEnd, raisedEdges} from '../../graph-canvas/edges.js'
 import type {Point} from '../../edge-arrows.js'
 import {crossedCards, routeMark, surfaceMark, type RouteObstacle} from '../../surfaces.js'
 import {edgeDescription, type Drawing} from './drawing.js'
+import {isDrawn} from '../../policy/emphasis.js'
+import {presenceStatus} from '../../policy/presence.js'
+import {obstacleOpacity} from '../../constants.js'
 
 /** The defaults for optional list and set props: one each, so a default never changes between renders. */
 const none: readonly never[] = []
@@ -45,12 +50,11 @@ export function drawnLinks(
   const end = (id: string) => edgeEnd(nodeById.get(id)!, blockOf.get(id))
   // In the diff a rewired relationship is drawn twice: its old route is removed and its new one added.
   const edgeChange = (edge: TransitionEdge): ChangeClassification =>
-    edge.part === 'before' ? 'removed' : edge.part === 'after' ? 'added' : classifyChange(edge)
+    edge.part ? presenceStatus(edge.part === 'before', edge.part === 'after') : classifyChange(edge)
   // The cards a route could cross: shown ones, not boundaries (which hold what they enclose).
-  const cards: RouteObstacle[] = [...nodeById.values()].filter(node => !node.group && node.opacity > 0.5)
+  const cards: RouteObstacle[] = [...nodeById.values()].filter(node => !node.group && node.opacity > obstacleOpacity)
   return edges.map(edge => {
-    const relationship =
-      edge.part === 'before' ? edge.before! : edge.local < 0.5 ? (edge.before ?? edge.after!) : (edge.after ?? edge.before!)
+    const relationship = edge.part === 'before' ? edge.before! : crossfaded(edge, edge.local)!
     const emphasis = drawing.props.emphasis(edge)
     const change = edgeChange(edge)
     return {
@@ -89,9 +93,9 @@ function EdgeLine({link}: {link: DrawnLink}) {
     <path
       d={arrow.d}
       data-projections-edge="line"
-      className={`graph-edge ${relationship.confidence === 'inferred' ? 'inferred' : ''} ${emphasis > 0.01 ? `graph-edge-emphasis ${change}` : ''}`}
+      className={`graph-edge ${relationship.confidence === 'inferred' ? 'inferred' : ''} ${isDrawn(emphasis) ? `graph-edge-emphasis ${change}` : ''}`}
       style={paint}
-      strokeDasharray={emphasis > 0.01 && change === 'removed' ? '5 3' : undefined}
+      strokeDasharray={isDrawn(emphasis) && change === 'removed' ? '5 3' : undefined}
     />
   )
 }
@@ -143,7 +147,6 @@ export function GraphLink({
   const control = synthetic || drawing.selectable
   // A selected or hovered card's relationships, drawn again over the others (`raisedLinks`).
   const incident = [props.selectedId, props.hoveredId].some(id => id !== null && (id === edge.fromId || id === edge.toId))
-  // A relationship's annotation badge sits at its target end, clear of the source card's status footer.
   return (
     <g
       className={`graph-link${linkRecedes(link, drawing) ? ' receded' : ''}${synthetic && hot ? ' hot' : ''}`}
@@ -161,6 +164,8 @@ export function GraphLink({
       data-incident={incident ? '' : undefined}
       data-end={`${arrow.tip.x},${arrow.tip.y}`}
     >
+      {/* Its name, for its tooltip and for what names it elsewhere, such as its annotation badge. */}
+      <title>{name}</title>
       <path
         d={arrow.d}
         className="edge-hit"
@@ -184,10 +189,23 @@ export function GraphLink({
               },
             }
           : {role: 'img'})}
-      >
-        <title>{name}</title>
-      </path>
+      />
       <EdgeLine link={link} />
+      {/*
+        A relationship's annotation badge sits at its target end, where its arrowhead starts, clear of the source card's
+        status footer: not at a corner of its line's box, which can lie on another relationship (an edge rising to its
+        target has its box's bottom right beside its source).
+      */}
+      <rect
+        x={arrow.base.x - 1}
+        y={arrow.base.y - 1}
+        width={2}
+        height={2}
+        fill="none"
+        pointerEvents="none"
+        aria-hidden="true"
+        {...{[annotationAtAttribute]: ''}}
+      />
     </g>
   )
 }

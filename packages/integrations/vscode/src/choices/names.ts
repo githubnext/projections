@@ -1,108 +1,56 @@
-import type {SideLabel} from '../labels.js'
-import type {RevisionPair} from '../projections/pairs.js'
-import {plural} from '../plural.ts'
-import {pairOf, type Choice, type RepositoryFacts} from './model.ts'
-import {resolveChoice, tag} from './resolve.ts'
-
-const shortRef = (ref: string) => (ref === 'working-tree' ? 'working tree' : /^[0-9a-f]{40}$/u.test(ref) ? ref.slice(0, 8) : ref)
+import type {ViewChoiceListing, ViewDescription} from '@githubnext/projections-schemas/runner'
+import type {Choice, RepositoryFacts} from './model.ts'
+import {isDescribed, listing} from './resolve.ts'
 
 /**
- * A choice's name: `Current state`, `Uncommitted changes`, `Branch changes`, `PR #12`, `Last commit`, `Since v1.0`,
- * `Bookmark: …`, a recent commit's subject or its revisions, `Two revisions`.
+ * What a choice is called, as the CLI names it (`GET /api/view`): the folder's own choice from its description, the
+ * others from its listing, and a pinned tab's from the description it asked for (`described`). Nothing here names a
+ * choice itself: a choice the CLI hasn't named yet reads as its title, or two revisions, until it has.
  */
-export function choiceName(choice: Choice, facts: RepositoryFacts): string {
-  const id = choice.id
-  if (id === 'now') return 'Current state'
-  if (id === 'uncommitted') return 'Uncommitted changes'
-  if (id === 'branch') return 'Branch changes'
-  if (id === 'last-commit') return 'Last commit'
-  if (id === 'release') {
-    const before = tag(facts)?.before
-    return before ? `Since ${before.replace(/^refs\/tags\//u, '')}` : 'Release'
-  }
-  if (id.startsWith('pr:')) return `PR #${id.slice(3)}`
-  if (id.startsWith('bookmark:')) {
-    const key = id.slice('bookmark:'.length)
-    return `Bookmark: ${facts.bookmarks.find(item => item.id === key)?.label ?? key}`
-  }
-  if (id.startsWith('pair:')) {
-    const pair = choice.pair ?? pairOf(id)
-    return choice.title ?? (pair ? pairNames(pair) : 'Two revisions')
-  }
-  return 'Two revisions'
+type Named = Pick<ViewChoiceListing, 'name' | 'detail' | 'icon' | 'meaning' | 'fact'>
+
+/** What the CLI says of a choice: the description given (a pinned tab's), the folder's, or its listing. */
+function named(choice: Choice, facts: RepositoryFacts, described?: ViewDescription): Named | undefined {
+  if (described?.choice.id === choice.id) return described.choice
+  if (isDescribed(choice, facts)) return facts.view?.choice
+  return listing(choice, facts)
 }
 
-/** What `HEAD` adds on a branch: `3 commits + 1 uncommitted`, `1 commit`, `2 uncommitted`, or `no changes`. */
-export function branchDetail(facts: RepositoryFacts): string {
-  const uncommitted = facts.dirty
-    ? facts.changes !== undefined && facts.changes !== 0
-      ? `${facts.changes} uncommitted`
-      : 'uncommitted'
-    : undefined
-  const parts = [
-    ...(facts.ahead !== undefined && facts.ahead !== 0 ? [plural(facts.ahead, 'commit')] : []),
-    ...(uncommitted ? [uncommitted] : []),
-  ]
-  return parts.length ? parts.join(' + ') : 'no changes'
+/** A choice's name: `Current state`, `Branch changes`, `PR #12`, `Since v1.0`, a recent commit's subject, `Two revisions`. */
+export function choiceName(choice: Choice, facts: RepositoryFacts, described?: ViewDescription): string {
+  return named(choice, facts, described)?.name ?? choice.title ?? 'Two revisions'
 }
 
-/** The files a working-tree side reads as, for people. */
-const yourFiles = 'your files'
-
-/** The revisions a pair compares, by name: `main → feature/auth`, from their labels once git named them. */
-export function pairNames(pair: RevisionPair, labels?: {before?: SideLabel; after: SideLabel}): string {
-  const before = labels?.before?.name ?? (pair.before ? shortRef(pair.before) : undefined)
-  const after = labels?.after.name ?? shortRef(pair.after)
-  return before ? `${before} → ${after}` : after
+/** What `HEAD` adds on a branch, or the files uncommitted: `3 commits + 1 uncommitted`, `2 files uncommitted`. */
+export function choiceSize(facts: RepositoryFacts): string | undefined {
+  return facts.view?.choice.size ?? undefined
 }
 
-/**
- * What a choice adds to its name: its span with real ref names, then its size. `your files as they are now` (Current
- * state), `last commit → your files · 1 file` (Uncommitted changes), `main → your files · 3 commits + 1 uncommitted`
- * (Branch changes), `#12 Fix login · main → fix-login` (a pull request), or the revisions a pair compares.
- */
-export function choiceDetail(
-  choice: Choice,
-  facts: RepositoryFacts,
-  labels?: {before?: SideLabel; after: SideLabel},
-  pair: RevisionPair | undefined = resolveChoice(choice, facts),
-): string {
-  const id = choice.id
-  if (id === 'now') return `${yourFiles} as they are now`
-  if (id === 'uncommitted') {
-    return `last commit → ${yourFiles} · ${facts.changes !== undefined && facts.changes !== 0 ? plural(facts.changes, 'file') : facts.dirty ? 'uncommitted' : 'no edits'}`
-  }
-  if (id === 'branch') return `${facts.defaultBranch ?? 'the default branch'} → ${yourFiles} · ${branchDetail(facts)}`
-  if (id === 'last-commit') return 'previous commit → last commit'
-  if (id.startsWith('pr:')) {
-    return [choice.title ?? `#${id.slice(3)}`, ...(pair ? [pairNames(pair, labels).replaceAll('working tree', yourFiles)] : [])].join(' · ')
-  }
-  // A pair named by its revisions needs no detail; a titled one (a commit subject) shows them.
-  if (id.startsWith('pair:') && !choice.title) return ''
-  return pair ? pairNames(pair, labels).replace(/^working tree$|(?<=→ )working tree$/u, yourFiles) : ''
+/** What a choice adds to its name: `main → your files · 3 commits + 1 uncommitted`, as the CLI words it. */
+export function choiceDetail(choice: Choice, facts: RepositoryFacts, described?: ViewDescription): string {
+  return named(choice, facts, described)?.detail ?? ''
 }
 
 /** `Branch changes · main → your files · 3 commits + 1 uncommitted`. */
-export function choiceText(
-  choice: Choice,
-  facts: RepositoryFacts,
-  labels?: {before?: SideLabel; after: SideLabel},
-  pair?: RevisionPair,
-): string {
-  const detail = choiceDetail(choice, facts, labels, pair)
-  return detail ? `${choiceName(choice, facts)} · ${detail}` : choiceName(choice, facts)
+export function choiceText(choice: Choice, facts: RepositoryFacts, described?: ViewDescription): string {
+  const detail = choiceDetail(choice, facts, described)
+  return detail ? `${choiceName(choice, facts, described)} · ${detail}` : choiceName(choice, facts, described)
 }
 
 /** The codicon for a choice. */
-export function choiceIcon(choice: Choice): string {
-  const id = choice.id
-  if (id === 'now') return 'eye'
-  if (id === 'uncommitted') return 'edit'
-  if (id === 'branch') return 'git-branch'
-  if (id === 'last-commit') return 'git-commit'
-  if (id === 'release') return 'tag'
-  if (id.startsWith('pr:')) return 'git-pull-request'
-  if (id.startsWith('bookmark:')) return 'bookmark'
-  if (id.startsWith('pair:')) return 'git-commit'
-  return 'git-compare'
+export function choiceIcon(choice: Choice, facts: RepositoryFacts, described?: ViewDescription): string {
+  return named(choice, facts, described)?.icon ?? 'git-compare'
+}
+
+/** What a choice is for, in a sentence. */
+export function choiceMeaning(choice: Choice, facts: RepositoryFacts): string {
+  return named(choice, facts)?.meaning ?? 'Two revisions you chose: a Before compared with an After.'
+}
+
+/**
+ * A choice row's short fact, which fits a narrow side bar: `1 file`, `3 commits`, a short commit, `a1b2c3d → e4f5a6b`,
+ * or `unavailable`.
+ */
+export function choiceFact(choice: Choice, facts: RepositoryFacts): string {
+  return named(choice, facts)?.fact ?? ''
 }

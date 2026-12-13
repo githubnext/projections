@@ -4,6 +4,8 @@ import {lerp, redrawPresence, smooth, VISIBLE} from './fading.js'
 import type {FrameLink, FrameTable} from './frame.js'
 import {selfLoop, sideX, turnRoom, type LinkShape} from './links.js'
 import {nearest, type Placed, type Stage, type Staged} from './interpolate.js'
+import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
+import {presenceStatus} from '@githubnext/projections-renderer-kit/policy'
 
 /** A link's drawing at this frame: moving with the cards, or redrawn, with how present the drawing is. */
 function linkShapeAt(staged: Staged, key: string, {from, to, mix}: Stage): {shape: LinkShape | undefined; presence: number} {
@@ -23,7 +25,7 @@ function linkShapeAt(staged: Staged, key: string, {from, to, mix}: Stage): {shap
     }
   }
   // Drawn another way: the old drawing fades out as the cards start to move and the new one fades in as they settle.
-  if (a && b) return {shape: mix < 0.5 ? a : b, presence: redrawPresence(mix)}
+  if (a && b) return {shape: showsAfter(mix) ? b : a, presence: redrawPresence(mix)}
   return {shape: a ?? b ?? nearest(staged, from, index => staged.shapes.get(key)?.[index]), presence: 1}
 }
 
@@ -79,18 +81,22 @@ export function frameLinks(staged: Staged, t: number, stage: Stage, tables: read
     const start = {x: sideX(source, sides[0]), y: fromPort}
     const end = {x: sideX(target, sides[1]), y: toPort}
     // A self link loops out from its card's side by a fixed distance wherever the card is; a gutter lane runs between its rows.
-    const route =
-      self && mode === 'columns'
-        ? [
-            {x: start.x + selfLoop, y: fromPort},
-            {x: start.x + selfLoop, y: toPort},
-          ]
-        : mode === 'stack' && shape.route.length === 2
-          ? [
-              {x: shape.route[0]!.x, y: fromPort},
-              {x: shape.route[0]!.x, y: toPort},
-            ]
-          : shape.route
+    const linkRoute = () => {
+      if (self && mode === 'columns') {
+        return [
+          {x: start.x + selfLoop, y: fromPort},
+          {x: start.x + selfLoop, y: toPort},
+        ]
+      }
+      if (mode === 'stack' && shape.route.length === 2) {
+        return [
+          {x: shape.route[0]!.x, y: fromPort},
+          {x: shape.route[0]!.x, y: toPort},
+        ]
+      }
+      return shape.route
+    }
+    const route = linkRoute()
     const points = [start, ...route, end]
     if (!(self && mode === 'columns') && mode === 'columns') {
       const fit = turnFit(points, sides)
@@ -106,7 +112,7 @@ export function frameLinks(staged: Staged, t: number, stage: Stage, tables: read
       sides,
       tracks: shape.tracks,
       opacity: linkOpacity,
-      status: first && final ? 'unchanged' : first ? 'removed' : final ? 'added' : 'unchanged',
+      status: presenceStatus(first, final),
     })
   }
   return links

@@ -7,7 +7,9 @@ import {scenarios} from './scenarios.js'
 /**
  * The probe behind `code-font`: text in the UI font that holds code (a route, a handler, an expression), and words set
  * in monospace (even split into spans), are found; code in monospace, words in sans, text quoted as written (`pre`,
- * `pre-wrap`, though not `pre-line`) and text only assistive technology hears are not.
+ * `pre-wrap`, though not `pre-line`), text in a font its renderer declared (`data-projections-font`, a kit
+ * component's `font`) and text only assistive technology hears are not. Text cut short is judged by its whole text
+ * (`data-projections-whole-text`): words that end in code aren't words, and words cut to a few are still words.
  */
 test('the craft probe finds code set in sans and words set in monospace, and only those', async ({page}, info) => {
   test.skip(info.project.name !== 'chromium-desktop', 'One engine shows the probe works; the check runs in every one.')
@@ -31,7 +33,13 @@ test('the craft probe finds code set in sans and words set in monospace, and onl
       <p class="heard" data-projections-unit="">Embeds<span style="position:absolute;width:1px;height:1px;overflow:hidden">src/app/main.ts</span></p>
       <p class="quoted" data-projections-unit="">Notes <span style="white-space:pre-wrap">Run with --late-only to hide them.</span></p>
       <p class="lined" data-projections-unit="" style="white-space:pre-line">See src/app/main.ts</p>
-      <p class="spaced" data-projections-unit="">${words}</p>`
+      <p class="spaced" data-projections-unit="">${words}</p>
+      <p class="declared" data-projections-unit=""><span data-projections-font="text">The output.You is deprecated since v0.32.0</span></p>
+      <p class="declared-code" data-projections-unit=""><code data-projections-font="code" style="${mono}">Handles the payload for embeds</code></p>
+      <p class="declared-between" data-projections-unit="">The output.<span data-projections-font="text"> Done. </span>You can continue.</p>
+      <p class="cut-code" data-projections-unit="" data-projections-whole-text="Refresh upcoming and missing episodes (The MovieDb)"><span style="${mono}">Refresh upcoming and mi…</span></p>
+      <p class="cut-inline" data-projections-unit=""><span data-projections-whole-text="Refresh upcoming and missing episodes (The MovieDb)" style="${mono}">Refresh upcoming and mi…</span> runs nightly</p>
+      <p class="cut-words" data-projections-unit="" data-projections-whole-text="Handles the payload for all embeds"><span style="${mono}">Handles the pay…</span></p>`
     fixture.style.cssText = 'position:absolute;top:0;left:0;z-index:10;background:#fff;font:13px var(--projections-font-family)'
     body.append(fixture)
   })
@@ -43,6 +51,7 @@ test('the craft probe finds code set in sans and words set in monospace, and onl
     {kind: 'prose', unit: 'p.described', text: 'Handles the payload for embeds'},
     {kind: 'code', unit: 'p.lined', text: 'src/app/main.ts', shape: 'path'},
     {kind: 'prose', unit: 'p.spaced', text: 'Handles the payload for all embeds'},
+    {kind: 'prose', unit: 'p.cut-words', text: 'Handles the payload for all embeds'},
   ])
 })
 
@@ -52,10 +61,6 @@ test('the craft probe finds code set in sans and words set in monospace, and onl
  * still be reported, so a renderer that learns to tell them apart removes its entry here.
  */
 const knownIssues: Record<string, string> = {
-  'graph/access-map-now':
-    'The graph renderer draws every label as an identifier, in monospace; this access map labels its callers in sentences ("You, in a paired browser or phone").',
-  'graph/access-map-architecture-now':
-    'The same access map, drawn by the architecture renderer, which draws labels as the graph renderer does.',
   'graph/class-summaries':
     'A graph diff card lists a field\'s change in monospace, as data; this field is a summary in words ("Invoices charges a customer for an order.").',
   'code-statistics/scopes':

@@ -221,6 +221,16 @@ annotationAnchors: readonly ["top-left", "top-right", "bottom-left", "bottom-rig
 
 The corners an annotation badge can straddle, the values of `annotationAnchorAttribute`.
 
+### `annotationAtAttribute`
+
+```ts
+annotationAtAttribute: "data-projections-annotation-at"
+```
+
+Marks the element inside an item whose box its annotation badge straddles, in place of the item's own box: for an
+item whose box is a poor place for it, such as a relationship's line, the corners of whose box can lie on other
+relationships. The corner is still the item's (`annotationAnchorAttribute`).
+
 ### `annotationAttribute`
 
 ```ts
@@ -299,7 +309,7 @@ Attribute the controller sets on every element of the entity the host says is ho
 ### `interactionCapabilities`
 
 ```ts
-interactionCapabilities: { anchors: true; annotations: true; filter: true; hover: true; scrollSync: true }
+interactionCapabilities: { anchors: true; annotationShapes: true; annotations: true; filter: true; hover: true; scrollSync: true }
 ```
 
 Capabilities a renderer using `connectInteractions` can declare.
@@ -423,14 +433,6 @@ The Linguist release the language table was generated from, for example `v9.7.0`
 
 ## Presentation (`@githubnext/projections-sdk/renderer`)
 
-### `adjectivalKind`
-
-```ts
-adjectivalKind(words: Array<string>): boolean
-```
-
-Whether a kind's words read as an adjective (`hidden`, `deprecated`, `not patchable`), which English counts without a plural.
-
 ### `BasisValue`
 
 ```ts
@@ -495,6 +497,35 @@ What a Changes scope shows: the changes it is about and the unchanged items that
 | `changes` | `changes: ReadonlySet<string>` | The change rows in scope, by row ID. |
 | `context` | `context: ReadonlySet<string>` | The unchanged rows shown to read them: their relationships' endpoints and the items that contain them. |
 | `shown` | `shown: ReadonlySet<string>` | Both: every row the scope shows. |
+
+### `codeIn`
+
+```ts
+codeIn(text: string): CodeMatch | undefined
+```
+
+The first piece of `text` that looks like code, or nothing when it reads as words.
+
+### `CodeMatch`
+
+```ts
+interface CodeMatch
+```
+
+A piece of code found in text: the token and what kind of code it looks like.
+
+| Member | Signature | Description |
+|---|---|---|
+| `shape` | `shape: CodeShape` | What kind of code it looks like, as the check's message names it. |
+| `text` | `text: string` | The token that looks like code, without the punctuation a sentence puts around it. |
+
+### `CodeShape`
+
+```ts
+type CodeShape = "expression" | "flag" | "handler" | "identifier" | "path" | "version"
+```
+
+The kinds of code `codeIn` recognizes, each named in the check's message.
 
 ### `CodeStatisticsMeasure`
 
@@ -592,6 +623,24 @@ plays and shapes settle between steps while progress keeps moving. Pairs
 built by hand, without steps, change together in one step. Relationships
 never outlive their endpoints. Never infers identity or computes semantic
 changes. Report `stepEnds(frame.schedule, direction)` to the host.
+
+### `declaredFont`
+
+```ts
+declaredFont(font: "code" | "text" | undefined): Record<string, string>
+```
+
+The attribute a declared font marks its element with (`declaredFontAttribute`), or none when it isn't declared.
+
+### `declaredFontAttribute`
+
+```ts
+declaredFontAttribute: "data-projections-font"
+```
+
+Marks an element whose font its renderer declared (`font="text"` or `font="code"` on a kit component), with that
+font: the renderer says what the text is, words or code, so the `code-font` check doesn't second-guess it there (a
+message set in words that quotes `v0.32.0` is still words).
 
 ### `defaultCodeStatisticsOptions`
 
@@ -786,19 +835,6 @@ hasTestCounts(entities: Iterable<Entity | undefined>): boolean
 
 Whether any of these entities carries test counts, so a test/non-test split is meaningful.
 
-### `humanizeKind`
-
-```ts
-humanizeKind(kind: string): SummaryNoun
-```
-
-The host's word for an extraction kind, when the renderer gives none: its words (`target-framework` → `target
-framework`), with a simple English plural (`workspace` → `workspaces`, `policy` → `policies`). A kind already in the
-plural keeps it and is made singular (`dependencies` → `dependency`, `imports` → `import`); a kind ending in a
-preposition reads the same in both (`applies to`), and so does an adjective (`24 hidden`, `5 not patchable`, `3
-deprecated`; see `adjectivalKind`); `depends-on` is a dependency. Common prefixes stay hyphenated (`pre-release` →
-`pre-releases`).
-
 ### `identifier`
 
 ```ts
@@ -893,6 +929,15 @@ Marks a card's kind label (the small line above its name: `Service`, `aws_db_ins
 (`…dency`) or cut while its note still shows: the kind is the more important label, so a note gives way first and a
 kind is cut at its end.
 
+### `kindCountText`
+
+```ts
+kindCountText(count: number, kind: string, noun: SummaryNoun | undefined, locale?: string): string
+```
+
+`count` items of `kind`, as every count of Projections says it: in the kind's declared words (`noun`), `3 packages`;
+else the kind exactly as written with the count after it, `service (3)`. Nothing derives a plural from a kind's name.
+
 ### `kindNoteAttribute`
 
 ```ts
@@ -900,14 +945,6 @@ kindNoteAttribute: "data-projections-kind-note"
 ```
 
 Marks the note after a card's kind label (`Inferred`, `Replace`), in the kind's parent element (see `kindAttribute`).
-
-### `kindWords`
-
-```ts
-kindWords(kind: string): Array<string>
-```
-
-A kind's words: camel case, kebab case and snake case split, capitalized words lowercased (`devDependencies` → `dev dependencies`).
 
 ### `matchesFilter`
 
@@ -927,6 +964,45 @@ motionWindow(step: Pick<ScheduledStep, "radius" | "time"> & Partial<Pick<Schedul
 
 The part of a step's window in which things move: all of it, less its
 reading lead and tail.
+
+### `NoChangesSubject`
+
+```ts
+interface NoChangesSubject
+```
+
+What a projection says about itself for the words of a comparison without changes.
+
+| Member | Signature | Description |
+|---|---|---|
+| `noun` | `noun?: ProjectionNoun \| undefined` | What it tracks (`presentation.noun`), when its definition declares it. |
+| `title` | `title: string` | The definition's title. |
+
+### `noChangesWords`
+
+```ts
+noChangesWords({ title, noun }: NoChangesSubject): NoChangesWords
+```
+
+What a comparison without changes says, scoped to what the projection tracks, so it never reads as the change
+changing nothing: "No request flow changes" with the definition's noun (`presentation.noun`), else "No changes
+tracked by “Go request flows”" with its title. Both are used as written. The kit's `NoChanges` pane and the host's
+summary say these words, and the CLI words `projections compare` alike
+(`packages/schemas/fixtures/no-changes-wording.json` holds both to them).
+
+### `NoChangesWords`
+
+```ts
+interface NoChangesWords
+```
+
+The words for a comparison without changes (`noChangesWords`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `detail` | `detail: string` | `Both revisions present the same items.`, whatever the projection tracks: it may track one or many. |
+| `heading` | `heading: string` | `No workflow changes`, or without a noun `No changes tracked by “CI”`. |
+| `sentence` | `sentence: string` | The heading and the detail as one line, for text: `No workflow changes. Both revisions present the same items.` |
 
 ### `openingFloorPx`
 
@@ -952,14 +1028,6 @@ phaseProgress(local: number, phase: readonly [number, number]): number
 ```
 
 Progress through one phase of a step (see `stepPhases`), eased.
-
-### `pluralWord`
-
-```ts
-pluralWord(word: string): string
-```
-
-A word's English plural, by the simple rules: `class` → `classes`, `policy` → `policies`, `key` → `keys`.
 
 ### `presence`
 
@@ -1240,6 +1308,18 @@ stays so through the hold after its step until the host's endpoint fade, and
 a change that stays is emphasized as it changes. This is the one place
 reading time is decided; renderers never add their own.
 
+### `readsAsProse`
+
+```ts
+readsAsProse(text: string): boolean
+```
+
+Whether `text` reads as prose: a sentence of at least four plain words (letters only, capitalized at most at the
+start, so no camelCase, acronyms, numbers or symbols) with a word such as "the" or "of" among them, starting with a
+capital or ending in a full stop; or at least six plain words. No code is among them, and no bracket, brace or `=`,
+so a command (`bundle exec rails server`), a type (`timestamp with time zone`), a query (`SELECT id FROM users`) or
+an expression (`name in (api, web)`) is not prose.
+
 ### `regenerated`
 
 ```ts
@@ -1379,15 +1459,6 @@ scopeRows(presented: Pick<PresentedChanges, "entities" | "relationships">): Arra
 ```
 
 A presented comparison's rows (`presentComparison`) as `changeContext` reads them.
-
-### `sentenceCase`
-
-```ts
-sentenceCase(text: string): string
-```
-
-Text as it starts a sentence or a label: its first letter capitalized (`data source` → `Data source`), unless its
-first word is a name written in lowercase (`npm package` stays `npm package`; see `lowercaseNames`).
 
 ### `sharedUnit`
 
@@ -1581,10 +1652,11 @@ relationship kinds, each by count (largest first), then name. A kind only `befor
 ### `summaryCountText`
 
 ```ts
-summaryCountText(count: number, noun: SummaryNoun, locale?: string): string
+summaryCountText(count: number, noun: SummaryNoun, locale?: string): string; summaryCountText(count: number, noun: SummaryNoun | undefined, locale: string | undefined, kind: string): string
 ```
 
-A figure's total in words, in the locale's digits: `1 workspace`, `12 workspaces`.
+A figure's total in words, in the locale's digits: `1 workspace`, `12 workspaces`; a count figure without a noun,
+its `kind` as written, `service (3)` (`kindCountText`). A noun that may be absent needs the kind to write instead.
 
 ### `SummaryDelta`
 
@@ -1625,9 +1697,9 @@ summaryItems(subject: SummarySubject, nouns?: SummaryNouns): Array<SummaryItem>
 ```
 
 A subject's summary, as a renderer posts it: a count figure (`type: 'count'`) per kind and collection (`summaryCounts`), worded with `nouns` where it gives
-a noun and the host's words (`humanizeKind`) otherwise, leaving out the kinds it maps to `false` and counting by key
-the kinds it maps to a `SummaryKindCount` as a fact in the kind's place (`keyedFact`). The kinds an
-object of nouns lists come first, in its order. At most `rendererLimits.summaryItems` figures.
+a noun and without one otherwise (the host writes the kind as written, `kindCountText`), leaving out the kinds it maps to `false` and counting by key
+the kinds it maps to a `SummaryKindCount` as a fact in the kind's place (`keyedFact`). It leaves out the kinds
+whose noun says `summary: false` too. In count order, at most `rendererLimits.summaryItems` figures.
 
 ### `SummaryKindCount`
 
@@ -1636,29 +1708,30 @@ interface SummaryKindCount
 ```
 
 A kind counted by a key rather than item by item (see `SummaryNouns`): items that share a key count once, so a
-tool's several schemas, say, are one tool. Its words are `noun`, or the host's. The host counts kinds itself, so a
+tool's several schemas, say, are one tool. Its words are `noun`. The host counts kinds itself, so a
 kind counted by key is sent as a fact (`keyedFact`) in the kind's place, filtering to the items it counts.
 
 | Member | Signature | Description |
 |---|---|---|
 | `distinct` | `distinct: (item: Entity \| Relationship) => string \| undefined` | The key an item of the kind counts by; `undefined` leaves the item out of the count. |
-| `noun` | `noun?: SummaryNoun` | The kind's words; the host's words (`humanizeKind`) when absent. |
+| `noun` | `noun: SummaryNoun` | The kind's words. |
 
 ### `SummaryNouns`
 
 ```ts
-type SummaryNouns = ((kind: string, collection: "entities" | "relationships") => SummaryKindCount | SummaryNoun | false | undefined) | Readonly<Record<string, SummaryKindCount | SummaryNoun | false>>
+type SummaryNouns = ((kind: string, collection: "entities" | "relationships") => DeclaredNoun | SummaryKindCount | false | undefined) | Readonly<Record<string, DeclaredNoun | SummaryKindCount | false>>
 ```
 
-A renderer's words for kinds: a noun per kind, `false` to hide a kind's count (leave it out of the summary), or a
-`SummaryKindCount` to count a kind's items by a key, so items that share one count once. A key may name one
-collection's kind (`relationships:index`), which wins over the bare kind. As an object, the kinds it lists come
-first, in its order; as a function (given the kind and its collection), `undefined` keeps the host's words.
+A renderer's words for kinds: a noun per kind (`DeclaredNoun`, whose `summary: false` names a kind the summary leaves
+out), `false` to hide a kind's count (leave it out of the summary), or a `SummaryKindCount` to count a kind's items
+by a key, so items that share one count once. A key may name one collection's kind (`relationships:index`), which
+wins over the bare kind. As a function (given the kind and its collection), `undefined` keeps the host's words.
+Either way, the summary shows kinds in count order (`summaryCounts`), whatever order the nouns name them in.
 
 ### `summarySentence`
 
 ```ts
-summarySentence(items: Array<{ added?: number | undefined; count: number; modified?: number | undefined; noun: SummaryNoun; removed?: number | undefined }>, locale?: string): string
+summarySentence(items: Array<{ added?: number | undefined; count: number; kind?: string | undefined; modified?: number | undefined; noun?: SummaryNoun | undefined; removed?: number | undefined }>, locale?: string): string
 ```
 
 The summary as one sentence, the same words the summary bar shows: `12 workspaces · 18 dependencies` for one
@@ -1842,6 +1915,24 @@ visibleHierarchy(frame: PresentationFrame, collapsed: ReadonlySet<string>): Set<
 The IDs of `frame.nodes` still shown when the items in `collapsed` are collapsed: every node except the descendants
 of a collapsed one, following edges from `from` to `to` (cycles are safe). Collapsed nodes themselves stay visible.
 
+### `wholeText`
+
+```ts
+wholeText(shown: string, whole: string): Record<string, string>
+```
+
+The attribute that marks text drawn as `shown` with its `whole` text (`wholeTextAttribute`), or none when it shows whole.
+
+### `wholeTextAttribute`
+
+```ts
+wholeTextAttribute: "data-projections-whole-text"
+```
+
+Marks an element that draws text cut short (ending in an ellipsis) with its whole text, which its renderer read to
+choose its font: the `code-font` check judges the whole text, not the part that shows, so a label of words that ends
+in code (`Refresh upcoming and missing episodes (The MovieDb)`), set in monospace, isn't read as words from its start.
+
 ### `wordDiff`
 
 ```ts
@@ -1932,7 +2023,25 @@ of comments or findings. `id` is the item's selection ID.
 | `count` | `count?: number` | A number to show, for example how many comments. |
 | `id` | `id: string` | The annotated item's selection ID, never empty. |
 | `label` | `label?: string` | Short accessible description, for example `2 comments`. |
+| `shape` | `shape?: "diamond" \| "round"` | `diamond` for a structural rule violation, which a marker draws apart from others; `round` by default. |
 | `tone` | `tone?: "attention" \| "done" \| "neutral" \| "subtle"` | `attention` for something unresolved, `done` for something resolved. |
+
+### `AnnotationShape`
+
+```ts
+type AnnotationShape = "diamond" | "round"
+```
+
+One of `annotationShapes`.
+
+### `annotationShapes`
+
+```ts
+annotationShapes: readonly ["round", "diamond"]
+```
+
+Marker shapes: `round` (the default, for example comments) and `diamond`, a square turned 45° that a structural
+rule violation takes so it stands apart from the embedder's own markers.
 
 ### `AnnotationTone`
 
@@ -2043,6 +2152,25 @@ controlValues(controls: Array<RendererControl>, options?: RendererOptions): Reco
 ```
 
 Each control's value from `options`, or its default when absent or invalid.
+
+### `DeclaredNoun`
+
+```ts
+type DeclaredNoun = SummaryNoun & { summary?: false }
+```
+
+A kind's declared noun: its words, and `summary: false` for a kind a renderer draws and names (a fold of them reads
+`14 triggers removed`) but never counts in the summary bar.
+
+### `DeclaredNouns`
+
+```ts
+type DeclaredNouns = Readonly<Record<string, DeclaredNoun | false>>
+```
+
+A renderer's static words for every kind it draws, by `kind` or `collection:kind` (`entities:index`): a
+`DeclaredNoun`, or `false` for a kind it never draws (a relationship or structure kind). Plain literals, so the
+built-ins projection reads them as source; a renderer's `nounsOf` only refines them for one document.
 
 ### `defaultComparisonMode`
 
@@ -2543,6 +2671,15 @@ Validates control declarations strictly: unique IDs, at most
 `rendererLimits.controls` controls and `rendererLimits.choices` choices each,
 known types and icons, defaults that are valid values.
 
+### `parseDeclaredNouns`
+
+```ts
+parseDeclaredNouns(value: unknown): Readonly<Record<string, DeclaredNoun | false>> | undefined
+```
+
+Validated declared nouns (see `DeclaredNouns`), or undefined: at most `protocolLimits.nouns` keys, each a kind or a
+collection and a kind, and each value `false` or a summary noun with an optional `summary: false`.
+
 ### `parseDetails`
 
 ```ts
@@ -2602,9 +2739,9 @@ Validates a summary's figures strictly (the `items` of a `summary` message): at 
 A count item (`type` `count` or absent) names a non-empty `kind` once per collection (`collection`, optional); a
 fact item (`type` `fact`) has a distinct non-empty `id`, an optional `icon` name, an optional `tone`, at most
 `rendererLimits.summaryFactIds` non-empty `ids`, optional `added`, `removed` and `modified` counts and an optional
-`description` (non-empty, at most `rendererLimits.summaryDescription` characters). Both have a `noun` of exactly
-`singular` and `plural` (non-empty, at most `rendererLimits.summaryNoun` characters) and non-negative integer
-counts. An item of an unknown `type` is dropped and the rest kept, so later types stay additive; anything else
+`description` (non-empty, at most `rendererLimits.summaryDescription` characters). A fact has a `noun` of exactly
+`singular` and `plural` (non-empty, at most `rendererLimits.summaryNoun` characters), and a count item may (without
+one, hosts write its kind as written); both have non-negative integer counts. An item of an unknown `type` is dropped and the rest kept, so later types stay additive; anything else
 invalid refuses the whole summary.
 
 ### `ProgressPayload`
@@ -2668,6 +2805,7 @@ declared capability to its contract. Optional flags default to off, except `draw
 |---|---|---|
 | `anchors` | `anchors?: boolean` | Whether the renderer reports where the selected and hovered entities are (`anchor`). |
 | `annotations` | `annotations?: boolean` | Whether the renderer draws the host's `annotations` and reports `annotation` when one is activated. |
+| `annotationShapes` | `annotationShapes?: boolean` | Whether the renderer accepts and draws an annotation mark's `shape`. Hosts send `shape` only to renderers that declare it: an older renderer's strict parser rejects a field it doesn't know, and with it every marker. |
 | `changeHighlighting` | `changeHighlighting: "none" \| "supported"` | Whether the renderer visibly emphasizes changes using `highlighting`. |
 | `changesScope` | `changesScope?: boolean` | Whether the renderer honors the Changes scope (the `filter`'s `scope`): it folds or leaves out what the scope doesn't show. Hosts open a comparison on Changes, offer the scope and say what it hides only for a renderer that declares it (with `filter`); without it, the renderer shows everything and the host opens on All. Kit renderers that pass `MountOptions.scope` declare it. |
 | `comparisonModes` | `comparisonModes?: Array<"animated" \| "diff" \| "side-by-side" \| "swipe">` | Comparison modes the renderer supports. Hosts show them in canonical order and open in the first: diff when it is supported, else side by side (`defaultComparisonMode`); the declared order doesn't matter. Without it, `defaultComparisonModes`. The same list belongs in the bundle's `renderer.json`, so a host can offer the right modes before the frame loads. |
@@ -2840,6 +2978,7 @@ Manifest each renderer bundle ships as `renderer.json` beside its `index.html`.
 | `format` | `format: "projections.renderer"` | Identifies the file as a renderer manifest. |
 | `handles` | `handles: Array<string>` | Definition renderer names this bundle presents, for example `["graph", "dag"]`. |
 | `name` | `name: string` | Bundle directory name, for example `basic`. |
+| `nouns` | `nouns?: Readonly<Record<string, DeclaredNoun \| false>>` | The renderer's words for the kinds it draws; absent means it declares none. See `DeclaredNouns`. |
 | `title` | `title: string` | The renderer's human-readable name, which hosts show in their messages and menus; 1 to 200 characters. |
 | `version` | `version: 0` | The manifest format version; hosts reject any other. |
 
@@ -2911,6 +3050,7 @@ The projection a renderer presents, as `init` names it.
 |---|---|---|
 | `id` | `id: string` | The projection definition's ID, stable across documents of the same projection. |
 | `kinds` | `kinds?: Record<string, RendererKind>` | How the definition presents extraction kinds (`presentation.kinds`), keyed by kind: a color for renderers that color items by kind (a meaning or a categorical hue, painted with theme tokens) and the summary bar's noun. Hosts send it when the definition sets it; renderers ignore kinds they don't draw. |
+| `noun` | `noun?: { plural: string; singular: string }` | What the projection tracks (`presentation.noun`), when the definition declares it: the words a comparison without changes says (`noChangesWords`), "No workflow changes". Hosts send it when the definition sets it. |
 | `renderer` | `renderer: string` | The definition's renderer: its renderer name (for example `graph-horizontal`), or the bundle path of a custom renderer. A bundle that handles several names uses it to choose a variant. |
 | `title` | `title: string` | The definition's title, for headings and accessible names. |
 
@@ -3021,7 +3161,7 @@ interface SummaryCountItem
 ```
 
 A count figure of the summary bar the host draws along every projection view: how many items of an extraction
-`kind` (entity or relationship) there are, in the renderer's own word for them. `count` is the total in the
+`kind` (entity or relationship) there are, in the renderer's own word for them, or with none, the kind as written. `count` is the total in the
 extraction, or in `after` for a comparison; `added`, `removed` and `modified` count the comparison's changes of that
 status whose item has the kind (an added or modified change by its `after` item, a removed one by its `before` item),
 and are omitted for one extraction. The previous total ("was N") is `count − added + removed`, so it is never sent.
@@ -3036,7 +3176,7 @@ order, are the renderer's. `type` is optional and defaults to `count`.
 | `count` | `count: number` | Items of the kind in the extraction, or in `after` for a comparison; a non-negative integer. |
 | `kind` | `kind: string` | The extraction kind counted, 1 to `rendererLimits.summaryKind` characters; each kind once per collection. |
 | `modified` | `modified?: number` | In a comparison, modified items of the kind (by their `after` item). |
-| `noun` | `noun: SummaryNoun` | The renderer's word for items of the kind. |
+| `noun` | `noun?: SummaryNoun` | The renderer's word for items of the kind; absent when nothing declares one, and hosts write the kind as written with its count, `service (3)` (`kindCountText`). |
 | `removed` | `removed?: number` | In a comparison, removed items of the kind (by their `before` item). |
 | `type` | `type?: "count"` | Marks a count figure; the default when absent. |
 
@@ -3448,6 +3588,7 @@ A renderer bundle's build. Give exactly one of `view` and `entry`:
 | `handles` | `handles?: Array<string>` | Definition renderer names this bundle presents, for example `["graph", "dag"]`. |
 | `kit` | `kit?: string` | With `view`: the renderer kit the generated entry mounts with (default `@githubnext/projections-sdk/kit`): it imports `mountRenderer` from its `/react` entry and its styles from `/react.css`. |
 | `name` | `name: string` | Bundle name, a lowercase identifier; the host serves the bundle at `renderers/<name>/`. |
+| `nouns` | `nouns?: Readonly<Record<string, DeclaredNoun \| false>>` | The renderer's words for the kinds it draws (see `DeclaredNouns`), written to `renderer.json` and, with `view`, passed to `mountRenderer` unless the view's `options` give nouns of their own. With `entry`, pass the same object to `mountRenderer`, where function nouns may refine it. |
 | `outDir` | `outDir?: string` | Output directory (default `dist`). |
 | `title` | `title: string` | Human-readable title the host shows when this renderer is active. |
 | `view` | `view?: string` | The view module, for example `src/view.tsx`: the build generates the entry that mounts its `View` export. |

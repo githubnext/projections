@@ -1,5 +1,6 @@
 import {summaryChange, type SummaryFactContext, type SummaryFactItem, type SummaryNouns} from '@githubnext/projections-renderer-kit'
 import {findingLabels, interpretationsOf, isEnforcing} from './model.js'
+import {declaredNouns} from './declared-nouns.js'
 
 const noun = (singular: string, plural: string) => ({singular, plural})
 
@@ -8,23 +9,7 @@ const noun = (singular: string, plural: string) => ({singular, plural})
  * profiles and agent configuration. A probe is a policy's attachment to a hook, drawn as the policy's row in the hook's
  * lane, and a subject is a chip inside a rule; the relationships that place them are structure, not figures.
  */
-export const runtimePolicyNouns: SummaryNouns = {
-  policy: noun('policy', 'policies'),
-  hook: noun('hook', 'hooks'),
-  selector: noun('rule', 'rules'),
-  workload: noun('workload', 'workloads'),
-  kernel: noun('kernel profile', 'kernel profiles'),
-  agent: noun('agent configuration', 'agent configurations'),
-  probe: false,
-  subject: false,
-  attaches: false,
-  covers: false,
-  declares: false,
-  filters: false,
-  'applies-to': false,
-  matches: false,
-  excludes: false,
-}
+export const runtimePolicyNouns: SummaryNouns = declaredNouns
 
 /**
  * The summary bar's security facts: how many rules enforce (in every view, with the change since Before in a

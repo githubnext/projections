@@ -1,10 +1,6 @@
 // Lines an SVG shape draws, for the `unchecked-surfaces` check (probe call `surfaces`).
 import {colorAlpha, effectiveOpacity, px} from '../paint.js'
-
-/** Points sampled along a shape to tell whether it encloses any area. */
-const samples = 16
-/** How far, in user units, a sampled point may stray from a straight line through the others. */
-const straightness = 0.5
+import {enclosureSamples, straightnessTolerance} from '../../constants.js'
 
 /** Whether a shape's geometry lies on one straight line, so it fills no area and its fill paints nothing. */
 function flat(element: SVGGeometryElement): boolean {
@@ -14,7 +10,7 @@ function flat(element: SVGGeometryElement): boolean {
     const length = element.getTotalLength()
     if (!(length > 0)) return true
     start = element.getPointAtLength(0)
-    points = Array.from({length: samples}, (_, index) => element.getPointAtLength((length * (index + 1)) / samples))
+    points = Array.from({length: enclosureSamples}, (_, index) => element.getPointAtLength((length * (index + 1)) / enclosureSamples))
   } catch {
     return false
   }
@@ -23,7 +19,7 @@ function flat(element: SVGGeometryElement): boolean {
   const span = distance(end)
   if (span === 0) return true
   return points.every(
-    point => Math.abs((end.x - start.x) * (point.y - start.y) - (end.y - start.y) * (point.x - start.x)) / span <= straightness,
+    point => Math.abs((end.x - start.x) * (point.y - start.y) - (end.y - start.y) * (point.x - start.x)) / span <= straightnessTolerance,
   )
 }
 

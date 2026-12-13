@@ -3,14 +3,8 @@ import type {OffCentreLabel} from '../types.js'
 import {colorAlpha, describe, effectiveOpacity, px, visuallyHidden} from './paint.js'
 import {fontMetrics} from './font-metrics.js'
 import {inTrimmedBox, trimmedBox} from './trimmed-labels.js'
-
-/** The tallest a chip, bar or button is, in CSS px: anything taller is a panel, whose text isn't centred in it. */
-const tallest = 48
-/**
- * How far apart the room above and below the capitals may be, in CSS px: half a pixel, the capitals a quarter pixel
- * off centre (half a device pixel at 2×), with room for layout's rounding to 1/64px.
- */
-export const labelTolerance = 0.55
+import {centredLabelTallest, labelTolerance} from '../constants.js'
+export {labelTolerance} from '../constants.js'
 
 /** Whether an HTML element paints a surface its text sits on: a background, or edges above and below it. */
 function paintsSurface(element: HTMLElement): boolean {
@@ -156,7 +150,9 @@ export function offCentreLabels(root: Element = document.body): OffCentreLabel[]
   const found: OffCentreLabel[] = []
   for (const [surface, line] of lines) {
     const box = surface.getBoundingClientRect()
-    if (surface.offsetHeight > tallest || Math.max(...line.tops) - Math.min(...line.tops) > (line.baseline - line.capTop) / 2) continue
+    if (surface.offsetHeight > centredLabelTallest || Math.max(...line.tops) - Math.min(...line.tops) > (line.baseline - line.capTop) / 2) {
+      continue
+    }
     if (stretched(surface, line)) continue
     // In the surface's own pixels, as it was laid out, however it is drawn.
     const scale = drawnScale(surface)

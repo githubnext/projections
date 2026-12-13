@@ -64,6 +64,8 @@ export {
   summaryFilterOf,
   summaryToggle,
   summaryToggleTitle,
+  summaryDeltaTitle,
+  figureText,
   useSummaryFit,
 } from './summary.js'
 export {presenceFigures, presenceSentence, viewPresence} from './presence.js'
@@ -77,10 +79,11 @@ export {
   verificationSentence,
   verificationStatus,
   verificationView,
+  violationItemsOf,
   violationsFilter,
   violationsText,
 } from './verification.js'
-export type {ExceptionProblem, RuleViolation, UnjudgedRule, VerificationView} from './verification.js'
+export type {ExceptionProblem, RuleViolation, UnjudgedRule, VerificationView, ViolationItem} from './verification.js'
 export type {SummaryFigure, SummaryFilter, SummaryKind} from './summary.js'
 export {chooseFitPlan, fitWidth, toolbarHysteresis, useFitPlan} from './fit-plan.js'
 export type {FitChoice, FitHysteresis, FitPlanOptions} from './fit-plan.js'
@@ -97,6 +100,7 @@ export {
   viewControls,
   viewLabel,
   viewNotices,
+  viewAttributionLead,
 } from './view-model.js'
 export type {
   FeatureName,
@@ -162,9 +166,10 @@ export type {ComparisonMode, Connector, Side} from './modes.js'
 export {RendererPane} from './pane.js'
 export {paintsUndrawn, paneDiagnostics, undrawnDiagnostic} from './drawn-contract.js'
 export type {PaneState, RendererPaneProps} from './pane.js'
-export {describeChange, rowItems, rowStatusCounts, statusLabel, subjectRows, subjectVariation} from './model.js'
+export {describeChange, rowItems, rowStatusCounts, rowTitles, statusLabel, subjectRows, subjectVariation} from './model.js'
 export type {Row, Variation, ViewSubject} from './model.js'
 export {comparisonLead} from './review.js'
+export {attributionNotices, isAttributionNotice, reversedAttribution, subjectAttribution, type AttributionNotices} from './attribution.js'
 export {RendererFrame} from './frame.js'
 export {fetchedRendererDocuments, rendererBlobDocument, rendererDocumentHtml, setRendererDocuments} from './frame/documents.js'
 export type {RendererDocumentOpener} from './frame/documents.js'
@@ -204,6 +209,7 @@ export {
   rendererSandbox,
   rendererLimits,
   rendererProtocolVersion,
+  annotationShapes,
   annotationTones,
   badgeIconNames,
   controlIcons,
@@ -223,6 +229,7 @@ export {
 export type {
   AnchorRect,
   AnnotationMark,
+  AnnotationShape,
   AnnotationTone,
   ControlIcon,
   LegendItem,
@@ -252,7 +259,7 @@ export type {
   IconTokenName,
 } from '@githubnext/projections-renderer-sdk/protocol'
 export {
-  humanizeKind,
+  kindCountText,
   summaryCounts,
   summaryDeltas,
   summaryDeltaText,
@@ -268,8 +275,17 @@ export {
   variedWords,
   viewScopes,
   presenceLabel,
+  isScopeChange,
+  noChangesWords,
 } from '@githubnext/projections-renderer-sdk/presentation'
-export type {SubjectPresence, SummaryCount, SummaryDelta, ViewScope} from '@githubnext/projections-renderer-sdk/presentation'
+export type {
+  NoChangesSubject,
+  NoChangesWords,
+  SubjectPresence,
+  SummaryCount,
+  SummaryDelta,
+  ViewScope,
+} from '@githubnext/projections-renderer-sdk/presentation'
 export {useFullscreen} from './fullscreen.js'
 export type {FullscreenState} from './fullscreen.js'
 export {paneMinWidth, usePaneRoom, usePinnedPane} from './projections-pane.js'

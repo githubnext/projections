@@ -1,4 +1,5 @@
 // Where content that overflows its opening view starts: its top row, with no card cut at the view's left edge.
+import {cutCardMargin, pixelTolerance} from './constants.js'
 
 /** A box in content units, by its top-left corner. */
 export interface ContentBox {
@@ -71,7 +72,7 @@ export function contentStart(
     const reached = boxes.filter(box => box.x < x + span && box.x + box.width > x)
     const first = (reached.length ? reached : boxes).reduce((upper, box) => (box.y < upper.y ? box : upper))
     let y = Math.max(bounds.y, first.y - margin)
-    if (top < y - 0.5) {
+    if (top < y - pixelTolerance) {
       // The top row is above the view. The drawing's top, where the first column's top box is still whole in view;
       // else the top row, from its leftmost box, as `'left'` opens it.
       const highest = Math.max(bounds.y, top - margin)
@@ -119,7 +120,7 @@ function rowStart(
     const within = (edge: number) => Math.max(least, Math.min(end, edge))
     const start = within(align === 'centre' ? Math.min(x, middle - width / scale / 2) : x)
     const reached = cards.filter(box => box.y < y + height / scale)
-    const cuts = (edge: number) => reached.some(box => box.x < edge - 0.5 && edge + 0.5 < box.x + box.width)
+    const cuts = (edge: number) => reached.some(box => box.x < edge - pixelTolerance && edge + pixelTolerance < box.x + box.width)
     const edges = [start, ...reached.flatMap(box => [box.x - across, box.x + box.width + across]).map(within)].filter(edge => !cuts(edge))
     const nearest = (from: number, to: number) =>
       edges.filter(edge => edge >= from && edge <= to).toSorted((a, b) => Math.abs(a - start) - Math.abs(b - start))[0]
@@ -179,9 +180,6 @@ export function focusStart(
   }
 }
 
-/** Room left between a view's edge and a card it no longer cuts, content units. */
-const edgeMargin = 8
-
 /**
  * The top left corner, content units, of a window of `size` that holds the most of the changed cards whole
  * (`focus.changed`), then the most of all its cards (`focus.cards`, the cards at the ends of changed relationships too):
@@ -198,7 +196,7 @@ export function busiestWindow(
   orientation: 'vertical' | 'horizontal',
 ): {x: number; y: number} {
   const {cards, changed = []} = focus
-  const corner = (start: number, extent: number, room: number) => start - Math.min(edgeMargin, Math.max(0, room - extent))
+  const corner = (start: number, extent: number, room: number) => start - Math.min(cutCardMargin, Math.max(0, room - extent))
   const xs = [...new Set(cards.map(card => corner(card.x, card.width, size.width)))],
     ys = [...new Set(cards.map(card => corner(card.y, card.height, size.height)))]
   let best = {x: xs[0] ?? 0, y: ys[0] ?? 0, own: -1, count: -1, starts: -1}

@@ -2,16 +2,20 @@
 // together drawn as one card that counts them and opens in place (`foldMassChanges`).
 import {useCallback, useMemo, useState} from 'react'
 import type {RendererFocus} from '@githubnext/projections-renderer-sdk/protocol'
-import {foldMassChanges, foldMassSteps, isMassFold, type MassFold, type MassFolded, type MassFoldOptions} from '../mass-fold.js'
+import {foldMassChanges, foldMassSteps, type MassFold, type MassFoldOptions} from '../mass-fold.js'
+import type {ComparisonModel} from '../model.js'
 import type {EmphasisOf} from '../emphasis.js'
 import {useKindNoun} from './kind-nouns.js'
 import type {RendererProps} from './shell/props.js'
 
 const none: ReadonlySet<string> = new Set()
-const noFolds: ReadonlyMap<string, MassFold> = new Map()
+const noFolds: ReadonlyMap<string, never> = new Map<string, never>()
 
 /** A renderer's props with its mass changes folded (`useMassFolds`), and the folds. */
-export interface MassFolding<P> {
+export type MassFolding<P> = FoldedProps<P, MassFold>
+
+/** A renderer's props with folds drawn (`useMassFolds`, and the graph canvas's groups of identical changes), and the folds. */
+export interface FoldedProps<P, F> {
   /**
    * The props to draw: `model` and `schedule` with each fold's card and links in place of what they stand for, a
    * card's or link's emphasis the most of what it stands for, the host's selection and focus of a folded item moved
@@ -20,7 +24,7 @@ export interface MassFolding<P> {
    */
   props: P
   /** Each fold, by its card's ID; empty when nothing folds. */
-  folds: ReadonlyMap<string, MassFold>
+  folds: ReadonlyMap<string, F>
   /** The card or link drawn for an item: the fold's, while it hides the item, else the item itself. */
   drawnFor: (id: string) => string
   /** The fold a card, or a link drawn for one, opens or closes. */
@@ -55,12 +59,35 @@ export function useMassFolds<
 ): MassFolding<P> {
   const noun = useKindNoun()
   const {model, comparing, locale} = props
+  const fold = useCallback(
+    (open: ReadonlySet<string>) => (comparing ? foldMassChanges(model, {open, noun, locale, byNeighbours}) : undefined),
+    [comparing, model, noun, locale, byNeighbours],
+  )
+  return useFolds(props, document, fold)
+}
+
+/** A model with folds drawn: what `foldMassChanges` and `foldIdenticalChanges` return. */
+export interface Folds<F> {
+  model: ComparisonModel
+  folds: ReadonlyMap<string, F>
+  folded: ReadonlyMap<string, string>
+  stands: ReadonlyMap<string, readonly string[]>
+}
+
+/**
+ * Draws `props` with the folds `foldsFor` makes, given the folds the person opened: each fold's card and links in place of
+ * what they stand for, a card's or link's emphasis the most of what it stands for, the host's selection and focus of a
+ * folded item moved onto its card, and `onSelect` of a fold's card, or of a link drawn for it, opening or closing the
+ * fold. What the person opened stays open while the same `document` is shown. Pass a stable `foldsFor` (`useCallback`).
+ */
+export function useFolds<
+  P extends Pick<RendererProps, 'model' | 'schedule' | 'emphasis' | 'selectedId' | 'focusRequest' | 'onSelect'>,
+  F extends {open: boolean; presents: readonly string[]},
+>(props: P, document: unknown, foldsFor: (open: ReadonlySet<string>) => Folds<F> | undefined): FoldedProps<P, F> {
+  const {model} = props
   const [opened, setOpened] = useState<{document: unknown; ids: ReadonlySet<string>}>({document, ids: none})
   const open = opened.document === document ? opened.ids : none
-  const folding = useMemo(
-    () => (comparing ? foldMassChanges(model, {open, noun, locale, byNeighbours}) : undefined),
-    [comparing, model, open, noun, locale, byNeighbours],
-  )
+  const folding = useMemo(() => foldsFor(open), [foldsFor, open])
   const toggle = useCallback(
     (id: string) =>
       setOpened(previous => {
@@ -71,7 +98,7 @@ export function useMassFolds<
       }),
     [document],
   )
-  const folds: MassFolded | undefined = folding !== undefined && folding.folds.size > 0 ? folding : undefined
+  const folds: Folds<F> | undefined = folding !== undefined && folding.folds.size > 0 ? folding : undefined
   const drawnFor = useCallback((id: string) => folds?.folded.get(id) ?? id, [folds])
   const schedule = useMemo(() => (folds ? foldMassSteps(props.schedule, folds) : props.schedule), [folds, props.schedule])
   const request = props.focusRequest
@@ -84,7 +111,7 @@ export function useMassFolds<
     const found = new Map<string, string>()
     if (!folds) return found
     for (const row of folds.model.relationships) {
-      if (!isMassFold(row.id)) continue
+      if (!folds.stands.has(row.id) || folds.folds.has(row.id)) continue
       const item = row.before ?? row.after
       if (!item) continue
       const fold = [item.from, item.to].find(end => folds.folds.has(end))

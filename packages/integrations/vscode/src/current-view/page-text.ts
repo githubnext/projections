@@ -8,7 +8,9 @@ export const modeNames: Record<string, string> = {
   swipe: 'Swipe',
 }
 
-const plural = (count: number, noun: {singular: string; plural: string}) => `${count} ${count === 1 ? noun.singular : noun.plural}`
+/** `count` in a figure's words, else its kind as written: `12 jobs`, `service (3)`. */
+const counted = (count: number, figure: ViewFigure) =>
+  figure.noun ? `${count} ${count === 1 ? figure.noun.singular : figure.noun.plural}` : `${figure.kind ?? ''} (${count})`
 
 /** `12 jobs (+5 −1 ~2)`: a figure and its changes. */
 export function figureText(figure: ViewFigure): string {
@@ -17,7 +19,7 @@ export function figureText(figure: ViewFigure): string {
     ...(figure.removed !== undefined && figure.removed !== 0 ? [`−${figure.removed}`] : []),
     ...(figure.modified !== undefined && figure.modified !== 0 ? [`~${figure.modified}`] : []),
   ]
-  return `${plural(figure.count, figure.noun)}${deltas.length ? ` (${deltas.join(' ')})` : ''}`
+  return `${counted(figure.count, figure)}${deltas.length ? ` (${deltas.join(' ')})` : ''}`
 }
 
 /** The mode line: the mode shown, the ones offered (in the host's order) and how it is shown. */
@@ -47,6 +49,7 @@ function changeLines(page: PageView): string[] {
       .filter(([status, count]) => status !== 'unchanged' && count > 0)
       .map(([status, count]) => `${count} ${status}`)
     lines.push(`Changes: ${counts.length ? counts.join(', ') : 'none'} of ${page.rows ?? 0} items.`)
+    if (page.noChanges) lines.push(page.noChanges)
   }
   // Identity changes (a rename, split or merge) are `unchanged`, but changes.
   const changed = (page.items ?? []).filter(

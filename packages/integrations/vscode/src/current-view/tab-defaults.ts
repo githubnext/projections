@@ -1,37 +1,40 @@
-import {resolved, type TabDefaults, type TabFacts} from './types.ts'
+import {resolved, type TabFacts} from './types.ts'
 
-/** What the tools take from a tab's facts. */
-export function tabDefaults(facts: TabFacts): TabDefaults {
+/**
+ * What a projection tab shows, as the CLI's one tool-defaults pass reads a view (`tools/defaults`, the shape the
+ * viewer's `control/defaults` carries): its projection, choice, pair, definition and how its page presents it, and how
+ * notes name it. The CLI decides what each tool takes from it, and says so.
+ */
+export function tabView(facts: TabFacts): Record<string, unknown> {
+  const page = facts.page
+  const positive = (value: number | undefined) => (value !== undefined && value !== 0 ? value : undefined)
   return {
-    folder: facts.folder,
     projection: facts.projection,
     title: facts.title,
-    choice: facts.choice.name,
-    pinned: facts.pinned,
-    ...(facts.after ? {pair: {...(facts.before ? {before: resolved(facts.before)} : {}), after: resolved(facts.after)}} : {}),
-    ...(facts.definitionRevision ? {definitionRevision: facts.definitionRevision} : {}),
-    ...(facts.parts ? {parts: facts.parts} : {}),
-    ...(facts.page
-      ? {
-          view: {
-            ...(facts.page.mode ? {mode: facts.page.mode} : {}),
-            ...(facts.page.progress !== undefined ? {progress: facts.page.progress} : {}),
-            ...(facts.page.colorMode ? {theme: facts.page.colorMode} : {}),
-            ...(facts.page.width !== undefined && facts.page.width !== 0 ? {width: facts.page.width} : {}),
-            ...(facts.page.height !== undefined && facts.page.height !== 0 ? {height: facts.page.height} : {}),
-          },
-        }
-      : {}),
+    compared: `${facts.choice.name}${facts.pinned ? ', pinned to the tab' : ''}`,
+    pair: facts.after ? {before: facts.before ? resolved(facts.before) : null, after: resolved(facts.after)} : null,
+    parts: facts.parts ?? null,
+    mode: page?.mode ?? null,
+    progress: page?.progress ?? null,
+    theme: page?.colorMode ?? null,
+    width: positive(page?.width) ?? null,
+    height: positive(page?.height) ?? null,
+    definitionRevision: facts.definitionRevision ?? null,
+    surface: `the "${facts.title}" tab`,
   }
 }
 
-/** A screenshot of the tab's projection takes how the page presents it: its mode, progress, theme and size. */
-export function presentAsShown(args: Record<string, unknown>, view: NonNullable<TabDefaults['view']>): void {
-  const {mode, progress, theme, width, height} = view
-  const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, Math.round(value)))
-  if (args.mode === undefined && mode && mode !== 'swipe') args.mode = mode
-  if (args.progress === undefined && progress !== undefined) args.progress = progress
-  if (args.theme === undefined && theme) args.theme = theme
-  if (args.width === undefined && width !== undefined && width !== 0) args.width = clamp(width, 320, 2560)
-  if (args.height === undefined && height !== undefined && height !== 0) args.height = clamp(height, 240, 1600)
+/** The tools whose omitted projection (and revisions) come from the projection tab the person is looking at. */
+const viewDefaulted = new Set(['compare', 'check', 'open_projection', 'set_part', 'screenshot', 'describe_part'])
+
+/**
+ * Whether a tool takes anything from the tab the person is looking at. A saved document is its own projection, and
+ * opens without the repository: nothing to take, so no backend is asked (outside Git there is none).
+ */
+export function takesViewDefaults(name: string, input: Record<string, unknown>): boolean {
+  if (name === 'open_projection' && typeof input.document === 'string') return false
+  return viewDefaulted.has(name)
 }
+
+/** How tool notes read when no projection tab is open. */
+export const noTab = {missing: 'no projection tab is open', suggested: 'no projection tab is open'}

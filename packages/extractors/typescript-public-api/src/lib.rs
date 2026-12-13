@@ -26,7 +26,7 @@ pub fn descriptor() -> Descriptor {
         trust: Trust::None,
         access: projections_extractor_sdk::Access::Checkout,
         determinism: projections_extractor_sdk::Determinism::Environmental,
-        inputs: json!({"tsconfig":"tsconfig.json path","tsconfigs":"Several tsconfig.json paths, instead of tsconfig","entrypoints":"Source paths, an export subpath-to-source map, or several packages' maps in an array"}),
+        inputs: json!({"tsconfig":"tsconfig.json path","tsconfigs":"Several tsconfig.json paths, instead of tsconfig","entrypoints":"Source paths, an export subpath-to-source map (null excludes a subpath, as in exports), or several packages' maps in an array"}),
         template_inputs: None,
         // Checking a mid-size package with a cold cache outlasts the 30-second default; explore sizes each proposal's own.
         template_execution: None,

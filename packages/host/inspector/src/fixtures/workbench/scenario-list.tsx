@@ -4,7 +4,7 @@ import {Search} from 'lucide-react'
 import type {FixtureCatalog, FixtureScenario} from '../../types.js'
 import {StatusIcon, summary} from './checks.js'
 import type {ScenarioChecks} from './checks.js'
-import {plural} from '../../plural.js'
+import {countWords, plural} from '../../plural.js'
 
 function scenarioMeta(scenario: FixtureScenario): string {
   if (scenario.error) return 'Unavailable'
@@ -49,7 +49,7 @@ export function ScenarioList({
         <Input
           type="search"
           aria-label="Filter scenarios"
-          placeholder={`Filter ${plural(catalog.scenarios.length, 'scenario')}`}
+          placeholder={`Filter ${plural(catalog.scenarios.length, countWords.scenario)}`}
           value={query}
           onChange={event => setQuery(event.target.value)}
           className="pj:h-7 pj:pl-7 pj:text-xs pj:md:text-xs"

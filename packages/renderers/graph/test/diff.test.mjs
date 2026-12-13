@@ -8,9 +8,10 @@ import {badgeIconNames} from '@githubnext/projections-renderer-sdk/protocol'
 import {dependencyFacts, dependencyNouns} from '../node_modules/.cache/test/dependencies/facts.js'
 import {versionBump, versionStatus} from '../node_modules/.cache/test/dependencies/versions.js'
 import {rootChanges} from '../node_modules/.cache/test/dependencies/project-data.js'
+import {packageFields} from '../node_modules/.cache/test/dependencies/package-fields.js'
 import {actionPart, attributeChanges, infrastructureStatus, presentsPlan} from '../node_modules/.cache/test/infrastructure/resources.js'
 import {infrastructureFacts, planFacts} from '../node_modules/.cache/test/infrastructure/facts.js'
-import {graphNouns} from '../node_modules/.cache/test/nouns.js'
+import {declaredNouns} from '../node_modules/.cache/test/declared-nouns.js'
 
 const engine = createNativeEngine()
 const fixture = name => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'))
@@ -53,17 +54,12 @@ test('a version change names the part that moved', () => {
     after: {id: 'p', kind: 'package', label: 'p', data: {version: after}},
   })
   assert.deepEqual(
-    versionStatus(change('4.21.2', '5.1.0'), {bump: true})?.map(part => part.label),
+    versionStatus(change('4.21.2', '5.1.0'))?.map(part => part.label),
     ['Major upgrade'],
   )
   assert.deepEqual(
-    versionStatus(change('1.2.4', '1.2.3'), {bump: true})?.map(part => part.label),
+    versionStatus(change('1.2.4', '1.2.3'))?.map(part => part.label),
     ['Patch downgrade'],
-  )
-  assert.deepEqual(
-    versionStatus(change('4.21.2', '5.1.0'))?.map(part => part.label),
-    ['Upgraded'],
-    'other modes keep the direction only',
   )
 })
 
@@ -192,6 +188,37 @@ test('what terraform modules declare is no plan: no plan facts, and changes to c
   assert.deepEqual(attributeChanges(eip), [{key: 'count', before: 'var.enable_nat_gateway ? 1 : 0', after: 'local.nat_gateway_count'}])
 })
 
+test("a resource's own top-level data fields show when they change, never the plan's own", async () => {
+  const model = await compare(fixture('route-gates-before'), fixture('route-gates-after'))
+  const route = model.entities.find(row => row.id === 'aws_route.public_internet_gateway')
+  assert.deepEqual(attributeChanges(route), [
+    {key: 'count', before: 'var.create_igw ? 1 : 0', after: 'local.create_public_subnets && var.create_igw ? 1 : 0'},
+  ])
+  // Plan fields are said by the card's status words, and its address by its label and Moved word; values come first,
+  // then the resource's other fields.
+  const resource = (data, action) => ({id: 'r', kind: 'resource', label: 'r', data: {...data, ...(action ? {action} : {})}})
+  const row = {
+    id: 'r',
+    status: 'modified',
+    before: resource({values: {size: 1}, version: '1.0', replaceReason: 'a', address: 'a.r'}, 'update'),
+    after: resource({values: {size: 2}, version: '1.1', replaceReason: 'b', address: 'b.r'}, 'replace'),
+  }
+  assert.deepEqual(attributeChanges(row), [
+    {key: 'size', before: '1', after: '2'},
+    {key: 'version', before: '1.0', after: '1.1'},
+  ])
+  // A module version bump: terraform-modules copies values.version to data.version, unquoted; its change shows once.
+  const module = version => ({
+    id: 'm',
+    kind: 'module',
+    label: 'm',
+    data: {source: 'org/vpc/aws', version, values: {source: '"org/vpc/aws"', version: `"${version}"`}},
+  })
+  assert.deepEqual(attributeChanges({id: 'm', status: 'modified', before: module('5.0'), after: module('5.1')}), [
+    {key: 'version', before: '"5.0"', after: '"5.1"'},
+  ])
+})
+
 test('every planned action is a badge and a word, as the change kinds are', () => {
   const actions = ['create', 'delete', 'replace', 'update', 'deploy', 'read', 'import', 'forget']
   const parts = actions.map(action => actionPart(action))
@@ -217,7 +244,7 @@ test('the bicep plan facts', async () => {
   assert.deepEqual(words(planFacts(await compare(fixture('azure-before'), fixture('azure-after')))), ['3 to add', '2 to change'])
 })
 
-test('the dependency graph names its kinds for the summary bar: workspaces, packages, then dependencies', async () => {
+test('the dependency graph names its kinds for the summary bar: workspaces, packages and dependencies, in count order', async () => {
   const before = fixture('npm-workspace-v1'),
     after = fixture('npm-workspace-v2')
   const model = await compare(before, after)
@@ -228,12 +255,34 @@ test('the dependency graph names its kinds for the summary bar: workspaces, pack
   assert.deepEqual(nouns['devDependencies'], {singular: 'dev dependency', plural: 'dev dependencies'})
   assert.equal(nouns['resolved'], false)
   const items = summaryItems({mode: 'comparison', before, after, comparison: await engine.compare(before, after)}, nouns)
+  const workspaces = items.find(item => item.kind === 'package')
+  assert.deepEqual(workspaces?.noun.plural, 'workspaces')
+  assert.equal(workspaces.count, after.entities.filter(entity => entity.kind === 'package').length)
+  assert.equal(items.find(item => item.kind === 'external-package')?.noun.plural, 'packages')
+  // Entities, then relationships, each by count: the nouns don't order them.
+  const entities = items.filter(item => item.collection === 'entities').map(item => item.count)
   assert.deepEqual(
-    items.map(item => item.noun.plural),
-    ['workspaces', 'packages', 'dependencies'].filter(plural => items.some(item => item.noun.plural === plural)),
+    entities,
+    entities.toSorted((a, b) => b - a),
   )
-  assert.equal(items[0].kind, 'package')
-  assert.equal(items[0].count, after.entities.filter(entity => entity.kind === 'package').length)
+})
+
+test("the Composer monorepo's summary bar counts projects, packages and dependencies, and its root's PHP is a line", async () => {
+  const before = fixture('composer-storefront-2024'),
+    after = fixture('composer-storefront-2025')
+  const model = await compare(before, after)
+  const nouns = dependencyNouns(model)
+  assert.deepEqual(nouns.project, {singular: 'project', plural: 'projects'})
+  assert.deepEqual(nouns.replaces, {singular: 'replaced project', plural: 'replaced projects'})
+  // The search package arrives as a project; PHPUnit and its sebastian/version cross a major version, Guzzle a minor.
+  assert.equal(model.entities.find(row => row.id === 'project:packages%2Fsearch').status, 'added')
+  const facts = words(dependencyFacts(model))
+  assert.ok(facts.includes('2 major upgrades') && facts.some(fact => fact.endsWith('minor upgrades')), facts.join(', '))
+  const root = model.entities.find(row => row.id === 'project:.')
+  assert.deepEqual(
+    rootChanges(root).map(line => line.key),
+    ['php', 'platform'],
+  )
 })
 
 test("a DAG's summary bar counts its precedes relationships as dependencies, not as a verb", () => {
@@ -245,11 +294,56 @@ test("a DAG's summary bar counts its precedes relationships as dependencies, not
     entities: [job('build'), job('test'), job('deploy')],
     relationships: [precedes('build', 'test'), precedes('test', 'deploy')],
   }
-  const items = summaryItems({mode: 'extraction', extraction}, graphNouns)
+  const items = summaryItems({mode: 'extraction', extraction}, declaredNouns)
   assert.deepEqual(
     items.map(item => summaryCountText(item.count, item.noun)),
     ['3 jobs', '2 dependencies'],
   )
-  const one = summaryItems({mode: 'extraction', extraction: {...extraction, relationships: [precedes('build', 'test')]}}, graphNouns)
+  const one = summaryItems({mode: 'extraction', extraction: {...extraction, relationships: [precedes('build', 'test')]}}, declaredNouns)
   assert.equal(summaryCountText(one[1].count, one[1].noun), '1 dependency')
+})
+
+test('the graph and DAG count the containment and memberships they draw as edges', () => {
+  const extraction = {
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [
+      {id: 'a', kind: 'module', label: 'a'},
+      {id: 'b', kind: 'module', label: 'b'},
+    ],
+    relationships: [{id: 'a>b', kind: 'contains', from: 'a', to: 'b'}],
+  }
+  // Architecture and infrastructure draw containment as boundaries and leave it out in their \`nounsOf\`.
+  const items = summaryItems({mode: 'extraction', extraction}, declaredNouns)
+  assert.deepEqual(
+    items.map(item => summaryCountText(item.count, item.noun)),
+    ['2 modules', '1 containment link'],
+  )
+})
+
+test("a package's card shows what changed beside its version, but not what only restates it", () => {
+  const cobra = data => ({id: 'package:cobra', kind: 'package', label: 'github.com/spf13/cobra', data})
+  const row = (before, after) => ({id: 'package:cobra', status: 'modified', before: cobra(before), after: cobra(after)})
+  // A Go replace directive dropped in the same change as a version bump.
+  assert.deepEqual(
+    packageFields(row({version: 'v1.8.1', replace: 'github.com/example/cobra v1.8.1-ledger.1'}, {version: 'v1.9.1'})).map(
+      ({key, before, after}) => ({key, before, after}),
+    ),
+    [{key: 'replace', before: 'github.com/example/cobra v1.8.1-ledger.1', after: undefined}],
+  )
+  // Where the new version resolved from, its hash and its Git pin only repeat the version.
+  const pinned = version => ({
+    version,
+    resolved: `https://registry.example/cobra-${version}.tgz`,
+    integrity: `sha-${version}`,
+    revision: `${version}0`.padEnd(40, 'a'),
+  })
+  assert.deepEqual(packageFields(row(pinned('1.8.1'), pinned('1.9.1'))), [])
+  // With the version unchanged, a Git revision is the change, shortened as Git shortens it.
+  assert.deepEqual(
+    packageFields(row({version: '4.9.4', revision: 'a'.repeat(40)}, {version: '4.9.4', revision: 'b'.repeat(40)})).map(
+      ({key, before, after}) => ({key, before, after}),
+    ),
+    [{key: 'revision', before: 'a'.repeat(12), after: 'b'.repeat(12)}],
+  )
 })

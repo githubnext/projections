@@ -1,9 +1,5 @@
-// Where routes meet one side of a card.
-
-/** Most space between the ports of neighbouring routes on one side of a card. */
-export const portSpacing = 16
-/** Least distance from a port to the corners of its side. */
-export const portInset = 16
+import {portSpacing, portInset} from '../constants.js'
+export {portSpacing, portInset} from '../constants.js'
 
 /**
  * Where `count` routes meet one side of a card (or a row), as offsets from

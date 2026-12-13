@@ -637,3 +637,202 @@ source = { registry = "https://a.example/simple" }
     assert_eq!(numpy("2.1.0"), ">=2");
     let _ = fs::remove_dir_all(&root);
 }
+
+/// The comparison of a project whose `pyproject.toml` reads `before`, then `after`.
+fn compare_manifests(name: &str, before: &str, after: &str) -> (Value, Value, Value) {
+    let base_root = scratch(&format!("{name}-before"), &[("pyproject.toml", before)]);
+    let head_root = scratch(&format!("{name}-after"), &[("pyproject.toml", after)]);
+    let base = extract(&base_root, json!({})).unwrap();
+    let head = extract(&head_root, json!({})).unwrap();
+    let _ = fs::remove_dir_all(&base_root);
+    let _ = fs::remove_dir_all(&head_root);
+    let comparison = projections_comparator_default::compare(&base, &head, &json!({})).unwrap();
+    (base, head, comparison)
+}
+
+/// The project's change in `comparison` and the data fields that differ between `base` and `head`.
+fn changed_fields(base: &Value, head: &Value, comparison: &Value) -> Vec<String> {
+    assert_eq!(
+        comparison["changes"],
+        json!([{"after":["project:app"],"before":["project:app"],"collection":"entities","correspondence":"exact","id":"project:app","status":"modified"}]),
+        "{comparison:#}"
+    );
+    let (before, after) = (&entity(base, "project:app")["data"], &entity(head, "project:app")["data"]);
+    let mut keys: Vec<&String> = before
+        .as_object()
+        .unwrap()
+        .keys()
+        .chain(after.as_object().unwrap().keys())
+        .collect();
+    keys.sort();
+    keys.dedup();
+    keys.into_iter()
+        .filter(|k| before.get(k.as_str()) != after.get(k.as_str()))
+        .cloned()
+        .collect()
+}
+
+const BUILD_SYSTEM: &str = "[build-system]\nrequires = [\"hatchling>=1.25\"]\nbuild-backend = \"hatchling.build\"\n";
+
+#[test]
+fn a_requires_python_change_modifies_the_project() {
+    let manifest = |requires: &str| format!("[project]\nname = \"app\"\nrequires-python = \"{requires}\"\n");
+    let (base, head, comparison) = compare_manifests("requires-python", &manifest(">=3.11"), &manifest(">=3.11.5"));
+    assert_eq!(entity(&base, "project:app")["data"]["requiresPython"], ">=3.11");
+    assert_eq!(entity(&head, "project:app")["data"]["requiresPython"], ">=3.11.5");
+    assert_eq!(changed_fields(&base, &head, &comparison), ["requiresPython"]);
+}
+
+#[test]
+fn a_build_backend_change_modifies_the_project() {
+    let after = BUILD_SYSTEM
+        .replace("hatchling>=1.25", "setuptools>=61")
+        .replace("hatchling.build", "setuptools.build_meta");
+    let project = "[project]\nname = \"app\"\n";
+    let (base, head, comparison) = compare_manifests("build-backend", &format!("{project}{BUILD_SYSTEM}"), &format!("{project}{after}"));
+    assert_eq!(entity(&base, "project:app")["data"]["buildBackend"], "hatchling.build");
+    assert_eq!(entity(&head, "project:app")["data"]["buildBackend"], "setuptools.build_meta");
+    assert_eq!(entity(&head, "project:app")["data"]["buildRequires"], json!(["setuptools>=61"]));
+    assert_eq!(changed_fields(&base, &head, &comparison), ["buildBackend", "buildRequires"]);
+}
+
+#[test]
+fn a_build_requirement_added_modifies_the_project_and_their_order_is_no_change() {
+    let project = "[project]\nname = \"app\"\n";
+    let added = BUILD_SYSTEM.replace("[\"hatchling>=1.25\"]", "[\"hatchling>=1.25\", \"hatch-vcs\"]");
+    let (base, head, comparison) = compare_manifests("build-requires", &format!("{project}{BUILD_SYSTEM}"), &format!("{project}{added}"));
+    assert_eq!(
+        entity(&head, "project:app")["data"]["buildRequires"],
+        json!(["hatch-vcs", "hatchling>=1.25"])
+    );
+    assert_eq!(changed_fields(&base, &head, &comparison), ["buildRequires"]);
+    // Build requirements aren't packages in the graph: only declared dependencies are.
+    assert_eq!(head["entities"].as_array().unwrap().len(), 1);
+
+    let reordered = BUILD_SYSTEM.replace("[\"hatchling>=1.25\"]", "[\"hatch-vcs\", \"hatchling>=1.25\"]");
+    let (_, _, comparison) = compare_manifests(
+        "build-requires-order",
+        &format!("{project}{added}"),
+        &format!("{project}{reordered}"),
+    );
+    assert_eq!(comparison["changes"], json!([]), "{comparison:#}");
+}
+
+#[test]
+fn a_manifest_without_requires_python_or_a_build_system_records_neither() {
+    for (name, manifest) in [
+        (
+            "no-build-fields",
+            "[project]\nname = \"app\"\nversion = \"1.0.0\"\ndependencies = []\n",
+        ),
+        (
+            "no-build-fields-poetry",
+            "[tool.poetry]\nname = \"app\"\nversion = \"1.0.0\"\n[tool.poetry.dependencies]\nclick = \"^8\"\n",
+        ),
+    ] {
+        let root = scratch(name, &[("pyproject.toml", manifest)]);
+        let extraction = extract(&root, json!({})).unwrap();
+        assert_eq!(
+            entity(&extraction, "project:app")["data"],
+            json!({"path":".","version":"1.0.0"}),
+            "{name}"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+    // Requirements files alone have no manifest to read them from.
+    let root = scratch("no-build-fields-requirements", &[("requirements.txt", "attrs==24.2.0\n")]);
+    let extraction = extract(&root, json!({})).unwrap();
+    assert_eq!(entity(&extraction, "project-root")["data"], json!({"path":"."}));
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn poetry_s_python_constraint_is_the_project_s_requires_python_unless_pep_621_names_one() {
+    let poetry = "[tool.poetry]\nname = \"app\"\n[tool.poetry.dependencies]\npython = \"^3.10\"\n";
+    let root = scratch("poetry-python", &[("pyproject.toml", poetry)]);
+    assert_eq!(
+        entity(&extract(&root, json!({})).unwrap(), "project:app")["data"]["requiresPython"],
+        "^3.10"
+    );
+    fs::write(
+        root.join("pyproject.toml"),
+        format!("[project]\nname = \"app\"\nrequires-python = \">=3.11\"\n{poetry}"),
+    )
+    .unwrap();
+    assert_eq!(
+        entity(&extract(&root, json!({})).unwrap(), "project:app")["data"]["requiresPython"],
+        ">=3.11"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_malformed_python_constraint_or_build_system_is_an_error() {
+    for (name, manifest, message) in [
+        (
+            "build-requires-not-an-array",
+            "[project]\nname = \"app\"\n[build-system]\nrequires = \"hatchling\"\n",
+            "build-system.requires must be an array",
+        ),
+        (
+            "build-requires-missing",
+            "[project]\nname = \"app\"\n[build-system]\nbuild-backend = \"hatchling.build\"\n",
+            "build-system.requires is required",
+        ),
+        (
+            "build-system-a-string",
+            "build-system = \"hatchling\"\n[project]\nname = \"app\"\n",
+            "build-system must be a table",
+        ),
+        (
+            "build-system-an-array",
+            "build-system = []\n[project]\nname = \"app\"\n",
+            "build-system must be a table",
+        ),
+        (
+            "build-backend-not-a-string",
+            "[project]\nname = \"app\"\n[build-system]\nrequires = []\nbuild-backend = 1\n",
+            "build-system.build-backend must be a string",
+        ),
+        (
+            "requires-python-not-a-string",
+            "[project]\nname = \"app\"\nrequires-python = 3.11\n",
+            "project.requires-python must be a string",
+        ),
+        (
+            "poetry-python-a-number",
+            "[tool.poetry]\nname = \"app\"\n[tool.poetry.dependencies]\npython = 311\n",
+            "tool.poetry.dependencies.python must be a version constraint",
+        ),
+        (
+            "poetry-python-a-path-table",
+            "[tool.poetry]\nname = \"app\"\n[tool.poetry.dependencies]\npython = {path = \"./local\"}\n",
+            "tool.poetry.dependencies.python must be a version constraint",
+        ),
+        (
+            "poetry-python-a-version-table",
+            "[tool.poetry]\nname = \"app\"\n[tool.poetry.dependencies]\npython = {version = \"^3.10\"}\n",
+            "tool.poetry.dependencies.python must be a version constraint",
+        ),
+        (
+            "poetry-python-empty",
+            "[tool.poetry]\nname = \"app\"\n[tool.poetry.dependencies]\npython = \"\"\n",
+            "tool.poetry.dependencies.python must be a version constraint",
+        ),
+    ] {
+        let root = scratch(name, &[("pyproject.toml", manifest)]);
+        let error = format!("{:#}", extract(&root, json!({})).unwrap_err());
+        assert!(error.contains(message), "{name}: {error}");
+        let _ = fs::remove_dir_all(&root);
+    }
+    // An empty `requires` is a build system that needs nothing installed, not a missing one.
+    let root = scratch(
+        "build-requires-empty",
+        &[("pyproject.toml", "[project]\nname = \"app\"\n[build-system]\nrequires = []\n")],
+    );
+    assert_eq!(
+        entity(&extract(&root, json!({})).unwrap(), "project:app")["data"]["buildRequires"],
+        json!([])
+    );
+    let _ = fs::remove_dir_all(&root);
+}

@@ -4,6 +4,14 @@ body {
   margin: 0;
   padding: 0;
 }
+/*
+ * The document is the stage's only scroller. An item the host selects is scrolled into view (the SDK's `reveal`): one
+ * taller than the frame from its start, which lands at this padding, where content starts below what the host overlays
+ * (`--pk-stage-padding-top`, which `.pk` defines below the root this has to be set on).
+ */
+html {
+  scroll-padding-top: max(var(--projections-stage-inset, var(--projections-space-3)), var(--projections-stage-inset-top, 0px));
+}
 /* The document is the stage, the host frame's own field (`color-surface-canvas`), so a renderer's edges never show a lighter page. */
 body {
   background: var(--projections-color-surface-canvas);
@@ -56,6 +64,12 @@ body {
   --band: var(--projections-color-surface-header);
   --inset: var(--projections-color-surface-inset);
   --divider: var(--projections-color-divider);
+  /*
+   * Halfway between the stage and a card, for something drawn as a card but quieter than one (a compact card). Text and
+   * the divider keep their contrast on it, since they keep it on both; where the two are one color (high contrast), so
+   * is it.
+   */
+  --raised-soft: color-mix(in srgb, var(--raised) 50%, var(--stage));
   /* Room with nothing in it (a filler row, a missing cell): a quiet hatch over the inset surface, never a blank. */
   --pk-vacant: repeating-linear-gradient(-45deg, var(--border) 0 1px, transparent 1px 6px), var(--inset);
   /* Highlights drawn behind plain text: neutral (hover, find matches) and per change, for word-level changes. */

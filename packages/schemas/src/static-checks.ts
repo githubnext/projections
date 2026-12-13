@@ -15,7 +15,10 @@ export type StaticChecks = [
   Check<Same<T.Provenance, Static<typeof S.ProvenanceSchema>>>,
   Check<Same<T.ExtractionDocument, Static<typeof S.ExtractionDocumentSchema>>>,
   Check<Same<T.ComparisonDocument, Static<typeof S.ComparisonDocumentSchema>>>,
-  Check<Same<T.ArtifactManifest, Static<typeof S.ArtifactManifestSchema>>>,
+  // A manifest is any version a reader accepts: the current schema's or version 0's.
+  Check<Same<T.ArtifactManifest, Static<typeof S.ArtifactManifestSchema> | Static<typeof S.ArtifactManifestV0Schema>>>,
+  // An extracted entry's paths are strings, not unknown: the projection schemas keep their path schemas' types.
+  Check<Same<Extract<T.ArtifactProjection, {status: 'extracted'}>['path'], string>>,
   // A scenario is the schema's stricter `oneOf`: one extraction, or before and after.
   Check<[T.Scenario] extends [Static<typeof S.ScenarioSchema>] ? true : false>,
   Check<Same<T.ScenarioExtraction, Static<typeof S.ScenarioExtractionSchema>>>,
@@ -29,6 +32,7 @@ export function domainTypeChecks(db: T.DatabaseExtraction, metrics: T.MetricsExt
       const _type: string = entity.data.type
       const _databaseType: string | null | undefined = entity.data.databaseType
       const _nullable: boolean | undefined = entity.data.nullable
+      const _list: boolean | undefined = entity.data.list
     }
     if (T.isKind(entity, 'table')) {
       // @ts-expect-error A kind the schema doesn't type has no typed fields.
@@ -41,14 +45,18 @@ export function domainTypeChecks(db: T.DatabaseExtraction, metrics: T.MetricsExt
       const _columns: string[] | undefined = relationship.data.columns
     }
   }
-  const _value: number = metrics.entities[0]!.data.value
+  for (const entity of metrics.entities) {
+    const _value: number = entity.data.value
+  }
   for (const entity of api.entities) {
     if (T.isKind(entity, 'method')) {
       const _signature: string = entity.data.signature
     }
   }
   if (any.schema === 'metrics/v0') {
-    const _metric = any.entities[0]!.data.value satisfies number
+    for (const entity of any.entities) {
+      const _metric = entity.data.value satisfies number
+    }
   }
   const _general: T.Extraction = db
 }

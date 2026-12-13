@@ -170,11 +170,12 @@ pub(super) fn defaults_json(defaults: &ViewDefaults) -> Value {
         "scenario": defaults.scenario,
         "parts": defaults.parts, "mode": defaults.mode, "progress": defaults.progress, "theme": defaults.theme,
         "width": defaults.width, "height": defaults.height, "definitionRevision": defaults.definition_revision,
-        "document": defaults.document, "documentBundle": defaults.document_bundle,
+        "document": defaults.document, "documentBundle": defaults.document_bundle, "surface": defaults.surface,
     })
 }
 
-fn parse_defaults(value: &Value) -> Option<ViewDefaults> {
+/// The defaults a host sends as `control/defaults` carries them (VS Code's `tools/defaults`).
+pub fn parse_defaults(value: &Value) -> Option<ViewDefaults> {
     Some(ViewDefaults {
         projection: value["projection"].as_str()?.to_owned(),
         title: value["title"].as_str().unwrap_or_default().to_owned(),
@@ -192,12 +193,13 @@ fn parse_defaults(value: &Value) -> Option<ViewDefaults> {
         definition_revision: value["definitionRevision"].as_str().map(str::to_owned),
         document: value["document"].as_str().map(str::to_owned),
         document_bundle: value["documentBundle"].as_str().map(str::to_owned),
+        surface: value["surface"].as_str().map(str::to_owned),
     })
 }
 
-/// The definition the viewer's projection has in the working tree.
-async fn definition(shared: &Shared, projection: &str) -> Value {
-    super::get(&shared.service, "/api/definitions?ref=working-tree")
+/// The definition the viewer's projection has at `revision`, the one the view applies.
+async fn definition(shared: &Shared, projection: &str, revision: &str) -> Value {
+    super::get(&shared.service, &format!("/api/definitions?ref={}", super::show::encode(revision)))
         .await
         .ok()
         .and_then(|list| {
@@ -217,7 +219,10 @@ pub(super) async fn defaults(shared: &Shared, view: &NamedView) -> Option<ViewDe
     let document = view.document();
     let definition = match &document {
         Some(opened) => crate::document_renderer::definition(&opened.document).clone(),
-        None => definition(shared, &projection).await,
+        None => {
+            let revision = state["description"]["definition"]["revision"].as_str().unwrap_or("working-tree");
+            definition(shared, &projection, revision).await
+        }
     };
     let page = &control["page"];
     let shown = page["summary"]["projection"]["id"] == projection.as_str();
@@ -242,6 +247,7 @@ pub(super) async fn defaults(shared: &Shared, view: &NamedView) -> Option<ViewDe
             .as_ref()
             .and_then(|opened| opened.bundle.as_ref())
             .map(|bundle| bundle.display().to_string()),
+        surface: None,
         projection,
     })
 }
@@ -337,6 +343,7 @@ async fn refresh(shared: &Shared, view: &NamedView) -> Outcome {
             return Outcome::failure(message);
         }
     } else {
+        super::show::redescribe(shared, view).await;
         view.state.send_modify(ViewState::refresh);
     }
     let pages = settled(shared, view, Duration::from_secs(120)).await;

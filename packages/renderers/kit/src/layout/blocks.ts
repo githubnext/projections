@@ -1,15 +1,8 @@
 // Sibling blocks: many cards with the same relationships, wrapped into one grid that ELK lays out as a single node.
 import type {Point} from '../edge-arrows.js'
 import {cardHeight, cardWidth, compareIds, type LayoutEdge, type LayoutNode} from './model.js'
-
-/** The fewest siblings wrapped into a block: fewer stand in their layer's row, as wide as a few cards. */
-export const blockMinimum = 6
-/** Space between the cards in a block, and between them and its edge. */
-export const blockGap = 16
-/** A block's padding round its cards: room for its caption above them. */
-export const blockPadding = {top: 40, side: 16, bottom: 16}
-/** How much wider than deep (across the layers, then along them) a block's grid aims to be. */
-const blockAspect = 3
+import {blockMinimum, blockGap, blockPadding, blockAspect} from '../constants.js'
+export {blockMinimum, blockGap, blockPadding} from '../constants.js'
 
 /** A laid-out block: its centre and size, like a card's, and its cards in reading order. */
 export interface LayoutBlock extends Point {

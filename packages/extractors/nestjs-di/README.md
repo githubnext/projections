@@ -40,13 +40,16 @@ The extractor runs in the Node helper shipped with Projections
 project's own toolchain:
 
 1. The repository's own `typescript` reads the bootstrap file to find the root
-   module, and transpiles application sources as they load, with the legacy
-   decorators and decorator metadata Nest requires; tsconfig `paths` and
-   `baseUrl` aliases and `.js` specifiers resolve to sources, in the bootstrap
-   file's import of the root module too. Each source loads as Node runs it: as
-   CommonJS, or, in a package whose `package.json` sets `"type": "module"` (or
-   as an `.mts` file), as a native ES module that keeps `import.meta` and
-   top-level `await`, imported through `module.registerHooks`.
+   module, and transpiles application sources (`.ts`, `.tsx`, `.mts` and `.cts`)
+   as they load, with the legacy decorators and decorator metadata Nest requires
+   and JSX as the tsconfig's `jsx` settings say (`react-jsx`, `react-jsxdev` or
+   `react`; JSX that `preserve`, `react-native` or no `jsx` setting leaves as
+   written is an error naming the file); tsconfig `paths` and `baseUrl` aliases
+   and `.js` specifiers resolve to sources, in the bootstrap file's import of
+   the root module too. Each source loads as Node runs it: as CommonJS, or, in a
+   package whose `package.json` sets `"type": "module"` (or as an `.mts` file),
+   as a native ES module that keeps `import.meta` and top-level `await`,
+   imported through `module.registerHooks`.
 2. The root module is loaded and composed with
    `NestFactory.createApplicationContext(root, {preview: true, snapshot: true})`.
    **Preview mode** scans every module and resolves every dependency, exactly as
@@ -91,6 +94,18 @@ its key, and never by position (identity version 3): a parameter inserted into a
 constructor, even a base class's that many providers inherit, adds one
 dependency per provider and changes no other. A `#` or `%` in a token is escaped
 (`string:CACHE%232`), so a token can't collide with another's occurrence.
+
+A token Nest makes up on every boot is identified by what doesn't change
+(identity version 4), so extracting the same commit twice gives the same IDs. A
+class `mixin()` renamed to random hex digits (each `BullModule.registerQueue`
+queue's options holder) is its declared name, `class:QueueOptionsHolder`, with
+its package as for any package class. A random part of a string token (21 hex
+digits, or a UUID) is replaced by the name of the module that registers it: a
+`ConfigurableModuleBuilder` without a `moduleName` gives
+`string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]`. Several alike in one module
+are numbered `#1`, `#2` in the order the module registers them, and one is
+numbered on whenever its ID is already another token's in a module that
+registers it (a class declared with a mixin's name, say).
 
 ## Requirements
 

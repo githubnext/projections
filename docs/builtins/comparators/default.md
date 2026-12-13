@@ -139,11 +139,12 @@ for more side-by-side examples.
 
 ## Related
 
-- Built-in comparator files that ship with Projections:
+- Comparator files that ship with Projections:
   [`api-compatibility`](../../../packages/comparators/api-compatibility/README.md),
-  [`runtime-policy`](../../../packages/comparators/runtime-policy/README.md),
-  and
-  [`agentic-workflows`](../../../packages/comparators/agentic-workflows/README.md).
+  built into the CLI and named by its ID (`"comparator": "api-compatibility"`);
+  [`runtime-policy`](../../../packages/comparators/runtime-policy/README.md) and
+  [`agentic-workflows`](../../../packages/comparators/agentic-workflows/README.md),
+  which you copy into the repository.
 - [Comparisons](../../contracts/comparisons.md) — the contract every comparison
   follows, regardless of which comparator produced it.
 
@@ -179,9 +180,9 @@ replacing it, so you only declare what's different.
 **In VS Code**, select **+ New Projection…** in the Projections view, choose
 **Write a custom extractor, renderer or comparator** › **Custom comparator**,
 and pick the built-in extractor it pairs with. VS Code scaffolds the definition,
-a commented starter comparator file (`<id>.comparator.yaml`), and its tests
-(`<id>.comparator.test.yaml`) under `.github/projections/<id>/`. You can also
-choose **Ask an agent to write it** and describe what you want the comparison to
+a commented starter comparator file (`comparator.yaml`), and its tests
+(`comparator.test.yaml`) in `.github/projections/<id>/`. You can also choose
+**Ask an agent to write it** and describe what you want the comparison to
 report.
 
 **With the CLI**:

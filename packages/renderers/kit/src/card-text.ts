@@ -1,9 +1,12 @@
 import type {Entity} from '@githubnext/projections-schemas'
-import {sentenceCase, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {svgStatusWidth} from './svg-status.js'
 import {statusParts, type StatusPart} from './emphasis.js'
 import {cardIconRoom, hasIcon} from './card-icons.js'
 import {wrapCut, wrapText} from './wrap.js'
+import {cutKeepingEnd} from './cut.js'
+import {cardTextMetrics, cardWidthRange, subtitleMetrics, kindLineLength, titleLines} from './constants.js'
+export {cardTextMetrics, cardWidthRange, subtitleMetrics, kindLineLength, titleLines} from './constants.js'
 
 /** A card's kind line, the small text above its label (see `GraphCanvasProps.kindLine` and `entityKindLine`). */
 export interface KindLineText {
@@ -25,42 +28,17 @@ export interface KindLineText {
 }
 
 /**
- * An entity kind as a card shows it when the renderer gives no kind line of its own. A plain word or phrase
- * (`resource`, `data-source`, `message_queue`) is a category, so it reads as a label in sentence case ("Resource",
- * "Data source", and "npm package", whose name is lowercase; see `sentenceCase`); anything code-like (dots, slashes,
- * colons, inner capitals, digits) is data, shown verbatim in mono.
+ * An entity kind as a card shows it when the renderer gives no kind line of its own: the renderer's declared word for
+ * it (`label`, `GraphCanvasProps.kindLabel`) exactly as declared, in sans ("Workspace"). Without one, a plain word or
+ * phrase (`resource`, `data-source`, `message_queue`) is a category, so it reads as words in sans, its case as
+ * written ("resource", "data source"; no casing is derived from it); anything code-like (dots, slashes, colons, inner
+ * capitals, digits) is data, shown verbatim in mono.
  */
-export function entityKindLine(kind: string): KindLineText {
+export function entityKindLine(kind: string, label?: string): KindLineText {
+  if (label !== undefined) return {text: label}
   if (!/^[a-z]+(?:[-_ ][a-z]+)*$/u.test(kind)) return {text: kind, identifier: true}
-  return {text: sentenceCase(kind.replaceAll(/[-_]+/gu, ' '))}
+  return {text: kind.replaceAll(/[-_]+/gu, ' ')}
 }
-
-/**
- * Graph card text in card units at the type scale's default extra-small size (12); a theme with another size scales
- * the advances (`textScale`, its size over 12). Advances are rounded up from Projector Mono's 0.62 em (7.44) and
- * Projector Sans's average (6.1 regular, 6.3 semibold), so text never needs more room than a card makes for it.
- */
-export const cardTextMetrics = {
-  /** Space between a card's sides and its text. */
-  inset: 16,
-  /** Space a comparison's centred status keeps from the card's sides; a status wider than the rest is cut short. */
-  footerInset: 8,
-  /** Where a file card's text starts, after its icon. */
-  fileInset: 40,
-  /** Baselines from a card's top: its first line (the kind line, or a file's path), and the label under a kind line. */
-  firstBaseline: 21,
-  labelBaseline: 41,
-  /** Space between the baselines of a label wrapped onto more lines (see `GraphCanvasProps.labelLines`). */
-  labelLine: 16,
-  /** Advance of a character of code (identifiers, versions, paths), of human text, and of a semibold label in sans. */
-  monoAdvance: 7.5,
-  proseAdvance: 6.6,
-  labelAdvance: 7,
-  /** Space between a kind line (and its note) and the detail at the card's right. */
-  detailGap: 8,
-  /** Most characters of a detail (a version) a card shows; longer ones end in an ellipsis. */
-  detailLength: 14,
-} as const
 
 /**
  * The room for one row of text in a card's footer band (a change line such as `Lifetime Scoped → Singleton`, above
@@ -72,33 +50,26 @@ export function cardFooterRoom(width: number): number {
   return width - 2 * cardTextMetrics.inset
 }
 
-/**
- * The narrowest and widest graph card, in card units (the widest grows by an icon's room on a card with an icon, see
- * `GraphCanvasProps.icon`). A graph's cards share one width, what its longest card text needs between the two (see
- * `graphCardWidth`), so a graph of short names packs densely and its layers stay aligned;
- * text longer than the widest card holds is cut short with an ellipsis, and the card's tooltip has it whole.
- */
-export const cardWidthRange = {min: 112, max: 216} as const
-
 /** The style text is drawn in on a card: code in monospace, human text in sans, and a sans label in semibold. */
 export type CardTextStyle = 'mono' | 'prose' | 'label'
 
+/** How far one character of a card text style advances, in card units at the default size. */
+const styleAdvances: Record<CardTextStyle, keyof typeof cardTextMetrics> = {
+  mono: 'monoAdvance',
+  prose: 'proseAdvance',
+  label: 'labelAdvance',
+}
+const advanceOf = (style: CardTextStyle): number => cardTextMetrics[styleAdvances[style]]
+
 /** Width of `text` drawn in `style`, in card units, at `textScale` times the default size. */
 export function cardTextWidth(text: string, style: CardTextStyle, textScale = 1): number {
-  const m = cardTextMetrics
-  return text.length * (style === 'mono' ? m.monoAdvance : style === 'prose' ? m.proseAdvance : m.labelAdvance) * textScale
+  return text.length * advanceOf(style) * textScale
 }
 
 /** `text` cut to at most `room` characters: whole when it fits, else its start and an ellipsis. */
 export function cutText(text: string, room: number): string {
   return text.length <= room ? text : `${text.slice(0, Math.max(1, room - 1))}…`
 }
-
-/**
- * A card's subtitle (see `GraphCanvasProps.subtitle`): human text under the label, `line` apart, its first baseline
- * `gap` under the text above it, on at most `lines` lines.
- */
-export const subtitleMetrics = {line: 16, gap: 17, lines: 3} as const
 
 /**
  * Human text in sans on lines `room` card units wide: whole words fill each line (a word wider than a line is cut), and
@@ -140,16 +111,20 @@ export function labelRoom(width: number, prose: boolean, textScale = 1, reserve 
 }
 
 /**
- * A card's label on lines of `room` characters: whole on one when it fits, else wrapped after its dots, slashes and
- * other separators, or before a capital inside a camelCase name or an opening bracket (see `wrapText`), onto at most `max` lines, the last
- * ending in an ellipsis when that isn't enough or a word is longer than a line. With `max` 1 (the default) a longer
- * label is cut to one line.
+ * A card's label on lines of `room` characters, by the wrap-before-truncating rule: whole on one when it fits, else
+ * wrapped between its words, after its dots, slashes and other separators, or before a capital inside a camelCase name
+ * or an opening bracket (see `wrapText`), onto at most `max` lines (`titleLines` by default). Only a label that needs
+ * more, or a word longer than a line, is cut, keeping its end (`cutKeepingEnd`), where names that share a start tell
+ * themselves apart. With `max` 1 (a file's path) a longer label is cut on its one line the same way.
  */
-export function cardLabelLines(label: string, room: number, max = 1): string[] {
-  if (label.length <= room || max <= 1) return [cutText(label, room)]
+export function cardLabelLines(label: string, room: number, max: number = titleLines): string[] {
+  if (label.length <= room) return [label]
+  if (max <= 1) return [cutKeepingEnd(label, room)]
   const lines = wrapText(label, room)
   if (lines.length <= max) return lines
-  return [...lines.slice(0, max - 1), cutText(lines.slice(max - 1).join(''), room)]
+  // The lines before the last are the label's own start, never cut (`wrapText` stops at a line it cuts).
+  const kept = lines.slice(0, max - 1)
+  return [...kept, cutKeepingEnd(label.slice(kept.join('').length), room)]
 }
 
 /**
@@ -157,7 +132,7 @@ export function cardLabelLines(label: string, room: number, max = 1): string[] {
  * length when it fits in `room`, else the narrowest line that wraps it onto no more lines than `room` does, so a long
  * name takes a balanced block, not one long line and a short one.
  */
-export function wrappedLabelRoom(label: string, room: number, max = 1): number {
+export function wrappedLabelRoom(label: string, room: number, max: number = titleLines): number {
   if (label.length <= room) return label.length
   if (max <= 1) return room
   const lines = Math.min(max, wrapText(label, room).length)
@@ -169,9 +144,6 @@ export function wrappedLabelRoom(label: string, room: number, max = 1): number {
   return room
 }
 
-/** Most characters of a kind line a boundary's heading shows; longer ones end in an ellipsis. */
-export const kindLineLength = 25
-
 /**
  * The card label width rule: the width a card's label needs, in card units, drawn in `style`. A label longer than
  * `room` characters (a line of the widest card) that wraps onto at most `lines` lines needs only the widest line of the
@@ -180,7 +152,7 @@ export const kindLineLength = 25
  * (`diffCardText`), so a graph of long dotted names (`GraphCanvasProps.labelLines`) is as narrow in diff mode as in
  * the others.
  */
-export function cardLabelWidth(label: string, style: 'mono' | 'label', room: number, lines = 1, textScale = 1): number {
+export function cardLabelWidth(label: string, style: 'mono' | 'label', room: number, lines: number = titleLines, textScale = 1): number {
   const wrapped = wrappedLabelRoom(label, room, lines)
   return wrapped < room ? wrapped * cardTextWidth('x', style, textScale) : cardTextWidth(label, style, textScale)
 }
@@ -193,7 +165,7 @@ export function cardLabelWidth(label: string, style: 'mono' | 'label', room: num
  * alone, never on the width its graph's cards share. Otherwise (one line, a label that fits, or a word longer than a
  * line, which no narrower block holds) it uses all the card holds, `fits`.
  */
-export function cardLabelWrapRoom(label: string, room: number, fits: number, lines = 1): number {
+export function cardLabelWrapRoom(label: string, room: number, fits: number, lines: number = titleLines): number {
   const block = wrappedLabelRoom(label, room, lines)
   return lines > 1 && block < room ? Math.min(fits, block) : fits
 }
@@ -236,6 +208,8 @@ export function noteParts(shown: string, context: number): {text: string; contex
 export interface GraphCardText {
   /** The renderer's kind line for an entity (`GraphCanvasProps.kindLine`); `entityKindLine` of its kind otherwise. */
   kindLine?: ((entity: Entity) => KindLineText | undefined) | undefined
+  /** The renderer's declared word for a kind's kind line (`GraphCanvasProps.kindLabel`), which `entityKindLine` shows. */
+  kindLabel?: ((kind: string) => string | undefined) | undefined
   /** A short code identifier right of the kind line, such as a version, cut to `cardTextMetrics.detailLength`. */
   detail?: ((entity: Entity) => string | undefined) | undefined
   /** Whether an entity's label is human language, measured in semibold sans; otherwise it is measured as code. */
@@ -249,7 +223,10 @@ export interface GraphCardText {
   status?: ((row: EntityChange<Entity>) => readonly StatusPart[] | undefined) | undefined
   /** Whether the card shows a comparison, so its width also holds the status footer; one revision has none. */
   comparing?: boolean
-  /** Most lines a label wraps onto (`GraphCanvasProps.labelLines`): the card then needs only its widest line's width. */
+  /**
+   * Most lines a label wraps onto (`GraphCanvasProps.labelLines`, `titleLines` by default): the card then needs only
+   * its widest line's width.
+   */
   labelLines?: number | undefined
   /** The theme's extra-small type size over the default 12: text, and the cards that hold it, scale with it. */
   textScale?: number
@@ -278,7 +255,7 @@ export function graphCardWidth(row: EntityChange<Entity>, text: GraphCardText = 
       need = Math.max(need, m.fileInset + label + m.inset)
       continue
     }
-    const kind = text.kindLine?.(entity) ?? entityKindLine(entity.kind)
+    const kind = text.kindLine?.(entity) ?? entityKindLine(entity.kind, text.kindLabel?.(entity.kind))
     const note = kindNote(kind, entity.confidence === 'inferred')
     const kindWidth =
       iconRoom +

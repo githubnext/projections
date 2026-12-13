@@ -62,14 +62,37 @@ export function View(props: RendererProps) {
 - **Changes scope** — When `scope` (`RendererProps.scope`, wired through
   `useTableProps`) hides unchanged rows, each contiguous hidden run collapses in
   sorted order into a single `Fold` row ("12 unchanged languages", using `noun`)
-  that expands in place and shares the table's border rule. A renderer that
-  folds this way (or with `useFolds`) declares
+  that expands in place and shares the table's border rule. A lone hidden row
+  between two shown ones stays a row, since its fold would take as much room;
+  the table reports it to the host (`useScopeKept`), which then doesn't count it
+  among the hidden, and so does `useFolds`. A renderer folding with `foldList`
+  itself reports `keptBeyondScope` of its entries the same way; the
+  `scope-hidden` renderer check fails a row drawn but counted hidden. A renderer
+  that folds this way (or with `useFolds`) declares
   `capabilities: {changesScope: true}`; one passing `MountOptions.scope`
   declares it already. Without it the host opens comparisons on All, so it never
   says rows are hidden that are drawn.
+- **Headings** — A heading wraps between its words like its column's cells, so
+  long headings narrow the table to its frame instead of pushing it past it. It
+  wraps onto at most three lines (`headingLines`, `tableHeadingLines`), then
+  ends in an ellipsis, with the whole heading as its tooltip; its accessible
+  name is always the whole heading. Pass `headingLines={null}` for no limit, or
+  a number for another one, and set a column's own `headingLines` to override
+  the table's for that column. The kit's `LineLimitedText` does this for other
+  text cut to a number of lines.
+- **Statuses** — A row's status of several parts (Renamed, Modified) wraps
+  between its parts in the Change column, each part whole on its line. The
+  status is laid out even while it fades, so its row keeps its height.
 - **Scrolling** — Tables wider than the frame scroll horizontally in their own
   container with the first column frozen (pass `frozen={false}` to let it scroll
   with the rest).
+- **Groups** — When rows belong to groups (the clauses of each grant),
+  `group(row)` returns the row's `{key, label}`. Each group gets one heading row
+  across the table, above its rows, so no column repeats its name. Groups keep
+  the order of their first rows, a sort orders rows within each group, and the
+  Changes scope folds each group's unchanged rows on their own. A heading is no
+  item: it is never ringed or marked, and what changed in its group is marked on
+  its rows. Rows of no group come first, under no heading.
 - **Content that wraps** — A column whose cells hold a list of values
   (`ValueList`) or a passage takes `wrap: true`. It takes the width the table
   has to spare, at least `--pk-table-wrap-min` (12rem), and its cells wrap there

@@ -52,10 +52,11 @@ test('the tab shows a provenance badge only when the result is unusual', () => {
 })
 
 test('Go to Source… lists the files behind a projection, grouped, in order', () => {
-  const docs = name => `${name}s/built-in.md`
+  const folders = {extractor: 'extractors', comparator: 'comparators', renderer: 'renderers'}
+  const docs = part => `${folders[part]}/built-in.md`
   // Built-ins only: the definition is the one file; the parts are their bundled docs and Configure….
   const builtIns = sourceItems({
-    definition: '.github/projections/packages.json',
+    definition: '.github/projections/packages/projection.json',
     parts: [
       {part: 'extractor', label: 'workspace-dependencies', docs: docs('extractor')},
       {part: 'comparator', label: 'default', docs: docs('comparator')},
@@ -65,7 +66,7 @@ test('Go to Source… lists the files behind a projection, grouped, in order', (
   assert.deepEqual(
     builtIns.map(item => [item.group, item.label, item.file ?? item.command ?? item.docs]),
     [
-      ['Definition', 'packages.json', '.github/projections/packages.json'],
+      ['Definition', 'projection.json', '.github/projections/packages/projection.json'],
       ['Extractor', 'workspace-dependencies (built-in)', docs('extractor')],
       ['Comparator', 'Default · Configure…', 'projections.configureComparator'],
       ['Renderer', 'dependencies (built-in)', docs('renderer')],
@@ -76,7 +77,7 @@ test('Go to Source… lists the files behind a projection, grouped, in order', (
   assert.equal(builtIns[2].docs, docs('comparator'))
   // A custom renderer (its source entry and scenarios), a comparator file with tests, a script extractor, an environment.
   const custom = sourceItems({
-    definition: '.github/projections/cards.json',
+    definition: '.github/projections/cards/projection.json',
     parts: [
       {part: 'extractor', label: 'node tools/extract.mjs', file: 'tools/extract.mjs'},
       {part: 'comparator', label: 'tools/cards.comparator.yaml', file: 'tools/cards.comparator.yaml'},
@@ -90,7 +91,7 @@ test('Go to Source… lists the files behind a projection, grouped, in order', (
   assert.deepEqual(
     custom.map(item => [item.group, item.file]),
     [
-      ['Definition', '.github/projections/cards.json'],
+      ['Definition', '.github/projections/cards/projection.json'],
       ['Extractor', 'tools/extract.mjs'],
       ['Comparator', 'tools/cards.comparator.yaml'],
       ['Comparator', 'tools/cards.comparator.test.yaml'],
@@ -109,7 +110,7 @@ test('Go to Source… lists the files behind a projection, grouped, in order', (
 
 test('the Definition view and Go to Source… share one model: the file, then each part with its own files under it', () => {
   const nodes = definitionModel({
-    definition: '.github/projections/cards.json',
+    definition: '.github/projections/cards/projection.json',
     parts: [
       {
         part: 'extractor',
@@ -133,7 +134,7 @@ test('the Definition view and Go to Source… share one model: the file, then ea
   const shape = list => list.map(node => [node.kind, node.label, node.value ?? null, shape(node.children)])
   // The definition file is named by its file; parts by their kind with their value verbatim; no Provenance.
   assert.deepEqual(shape(nodes), [
-    ['definition', 'cards.json', null, []],
+    ['definition', 'cards/projection.json', null, []],
     ['extractor', 'Extractor', 'workspace-dependencies', []],
     ['comparator', 'Comparator', 'tools/cards.comparator.yaml', [['tests', 'cards.comparator.test.yaml', null, []]]],
     [
@@ -152,7 +153,7 @@ test('the Definition view and Go to Source… share one model: the file, then ea
   assert.deepEqual(
     flattenSources(nodes).map(item => [item.group, item.file ?? item.docs]),
     [
-      ['Definition', '.github/projections/cards.json'],
+      ['Definition', '.github/projections/cards/projection.json'],
       ['Extractor', 'extractors/workspace-dependencies.md'],
       ['Comparator', 'tools/cards.comparator.yaml'],
       ['Comparator', 'tools/cards.comparator.test.yaml'],

@@ -19,6 +19,7 @@ pub mod address;
 pub mod client;
 pub mod documents;
 mod guard;
+pub mod modes;
 mod named;
 mod pages;
 pub mod registry;
@@ -337,6 +338,7 @@ impl Viewer {
         });
         tasks::track_builds(&shared);
         tasks::rebuild_on_save(&shared);
+        tasks::redescribe_on_change(&shared);
         if let Some(idle) = options.idle {
             tasks::stop_when_idle(&shared, idle);
         }

@@ -3,9 +3,8 @@ import type {ComparisonMode} from '@githubnext/projections-renderer-sdk/protocol
 import type {StageSubject, StageSurfaceMeasurement, StyledElement, StyleMeasurement, StyleTokens} from '../types.js'
 import type {CheckDriver} from './catalog.js'
 import {Passed, progressModes, limit, type Checks} from './support.js'
+import {textFloor, colorTolerance} from '../constants.js'
 
-/** Theme tokens a smaller text may never go below; `font-size-xs` and labels are 12px, and existing kit text uses 11px. */
-const textFloor = 11
 const hairlines = [1, 2]
 const listed = (values: readonly number[]) => [...new Set(values)].toSorted((a, b) => a - b).join(', ')
 const near = (value: number, allowed: readonly number[], tolerance: number) => allowed.some(item => Math.abs(item - value) <= tolerance)
@@ -83,7 +82,6 @@ function rgba(color: string): Rgba | undefined {
   return [r, g, b, a]
 }
 const distance = (a: Rgba, b: Rgba) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
-const colorTolerance = 4
 
 interface ThemeColors {
   names: string[]

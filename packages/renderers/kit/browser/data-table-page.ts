@@ -8,6 +8,7 @@ import {flushSync} from 'react-dom'
 import {createRoot} from 'react-dom/client'
 import type {TableRow} from '../src/table.js'
 import {DataTable, type DataTableColumn} from '../src/react/data-table.js'
+import {LineLimitedText} from '../src/react/line-limit.js'
 import {Fold} from '../src/react/fold.js'
 import {CardGrid, ContentView, EntityCard, Group, Stack} from '../src/react/layout-components.js'
 import {Tag} from '../src/react/type.js'
@@ -43,10 +44,30 @@ export interface TableMode {
   listed?: boolean
   /** The first column is each package's summary, wrapping within it (`wrap`), and one row's long summary changed. */
   headed?: boolean
+  /** Rows in groups by their name's first letter (`group`), each group's heading once above its rows. */
+  grouped?: boolean
+  /** An extraction, not a comparison: no Change column, each row as it is. */
+  extraction?: boolean
+  /** The first column draws each name itself (`render`), as plain text in its font (`code` or `text`). */
+  rendered?: 'code' | 'text'
+  /** The table on the stage on its own, as a renderer of one table draws it, not in a `Group`. */
+  bare?: boolean
+  /** Nine columns whose headings are longer than their values, wider together than the frame. */
+  wide?: boolean
+  /** Whether the first column is frozen (`frozen`); on by default. */
+  frozen?: boolean
+  /** Headings are buttons that sort (`onSortChange`). */
+  sortable?: boolean
+  /** The table's heading line limit (`headingLines`), when given; `null` for none. */
+  headingLines?: number | null
+  /** The connection column's own heading line limit, over the table's, when given. */
+  columnLines?: number | null
 }
 
 declare global {
   var showTable: (mode: TableMode) => void
+  /** `LineLimitedText` in a plain block (not a flex or grid item) of the width asked for, its words a paragraph. */
+  var showLineLimit: () => void
 }
 
 const columns: DataTableColumn<Package>[] = [
@@ -92,6 +113,13 @@ const longRows: TableRow<Package>[] = [
     after: {name: 'Linter', version: '3.0.0', files: 9, summary: summary('the second release, with fixes')},
     status: 'modified',
   },
+  // A summary that appears: from no value to one, a lone added pill (pydantic trial F-303c31f9c3d6).
+  {
+    id: 'schema',
+    before: {name: 'Schema', version: '1.0.0', files: 1},
+    after: {name: 'Schema', version: '1.0.0', files: 1, summary: 'extra_fields_behavior'},
+    status: 'modified',
+  },
   // An added row whose summary wraps onto a second line, so its height comes from the text, not the cell's minimum.
   {
     id: 'formatter',
@@ -102,6 +130,24 @@ const longRows: TableRow<Package>[] = [
       summary: 'Formats every workflow file it reads in the repository style and reports each line it changed',
     },
     status: 'added',
+  },
+  // A row whose version changed and whose unchanged summary wraps onto a second line: a row taller than one line, whose
+  // height needn't be even, with the version's pills centred down it.
+  {
+    id: 'parser',
+    before: {
+      name: 'Parser',
+      version: '2.0.0',
+      files: 6,
+      summary: 'Reads each workflow file into a tree of jobs, steps and the actions every step uses',
+    },
+    after: {
+      name: 'Parser',
+      version: '2.1.0',
+      files: 6,
+      summary: 'Reads each workflow file into a tree of jobs, steps and the actions every step uses',
+    },
+    status: 'modified',
   },
   // An identifier with no spaces, longer than its column, unchanged.
   {
@@ -210,21 +256,94 @@ const settingRows: TableRow<Setting>[] = [
   status: 'added' as const,
 }))
 
-/** The columns a mode shows: with the exports list, with the summary, or the plain ones. */
-function columnsOf({long = false, listed = false, headed = false}: TableMode): DataTableColumn<Package>[] {
+// Nine columns, as a renderer of a library's runtime adapters lays them out: headings longer than the values under them.
+const wideColumns: DataTableColumn<Package>[] = [
+  ...columns,
+  ...[
+    'Request handler (handle)',
+    'Static files (serve-static)',
+    'WebSocket helper (upgrade)',
+    'Static site generation (toSSG)',
+    'Connection info for the request it handles (getConnInfo)',
+    'Published to',
+  ].map((heading, index) => ({
+    id: `wide-${index}`,
+    label: heading,
+    value: (item: Package) => `${item.name.toLowerCase()}_${index}`,
+    font: 'code' as const,
+  })),
+]
+
+/** The columns a mode shows: with the exports list, with the summary, nine wide ones, or the plain ones. */
+function columnsOf({
+  long = false,
+  listed = false,
+  headed = false,
+  wide = false,
+  rendered,
+  columnLines,
+}: TableMode): DataTableColumn<Package>[] {
+  if (wide) {
+    // The connection column's own heading limit, when given.
+    return wideColumns.map(column =>
+      column.id === 'wide-4' && columnLines !== undefined ? {...column, headingLines: columnLines} : column,
+    )
+  }
+  if (rendered) {
+    // With the summary, it too is drawn by `render`, which returns nothing for a version without one.
+    const [first, ...rest] = long ? longColumns : columns
+    const drawn = rest.map(column => (column.id === 'summary' ? {...column, render: (item: Package) => item.summary} : column))
+    return first ? [{...first, font: rendered, render: item => item.name}, ...drawn] : drawn
+  }
   if (listed) return listedColumns
   if (headed) return [{id: 'summary', label: 'Summary', value: item => item.summary, wrap: true}, ...columns]
   return long ? longColumns : columns
 }
 
-/** The rows a mode shows: with long summaries, with a run the Changes scope folds, or the plain ones. */
-function rowsOf({long = false, folded = false, headed = false}: TableMode): TableRow<Package>[] {
+/** A row's group: the letter its name starts with in the version the table sorts by, as a heading. */
+const byLetter = (row: TableRow<Package>) => {
+  const name = (row.after ?? row.before)?.name ?? ''
+  return name ? {key: name.charAt(0), label: `Starting with ${name.charAt(0)}`} : undefined
+}
+// Two groups, each with a run of two unchanged rows, which the Changes scope folds on their own.
+const groupedRows: TableRow<Package>[] = [
+  ...foldedRows,
+  ...['Logger', 'Lexer', 'Linker'].map(name => ({
+    id: name.toLowerCase(),
+    before: {name, version: '1.0.0', files: 1},
+    after: {name, version: name === 'Linker' ? '1.1.0' : '1.0.0', files: 1},
+    status: name === 'Linker' ? ('modified' as const) : ('unchanged' as const),
+  })),
+]
+const groupedShown = new Set([...shown, 'linker'])
+const groupedScope = {changes: groupedShown, context: new Set<string>(), shown: groupedShown}
+
+// A summary that appears and wraps: nothing for Before's version, two lines for After's.
+const gainedRows: TableRow<Package>[] = [
+  ...longRows,
+  {
+    id: 'docs',
+    before: {name: 'Docs', version: '1.0.0', files: 3},
+    after: {
+      name: 'Docs',
+      version: '1.0.0',
+      files: 3,
+      summary: 'Builds the reference pages from every package it is given and links each symbol to its source line',
+    },
+    status: 'modified',
+  },
+]
+
+/** The rows a mode shows: in groups, with long summaries, with a run the Changes scope folds, or the plain ones. */
+function rowsOf({long = false, folded = false, grouped = false, headed = false, rendered}: TableMode): TableRow<Package>[] {
+  if (grouped) return groupedRows
+  if (long && rendered) return gainedRows
   if (long || headed) return longRows
   return folded ? foldedRows : rows
 }
 
 globalThis.showTable = mode => {
-  const {diff, progress, emphasis, folded = false, fit = false, settings = false} = mode
+  const {diff, progress, emphasis, folded = false, fit = false, settings = false, grouped = false} = mode
   if (settings) {
     flushSync(() => {
       root.render(
@@ -253,18 +372,26 @@ globalThis.showTable = mode => {
     })
     return
   }
+  const {extraction = false, bare = false, frozen = true, sortable = false} = mode
   const table = h(DataTable<Package>, {
     label: 'Packages',
     columns: columnsOf(mode).map(column => (fit ? {...column, width: 'fit' as const} : column)),
-    rows: rowsOf(mode),
-    comparing: true,
-    diff,
+    rows: extraction
+      ? rowsOf(mode)
+          .filter(row => row.after)
+          .map(row => ({id: row.id, after: row.after, before: row.after, status: 'unchanged' as const}))
+      : rowsOf(mode),
+    comparing: !extraction,
+    diff: diff && !extraction,
     progress,
-    emphasis: () => emphasis,
-    frozen: true,
+    emphasis: () => (extraction ? 0 : emphasis),
+    frozen,
+    ...(sortable ? {onSortChange: () => undefined} : {}),
+    ...(mode.headingLines === undefined ? {} : {headingLines: mode.headingLines}),
     selectedId: null,
     onSelect: () => undefined,
-    ...(folded ? {scope} : {}),
+    ...(folded ? {scope: grouped ? groupedScope : scope} : {}),
+    ...(grouped ? {group: byLetter, noun: 'packages'} : {}),
   })
   flushSync(() => {
     root.render(
@@ -273,12 +400,31 @@ globalThis.showTable = mode => {
         {className: 'pk', ...(folded ? {'data-mode': 'comparison', 'data-scope': 'changes'} : {})},
         h(ContentView, {
           children: [
-            h(Group, {key: 'group', title: 'Packages', children: table}),
+            bare ? h('div', {key: 'group'}, table) : h(Group, {key: 'group', title: 'Packages', children: table}),
             ...(folded ? [models(emphasis)] : []),
             // Tags beside it, in words and as code.
             h('p', {key: 'tags'}, h(Tag, {code: true, children: 'net/http'}), ' ', h(Tag, {children: 'Singleton'})),
           ],
         }),
+      ),
+    )
+  })
+}
+
+globalThis.showLineLimit = () => {
+  flushSync(() => {
+    root.render(
+      h(
+        'div',
+        {className: 'pk'},
+        h(
+          'p',
+          {id: 'limited', style: {width: '600px'}},
+          h(LineLimitedText, {
+            text: 'A paragraph of words long enough to wrap onto more than two lines once its box is narrowed',
+            lines: 2,
+          }),
+        ),
       ),
     )
   })

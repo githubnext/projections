@@ -1,9 +1,7 @@
 // Surfaces text sits on, for the `unchecked-surfaces` check (probe call `surfaces`): which element paints the surface
 // under a run of text, and whether it is a band across its unit.
 import {colorAlpha, px} from '../paint.js'
-
-/** How far, in CSS px, a band's sides may fall short of its unit's inner sides. */
-const reach = 1.5
+import {bandReach} from '../../constants.js'
 
 /** Whether an HTML element is a box painting a background. */
 function paintsBackground(style: CSSStyleDeclaration): boolean {
@@ -50,8 +48,8 @@ function spansUnit(surface: Element, unit: Element): boolean {
   const band = surface.getBoundingClientRect()
   const [left, right] = [box.left + px(style.borderLeftWidth), box.right - px(style.borderRightWidth)]
   const [top, bottom] = [box.top + px(style.borderTopWidth), box.bottom - px(style.borderBottomWidth)]
-  const across = Math.abs(band.left - left) <= reach && Math.abs(band.right - right) <= reach
-  return across && (Math.abs(band.top - top) <= reach || Math.abs(band.bottom - bottom) <= reach)
+  const across = Math.abs(band.left - left) <= bandReach && Math.abs(band.right - right) <= bandReach
+  return across && (Math.abs(band.top - top) <= bandReach || Math.abs(band.bottom - bottom) <= bandReach)
 }
 
 /** Whether a surface is one of a list's rows: beside a sibling of its kind (its tag and first class), as a band isn't. */

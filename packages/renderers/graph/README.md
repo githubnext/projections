@@ -21,11 +21,17 @@ presentations of this bundle, and their scenarios live in `scenarios.json` here.
   members (`data.workspaceMember`, as `workspace-dependencies` and
   `cargo-dependencies` write them), NuGet projects and target frameworks, Python
   projects (`python-dependencies`), or the `project` entities of
-  `bundler-dependencies`, `go-dependencies` and `mix-dependencies`: what each
-  one pulls in, directly and transitively. It replaces the former list renderer
+  `bundler-dependencies`, `go-dependencies`, `mix-dependencies` and
+  `composer-dependencies` (whose `replaces` relationships link a split
+  monorepo's root to the packages it replaces): what each one pulls in, directly
+  and transitively. It replaces the former list renderer
   (`@githubnext/projections-renderer-dependencies`), which only repeated the
   flat package list GitHub's dependency review already shows. See
   [Dependency graphs](#dependency-graphs).
+- `graph`, `graph-horizontal`, `dag` and `architecture` set a card's label in
+  sans when it reads as words ("Refresh upcoming and missing episodes") and in
+  monospace otherwise (`TmdbRefreshUpcomingEpisodes`), by the rule the
+  `code-font` check holds text to (the SDK's `readsAsProse`).
 - `graph`, `graph-horizontal`, `dag` and `architecture` show facts from `data`
   when asked, through controls a definition presets in
   `presentation.rendererOptions`: **Subtitle** (`subtitle`, a `/data/<field>`
@@ -71,7 +77,11 @@ presentations of this bundle, and their scenarios live in `scenarios.json` here.
   database, database server, cache or storage, `event` for a broker, queue,
   topic or subscription, `setting` for a parameter or connection string and
   `credential` for a secret parameter (an environment or other resource draws
-  none). An icon the **Icon** control names from the card's data comes first.
+  none). An icon the **Icon** control names from the card's data comes first. A
+  conditional resource's `data.condition` is its subtitle, `when <condition>`
+  (`kindSubtitle`), where the **Subtitle** control's field gives none; in the
+  diff, a modified card whose condition changed lists `condition old → new`
+  first among its changes instead (`src/architecture/conditions.ts`).
 - `infrastructure` presents
   [the infrastructure model](../../../docs/models/infrastructure-model.md)
   (`terraform-infrastructure`, `terraform-modules`, `azure-what-if`) as a
@@ -107,22 +117,24 @@ relationship (such as a toolset's tools that all require one scope) wrap into a
 block instead of one wide row: a captioned tray of cards in lines that ELK
 places as a single node, with one route from each source and one to each target
 (the kit's `GraphLayout.blocks`). A graph's cards share the width its longest
-card text needs, from 112 to 216 units (longer text ends in an ellipsis and the
-card's tooltip has it whole), and one revision's cards leave out the status
-footer a comparison reserves, so typical graphs open fitted with their text at
-full size. Comparisons animate in the comparison's own step order with the
-[renderer kit](../kit/README.md)'s staged graph canvas: Before and After keep
-the layers and order of the union of both revisions, the first step makes room
-for every arrival, the steps between hold still while entities fade in and out
-where they belong, and the last step closes the gaps. Every step keeps the
-union's boundaries, so a module emptied by removals stays a boundary, and when a
-revision's own layout would move a card or boundary through another, that end
-keeps the union's places instead. Removals fade before their gap closes,
-additions get room before they fade in, relationships fade with the endpoint
-that brings or takes them and crossfade when rewired between survivors, and
-routes morph with their cards. Framing covers every layout and never changes
-while scrubbing. Change emphasis follows the host's `highlighting` and is absent
-at both endpoints. Step boundaries are reported with `client.steps`.
+card text needs, from 112 to 216 units (a longer label wraps between its words
+onto up to three lines, the card growing to hold them, and only a label longer
+still is cut, keeping its end, with the card's tooltip holding it whole), and
+one revision's cards leave out the status footer a comparison reserves, so
+typical graphs open fitted with their text at full size. Comparisons animate in
+the comparison's own step order with the [renderer kit](../kit/README.md)'s
+staged graph canvas: Before and After keep the layers and order of the union of
+both revisions, the first step makes room for every arrival, the steps between
+hold still while entities fade in and out where they belong, and the last step
+closes the gaps. Every step keeps the union's boundaries, so a module emptied by
+removals stays a boundary, and when a revision's own layout would move a card or
+boundary through another, that end keeps the union's places instead. Removals
+fade before their gap closes, additions get room before they fade in,
+relationships fade with the endpoint that brings or takes them and crossfade
+when rewired between survivors, and routes morph with their cards. Framing
+covers every layout and never changes while scrubbing. Change emphasis follows
+the host's `highlighting` and is absent at both endpoints. Step boundaries are
+reported with `client.steps`.
 
 Every presentation also has a **Diff** mode: one static union of both revisions,
 laid out once (the union layout the animation passes through, so it stays close
@@ -195,41 +207,62 @@ the structure that explains a change and summarizes the rest:
   count differs between revisions is marked modified, and steps referencing
   folded packages map to their owners' summary cards.
 - **Summarized:** every other package belongs to the first shown package that
-  pulls it in, nearest the roots first, and that package gets one summary card
-  ("12 more packages"). Selecting a summary expands its owner by one level, and
-  the card stays in its place as "Collapse 12 packages" (the same ID, so it
-  keeps focus and moves rather than reappearing), which closes the group again
-  and clears a selection it hides. Packages expanded inside a collapsed group
-  open again with it. The host-drawn **All packages** toggle shows everything
-  (up to the canvas's entity limit) and no collapse cards. Summaries are
-  presentation only: they carry `data-graph-synthetic`, never a selection ID,
-  and arrive and leave in the step of the package that owns them, so they look
-  changed at either endpoint only when folded churn changes their count.
+  pulls it in, nearest the roots first, and that package gets one summary card.
+  A summary that counts no change is a compact card, one line with the package
+  icon, "12 transitive packages" and an expander, like the Changes scope's
+  neighbour groups (`isCompactSummary`, the kit's `GraphCanvasProps.compact`); a
+  changed one (added, removed, or counting a change) keeps its full card, with
+  its "Transitive" kind line, "12 more packages" and its status band. Selecting
+  a summary expands its owner by one level, and the card stays in its place on
+  screen (the same ID and, compact, the same words and size, so it keeps focus
+  and stays put while the packages it counts fade in around it; a full card
+  reads "Collapse 12 packages"), which closes the group again and clears a
+  selection it hides. Packages expanded inside a collapsed group open again with
+  it. The host-drawn **All packages** toggle shows everything (up to the
+  canvas's entity limit) and no collapse cards. Summaries are presentation only:
+  they carry `data-graph-synthetic`, never a selection ID, and arrive and leave
+  in the step of the package that owns them, so they look changed at either
+  endpoint only when folded churn changes their count.
 - **Edges:** a shared package (`debug`, required by five others) would pull an
-  edge from each of its dependents across the graph, so each shown package keeps
-  the edge from the package that first pulls it in (its primary path,
-  breadth-first from the roots in ID order) and every dependency added or
-  removed; its other dependents are counted on its kind line ("Package · +3
-  dependents"). Only unchanged edges and version-range updates are left out, and
-  the package's own card shows its new version, so no change is hidden. The
-  host-drawn **Every dependency** toggle draws them all again.
+  edge from each of its dependents across the graph, so in All each shown
+  package keeps the edge from the package that first pulls it in (its primary
+  path, breadth-first from the roots in ID order) and every dependency added or
+  removed. Only unchanged edges and version-range updates are left out, and the
+  package's own card shows its new version, so no change is hidden. The
+  host-drawn **Every dependency** toggle draws them all again. The Changes scope
+  draws every edge between two cards it draws: it already chose which packages
+  to draw. A package's kind line counts its dependents that aren't visibly
+  connected to it ("Package · +3 dependents"): those not drawn as cards (folded
+  into a summary card, or left out of the Changes scope) and, in All, those
+  drawn as cards whose edges primary paths leave out. A dependent whose edge is
+  drawn is never counted.
 - **Focus:** selecting a package brings forward everything that depends on it
   and everything it depends on, drawn edge or not, and recedes the rest; the
   footer says how many ("3 packages depend on debug; it depends on 1 package").
 - **Changes scope:** the host's Changes scope lays out the changes with the path
-  that pulls each one in: a changed package with everything that depends on it,
-  and a changed dependency with what depends on the package that declares it.
-  The package a changed dependency points at is drawn as its end, without its
-  other dependents, so a one-edge change in a large monorepo stays small.
+  that pulls each one in: a changed package with its primary path (the packages
+  that first pull it in, nearest the workspace, up to a root), which ends at the
+  card or the fold that counts it, and a changed dependency with what depends on
+  the package that declares it. A changed package's other dependents stay out:
+  the fold that counts it says how many direct dependencies left out also reach
+  it ("Transitive · stringio: +15 dependents", the count alone for a long name
+  or several packages), so a bot's bump of a package that many direct
+  dependencies share draws a few cards. The package a changed dependency points
+  at is drawn as its end, without its other dependents, so a one-edge change in
+  a large monorepo stays small. A path ending at a NuGet target framework keeps
+  its project, whose card it is drawn on; a package no root reaches has no path
+  and keeps everything that depends on it. All, or opening a fold, still shows
+  everything.
 - **Cards** name the kind (`workspace`, `package`, or the extractor's own such
   as `project`) and show the package name and version as identifiers in the
   theme's monospace font; a version change crossfades with the card's step. A
   long name wraps after its dots onto up to three lines (the kit's
   `GraphCanvasProps.labelLines`), so NuGet's dotted IDs show whole on cards no
-  wider than their widest line needs. While emphasized, a version change reads
-  Upgraded or Downgraded, beside the `upgraded` or `downgraded` icon, in the
-  card's reserved status footer (Modified when the versions can't be ordered),
-  and its accessible name says so; the summary label is sans.
+  wider than their widest line needs. While emphasized, a version change names
+  the part that moved (Major upgrade, Patch downgrade), as Diff mode's footer
+  does, beside the `upgraded` or `downgraded` icon, in the card's reserved
+  status footer (Modified when the versions can't be ordered), and its
+  accessible name says so; the summary label is sans.
 - **Declared ranges:** a package with no resolved version in either revision (no
   lockfile, or one that doesn't record it) shows the ranges its dependents
   declare (`^1.2`, or `^1.2, ~1.4` when they differ) where a version would be,

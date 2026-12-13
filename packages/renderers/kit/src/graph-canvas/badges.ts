@@ -1,18 +1,9 @@
 // A card's badges: their geometry, and how they are laid out in rows under a card's text.
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {cardTextMetrics, cardTextWidth, cardWidthRange, cutText} from '../card-text.js'
-
-/**
- * A pill around one line of card text at the type scale's default size (12), aligned optically rather than by its box:
- * the space above a capital E's top, below its baseline, left of its stem and right of a last capital H's right stem is
- * about the same (to within a card unit: the pill is a whole number of them wide), with every edge on a whole card unit. The text's baseline is `baseline` under the
- * pill's top: Projector Sans's cap height is about 8.75 card units, which leaves about 4.25 above it and 4 below. Its
- * `padding` beyond the text's advance on each side is 3, which the glyphs' own side bearings (about 1 card unit) make
- * about 4 to their stems. Measured from rendered pixels with the renderer testing package's `opticalInsets`. See
- * `textPill`.
- */
-export const pillMetrics = {height: 17, baseline: 13, padding: 3} as const
+import {cardTextMetrics, cardTextWidth, cardWidthRange, cutText, type CardTextStyle} from '../card-text.js'
+import {pillMetrics, badgeMetrics} from '../constants.js'
+export {pillMetrics, badgeMetrics} from '../constants.js'
 
 /**
  * The box of a pill (see `pillMetrics`) around one line of text `advance` card units wide, its baseline at `baseline`,
@@ -32,12 +23,6 @@ export function textPill(
     height: pillMetrics.height,
   }
 }
-
-/**
- * Badge geometry: a pill's height, its text's inset, the gap between pills and the pitch of their rows; a highlight's
- * icon and the space after it; and the gap between quiet tags.
- */
-export const badgeMetrics = {height: 16, inset: 6, gap: 4, row: 20, accent: 4, icon: 10, iconGap: 4, tagGap: 10}
 
 /** A card's accent: its paint, and what it means in words (`scope: secret`), for assistive technology. */
 export interface CardAccent {
@@ -65,8 +50,11 @@ export const badgeText = (badge: CardBadge): string => (typeof badge === 'string
 /** A badge's tone (see `CardBadge`). */
 const badgeTone = (badge: CardBadge) => (typeof badge === 'string' ? undefined : badge.tone)
 /** The style a badge's text is drawn in: highlights are semibold words, quiet tags code. */
-const badgeStyle = (badge: CardBadge) =>
-  typeof badge === 'string' || badge.tone === 'quiet' ? 'mono' : badge.tone === 'highlight' ? 'label' : badge.prose ? 'prose' : 'mono'
+function badgeStyle(badge: CardBadge): CardTextStyle {
+  if (typeof badge === 'string' || badge.tone === 'quiet') return 'mono'
+  if (badge.tone === 'highlight') return 'label'
+  return badge.prose ? 'prose' : 'mono'
+}
 /** The room a badge takes besides its text: a pill's insets, and a highlight's icon. */
 const badgeChrome = (badge: CardBadge) =>
   badgeTone(badge) === 'quiet'

@@ -62,6 +62,6 @@ export function parseCandidates(body: unknown): Proposal[] {
 
 /** Why a candidate applies: how many tracked files match the pattern its extractor detects. */
 export function candidateReason(candidate: Proposal): string {
-  const files = `${candidate.basis.count} file${candidate.basis.count === 1 ? '' : 's'}`
+  const files = `${candidate.basis.count} ${candidate.basis.count === 1 ? 'file' : 'files'}`
   return candidate.basis.pattern ? `${files} match ${candidate.basis.pattern}` : files
 }

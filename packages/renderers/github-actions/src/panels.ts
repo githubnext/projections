@@ -4,9 +4,10 @@ import type {Entry, JobData, MatrixData, Run} from './model.js'
 import {combine, index, unknownOf, valueText} from './runs.js'
 import {gridRuns, type axes, type Pair} from './axes.js'
 import type {Axis, AxisValue, GridCell, MatrixView, Panel} from './grid.js'
-import {cellLimit} from './constants.js'
+import {cellLimit, matrixRunLimit} from './constants.js'
+import type {Shared} from './shared.js'
 
-type CellOf = (key: string, was: Run | undefined, is: Run | undefined, onGrid?: boolean) => GridCell | null
+type CellOf = (key: string, was: Run | undefined, is: Run | undefined, shared?: Shared) => GridCell | null
 
 /** One grid per combination of the small multiples' values, each with a row per row value and a cell per column. */
 export function grids(
@@ -91,5 +92,5 @@ export function notExpanded(shown: MatrixData, before: JobData, after: JobData, 
     text: `${item.key} × ${item.values?.length ?? 0}`,
     mark: 'unchanged' as const,
   }))
-  return {kind: 'exceeds', limit: shown.exceeds ?? 256, dimensions, policy: policies}
+  return {kind: 'exceeds', limit: shown.exceeds ?? matrixRunLimit, dimensions, policy: policies}
 }

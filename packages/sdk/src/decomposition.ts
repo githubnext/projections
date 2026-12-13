@@ -91,16 +91,7 @@ export class Graph {
 
   /** Add a built-in item. Like the Go pilot's Entity, this is a low-level escape hatch. */
   entity<T extends Data>(node: Node<T>): void {
-    if (
-      typeof node.id !== 'string' ||
-      !node.id.trim() ||
-      typeof node.kind !== 'string' ||
-      !node.kind.trim() ||
-      typeof node.label !== 'string'
-    ) {
-      throw new TypeError('A node needs an id, kind and label')
-    }
-    if (node.data !== undefined) checkData(node.data)
+    checkNode(node)
     if (!this.nodes.has(node.id)) this.nodes.set(node.id, structuredClone(node))
   }
 
@@ -127,6 +118,19 @@ function checkData(data: unknown): void {
   canonicalJson(data)
 }
 
+function checkNode(node: Node): void {
+  if (
+    typeof node.id !== 'string' ||
+    !node.id.trim() ||
+    typeof node.kind !== 'string' ||
+    !node.kind.trim() ||
+    typeof node.label !== 'string'
+  ) {
+    throw new TypeError('A node needs an id, kind and label')
+  }
+  if (node.data !== undefined) checkData(node.data)
+}
+
 function compareId(left: {id: string}, right: {id: string}): number {
   return compareText(left.id, right.id)
 }
@@ -140,6 +144,7 @@ function compareText(left: string, right: string): number {
 /** A starting point and the typed steps a reach pass follows. */
 export interface Entry<Step> extends Node {
   readonly steps: readonly Step[]
+  run(step: Step): void
 }
 
 /** The state shared by passes in one run. */
@@ -156,13 +161,30 @@ export class Flow<Analysis, Step = never> {
   }
 
   addEntry<T extends Data>(namespace: string, key: string, label: string, data: T, steps: readonly Step[]): Entry<Step> {
-    if (this.entriesSealed) throw new Error('Entries cannot be added after reach; put the pass before reach')
     const id = new Namespace(namespace, this.graph.reserved).id(key)
-    checkData(data)
-    const existing = this.startingPoints.get(id)
-    if (existing) return existing
-    const entry = {id, kind: namespace, label, data, steps}
-    this.startingPoints.set(id, entry)
+    return this.entry({id, kind: namespace, label, data}, steps)
+  }
+
+  /** Add a built-in entry, including one in a reserved namespace. */
+  entry<T extends Data>(node: Node<T>, steps: readonly Step[]): Entry<Step> {
+    if (this.entriesSealed) throw new Error('Entries cannot be added after reach; put the pass before reach')
+    checkNode(node)
+    const existing = this.startingPoints.get(node.id)
+    if (existing) {
+      for (const step of steps) existing.run(step)
+      return existing
+    }
+    const entrySteps: Step[] = []
+    const entry: Entry<Step> = {
+      ...structuredClone(node),
+      steps: entrySteps,
+      run: step => {
+        if (this.entriesSealed) throw new Error('Entry steps cannot be added after reach')
+        if (!entrySteps.includes(step)) entrySteps.push(step)
+      },
+    }
+    for (const step of steps) entry.run(step)
+    this.startingPoints.set(node.id, entry)
     return entry
   }
 
@@ -178,7 +200,7 @@ export class Flow<Analysis, Step = never> {
   /** Draw entries even when the composition has no reach pass. */
   finish(): void {
     this.sealEntries()
-    for (const {steps: _steps, ...entry} of this.startingPoints.values()) this.graph.entity(entry)
+    for (const {steps: _steps, run: _run, ...entry} of this.startingPoints.values()) this.graph.entity(entry)
   }
 }
 

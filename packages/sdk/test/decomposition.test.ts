@@ -53,11 +53,17 @@ test('graph and entries enforce namespaces, object data and stable identity', ()
   assert.equal(graph.relationships()[0]?.id, 'uses:widget:a->widget:b')
   assert.throws(() => graph.draw({id: 'widget:c', kind: 'widget', label: 'C', data: {bad: Infinity}}), /finite/u)
   const flow = new Flow<object, string>({}, ['route'])
-  flow.addEntry('widget', 'a', 'A', {}, ['step'])
-  assert.deepEqual(flow.entries()[0]?.steps, ['step'])
+  const entry = flow.addEntry('widget', 'a', 'A', {}, ['step'])
+  flow.addEntry('widget', 'a', 'ignored', {}, ['step', 'other'])
+  flow.entry({id: 'route:a', kind: 'route', label: 'Route'}, ['handler'])
+  assert.deepEqual(flow.entries()[0]?.steps, ['step', 'other'])
   flow.finish()
-  assert.equal(flow.graph.entities()[0]?.id, 'widget:a')
+  assert.deepEqual(
+    flow.graph.entities().map(item => item.id),
+    ['route:a', 'widget:a'],
+  )
   assert.throws(() => flow.addEntry('widget', 'b', 'B', {}, []), /before reach/u)
+  assert.throws(() => entry.run('late'), /after reach/u)
 })
 
 test('conformance checks preservation, endpoints, structure and determinism', async () => {

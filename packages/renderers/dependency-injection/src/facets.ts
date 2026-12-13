@@ -37,6 +37,10 @@ export const facetLabels: Record<DiFacet, string> = {
   lifetime: 'Lifetime',
 }
 
+/** Facets in words as a line lists them: the first in its label's own case (`facetLabels`), the rest as nouns. */
+export const facetListWords = (facets: readonly {facet: DiFacet}[]): string[] =>
+  facets.map((facet, at) => (at === 0 ? facetLabels[facet.facet] : facetNouns[facet.facet][0]))
+
 export interface DiFacetChange {
   facet: DiFacet
   before: string

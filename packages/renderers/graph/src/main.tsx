@@ -30,6 +30,7 @@ import {accepts} from './accepts.js'
 import {declaredNouns} from './declared-nouns.js'
 import {FactGraph} from './fact-graph.js'
 import {unknownIconFacts} from './facts.js'
+import {graphKindLabel} from './kind-labels.js'
 
 const infrastructureControls = defineControls([
   ...graphCanvasControls,
@@ -85,6 +86,7 @@ function InfrastructureRenderer(props: RendererProps) {
         {...props}
         compound={boundaryKinds}
         kindLine={kindLine}
+        kindLabel={graphKindLabel}
         icon={infrastructureIcon}
         describeStatus={comparing && planned ? infrastructureStatus : undefined}
         {...(props.controls.dependents === false ? {} : {focus})}

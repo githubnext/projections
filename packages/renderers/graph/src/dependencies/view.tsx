@@ -18,6 +18,7 @@ import {namedGroups} from './groups.js'
 import {drawnNouns} from './drawn-nouns.js'
 import {packageFields} from './package-fields.js'
 import {packageLabelLines, reachNoteNameLimit} from '../constants.js'
+import {graphKindLabel} from '../kind-labels.js'
 export {packageLabelLines} from '../constants.js'
 
 /** The host draws these for the dependency graph: the canvas zoom and whether every transitive package is shown. */
@@ -124,10 +125,14 @@ export function DependencyGraph(props: RendererProps) {
   const kindLine = useMemo(
     () => (entity: Entity) => {
       const reached = view.reach.get(entity.id)
-      if (reached) return {...entityKindLine(entity.kind), note: reachNote(reached, locale), context: true}
+      if (reached) return {...entityKindLine(entity.kind, graphKindLabel(entity.kind)), note: reachNote(reached, locale), context: true}
       const others = view.otherDependents.get(entity.id)?.length
       return others !== undefined && others !== 0
-        ? {...entityKindLine(entity.kind), note: `+${countText(others, 'dependent', 'dependents', locale)}`, context: true}
+        ? {
+            ...entityKindLine(entity.kind, graphKindLabel(entity.kind)),
+            note: `+${countText(others, 'dependent', 'dependents', locale)}`,
+            context: true,
+          }
         : undefined
     },
     [view.otherDependents, view.reach, locale],
@@ -159,6 +164,7 @@ export function DependencyGraph(props: RendererProps) {
         orientation="horizontal"
         detail={entity => (entity.kind === 'transitive' ? undefined : (shownVersionOf(entity) ?? foldedFramework(entity)))}
         kindLine={kindLine}
+        kindLabel={graphKindLabel}
         icon={kindIcon}
         focus={focus}
         describeStatus={node => {

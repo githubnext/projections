@@ -131,13 +131,13 @@ function Canvas(props: GraphCanvasProps) {
   const sized = useMemo(() => model.entities.filter(row => !compact.has(row.id)), [model, compact])
   const cards = useMemo(() => {
     if (!diff) return undefined
-    const {kindLine, detail, prose, describeStatus} = text.props
+    const {kindLine, kindLabel, detail, prose, describeStatus} = text.props
     const card = (row: EntityChange<Entity>, width?: number) => {
       const entity = (row.after ?? row.before)!
       return diffCardText({
         before: row.before,
         after: row.after,
-        kind: kindLine?.(entity) ?? entityKindLine(entity.kind),
+        kind: kindLine?.(entity) ?? entityKindLine(entity.kind, kindLabel?.(entity.kind)),
         icon: hasIcon(row, icon),
         detail,
         prose: prose?.(entity) ?? false,
@@ -159,9 +159,9 @@ function Canvas(props: GraphCanvasProps) {
   const widths = useMemo(() => {
     const own = [...compact].map(([id, card]) => [id, card.width] as const)
     if (cards) return new Map([...fanInWidths(model, new Map([...cards].map(([id, card]) => [id, card.width])), orientation), ...own])
-    const {kindLine, detail, prose, describeStatus} = text.props
+    const {kindLine, kindLabel, detail, prose, describeStatus} = text.props
     const status = describeStatus && ((row: EntityChange<Entity>) => describeStatus(statusNode(row)))
-    const rowText = {kindLine, detail, prose, icon, status, comparing, textScale, labelLines}
+    const rowText = {kindLine, kindLabel, detail, prose, icon, status, comparing, textScale, labelLines}
     const width = Math.max(
       badgeWidth,
       cardWidthRange.min,

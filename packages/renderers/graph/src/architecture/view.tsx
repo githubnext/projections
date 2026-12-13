@@ -8,6 +8,7 @@ import {drawnKinds, withRelationships} from '../facts.js'
 import {architectureBoundaryKinds, architectureView, isSynthetic} from './collapse.js'
 import {aspireSubtitle, conditionFields} from './conditions.js'
 import {replacement} from './replacement.js'
+import {graphKindLabel} from '../kind-labels.js'
 
 /**
  * Containment is drawn as boundaries, so it is no figure of the summary bar, which counts the components by kind; nor
@@ -120,10 +121,11 @@ export function ArchitectureRenderer(props: RendererProps) {
     () => (entity: Entity) => {
       const card = view.cards.get(entity.id)
       if (!card) return undefined
-      if (card.rest && !card.open) return entityKindLine('unchanged')
+      if (card.rest && !card.open) return {text: 'Unchanged'}
       const boundary = view.model.entities.find(row => row.id === card.boundary) ?? model.entities.find(row => row.id === card.boundary)
       const kind = (boundary?.after ?? boundary?.before)?.kind ?? 'module'
-      return card.open ? entityKindLine(kind) : {...entityKindLine(kind), note: countText(card.count, 'component', 'components', locale)}
+      const line = entityKindLine(kind, graphKindLabel(kind))
+      return card.open ? line : {...line, note: countText(card.count, 'component', 'components', locale)}
     },
     [view.cards, view.model, model, locale],
   )

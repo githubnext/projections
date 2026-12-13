@@ -210,6 +210,12 @@ test('a kind reads as words in its case as written, with no casing derived from 
   assert.deepEqual(entityKindLine('Microsoft.Web/sites'), {text: 'Microsoft.Web/sites', identifier: true})
 })
 
+test("a kind's declared label is its kind line exactly as declared", () => {
+  assert.deepEqual(entityKindLine('workspace', 'Workspace'), {text: 'Workspace'})
+  assert.deepEqual(entityKindLine('app-host', 'AppHost'), {text: 'AppHost'})
+  assert.deepEqual(entityKindLine('Microsoft.Web/sites', 'Web app'), {text: 'Web app'})
+})
+
 test("a card's kind line makes room for its icon, and only a known icon takes room", () => {
   assert.ok(isCardIconName('terminal') && cardIconNames.includes('git-compare'))
   for (const name of ['', 'Terminal', 'not-an-icon', '<svg>', 'constructor', 'toString', 42, null]) {

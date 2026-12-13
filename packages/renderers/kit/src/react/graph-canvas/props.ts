@@ -99,6 +99,12 @@ export interface GraphCanvasProps extends RendererProps {
    */
   kindLine?: ((entity: Entity) => KindLineText | undefined) | undefined
   /**
+   * A kind's word on its cards' kind line where `kindLine` gives none, exactly as declared ("Workspace", "Data
+   * source"): the renderer's own literal, since no casing is derived from a kind. Without one, the kind line is the
+   * kind as written (`entityKindLine`).
+   */
+  kindLabel?: ((kind: string) => string | undefined) | undefined
+  /**
    * Cards that hold changes drawn on them rather than changing themselves, such as an unchanged card presenting
    * changed items folded into it (`aliases`): drawn neutral (`pk-holds-changes`), as a boundary holding changed cards
    * is, so change colors never nest. Its status words still say what it holds (`describeStatus`).

@@ -38,7 +38,7 @@ import {unitTone} from './tone.js'
 import {createDiDiff, diffCardBoxes, type DiDependencyChange, type DiDiff, type DiDiffUnit} from './diff-model.js'
 import {diMetrics, monoAdvance, sansAdvance} from './geometry.js'
 import {lifetimePattern, markSpan} from './lifetime-mark.js'
-import {facetLabels, facetNouns, type DiFacetChange} from './facets.js'
+import {facetListWords, facetNouns, type DiFacetChange} from './facets.js'
 import {
   LifetimeMark,
   LinkView,
@@ -73,11 +73,7 @@ const linkLabels: Record<DiDependencyChange['kind'], [string, string]> = {
 /** The facets a card names as changed, in words: "Lifetime changed", "Lifetime and implementation changed". */
 export function facetWords(facets: readonly DiFacetChange[], dependencies = false): string | undefined {
   if (!facets.length) return undefined
-  // The first facet starts the line, in its label's own case; the rest follow in their nouns'.
-  const nouns = [
-    ...facets.map((facet, at) => (at === 0 ? facetLabels[facet.facet] : facetNouns[facet.facet][0])),
-    ...(dependencies ? ['dependencies'] : []),
-  ]
+  const nouns = [...facetListWords(facets), ...(dependencies ? ['dependencies'] : [])]
   const listed = nouns.length === 1 ? nouns[0]! : `${nouns.slice(0, -1).join(', ')} and ${nouns.at(-1)}`
   return `${listed} changed`
 }

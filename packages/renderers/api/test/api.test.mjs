@@ -21,6 +21,7 @@ import {parameterBreaks, partsAt} from '../node_modules/.cache/test/parts.js'
 import {Plain, Segments} from '../node_modules/.cache/test/runs.js'
 import {signatureLayout, signatureSegments, signatureTokens} from '../node_modules/.cache/test/signature.js'
 import {tokenize} from '../node_modules/.cache/test/tokenize.js'
+import {itemTexts} from '../node_modules/.cache/test/item-text.js'
 import {fieldIsCode} from '../node_modules/.cache/test/data-changes-view.js'
 import {ApiView} from '../node_modules/.cache/test/view.js'
 import {declarationSections, rowSection} from '../node_modules/.cache/test/sections.js'
@@ -1280,6 +1281,27 @@ test("contract facts read as a parameter's optionality, passing, variadic flag a
   )
   const overloads = fn([...now.data.contract.signatures, {parameters: [], returns: type('void')}])
   assert.deepEqual(dataChanges(now, overloads), [{path: 'overload 2', before: undefined, after: '() → void'}])
+  // An added overload keeps what its line doesn't say: an alias's members, generic constraints, passing, attributes.
+  const detailed = fn([
+    ...now.data.contract.signatures,
+    {
+      typeParameters: [{name: 'K', constraints: ['string']}],
+      parameters: [{...parameter('options', {attributes: ['in']}), type: {text: 'Options', union: [{text: '{ hash: Hasher }'}]}}],
+      returns: {text: 'Mode', union: [{text: '"a"'}, {text: '"b"'}]},
+    },
+  ])
+  assert.deepEqual(
+    dataChanges(now, detailed).map(change => `${change.path}: ${change.before} → ${change.after}`),
+    [
+      'overload 2: undefined → (options: Options) → Mode',
+      'overload 2 · type parameter K: undefined → K extends string',
+      'overload 2 · parameter options · passing: undefined → value',
+      'overload 2 · parameter options · attributes: undefined → in',
+      'overload 2 · parameter options · union member: undefined → { hash: Hasher }',
+      'overload 2 · returns · union member: undefined → "a"',
+      'overload 2 · returns · union member: undefined → "b"',
+    ],
+  )
   // Extractors sort union members by text, so changed object members are matched by what they share, not position.
   const union = (...members) =>
     fn([{parameters: [{...parameter('event'), type: {text: 'Event', union: members.map(text => ({text}))}}], returns: type('void')}])
@@ -1309,6 +1331,7 @@ test("contract facts read as a parameter's optionality, passing, variadic flag a
   const taking = text => ({parameters: [{...parameter('a'), type: type(text)}], returns: type('void')})
   assert.deepEqual(dataChanges(fn([taking('number'), taking('string')]), fn([taking('boolean'), taking('number'), taking('string')])), [
     {path: 'overload 1', before: undefined, after: '(a: boolean) → void'},
+    {path: 'overload 1 · parameter a · passing', before: undefined, after: 'value'},
   ])
   // A singleton's primitive is a fact too, beside another change of the same parameter.
   const primitive = (extra, kind) =>
@@ -1499,4 +1522,9 @@ test('a line break ends a part, and is kept between parts, so each overload star
     assert.equal(markup.split('\n').length, 2)
     assert.match(markup, /<\/span>\n<span class="api-part">/u)
   }
+})
+
+test('a list item that is a string is quoted, so it never reads as another scalar', () => {
+  assert.deepEqual(itemTexts([1, '1', true, 'true', null]), ['1', '"1"', 'true', '"true"', 'null'])
+  assert.deepEqual(itemTexts([{kind: 'namespace', line: 3}]), ['{ kind: "namespace", line: 3 }'])
 })

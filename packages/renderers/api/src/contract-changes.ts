@@ -106,13 +106,51 @@ export function typeChanges(scope: string, before: TypeRef, after: TypeRef): Dat
   if (opaque(before) && opaque(after)) return changes
   const was = membersOf(before).map(member => member.text),
     now = membersOf(after).map(member => member.text)
+  const [lost, gained] = onlyIn(was, now)
+  return [...changes, ...unionChanges(scope, lost, gained)]
+}
+
+/** The items only `before` has and those only `after` has, each found in a set, so long lists stay quick. */
+function onlyIn(before: readonly string[], after: readonly string[]): [string[], string[]] {
+  const had = new Set(before),
+    has = new Set(after)
+  return [before.filter(text => !has.has(text)), after.filter(text => !had.has(text))]
+}
+
+/** Which revision has a signature only one of them has. */
+type Side = 'before' | 'after'
+
+/** A fact only one revision has, on its side; none for a value it doesn't have. */
+function oneSided(path: string, side: Side, value: string | undefined): DataChange[] {
+  if (value === undefined) return []
+  return side === 'before' ? [{path, before: value, after: undefined}] : [{path, before: undefined, after: value}]
+}
+
+/** A type only one revision has, as its union members and object properties (`unionChanges`) when it resolves to more than its text. */
+function typeDetails(scope: string, type: TypeRef, side: Side): DataChange[] {
+  if (opaque(type)) return []
+  const members = membersOf(type).map(member => member.text)
+  return side === 'before' ? unionChanges(scope, members, []) : unionChanges(scope, [], members)
+}
+
+/**
+ * What an overload only one revision has holds beyond its one line (`signatureText`): its generic parameters with their
+ * constraints, each parameter's passing, attributes and resolved type, and what it returns, all on its side.
+ */
+function signatureDetails(scope: string, signature: Signature, side: Side): DataChange[] {
+  const generics = signature.typeParameters ?? []
   return [
-    ...changes,
-    ...unionChanges(
-      scope,
-      was.filter(text => !now.includes(text)),
-      now.filter(text => !was.includes(text)),
-    ),
+    ...(side === 'before' ? typeParameterChanges(scope, generics, []) : typeParameterChanges(scope, [], generics)),
+    ...signature.parameters.flatMap(parameter => {
+      const named = `${scope}parameter ${parameter.name}`
+      return [
+        ...oneSided(`${named} · passing`, side, parameter.passing),
+        ...oneSided(`${named} · attributes`, side, joined(parameter.attributes)),
+        ...typeDetails(named, parameter.type, side),
+      ]
+    }),
+    ...typeDetails(`${scope}returns`, signature.returns, side),
+    ...oneSided(`${scope}returns · attributes`, side, joined(signature.returnAttributes)),
   ]
 }
 
@@ -177,16 +215,21 @@ function signatureChanges(before: readonly Signature[], after: readonly Signatur
   return align(before, after, sameValue).flatMap(({before: a, after: b}) => {
     const number = (b ?? a)?.index ?? 0
     if (a && b) return signaturePairChanges(several ? `overload ${number + 1} · ` : '', a.item, b.item)
-    return fact(`overload ${number + 1}`, a && signatureText(a.item), b && signatureText(b.item))
+    const only = a ?? b
+    if (!only) return []
+    const side: Side = a ? 'before' : 'after'
+    // Its line, then what the line doesn't say (an alias's members, constraints, passing), so nothing of it is lost.
+    return [
+      ...oneSided(`overload ${number + 1}`, side, signatureText(only.item)),
+      ...signatureDetails(`overload ${number + 1} · `, only.item, side),
+    ]
   })
 }
 
 /** The items only one of two lists has, each lost or gained, under `path`. */
 function itemChanges(path: string, before: readonly string[], after: readonly string[]): DataChange[] {
-  return [
-    ...before.filter(text => !after.includes(text)).map(text => ({path, before: text, after: undefined})),
-    ...after.filter(text => !before.includes(text)).map(text => ({path, before: undefined, after: text})),
-  ]
+  const [lost, gained] = onlyIn(before, after)
+  return [...lost.map(text => ({path, before: text, after: undefined})), ...gained.map(text => ({path, before: undefined, after: text}))]
 }
 
 /** The same change found twice (a property changed in each member of a union) listed once. */

@@ -266,8 +266,8 @@ the Action neither downloads nor verifies:
     GH_CONFIG_DIR="$(mktemp -d)" gh attestation verify gh-projections-linux-amd64 \
       --bundle gh-projections-linux-amd64.sigstore.json --repo githubnext/projections \
       --cert-identity https://github.com/githubnext/projections/.github/workflows/release-approval.yml@refs/tags/v0.7.0 \
-      --source-ref refs/tags/v0.7.0 --format json |
-      jq -e 'length > 0 and all(.[]; .verificationResult.signature.certificate.sourceRepositoryIdentifier == "1457238537")'
+      --source-ref refs/tags/v0.7.0 --format json > verified.json
+    jq -e 'length > 0 and all(.[]; .verificationResult.signature.certificate.sourceRepositoryIdentifier == "1457238537")' verified.json
     chmod +x gh-projections-linux-amd64
 - uses: githubnext/projections@v0
   with:

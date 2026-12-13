@@ -128,8 +128,10 @@ export function kindCountText(count: number, kind: string, noun: SummaryNoun | u
 
 /**
  * A figure's total in words, in the locale's digits: `1 workspace`, `12 workspaces`; a count figure without a noun,
- * its `kind` as written, `service (3)` (`kindCountText`).
+ * its `kind` as written, `service (3)` (`kindCountText`). A noun that may be absent needs the kind to write instead.
  */
+export function summaryCountText(count: number, noun: SummaryNoun, locale?: string): string
+export function summaryCountText(count: number, noun: SummaryNoun | undefined, locale: string | undefined, kind: string): string
 export function summaryCountText(count: number, noun: SummaryNoun | undefined, locale?: string, kind = ''): string {
   return kindCountText(count, kind, noun, locale)
 }
@@ -165,7 +167,7 @@ export function summarySentence(
   return items
     .map(item =>
       [
-        summaryCountText(item.count, item.noun, locale, item.kind),
+        summaryCountText(item.count, item.noun, locale, item.kind ?? ''),
         ...summaryDeltas.filter(delta => (item[delta] ?? 0) > 0).map(delta => summaryDeltaText(delta, item[delta]!, locale)),
       ].join(' '),
     )

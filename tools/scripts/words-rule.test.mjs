@@ -33,6 +33,7 @@ tester.run('words/no-derived-plurals', wordsPlugin.rules['no-derived-plurals'], 
     {code: "const label = word + (many ? 's' : '')", errors: [{messageId: 'chosen', data: {ending: 's'}}]},
     {code: "import {humanizeKind} from 'x'", errors: [{messageId: 'removed', data: {name: 'humanizeKind'}}]},
     {code: 'const label = sentenceCase(kind)', errors: [{messageId: 'removed', data: {name: 'sentenceCase'}}]},
+    {code: "import {pluralWord as plural} from 'x'", errors: [{messageId: 'removed', data: {name: 'pluralWord'}}]},
     {code: 'const plural = pluralWord(word)', errors: [{messageId: 'removed', data: {name: 'pluralWord'}}]},
   ],
 })

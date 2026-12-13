@@ -1613,11 +1613,11 @@ relationship kinds, each by count (largest first), then name. A kind only `befor
 ### `summaryCountText`
 
 ```ts
-summaryCountText(count: number, noun: SummaryNoun | undefined, locale?: string, kind?: string): string
+summaryCountText(count: number, noun: SummaryNoun, locale?: string): string; summaryCountText(count: number, noun: SummaryNoun | undefined, locale: string | undefined, kind: string): string
 ```
 
 A figure's total in words, in the locale's digits: `1 workspace`, `12 workspaces`; a count figure without a noun,
-its `kind` as written, `service (3)` (`kindCountText`).
+its `kind` as written, `service (3)` (`kindCountText`). A noun that may be absent needs the kind to write instead.
 
 ### `SummaryDelta`
 

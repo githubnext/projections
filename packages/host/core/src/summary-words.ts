@@ -7,7 +7,7 @@ import type {SummaryFigure} from './summary.js'
  * (`kindCountText`).
  */
 export const figureText = (figure: Pick<SummaryFigure, 'noun' | 'kinds'>, count: number, locale?: string): string =>
-  summaryCountText(count, figure.noun, locale, figure.kinds[0]?.kind)
+  summaryCountText(count, figure.noun, locale, figure.kinds[0]?.kind ?? '')
 
 /**
  * What pressing a filter toggle does, as its tooltip: `Show every item` while it is pressed, else `Show only the tables`,

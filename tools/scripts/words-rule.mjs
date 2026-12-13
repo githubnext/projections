@@ -77,9 +77,11 @@ const noDerivedPlurals = {
       },
       Identifier(identifier) {
         if (!removedWordRules.has(identifier.name)) return
-        // An import names it twice, as imported and as local: once is enough.
+        // An import names it twice, as imported and as local: once is enough. A renamed import (`as plural`) is
+        // reported by its imported name, since its local name is no longer the removed one.
         const {parent} = identifier
-        if (parent.type === 'ImportSpecifier' && parent.imported === identifier && parent.local !== identifier) return
+        const renamed = parent.type === 'ImportSpecifier' && parent.local.name !== identifier.name
+        if (parent.type === 'ImportSpecifier' && parent.imported === identifier && parent.local !== identifier && !renamed) return
         context.report({node: identifier, messageId: 'removed', data: {name: identifier.name}})
       },
     }

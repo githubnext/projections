@@ -71,7 +71,7 @@ themselves.
 
 ## Anatomy of a decomposable built-in
 
-The proposed [cross-language decomposition contract](decomposition-contract.md)
+The proposed [extractor pass contract](extractor-passes.md)
 defines the shared model, family APIs and conformance expectations.
 
 ```text

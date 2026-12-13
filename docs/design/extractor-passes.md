@@ -1,22 +1,22 @@
-# Decomposition contract
+# Extractor pass contract
 
-Status: **proposed**. This contract generalizes the
+Status: **proposed API**, with owner decisions recorded below. This contract generalizes the
 [`go-request-flows` pilot](../../packages/extractors/sdk-go/requestflows/README.md).
-Only the Go API exists today; the other signatures below describe the intended
-public API, not packages available to install yet.
+The Go and TypeScript APIs below use existing SDK surfaces; signatures for the
+other families describe intended additions to their existing support libraries.
 
-## Questions for the owner
+## Decisions
 
-- Should the shared Rust crate and the .NET and Python packages be published
-  under the names proposed below? Their release and compatibility policy needs
-  an owner before the first built-in depends on them.
-- Should an extension that intentionally replaces or removes a default pass be
-  held to preservation conformance, or use a separate, explicitly documented
-  compatibility test? This proposal reserves preservation for additive
-  extensions.
-- Which renderer-specific invariants, beyond preserving the input and stable
-  model identities, belong in a common renderer harness? Visual and
-  accessibility checks remain renderer-specific.
+- Add pass APIs to existing language SDK/support surfaces, not new packages.
+- Additive extensions use preservation conformance: every built-in item remains
+  unchanged and extensions may add items.
+- An extension that replaces or removes a default pass uses a separate, lighter
+  documented compatibility check. Its output must remain valid, and each
+  untouched built-in item must retain its ID so bookmarks, saved comparisons and
+  comment links survive.
+- A shared renderer harness checks deterministic output for the same input and
+  that an empty model renders without error. Visual and accessibility checks
+  remain renderer-specific.
 
 ## Common model
 
@@ -81,9 +81,10 @@ own assertions. Tests should assert the house convention's behavior, not just
 invoke the harness.
 
 `Replace` and `Without` are supported composition operations, but their
-intentional changes may not pass the additive preservation check. Their authors
-must test and document the resulting compatibility separately; the harness must
-not silently waive missing or changed items.
+intentional changes may not pass additive preservation conformance. Their
+authors use the separate compatibility check above and document which defaults
+they changed; the conformance harness must not silently waive missing or changed
+items.
 
 ## Shared versus language-specific
 
@@ -101,17 +102,18 @@ host into every language.
 ## Family APIs
 
 Signatures below omit family-specific options, fact fields and error context for
-brevity. Names, package locations and packaging are proposals; each library
-documents concrete facts, entry steps, reserved prefixes and its default pass
-names. Examples are sketches of extension code, not runnable until those
-libraries ship.
+brevity. Go and TypeScript already have extractor SDKs to extend; the Rust,
+.NET and Python APIs describe additions to existing SDK/support surfaces. Each
+library documents concrete facts, entry steps, reserved prefixes and default
+pass names. Examples are sketches where the described API is not yet available.
 
 ### Rust-native readers
 
-Publish `projections-decomposition` from `packages/extractors/decomposition` for
-common `Pass`, `Passes`, `Flow`, `Graph`, `Node<T>`, `Edge<T>` and conformance
-support. Each reader publishes its own typed library crate alongside its thin
-built-in entry. Prefer the existing extractor SDK's extraction types.
+Add common `Pass`, `Passes`, `Flow`, `Graph`, `Node<T>`, `Edge<T>` and
+conformance support to the existing `projections-extractor-sdk` crate at
+`packages/extractors/sdk`; do not add another crate. Each reader keeps its
+typed analysis and default passes beside its thin built-in entry. Use the
+extractor SDK's existing extraction types.
 
 ```rust
 fn analyze(subject: &Subject, options: &Options) -> Result<Analysis>;
@@ -121,22 +123,59 @@ fn run(analysis: Analysis, options: &Options, passes: Passes<Analysis>) -> Resul
 // passes.before(name, pass), .after(name, pass), .replace(name, pass), .without(name)
 ```
 
-A team adds the published reader crate and decomposition crate to its
-`Cargo.toml`, builds a custom extractor binary, and declares that command and
-its sources in its projection. For example, a `classifyWidgets` pass reads typed
-registration facts and adds `widget:<key>` entries before reach:
+A team adds `projections-extractor-sdk` and the reader's existing library
+dependencies to its `Cargo.toml`, builds a custom extractor binary, and declares
+that command and its sources in its projection. For example, a `classifyWidgets`
+pass reads typed registration facts and adds `widget:<key>` entries before reach:
 
 ```rust
 let passes = reader::default(&options).before(reader::PASS_REACH, classify_widgets())?;
 reader::main(passes)
 ```
 
+### Go helpers
+
+Put common `Pass`, `Passes`, `Flow`, `Graph`, `Node[T]`, `Edge[T]` and
+conformance support in the existing `extractor` package at
+`packages/extractors/sdk-go/extractor`. Family analysis and default passes stay
+in their existing packages in the same Go module, such as `requestflows`.
+
+```go
+type Pass[A any] struct {
+	Name string
+	Run  func(*Flow[A]) error
+}
+type Passes[A any] []Pass[A]
+func (passes Passes[A]) Before(name string, add ...Pass[A]) (Passes[A], error)
+func (passes Passes[A]) After(name string, add ...Pass[A]) (Passes[A], error)
+func (passes Passes[A]) Replace(name string, pass Pass[A]) (Passes[A], error)
+func (passes Passes[A]) Without(name string) (Passes[A], error)
+func Analyze(request *Request, options Options) (*Analysis, error) // family library
+func Run(analysis *Analysis, options Options, passes Passes[*Analysis]) (Extraction, error)
+```
+
+A team imports the SDK module, composes its typed pass with the family library's
+defaults, builds its custom extractor and declares the command and source files.
+For example, `classifyWidgets` reads registration facts and adds `widget:<key>`
+entries before reach:
+
+```go
+func main() {
+	reader.Main(func(options reader.Options) reader.Passes {
+		return reader.Default(options).Before(reader.PassReach, classifyWidgets())
+	})
+}
+```
+
 ### TypeScript / Node helpers
 
-Export common types and runtime from `@githubnext/projections-sdk/decomposition`
-and its harness from `@githubnext/projections-sdk/decomposition/testing`; family
-loaders and built-in passes are separate typed exports of the SDK. Keep
-Node-only loader code out of browser renderer entry points.
+Export common types and runtime from the existing
+`@githubnext/projections-sdk/extractor` entry and its harness from
+`@githubnext/projections-sdk/extractor/testing`. The existing `/testing` entry
+is for renderer Playwright checks, so the extractor harness has its own
+test-only subpath. Family loaders and built-in passes are separate typed
+exports of the SDK. Keep Node-only loader code out of browser renderer entry
+points.
 
 ```ts
 interface Pass<A> { readonly name: string; run(flow: Flow<A>): void | Promise<void> }
@@ -164,9 +203,11 @@ await main(options => defaults(options).before(PASS_REACH, classifyWidgets()))
 
 ### .NET helpers
 
-Publish a NuGet package `GitHubNext.Projections.Decomposition` under
-`packages/extractors/sdk-dotnet`, and a separate public family library for
-loader and passes. The project runner remains a thin Rust entry.
+There is no standalone public .NET extractor SDK today. Keep the runner as a
+thin Rust entry and add any C# helper types to the existing
+`packages/extractors/dotnet-support/helper` library; do not introduce a new
+package. These signatures describe the intended typed surface if that helper
+becomes available to extensions.
 
 ```csharp
 Task<Analysis> AnalyzeAsync(Subject subject, Options options);
@@ -176,9 +217,11 @@ Task<Extraction> RunAsync(Analysis analysis, Options options, Passes<Analysis> p
 // passes.Before(name, pass), After, Replace, Without
 ```
 
-A team references the NuGet libraries in its project, builds a console extractor
-and declares `dotnet run --project ...` and its sources. A `ClassifyWidgets`
-pass reads registrations and adds widget entries before reach:
+A built-in's .NET helper is built and shipped through the existing
+`dotnet-support` tooling. Until that helper is a supported public extension
+surface, a third-party .NET extractor must implement the request protocol
+directly. A `ClassifyWidgets` pass in the helper reads registrations and adds
+widget entries before reach:
 
 ```csharp
 await Reader.MainAsync(options => Reader.Default(options).Before(Reader.PassReach, ClassifyWidgets()));
@@ -186,9 +229,9 @@ await Reader.MainAsync(options => Reader.Default(options).Before(Reader.PassReac
 
 ### Python helpers
 
-Publish `projections-decomposition` from `packages/extractors/sdk-python`, with
-typed family libraries installed into the same environment as the custom
-extractor. The Python protocol SDK supplies the extraction representation.
+Use the existing Python SDK module, `projections`, supplied by the runner to
+custom extractors; there is no separate Python SDK package. Typed family
+libraries live beside their family and use the protocol types from that module.
 
 ```python
 def analyze(subject: Subject, options: Options) -> Analysis: ...
@@ -198,9 +241,9 @@ def run(analysis: Analysis, options: Options, passes: Passes[Analysis]) -> Extra
 # passes.before(name, pass_), .after(...), .replace(...), .without(...)
 ```
 
-A team installs the pinned libraries in its Python environment and declares its
-script and sources as a custom extractor. A `classify_widgets` pass uses typed
-facts to add entries before reach:
+A team installs pinned family dependencies in its Python environment and
+declares its script and sources as a custom extractor. A `classify_widgets`
+pass uses typed facts to add entries before reach:
 
 ```python
 main(lambda options: default(options).before(PASS_REACH, classify_widgets()))
@@ -208,18 +251,19 @@ main(lambda options: default(options).before(PASS_REACH, classify_widgets()))
 
 ### Renderers
 
-Renderer models and layout passes are browser-safe public exports of
-`@githubnext/projections-sdk`, with each renderer's model in its own subpath.
-They compose on the public renderer kit, not the Node extractor loader. A
-renderer flow carries the immutable input document and typed view model rather
-than pretending that a view is an extraction; where a renderer uses a graph, its
-typed nodes, edges and stable IDs follow the same ownership and determinism
-principles.
+Renderer authors use the existing browser-safe
+`@githubnext/projections-sdk/kit` and `@githubnext/projections-sdk/schemas`
+surfaces, never the Node extractor entry. A renderer flow carries the immutable
+input document and typed view model rather than pretending that a view is an
+extraction; where a renderer uses a graph, its typed nodes, edges and stable IDs
+follow the same ownership and determinism principles. The signatures below are
+the proposed model-pass surface in the existing kit, not a new package.
 
 ```ts
+interface ModelPass<Analysis> { readonly name: string; run(flow: ModelFlow<Analysis>): void | Promise<void> }
 function analyze(document: Document, options: Options): Analysis
-function defaults(options: Options): Passes<Analysis>
-function renderModel(analysis: Analysis, options: Options, passes: Passes<Analysis>): Promise<ViewModel>
+function defaults(options: Options): ModelPasses<Analysis>
+function renderModel(analysis: Analysis, options: Options, passes: ModelPasses<Analysis>): Promise<ViewModel>
 ```
 
 A team installs the SDK, builds its renderer with the public Vite integration,
@@ -231,7 +275,7 @@ const model = await renderModel(analyze(document, options), options,
   defaults(options).before(PASS_LAYOUT, annotateWidgets()))
 ```
 
-The renderer harness checks deterministic models, preserved input and stable
-identities and returns the model for assertions. Renderer-specific tests cover
-layout, accessibility and display of changed fields; it does not claim that
-extractor entity preservation is a sufficient visual correctness test.
+The existing renderer testing entry checks browser scenarios. A future model
+harness belongs in the kit testing surface and checks deterministic output for
+the same input and that an empty model renders without error. Renderer-specific
+tests still cover visual behavior, accessibility and display of changed fields.

@@ -159,6 +159,7 @@ export {
   connectorPath,
   defaultComparisonMode,
   defaultComparisonModes,
+  keptPaneSelector,
   orderComparisonModes,
   twoPaneMode,
 } from './modes.js'

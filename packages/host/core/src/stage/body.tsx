@@ -9,6 +9,7 @@ import {bothPanesLoading, DefaultStatus, StageStatus} from './status.js'
 import {coverTokens, useFrameCovers, type FrameCover} from './cover.js'
 import {UtilityArea} from './utility.js'
 import {SwipeHandle} from './swipe-handle.js'
+import {keptSection, useKeptPane, type PaneShape} from './kept-pane.js'
 import {chipInset} from '../constants.js'
 
 /** What a pane shows while its renderer loads or after it fails, if anything: `ProjectionStage`'s `renderStatus`. */
@@ -74,6 +75,8 @@ export function StageBody({
   if (chosen.subject !== arranged.subject || chosen.arrangement !== arranged.arrangement) setArranged(chosen)
   const stacked = mode === 'side-by-side' && arrangement === 'stacked'
   const [layout, setLayout] = useState(0)
+  // Once side by side or swipe has shown the before pane, it stays, hidden, while one frame shows.
+  const {section: before, kept: keptPane} = useKeptPane({paired: twoPanes, comparing: projection.comparing, shape: {mode, stacked}})
   const [connector, setConnector] = useState<Connector>()
   const [focused, setFocused] = useState(false)
   const [dragging, setDragging] = useState(false)
@@ -125,11 +128,12 @@ export function StageBody({
     const covered = (cover: FrameCover | undefined) => (cover ? {...theme, tokens: {...theme.tokens, ...coverTokens(cover)}} : theme)
     const afterTheme = covered(covers.after)
     return {
-      before: {...stage.environment, theme: twoPanes ? covered(covers.before) : theme, pane: 'before' as const},
+      // A kept before pane keeps what covered it as it last showed (`useFrameCovers`), so it shows again as it was.
+      before: {...stage.environment, theme: covered(covers.before), pane: 'before' as const},
       after: {...stage.environment, theme: afterTheme, pane: 'after' as const},
       main: afterTheme === theme ? stage.environment : {...stage.environment, theme: afterTheme},
     }
-  }, [stage.environment, covers, twoPanes])
+  }, [stage.environment, covers])
   const paneStatus = (pane: PaneState, side: Side | 'main') =>
     renderStatus === null ? null : renderStatus ? (
       renderStatus(pane, side)
@@ -139,54 +143,62 @@ export function StageBody({
   // While both panes load, one status says so, centred on the stage (`StageStatus`), not one centred in each pane.
   const bothLoading = bothPanesLoading(projection.panes, twoPanes)
   const status = bothLoading ? () => null : paneStatus
-  const pane = (side: Side) => (
-    <RendererPane
-      key="frame"
-      renderer={renderer}
-      documents={projection.rendererDocuments}
-      {...(twoPanes ? {label: `${side} revision`} : {})}
-      init={stage.init}
-      progress={mode === 'diff' ? stage.diffProgress : twoPanes ? stage.endpoints[side] : stage.progressPayload}
-      environment={twoPanes ? paneEnvironment[side] : paneEnvironment.main}
-      options={stage.options}
-      action={stage.action}
-      filter={stage.filter}
-      selectedId={selectedId}
-      hoveredId={projection.hoveredId}
-      comparing={twoPanes || projection.comparing}
-      onSelect={stage.onSelect[twoPanes ? side : 'main']}
-      onHover={projection.hover}
-      onOpen={projection.openSource}
-      selectedPath={stage.selectedPath[twoPanes ? side : 'main']}
-      annotations={stage.annotations}
-      onAnnotation={stage.onAnnotation}
-      onControl={projection.setControl}
-      fill={fill}
-      onAnchor={stage.onAnchor[side]}
-      onState={twoPanes ? stage.onPaneState[side] : stage.onPaneState.main}
-      frameRef={stage.onFrame[side]}
-      {...(bleed > 0 ? {bleed: paneBleed(mode, stacked, twoPanes ? side : 'main', bleed)} : {})}
-      {...(mode === 'swipe' ? {onViewport: stage.onViewport[side]} : {})}
-      status={status}
-    />
-  )
+  /** What one frame shows: a static diff's progress in diff mode, else the presentation's. */
+  const singleProgress = () => (mode === 'diff' ? stage.diffProgress : stage.progressPayload)
+  // A pane of side by side or swipe, or the one frame (`main`) of animated and diff; the kept before pane is one of side
+  // by side or swipe, in the shape it last showed in.
+  const pane = (side: Side, shape: PaneShape = {mode, stacked}) => {
+    const paired = twoPaneMode(shape.mode)
+    const key = paired ? side : 'main'
+    return (
+      <RendererPane
+        key="frame"
+        renderer={renderer}
+        documents={projection.rendererDocuments}
+        {...(paired ? {label: `${side} revision`} : {})}
+        init={paired ? stage.pairedInit : stage.init}
+        progress={paired ? stage.endpoints[side] : singleProgress()}
+        environment={paneEnvironment[key]}
+        options={stage.options}
+        action={stage.action}
+        filter={stage.filter}
+        selectedId={selectedId}
+        hoveredId={projection.hoveredId}
+        comparing={paired || projection.comparing}
+        onSelect={stage.onSelect[key]}
+        onHover={projection.hover}
+        onOpen={projection.openSource}
+        selectedPath={stage.selectedPath[key]}
+        annotations={stage.annotations}
+        onAnnotation={stage.onAnnotation}
+        onControl={projection.setControl}
+        fill={fill}
+        onAnchor={stage.onAnchor[side]}
+        onState={stage.onPaneState[key]}
+        frameRef={stage.onFrame[side]}
+        {...(bleed > 0 ? {bleed: paneBleed(shape.mode, shape.stacked, key, bleed)} : {})}
+        {...(mode === 'swipe' ? {onViewport: stage.onViewport[side]} : {})}
+        status={status}
+      />
+    )
+  }
   // Each pane's label is a header band above it, inside its section, or a chip overlaid on its frame's top corner. In
   // swipe each label lives in its own clipped layer (the before label at the left, the after label at the right), so
   // the divider reveals and hides it exactly with the area it names. Side by side's chips do the same in columns: the
   // left pane's at its left, the right pane's at its right.
-  const label = (side: Side) => {
-    const outer = mode === 'swipe' || (chips && mode === 'side-by-side' && !stacked)
+  const label = (side: Side, shape: PaneShape = {mode, stacked}) => {
+    const outer = shape.mode === 'swipe' || (chips && shape.mode === 'side-by-side' && !shape.stacked)
     const align = outer && side === 'after' ? 'right' : 'left'
     const common = {
       side,
       id: `${id}-${side}`,
-      as: mode === 'side-by-side' ? ('h3' as const) : ('span' as const),
-      className: mode === 'swipe' ? 'ph-swipe-label' : 'ph-pane-label',
+      as: shape.mode === 'side-by-side' ? ('h3' as const) : ('span' as const),
+      className: shape.mode === 'swipe' ? 'ph-swipe-label' : 'ph-pane-label',
       align,
     } as const
     if (chips) {
       // The chip starts where the renderer's content does: the stage inset the frame is given, less how far it bleeds.
-      const edge = paneBleed(mode, stacked, side, bleed)[align === 'left' ? 'start' : 'end']
+      const edge = paneBleed(shape.mode, shape.stacked, side, bleed)[align === 'left' ? 'start' : 'end']
       const inset = bleed > 0 ? bleed - edge : chipInset
       // Keyed by its tag, so a chip whose root changes (`h3` in side by side, `span` in swipe) mounts again and its
       // whole-pixel alignment follows the new element.
@@ -195,7 +207,7 @@ export function StageBody({
           key={`label-${common.as}`}
           {...common}
           inset={inset}
-          maxWidth={mode === 'swipe' ? swipeChipWidth(width, inset) : undefined}
+          maxWidth={shape.mode === 'swipe' ? swipeChipWidth(width, inset) : undefined}
         >
           {side === 'before' ? beforeLabel : afterLabel}
         </PaneChip>
@@ -212,6 +224,11 @@ export function StageBody({
   const percent = `${Math.round(position * 1000) / 10}%`
   const set = projection.setSwipePosition
   const {sectionStyle, sectionClass, bodyStyle} = stageLayout({mode, fill, stacked, percent, paneEdge, bleed})
+  // The before pane: shown in side by side and swipe, else kept (hidden) in the shape it last showed in.
+  const beforeShape = keptPane ?? {mode, stacked}
+  const beforeSection = keptPane
+    ? keptSection(keptPane, {fill, percent, paneEdge, bleed})
+    : {className: sectionClass('before'), style: sectionStyle('before')}
 
   // Keys keep the after section (and its frame) in place when the before section and mode extras come and go.
   return (
@@ -227,17 +244,10 @@ export function StageBody({
         : {})}
       style={bodyStyle}
     >
-      {twoPanes && (
-        <section
-          key="before"
-          className={sectionClass('before')}
-          aria-labelledby={`${id}-before`}
-          data-side="before"
-          data-pane-card=""
-          style={sectionStyle('before')}
-        >
-          {label('before')}
-          {pane('before')}
+      {(twoPanes || keptPane) && (
+        <section key="before" ref={before} aria-labelledby={`${id}-before`} data-side="before" data-pane-card="" {...beforeSection}>
+          {label('before', beforeShape)}
+          {pane('before', beforeShape)}
         </section>
       )}
       <section

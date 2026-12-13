@@ -242,6 +242,15 @@ export const heldLineApart = 3
 export const heldLineRun = 12
 /** How far apart, layout units, a route's points are read for the held union's checks: within `heldLineApart`. */
 export const heldTraceSpacing = 2
+/**
+ * The furthest a card may move, layout units, between two frames the held union's check reads: under the interior of
+ * the shortest card (a compact one's, less `heldCardInset` each side), so none passes a route between two unseen.
+ */
+export const heldSweepStep = 20
+/** The steepest a move's easing gets (`smootherstep`'s 1.875), as a multiple of its mean speed, rounded up. */
+export const heldEaseSlope = 2
+/** The most frames read across one move, whatever its cards' travel: a move of over 1,200 units is read more coarsely. */
+export const heldSweepMost = 120
 
 // graph-transition/crossing.ts
 

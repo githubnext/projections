@@ -4,7 +4,17 @@ import type {GraphLayout} from '../layout.js'
 import type {GraphFrame} from '../graph-transition.js'
 import type {Ends} from './timing.js'
 import {sampleSpline, type Spline} from '../splines.js'
-import {heldCardInset, heldLineApart, heldLineRun, heldTraceSpacing, heldUnionSamples, heldVisible} from '../constants.js'
+import {
+  heldCardInset,
+  heldEaseSlope,
+  heldLineApart,
+  heldLineRun,
+  heldSweepMost,
+  heldSweepStep,
+  heldTraceSpacing,
+  heldUnionSamples,
+  heldVisible,
+} from '../constants.js'
 
 /** A move between two stages, on the transition's progress (see `LayoutMove`). */
 export interface MoveWindow {
@@ -69,28 +79,37 @@ function inside(box: Box, point: Point): boolean {
 }
 
 /**
- * The cards among `cards` (besides `from` and `to`) a course (`points`) passes through: only those that reach its
- * extent are looked at point by point.
+ * The cards among `cards` a course (`points`) passes through, its own ends included (a route back to its source can bend
+ * through it): its ends touch their cards' borders, which `inside` doesn't count. Only the cards that reach its extent
+ * are looked at point by point.
  */
-function passedThrough<T extends Box & {id: string}>(points: readonly Point[], cards: readonly T[], from: string, to: string): T[] {
+function passedThrough<T extends Box & {id: string}>(points: readonly Point[], cards: readonly T[]): T[] {
   if (!points.length) return []
   const extent = extentOf(points)
-  return cards.filter(card => card.id !== from && card.id !== to && reaches(card, extent) && points.some(point => inside(card, point)))
+  return cards.filter(card => reaches(card, extent) && points.some(point => inside(card, point)))
 }
 
 /**
  * The progress values at which the held union's moves are read: across each move into or out of a stage that holds it
- * (`held`, by index into `stages`), both ends included. While it is held it stands still, which `heldRoutesCross`
- * checks whatever is visible when.
+ * (`held`, by index into `stages`), both ends included, close enough together that no card moves further than
+ * `heldSweepStep` from one to the next, however its move eases (`heldEaseSlope`), so none can pass a route unseen
+ * between two; at least `heldUnionSamples` and at most `heldSweepMost` a move. While it is held it stands still, which
+ * `heldRoutesCross` checks whatever is visible when.
  */
 export function heldSamples(stages: readonly GraphLayout[], moves: readonly MoveWindow[], held: GraphLayout): number[] {
   const samples: number[] = []
   for (const [index, move] of moves.entries()) {
-    const holds = [stages[index], stages[index + 1]].filter(stage => stage === held).length
-    if (holds !== 1) continue
+    const [from, to] = [stages[index], stages[index + 1]]
+    if (!from || !to || [from, to].filter(stage => stage === held).length !== 1) continue
+    let furthest = 0
+    for (const [id, point] of from.points) {
+      const next = to.points.get(id)
+      if (next) furthest = Math.max(furthest, Math.hypot(next.x - point.x, next.y - point.y))
+    }
+    const count = Math.min(heldSweepMost, Math.max(heldUnionSamples, Math.ceil((furthest * heldEaseSlope) / heldSweepStep)))
     const start = move.time - move.radius,
       end = move.time + move.radius
-    for (let step = 0; step <= heldUnionSamples; step++) samples.push(start + ((end - start) * step) / heldUnionSamples)
+    for (let step = 0; step <= count; step++) samples.push(start + ((end - start) * step) / count)
   }
   return samples.map(value => Math.min(1, Math.max(0, value)))
 }
@@ -116,7 +135,7 @@ export function heldRoutesCross(held: GraphLayout, moved: ReadonlySet<string>, e
     const own = [edge.from, edge.to].filter(id => moved.has(id))
     const against = own.length ? cards : movedCards
     if (!against.length) continue
-    for (const card of passedThrough(sampleSpline(route), against, edge.from, edge.to)) {
+    for (const card of passedThrough(sampleSpline(route), against)) {
       for (const id of moved.has(card.id) ? [...own, card.id] : own) involved.add(id)
     }
   }
@@ -142,7 +161,7 @@ export function heldCrossings(
       const own = [edge.fromId, edge.toId].filter(id => moved.has(id))
       const against = own.length ? cards : movedCards
       if (!against.length) continue
-      for (const card of passedThrough(sampleSpline(edge.points), against, edge.fromId, edge.toId)) {
+      for (const card of passedThrough(sampleSpline(edge.points), against)) {
         for (const id of moved.has(card.id) ? [...own, card.id] : own) involved.add(id)
       }
     }

@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {comparisonModel, createGraphTransition, scheduleSteps} from '../dist/index.js'
 import {heldUnion} from '../dist/graph-transition/held-union.js'
-import {heldRoutesCross, heldRoutesOverlap, heldSamples} from '../dist/graph-transition/held-crossings.js'
+import {heldCrossings, heldRoutesCross, heldRoutesOverlap, heldSamples} from '../dist/graph-transition/held-crossings.js'
 import {sampleSpline} from '../dist/splines.js'
 import {compare, entity, extraction, relationship} from './engine.mjs'
 
@@ -110,6 +110,38 @@ test('a kept card whose route would cross a card in the held union is found, whe
   assert.deepEqual([...heldRoutesCross(held, new Set(['kept']), ends)], ['kept'])
   assert.deepEqual([...heldRoutesCross(held, new Set(['between']), ends)], ['between'])
   assert.deepEqual([...heldRoutesCross(held, new Set(['target']), new Map())], [])
+})
+
+test('a kept card whose own route back to it bends through it is found', () => {
+  // A back edge from `kept`, leaving its right face and coming round through its middle.
+  const back = [
+    {x: 25, y: 0},
+    {x: 60, y: 0},
+    {x: 60, y: 40},
+    {x: 0, y: 40},
+    {x: -20, y: 30},
+    {x: -10, y: 10},
+    {x: 0, y: 0},
+  ]
+  const held = {...layout({kept: {x: 0, y: 0}, target: {x: 300, y: 0}}), routes: new Map([['back', back]])}
+  assert.deepEqual([...heldRoutesCross(held, new Set(['kept']), new Map([['back', {from: 'kept', to: 'target'}]]))], ['kept'])
+})
+
+test('a card that sweeps past a route between two frames of a move is still found', () => {
+  // A 50-unit card moving 2,000 units across a route that stands still: at a fixed dozen frames it is never on it.
+  const [before, held] = [layout({card: {x: 0, y: 2040}}), layout({card: {x: 0, y: 40}})]
+  const route = [
+    {x: -100, y: 2000},
+    {x: -30, y: 2000},
+    {x: 30, y: 2000},
+    {x: 100, y: 2000},
+  ]
+  const frame = progress => ({
+    nodes: [{id: 'card', x: 0, y: 2040 - 2000 * progress, width: 50, height: 50, opacity: 1, group: false}],
+    edges: [{key: 'line', fromId: 'a', toId: 'b', opacity: 1, containment: false, points: route}],
+  })
+  const samples = heldSamples([before, held], [{time: 0.5, radius: 0.5}], held)
+  assert.deepEqual([...heldCrossings(frame, new Set(['card']), samples)], ['card'])
 })
 
 test('a kept card whose route would run along one drawn differently is found; one drawn alike may share its course', () => {

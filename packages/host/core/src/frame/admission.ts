@@ -96,9 +96,14 @@ export class HeightRequests {
     this.view = view
   }
 
-  /** The heights requested in the last second, oldest first, for diagnostics. */
-  recent(): readonly {px: number; at: number}[] {
-    return this.heights
+  /**
+   * The last heights requested (up to eight, each within a second of the next), oldest first, each with how long ago
+   * it was requested, for diagnostics: a renderer still asking shows requests a moment old, one that settled shows
+   * only old ones.
+   */
+  recent(): readonly {px: number; agoMs: number}[] {
+    const now = this.view.performance.now()
+    return this.heights.map(entry => ({px: entry.px, agoMs: Math.round(now - entry.at)}))
   }
 
   /** The height to apply for a request: the requested one, clamped, or the largest recent one in a feedback loop. */

@@ -1466,6 +1466,37 @@ test("a renderer's rendered carries its frame's size only to a host that reads i
   manual.dispose()
 })
 
+test("a frame that runs no animation frames still acknowledges its renderer's paint at its new size", () => {
+  const fake = fakeWindow()
+  const resizes = new Set()
+  const view = {
+    ...fake.view,
+    innerWidth: 1280,
+    innerHeight: 480,
+    // The browser throttles the frame (hidden, offscreen or occluded): its animation frames never run.
+    requestAnimationFrame: () => 0,
+    cancelAnimationFrame: noop,
+    addEventListener: (type, listener) => (type === 'resize' ? resizes.add(listener) : fake.view.addEventListener(type, listener)),
+    removeEventListener: (type, listener) => (type === 'resize' ? resizes.delete(listener) : fake.view.removeEventListener(type, listener)),
+  }
+  const init = {type: 'init', mode: 'extraction', extraction, projection: {id: 'p', title: 'P', renderer: 'graph'}, ...environment}
+  const client = connectRenderer({}, {capabilities: {changeHighlighting: 'none'}, window: view})
+  const rendered = () => parseRendererMessage(fake.posted.at(-1).data, channel)
+  fake.deliver(envelope({...init, paintSize: true}))
+  client.rendered(1)
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 480}})
+  // The host grows the frame; the renderer's paint is acknowledged before the resize counts as painted.
+  view.innerWidth = 1276
+  view.innerHeight = 767
+  for (const listener of resizes) listener()
+  client.rendered(1)
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 480}})
+  // The paint fallback acknowledges it again at the size the frame was resized to, as a renderer's own does.
+  fake.expire()
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1276, height: 767}})
+  client.dispose()
+})
+
 test("a renderer that holds its acknowledgement is acknowledged for after a resize only while it doesn't, for its latest document", () => {
   const fake = fakeWindow()
   const resizes = new Set()

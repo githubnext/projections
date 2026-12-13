@@ -10,6 +10,7 @@ export {
   effectOperation,
   enclosingName,
   ExtractorFailure,
+  failureOf,
   layerBindings,
   layerName,
   layerTypes,

@@ -23,6 +23,7 @@ import {
   type Provision,
   type Unresolved,
 } from '@githubnext/projections-typescript-support/effect'
+import {inTurn} from './turns.ts'
 
 /** The definition's inputs that effect-di reads. */
 export interface Options {
@@ -87,8 +88,27 @@ interface Found {
   local: boolean
 }
 
-/** Read the project's Layer types and recognizable composition sites without loading its application. */
-export async function analyze(context: ExtractorContext, options: Options = effectOptions(context)): Promise<Analysis> {
+/** `context` reading the configuration `options` names, which its definition's inputs otherwise give. */
+function configured(context: ExtractorContext, options: Options): ExtractorContext {
+  if (effectOptions(context).tsconfig === options.tsconfig) return context
+  const {tsconfig: _replaced, ...rest} = inputs(context)
+  const definition = {
+    ...context.input.projection.definition,
+    inputs: options.tsconfig === undefined ? rest : {...rest, tsconfig: options.tsconfig},
+  }
+  return {...context, input: {...context.input, projection: {...context.input.projection, definition}}}
+}
+
+/**
+ * Read the project's Layer types and recognizable composition sites without loading its application, with the
+ * configuration `options` names. Analyses and runs take turns, each with its project's own compiler (`compiler`): use
+ * the facts in a pass, and don't start another analysis from one.
+ */
+export function analyze(context: ExtractorContext, options: Options = effectOptions(context)): Promise<Analysis> {
+  return inTurn(() => analyzeNow(configured(context, options), options))
+}
+
+async function analyzeNow(context: ExtractorContext, options: Options): Promise<Analysis> {
   const start = startDirectory(context.toolchain, options.tsconfig === undefined ? undefined : path.dirname(options.tsconfig))
   const compiler = loadTypeScript(context.toolchain, start, context.extractor).ts
   selectTypeScript(compiler)

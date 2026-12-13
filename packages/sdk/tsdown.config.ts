@@ -26,6 +26,11 @@ const extractorLibraries = fileURLToPath(new URL('src/extractors/', import.meta.
 const repositoryCompiler = `${helperSources}compiler.ts`
 // Their declarations still name `typescript`'s types: an optional peer, for the types alone.
 const compilerTypes = 'typescript'
+// What they import of this package by its public name, kept external, so an extension and the library share one
+// instance of it: the runner preloads its own for an extractor it runs with `node`.
+const ownPublic = [/^@githubnext\/projections-sdk\/extractor$/u]
+// The package `deps.onlyImport` then sees them import, which matches package names.
+const ownPackage = '@githubnext/projections-sdk'
 
 const shared = {
   format: 'esm',
@@ -82,8 +87,8 @@ export default defineConfig([
     },
     deps: {
       alwaysBundle: [internal],
-      neverBundle: [...peers, ...dependencies, /^react\//u, /^react-dom\//u, /^elkjs\//u, /^node:/u, layoutEngine],
-      onlyImport: [...peers, ...dependencies, /^node:/u, layoutEngine, '../vendor/linguist/languages.js', compilerTypes],
+      neverBundle: [...peers, ...dependencies, ...ownPublic, /^react\//u, /^react-dom\//u, /^elkjs\//u, /^node:/u, layoutEngine],
+      onlyImport: [...peers, ...dependencies, /^node:/u, layoutEngine, '../vendor/linguist/languages.js', compilerTypes, ownPackage],
       dts: {alwaysBundle: [internal]},
     },
     plugins: [

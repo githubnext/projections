@@ -89,20 +89,59 @@ test('the default composition names its passes, and extensions keep to their own
   assert.throws(() => withStores({}).after(PASS_LAYERS, stores), /unique/u)
 })
 
-test('main runs the extension as a custom extractor', () => {
-  const script = `import {main} from '@githubnext/projections-sdk/extractors/effect-di'
-import {withStores} from ${JSON.stringify(fileURLToPath(new URL('effect-di/stores.ts', import.meta.url)))}
-await main(withStores)`
-  const ran = spawnSync(process.execPath, ['--input-type=module', '--eval', script], {
+// The runner's preload for an extractor it runs with `node`, which maps `@githubnext/projections-sdk/extractor` to its own.
+const preload = fileURLToPath(new URL('../../cli/node/register.cjs', import.meta.url))
+const storesModule = JSON.stringify(fileURLToPath(new URL('effect-di/stores.ts', import.meta.url)))
+
+/** Run `script` as a custom extractor with `node`, as the runner does: the request on stdin, the preload loaded. */
+function runExtractor(script: string, inputs: Record<string, string> = {}) {
+  const definition = {...request.projection.definition, inputs}
+  const input = {...request, projection: {...request.projection, definition}, repository: {...request.repository, checkout}}
+  const ran = spawnSync(process.execPath, ['--require', preload, '--input-type=module', '--eval', script], {
     cwd: fixture,
-    input: JSON.stringify({...request, repository: {...request.repository, checkout}}),
+    input: JSON.stringify(input),
     encoding: 'utf8',
   })
-  assert.equal(ran.status, 0, ran.stderr)
-  const extraction: unknown = JSON.parse(ran.stdout)
-  assert.ok(typeof extraction === 'object' && extraction !== null && 'schema' in extraction && 'entities' in extraction)
-  assert.equal(extraction.schema, 'architecture/v0')
-  const ids = Array.isArray(extraction.entities) ? extraction.entities.map((item: {id?: unknown}) => item.id) : []
-  assert.ok(ids.includes('store:stores'))
-  assert.ok(ids.includes('service:shop%2FCheckout'))
+  const output: unknown = ran.stdout ? JSON.parse(ran.stdout) : undefined
+  assert.ok(typeof output === 'object' && output !== null, ran.stderr)
+  return {status: ran.status, stderr: ran.stderr, output}
+}
+
+/** The IDs of an extraction's entities. */
+const entityIds = (output: object): unknown[] =>
+  'entities' in output && Array.isArray(output.entities) ? output.entities.map((item: {id?: unknown}) => item.id) : []
+
+test("main runs the extension as a custom extractor, sharing the runner's extractor module", () => {
+  const {status, stderr, output} = runExtractor(`import {warn} from '@githubnext/projections-sdk/extractor'
+import {main, PASS_SERVICES} from '@githubnext/projections-sdk/extractors/effect-di'
+import {withStores} from ${storesModule}
+await main(options => withStores(options).after(PASS_SERVICES, {name: 'noted', run: () => warn('noted by the shop')}))`)
+  assert.equal(status, 0, stderr)
+  assert.ok('schema' in output && output.schema === 'architecture/v0')
+  assert.ok(entityIds(output).includes('store:stores'))
+  assert.ok(entityIds(output).includes('service:shop%2FCheckout'))
+  assert.ok('warnings' in output)
+  assert.deepEqual(output.warnings, [{message: 'noted by the shop'}])
+})
+
+test('main reports any failure as a failure report', () => {
+  const {status, output} = runExtractor(
+    `import {main} from '@githubnext/projections-sdk/extractors/effect-di'
+await main()`,
+    {tsconfig: 'missing/tsconfig.json'},
+  )
+  assert.equal(status, 1)
+  assert.ok('failure' in output && typeof output.failure === 'object' && output.failure !== null && 'summary' in output.failure)
+  // The loader stops at the first part of the path that isn't there.
+  assert.match(String(output.failure.summary), /effect-shop\/missing/u)
+})
+
+test('analyze reads the configuration its options name', async () => {
+  await assert.rejects(analyze(context(), {tsconfig: 'missing/tsconfig.json'}), /effect-shop\/missing/u)
+})
+
+test('analyses and runs started together take turns and match those run alone', async () => {
+  const alone = [await extract(defaults()), await extract(withStores({}))]
+  const together = await Promise.all([extract(defaults()), extract(withStores({}))])
+  assert.deepEqual(together, alone)
 })

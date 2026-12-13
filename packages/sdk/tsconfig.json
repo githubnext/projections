@@ -11,6 +11,7 @@
     "paths": {
       "@githubnext/projections-sdk/decomposition": ["./src/decomposition.ts"],
       "@githubnext/projections-sdk/decomposition/testing": ["./src/decomposition-testing.ts"],
+      "@githubnext/projections-sdk/extractor": ["./src/extractor.ts"],
       "@githubnext/projections-sdk/extractors/effect-di": ["./src/extractors/effect-di.ts"],
       "@githubnext/projections-typescript-support/effect": ["../extractors/typescript-support/src/effect/index.ts"]
     }

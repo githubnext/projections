@@ -1,5 +1,6 @@
 import {
   extraction,
+  selectTypeScript,
   unresolvedWarnings,
   type Entity,
   type Extraction,
@@ -10,6 +11,7 @@ import {
 import {Flow, Passes, type Pass} from '../../decomposition.ts'
 import {analyze, effectOptions, type Analysis, type Options} from './analysis.ts'
 import {declare, register, RESERVED, type EffectFlow} from './registry.ts'
+import {inTurn} from './turns.ts'
 
 /** A named step of effect-di's composition. */
 export type EffectPass = Pass<Analysis>
@@ -52,7 +54,14 @@ export function defaults(_options: Options = {}): Passes<Analysis> {
 }
 
 /** Run a composition over one analysis: the extraction, with what didn't resolve as warnings beside it. */
-export async function run(analysis: Analysis, passes: Passes<Analysis>): Promise<Warned<Extraction>> {
+export function run(analysis: Analysis, passes: Passes<Analysis>): Promise<Warned<Extraction>> {
+  return inTurn(async () => {
+    selectTypeScript(analysis.compiler)
+    return runNow(analysis, passes)
+  })
+}
+
+async function runNow(analysis: Analysis, passes: Passes<Analysis>): Promise<Warned<Extraction>> {
   const flow = new Flow<Analysis>(analysis, RESERVED)
   await passes.run(flow)
   const entities: Entity[] = flow.graph.entities()

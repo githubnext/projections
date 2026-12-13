@@ -1,6 +1,9 @@
 //! Where the checkout stands, and the pair candidates that follow from it.
 
-use super::{WORKING_TREE, constants::PRODUCT_RELEASE_TAG};
+use super::{
+    WORKING_TREE,
+    constants::{PATH_PREFIXED_TAG, PRODUCT_RELEASE_TAG},
+};
 use crate::runtime::Runner;
 use serde_json::{Value, json};
 use std::path::Path;
@@ -17,7 +20,7 @@ fn describe_tag(runner: &Runner, root: &Path, reference: &str, exact: bool, prod
         args.push("--abbrev=0");
     }
     if product {
-        args.extend(["--match", PRODUCT_RELEASE_TAG]);
+        args.extend(["--match", PRODUCT_RELEASE_TAG, "--exclude", PATH_PREFIXED_TAG]);
     }
     args.extend(["--end-of-options", reference]);
     runner.git_text(root, &args).ok().map(|tag| tag.trim().to_owned())

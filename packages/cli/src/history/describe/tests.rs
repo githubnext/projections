@@ -163,6 +163,7 @@ fn release_choices_prefer_bare_tags_and_fall_back_to_module_tags() {
             vec![vec!["packages/sdk/v0.5.0"], vec!["packages/sdk/v0.6.0"]],
             ("packages/sdk/v0.5.0", "packages/sdk/v0.6.0"),
         ),
+        (vec![vec!["v2/v2.0.0"], vec!["v2/v2.1.0"]], ("v2/v2.0.0", "v2/v2.1.0")),
         (
             vec![
                 vec!["v1.0.0-rc.1", "packages/sdk/v1.0.0-rc.1"],
@@ -232,10 +233,10 @@ fn module_only_tags_do_not_replace_product_releases() {
     git(root, &["tag", "v1.0.0"]);
     write(root, "a.txt", "2\n");
     commit(root, "Module release");
-    git(root, &["tag", "sdk/v1.1.0"]);
+    git(root, &["tag", "v2/v1.1.0"]);
     write(root, "a.txt", "3\n");
     commit(root, "Another module release");
-    git(root, &["tag", "sdk/v1.2.0"]);
+    git(root, &["tag", "v2/v1.2.0"]);
     let view = described(
         root,
         &Request {

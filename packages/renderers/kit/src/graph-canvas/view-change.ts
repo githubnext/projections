@@ -4,11 +4,20 @@
 import type {Point} from '../edge-arrows.js'
 import type {GraphFrame, TransitionBlock, TransitionEdge, TransitionNode} from '../graph-transition.js'
 import {interpolate, morphRoute, smoothJoins} from '../graph-transition/morph.js'
-import {smoothstep} from '../motion.js'
+import {settle, smoothstep} from '../motion.js'
 import {isShown} from '../policy/emphasis.js'
 import {followEndpoints, type Spline} from '../splines.js'
-import {viewChangeArrives, viewChangeLeft, viewChangeOpening, viewChangeRewired} from '../constants.js'
+import {firstFrameMix, viewChangeArrives, viewChangeLeft, viewChangeMs, viewChangeOpening, viewChangeRewired} from '../constants.js'
 export {viewChangeMs} from '../constants.js'
+
+/**
+ * How far a view change is (0 to 1, the `mix` `morphFrames` draws), `elapsed` ms after its first frame: eased by
+ * `settle`, so the cards leave at once and slow to a stop where they land rather than arriving at full speed. Every part
+ * of the move (places, sizes, routes and fades) reads this one value. Never exactly 0: the first frame is under way.
+ */
+export function viewChangeMix(elapsed: number): number {
+  return Math.max(firstFrameMix, settle(elapsed / viewChangeMs))
+}
 
 /** A frame moved by `offset`, in layout units. */
 export function shiftFrame(frame: GraphFrame, offset: Point): GraphFrame {

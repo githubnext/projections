@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {followRoute, morphFrames, openingPresence} from '../dist/graph-canvas/view-change.js'
+import {followRoute, morphFrames, openingPresence, viewChangeMix, viewChangeMs} from '../dist/graph-canvas/view-change.js'
 import {clampZoom, heldZoom, stepZoom} from '../dist/zoom.js'
 import {foldsOf, keptCard} from '../dist/react/graph-canvas/moving-view.js'
 
@@ -96,6 +96,33 @@ test('no card moves, resizes or fades in a step more than its whole change sprea
       previous = drawn
     }
   }
+})
+
+test('drawn frame by frame, a card slows to a stop where it lands rather than arriving at full speed', () => {
+  // At 60 frames a second: the frames of the change, up to the one at its end.
+  const frameMs = 1000 / 60
+  const frames = Math.ceil(viewChangeMs / frameMs)
+  // A card both views draw, 1,000 units apart.
+  const from = frame([card('moved', 0, 0)]),
+    to = frame([card('moved', 0, 1000)])
+  const at = index => morphFrames(from, to, viewChangeMix(Math.min(viewChangeMs, index * frameMs))).nodes[0]
+  // How far the card moves in each frame.
+  const steps = Array.from({length: frames}, (_, index) => {
+    const was = at(index),
+      now = at(index + 1)
+    return Math.hypot(now.x - was.x, now.y - was.y)
+  })
+  const fastest = Math.max(...steps)
+  // Over about the last tenth of a second, every frame moves it less than the one before it.
+  const landing = steps.slice(-6)
+  for (const [index, step] of landing.entries()) {
+    if (index) assert.ok(step < landing[index - 1], `frame ${frames - landing.length + index} moves ${step}, after ${landing[index - 1]}`)
+  }
+  // Its last frame barely moves it: no jump onto the new layout.
+  assert.ok(steps.at(-1) < fastest / 20, `the last frame moves ${steps.at(-1)} units, the fastest ${fastest}`)
+  assert.ok(steps.at(-1) < 1, `the last frame moves ${steps.at(-1)} units`)
+  assert.equal(viewChangeMix(viewChangeMs), 1)
+  assert.ok(viewChangeMix(0) > 0, 'the first frame is under way')
 })
 
 test('a relationship only one view draws stays on its cards while they move, and fades with the card it brings', () => {

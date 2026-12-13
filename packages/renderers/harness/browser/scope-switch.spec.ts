@@ -22,12 +22,22 @@ const frameMs = 16
 const steps = 40
 /** Least opacity read as visible, and most opacity a card or relationship may appear or vanish at. */
 const visible = 0.2
-/** How many times its even share of its whole path a step may move an element (the clock's ease is linear). */
+/** How many times its even share of its whole path a step may move an element (the clock eases, see `viewChangeMix`). */
 const evenShare = 3
 /** Pixels a step may move an element besides its share, for rounding and the arrival scale. */
 const slack = 3
 /** Pixels an element may move in a single step when it moves in no other: further, it teleported. */
 const teleport = 24
+/** Least a card moves across a switch, px, for its arrival to be read. */
+const travels = 40
+/** Pixels a step may move a card that has come to rest, for rounding: a step further is part of its move. */
+const resting = 0.01
+/** Steps at the end of a card's move read as its arrival: about the change's last tenth of a second. */
+const arrivalSteps = 6
+/** Most of its fastest step a card may move in its arrival's steps on average: it slows down as it lands. */
+const arrivalShare = 0.35
+/** Most of its fastest step a card may move in its last step: it comes to a stop rather than landing at speed. */
+const landingShare = 0.1
 
 /** Replaces the renderer frame's `requestAnimationFrame` with one stepped from the test when `manual`. */
 async function controlFrames(page: Page): Promise<void> {
@@ -184,6 +194,36 @@ function problems(frames: readonly Record<string, Drawn>[]): {jumps: string[]; p
   return {jumps, pops, still}
 }
 
+/**
+ * The cards that move across a switch (`travels`) and land in view at speed, with how far each moves in every step of
+ * its move, px: those whose last steps (`arrivalSteps`) don't slow down (`arrivalShare` of its fastest step on average)
+ * or whose very last step doesn't come to a stop (`landingShare`).
+ */
+function abruptArrivals(frames: readonly Record<string, Drawn>[]): {key: string; moves: number[]}[] {
+  const abrupt: {key: string; moves: number[]}[] = []
+  const keys = new Set(frames.flatMap(drawn => Object.keys(drawn).filter(key => key.startsWith('card '))))
+  for (const key of keys) {
+    const path = frames.map(drawn => drawn[key])
+    // Only a card that lands in view: one that leaves it isn't seen to arrive.
+    const landed = path.at(-1)
+    if (!landed?.inView || landed.opacity <= visible) continue
+    const moves = path.slice(1).map((now, index) => {
+      const was = path[index]
+      const shown = was && now && was.opacity > visible && now.opacity > visible && (was.inView || now.inView)
+      return shown ? distance(was, now) : 0
+    })
+    if (moves.reduce((sum, step) => sum + step, 0) < travels) continue
+    const end = moves.findLastIndex(step => step > resting)
+    const arrival = moves.slice(Math.max(0, end - arrivalSteps + 1), end + 1)
+    const fastest = Math.max(...moves)
+    const average = arrival.reduce((sum, step) => sum + step, 0) / arrival.length
+    if (average > arrivalShare * fastest || (arrival.at(-1) ?? 0) > landingShare * fastest) {
+      abrupt.push({key, moves: moves.slice(0, end + 1)})
+    }
+  }
+  return abrupt
+}
+
 const changes: FilterPayload = {query: '', changesOnly: true, ids: null, scope: null}
 const all: FilterPayload = {query: '', changesOnly: false, ids: null, scope: null}
 
@@ -194,7 +234,7 @@ for (const scenario of [
   'graph/service-platform',
   'graph/mass-removal',
 ]) {
-  test(`${scenario}: switching between Changes and All moves every card and relationship on one clock, keeping the view`, async ({
+  test(`${scenario}: switching between Changes and All moves every card and relationship on one clock, keeping the view, and slows each to a stop where it lands`, async ({
     page,
   }, info) => {
     test.skip(!info.project.name.startsWith('chromium'), 'Steps the animation clock frame by frame: one engine is enough.')
@@ -219,6 +259,7 @@ for (const scenario of [
       expect(jumps, `${name}: elements in view that jump`).toEqual([])
       expect(pops, `${name}: elements in view that pop`).toEqual([])
       expect(still.length, `${name}: a card in view that both scopes draw stays put`).toBeGreaterThan(0)
+      expect(abruptArrivals(recorded), `${name}: cards that land at speed`).toEqual([])
     }
   })
 }

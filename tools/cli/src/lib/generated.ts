@@ -298,7 +298,7 @@ export const generators: Generator[] = [
   {
     name: 'fonts',
     description:
-      'packages/renderers/sdk/vendor/fonts: Projector Sans and Projector Mono, modified Mona Sans and Monaspace Neon at pinned commits (needs fontTools and Brotli at the versions scripts/fonts-requirements.txt pins)',
+      'packages/renderers/sdk/vendor/fonts: Projector Sans and Projector Mono, modified Mona Sans and Monaspace Neon at pinned commits (needs fontTools, Brotli and uharfbuzz at the versions scripts/fonts-requirements.txt pins)',
     outputs: [
       'packages/renderers/sdk/vendor/fonts/*.woff2',
       'packages/renderers/sdk/vendor/fonts/LICENSE-*.txt',
@@ -306,7 +306,7 @@ export const generators: Generator[] = [
     ],
     inputs: ['packages/renderers/sdk/scripts/fonts.py', 'packages/renderers/sdk/scripts/fonts-requirements.txt'],
     generate: [{argv: ['python3', 'packages/renderers/sdk/scripts/fonts.py']}],
-    check: {mode: 'none', reason: 'fetches the pinned upstream fonts from GitHub and needs fontTools'},
+    check: {mode: 'none', reason: 'fetches the pinned upstream fonts from GitHub and needs fontTools and uharfbuzz'},
     needs: ['network'],
     fix: false,
   },

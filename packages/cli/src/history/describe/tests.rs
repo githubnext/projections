@@ -153,6 +153,101 @@ fn a_held_release_keeps_its_own_tag_after_a_newer_release() {
 }
 
 #[test]
+fn release_choices_prefer_bare_tags_and_fall_back_to_module_tags() {
+    for (tags, expected) in [
+        (
+            vec![vec!["v0.5.0", "packages/sdk/v0.5.0"], vec!["v0.6.0", "packages/sdk/v0.6.0"]],
+            ("v0.5.0", "v0.6.0"),
+        ),
+        (
+            vec![vec!["packages/sdk/v0.5.0"], vec!["packages/sdk/v0.6.0"]],
+            ("packages/sdk/v0.5.0", "packages/sdk/v0.6.0"),
+        ),
+        (
+            vec![
+                vec!["v1.0.0-rc.1", "packages/sdk/v1.0.0-rc.1"],
+                vec!["v1.0.0-rc.2", "packages/sdk/v1.0.0-rc.2"],
+            ],
+            ("v1.0.0-rc.1", "v1.0.0-rc.2"),
+        ),
+    ] {
+        let directory = repository();
+        let root = directory.path();
+        for (index, commit_tags) in tags.iter().enumerate() {
+            write(root, "a.txt", &format!("{index}\n"));
+            commit(root, "Release");
+            for tag in commit_tags {
+                if tag.contains('/') {
+                    git(
+                        root,
+                        &[
+                            "-c",
+                            "user.name=Test",
+                            "-c",
+                            "user.email=test@example.com",
+                            "-c",
+                            "tag.gpgsign=false",
+                            "tag",
+                            "-a",
+                            tag,
+                            "-m",
+                            "Module release",
+                        ],
+                    );
+                } else {
+                    git(root, &["tag", tag]);
+                }
+            }
+        }
+        let runner = Runner::new(root.into(), false);
+        let pairs = crate::history::pairs(&runner, None).unwrap();
+        let suggestion = pairs["suggestions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["source"] == "tag")
+            .unwrap();
+        assert_eq!(suggestion["before"], expected.0);
+        assert_eq!(suggestion["after"], expected.1);
+        let view = described(
+            root,
+            &Request {
+                choice: Some("release".to_owned()),
+                ..Request::default()
+            },
+        );
+        assert_eq!(view["pair"]["before"], expected.0);
+        assert_eq!(view["pair"]["after"], expected.1);
+        assert_eq!(view["before"]["name"], expected.0);
+        assert_eq!(view["after"]["name"], expected.1);
+    }
+}
+
+#[test]
+fn module_only_tags_do_not_replace_product_releases() {
+    let directory = repository();
+    let root = directory.path();
+    write(root, "a.txt", "1\n");
+    commit(root, "First product release");
+    git(root, &["tag", "v1.0.0"]);
+    write(root, "a.txt", "2\n");
+    commit(root, "Module release");
+    git(root, &["tag", "sdk/v1.1.0"]);
+    write(root, "a.txt", "3\n");
+    commit(root, "Another module release");
+    git(root, &["tag", "sdk/v1.2.0"]);
+    let view = described(
+        root,
+        &Request {
+            choice: Some("release".to_owned()),
+            ..Request::default()
+        },
+    );
+    assert_eq!(view["pair"]["before"], "v1.0.0");
+    assert_eq!(view["pair"]["after"], "HEAD");
+}
+
+#[test]
 fn a_held_branch_pair_is_named_and_counted_from_its_own_before_after_checking_out_main() {
     let directory = repository();
     let root = directory.path();

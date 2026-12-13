@@ -20,6 +20,14 @@ export function fieldValueLength(field: Pick<FieldLine, 'before' | 'after'>): nu
 }
 
 /**
+ * The width a phrased field's lead takes on one line (`FieldLine.phrase`): `key` as an identifier, then the phrase as
+ * words with a space either side (`@acme/web requires `), at `mono` and `prose` advances.
+ */
+export function phrasedLeadWidth(field: Pick<FieldLine, 'key' | 'phrase'>, mono: number, prose: number): number {
+  return field.key.length * mono + (field.phrase === undefined ? 0 : (field.phrase.length + 2) * prose)
+}
+
+/**
  * A field only one revision has, as the lines a card draws its one value on: wrapped at `room` characters onto at most
  * `valueLineLimit` lines, the last ending in `…` when it is cut. `cut` says whether it was, so the card's tooltip has the
  * value whole.

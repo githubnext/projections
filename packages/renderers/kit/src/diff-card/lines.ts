@@ -4,7 +4,8 @@ import {notePlacement, noteSpans} from './kind-note.js'
 import {wrapCut, wrapText} from '../wrap.js'
 import {diffCardMetrics, type DiffCardLine, type DiffCardSpan} from './metrics.js'
 import {markOf, shownFields} from './of.js'
-import {transitionArrow, transitionOnOneLine} from './transition.js'
+import {inlineChange, transitionOnOneLine} from './transition.js'
+import {fieldKeyLines} from './field-key.js'
 
 /** A diff card's text as it is laid out, line by line: each line's baseline follows the one before. */
 export interface CardLines {
@@ -40,13 +41,6 @@ const wrapKey = (key: string, count: number) => (count > 1 ? {wrap: key} : {})
 export function nextLine(card: CardLines, gap = 0): number {
   return (card.y += diffCardMetrics.line + gap)
 }
-
-/** A change on one line: the old value struck, an arrow, then the new value. */
-const inlineChange = (before: string, after: string): DiffCardSpan[] => [
-  {text: before, tone: 'was'},
-  {text: transitionArrow, tone: 'arrow'},
-  {text: after, tone: 'now'},
-]
 
 /** A change too long for one line: the old value's lines, then the new value's after an arrow. */
 function changeLines(card: CardLines, before: string, after: string, room: number): DiffCardSpan[][] {
@@ -181,18 +175,18 @@ export function writeFields(card: CardLines, fields: readonly FieldLine[]): void
       })
       return
     }
-    const keyLines = wrapIn(card, field.key, field.prose ? Math.floor(card.width / card.prose) : card.room)
-    keyLines.forEach((part, line) => {
+    const key = fieldKeyLines(card, field)
+    key.lines.forEach((spans, line) => {
       card.lines.push({
-        ...wrapKey(`field-${index}`, keyLines.length),
+        ...wrapKey(`field-${index}`, key.lines.length),
         x: card.left,
         y: nextLine(card, line === 0 ? fieldGap : 0),
         className: 'node-field-key',
-        identifier: !field.prose,
-        spans: [{text: part}],
+        identifier: key.identifier,
+        spans,
       })
     })
-    writeFieldValue(card, field, index)
+    if (!key.withChange) writeFieldValue(card, field, index)
     markOf(card.lines.slice(start), field.of)
   })
 }

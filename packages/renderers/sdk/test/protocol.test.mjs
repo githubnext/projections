@@ -222,10 +222,18 @@ test('parseHostMessage validates structure and envelope', () => {
     hidden: {color: 'teal'},
     odd: {color: '#ff0000'},
     blank: {noun: {singular: ' ', plural: 'x'}},
+    // A field's phrase passes as declared; a blank or overlong one, or a field without one, is dropped.
+    dependencies: {fields: {version: {phrase: 'requires'}, resolved: {}, range: {phrase: ' '}, pin: {phrase: '𝑥'.repeat(65)}}},
+    'depends-on': {fields: {version: {phrase: '𝑥'.repeat(64)}}},
   }
   assert.deepEqual(parseHostMessage(envelope({...init, projection: {...init.projection, kinds}}), channel).projection, {
     ...init.projection,
-    kinds: {secret: kinds.secret, hidden: kinds.hidden},
+    kinds: {
+      secret: kinds.secret,
+      hidden: kinds.hidden,
+      dependencies: {fields: {version: {phrase: 'requires'}}},
+      'depends-on': kinds['depends-on'],
+    },
   })
   assert.deepEqual(
     parseHostMessage(envelope({...init, projection: {...init.projection, kinds: 'red'}}), channel).projection,

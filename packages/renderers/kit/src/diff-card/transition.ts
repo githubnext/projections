@@ -1,4 +1,5 @@
 // The value transition rule: how a diff card sets a changed value, `old → new`.
+import type {DiffCardSpan} from './metrics.js'
 
 /** What separates a transition's old value from its new one. */
 export const transitionArrow = ' → '
@@ -18,3 +19,10 @@ export function transitionText(before: string, after: string): string {
 export function transitionOnOneLine(before: string, after: string, room: number): boolean {
   return transitionText(before, after).length <= room
 }
+
+/** A change on one line: the old value struck, an arrow, then the new value. */
+export const inlineChange = (before: string, after: string): DiffCardSpan[] => [
+  {text: before, tone: 'was'},
+  {text: transitionArrow, tone: 'arrow'},
+  {text: after, tone: 'now'},
+]

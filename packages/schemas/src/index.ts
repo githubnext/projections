@@ -11,6 +11,7 @@ import type {
   CommandExtractorSchema,
   DefinitionSchema,
   CustomComparatorSchema,
+  FieldPresentationSchema,
   KindPresentationSchema,
   PresentationSettingsSchema,
   ProjectionNounSchema,
@@ -286,8 +287,13 @@ export interface CustomComparator extends Static<typeof CustomComparatorSchema> 
  * directories its code is built from, part of the definition digest; both relative to the definition's project.
  */
 export interface RendererBundle extends Static<typeof RendererBundleSchema> {}
-/** How viewers present one extraction kind (`presentation.kinds.<kind>`): its color and its summary noun. */
+/** How viewers present one extraction kind (`presentation.kinds.<kind>`): its color, its summary noun and its fields. */
 export interface KindPresentation extends Static<typeof KindPresentationSchema> {}
+/**
+ * How viewers present one data field of a kind's items (`presentation.kinds.<kind>.fields.<field>`): the `phrase` that
+ * joins a relationship's source to the field's change, `@acme/web requires ^5.1.0 → ^5.2.0`.
+ */
+export interface FieldPresentation extends Static<typeof FieldPresentationSchema> {}
 /**
  * What a projection tracks (`presentation.noun`), in the words for one and for any other count: what a comparison
  * without changes is scoped to ("No workflow changes").

@@ -33,7 +33,15 @@ export {
   rendererMetaContentSecurityPolicy,
   rendererSandbox,
 } from './protocol/frame.js'
-export type {Envelope, ColorMode, RendererTheme, RendererProjection, RendererKind, RendererEnvironment} from './protocol/frame.js'
+export type {
+  Envelope,
+  ColorMode,
+  RendererTheme,
+  RendererProjection,
+  RendererKind,
+  RendererField,
+  RendererEnvironment,
+} from './protocol/frame.js'
 export {
   comparisonModes,
   defaultComparisonModes,

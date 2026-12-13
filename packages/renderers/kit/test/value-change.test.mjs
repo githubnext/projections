@@ -3,7 +3,15 @@ import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
-import {cutAtBreak, cutChange, cutKeepingEnd, diffCardText, relationshipFieldLines, relationshipLines} from '../dist/index.js'
+import {
+  cutAtBreak,
+  cutChange,
+  cutKeepingEnd,
+  declaredFieldPhrase,
+  diffCardText,
+  relationshipFieldLines,
+  relationshipLines,
+} from '../dist/index.js'
 import {Chip, EntityCard, SvgValueChange, ValueChange, ValueMark, valueChangeLimit} from '../dist/react.js'
 import {plain} from './markup.mjs'
 
@@ -146,6 +154,93 @@ test("a modified relationship's changes show on the card it points to, a label r
       ?.map(line => line.of),
     [['renamed']],
   )
+})
+
+/** A dependency from `from` to `@tanstack/react-query` whose declared range moved, as the model the canvas draws. */
+function rangeUpdate(from, kind = 'dependencies') {
+  const relationship = version => ({id: 'web->query', kind, from: 'web', to: 'query', data: {version}})
+  const row = {id: 'web->query', status: 'modified', before: relationship('^5.107.2'), after: relationship('^5.108.5')}
+  const entity = (id, label) => ({id, kind: 'package', label})
+  const unchanged = (id, label) => ({id, status: 'unchanged', before: entity(id, label), after: entity(id, label)})
+  const rows = new Map([
+    ['web', 'web'],
+    ['query', 'query'],
+  ])
+  return {
+    entities: [unchanged('web', from), unchanged('query', '@tanstack/react-query')],
+    relationships: [row],
+    entityRow: {before: rows, after: rows},
+  }
+}
+
+/** The definition's presentation of `dependencies`: its range reads `requires`. */
+const kinds = {dependencies: {fields: {version: {phrase: 'requires'}}}}
+const phrase = (kind, field) => declaredFieldPhrase(kind, field, kinds)
+
+/** A card's field lines as text, each line's spans joined, with each span's tone where it has one. */
+const fieldText = card =>
+  card.lines
+    .filter(line => line.className.startsWith('node-field'))
+    .map(line => line.spans.map(span => (span.tone ? `[${span.tone}:${span.text}]` : span.text)).join(''))
+
+test("a relationship field's declared phrase reads it as a sentence on the card it points to, as declared", () => {
+  assert.equal(declaredFieldPhrase('dependencies', 'version', kinds), 'requires')
+  assert.equal(declaredFieldPhrase('dependencies', 'resolved', kinds), undefined)
+  assert.equal(declaredFieldPhrase('depends-on', 'version', kinds), undefined)
+  assert.equal(declaredFieldPhrase('toString', 'version', {}), undefined, 'only what the definition declares')
+  const lines = relationshipFieldLines(rangeUpdate('@acme/web'), undefined, phrase)
+  assert.deepEqual(lines.get('query'), [{key: '@acme/web', phrase: 'requires', before: '^5.107.2', after: '^5.108.5', of: ['web->query']}])
+  const card = width =>
+    diffCardText({
+      before: {id: 'query', kind: 'package', label: '@tanstack/react-query'},
+      after: {id: 'query', kind: 'package', label: '@tanstack/react-query'},
+      kind: {text: 'Package'},
+      fields: lines.get('query'),
+      width,
+    })
+  // On one line where it fits: the source as an identifier, the phrase as words, then the change.
+  const wide = card(400)
+  assert.deepEqual(fieldText(wide), ['@acme/web[note: requires ][was:^5.107.2][arrow: → ][now:^5.108.5]'])
+  assert.ok(wide.lines.filter(line => line.className.startsWith('node-field')).every(line => line.identifier))
+  assert.deepEqual(wide.lines.find(line => line.className === 'node-field-key').of, ['web->query'])
+  // Where it doesn't, the lead on its line and the change on the next.
+  assert.deepEqual(fieldText(card(216)), ['@acme/web[note: requires]', '[was:^5.107.2][arrow: → ][now:^5.108.5]'])
+  // A phrase is used exactly as declared, its casing and all.
+  const shouted = relationshipFieldLines(rangeUpdate('@acme/web'), undefined, () => 'REQUIRES at least')
+  assert.equal(shouted.get('query')?.[0]?.phrase, 'REQUIRES at least')
+})
+
+test('a relationship field without a declared phrase keeps its name after the card it comes from', () => {
+  for (const pick of [() => undefined, phrase]) {
+    // No phrase at all, and a phrase for another kind's field: neither reads this one.
+    const model = pick === phrase ? rangeUpdate('@acme/web', 'peerDependencies') : rangeUpdate('@acme/web')
+    assert.deepEqual(relationshipFieldLines(model, undefined, pick).get('query'), [
+      {key: '← @acme/web version', before: '^5.107.2', after: '^5.108.5', of: ['web->query']},
+    ])
+  }
+  assert.deepEqual(relationshipFieldLines(rangeUpdate('@acme/web')).get('query')?.[0]?.key, '← @acme/web version')
+})
+
+test("a phrased field's long source wraps at its breaks, its phrase in words and its change whole after it", () => {
+  const from = '@acme-enterprise/storefront-checkout-experience'
+  const card = diffCardText({
+    before: {id: 'query', kind: 'package', label: '@tanstack/react-query'},
+    after: {id: 'query', kind: 'package', label: '@tanstack/react-query'},
+    kind: {text: 'Package'},
+    fields: relationshipFieldLines(rangeUpdate(from), undefined, phrase).get('query'),
+  })
+  const text = fieldText(card)
+  assert.ok(text.length >= 3, text.join('\n'))
+  assert.deepEqual(text.at(-1), '[was:^5.107.2][arrow: → ][now:^5.108.5]')
+  const lead = card.lines.filter(line => line.className === 'node-field-key')
+  // Every character of the source and the phrase, none cut, and the phrase alone in words.
+  assert.equal(lead.flatMap(line => line.spans.map(span => span.text)).join(''), `${from} requires`)
+  assert.deepEqual(
+    lead.flatMap(line => line.spans.filter(span => span.tone === 'note').map(span => span.text.trim())),
+    ['requires'],
+  )
+  assert.deepEqual(card.cut, [])
+  assert.ok(new Set(lead.map(line => line.wrap)).size === 1 && lead[0].wrap, 'one wrapped value')
 })
 
 test("a relationship's change that the card's detail already shows marks the detail rather than repeating it", () => {

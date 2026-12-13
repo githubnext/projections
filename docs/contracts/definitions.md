@@ -317,8 +317,20 @@ still override in the UI:
   graph card's kind line and a boundary's heading, exactly as written ("API
   route"). It comes before the renderer's own word for the kind ("Route"), and
   without either the card shows the kind as written. A kind's key also names the
-  matching flag wherever a renderer draws flags. Renderers ignore any kinds they
-  don't draw.
+  matching flag wherever a renderer draws flags. An entry can also present its
+  items' data fields, keyed by field name (at most 16): a field's `phrase` (1–64
+  characters) joins the card a relationship comes from to that field's change,
+  on the card the relationship points to, exactly as written. With
+  `"dependencies": {"fields": {"version": {"phrase": "requires"}}}`, a changed
+  range reads `@acme/web requires ^5.107.2 → ^5.108.5`; without one, the card
+  names the field after where it comes from (`← @acme/web version`). The
+  dependency extractors whose relationships hold a declared requirement give
+  `requires` as a default for its `version` field (`workspace-dependencies`,
+  `python-dependencies`, `composer-dependencies`, `go-dependencies`,
+  `bundler-dependencies` and `mix-dependencies`; a Composer `replaces`
+  relationship reads `replaces`), which each new extraction records in its
+  definition, as it does the default noun, and which the definition's own phrase
+  replaces. Renderers ignore any kinds they don't draw.
 - `versionAttributes` lists the data attributes of entities and relationships
   that hold only versions (1–16 names, such as `["version", "resolved"]`).
   Viewers ignore it. When `projections explore --sweep` ranks projections, a
@@ -347,7 +359,8 @@ still override in the UI:
 "presentation": {
   "kinds": {
     "secret": {"color": "danger", "noun": {"singular": "secret key", "plural": "secret keys"}},
-    "pre-release": {"color": "warning"}
+    "pre-release": {"color": "warning"},
+    "dependencies": {"fields": {"version": {"phrase": "requires"}}}
   }
 }
 ```

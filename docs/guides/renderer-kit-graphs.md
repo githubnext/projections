@@ -32,8 +32,11 @@ bar handles the change counts (see
 For modified cards, `changedFields(row)` supplies the field-level changes drawn
 inline. A modified relationship's changes (a dependency's version requirement, a
 call's weight) are drawn on the card it points to, after the card's own, each
-led by the card it comes from (`← checkout version`, then `2.3.1 → 2.4.0`): by
-default every data field that changed (`relationshipLines`), or what
+led by the card it comes from: as a sentence in the phrase the definition
+declares for the field (`presentation.kinds.<kind>.fields.<field>.phrase`),
+`checkout requires 2.3.1 → 2.4.0` on one line where it fits and wrapped where it
+doesn't, else by the field's name (`← checkout version`, then `2.3.1 → 2.4.0`):
+by default every data field that changed (`relationshipLines`), or what
 `changedRelationshipFields(row)` returns (`false` draws none). A relationship
 change the card's detail already shows (a dependency's resolved version) isn't
 repeated there, and a relationship whose ends changed is drawn as its old and

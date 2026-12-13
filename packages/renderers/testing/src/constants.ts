@@ -253,3 +253,9 @@ export const strokeShownAlpha = 0.01
  * the stroke counts as showing in the dashes' gaps rather than fading out as they fade in (`dashUnderlays`).
  */
 export const dashCrossfadeSlack = 0.01
+/** How many points along each outline `dashUnderlays` compares two strokes' geometry at. */
+export const outlineSamples = 64
+/** The share of a stroke's outline that must run within a dashed edge's reach for it to show along that edge's gaps. */
+export const outlineShare = 0.9
+/** CSS px two outlines' matching points may lie apart and still be one outline drawn twice, its dashes in one place. */
+export const outlineCoincidence = 0.01

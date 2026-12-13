@@ -22,20 +22,28 @@ function percentBase(element: SVGElement): number {
 }
 
 /**
- * How many CSS px one unit of an SVG shape's dash pattern is drawn as, at most: the most its transform stretches any
- * direction (1 for a non-scaling stroke), times its length over a declared `pathLength`.
+ * How many CSS px one user unit of an SVG shape is drawn as, at most: the most its transform stretches any direction (1
+ * for a non-scaling stroke). Its stroke's width is drawn at this scale.
  */
-export function strokeScale(element: SVGGeometryElement, style: CSSStyleDeclaration): number {
-  const declared = element.hasAttribute('pathLength') ? element.pathLength.baseVal : 0
-  const calibration = declared > 0 ? element.getTotalLength() / declared : 1
-  if (style.getPropertyValue('vector-effect') === 'non-scaling-stroke') return calibration
+export function transformScale(element: SVGGeometryElement, style: CSSStyleDeclaration): number {
+  if (style.getPropertyValue('vector-effect') === 'non-scaling-stroke') return 1
   const matrix = element.getScreenCTM()
-  if (!matrix) return calibration
+  if (!matrix) return 1
   // The largest singular value of the transform's linear part.
   const {a, b, c, d} = matrix
   const sum = a * a + b * b + c * c + d * d
   const det = a * d - b * c
-  return calibration * Math.sqrt((sum + Math.sqrt(Math.max(0, sum * sum - 4 * det * det))) / 2)
+  return Math.sqrt((sum + Math.sqrt(Math.max(0, sum * sum - 4 * det * det))) / 2)
+}
+
+/**
+ * How many CSS px one unit of an SVG shape's dash pattern is drawn as, at most: its `transformScale`, times its length
+ * over a declared `pathLength`.
+ */
+export function strokeScale(element: SVGGeometryElement, style: CSSStyleDeclaration): number {
+  const declared = element.hasAttribute('pathLength') ? element.pathLength.baseVal : 0
+  const calibration = declared > 0 ? element.getTotalLength() / declared : 1
+  return calibration * transformScale(element, style)
 }
 
 /** The longest dash of an SVG stroke's pattern, in its own units, or 0 when it is solid. */

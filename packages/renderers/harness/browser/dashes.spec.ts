@@ -80,7 +80,9 @@ test('the dashes probe finds dashed lines and edges not marked removed, and only
 
 /**
  * A dashed edge is drawn alone: the `dashUnderlays` probe finds a stroke painted under a dashed one along the same
- * outline, which shows in its gaps, and leaves a crossfade, matching dashes and strokes elsewhere alone.
+ * outline, which shows in its gaps, even dashed alike on a different outline, and leaves a crossfade, one outline dashed
+ * twice alike, a stroke a dashed one only crosses, and strokes elsewhere alone (however long a calibrated line's dashes
+ * are, its stroke is as wide as it is drawn).
  */
 test('a removed card shows its own surface between its dashes, and the probe finds a stroke that shows there', async ({page}, info) => {
   test.skip(info.project.name !== 'chromium-desktop', 'One engine shows the probe works; the checks run in every one.')
@@ -100,17 +102,26 @@ test('a removed card shows its own surface between its dashes, and the probe fin
         <rect class="${name}-over" x="${x + 0.5}" y="10.5" width="59" height="29" fill="none" stroke="#c00" stroke-width="2" ${over} />
       </g>`
     fixture.innerHTML = `
-      <svg width="800" height="60">
+      <svg width="900" height="60">
         ${card('solid', 10, '', 'stroke-dasharray="5 3"')}
         ${card('crossfade', 90, 'stroke-opacity="0.4"', 'stroke-dasharray="5 3" opacity="0.6"')}
-        ${card('matching', 170, 'stroke-dasharray="5 3"', 'stroke-dasharray="5 3"')}
+        ${card('misaligned', 170, 'stroke-dasharray="5 3"', 'stroke-dasharray="5 3"')}
         ${card('dotted', 250, '', 'stroke-dasharray="1.5 3"')}
         ${card('solid-over', 330, 'stroke-dasharray="5 3"', '')}
         <rect class="apart-under" x="410" y="10" width="60" height="30" fill="#fff" stroke="#888" />
         <rect class="apart-over" x="490" y="10" width="60" height="30" fill="none" stroke="#c00" stroke-width="2" stroke-dasharray="5 3" />
+        <rect class="aligned-under" x="570" y="10" width="60" height="30" fill="#fff" stroke="#888" stroke-dasharray="5 3" />
+        <rect class="aligned-over" x="570" y="10" width="60" height="30" fill="none" stroke="#c00" stroke-width="2" stroke-dasharray="5 3" />
+        <line class="crossing-under" x1="650" y1="40" x2="710" y2="10" stroke="#888" />
+        <line class="crossing-over" x1="650" y1="10" x2="710" y2="40" stroke="#c00" stroke-dasharray="5 3" />
+        <line class="calibrated-under" x1="730" y1="50" x2="830" y2="50" stroke="#888" />
+        <line class="calibrated-over" x1="730" y1="30" x2="830" y2="30" stroke="#c00" pathLength="1" stroke-dasharray="0.05 0.03" />
       </svg>`
     fixture.style.cssText = 'position:absolute;top:0;left:0;z-index:10;background:#fff'
     body.append(fixture)
   })
-  expect(await stage.measure<DashUnderlay[]>('dashUnderlays')).toEqual([{element: 'rect.solid-over', under: 'rect.solid-under'}])
+  expect(await stage.measure<DashUnderlay[]>('dashUnderlays')).toEqual([
+    {element: 'rect.solid-over', under: 'rect.solid-under'},
+    {element: 'rect.misaligned-over', under: 'rect.misaligned-under'},
+  ])
 })

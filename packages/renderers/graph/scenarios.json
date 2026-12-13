@@ -877,14 +877,6 @@
     },
     {
       "renderer": "architecture",
-      "id": "request-flows-reach",
-      "title": "A tool starts to write payments",
-      "description": "A module of about 300 functions behind 70 entry points: one tool newly reaches the payments write, a route arrives, and a flag and its check go. Unchanged routes, tools and flags fold into one card each; the Reach view lists what each entry point reaches.",
-      "before": "fixtures/request-flows-reach-before.json",
-      "after": "fixtures/request-flows-reach-after.json"
-    },
-    {
-      "renderer": "architecture",
       "id": "storage-module",
       "title": "Storage module split",
       "description": "Database and blob storage move out of the application module into their own.",

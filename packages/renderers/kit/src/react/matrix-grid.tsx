@@ -85,7 +85,8 @@ const said = (value: ChangeClassification | undefined): value is Exclude<ChangeC
 
 /**
  * How a cell or heading that draws an item (`id`) presents it: with `onSelect`, a unit the host selects, a button
- * where anything can be selected; always marked with its ID, so the host's filter and annotations find it.
+ * where anything can be selected. Its caller marks it with its ID (`data-entity-id`), so the host's filter and
+ * annotations find it whether or not it can be selected.
  */
 function unitOf(
   id: string | undefined,
@@ -100,7 +101,6 @@ function unitOf(
   const attributes = {
     ...(unit && selectable ? {type: 'button' as const, onClick: () => unit.onSelect(unit.id)} : {}),
     ...(unit ? {'data-projections-unit': '', ...selectControl(selected)} : {}),
-    ...(id !== undefined ? {'data-entity-id': id} : {}),
   }
   return {element: button ? ('button' as const) : ('span' as const), selected, attributes}
 }
@@ -131,6 +131,7 @@ function Heading({
     <Value
       className={['pk-matrix-value', said(shown) && 'pk-region', selected && 'selected'].filter(Boolean).join(' ')}
       {...attributes}
+      {...(value.id !== undefined ? {'data-entity-id': value.id} : {})}
       {...change(shown)}
       {...memberMark(shown, pane)}
     >
@@ -250,6 +251,7 @@ export function MatrixGrid({
           {...attributes}
           data-marked={content ? undefined : ''}
           title={found.title}
+          {...(found.id !== undefined ? {'data-entity-id': found.id} : {})}
           {...change(found.change)}
           {...memberMark(found.change, pane)}
         >

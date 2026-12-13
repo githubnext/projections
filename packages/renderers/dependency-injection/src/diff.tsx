@@ -20,7 +20,7 @@ import {
 import {
   CardChangeMarks,
   cardCornerRadius,
-  plainBorderStyle,
+  plainBorderProps,
   EdgeOrigins,
   useBorderWidths,
   useCoveredPadding,
@@ -306,7 +306,7 @@ function OneRegistrationDiffCard({
         width={diMetrics.width}
         height={height}
         rx={cardCornerRadius}
-        style={plainBorderStyle(tone, strength)}
+        {...plainBorderProps(tone, strength)}
       />
       {tone && (
         <g className="di-card-fill" data-change={tone}>

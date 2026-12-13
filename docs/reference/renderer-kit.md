@@ -5999,7 +5999,7 @@ edge of the same hue (inset by `inset`, see `emphasisInset`, with its radius les
 the card's border), and a footer band `footer` tall across its bottom, ruled off from the body, holding the status
 words centred (see `SvgChangeStatus`), each marked as its band for the renderer checks (`surfaceMark`). The band is clipped to the card's shape (`node-card-shape`, rounded as the
 card's surface is), so its corners follow the card's, and the edge is drawn again over it, so the band never covers
-the border or pokes outside its corners. Draw it over the card's surface (its stroke styled `plainBorderStyle`) and under its text;
+the border or pokes outside its corners. Draw it over the card's surface (its stroke given `plainBorderProps`) and under its text;
 everything fades with `emphasis`, and nothing is drawn at zero. `fill: false` leaves the body's fill to the
 caller, for a card whose parts tint their own slices of it.
 
@@ -7047,15 +7047,16 @@ One pill of a `ChangePills` list.
 | `key` | `key: string` | React key for the pill: unique within the list and stable across renders. |
 | `label` | `label: ReactNode` | The pill's content. |
 
-### `plainBorderStyle`
+### `plainBorderProps`
 
 ```ts
-plainBorderStyle(classification: ChangeClassification | undefined, emphasis: number): CSSProperties | undefined
+plainBorderProps(classification: ChangeClassification | undefined, emphasis: number): { strokeOpacity?: number }
 ```
 
-The style of a card's plain border (its surface's stroke) under its change marks: a removed card's edge is dashed,
-and its gaps show the card's surface, so the plain border fades out as the dashed edge fades in rather than showing
-between its dashes. Other changes draw a solid edge over it, and keep it.
+The attributes of a card's plain border (its surface's stroke) under its change marks: a removed card's edge is
+dashed, and its gaps show the card's surface, so the plain border fades out as the dashed edge fades in rather than
+showing between its dashes. Other changes draw a solid edge over it, and keep it. An attribute, not a style, so a
+card that stops fading leaves no trace in its markup.
 
 ### `Prose`
 

@@ -1,7 +1,7 @@
-import {useMemo, type CSSProperties} from 'react'
+import {useMemo} from 'react'
 import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
 import {changeMark, classifyChange, describeChange, unionFormMark, type StatusPart} from '@githubnext/projections-renderer-kit'
-import {CardChangeMarks, cardCornerRadius, plainBorderStyle, useSelectControl} from '@githubnext/projections-renderer-kit/react'
+import {CardChangeMarks, cardCornerRadius, plainBorderProps, useSelectControl} from '@githubnext/projections-renderer-kit/react'
 import type {ChangeStatus} from '@githubnext/projections-schemas'
 import {activate} from './card.js'
 import {listingUnionForm, markVisible} from './constants.js'
@@ -151,7 +151,7 @@ function ServicePart({
 }
 
 /**
- * The card's surface, its border styled `border` (`plainBorderStyle`, under the card's change marks), and its whole fill
+ * The card's surface, its border given `border` (`plainBorderProps`, under the card's change marks), and its whole fill
  * when it was added or removed whole (its rows then mark nothing).
  */
 function Surface({
@@ -165,7 +165,7 @@ function Surface({
   height: number
   clipId: string
   tone?: string | undefined
-  border?: CSSProperties | undefined
+  border?: {strokeOpacity?: number} | undefined
 }) {
   return (
     <>
@@ -182,7 +182,7 @@ function Surface({
         width={diMetrics.width}
         height={height}
         rx={cardCornerRadius}
-        style={border}
+        {...border}
       />
       {tone && (
         <g className="di-card-fill" data-change={tone}>
@@ -274,7 +274,7 @@ export function ListingDiffCard({
         height={card.height}
         clipId={clipId}
         tone={!holdsChanges && tone !== 'unchanged' ? tone : undefined}
-        border={strength > markVisible ? plainBorderStyle(tone, strength) : undefined}
+        border={strength > markVisible ? plainBorderProps(tone, strength) : undefined}
       />
       <ServicePart
         unit={unit}
@@ -410,7 +410,7 @@ export function ListingCard({
       className={`di-card di-listing${holdsChanges ? ' pk-holds-changes' : ''}`}
       {...unionFormMark(listingUnionForm)}
     >
-      <Surface top={top} height={frame.height} clipId={clipId} border={plainBorderStyle(classifyChange(frame), emphasis)} />
+      <Surface top={top} height={frame.height} clipId={clipId} border={plainBorderProps(classifyChange(frame), emphasis)} />
       <CardChangeMarks
         change={frame}
         classification={classifyChange(frame)}

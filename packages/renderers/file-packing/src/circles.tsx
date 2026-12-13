@@ -2,7 +2,7 @@ import {memo, useEffect, type KeyboardEvent} from 'react'
 import {classifyChange, isDrawn, otherToken, statusParts} from '@githubnext/projections-renderer-kit'
 import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Circle} from './transition.js'
-import {plainBorderStyle, useSelectControl} from '@githubnext/projections-renderer-kit/react'
+import {plainBorderProps, useSelectControl} from '@githubnext/projections-renderer-kit/react'
 import {flagLimit, ringClearance, flagDotMetrics, removedGhostFade, statusPartGap} from './constants.js'
 
 /** A change's status as one centred line (`+ Added`), for a circle's reserved status band. */
@@ -169,10 +169,11 @@ export const Circles = memo(
               className="fp-surface"
               data-projections-edge=""
               r={r}
+              {...plainBorderProps(classifyChange(row), emphasis)}
               {...(folder ? {} : {'data-projections-category': circle.category ?? ''})}
               style={
                 folder
-                  ? plainBorderStyle(classifyChange(row), emphasis)
+                  ? undefined
                   : {
                       fill: paint ?? `var(--projections-${otherToken})`,
                       fillOpacity: removedGhost ? 1 - removedGhostFade * Math.min(1, emphasis) : undefined,

@@ -33,6 +33,8 @@ interface GeneratedClient {
   output: (resolved: string) => string | undefined
   /** What it is, as a sentence names it. */
   client: string
+  /** `client` as it starts a sentence, written out. */
+  clientStart: string
   /** The step that generates it. */
   step: string
 }
@@ -54,6 +56,7 @@ const GENERATED_CLIENTS: readonly GeneratedClient[] = [
       return modules && `${modules}.prisma/client/`
     },
     client: 'the Prisma client',
+    clientStart: 'The Prisma client',
     step: '`prisma generate`',
   },
 ]
@@ -61,17 +64,25 @@ const GENERATED_CLIENTS: readonly GeneratedClient[] = [
 /** What a module that didn't resolve needs, as why and what to do: `because, so action`. */
 export interface MissingModule {
   because: string
+  /** `because` as it starts a sentence, written out: `Some modules didn't resolve`. */
+  reason: string
   action: string
 }
 
 const PREPARE_STEP = 'a prepare step (`.github/projections/environment.json`)'
-const DEPENDENCIES: MissingModule = {because: "some modules didn't resolve", action: "install the repository's dependencies"}
+const DEPENDENCIES: MissingModule = {
+  because: "some modules didn't resolve",
+  reason: "Some modules didn't resolve",
+  action: "install the repository's dependencies",
+}
 const FILES: MissingModule = {
   because: 'modules the sources import by path are missing',
+  reason: 'Modules the sources import by path are missing',
   action: `generate or build them in ${PREPARE_STEP}`,
 }
 const DECLARATIONS: MissingModule = {
   because: 'modules resolved to JavaScript without type declarations',
+  reason: 'Modules resolved to JavaScript without type declarations',
   action: 'install their `@types` packages, declare them in a `.d.ts` file or set `allowJs`',
 }
 
@@ -141,7 +152,13 @@ function missingModule(error: ts.Diagnostic, programs: readonly ts.Program[]): M
   if (!unresolved && !MISSING_MEMBER.has(error.code)) return undefined
   const specifier = moduleAt(error)
   const client = specifier === undefined ? undefined : ungenerated(error, specifier, unresolved, programs)
-  if (client) return {because: `${client.client} isn't generated`, action: `run ${client.step} in ${PREPARE_STEP}`}
+  if (client) {
+    return {
+      because: `${client.client} isn't generated`,
+      reason: `${client.clientStart} isn't generated`,
+      action: `run ${client.step} in ${PREPARE_STEP}`,
+    }
+  }
   if (!unresolved) return undefined
   if (specifier !== undefined && byPath(specifier)) return FILES
   return DEPENDENCIES

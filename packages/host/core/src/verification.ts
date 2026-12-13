@@ -94,6 +94,8 @@ function exceptionsText(count: number): string {
 }
 
 const outdatedText = 'exceptions need re-recording'
+/** `outdatedText` as it starts a sentence, written out. */
+const outdatedStart = 'Exceptions need re-recording'
 
 /** Whether nothing the verification found keeps its rules from passing. */
 export function verificationPasses(view: VerificationView): boolean {
@@ -114,7 +116,7 @@ export function verificationStatus(view: VerificationView): string {
   if (view.violations > 0) return violationsText(view.violations)
   if (view.unjudged.length > 0) return unjudgedText(view.unjudged)
   if (view.exceptionProblems.length > 0) return exceptionsText(view.exceptionProblems.length)
-  if (outdated(view)) return 'Exceptions need re-recording'
+  if (outdated(view)) return outdatedStart
   return standingText(view)
 }
 
@@ -126,15 +128,15 @@ export function verificationSentence(view: VerificationView): string {
   if (verificationPasses(view)) {
     return `Every rule passes${view.excepted > 0 ? `, with ${exceptedText(view.excepted)}` : ''}.`
   }
-  const parts = [
+  // Each part but the outdated exceptions starts with its count, so only they need a sentence's first word.
+  const counted = [
     ...(view.violations > 0 ? [violationsText(view.violations)] : []),
     ...(view.excepted > 0 ? [`${view.excepted.toLocaleString()} excepted`] : []),
     ...(view.unjudged.length > 0 ? [unjudgedText(view.unjudged)] : []),
     ...(view.exceptionProblems.length > 0 ? [exceptionsText(view.exceptionProblems.length)] : []),
-    ...(outdated(view) ? [outdatedText] : []),
   ]
-  const sentence = parts.join(', ') || standingText(view)
-  return `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}.`
+  const parts = [...counted, ...(outdated(view) ? [counted.length ? outdatedText : outdatedStart] : [])]
+  return `${parts.join(', ') || standingText(view)}.`
 }
 
 /** What a document's or a rule's enforcement means, in words. */

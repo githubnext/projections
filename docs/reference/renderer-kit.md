@@ -5956,7 +5956,7 @@ legible size.
 ### `AbsentDomain`
 
 ```ts
-AbsentDomain({ presence, side, noun }: { noun?: string | undefined; presence: Pick<SubjectPresence, "change" | "missing">; side: "after" | "before" | undefined }): Element
+AbsentDomain({ presence, side, noun, label }: { label?: string | undefined; noun?: string | undefined; presence: Pick<SubjectPresence, "change" | "missing">; side: "after" | "before" | undefined }): Element
 ```
 
 The state of a pane whose revision doesn't have what the projection describes (`SubjectPresence`), in place of an
@@ -5968,8 +5968,10 @@ extraction) and `noun` what the projection describes (`MountOptions.subjectNoun`
 - After a change that removes it: "Workflow removed", "… This change removes it."
 - Otherwise (absent on both sides, or one extraction): "No workflow at this revision".
 
-Without a noun the titles are "Not added yet", "Removed" and "Not in this revision". It names the missing inputs by
-their file names, each with its full path as a tooltip.
+A title starts with `label`, the noun as it starts a title, exactly as declared ("Workflow"); without one, with the
+noun as written ("workflow not added yet"): no casing is derived from it. Without a noun the titles are "Not added
+yet", "Removed" and "Not in this revision". It names the missing inputs by their file names, each with its full path
+as a tooltip.
 
 ### `Badge`
 
@@ -7009,7 +7011,8 @@ How `mountRenderer` connects a renderer component to its host.
 | `nounsOf` | `nounsOf?: SummaryNounsOf` | The renderer's words for the summary bar computed from the document (`SummaryNounsOf`), refining `nouns` once the document is read: each kind takes its words here where these give any, else from `nouns` (`refinedNouns`). The shell computes them from the whole model whether the renderer's picture or `NoChanges` is drawn, so the summary's words don't depend on either; `declareNouns` still replaces them from the picture. |
 | `scope` | `scope?: { context?: (all: ComparisonModel, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; groups?: boolean; layout: "subset"; parts?: ScopedParts } \| { layout: "fold" }` | How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every item. The kit adds, as context, each changed entity's owner when nothing else shown relates to it (the one entity every relationship into it comes from, whatever relationships leave it: a changed event's publisher; and whatever its kind: a changed flag's command) and the containers of everything shown (`placingContext`), so no change floats without the item it belongs to, and keeps the connection rule (`connectingContext`): a card it draws keeps a line whenever All draws one, through its unchanged neighbours, one step out (an endpoint whose style changed keeps `IRepository → CatalogItem`). With `groups`, a canvas that draws group cards (the graph canvas) gets the neighbours nothing else needs as one card per card, direction and relationship kind (`NeighbourGroup`: `3 unchanged packages`), which `scope.expand` opens; without it, every neighbour is drawn. A subset renderer that needs more to place a change than its relationships' endpoints, owners and containers (a package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given every item, the changes in scope and its renderer name; they show as context. The kit tells the host what it adds (`RendererClient.scope`), so the host doesn't count it among what the Changes scope hides. Passing it declares the `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares `capabilities: {changesScope: true}`. Without either, the host opens comparisons on All and offers no Changes scope. |
 | `steps` | `steps?: "manual" \| "schedule"` | `schedule` (default) reports the end of each scheduled step to the host; `manual` leaves it to the component through `reportSteps`. |
-| `subjectNoun` | `subjectNoun?: string` | What the projection describes, as a lowercase noun ("workflow", "schema", "API"), for the state of a revision that doesn't have it (`AbsentDomain`): "Workflow not added yet". Without it, "Not added yet". The Changes scope of a comparison without changes (`NoChanges`) doesn't read it: it says what the definition declares (`presentation.noun`, else its title), as the host and the CLI do. |
+| `subjectLabel` | `subjectLabel?: string` | `subjectNoun` as it starts a title, exactly as declared ("Workflow"): "Workflow not added yet", "Workflow removed". Without it, the noun as written ("workflow removed"); no casing is derived from it. |
+| `subjectNoun` | `subjectNoun?: string` | What the projection describes, as a noun as written mid-sentence ("workflow", "schema", "API"), for the state of a revision that doesn't have it (`AbsentDomain`): "No workflow at this revision". Without it, "Not in this revision". A title that starts with it uses `subjectLabel`, else the noun as written. The Changes scope of a comparison without changes (`NoChanges`) doesn't read it: it says what the definition declares (`presentation.noun`, else its title), as the host and the CLI do. |
 | `uncheckedSurfaces` | `uncheckedSurfaces?: Readonly<Record<string, string>>` | The renderer's reviewed exceptions to the `unchecked-surfaces` check, in one place: each CSS selector names something it draws outside the kit's marked primitives (a line, band or status of its own) and maps to why. The check reports what they match as exempt, with the reason, rather than failing. Prefer the kit's primitives. |
 
 ### `mountRenderer`
@@ -7996,7 +7999,7 @@ other change, so an item that varied only within tolerance stays unchanged.
 ### `ViewOptions`
 
 ```ts
-type ViewOptions = { absent?: "renderer" | "shell"; controls?: readonly RendererControl[]; details?: DetailsOf; facts?: SummaryFacts; interactions?: false; nouns?: SummaryNouns; nounsOf?: SummaryNounsOf; scope?: { context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; groups?: boolean; layout: "subset"; parts?: ScopedParts; } | { layout: "fold"; }; steps?: "manual" | "schedule"; subjectNoun?: string; uncheckedSurfaces?: Readonly<Record<string, string>>; }
+type ViewOptions = { absent?: "renderer" | "shell"; controls?: readonly RendererControl[]; details?: DetailsOf; facts?: SummaryFacts; interactions?: false; nouns?: SummaryNouns; nounsOf?: SummaryNounsOf; scope?: { context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; groups?: boolean; layout: "subset"; parts?: ScopedParts; } | { layout: "fold"; }; steps?: "manual" | "schedule"; subjectLabel?: string; subjectNoun?: string; uncheckedSurfaces?: Readonly<Record<string, string>>; }
 ```
 
 What a view module may export as `options` beside its `View`, for the entry `rendererConfig({view})` generates: the

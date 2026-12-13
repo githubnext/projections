@@ -528,15 +528,15 @@ const relationships = names.slice(1).map((name, index) => ({id: \`next:\${name}\
 process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', entities, relationships}))
 `,
   )
-  for (const [id, renderer] of [
-    ['teams', 'graph'],
-    ['stable', 'graph'],
+  for (const [id, renderer, title] of [
+    ['teams', 'graph', 'Teams'],
+    ['stable', 'graph', 'Stable'],
   ]) {
     write(
       `.github/projections/${id}.json`,
       JSON.stringify({
         id,
-        title: id[0].toUpperCase() + id.slice(1),
+        title,
         renderer,
         extractor: {command: ['node', '.github/projections/list.mjs', `${id}.txt`], sources: ['.github/projections/list.mjs']},
         execution: {scope: [`${id}.txt`]},

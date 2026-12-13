@@ -37,3 +37,25 @@ tester.run('words/no-derived-plurals', wordsPlugin.rules['no-derived-plurals'], 
     {code: 'const plural = pluralWord(word)', errors: [{messageId: 'removed', data: {name: 'pluralWord'}}]},
   ],
 })
+
+tester.run('words/no-derived-casing', wordsPlugin.rules['no-derived-casing'], {
+  valid: [
+    // Words written out, and text shown as written.
+    "const title = label ? `${label} removed` : 'Removed'",
+    'const title = `${status}${on}`',
+    // Raising a whole value is no derived first letter: a constant's name, a hexadecimal digit.
+    'const name = key.toUpperCase()',
+    'const hex = digit.toString(16).toUpperCase()',
+    // A first character read for anything else.
+    'const initial = name[0]',
+    "const words = text.replace(/^-+/u, '')",
+  ],
+  invalid: [
+    {code: 'const label = `${words.charAt(0).toUpperCase()}${words.slice(1)}`', errors: [{messageId: 'raised'}]},
+    {code: "const label = `${status[0]?.toUpperCase() ?? ''}${status.slice(1)}`", errors: [{messageId: 'raised'}]},
+    {code: 'const label = text.at(0).toLocaleUpperCase() + text.slice(1)', errors: [{messageId: 'raised'}]},
+    {code: 'const label = text.slice(0, 1).toUpperCase() + text.slice(1)', errors: [{messageId: 'raised'}]},
+    {code: 'const label = text.replace(/^./u, letter => letter.toUpperCase())', errors: [{messageId: 'raised'}]},
+    {code: 'const label = text.replaceAll(/\\b\\w/gu, letter => letter.toUpperCase())', errors: [{messageId: 'raised'}]},
+  ],
+})

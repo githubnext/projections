@@ -32,6 +32,8 @@ import {hiddenNeeds} from './scope.js'
 
 /** What the projection describes, for a revision without it (`AbsentDomain`). */
 export const subjectNoun = 'workflow'
+/** `subjectNoun` as it starts a title: "Workflow not added yet". */
+export const subjectLabel = 'Workflow'
 
 /**
  * A GitHub Actions workflow, left to right as github.com draws a run, or top to bottom where only that fits the stage
@@ -109,7 +111,7 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
     // A side without the workflow file says the change adds or removes it: it isn't a workflow without jobs.
     const shown = comparing && side !== 'diff' ? side : undefined
     if (side !== 'diff' && sideAbsent(props.presence, shown)) {
-      return <AbsentDomain presence={props.presence} side={shown} noun={subjectNoun} />
+      return <AbsentDomain presence={props.presence} side={shown} noun={subjectNoun} label={subjectLabel} />
     }
     return <EmptyDomain title="No jobs">This revision of the workflow declares no jobs.</EmptyDomain>
   }

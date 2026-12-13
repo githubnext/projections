@@ -88,4 +88,57 @@ const noDerivedPlurals = {
   },
 }
 
-export const wordsPlugin = {rules: {'no-derived-plurals': noDerivedPlurals}}
+/** Methods that raise a string's case. */
+const raisers = new Set(['toUpperCase', 'toLocaleUpperCase'])
+
+/** `node` without the optional chain around it. */
+const unchained = node => (node?.type === 'ChainExpression' ? node.expression : node)
+
+/** Whether a call names a method (`text.charAt(0)`), with these literal arguments. */
+const isMethodCall = (node, names, args) =>
+  node?.type === 'CallExpression' &&
+  node.callee.type === 'MemberExpression' &&
+  names.has(node.callee.property.name) &&
+  node.arguments.length === args.length &&
+  args.every((value, index) => isLiteral(node.arguments[index], value))
+
+/** Whether an expression is a string's first character: `text[0]`, `text.charAt(0)`, `text.at(0)`, `text.slice(0, 1)`. */
+const isFirstCharacter = node => {
+  const value = unchained(node)
+  if (value?.type === 'MemberExpression' && value.computed && isLiteral(value.property, 0)) return true
+  return isMethodCall(value, new Set(['charAt', 'at']), [0]) || isMethodCall(value, new Set(['slice', 'substring', 'substr']), [0, 1])
+}
+
+/** Whether a regular expression literal matches a word's start: `/^./`, `/\b\w/g`. */
+const matchesWordStart = node => node?.type === 'Literal' && node.regex !== undefined && /^\^|\\b/u.test(node.regex.pattern)
+
+/** @type {import('eslint').Rule.RuleModule} */
+const noDerivedCasing = {
+  meta: {
+    type: 'problem',
+    docs: {description: 'Declare a word as it starts a label instead of raising the case of its first letter'},
+    messages: {
+      raised:
+        'This raises the case of a word\u2019s first letter. Write the word as it starts a label (a literal, a declared label) or show the text as written.',
+    },
+    schema: [],
+  },
+  create(context) {
+    const report = node => context.report({node, messageId: 'raised'})
+    return {
+      CallExpression(call) {
+        const callee = unchained(call.callee)
+        if (callee?.type !== 'MemberExpression') return
+        // `text[0].toUpperCase()`, `text.charAt(0).toLocaleUpperCase()` and the like.
+        if (raisers.has(callee.property.name) && isFirstCharacter(callee.object)) report(call)
+        // `text.replace(/^./, letter => letter.toUpperCase())`, `/\b\w/g` likewise.
+        if (['replace', 'replaceAll'].includes(callee.property.name) && matchesWordStart(call.arguments[0])) {
+          const replacer = call.arguments[1]
+          if (replacer && /\.to(?:Locale)?UpperCase\(/u.test(context.sourceCode.getText(replacer))) report(call)
+        }
+      },
+    }
+  },
+}
+
+export const wordsPlugin = {rules: {'no-derived-plurals': noDerivedPlurals, 'no-derived-casing': noDerivedCasing}}

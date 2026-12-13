@@ -4,7 +4,8 @@ import {statusLabels, type ChangeClassification, type Pane} from '../emphasis.js
 import {formatValue, listMembers, type ListMembers} from '../diff/lines.js'
 import {cutChange} from '../cut.js'
 import {presenceStatus} from '../policy/presence.js'
-import {cutBoth, excerptMark, MemberChange, scalarList, type Cut, type Scalar} from './value-change-parts.js'
+import {excerptMark, MemberChange, scalarList, type Scalar} from './value-change-parts.js'
+import {cutBoth, wholeChange, type Cut} from './value-cuts.js'
 import {breakable} from './breakable.js'
 import {CodeValue} from './code-value.js'
 import {Chip} from './chip.js'
@@ -35,14 +36,18 @@ function paneValue(before: ReactNode, after: ReactNode, pane: Pane): {value: Rea
  * version, a path, an expression), in the monospace font; the UI font is the
  * default, for values in words. `variant="text"` draws the same change as
  * text, with no pills: the old value struck through in the removed hue, an
- * arrow, then the new one in the added hue (always on one line); use it in
+ * arrow, then the new one in the added hue (on one line where it fits, wrapping between its words where it doesn't); use it in
  * key-value lists and running text, where pills would be loud. A held pane shows only its side's value, in its
  * change's hue (modified when both sides have one), struck through nowhere. A text value wraps only between its words
  * (`BreakableText`).
  *
- * It is the kit's one way to show a changed attribute. A string longer than `limit` characters is cut at a word or
- * identifier boundary with an ellipsis (`cutAtBreak`), from the word where two long values first differ when what they
- * share would hide it (`cutChange`), whole in its tooltip and in the host's details. Two lists of
+ * It is the kit's one way to show a changed attribute. Its values show whole, wrapping between their words onto as many
+ * lines as they take, as an unchanged field's value does (the wrap-before-truncating rule), except where they first
+ * differ inside a word longer than `valueChangeLimit`, which a narrow line would cut before the difference: those show
+ * from just before it (`wholeChange`). Given a `limit`, a string
+ * longer than `limit` characters is cut at a word or identifier boundary with an ellipsis (`cutAtBreak`), from the word
+ * where two long values first differ when what they share would hide it (`cutChange`), whole in its tooltip and in the
+ * host's details: for a dense row held to its line (`densityCut`), not for text with room to wrap. Two lists of
  * strings, numbers or booleans show the members the list gained and lost (`listMembers`), each by name, rather than
  * the two lists whole; a list whose members only moved shows whole. In diff mode it marks what it draws as a changed
  * value (`data-projections-changed-value`), which the `changes-shown` check looks for.
@@ -54,7 +59,7 @@ export function ValueChange({
   font,
   code = false,
   variant = 'pills',
-  limit = valueChangeLimit,
+  limit = false,
   members: given,
   className,
 }: {
@@ -69,7 +74,10 @@ export function ValueChange({
   code?: boolean
   /** `pills` (the default): each side in its own pill; `text`: plain text in the change hues. */
   variant?: 'pills' | 'text'
-  /** Most characters a string value shows (48 by default); `false` shows it whole. */
+  /**
+   * Most characters a string value shows, cut past them; `false` (the default) shows it whole, wrapped, unless that
+   * could hide where the two values differ (`wholeChange`).
+   */
   limit?: number | false
   /**
    * A list's change as the members it gained and lost, worked out already (a `FieldLine`'s `members`): drawn instead of
@@ -90,7 +98,8 @@ export function ValueChange({
     if (!scalarList(value)) return value
     return ambiguous ? JSON.stringify(value) : listed(value)
   }
-  const [was, now] = cutBoth(asRead(before), asRead(after), limit)
+  const [read, reread] = [asRead(before), asRead(after)]
+  const [was, now] = limit === false ? wholeChange(read, reread) : cutBoth(read, reread, limit)
   const has = present
   const label = isCode ? identifierAttributes : {}
   if (pane && variant === 'pills') {

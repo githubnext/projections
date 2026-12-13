@@ -16,7 +16,7 @@ test('a group is a titled panel: a heading inside its header band labels the sec
   assert.match(
     markup,
     new RegExp(
-      `<header class="pk-group-header" data-projections-surface="band"><h2 class="pk-group-title pk-type-heading" id="${labelled}"><span class="pk-group-label pk-label" title="Policies"><span class="pk-breakable">Policies</span></span></h2></header><table class="body"></table></section>$`,
+      `<header class="pk-group-header" data-projections-surface="band"><h2 class="pk-group-title pk-type-heading" id="${labelled}"><span class="pk-group-name"><span class="pk-group-label pk-label" title="Policies"><span class="pk-breakable">Policies</span></span></span></h2></header><table class="body"></table></section>$`,
     ),
   )
   // No status, actions, meta or entity without their props.
@@ -35,7 +35,7 @@ test('a code title is an identifier in the monospace font; a title in words keep
 test("the subject's icon leads the title, decorative, and only with the prop", () => {
   assert.match(
     html({title: 'Workloads', icon: 'workload'}),
-    /<h2 class="pk-group-title pk-type-heading" id="[^"]+"><span class="pk-group-icon"><span class="pk-icon" data-icon="workload" aria-hidden="true"><\/span><\/span><span class="pk-group-label pk-label" title="Workloads"><span class="pk-breakable">Workloads<\/span><\/span><\/h2>/u,
+    /<h2 class="pk-group-title pk-type-heading" id="[^"]+"><span class="pk-group-name"><span class="pk-group-icon"><span class="pk-icon" data-icon="workload" aria-hidden="true"><\/span><\/span><span class="pk-group-label pk-label" title="Workloads"><span class="pk-breakable">Workloads<\/span><\/span><\/span><\/h2>/u,
   )
   assert.doesNotMatch(html({title: 'Workloads'}), /data-icon/u)
 })
@@ -49,8 +49,12 @@ test('meta follows the title, and actions and the reserved status cell close the
   })
   assert.match(
     markup,
-    /<\/span><span class="pk-group-meta pk-label">3 hooks<\/span><\/h2><div class="pk-group-actions"><button type="button" class="pk-button">Expand<\/button><\/div><span class="pk-change-status pk-group-status" data-change-footer="" data-projections-surface="status"><\/span><\/header>/u,
+    /<\/span><span class="pk-group-meta pk-label"><span class="pk-breakable">.*?<\/span><\/span><\/h2><div class="pk-group-actions"><button type="button" class="pk-button">Expand<\/button><\/div><span class="pk-change-status pk-group-status" data-change-footer="" data-projections-surface="status"><\/span><\/header>/u,
   )
+  // Text meta breaks between its words, as the title does, rather than being cut on one line (wrap before truncating).
+  const meta = markup.match(/<span class="pk-group-meta pk-label">(.*?)<\/h2>/u)[1]
+  assert.match(meta, /^<span class="pk-breakable">3 <span class="pk-wbr"/u)
+  assert.equal(plain(meta), '3 hooks')
 })
 
 test("a counted group's header counts the entries its rows are drawn from, a closed fold's items included", () => {

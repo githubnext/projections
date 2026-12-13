@@ -78,6 +78,24 @@ Here's why each setting matters:
 The Action automatically runs every projection defined in your repository, so
 adopting more projections later requires no CI changes.
 
+## The commands
+
+The Action is a set of commands, each its own action in this repository, like
+`actions/cache/restore` and `actions/cache/save`. Each runs in a job with only
+the permissions it needs:
+
+| `uses:`                             | Command | What it does                                                                                                                                                                           | Permissions                                              |
+| ----------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `githubnext/projections@v0`         | project | Projects the commit the job checked out, and only that commit, and uploads the artifact (plus, optionally, its attestation, SARIF, snapshots and the job summary). Reads no other ref. | `contents: read`                                         |
+| `githubnext/projections/publish@v0` | publish | Commits the snapshots a run rendered: [Publishing snapshots](#publishing-snapshots).                                                                                                   | `contents: write`                                        |
+| `githubnext/projections/compare@v0` | compare | Compares a pull request run's artifact with the base branch's and draws what changed. Never extracts or touches Git.                                                                   | `actions: read`, `contents: read`, `pull-requests: read` |
+| `githubnext/projections/comment@v0` | comment | Keeps one pull request comment with the comparison.                                                                                                                                    | `pull-requests: write`                                   |
+
+Most repositories need only the project step, and, for pull request comments,
+[the pull request workflow](#pull-request-comments), which wires compare,
+publish and comment together in one `uses:` line. Their inputs and outputs are
+in the [GitHub Action reference](https://github.com/githubnext/projections/blob/main/docs/reference/github-action.md).
+
 ## Where it goes
 
 Build, test, lint, project: projecting is one more thing CI does to the commit
@@ -220,9 +238,9 @@ the CLI, so rerunning it gives the same result whether or not any other run has
 finished. It uploads one document per projection along with a
 `projections.artifact.json` manifest as an Actions artifact named `projections`
 (see the [artifact contract](https://github.com/githubnext/projections/blob/main/docs/contracts/saved-documents.md#ci-artifacts)). The
-summary (and, with `comment: true`, the comment) lists each projection of that
-commit with its status and verification, and gives the commands that
-[compare it](#comparing-a-pull-request) with `projections compare --ci`.
+summary lists each projection of that commit with its status and verification,
+and gives the commands that [compare it](#comparing-a-pull-request) with
+`projections compare --ci`.
 
 Before running anything, the Action downloads the matching CLI binary for the
 runner's OS and architecture from GitHub Releases and verifies both its
@@ -240,7 +258,7 @@ redirects.
 |---|---|---|
 | `trust` | `false` | Pass `--trust`, so extractors that run repository code run. See below. |
 | `summary` | `true` | Write what was projected, each projection's status and its verification results to the job summary. |
-| `comment` | `false` | Also post the summary as one pull request comment, updated on each run. Like the summary, it reports only this run's projections. Needs `pull-requests: write`. |
+| `comment` | `false` | Deprecated: [the pull request workflow](#pull-request-comments) replaces it. |
 | `retention-days` | repository default | How long GitHub keeps the artifact. |
 | `artifact-profile` | none | A JSON file of the limits a destination of the artifact accepts (an [artifact profile](https://github.com/githubnext/projections/blob/main/docs/contracts/saved-documents.md#limits-and-profiles)). The artifact is checked against it before it's uploaded, and the step fails, naming what exceeds which limit, rather than publish one that destination would reject. |
 | `attest` | `false` | Attest the artifact's manifest with [GitHub artifact attestations](#attesting-the-artifact). Needs `id-token: write` and `attestations: write`. |
@@ -256,39 +274,11 @@ redirects.
 
 ### Where the CLI comes from
 
-The release is public on github.com, so installing the CLI takes no token on any
-host, `*.ghe.com` and GitHub Enterprise Server included, and asks no GitHub API.
-The Action downloads the binary, its `.sha256` and its attestation bundle
-(`<asset>.sigstore.json`) from the release and verifies the bundle locally with
-`gh attestation verify --bundle`: every certificate must name exactly the
-release's approval workflow at its tag, and githubnext/projections's repository
-ID. So an older release, another workflow, a renamed repository or one that took
-the name can't pass. `@v0` installs the Action's own version; `latest` comes
-from the release page's redirect. It also reaches Sigstore's trust roots
-(`tuf-repo-cdn.sigstore.dev`, `tuf-repo.github.com`).
-
-An explicit `version: v0` on an Action pinned to a branch or commit, or `@v0`
-with another `cli-repository`, can't be resolved that way: set a release tag or
-`latest`. Releases up to v0.6.0 have no bundle, so the Action can't install
-them. Verification is never skipped: if it can't be done (for example, because
-the job can't reach those hosts), the step fails. Then set
-`build-from-source: true`, or verify the CLI in an earlier step, for example
-from your organization's mirror of the release, and pass it as `cli-path`, which
-the Action neither downloads nor verifies:
-
-```yaml
-- run: |
-    cd "$RUNNER_TEMP" && sha256sum --check gh-projections-linux-amd64.sha256
-    GH_CONFIG_DIR="$(mktemp -d)" gh attestation verify gh-projections-linux-amd64 \
-      --bundle gh-projections-linux-amd64.sigstore.json --repo githubnext/projections \
-      --cert-identity https://github.com/githubnext/projections/.github/workflows/release-approval.yml@refs/tags/v0.7.0 \
-      --source-ref refs/tags/v0.7.0 --format json > verified.json
-    jq -e 'length > 0 and all(.[]; .verificationResult.signature.certificate.sourceRepositoryIdentifier == "1457238537")' verified.json
-    chmod +x gh-projections-linux-amd64
-- uses: githubnext/projections@v0
-  with:
-    cli-path: ${{ runner.temp }}/gh-projections-linux-amd64
-```
+The Action installs the CLI from the public release on github.com, with no token
+on any host and no GitHub API request, and verifies its attestation bundle
+locally. [Where the Action's CLI comes from](https://github.com/githubnext/projections/blob/main/docs/setup/action-cli.md) explains the
+verification, which releases it installs, and `cli-path` for a job that can't
+reach github.com.
 
 ### Not produced
 
@@ -312,14 +302,13 @@ wasn't produced.
 ## Permissions
 
 On its own, the step only needs `contents: read`—uploading an artifact needs no
-extra permission. Add `pull-requests: write` only if you enable `comment: true`.
-Committing snapshots is the [publish command's](#publishing-snapshots) job, in a
-job of its own that alone has `contents: write`. When editing an existing
-workflow, scope `permissions:` to that specific job rather than the entire
-workflow. If you enable `trust: true`, keep the job restricted to read-only
-permissions and no secrets (see [Trust](#trust)). Pull requests from forks never
-receive a writable token, so they won't get a PR comment, though their job
-summary and artifact are still generated.
+extra permission. Commenting on pull requests is
+[the pull request workflow's](#pull-request-comments) job, and committing
+snapshots the [publish command's](#publishing-snapshots), each in a job of its
+own with only the permission it needs (see [The commands](#the-commands)). When
+editing an existing workflow, scope `permissions:` to that specific job rather
+than the entire workflow. If you enable `trust: true`, keep the job restricted
+to read-only permissions and no secrets (see [Trust](#trust)).
 
 ### Attesting the artifact
 
@@ -458,8 +447,7 @@ report.
   (extracted, [not produced](#not-produced) or failed) with its verification
   results. Failed projections show diagnostics and appear as workflow
   annotations. The summary ends with the `projections compare --ci` commands
-  that compare the commit. With `comment: true`, that same summary (plus any
-  snapshots) is posted and updated as a single pull request comment.
+  that compare the commit.
 - **On your machine:** `projections compare --ci` compares CI's extractions of
   two commits, as [Comparing a pull request](#comparing-a-pull-request) shows,
   and says when CI hasn't produced one of them yet.
@@ -477,6 +465,9 @@ report.
   Projections doesn't provide such a service;
   [viewing saved documents outside the CLI](https://github.com/githubnext/projections/blob/main/docs/guides/embedding.md#viewing-saved-documents-outside-the-cli)
   covers what is supported today.
+- **On the pull request:** [the pull request workflow](#pull-request-comments)
+  compares a pull request run's artifact with its base branch's and keeps one
+  comment with images of what changed.
 - **Without CI:** [`projections pr <number>`](https://github.com/githubnext/projections/blob/main/docs/runner/pull-requests.md)
   compares a pull request's merge base with its head on your machine, from Git
   objects, without trusting the pull request's code. It's a local tool and
@@ -553,6 +544,22 @@ with one of these reasons:
 If the side can't be extracted locally either (its build output exists only in
 CI, say), the error leads with that reason. Rerun the comparison once CI has
 produced it.
+
+## Pull request comments
+
+To show reviewers what a pull request changes on the pull request itself, add a
+second workflow, on `workflow_run`, that calls the pull request workflow,
+`githubnext/projections/.github/workflows/pull-request.yml@v0`. It compares the
+pull request run's artifact with the base branch's, commits images of what
+changed and keeps one comment, each in a job with only the permission it needs,
+and never checks out or extracts the pull request.
+[Pull request comments](https://github.com/githubnext/projections/blob/main/docs/setup/pull-request-comments.md) shows the workflow and what
+each job does.
+
+**Migrating from `comment: true`.** The step's `comment` input posted the run's
+own summary as a comment. It still works in this release, with a warning, and
+will be removed in the next: add that workflow instead, and drop
+`pull-requests: write` from the job that projects.
 
 ## Trust
 

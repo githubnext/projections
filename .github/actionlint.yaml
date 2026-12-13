@@ -1,9 +1,9 @@
 # actionlint (rhysd/actionlint) configuration.
 paths:
-  # The workflows run this repository's composite actions with the same self-repository syntax, `uses: $/<path>`, so
-  # the workflow dependency lockfile (.github/workflows/actions.lock) locks the actions they use; actionlint rejects
-  # only that form of the step.
-  .github/workflows/{ci,engine-quality}.yml:
+  # The workflows run this repository's composite actions (and pull-request.yml the Action's commands, at its own
+  # commit) with the self-repository syntax, `uses: $/<path>`, so the workflow dependency lockfile
+  # (.github/workflows/actions.lock) locks the actions they use; actionlint rejects only that form of the step.
+  .github/workflows/{ci,engine-quality,pull-request}.yml:
     ignore:
       - 'specifying action "\$/[\w./-]+" in invalid format because ref is missing'
   # A never-run step locks, for ci.yml, the actions of the GitHub Action that action-e2e runs as `uses: ./`.

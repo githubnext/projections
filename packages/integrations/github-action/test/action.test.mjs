@@ -1989,7 +1989,7 @@ test("on a workflow_run, publish commits only the triggering run's pull request'
     // From a fork the run lists no pull request: the open ones from its head branch say which it is.
     const event = {
       repository: {default_branch: 'main'},
-      workflow_run: {head_sha: head, head_branch: 'feature', head_repository: repo, pull_requests: []},
+      workflow_run: {id: 300, head_sha: head, head_branch: 'feature', head_repository: repo, pull_requests: []},
     }
     const snapshots = number =>
       snapshotDirectory({kind: 'pull-request', number, base: repeatedSha('a'), head, revision: repeatedSha('e')}, [
@@ -2002,7 +2002,7 @@ test("on a workflow_run, publish commits only the triggering run's pull request'
     const before = api.refs.get('projections-snapshots')
     // Snapshots claiming another pull request are refused before anything is written, as is the pull request's base.
     const claimed = await run(snapshots(8), {INPUT_BRANCH: 'projections-snapshots'})
-    assert.match(claimed.stderr, /pull request #8 isn't the one its triggering run ran for/u)
+    assert.match(claimed.stderr, /pull request #8 isn't the one run 300 ran for/u)
     const base = await run(snapshots(7), {INPUT_BRANCH: 'release'})
     assert.match(base.stderr, /release is pull request #7's own branch/u)
     // A run GitHub associates with two pull requests is ambiguous.
@@ -2014,7 +2014,7 @@ test("on a workflow_run, publish commits only the triggering run's pull request'
         workflow_run: {...event.workflow_run, pull_requests: [{number: 7}, {number: 8}]},
       },
     )
-    assert.match(both.stderr, /associated with 2 pull requests, not one/u)
+    assert.match(both.stderr, /run 300 is associated with 2 pull requests, not one/u)
     assert.equal(api.refs.get('projections-snapshots'), before)
     assert.equal(api.refs.get('release'), undefined)
   } finally {
@@ -2081,6 +2081,15 @@ test("the Action's deprecated snapshots inputs keep their behaviour until they a
   ])
   const [inert] = deprecationWarnings({'snapshots-path': 'docs'})
   assert.match(clean(inert), /snapshots-path is deprecated .* Without snapshots-commit, it does nothing: remove it\.$/u)
+  // The comment input's replacement is the pull request workflow, which compares with the base branch.
+  const [comment] = deprecationWarnings({comment: 'true'})
+  const commentText = comment.replaceAll('%0A', '\n').replaceAll('%25', '%')
+  assert.match(commentText, /::comment is deprecated .*githubnext\/projections\/comment@v0 through the pull request workflow/u)
+  const workflow = parse(commentText.slice(commentText.indexOf('on:')))
+  assert.deepEqual(workflow.on, {workflow_run: {workflows: ['Projections'], types: ['completed']}})
+  assert.equal(workflow.jobs['pull-request'].uses, 'githubnext/projections/.github/workflows/pull-request.yml@v0')
+  assert.deepEqual(workflow.jobs['pull-request'].permissions, {actions: 'read', contents: 'write', 'pull-requests': 'write'})
+  assert.equal(deprecationWarnings({comment: 'true', 'snapshots-commit': 'true'}).length, 2)
 })
 
 test("the Action's presence reading gives the engine's answer on the shared corpus", () => {

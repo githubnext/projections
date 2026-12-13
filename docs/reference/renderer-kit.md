@@ -6493,7 +6493,7 @@ Props of `Group`: only `title` and `children` are required.
 | `id` | `id?: string` | The selection ID of the item the group presents: the group becomes a ring unit and its title selects it. |
 | `level` | `level?: 2 \| 3 \| 4` | The title's heading level; 2 by default. |
 | `mark` | `mark?: ChangeClassification \| { renamed?: boolean \| undefined; status: ChangeStatus }` | In diff mode: the change the group marks (`changeMark`); a removed group's title is struck through and muted. |
-| `meta` | `meta?: ReactNode` | Secondary text after the title, muted: a qualifier such as a source or a kind. |
+| `meta` | `meta?: ReactNode` | Secondary text after the title, muted: a qualifier such as a source or a kind. Text wraps between its words beside the title where the band is too narrow for it on one line (the wrap-before-truncating rule), never cut short. |
 | `onSelect` | `onSelect?: (id: string) => void` | Selects the item (the renderer's `onSelect`), when its title is activated. |
 | `padded` | `padded?: boolean` | Inset the body as one block by the kit's standard inset, the header band's own, so prose, chips or a list line up with the title. |
 | `selected` | `selected?: boolean` | Whether the item is the host's selection: its title is pressed. |
@@ -6581,7 +6581,7 @@ Connects a kit renderer component to its host through the renderer frame protoco
 ### `LineLimitedText`
 
 ```ts
-LineLimitedText({ text, lines, className, label }: LineLimitedTextProps): Element
+LineLimitedText({ text, lines, className, label, children }: LineLimitedTextProps): Element
 ```
 
 Words whole however many lines they take up to `lines` (a label with `label`, centred on its capitals); past them, cut to that many lines ending in an ellipsis (`pk-line-limit`, text.css), its whole text its tooltip.
@@ -6598,6 +6598,7 @@ Props of `LineLimitedText`.
 
 | Member | Signature | Description |
 |---|---|---|
+| `children` | `children?: ReactNode` | What draws the words, when not `text` as it is: data text that breaks only where the kit's line-break rule breaks it (`BreakableText`), say. It draws `text`, which stays the tooltip and what is measured. |
 | `className` | `className?: string` | Classes for the text, whole or cut. |
 | `label` | `label?: boolean` | Whether the words are a label while whole (the kit's `pk-label`, centred on their capitals with whole line heights); cut, their lines are whole pixels tall instead (`pk-line-limit`), as tall as the label's. |
 | `lines` | `lines: null \| number` | The most lines they wrap onto before they end in an ellipsis; `null` for no limit. At least 1. |
@@ -6672,7 +6673,7 @@ its value or any of its cells is, and a column when its value is.
 ### `MatrixGrid`
 
 ```ts
-MatrixGrid({ label, rows, columns, cell, caption, vacant, present, across, emphasis, onSelect, selectedId }: { across?: boolean; caption?: ReactNode; cell: (row: string, column: string | undefined) => MatrixCell | null; columns?: MatrixAxis; emphasis?: number; label: string; onSelect?: ((id: string) => void) | undefined; present?: string; rows: MatrixAxis; selectedId?: null | string | undefined; vacant?: string }): Element
+MatrixGrid({ label, rows, columns, cell, caption, vacant, present, across, emphasis, onSelect, selectedId, headingLines }: { across?: boolean; caption?: ReactNode; cell: (row: string, column: string | undefined) => MatrixCell | null; columns?: MatrixAxis; emphasis?: number; headingLines?: null | number; label: string; onSelect?: ((id: string) => void) | undefined; present?: string; rows: MatrixAxis; selectedId?: null | string | undefined; vacant?: string }): Element
 ```
 
 A grid over two axes, as a table: the axes' names in its corner (`os × compiler`), each axis's values once along its
@@ -6683,7 +6684,7 @@ through when it leaves, fading with `emphasis` (or the item's around it); a held
 (`paneShows`), struck through nowhere. A cell that draws an item of its own carries its `id`, and with `onSelect`
 is a unit the host selects (`selectedId`). Leave out `columns` for a single list of cells along `rows`: down the
 side, or with `across`, in one row under the values. `caption` names the grid when several stand together (one per
-further dimension).
+further dimension). Headings across the top wrap onto at most `headingLines` lines.
 
 ### `MatrixValue`
 
@@ -6696,6 +6697,7 @@ One value along a `MatrixGrid` axis.
 | Member | Signature | Description |
 |---|---|---|
 | `change` | `change?: ChangeClassification \| undefined` | The value's own change: it arrives or leaves along with its row or column. |
+| `headingLines` | `headingLines?: null \| number` | A column's heading's most lines, over the grid's (`MatrixGrid`'s `headingLines`); `null` for no limit. Read of the values headings run across, as `DataTableColumn.headingLines` is of a table's columns. |
 | `key` | `key: string` | Stable key: unique along its axis. |
 | `label` | `label?: ReactNode` | What the heading says; the key when left out. |
 
@@ -7567,14 +7569,18 @@ only the other pill. `font="code"` marks the values as code (a type, a
 version, a path, an expression), in the monospace font; the UI font is the
 default, for values in words. `variant="text"` draws the same change as
 text, with no pills: the old value struck through in the removed hue, an
-arrow, then the new one in the added hue (always on one line); use it in
+arrow, then the new one in the added hue (on one line where it fits, wrapping between its words where it doesn't); use it in
 key-value lists and running text, where pills would be loud. A held pane shows only its side's value, in its
 change's hue (modified when both sides have one), struck through nowhere. A text value wraps only between its words
 (`BreakableText`).
 
-It is the kit's one way to show a changed attribute. A string longer than `limit` characters is cut at a word or
-identifier boundary with an ellipsis (`cutAtBreak`), from the word where two long values first differ when what they
-share would hide it (`cutChange`), whole in its tooltip and in the host's details. Two lists of
+It is the kit's one way to show a changed attribute. Its values show whole, wrapping between their words onto as many
+lines as they take, as an unchanged field's value does (the wrap-before-truncating rule), except where they first
+differ inside a word longer than `valueChangeLimit`, which a narrow line would cut before the difference: those show
+from just before it (`wholeChange`). Given a `limit`, a string
+longer than `limit` characters is cut at a word or identifier boundary with an ellipsis (`cutAtBreak`), from the word
+where two long values first differ when what they share would hide it (`cutChange`), whole in its tooltip and in the
+host's details: for a dense row held to its line (`densityCut`), not for text with room to wrap. Two lists of
 strings, numbers or booleans show the members the list gained and lost (`listMembers`), each by name, rather than
 the two lists whole; a list whose members only moved shows whole. In diff mode it marks what it draws as a changed
 value (`data-projections-changed-value`), which the `changes-shown` check looks for.
@@ -7585,7 +7591,8 @@ value (`data-projections-changed-value`), which the `changes-shown` check looks 
 valueChangeLimit: 48
 ```
 
-Most characters a changed value shows by default (`ValueChange` `limit`); longer ones end in an ellipsis.
+Most characters an SVG changed value shows by default on its one line (`SvgValueChange` `limit`); longer ones end in
+an ellipsis. `ValueChange` shows its values whole by default, wrapped; pass this as its `limit` to cut a dense row.
 
 ### `ValueItem`
 

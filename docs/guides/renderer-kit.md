@@ -282,11 +282,11 @@ asynchronously computes the layouts and returns a pure function
 A graph comparison computes three ELK layouts: the union of both revisions, plus
 Before and After laid out in the union's layers and order. The first step moves
 from Before to the union to open room for arrivals; steps between hold the union
-(each card both revisions place kept between its two places, so none moves away
-and back) while items fade in and out in place; the last step settles onto After
-(one step moves straight from Before to After). Shared layers and order keep
-cards from passing through each other, and settled frames draw ELK's routes,
-redrawn only for a card the held union keeps in place.
+(cards kept between their two places, relationships both ends draw alike between
+still cards on that course, so nothing moves away and back) while items fade in
+and out in place; the last step settles onto After (one step moves straight from
+Before to After). Shared layers and order keep cards from passing through each
+other; frames draw ELK's routes, redrawn only where the held union keeps a card.
 
 Edges are cubic Bézier chains (`Spline`) that morph by interpolating control
 points (subdividing the simpler chain first), while edges present on only one

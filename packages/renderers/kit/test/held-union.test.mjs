@@ -252,3 +252,129 @@ for (const orientation of ['horizontal', 'vertical']) {
     }
   })
 }
+
+// A relationship drawn alike at both ends, between cards that never move, never moves: the union spreads a card's
+// ports and an S's tracks for relationships that are never there together, and holding its course would move it on
+// the first step and straight back on the last.
+
+/** A workspace that drops one dependency, bumps another (with its own summarized dependency) and adds a third. */
+const dropBumpAdd = (removed, kept, added) => {
+  const side = (name, version) => {
+    const packages = [name, kept]
+    return extraction(
+      'graph/v0',
+      [
+        entity('web', 'workspace', {data: {version}}),
+        entity('api', 'workspace', {data: {version}}),
+        ...packages.map(id => entity(id, 'package', {data: {version: id === kept ? version : '1.0.0'}})),
+        entity('summary', 'transitive', {data: {count: 1}}),
+      ],
+      [...packages.map(id => relationship(`web-${id}`, 'web', id)), relationship(`${kept}-summary`, kept, 'summary')],
+    )
+  }
+  return [side(removed, '1.0.0'), side(added, '2.0.0')]
+}
+
+/**
+ * A workspace's dependency swapped for another that also depends on the same package, beside one kept: the kept one's
+ * relationships share a card with the leaving and arriving ones at each end.
+ */
+const swapThrough = () => {
+  const side = dependency =>
+    extraction(
+      'graph/v0',
+      [entity('core'), entity('app', 'workspace'), entity('kept'), entity(dependency)],
+      [
+        relationship(`app-${dependency}`, 'app', dependency),
+        relationship('app-kept', 'app', 'kept'),
+        relationship(`${dependency}-core`, dependency, 'core'),
+        relationship('kept-core', 'kept', 'core'),
+      ],
+    )
+  return [side('leaving'), side('replacement')]
+}
+
+const scrub = 400
+
+/** How far apart two routes' points are, at most: infinite for routes of different shape. */
+const pathApart = (a, b) =>
+  a.length === b.length ? Math.max(0, ...a.map((point, index) => Math.hypot(point.x - b[index].x, point.y - b[index].y))) : Infinity
+
+/**
+ * Every relationship a transition draws alike at Before and After between cards that never move, with its course at
+ * Before: the ones that must stand still throughout.
+ */
+function stillRelationships(transition) {
+  const frames = Array.from({length: scrub + 1}, (_, index) => transition(index / scrub))
+  const moved = new Set()
+  const places = new Map()
+  for (const frame of frames) {
+    for (const node of frame.nodes) {
+      const was = places.get(node.id)
+      if (!was) places.set(node.id, node)
+      else if (Math.hypot(was.x - node.x, was.y - node.y) > 0.01) moved.add(node.id)
+    }
+  }
+  const last = new Map(frames.at(-1).edges.map(edge => [edge.key, edge]))
+  return frames[0].edges.filter(edge => {
+    const end = last.get(edge.key)
+    return end && !moved.has(edge.fromId) && !moved.has(edge.toId) && pathApart(edge.points, end.points) <= 0.5
+  })
+}
+
+/** Asserts that every relationship `stillRelationships` finds keeps its course, scrubbing forward and back. */
+function assertStill(transition, label) {
+  const still = stillRelationships(transition)
+  const forward = Array.from({length: scrub + 1}, (_, index) => index / scrub)
+  for (const progress of [...forward, ...forward.toReversed()]) {
+    const edges = new Map(transition(progress).edges.map(edge => [edge.key, edge]))
+    for (const {key, points} of still) {
+      const now = edges.get(key)
+      assert.ok(now, `${label}: ${key} is drawn at ${progress}`)
+      // Its whole course: the port it leaves, the bends and lane of its S, and where it enters its target.
+      const apart = pathApart(points, now.points)
+      assert.ok(apart <= 0.5, `${label}: ${key} moves ${apart} at ${progress}`)
+    }
+  }
+  return still
+}
+
+/** Where a drawn relationship leaves its source and enters its target, relative to each card's centre. */
+function ports(frame, key) {
+  const edge = frame.edges.find(each => each.key === key)
+  const card = id => frame.nodes.find(node => node.id === id)
+  const [source, target] = [card(edge.fromId), card(edge.toId)]
+  const [start, end] = [edge.points[0], edge.points.at(-1)]
+  return [start.x - source.x, start.y - source.y, end.x - target.x, end.y - target.y]
+}
+
+for (const [name, sides, orientations, keys] of [
+  // The case as the dependency graph draws it: the bumped package's route leaves its workspace lower and on another lane
+  // in the union, which spreads the workspace's ports for the removed and added packages together.
+  ['beside a removed and an added one', () => dropBumpAdd('moment', 'query', 'sonner'), ['horizontal'], ['web-query']],
+  ['into and out of a card swapped for another', swapThrough, ['horizontal', 'vertical'], ['app-kept', 'kept-core']],
+]) {
+  for (const orientation of orientations) {
+    test(`a ${orientation} relationship whose cards never move keeps its whole course ${name}, both ways`, async () => {
+      const [before, after] = sides()
+      for (const [from, to, direction] of [
+        [before, after, 'forward'],
+        [after, before, 'reversed'],
+      ]) {
+        const model = comparisonModel(from, to, await compare(from, to))
+        const transition = await createGraphTransition(model, scheduleSteps(model), {orientation})
+        const still = new Set(assertStill(transition, `${direction} ${orientation}`).map(edge => edge.key))
+        for (const key of keys) {
+          assert.ok(still.has(key), `${direction}: ${key} is among them`)
+          // The union, which the diff draws, has its own ports for it: this is the case.
+          const union = ports(transition.diff, key),
+            ends = ports(transition(0), key)
+          assert.ok(
+            union.some((value, index) => Math.abs(value - ends[index]) > 0.5),
+            `${direction}: the union draws ${key} at ports ${union}, not ${ends}`,
+          )
+        }
+      }
+    })
+  }
+}

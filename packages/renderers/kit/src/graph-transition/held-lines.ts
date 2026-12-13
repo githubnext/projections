@@ -1,0 +1,121 @@
+// How the held union's routes run along one another: each route's course read once, by cell.
+import type {Point} from '../edge-arrows.js'
+import type {GraphLayout} from '../layout.js'
+import {sampleSpline, type Spline} from '../splines.js'
+import {heldLineApart, heldLineRun, heldTraceSpacing} from '../constants.js'
+
+/** A course's extent: its least and greatest coordinates on each axis. */
+export interface Extent {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
+export function extentOf(points: readonly Point[]): Extent {
+  const extent = {left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity}
+  for (const {x, y} of points) {
+    extent.left = Math.min(extent.left, x)
+    extent.right = Math.max(extent.right, x)
+    extent.top = Math.min(extent.top, y)
+    extent.bottom = Math.max(extent.bottom, y)
+  }
+  return extent
+}
+
+/** The cell a point is in, `heldLineApart` square. */
+const cellOf = (x: number, y: number) => `${Math.floor(x / heldLineApart)},${Math.floor(y / heldLineApart)}`
+
+/**
+ * A route's points every `heldTraceSpacing`, the cell each is in (`heldLineApart` square) and their extent, read once per
+ * route: every attempt's check reads them again.
+ */
+const traced = new WeakMap<Spline, {points: Point[]; cells: string[]; extent: Extent}>()
+function trace(route: Spline): {points: Point[]; cells: string[]; extent: Extent} {
+  const known = traced.get(route)
+  if (known) return known
+  const points = sampleSpline(route, heldTraceSpacing)
+  const found = {points, cells: points.map(point => cellOf(point.x, point.y)), extent: extentOf(points)}
+  traced.set(route, found)
+  return found
+}
+
+/** Routes' points by cell (`heldLineApart` square), then by look, so a route drawn alike is passed over whole. */
+type LineGrid = Map<string, Map<string, {key: string; point: Point}[]>>
+
+/** Adds a route's points (`trace`) to a grid, those in `cells` alone when given. */
+function plot(grid: LineGrid, key: string, look: string, route: Spline, cells?: ReadonlySet<string>): void {
+  const {points, cells: at} = trace(route)
+  for (const [index, point] of points.entries()) {
+    const cell = at[index] ?? ''
+    if (cells && !cells.has(cell)) continue
+    const byLook = grid.get(cell) ?? new Map<string, {key: string; point: Point}[]>()
+    grid.set(cell, byLook)
+    const bucket = byLook.get(look)
+    if (bucket) bucket.push({key, point})
+    else byLook.set(look, [{key, point}])
+  }
+}
+
+/**
+ * The routes among `keys` that run along a route drawn differently in `layout` (`looks`, each route's look by its key)
+ * for more than `heldLineRun`, as each other route's own run: whichever is painted last would hide the other, as the
+ * union's own routes, laid out on tracks apart, never do. Routes drawn alike may share a course (a trunk), and routes
+ * that only meet or cross run along one another briefly. Only the routes that reach near one of `keys` (and are in
+ * `among`, when given) are looked at, point by point.
+ */
+export function routesAlong(
+  layout: GraphLayout,
+  keys: Iterable<string>,
+  looks: ReadonlyMap<string, string>,
+  among?: ReadonlySet<string>,
+): Set<string> {
+  const found = new Set<string>()
+  const kept = [...keys].flatMap(key => {
+    const route = layout.routes.get(key)
+    if (!route) return []
+    const {points} = trace(route)
+    return points.length ? [{key, points}] : []
+  })
+  if (!kept.length) return found
+  // The cells the kept routes pass through and those beside them: only other routes' points there can be along them.
+  const reach = new Set<string>()
+  for (const {points} of kept) {
+    for (const point of points) {
+      const [cx, cy] = [Math.floor(point.x / heldLineApart), Math.floor(point.y / heldLineApart)]
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) reach.add(`${cx + dx},${cy + dy}`)
+    }
+  }
+  const grid: LineGrid = new Map()
+  for (const [key, route] of layout.routes) if (!among || among.has(key)) plot(grid, key, looks.get(key) ?? '', route, reach)
+  // The routes drawn otherwise than `key` (`look`) that a point lies along.
+  const along = (key: string, look: string, point: Point) => {
+    const near = new Set<string>()
+    const [cx, cy] = [Math.floor(point.x / heldLineApart), Math.floor(point.y / heldLineApart)]
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (const [otherLook, bucket] of grid.get(`${cx + dx},${cy + dy}`) ?? []) {
+          if (otherLook === look) continue
+          for (const other of bucket) {
+            if (other.key !== key && Math.hypot(other.point.x - point.x, other.point.y - point.y) < heldLineApart) near.add(other.key)
+          }
+        }
+      }
+    }
+    return near
+  }
+  for (const {key, points} of kept) {
+    // How far this route has run along each other route, up to this point, in its points (`heldTraceSpacing` apart).
+    let runs = new Map<string, number>()
+    for (const point of points) {
+      const next = new Map<string, number>()
+      for (const other of along(key, looks.get(key) ?? '', point)) next.set(other, (runs.get(other) ?? 0) + 1)
+      runs = next
+      if ([...runs.values()].some(run => run * heldTraceSpacing > heldLineRun)) {
+        found.add(key)
+        break
+      }
+    }
+  }
+  return found
+}

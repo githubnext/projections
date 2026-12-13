@@ -49,6 +49,7 @@ const readOnly: ReadonlySet<ProbeCall> = new Set<ProbeCall>([
   'labelLines',
   'textCuts',
   'viewport',
+  'frameState',
 ])
 
 /**

@@ -96,6 +96,11 @@ export class HeightRequests {
     this.view = view
   }
 
+  /** The heights requested in the last second, oldest first, for diagnostics. */
+  recent(): readonly {px: number; at: number}[] {
+    return this.heights
+  }
+
   /** The height to apply for a request: the requested one, clamped, or the largest recent one in a feedback loop. */
   settle(px: number): number {
     const requested = Math.min(rendererLimits.maxHeight, Math.max(rendererLimits.minHeight, Math.ceil(px)))

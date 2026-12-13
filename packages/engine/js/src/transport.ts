@@ -84,6 +84,24 @@ const roundConstants = new Uint32Array([
   0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ])
 
+/** A word the algorithm wrote before reading it: one that isn't there is a bug in it, not in the input. */
+function word(value: number | undefined): number {
+  if (value === undefined) throw new RangeError('SHA-256 read a word it never wrote')
+  return value
+}
+
+/** The hash state's eight words, a to h. */
+const state = (hash: Uint32Array): [number, number, number, number, number, number, number, number] => [
+  word(hash[0]),
+  word(hash[1]),
+  word(hash[2]),
+  word(hash[3]),
+  word(hash[4]),
+  word(hash[5]),
+  word(hash[6]),
+  word(hash[7]),
+]
+
 const rotate = (value: number, bits: number) => (value >>> bits) | (value << (32 - bits))
 
 /** The SHA-256 digest of `bytes` (FIPS 180-4), for contexts without Web Crypto. */
@@ -101,23 +119,22 @@ export function sha256Bytes(bytes: Uint8Array): Uint8Array {
   for (let block = 0; block < length; block += 64) {
     for (let t = 0; t < 16; t++) w[t] = view.getUint32(block + t * 4)
     for (let t = 16; t < 64; t++) {
-      const a = w[t - 15]!
-      const b = w[t - 2]!
-      w[t] = (w[t - 16]! + (rotate(a, 7) ^ rotate(a, 18) ^ (a >>> 3)) + w[t - 7]! + (rotate(b, 17) ^ rotate(b, 19) ^ (b >>> 10))) | 0
+      const a = word(w[t - 15])
+      const b = word(w[t - 2])
+      w[t] =
+        (word(w[t - 16]) + (rotate(a, 7) ^ rotate(a, 18) ^ (a >>> 3)) + word(w[t - 7]) + (rotate(b, 17) ^ rotate(b, 19) ^ (b >>> 10))) | 0
     }
-    const v = Array.from(hash)
+    // The working variables a to h, each round shifting them along and mixing in T1 and T2.
+    let [a, b, c, d, e, f, g, h] = state(hash)
     for (let t = 0; t < 64; t++) {
-      const [a, b, c, , e, f, g, h] = v as [number, number, number, number, number, number, number, number]
-      const t1 = (h + (rotate(e, 6) ^ rotate(e, 11) ^ rotate(e, 25)) + ((e & f) ^ (~e & g)) + roundConstants[t]! + w[t]!) | 0
+      const t1 = (h + (rotate(e, 6) ^ rotate(e, 11) ^ rotate(e, 25)) + ((e & f) ^ (~e & g)) + word(roundConstants[t]) + word(w[t])) | 0
       const t2 = ((rotate(a, 2) ^ rotate(a, 13) ^ rotate(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0
-      v.pop()
-      v.unshift((t1 + t2) | 0)
-      v[4] = (v[4]! + t1) | 0
+      ;[a, b, c, d, e, f, g, h] = [(t1 + t2) | 0, a, b, c, (d + t1) | 0, e, f, g]
     }
-    for (let index = 0; index < 8; index++) hash[index] = (hash[index]! + v[index]!) | 0
+    for (const [index, value] of [a, b, c, d, e, f, g, h].entries()) hash[index] = (word(hash[index]) + value) | 0
   }
   const digest = new Uint8Array(32)
   const out = new DataView(digest.buffer)
-  for (let index = 0; index < 8; index++) out.setUint32(index * 4, hash[index]!)
+  for (const [index, value] of hash.entries()) out.setUint32(index * 4, value)
   return digest
 }

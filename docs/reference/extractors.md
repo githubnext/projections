@@ -24,6 +24,7 @@ timeout that applies.
 | [`typescript-public-api`](#typescript-public-api) | `api/v0` | `api` | No (`none`) |
 | [`rust-public-api`](#rust-public-api) | `api/v0` | `api` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`go-public-api`](#go-public-api) | `api/v0` | `api` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
+| [`go-request-flows`](#go-request-flows) | `architecture/v0` | `architecture` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`swift-public-api`](#swift-public-api) | `api/v0` | `api` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`python-public-api`](#python-public-api) | `api/v0` | `api` | No (`none`) |
 | [`cargo-dependencies`](#cargo-dependencies) | `graph/v0` | `dependencies` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
@@ -44,6 +45,7 @@ timeout that applies.
 | [`tetragon-policies`](#tetragon-policies) | `architecture/v0` | `runtime-policy` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`dotnet-public-api`](#dotnet-public-api) | `api/v0` | `api` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`dotnet-di`](#dotnet-di) | `architecture/v0` | `dependency-injection` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
+| [`effect-di`](#effect-di) | `architecture/v0` | `dependency-injection` | No (`none`) |
 | [`nestjs-di`](#nestjs-di) | `architecture/v0` | `dependency-injection` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`spring-di`](#spring-di) | `architecture/v0` | `dependency-injection` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`openrewrite-data-tables`](#openrewrite-data-tables) | `graph/v0` | `architecture` | No (`none`) |
@@ -131,7 +133,7 @@ A definition to start from:
 
 | Input | Meaning |
 |---|---|
-| `entrypoints` | Source paths, an export subpath-to-source map, or several packages' maps in an array. |
+| `entrypoints` | Source paths, an export subpath-to-source map (null excludes a subpath, as in exports), or several packages' maps in an array. |
 | `tsconfig` | tsconfig.json path. |
 | `tsconfigs` | Several tsconfig.json paths, instead of tsconfig. |
 
@@ -139,6 +141,7 @@ A definition to start from:
 
 ```json
 {
+  "comparator": "api-compatibility",
   "extractor": "typescript-public-api",
   "id": "typescript-public-api",
   "presentation": {
@@ -177,6 +180,7 @@ A definition to start from:
 
 ```json
 {
+  "comparator": "api-compatibility",
   "execution": {
     "environment": [
       "HOME",
@@ -220,6 +224,7 @@ A definition to start from:
 
 ```json
 {
+  "comparator": "api-compatibility",
   "execution": {
     "environment": [
       "HOME",
@@ -240,6 +245,46 @@ A definition to start from:
   },
   "renderer": "api",
   "title": "Go public API"
+}
+```
+
+## `go-request-flows`
+
+**Go request flows.** The HTTP routes a Go module registers (net/http, chi, gorilla/mux, gin, echo, fiber), the module functions they call and the databases, caches, queues, outside services and feature flags those read, write, call or check. See [its page](../builtins/extractors/go-request-flows.md).
+
+- Schema: `architecture/v0`
+- Default renderer: `architecture`
+- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Default timeout: 10 minutes (`execution.timeoutMs` 600000)
+
+| Input | Meaning |
+|---|---|
+| `detail` | functions (the default) or packages: draw each package's entry functions, or only its packages, an overview in which a comparison shows only the relationships between packages that change. |
+| `flagChecks` | The module's own feature-flag checks, by name relative to the module (`internal/flags.(*Flags).Enabled`, `internal/flags.Enabled`): each function's first string parameter is the flag's key, so a call passing a constant there, also through the module's own wrappers, is gated by that flag. |
+| `goHelperPath` | Optional compatible helper executable. |
+| `goPath` | Go executable. |
+| `module` | Module directory (holding go.mod), relative to the repository root; default the root. |
+| `patterns` | Go package patterns, relative to the module; default ["./..."]. Flows are followed only through the packages they match. |
+
+A definition to start from:
+
+```json
+{
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "APPDATA",
+      "LOCALAPPDATA",
+      "GOPATH",
+      "GOCACHE",
+      "GOMODCACHE"
+    ]
+  },
+  "extractor": "go-request-flows",
+  "id": "go-request-flows",
+  "renderer": "architecture",
+  "title": "Go request flows"
 }
 ```
 
@@ -849,6 +894,7 @@ A definition to start from:
 
 ```json
 {
+  "comparator": "api-compatibility",
   "execution": {
     "environment": [
       "HOME",
@@ -910,6 +956,30 @@ A definition to start from:
   },
   "renderer": "dependency-injection",
   "title": ".NET dependency injection"
+}
+```
+
+## `effect-di`
+
+**Effect dependency injection.** Effect services, Layer registrations and their typed dependencies. See [its page](../builtins/extractors/effect-di.md).
+
+- Schema: `architecture/v0`
+- Default renderer: `dependency-injection`
+- Needs `--trust`: No (`none`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
+
+| Input | Meaning |
+|---|---|
+| `tsconfig` | TypeScript configuration path; defaults to the project's tsconfig.json. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "effect-di",
+  "id": "effect-di",
+  "renderer": "dependency-injection",
+  "title": "Effect dependency injection"
 }
 ```
 
@@ -1303,6 +1373,7 @@ A definition to start from:
 
 | Input | Meaning |
 |---|---|
+| `exclude` | Directories or files of Go source not to read, such as migrations that sync snapshots of tables the models already declare. |
 | `inferForeignKeys` | Set false to draw only the foreign keys GORM associations declare, without those inferred from <table>_id column names; default true. |
 | `paths` | Directories or files of Go source to read models from; otherwise every .go file but tests, vendor and testdata. |
 

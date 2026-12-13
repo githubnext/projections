@@ -12,15 +12,20 @@ use serde_json::{Value, json};
 pub const STATUS: &str = "blocked";
 
 /// The first error of `projection`'s extractions, worded as [`failure_reason`] words a cell's: of a change it sampled by
-/// its relevance hints when one failed, else of one outside them.
+/// its relevance hints when one failed, else of one outside them; and of one it extracted before one it skipped once it
+/// stopped ([`super::stops`]), which only says it stopped.
 pub fn first_error<'a>(projection: &str, cells: impl IntoIterator<Item = &'a Value>) -> Option<String> {
     let failed: Vec<&Value> = cells
         .into_iter()
         .filter(|cell| cell["projection"] == projection && cell["status"] == "failed")
         .collect();
+    let extracted = |cell: &&&Value| cell["skipped"] != true;
+    let hinted = |cell: &&&Value| cell["outsideHints"] != true;
     failed
         .iter()
-        .find(|cell| cell["outsideHints"] != true)
+        .find(|cell| extracted(cell) && hinted(cell))
+        .or_else(|| failed.iter().find(extracted))
+        .or_else(|| failed.iter().find(hinted))
         .or(failed.first())
         .map(|cell| failure_reason(cell))
 }
@@ -64,10 +69,32 @@ pub fn of(ids: &[String], cells: &[Value]) -> Vec<(String, String)> {
         .collect()
 }
 
-/// What adopting says of a blocked candidate it skips.
-pub fn not_adopted(id: &str, error: &str) -> String {
+/// Whose extractions of a candidate adopt skips all failed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Swept {
+    /// A sweep whose results are kept: the latest `explore --sweep`, or an earlier adopt's own.
+    Kept,
+    /// The adopt saying so, just now: a candidate the latest sweep didn't try (one it left out for an unmet need, say)
+    /// or whose kept results it couldn't reuse.
+    Now,
+}
+
+/// What adopting says of a candidate it skips because every extraction of it failed: whose extractions they were
+/// (`swept`), the first `error`, and the needs explore reported for it (`reported`: its candidate, or its sweep row),
+/// which may be why. A candidate is skipped only for that: one never swept is adopted, or swept by adopt first; one
+/// with an unmet need is tried, as `-p` tries it, since a need can be reported wrongly.
+pub fn not_adopted(id: &str, error: &str, swept: Swept, reported: Option<&Value>) -> String {
+    let whose = match swept {
+        Swept::Kept => "every extraction of it failed when it was last swept",
+        Swept::Now => "every extraction of it adopt just made failed",
+    };
+    let needs = reported
+        .and_then(super::needs::failed_text)
+        .map(|needs| format!(" And {needs}."))
+        .unwrap_or_default();
     format!(
-        "{id} isn't adopted: every extraction of it the latest sweep made failed, so it can't run here as proposed. The first error: {error}. Once that's fixed, sweep it again with `projections explore --sweep -p {id}`"
+        "{id} isn't adopted: {whose}, so it can't run here as proposed. The first error: {}.{needs} Once that's fixed, sweep it again with `projections explore --sweep -p {id}`",
+        error.trim_end_matches('.')
     )
 }
 
@@ -77,7 +104,12 @@ pub fn text(id: &str, tally: &Tally, cells: &[Value]) -> String {
     if let Some(note) = super::signal::note(tally) {
         text.push_str(&format!("    {note}\n"));
     }
-    if let Some(cell) = cells.iter().find(|cell| cell["projection"] == id && cell["status"] == "failed") {
+    let failed = |cell: &&Value| cell["projection"] == id && cell["status"] == "failed";
+    if let Some(cell) = cells
+        .iter()
+        .find(|cell| failed(cell) && cell["skipped"] != true)
+        .or_else(|| cells.iter().find(failed))
+    {
         for line in context(cell, &failure_reason(cell)) {
             text.push_str(&format!("      {line}\n"));
         }

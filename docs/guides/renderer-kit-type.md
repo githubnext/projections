@@ -31,6 +31,52 @@ element without React. Kit components apply these roles themselves: an
 band uses `heading`. Unmuted roles inherit the surrounding text color, so
 removed items stay muted.
 
+## Wrap before truncating
+
+Titles and values wrap before they are cut. Text that doesn't fit its line
+breaks between its words onto more lines, and the box that holds it grows to
+fit: a card's label, a group's title, a fact, a field, a list item. Cut text
+short with an ellipsis only as a last resort, and keep the part that tells the
+item apart.
+
+- **Break between words.** Lines break after a space or one of `, . _ / - :`,
+  before a capital inside a camelCase name, or before a `(`, `[` or `<` that
+  opens an argument list (`wrapText` and `cardLabelLines` in SVG,
+  `BreakableText` in HTML, which kit components use for their text already).
+  Between tokens first: a token (`WithInfoValidatorFunction`) moves to the next
+  line whole, and breaks at a separator or hump only where it alone is longer
+  than a line (`betweenTokens`; `pk-token` in HTML). A token that long breaks
+  inline with the text around it, so what follows it shares its last line and
+  its further lines keep the text's indent. A hash (`isOpaqueHash`) is never
+  broken; one longer than a line shows its first 12 digits.
+- **Grow, then wrap.** A graph's cards first grow wider, up to the widest card
+  (`cardWidthRange.max`, 216 units), and a label that still doesn't fit wraps
+  there onto a balanced block, the card growing a line
+  (`cardTextMetrics.labelLine`) for each. The layout places every card at its
+  height, so nothing overlaps.
+- **Up to a limit.** A title takes at most `titleLines` (3) lines; a card's
+  subtitle takes `subtitleMetrics.lines` (3). HTML text in a fact, field or list
+  item wraps as far as it needs.
+- **Cut last, keeping what differs.** Only text that needs more lines, or a word
+  longer than a whole line, is cut, with the whole text in a tooltip or the
+  details. A name cut past its lines keeps its end (`cutKeepingEnd`:
+  `Microsoft.…Abstractions`, `Refresh…missing episodes`), where names sharing a
+  namespace or verb differ; a changed value starts where its two sides differ
+  (`cutChange`).
+- **One line by design.** A few pieces are held to one line because their band
+  never changes height: change status in its footer band or status cell, a
+  card's kind line, its note and the detail beside them, and a graph's footer
+  caption. The one exception a renderer may take is a dense row: a compact list
+  of many one-line rows may cut a name on its line rather than grow the row,
+  marked with `densityCut(whole)` (its whole text in the title). Anywhere else,
+  a `NameLine` name or `<Identifier truncate>` cut where its row could take
+  another line breaks the rule.
+
+The `wrap-before-cut` check reports text cut with an ellipsis where it could
+have wrapped: HTML text cut on one line, with CSS or in script, and SVG text cut
+on fewer than three lines, unless it is a density cut with its title
+([renderer checks](../../packages/renderers/testing/README.md#check-every-scenario)).
+
 ## Subject icons
 
 A projection is mostly text, so a little iconography lets the eye land on what
@@ -91,7 +137,14 @@ version or a module path isn't flagged.
 `Facts` and `Fact` render a key-value list with muted UI-font labels ("Runs on")
 in an aligned column. `meta` adds a muted note after a value ("and 8 run steps")
 instead of a separate row, and `change` marks an added or removed row. `Fields`
-and `Field` are the same list with `labelFont="code"` for raw data keys.
+and `Field` are the same list with `labelFont="code"` for raw data keys. While
+every key fits on one line in a column half the list's width, and leaves its
+values a column at least 12 characters wide, keys and values sit side by side;
+once one doesn't (`InstanceModerationNote#destroy?` in a narrow card, or chips
+beside `callbacks` in a card 220 px wide), the whole list stacks, each key on
+its own line and its value indented under it, so neither wraps into a sliver.
+The decision reads only the keys and the list's width, never a value, so a
+comparison never moves a key.
 
 `ValueList` renders a list of values as text, separated by commas (or
 `separator="dot"`) and wrapping between items, or stacked one per line
@@ -103,11 +156,15 @@ when omitted. At zero emphasis, the sign stays visible in a muted color, as it
 does on a chip. Marks are announced in words to assistive technology. Items are
 unboxed by default; `display="chips"` renders them as chips (`ChangePills`) for
 small or selectable sets. `ValueMark` marks one value the same way, and
-`ValueChange variant="text"` renders a single value change without pills. An
-item that arrives or leaves with an item already marked around it (the graders
-of an added stimulus, in its Added card) takes `paint: false`, as a `Chip` can.
-It keeps its sign, strike and words but takes no hue and marks no change of its
-own, so the card keeps its fill and change colors never nest.
+`ValueChange variant="text"` renders a single value change without pills, as a
+replacement in text (`Replacement`): `old → new` where both fit, else the new
+value under the old after the arrow turned down (`↳`). Either variant shows both
+values whole by default; pass `limit` to cut a long value in a dense row held to
+one line (`valueChangeLimit`, 48 characters). An item that arrives or leaves
+with an item already marked around it (the graders of an added stimulus, in its
+Added card) takes `paint: false`, as a `Chip` can. It keeps its sign, strike and
+words but takes no hue and marks no change of its own, so the card keeps its
+fill and change colors never nest.
 
 ## Prose that changed
 
@@ -199,3 +256,12 @@ change regions. Pass a `caption` to place several grids side by side, one per
 extra dimension. With one axis (no `columns`), cells run down the side by
 default. Pass `across` to place them in one row under their values instead,
 keeping a few short values (such as versions) to two rows.
+
+Headings across the top wrap, as a `DataTable`'s do, so a long one such as
+`global.rel.tunnels.api.visualstudio.com` never widens the grid past its frame.
+A heading wraps onto at most three lines (`headingLines`, `tableHeadingLines`),
+then ends in an ellipsis with its whole text as its tooltip; its accessible name
+is always the whole heading. A `code` axis breaks only where the kit's
+line-break rule does (`BreakableText`), and a `text` axis between its words.
+Pass `headingLines={null}` for no limit, or set a value's own `headingLines` to
+override the grid's. Where the frame has room, every heading stays on one line.

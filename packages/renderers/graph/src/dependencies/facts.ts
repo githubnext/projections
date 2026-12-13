@@ -1,9 +1,15 @@
 import {isChanged, type ComparisonModel, type IconName, type SummaryFactItem} from '@githubnext/projections-renderer-kit'
+import {drawnKindNouns} from './drawn-nouns.js'
 import {isIndirect, isRootEntity, membershipKinds, sideOf} from './kinds.js'
 import {withDeclaredRanges} from './ranges.js'
 import {compareVersions, shownVersionOf, versionBump, type VersionBump} from './versions.js'
 
 const versionBumps: readonly VersionBump[] = ['major', 'minor', 'patch', 'prerelease']
+/** A version's move as the facts count it, for one package and for any other count. */
+const directionWords: Readonly<Record<'upgraded' | 'downgraded', readonly [string, string]>> = {
+  upgraded: ['upgrade', 'upgrades'],
+  downgraded: ['downgrade', 'downgrades'],
+}
 const noun = (singular: string, plural: string) => ({singular, plural})
 
 /**
@@ -54,8 +60,8 @@ export function dependencyFacts(input: ComparisonModel): SummaryFactItem[] {
       continue
     }
     const bump = versionBump(before!, after!)
-    const verb = direction === 'upgraded' ? 'upgrade' : 'downgrade'
-    add(`${bump ?? 'other'}-${direction}`, bump ? [`${bump} ${verb}`, `${bump} ${verb}s`] : [verb, `${verb}s`], direction, row.id)
+    const [one, other] = directionWords[direction]
+    add(`${bump ?? 'other'}-${direction}`, bump ? [`${bump} ${one}`, `${bump} ${other}`] : [one, other], direction, row.id)
   }
   const order = [
     ...['upgraded', 'downgraded'].flatMap(direction => [...versionBumps, 'other'].map(bump => `${bump}-${direction}`)),
@@ -104,23 +110,24 @@ export function dependencyNouns(model: ComparisonModel): Record<string, {singula
     }
   }
   const nouns: Record<string, {singular: string; plural: string} | false> = {}
-  for (const [kind, members] of kinds) if (members) nouns[kind] = noun('workspace', 'workspaces')
+  for (const [kind, members] of kinds) if (members) nouns[kind] = drawnKindNouns.workspace
   if (kinds.has('project')) nouns.project = noun('project', 'projects')
   if (kinds.has('target-framework')) nouns['target-framework'] = noun('target framework', 'target frameworks')
   if (kinds.has('target')) nouns.target = noun('target', 'targets')
   if (kinds.has('product')) nouns.product = noun('product', 'products')
+  if (kinds.has('project-reference')) nouns['project-reference'] = noun('project reference', 'project references')
   for (const kind of ['package', 'external-package']) {
-    if (kinds.has(kind) && (nouns[kind] === undefined || nouns[kind] === false)) nouns[kind] = noun('package', 'packages')
+    if (kinds.has(kind) && (nouns[kind] === undefined || nouns[kind] === false)) nouns[kind] = drawnKindNouns.package
   }
-  const dependencyKinds: Record<string, string> = {
-    dependencies: 'dependency',
-    'depends-on': 'dependency',
-    'direct-dependency': 'direct dependency',
-    devDependencies: 'dev dependency',
-    peerDependencies: 'peer dependency',
-    optionalDependencies: 'optional dependency',
+  const dependencyKinds: Record<string, readonly [string, string]> = {
+    dependencies: ['dependency', 'dependencies'],
+    'depends-on': ['dependency', 'dependencies'],
+    'direct-dependency': ['direct dependency', 'direct dependencies'],
+    devDependencies: ['dev dependency', 'dev dependencies'],
+    peerDependencies: ['peer dependency', 'peer dependencies'],
+    optionalDependencies: ['optional dependency', 'optional dependencies'],
   }
-  for (const [kind, singular] of Object.entries(dependencyKinds)) nouns[kind] = noun(singular, `${singular.slice(0, -1)}ies`)
+  for (const [kind, [singular, plural]] of Object.entries(dependencyKinds)) nouns[kind] = noun(singular, plural)
   // A Swift product's targets.
   nouns.includes = noun('product target', 'product targets')
   // A Composer project standing in for another, which it `replace`s: a split monorepo's root.

@@ -16,6 +16,7 @@ export * from './presentation/filter.js'
 export * from './presentation/context.js'
 export * from './presentation/keys.js'
 export * from './presentation/review.js'
+export * from './presentation/no-changes.js'
 export * from './presentation/presence.js'
 export * from './presentation/code-text.js'
 
@@ -84,6 +85,16 @@ export const declaredFontAttribute = 'data-projections-font'
 /** The attribute a declared font marks its element with (`declaredFontAttribute`), or none when it isn't declared. */
 export const declaredFont = (font: 'text' | 'code' | undefined): Record<string, string> =>
   font === undefined ? {} : {[declaredFontAttribute]: font}
+
+/**
+ * Marks an element that draws text cut short (ending in an ellipsis) with its whole text, which its renderer read to
+ * choose its font: the `code-font` check judges the whole text, not the part that shows, so a label of words that ends
+ * in code (`Refresh upcoming and missing episodes (The MovieDb)`), set in monospace, isn't read as words from its start.
+ */
+export const wholeTextAttribute = 'data-projections-whole-text'
+
+/** The attribute that marks text drawn as `shown` with its `whole` text (`wholeTextAttribute`), or none when it shows whole. */
+export const wholeText = (shown: string, whole: string): Record<string, string> => (shown === whole ? {} : {[wholeTextAttribute]: whole})
 
 /** Relationship kinds too generic to add anything to a label. */
 const genericKinds = new Set(['', 'relationship', 'relation', 'edge', 'link', 'reference'])

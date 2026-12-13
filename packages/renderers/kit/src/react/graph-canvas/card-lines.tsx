@@ -1,5 +1,5 @@
 // A card's own text: its kind line with the detail at its right, then its label, each cut to fit.
-import {identifier, keyed, wrapAttribute} from '@githubnext/projections-renderer-sdk/presentation'
+import {identifier, keyed, wholeText, wrapAttribute} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {TransitionNode} from '../../graph-transition.js'
 import {
@@ -72,7 +72,7 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
   const labelFont = prose ? {} : identifier
   const details = [node.before, node.after].map(side => (side ? props.detail?.(side) : undefined))
   const shownDetails = details.map(text => (text ? detailText(text) : undefined))
-  const kindLine = kindOf(entity) ?? entityKindLine(entity.kind)
+  const kindLine = kindOf(entity) ?? entityKindLine(entity.kind, props.kindLabel?.(entity.kind))
   const fullNote = kindNote(kindOf(entity), entity.confidence === 'inferred')
   // The kind line never runs into the detail at its right: the detail keeps room for the kind's shortest form, the
   // kind takes what is left beside it, and the note the rest. The kind is the more important label: when it doesn't
@@ -93,9 +93,17 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
   // fit, the rest (`Inferred`) is shown as it would be without it, and it is left out.
   const context = contextLength(kindLine)
   const rest = context ? fullNote.slice(context + noteSeparator.length) : fullNote
-  const fitted = (text: string) => (text.length <= noteRoom ? text : noteRoom >= minimumNote ? cutText(text, noteRoom) : '')
-  const note = !kindWhole ? '' : fullNote.length <= noteRoom ? fullNote : fitted(rest || fullNote)
-  const noteContext = note === fullNote ? context : rest ? 0 : note.length
+  // A note fits whole, else cut to its room where that leaves enough of it to read, else is left out.
+  const fitted = (text: string) => {
+    if (text.length <= noteRoom) return text
+    return noteRoom >= minimumNote ? cutText(text, noteRoom) : ''
+  }
+  // The whole note when it fits, else what follows its context (or all of it) fitted; none beside a kind cut short.
+  const shownNote = fullNote.length <= noteRoom ? fullNote : fitted(rest || fullNote)
+  const note = kindWhole ? shownNote : ''
+  // Its context: all of it with the whole note, none once only what follows it is left, else whatever a cut leaves.
+  const cutContext = rest ? 0 : note.length
+  const noteContext = note === fullNote ? context : cutContext
   // Text longer than the card holds ends in an ellipsis, and the card's tooltip has it whole. A file has no kind line,
   // so its detail sits at the right of its path, which leaves it room.
   const besideLabel = fileNode && detailWidth ? cardTextMetrics.detailGap + detailWidth : 0
@@ -151,13 +159,21 @@ export function CardLines({node, text}: {node: TransitionNode; text: CardLinesLa
             y={labelY + (index ? relabelRise : 0) - relabelRise * node.local}
             {...labelFont}
             className={`node-label${fileNode ? ' file-path' : ''}`}
+            {...wholeText((labels[index] ?? []).join(''), (index ? node.after : node.before)?.label ?? '')}
             opacity={index ? node.local : 1 - node.local}
           >
             <LabelLines lines={labels[index] ?? []} x={textLeft} wrap={`label-${side}`} />
           </text>
         ))
       ) : (
-        <text x={textLeft} y={labelY} {...labelFont} className={`node-label pk-diff-text${fileNode ? ' file-path' : ''}`}>
+        <text
+          x={textLeft}
+          y={labelY}
+          {...labelFont}
+          className={`node-label pk-diff-text${fileNode ? ' file-path' : ''}`}
+          // A label cut short says its whole text, by which it chose its font (`labelFont`).
+          {...wholeText(shown.join(''), text.entity.label)}
+        >
           <LabelLines lines={shown} x={textLeft} wrap="label" />
         </text>
       )}

@@ -3,7 +3,7 @@
 import {Fragment, useMemo} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {BreakableText, Code, Fact, Facts, Text} from '@githubnext/projections-renderer-kit/react'
+import {BreakableText, Code, Fact, Facts, Replacement, Text} from '@githubnext/projections-renderer-kit/react'
 import {dataChanges} from './model.js'
 import {dataChangeLimit} from './constants.js'
 
@@ -48,25 +48,26 @@ function valueText(value: unknown): string | undefined {
  */
 function FieldChange({before, after, code}: {before: string | undefined; after: string | undefined; code: boolean}) {
   const label = code ? identifier : {}
+  const was = before !== undefined && (
+    <del className="pk-value-mark" data-change-hue="removed">
+      <span className="sr-only">was </span>
+      <span {...label}>{code ? <BreakableText text={before} /> : before}</span>
+    </del>
+  )
+  const now = after !== undefined && (
+    <ins className="pk-value-mark" data-change-hue="added">
+      <span className="sr-only">{before !== undefined ? ', now ' : 'now '}</span>
+      <span {...label}>{code ? <BreakableText text={after} /> : after}</span>
+    </ins>
+  )
+  // Both values: the kit's replacement in text, `old → new` where they fit and the new one under the old (↳) where not.
+  if (was !== false && now !== false) {
+    return <Replacement text className="pk-value-change" attributes={{'data-variant': 'text'}} was={was} now={now} />
+  }
   return (
     <span className="pk-value-change" data-variant="text">
-      {before !== undefined && (
-        <del className="pk-value-mark" data-change-hue="removed">
-          <span className="sr-only">was </span>
-          <span {...label}>{code ? <BreakableText text={before} /> : before}</span>
-        </del>
-      )}
-      {before !== undefined && after !== undefined && (
-        <span className="pk-value-arrow" aria-hidden="true">
-          →
-        </span>
-      )}
-      {after !== undefined && (
-        <ins className="pk-value-mark" data-change-hue="added">
-          <span className="sr-only">{before !== undefined ? ', now ' : 'now '}</span>
-          <span {...label}>{code ? <BreakableText text={after} /> : after}</span>
-        </ins>
-      )}
+      {was}
+      {now}
     </span>
   )
 }

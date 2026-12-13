@@ -52,7 +52,7 @@ for (const mode of [
     await target.evaluate(shown => globalThis.showGrid(shown), mode)
     const fold = target.locator('.pk-mass-fold')
     await expect(fold).toHaveCount(1)
-    await expect(fold).toHaveText(/14 jobs removed/u)
+    await expect(fold).toHaveText(/job \(14\) removed/u)
     await expect(fold).toHaveAttribute('data-fold', 'closed')
     // Closed, the fold presents every job it folds, so the host's selection of one finds it, and they take no room.
     // Its jobs and what is drawn in them, their relationships.
@@ -65,7 +65,7 @@ for (const mode of [
     // Opening it draws the jobs after it, and selects nothing; the fold stays, as the way to fold them again.
     await fold.getByRole('button').click()
     await expect(target.locator('.pk-entity-card[data-entity-id^="legacy-"]:visible')).toHaveCount(14)
-    await expect(fold).toHaveText(/Hide 14 removed jobs/u)
+    await expect(fold).toHaveText(/Hide removed job \(14\)/u)
     await expect(fold.getByRole('button')).toHaveAttribute('aria-expanded', 'true')
     expect(await fold.getAttribute('data-entity-aliases')).toBeNull()
     expect(await target.evaluate(() => globalThis.selected)).toEqual([])
@@ -75,11 +75,12 @@ for (const mode of [
 }
 
 test('a card grid folds a run of 14 unchanged jobs into a band across it, but not under the Changes scope', async ({page: target}) => {
+  // No noun is declared for `job`: the band counts the kind as written, never a plural derived from it.
   await target.setContent(await gridPage())
   await target.evaluate(shown => globalThis.showGrid(shown), {diff: true, emphasis: 1, rows: 'unchanged'} satisfies GridMode)
   const band = target.locator('.pk-grid-band')
   await expect(band).toHaveCount(1)
-  await expect(band).toHaveText(/14 unchanged jobs/u)
+  await expect(band).toHaveText(/job \(14\) unchanged/u)
   await expect(band).toHaveAttribute('data-fold', 'closed')
   expect(JSON.parse((await band.getAttribute('data-entity-aliases')) ?? '[]')).toHaveLength(28)
   await expect(target.locator('.pk-entity-card[data-entity-id^="step-"]:visible')).toHaveCount(0)
@@ -94,7 +95,7 @@ test('a card grid folds a run of 14 unchanged jobs into a band across it, but no
   expect(spans).toBeLessThan(1)
   await band.getByRole('button').click()
   await expect(target.locator('.pk-entity-card[data-entity-id^="step-"]:visible')).toHaveCount(14)
-  await expect(band).toHaveText(/Hide 14 unchanged jobs/u)
+  await expect(band).toHaveText(/Hide unchanged job \(14\)/u)
   // The Changes scope shows its unchanged cards as context: no band.
   await target.evaluate(shown => globalThis.showGrid(shown), {diff: true, emphasis: 1, rows: 'unchanged', scoped: true} satisfies GridMode)
   await expect(target.locator('.pk-grid-band')).toHaveCount(0)
@@ -136,12 +137,12 @@ test('a card holding a change never folds, and a band of fewer cards is no band 
   await target.setContent(await gridPage())
   // An unchanged comparison folds every unchanged step into one band.
   await target.evaluate(shown => globalThis.showGrid(shown), {diff: false, emphasis: 0, rows: 'unchanged'} satisfies GridMode)
-  await expect(target.locator('.pk-grid-band')).toHaveText(/14 unchanged jobs/u)
+  await expect(target.locator('.pk-grid-band')).toHaveText(/job \(14\) unchanged/u)
   const unchanged = await drawnTexts(target)
   // At an endpoint, the steps that hold changes stand out of the band, marked or not.
   for (const holding of ['marked', 'quiet'] as const) {
     await target.evaluate(shown => globalThis.showGrid(shown), {diff: false, emphasis: 0, rows: 'unchanged', holding} satisfies GridMode)
-    await expect(target.locator('.pk-grid-band'), holding).toHaveText(/12 unchanged jobs/u)
+    await expect(target.locator('.pk-grid-band'), holding).toHaveText(/job \(12\) unchanged/u)
     await expect(target.locator('[data-entity-id="step-13"]'), holding).toBeVisible()
     await expect(target.locator('[data-entity-id="step-14"]'), holding).toBeVisible()
     // What both draw reads alike: the band of twelve isn't the band of fourteen.
@@ -155,11 +156,11 @@ test('a band beside an added card is no band of the After unchanged comparison',
   await target.setContent(await gridPage())
   // The After side alone folds the added job in with the steps: a band of fifteen.
   await target.evaluate(shown => globalThis.showGrid(shown), {diff: false, emphasis: 0, rows: 'after'} satisfies GridMode)
-  await expect(target.locator('.pk-grid-band')).toHaveText(/15 unchanged jobs/u)
+  await expect(target.locator('.pk-grid-band')).toHaveText(/job \(15\) unchanged/u)
   const unchanged = await drawnTexts(target)
   // At the After endpoint the added job stands beside a band of fourteen, which reads as no item of the fifteen's.
   await target.evaluate(shown => globalThis.showGrid(shown), {diff: false, emphasis: 0, rows: 'unchanged'} satisfies GridMode)
-  await expect(target.locator('.pk-grid-band')).toHaveText(/14 unchanged jobs/u)
+  await expect(target.locator('.pk-grid-band')).toHaveText(/job \(14\) unchanged/u)
   const shown = await drawnTexts(target)
   expect(Object.keys(shown).filter(id => id in unchanged && shown[id] !== unchanged[id])).toEqual([])
 })

@@ -63,7 +63,7 @@ pub(super) struct SweepRun {
     pub(super) changes: Vec<Value>,
     /// The same changes, for bookmarking them.
     pub(super) swept: Vec<crate::sweep::Change>,
-    rows: Vec<Value>,
+    pub(super) rows: Vec<Value>,
     /// The candidates left out, as `explore --sweep` leaves them out ([`crate::explore::cap`]).
     not_swept: Vec<Value>,
     pub(super) cells: Vec<Value>,
@@ -236,7 +236,7 @@ pub(super) fn start_sweep(state: &Arc<ServiceState>, body: &Value) -> Result<Val
                     changes,
                     cache: &cache,
                     concurrency: crate::sweep::DEFAULT_CONCURRENCY,
-                    stop_on_timeouts: false,
+                    stop_early: false,
                     reuse: None,
                     sampling: None,
                 },
@@ -362,10 +362,18 @@ pub(super) async fn sweep_thumbnail(state: &Arc<ServiceState>, query: Option<&st
         let _rendering = rendering;
         let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
         let rendered = runtime.block_on(async {
-            match crate::snapshot::render_with(request(Some(crate::snapshot::Mode::Diff)), &browsers).await {
+            // A thumbnail is cached and shown as the comparison's picture, so one the renderer ran out of time on fails.
+            let complete = |rendered: crate::snapshot::Snapshot| match rendered.incomplete {
+                Some(reason) => Err(anyhow::anyhow!(reason)),
+                None => Ok(rendered),
+            };
+            match crate::snapshot::render_with(request(Some(crate::snapshot::Mode::Diff)), &browsers)
+                .await
+                .and_then(complete)
+            {
                 Ok(rendered) => Ok(rendered),
                 Err(error) if stopped.load(Ordering::SeqCst) => Err(error),
-                Err(_) => crate::snapshot::render_with(request(None), &browsers).await,
+                Err(_) => crate::snapshot::render_with(request(None), &browsers).await.and_then(complete),
             }
         })?;
         let bytes = Arc::new(rendered.png);

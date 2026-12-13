@@ -352,6 +352,52 @@ fn a_cached_extraction_made_by_another_build_or_identity_version_is_never_served
     assert_eq!(runner.cache_hits(), 1);
 }
 
+/// A stand-in for the Go helper's api mode, at `path`, reporting one interface named `label`.
+fn go_helper(path: &Path, label: &str) {
+    test_support::write_executable(
+        path,
+        &format!(
+            "#!/bin/sh\nprintf '%s' '{{\"protocolVersion\":0,\"schema\":\"api/v0\",\"entities\":[{{\"id\":\"go:example.{label}\",\"kind\":\"interface\",\"label\":\"{label}\",\"data\":{{\"signature\":\"type {label} interface{{}}\"}}}}],\"relationships\":[],\"metadata\":{{\"ecosystem\":\"go\"}}}}'\n"
+        ),
+    );
+}
+
+#[test]
+fn replacing_a_prebuilt_helper_at_the_same_path_misses_the_cache() {
+    let repository = Repository::new("");
+    let cache = tempfile::tempdir().unwrap();
+    let tools = tempfile::tempdir().unwrap();
+    // Outside the repository, as a helper built once for several checkouts is.
+    let helper = tools.path().join("go-helper");
+    go_helper(&helper, "First");
+    fs::write(repository.path().join("go.mod"), "module example.com/m\n\ngo 1.24\n").unwrap();
+    fs::write(
+        repository.path().join(".projections/api.json"),
+        serde_json::to_vec(&json!({"id": "api", "extractor": "go-public-api", "renderer": "api",
+            "inputs": {"goHelperPath": helper}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let head = commit(repository.path());
+    let cached = || repository.runner().with_cache_in(cache.path()).unwrap();
+    let label = |document: &Value| document["extraction"]["entities"][0]["label"].clone();
+
+    let runner = cached();
+    assert_eq!(label(&runner.show("api", &head, None).unwrap()), "First");
+    let runner = cached();
+    assert_eq!(label(&runner.show("api", &head, None).unwrap()), "First");
+    assert_eq!(runner.cache_hits(), 1);
+
+    // The same commit and definition, and a helper of the same size rewritten in place at the same path.
+    go_helper(&helper, "Later");
+    let runner = cached();
+    assert_eq!(label(&runner.show("api", &head, None).unwrap()), "Later");
+    assert_eq!(runner.cache_hits(), 0);
+    let runner = cached();
+    assert_eq!(label(&runner.show("api", &head, None).unwrap()), "Later");
+    assert_eq!(runner.cache_hits(), 1);
+}
+
 #[test]
 fn a_stale_extraction_is_never_cached() {
     let repository = Repository::new("printf x >> file.txt;");
@@ -366,8 +412,13 @@ fn a_stale_extraction_is_never_cached() {
     assert_eq!(runner.cache_hits(), 0);
 }
 
-/// Writes a CI artifact holding `documents` (projection ID → document).
+/// Writes a CI artifact holding `documents` (projection ID → document), as the Action writes one.
 fn artifact(directory: &Path, documents: &[(&str, &Value)]) {
+    artifact_of(directory, documents, 1);
+}
+
+/// Writes a CI artifact of manifest `version` holding `documents` (projection ID → document).
+fn artifact_of(directory: &Path, documents: &[(&str, &Value)], version: u64) {
     fs::create_dir_all(directory.join("projections")).unwrap();
     let mut projections = Vec::new();
     for (id, document) in documents {
@@ -379,7 +430,7 @@ fn artifact(directory: &Path, documents: &[(&str, &Value)]) {
     }
     fs::write(
         directory.join("projections.artifact.json"),
-        serde_json::to_vec(&json!({"format": "projections.artifact", "version": 0, "protocolVersion": 0,
+        serde_json::to_vec(&json!({"format": "projections.artifact", "version": version, "protocolVersion": 0,
             "producer": {"cli": "projections 0.0.0"},
             "repository": {"provider": "github", "id": 1, "owner": "acme", "name": "demo"},
             "run": {"id": 4242, "attempt": 1},
@@ -462,6 +513,61 @@ fn a_verified_ci_artifact_supplies_a_commit_without_running_anything() {
         .unwrap();
     assert!(repository.probe_ran());
     assert_ne!(document["provenance"]["execution"]["source"], "ci");
+}
+
+#[test]
+fn ci_artifacts_of_every_version_the_contract_reads_are_reused_and_others_are_refused() {
+    let repository = Repository::new("");
+    let first = git(repository.path(), &["rev-parse", "HEAD"]);
+    fs::write(repository.path().join("file.txt"), "second").unwrap();
+    commit(repository.path());
+    let extracted = repository.runner().show("probe", &first, None).unwrap();
+    assert!(repository.probe_ran());
+    let show = |directory: &Path| {
+        repository
+            .runner()
+            .with_artifacts(vec![directory.into()], false)
+            .show("probe", &first, None)
+    };
+
+    // An artifact the Action wrote before version 1 is still reused.
+    let legacy = tempfile::tempdir().unwrap();
+    artifact_of(legacy.path(), &[("probe", &extracted)], 0);
+    assert_eq!(show(legacy.path()).unwrap()["provenance"]["execution"]["source"], "ci");
+    assert!(!repository.probe_ran());
+
+    // A version this CLI doesn't read is refused, never guessed at.
+    let future = tempfile::tempdir().unwrap();
+    artifact_of(future.path(), &[("probe", &extracted)], 2);
+    let error = format!("{:#}", show(future.path()).unwrap_err());
+    assert!(
+        error.contains("not a projections.artifact manifest of a version this CLI reads"),
+        "{error}"
+    );
+
+    // An extraction must be where its version's layout puts it: here, at a verification's path.
+    let misplaced = tempfile::tempdir().unwrap();
+    artifact(misplaced.path(), &[("probe", &extracted)]);
+    let manifest_path = misplaced.path().join("projections.artifact.json");
+    let mut manifest: Value = serde_json::from_slice(&fs::read(&manifest_path).unwrap()).unwrap();
+    manifest["projections"][0]["path"] = json!("verifications/probe.json");
+    fs::write(&manifest_path, serde_json::to_vec(&manifest).unwrap()).unwrap();
+    let error = format!("{:#}", show(misplaced.path()).unwrap_err());
+    assert!(error.contains("Invalid document path verifications/probe.json"), "{error}");
+
+    // An ID that isn't one can't name a path, even the one its version's layout would make of it: nothing outside
+    // the artifact is read.
+    let outside = tempfile::tempdir().unwrap();
+    let escaping = outside.path().join("artifact");
+    artifact(&escaping, &[("probe", &extracted)]);
+    fs::write(outside.path().join("outside.json"), serde_json::to_vec(&extracted).unwrap()).unwrap();
+    let manifest_path = escaping.join("projections.artifact.json");
+    let mut manifest: Value = serde_json::from_slice(&fs::read(&manifest_path).unwrap()).unwrap();
+    manifest["projections"][0]["id"] = json!("../../outside");
+    manifest["projections"][0]["path"] = json!("projections/../../outside.json");
+    fs::write(&manifest_path, serde_json::to_vec(&manifest).unwrap()).unwrap();
+    let error = format!("{:#}", show(&escaping).unwrap_err());
+    assert!(error.contains("Invalid projection ID ../../outside"), "{error}");
 }
 
 /// A stand-in for gh answering `responses` (a shell `case` pattern over its
@@ -882,6 +988,87 @@ fn a_fork_pull_request_run_is_never_the_repository_ci() {
     assert!(!repository.probe_ran());
     assert_eq!(document["provenance"]["execution"]["official"], true);
     assert!(!log.exists());
+}
+
+#[test]
+fn a_projections_workflow_only_on_a_branch_is_named_rather_than_blamed_on_a_paths_filter() {
+    let (repository, first, _, published) = published();
+    // The commit's push run of a workflow file that uses the Action at that
+    // commit but isn't on the default branch, and an unrelated workflow's run.
+    let mut projections = serde_json::from_str::<Value>(&workflow_run(4242, "push", "acme/demo")).unwrap();
+    projections["path"] = json!(".github/workflows/projections.yml");
+    let unrelated = workflow_run(4241, "push", "acme/demo");
+    let lookup = |runs: &str, workflows: Vec<String>| {
+        let bin = tempfile::tempdir().unwrap();
+        let gh = fake_gh(
+            bin.path(),
+            &[
+                (&format!("*\"actions/runs?head_sha={first}\"*"), &format!("printf '%s' '{runs}'")),
+                (
+                    &format!("*\"contents/.github/workflows/projections.yml?ref={first}\"*"),
+                    USES_ACTION,
+                ),
+                (
+                    "*\"contents/.github/workflows/projections.yml\"*",
+                    "echo 'gh: Not Found (HTTP 404)' >&2; exit 1",
+                ),
+                ("*\"contents/.github/workflows/ci.yml\"*", "printf 'jobs: {}\\n'"),
+                (
+                    "*\"actions/runs/4242/artifacts\"*",
+                    r#"printf '%s' '{"artifacts":[{"name":"projections","expired":false}]}'"#,
+                ),
+                (
+                    "\"run download 4242\"*",
+                    &format!("shift 8; cp -R '{}/.' \"$1\"", published.path().display()),
+                ),
+                ("*", r#"printf '%s' '{"workflow_runs":[]}'"#),
+            ],
+        );
+        let runner = with_gh(&repository, &gh)
+            .with_cache_base(tempfile::tempdir().unwrap().path())
+            .with_ci_artifacts(Vec::new(), true, workflows);
+        let document = runner.show("probe", &first, None).unwrap();
+        let calls = fs::read_to_string(bin.path().join("calls.log")).unwrap();
+        (document, runner.take_ci_notices(), calls)
+    };
+    let notice = |reason: &str| {
+        format!(
+            "CI hasn't projected `probe` at `{}`: {reason}. It was extracted here instead.",
+            projections_cli::runtime::short(&first)
+        )
+    };
+
+    let (document, notices, _) = lookup(&format!("{{\"workflow_runs\":[{unrelated},{projections}]}}"), Vec::new());
+    assert!(repository.probe_ran());
+    assert_ne!(document["provenance"]["execution"]["source"], "ci");
+    assert_eq!(
+        notices,
+        [notice(
+            "run 4242 of `.github/workflows/projections.yml` ran for it, but that workflow file isn't on the repository's default branch, so `--ci` doesn't count it as the Projections workflow: merge it to the default branch, or name it with `--ci-workflow projections.yml`"
+        )]
+    );
+    assert!(!notices[0].contains("paths"), "{notices:?}");
+
+    // An unrelated workflow's run alone explains nothing.
+    let (_, notices, _) = lookup(&format!("{{\"workflow_runs\":[{unrelated}]}}"), Vec::new());
+    assert!(repository.probe_ran());
+    assert_eq!(
+        notices,
+        [notice(
+            "no run of the Projections workflow ran for it (its triggers, such as a `paths` filter, may have skipped it), so CI has no extraction of it"
+        )]
+    );
+
+    // Naming it accepts its run, without reading any branch's copy of a workflow file.
+    let (document, notices, calls) = lookup(
+        &format!("{{\"workflow_runs\":[{unrelated},{projections}]}}"),
+        vec!["projections.yml".into()],
+    );
+    assert!(!repository.probe_ran());
+    assert_eq!(document["provenance"]["execution"]["ci"]["run"], 4242);
+    assert_eq!(document["provenance"]["execution"]["official"], true);
+    assert!(notices.is_empty(), "{notices:?}");
+    assert!(!calls.contains("?ref="), "{calls}");
 }
 
 #[test]
@@ -2424,4 +2611,110 @@ fn a_sweep_builds_into_projections_go_cache_and_keeps_it_within_its_budget() {
     assert_eq!(pruned["caches"][0]["after"], 0);
     assert_eq!(pruned["caches"][0]["removed"], 2);
     assert_eq!(fs::read_dir(&cache).unwrap().count(), 0);
+}
+
+/// A sweep over `revisions` revisions of a repository whose extractor acts as `go` does with a module cache: each
+/// revision (the commit its request names) downloads its own version of a module into `$GOMODCACHE`, read-only, and
+/// builds in its temporary directory. Returns, per revision, the module cache, the temporary directory, the toolchain
+/// caches the runner listed and how many module versions the cache held before it downloaded.
+fn module_sweep(root: &Path, revisions: usize, environment: &[(&str, &Path)], grants: &[&str]) -> Vec<Vec<String>> {
+    git(root, &["init", "--template=", "--quiet"]);
+    let log = root.join(".git/seen.log");
+    let script = format!(
+        "v=$(tr -d '\\n' | sed -n 's/.*\"commit\":\"\\([0-9a-f]*\\)\".*/\\1/p') && n=$(find \"$GOMODCACHE\" -mindepth 2 -maxdepth 2 -name '*@*' | wc -l | tr -d ' ') && \
+         echo \"$GOMODCACHE $TMPDIR ${{PROJECTIONS_TOOLCHAIN_CACHES:-none}} $n\" >> '{}' && \
+         d=\"$GOMODCACHE/example.test/heavy@v0.0.0-$v\" && {{ [ -d \"$d\" ] || {{ mkdir -p \"$d\" && head -c 400 /dev/zero > \"$d/heavy.go\" && chmod -R a-w \"$d\"; }}; }} && \
+         head -c 4096 /dev/zero > \"$TMPDIR/go-build-work\" && printf '%s' '{EXTRACTION}'",
+        log.display()
+    );
+    fs::create_dir_all(root.join(".projections")).unwrap();
+    fs::write(
+        root.join(".projections/go.json"),
+        serde_json::to_vec(&json!({"id":"go","renderer":"graph","execution":{"environment":grants},
+            "extractor":{"command":["/bin/sh","-c",script]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    for number in 0..revisions {
+        fs::write(root.join("file.txt"), number.to_string()).unwrap();
+        commit(root);
+    }
+    let last = (revisions - 1).to_string();
+    let mut command = Command::new(env!("CARGO_BIN_EXE_projections"));
+    command
+        .args([
+            "explore",
+            "--sweep",
+            "--json",
+            "--trust",
+            "--last",
+            &last,
+            "--concurrency",
+            "1",
+            "-p",
+            "go",
+        ])
+        .current_dir(root)
+        .env("PROJECTIONS_CACHE_DIR", root.join(".git/test-cache"))
+        .env("PROJECTIONS_GO_MODULES_BYTES", "1000")
+        .env_remove("GOMODCACHE");
+    for (name, value) in environment {
+        command.env(name, value);
+    }
+    let output = command.output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    fs::read_to_string(&log)
+        .unwrap()
+        .lines()
+        .map(|line| line.split(' ').map(str::to_owned).collect())
+        .collect()
+}
+
+/// Makes the read-only module versions a test left writable, so its temporary directory can be removed.
+fn writable(path: &Path) {
+    Command::new("chmod").arg("-R").arg("u+w").arg(path).status().unwrap();
+}
+
+#[test]
+fn a_sweep_shares_one_module_cache_across_its_cells_and_keeps_it_within_its_budget() {
+    let root = tempfile::tempdir().unwrap();
+    let seen = module_sweep(root.path(), 6, &[], &["GOMODCACHE"]);
+    assert_eq!(seen.len(), 6, "every revision is extracted: {seen:?}");
+    let cache = root.path().join(".git/test-cache/toolchains/go-modules");
+    // One module cache for every cell, Projections' own, which the runner lists.
+    assert!(
+        seen.iter()
+            .all(|cell| cell[0] == cache.to_string_lossy() && cell[2] == "GOCACHE,GOMODCACHE"),
+        "{seen:?}"
+    );
+    // Each cell builds in its own temporary directory, removed as it ends.
+    let scratch: std::collections::BTreeSet<&String> = seen.iter().map(|cell| &cell[1]).collect();
+    assert_eq!(scratch.len(), 6);
+    assert!(scratch.iter().all(|directory| !Path::new(directory).exists()), "{scratch:?}");
+    // Over its 1000-byte budget (three versions) it's trimmed to 750 (one version) before the next revision,
+    // read-only as Go leaves them.
+    let counts: Vec<&str> = seen.iter().map(|cell| cell[3].as_str()).collect();
+    assert_eq!(counts, ["0", "1", "2", "1", "2", "1"]);
+    assert_eq!(fs::read_dir(cache.join("example.test")).unwrap().count(), 2);
+    writable(root.path());
+}
+
+#[test]
+fn a_module_cache_the_user_set_and_granted_is_used_as_it_is_and_never_trimmed() {
+    let root = tempfile::tempdir().unwrap();
+    let user = tempfile::tempdir().unwrap();
+    let modules = user.path().join("mod");
+    let seen = module_sweep(root.path(), 4, &[("GOMODCACHE", &modules)], &["GOMODCACHE"]);
+    assert!(
+        seen.iter().all(|cell| cell[0] == modules.to_string_lossy() && cell[2] == "GOCACHE"),
+        "{seen:?}"
+    );
+    assert_eq!(
+        fs::read_dir(modules.join("example.test")).unwrap().count(),
+        4,
+        "over its budget, but the user's"
+    );
+    assert!(!root.path().join(".git/test-cache/toolchains/go-modules/example.test").exists());
+    writable(user.path());
+    writable(root.path());
 }

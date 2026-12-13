@@ -1,4 +1,14 @@
-import {ALLOC_EXPORT, COMPARE_EXPORT, ComparatorRuntimeError, MEMORY_EXPORT, PAGE_BYTES, decodeObject, decodeOutput, errors} from './abi.js'
+import {
+  ALLOC_EXPORT,
+  ComparatorRuntimeError,
+  COMPARE_EXPORT,
+  decodeObject,
+  decodeOutput,
+  errors,
+  fail,
+  MEMORY_EXPORT,
+  PAGE_BYTES,
+} from './abi.js'
 
 export interface ExecuteRequest {
   /** The module: the rules interpreter, or a test's module speaking its ABI. */
@@ -9,6 +19,10 @@ export interface ExecuteRequest {
   /** The export to call instead of `projections_compare`, whose output is any JSON object. */
   entry?: string
 }
+
+// The ABI's functions, which a module can be checked for by type only: their signatures are the module check's.
+const isAlloc = (value: unknown): value is (length: number) => number => typeof value === 'function'
+const isCompare = (value: unknown): value is (pointer: number, length: number) => bigint => typeof value === 'function'
 
 export type ExecuteResult = {ok: true; value: unknown} | {ok: false; code: ComparatorRuntimeError['code']; message: string}
 
@@ -27,34 +41,41 @@ export function executeBytes(request: ExecuteRequest): Uint8Array {
   try {
     const instance = new WebAssembly.Instance(request.module, {})
     const exports = instance.exports
-    memory = exports[MEMORY_EXPORT] as WebAssembly.Memory
-    const alloc = exports[ALLOC_EXPORT] as (length: number) => number
+    const exportedMemory = exports[MEMORY_EXPORT]
+    const alloc = exports[ALLOC_EXPORT]
+    const entry = request.entry ?? COMPARE_EXPORT
+    const compare = exports[entry]
+    // The host's module check found these with the ABI's types; a module that slipped past it fails here, not on a call.
+    if (!(exportedMemory instanceof WebAssembly.Memory) || !isAlloc(alloc) || !isCompare(compare)) {
+      return fail('invalid-export', `comparator module does not export \`${MEMORY_EXPORT}\`, \`${ALLOC_EXPORT}\` and \`${entry}\``)
+    }
+    const own = exportedMemory
+    memory = own
     checkMemory()
     const write = (bytes: Uint8Array): [number, number] => {
       const length = bytes.length
       const pointer = alloc(length)
       checkMemory()
       const start = pointer >>> 0
-      if (start + length > memory!.buffer.byteLength) {
+      if (start + length > own.buffer.byteLength) {
         errors.invalidReturn(
-          `${ALLOC_EXPORT}(${length}) returned ${start}, which does not address ${length} bytes of its ${memory!.buffer.byteLength}-byte memory`,
+          `${ALLOC_EXPORT}(${length}) returned ${start}, which does not address ${length} bytes of its ${own.buffer.byteLength}-byte memory`,
         )
       }
-      new Uint8Array(memory!.buffer, start, length).set(bytes)
+      new Uint8Array(own.buffer, start, length).set(bytes)
       return [pointer, length]
     }
-    const compare = exports[request.entry ?? COMPARE_EXPORT] as (pointer: number, length: number) => bigint
     const packed = BigInt.asUintN(64, compare(...write(request.input)))
     checkMemory()
     const outputStart = Number(packed >> 32n)
     const outputLength = Number(packed & 0xffff_ffffn)
     if (outputLength > request.maxOutputBytes) errors.outputTooLarge(outputLength, request.maxOutputBytes)
-    if (outputStart + outputLength > memory.buffer.byteLength) {
+    if (outputStart + outputLength > own.buffer.byteLength) {
       errors.invalidReturn(
-        `${COMPARE_EXPORT} returned ${outputLength} bytes at ${outputStart}, outside its ${memory.buffer.byteLength}-byte memory`,
+        `${COMPARE_EXPORT} returned ${outputLength} bytes at ${outputStart}, outside its ${own.buffer.byteLength}-byte memory`,
       )
     }
-    return new Uint8Array(memory.buffer, outputStart, outputLength).slice()
+    return new Uint8Array(own.buffer, outputStart, outputLength).slice()
   } catch (error) {
     checkMemory()
     if (error instanceof ComparatorRuntimeError) throw error

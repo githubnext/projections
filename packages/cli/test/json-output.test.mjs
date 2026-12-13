@@ -3,7 +3,7 @@
 // here until its TypeBox source (packages/schemas/src/typebox/cli.ts) changes with it.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
-import {cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile} from 'node:fs/promises'
+import {cp, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import test, {after} from 'node:test'
@@ -116,9 +116,10 @@ test('explore, sweep and adopt print their documents', async () => {
   assert.ok(candidate, 'a candidate to adopt')
   conforms('cli/adopt', await ok(root, ['adopt', candidate.id, '--dry-run', '--json', '--bookmarks', '1', '--last', '2']))
   conforms('cli/adopt', await ok(root, ['adopt', candidate.id, '--json', '--bookmarks', '0']))
-  // A requested ID that names no projection is a failed row that keeps it.
-  const unknown = conforms('cli/sweep', (await run(root, ['explore', '--sweep', '-p', 'bad/id', '--json', '--last', '2'])).stdout)
-  assert.equal(unknown.projections[0].status, 'failed')
+  // A requested ID that names no projection fails the sweep before it starts, with the error document.
+  const unknown = await run(root, ['explore', '--sweep', '-p', 'bad/id', '--json', '--last', '2'])
+  assert.equal(unknown.failed, true)
+  assert.match(conforms('cli/error', unknown.stdout).error.message, /^bad\/id is neither a projection/u)
 })
 
 test('check, doctor, prepare, the workspaces and the caches print their documents', async () => {
@@ -140,13 +141,20 @@ test('check, doctor, prepare, the workspaces and the caches print their document
   conforms('cli/cache-prune', await ok(root, ['cache', 'prune', '--json']))
   // A custom comparator's tests: their cases, coverage and the snapshot --update writes, and a comparator without tests.
   const projections = path.join(root, '.github', 'projections')
-  await cp(priorityOrder, projections, {recursive: true, filter: source => !source.endsWith('README.md')})
-  await rm(path.join(projections, 'snapshots'), {recursive: true})
-  await cp(path.join(projections, 'priority-order.comparator.yaml'), path.join(projections, 'untested.comparator.yaml'))
-  const comparator = file => ({file: `.github/projections/${file}`, options: {priority: ['package:@acme/core']}})
-  const definition = (id, file) => ({id, extractor: 'repository-map', renderer: 'graph', comparator: comparator(file)})
-  await writeFile(path.join(projections, 'ordered.json'), JSON.stringify(definition('ordered', 'priority-order.comparator.yaml')))
-  await writeFile(path.join(projections, 'untested.json'), JSON.stringify(definition('untested', 'untested.comparator.yaml')))
+  const ordered = path.join(projections, 'ordered')
+  await cp(priorityOrder, ordered, {recursive: true, filter: source => !source.endsWith('README.md')})
+  await rm(path.join(ordered, 'snapshots'), {recursive: true})
+  await rename(path.join(ordered, 'priority-order.comparator.yaml'), path.join(ordered, 'comparator.yaml'))
+  await rename(path.join(ordered, 'priority-order.comparator.test.yaml'), path.join(ordered, 'comparator.test.yaml'))
+  await mkdir(path.join(projections, 'untested'))
+  await cp(path.join(ordered, 'comparator.yaml'), path.join(projections, 'untested', 'comparator.yaml'))
+  const comparator = id => ({file: `.github/projections/${id}/comparator.yaml`, options: {priority: ['package:@acme/core']}})
+  for (const id of ['ordered', 'untested']) {
+    await writeFile(
+      path.join(projections, id, 'projection.json'),
+      JSON.stringify({id, extractor: 'repository-map', renderer: 'graph', comparator: comparator(id)}),
+    )
+  }
   const tested = conforms(
     'cli/check',
     (await run(root, ['check', '--json', '--no-render', '--update', '--coverage', '-p', 'ordered', '-p', 'untested'])).stdout,
@@ -155,7 +163,8 @@ test('check, doctor, prepare, the workspaces and the caches print their document
   assert.ok(steps.some(step => step.cases?.length && step.coverage && step.written))
   assert.ok(steps.some(step => step.status === 'warn'))
   // An invalid definition file is its own entry.
-  await writeFile(path.join(root, '.github', 'projections', 'broken.json'), '{"id": "broken"}')
+  await mkdir(path.join(root, '.github', 'projections', 'broken'))
+  await writeFile(path.join(root, '.github', 'projections', 'broken', 'projection.json'), '{"id": "broken"}')
   const broken = conforms('cli/check', (await run(root, ['check', '--json', '--no-render', '-p', 'broken'])).stdout)
   assert.equal(broken.ok, false)
 })
@@ -194,18 +203,19 @@ rules:
     enforcement: advisory
     must: {select: {kind: file}, expression: 'false', message: "'too big'"}
 `
-  await writeFile(path.join(root, '.github', 'projections', 'files.rules.yaml'), rules)
+  await writeFile(path.join(root, '.github', 'projections', 'files', 'rules.yaml'), rules)
   const enforced = conforms('cli/enforce', await ok(root, ['enforce', '--json']))
   assert.equal(enforced.projections[0].enforcement, 'warn')
   const shown = conforms('cli/batch', await ok(root, ['show', '--all', '--json', '--trust']))
   assert.equal(shown.results.find(result => result.id === 'files').verification.enforcement, 'warn')
   conforms('cli/check', (await run(root, ['check', '--json', '--no-render', '-p', 'files'])).stdout)
-  await writeFile(path.join(root, '.github', 'projections', 'files.rules.yaml'), 'format: projections.rules\n')
+  await writeFile(path.join(root, '.github', 'projections', 'files', 'rules.yaml'), 'format: projections.rules\n')
   conforms('cli/enforce', (await run(root, ['enforce', '--json'])).stdout)
   conforms('cli/batch', await ok(root, ['show', '--all', '--json', '--trust']))
-  await rm(path.join(root, '.github', 'projections', 'files.rules.yaml'))
+  await rm(path.join(root, '.github', 'projections', 'files', 'rules.yaml'))
   // A projection whose definition file is invalid.
-  await writeFile(path.join(root, '.github', 'projections', 'broken.json'), '{"id": "broken"}')
+  await mkdir(path.join(root, '.github', 'projections', 'broken'))
+  await writeFile(path.join(root, '.github', 'projections', 'broken', 'projection.json'), '{"id": "broken"}')
   const listed = conforms('cli/list', (await run(root, ['list', '--json'])).stdout)
   assert.equal(listed.invalid.length, 1)
 })

@@ -1,0 +1,113 @@
+# yaml-language-server: $schema=../../../packages/schemas/schemas/rule-tests/v0.json
+format: projections.rule-tests
+version: 0
+cases:
+  - name: every kind a golden output holds has a noun, and only a relationship kind is hidden
+    extraction:
+      protocolVersion: 0
+      schema: api/v0
+      entities:
+        - id: 'actions/jobs'
+          kind: class
+          label: jobs
+          data: {signature: → actions, name: jobs, renderer: actions, goldens: [jobs.expected.json]}
+        - id: 'actions/jobs/entities:job'
+          kind: property
+          label: 'entities:job'
+          data:
+            signature: job / jobs
+            extractor: jobs
+            renderer: actions
+            collection: entities
+            kind: job
+            declared: noun
+            noun: {singular: job, plural: jobs}
+            observedIn: [jobs.expected.json]
+        - id: 'actions/jobs/entities:trigger'
+          kind: property
+          label: 'entities:trigger'
+          data:
+            signature: 'trigger / triggers · summary: false'
+            extractor: jobs
+            renderer: actions
+            collection: entities
+            kind: trigger
+            declared: noun
+            noun: {singular: trigger, plural: triggers}
+            summary: false
+            observedIn: [jobs.expected.json]
+        - id: 'actions/jobs/relationships:contains'
+          kind: property
+          label: 'relationships:contains'
+          data:
+            signature: false (not drawn)
+            extractor: jobs
+            renderer: actions
+            collection: relationships
+            kind: contains
+            declared: hidden
+            observedIn: [jobs.expected.json]
+      relationships: []
+    expect:
+      built-in-kinds-have-nouns: {outcome: pass, selected: 3}
+      only-relationships-are-hidden: {outcome: pass, selected: 1}
+      built-ins-have-golden-outputs: {outcome: pass, selected: 1}
+
+  - name: a kind without an entry or a plural, a hidden entity kind and a built-in without golden outputs are reported
+    extraction:
+      protocolVersion: 0
+      schema: api/v0
+      entities:
+        - id: 'actions/jobs'
+          kind: class
+          label: jobs
+          data: {signature: → actions, name: jobs, renderer: actions, goldens: [jobs.expected.json]}
+        - id: 'api/routes'
+          kind: class
+          label: routes
+          data: {signature: → api · no golden output, name: routes, renderer: api}
+        - id: 'actions/jobs/entities:job'
+          kind: property
+          label: 'entities:job'
+          data: {signature: no entry, extractor: jobs, renderer: actions, collection: entities, kind: job, observedIn: [jobs.expected.json]}
+        - id: 'actions/jobs/entities:step'
+          kind: property
+          label: 'entities:step'
+          data:
+            signature: step / (no plural)
+            extractor: jobs
+            renderer: actions
+            collection: entities
+            kind: step
+            declared: noun
+            noun: {singular: step}
+            observedIn: [jobs.expected.json]
+        - id: 'actions/jobs/entities:trigger'
+          kind: property
+          label: 'entities:trigger'
+          data:
+            signature: false (not drawn)
+            extractor: jobs
+            renderer: actions
+            collection: entities
+            kind: trigger
+            declared: hidden
+            observedIn: [jobs.expected.json]
+      relationships: []
+    expect:
+      built-in-kinds-have-nouns:
+        outcome: violation
+        selected: 3
+        violations:
+          - {entity: 'actions/jobs/entities:job'}
+          - {entity: 'actions/jobs/entities:step'}
+      only-relationships-are-hidden:
+        outcome: violation
+        selected: 1
+        violations:
+          - {entity: 'actions/jobs/entities:trigger'}
+      built-ins-have-golden-outputs:
+        outcome: violation
+        selected: 2
+        violations:
+          - {entity: 'api/routes'}

@@ -207,7 +207,10 @@ export class Sidebar implements vscode.Disposable {
     const changedCount = models.reduce((total, model) => total + model.changedCount(), 0)
     const pairs = models.flatMap(model => (model.pair && model.defines ? [model.describe().name] : []))
     this.projectionsView.badge = changedCount
-      ? {value: changedCount, tooltip: `${changedCount} projection${changedCount === 1 ? '' : 's'} changed in ${pairs.join(', ')}`}
+      ? {
+          value: changedCount,
+          tooltip: `${changedCount} ${changedCount === 1 ? 'projection' : 'projections'} changed in ${pairs.join(', ')}`,
+        }
       : undefined
     this.updateStatus()
     this.updated.fire()

@@ -121,6 +121,10 @@ test('swipe stacks both revisions behind a divider moved by pointer and keyboard
   await page.mouse.move(swipe.x + swipe.width * 0.5, y, {steps: 4})
   await page.mouse.move(swipe.x + swipe.width * 0.25, y, {steps: 4})
   await page.mouse.up()
+  // React renders a pointer move in a later task than the event, so on a loaded runner the slider can trail the last
+  // move when `mouse.up` returns. The release clears `data-dragging` in a commit no earlier than that move's, so once
+  // it's gone the divider shows where the drag ended.
+  await expect(divider).not.toHaveAttribute('data-dragging', /./u)
   const value = Number(await divider.getAttribute('aria-valuenow'))
   expect(value).toBeGreaterThanOrEqual(23)
   expect(value).toBeLessThanOrEqual(27)

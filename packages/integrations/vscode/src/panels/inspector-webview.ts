@@ -22,7 +22,7 @@ import {
 import type {Runner} from '../runner.js'
 import type {Services} from '../services.js'
 import {pageLifecycle} from './page-lifecycle.js'
-import {execFileOutput as run} from '../exec.ts'
+import {resolveCommits} from '../cli-facts.js'
 
 /**
  * A webview presenting a source's Inspector on its shared backend: the Inspector panel, or a projection tab. It relays
@@ -272,10 +272,9 @@ export class InspectorWebview {
     await vscode.commands.executeCommand('workbench.view.scm')
     if (checked === 'working-tree') return
     try {
-      const {stdout} = await run('git', ['rev-parse', '--verify', '--quiet', '--end-of-options', `${checked}^{commit}`], {
-        cwd: sourceRoot(this.source).fsPath,
-      })
-      const commit = stdout.trim()
+      // The CLI resolves it, as it names every revision the extension shows.
+      const [, commit] = await resolveCommits(await this.lease.current(), {after: checked})
+      if (!commit) throw new Error(`${checked} is not a commit`)
       const choice = await vscode.window.showInformationMessage(`${checked} is ${commit.slice(0, 12)}`, 'Copy commit')
       if (choice) await vscode.env.clipboard.writeText(commit)
     } catch {

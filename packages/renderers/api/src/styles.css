@@ -52,7 +52,8 @@
   border-bottom: var(--projections-border-width) solid var(--border);
 }
 /*
- * A long list (more rows than `compactRows`) is compact: a nested declaration's name is one line (its qualified name),
+ * A long list (more rows than `compactRows`) is compact: a nested declaration is named by its qualified name alone,
+ * wrapped where its row has room and cut to one line where wrapping would make a one-line row taller (`name-fit.ts`),
  * and rows are closer together, so hundreds of operations or properties stay scannable.
  */
 .api-declarations[data-density='compact'] > .api-declaration {
@@ -96,7 +97,40 @@
 }
 .api-declaration-head .entity-link {
   min-height: 0;
+  /* It shrinks with its column, wrapped or cut, rather than holding the width of its longest unbreakable segment. */
+  min-width: 0;
   flex: 0 1 auto;
+}
+/*
+ * A compact name cut to keep its one-line row one line (`useNameCuts` marks it a density cut): one line, cut with an
+ * ellipsis as the kit's `pk-truncate` cuts, its long segments run with the rest so the ellipsis falls where its room
+ * ends (at its start, below).
+ */
+.api-declaration-head .api-compact-name[data-projections-cut='density'] {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+.api-declaration-head .api-compact-name[data-projections-cut='density'] :is(.pk-unbreakable, .pk-unbreakable-text) {
+  display: inline;
+  overflow: visible;
+}
+/*
+ * Cut at its start, so its end, where names differ, stays in view: the button runs right to left, so what overflows
+ * it, and its ellipsis, are at its left edge, and its text (`BreakableText`'s own element, so it has the elements it
+ * has wrapped) runs left to right inside, isolated, so it reads as written. Laid out whole, it sizes the name column as
+ * the whole name would.
+ */
+.api-declaration-head .api-compact-name[data-projections-cut='density'] {
+  direction: rtl;
+  text-align: left;
+}
+.api-declaration-head .api-compact-name[data-projections-cut='density'] > .pk-breakable {
+  direction: ltr;
+  unicode-bidi: isolate;
 }
 /* A renamed declaration's previous label gives up its room (down to a letter and the arrow) before the current name does. */
 .api-declaration-head .api-previous-label {
@@ -173,6 +207,8 @@
 }
 ins.api-attribute-change .api-attribute-value,
 .api-attribute-value ins {
+  /* Drawn into the kit's tokens and unbreakable words too, which an ancestor's decoration doesn't reach. */
+  --pk-text-decoration: underline;
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
@@ -194,6 +230,7 @@ del.api-attribute-change .api-attribute-value,
   background: var(--pk-change-highlight);
 }
 .api-attribute-value mark {
+  --pk-text-decoration: underline;
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
@@ -235,10 +272,18 @@ del.api-attribute-change .api-attribute-value,
 .api-signature .pk-unbreakable {
   text-indent: 0;
 }
-/* The signature's first token: its text's, or its first run's (a span, or a mark, ins or del when marked), never a parameter part's. */
+/*
+ * The signature's first token: its text's, or its first run's (a span, or a mark, ins or del when marked), or its first
+ * part's, which hangs its further lines from the indent (below) and so has the same room on its first line.
+ */
 .api-signature > :is(.api-line-mark + *, :first-child).pk-breakable > .pk-unbreakable:first-child,
 .api-signature
   > :is(.api-line-mark + *, :first-child):is(span, mark, ins, del):not(.api-line-mark, .api-part, .pk-breakable)
+  > .pk-breakable:first-child
+  > .pk-unbreakable:first-child,
+.api-part:not(.api-part ~ .api-part) > .pk-breakable:first-child > .pk-unbreakable:first-child,
+.api-part:not(.api-part ~ .api-part)
+  > :first-child:is(span, mark, ins, del):not(.pk-breakable)
   > .pk-breakable:first-child
   > .pk-unbreakable:first-child {
   max-width: calc(100% + var(--api-signature-indent));
@@ -258,6 +303,15 @@ del.api-attribute-change .api-attribute-value,
    */
   vertical-align: top;
 }
+/*
+ * A token the kit keeps whole (`pk-token`, an inline block) hangs from its line's top, as a part does and for the same
+ * reason: aligned by its baseline, WebKit adds a fraction of a pixel every few lines, and a long signature's height
+ * would not be whole pixels (`label-lines`). A signature is one font and line height, so its top is where its text is.
+ * One longer than its line (`data-pk-long`) is text on the signature's lines.
+ */
+.api-signature .pk-token:not([data-pk-long]) {
+  vertical-align: top;
+}
 .api-part:not(:has(~ .api-part)) {
   vertical-align: baseline;
   baseline-source: last;
@@ -267,11 +321,15 @@ del.api-attribute-change .api-attribute-value,
  * of the signature's content and the indent; but a browser takes the indent off the signature's own width (`fit-content`),
  * and a part sized to that width alone would wrap inside where its line fits it. A short last part (`s, r` gaining `r`)
  * leaves less room than the indent, and the first part's last run would wrap under the inserted one, out of source
- * order. So the first part, always on the first line, is as wide as its text up to that line's room.
+ * order. So the first part, always on the first line, is as wide as its text up to that line's room. It starts where
+ * the signature's first line does, set back by the indent, and hangs its own further lines from the same indent, so
+ * they start where the signature's further lines do.
  */
 .api-part:not(.api-part ~ .api-part) {
   width: max-content;
   max-width: calc(100% + var(--api-signature-indent));
+  padding-left: var(--api-signature-indent);
+  text-indent: calc(-1 * var(--api-signature-indent));
 }
 .api-signature + .api-signature {
   margin-top: calc(var(--projections-space-1) / 2);
@@ -317,6 +375,7 @@ del.api-attribute-change .api-attribute-value,
 }
 /* Changed runs never rest on color alone: removed text is struck, added and marked text underlined. */
 .api-signature :is(ins, mark) {
+  --pk-text-decoration: underline;
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }

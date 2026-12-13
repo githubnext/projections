@@ -6,6 +6,7 @@ import {ring, sliceSemantics, unchanged, type Arc, type RowPresentation} from '.
 import type {Series} from './series.js'
 import {isDrawn} from '@githubnext/projections-renderer-kit'
 import {isInteractive} from './presence.js'
+import {leastShareArc, percentScale, donutCentre, shareRing} from './constants.js'
 
 /**
  * The end of a slice carries the change so far, hatched over the slice itself: the part gained (light hatch) or the
@@ -28,11 +29,11 @@ function SliceChange({
   if (!(isDrawn(emphasis) && delta !== 0)) return null
   const fraction = delta > 0 ? Math.max(0, value - item.before) / (value || 1) : Math.max(0, item.before - value) / (item.before || 1)
   const portion = (arc.end - arc.start) * Math.min(1, fraction)
-  if (!(portion > 0.001)) return null
+  if (!(portion > leastShareArc)) return null
   return (
     <path
       className={`stat-arc-change ${delta > 0 ? 'gain' : 'loss'}`}
-      d={donutSlice(160, 120, 74, arc.end - portion, arc.end)}
+      d={donutSlice(donutCentre, shareRing.outer, shareRing.inner, arc.end - portion, arc.end)}
       fill={`url(#${patternId}-${delta > 0 ? 'gain' : 'loss'})`}
       opacity={emphasis}
     />
@@ -44,7 +45,7 @@ function Slice({item, arc, total, patternId, p}: {item: Series; arc: Arc; total:
   const selectControl = useSelectControl()
   const {noun, count, value, selectedId} = p
   const delta = item.after - item.before
-  const share = total > 0 ? Math.round((value(item) / total) * 100) : 0
+  const share = total > 0 ? Math.round((value(item) / total) * percentScale) : 0
   return (
     <g
       className={`stat-arc ${selectedId === item.id ? 'selected' : ''} ${item.entity ? 'interactive' : ''}`}
@@ -55,7 +56,7 @@ function Slice({item, arc, total, patternId, p}: {item: Series; arc: Arc; total:
     >
       <title>{`${item.label}: ${count(value(item))} ${noun}`}</title>
       <path
-        d={donutSlice(160, 120, 74, arc.start, arc.end)}
+        d={donutSlice(donutCentre, shareRing.outer, shareRing.inner, arc.start, arc.end)}
         data-projections-edge=""
         data-projections-category={item.id}
         fill={item.color}

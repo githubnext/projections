@@ -5,6 +5,8 @@ import {separate} from './pack/arrange.js'
 import type {PackSettings} from './pack/hierarchy.js'
 import {packSnapshot, type Packing, type Placement} from './pack/packing.js'
 import {sideSnapshot, stageSnapshot, unionSnapshot} from './snapshots.js'
+import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
+import {invisibleOpacity, invisibleRadius, goneOpacity, settlePasses} from './constants.js'
 
 /** A circle as drawn at one progress. */
 export interface Circle extends Placement {
@@ -46,7 +48,7 @@ export function settle(circles: Circle[]): void {
       kid.x += dx
       kid.y += dy
     }
-    const room = kids.filter(kid => kid.r > 0 && !(kid.opacity <= 0.01 && !kid.row.after))
+    const room = kids.filter(kid => kid.r > 0 && !(kid.opacity <= goneOpacity && !kid.row.after))
     const moving = room.map(kid => ({x: kid.x, y: kid.y, r: kid.r, key: kid.id}))
     const outer = parent === undefined ? undefined : byId.get(parent)
     const contain = () => {
@@ -62,7 +64,7 @@ export function settle(circles: Circle[]): void {
         }
       }
     }
-    for (let pass = 0; pass < 400; pass++) {
+    for (let pass = 0; pass < settlePasses; pass++) {
       const moved = separate(moving, 0)
       contain()
       if (!moved) break
@@ -115,7 +117,7 @@ export function createPackingTransition(
         const a = start.get(id) ?? collapsed(end.get(id)!),
           b = end.get(id) ?? collapsed(start.get(id)!)
         const lerp = (p: number, q: number) => p + (q - p) * mix
-        const later = mix < 0.5 ? a : b
+        const later = showsAfter(mix) ? b : a
         const circle: Circle = {
           id,
           row: rows.get(id)!,
@@ -134,7 +136,7 @@ export function createPackingTransition(
       }
       if (mix > 0 && mix < 1) settle(circles)
       return circles
-        .filter(circle => circle.opacity > 1e-6 && circle.r > 0.05)
+        .filter(circle => circle.opacity > invisibleOpacity && circle.r > invisibleRadius)
         .toSorted((left, right) => left.depth - right.depth || compareIds(left.id, right.id))
     },
   }

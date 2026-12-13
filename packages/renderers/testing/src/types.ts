@@ -26,8 +26,11 @@ export interface StageLoad {
   /** Definition renderer name, matched against the served bundles exactly as hosts do. */
   renderer: string
   subject: StageSubject
-  /** The projection `init` names; `kinds` is the definition's kind presentation (`presentation.kinds`). */
-  projection?: {id: string; title: string; kinds?: NonNullable<RendererProjection['kinds']>}
+  /**
+   * The projection `init` names; `kinds` is the definition's kind presentation (`presentation.kinds`), and `noun` what
+   * it tracks (`presentation.noun`).
+   */
+  projection?: {id: string; title: string} & Pick<RendererProjection, 'kinds' | 'noun'>
   /**
    * The comparison mode to announce in `init`. `'diff'` presents one static
    * comparison: the stage sends no `progress`, and `seek` only waits for a
@@ -61,6 +64,11 @@ export interface StageLoad {
   selectable?: boolean
   /** Frame width in CSS pixels; the page width by default. */
   width?: number
+  /**
+   * Theme tokens the host adds to its default theme, by name without `--projections-`: for example the
+   * `stage-inset-bottom` and `stage-cover` a host sends for what it overlays at the frame's foot.
+   */
+  tokens?: Record<string, string>
   /**
    * Frame height in CSS pixels: the frame fills it, as a host that sizes its frames does (a tab, a pane). By default
    * the frame follows the height the renderer asks for, as a content-sized host does.
@@ -118,6 +126,11 @@ export interface StageState {
   summary?: SummaryItem[]
   /** What the renderer said it draws (its `drawn`) for the documents it was last sent, if it said. */
   drawn?: DrawnSize
+  /**
+   * What the renderer last said it draws beyond the host's Changes scope (its `scope` message), by row ID, which the host
+   * doesn't count as hidden; absent until it says.
+   */
+  scopeContext?: string[]
   /** The controls the renderer declares (in `ready`, then any `controls` message), which a host would draw. */
   controls: RendererControl[]
   height?: number
@@ -179,6 +192,11 @@ export type ProbeCall =
   | 'stageInsets'
   | 'statusRoom'
   | 'cardInsets'
+  | 'stageFrame'
+  | 'revealTarget'
+  | 'scrollToEnd'
+  | 'revealed'
+  | 'headerCounts'
   | 'accents'
   | 'dashes'
   | 'frames'
@@ -196,6 +214,7 @@ export type ProbeCall =
   | 'subjectIcons'
   | 'changedValues'
   | 'labelLines'
+  | 'textCuts'
   | 'viewport'
 
 /** An entity element as painted: its box, effective opacity, paint and visible text. */
@@ -238,6 +257,11 @@ export interface EntitySample {
    * revision compare `paint` and `text` as drawn.
    */
   across?: {paint: string; text: string; scaled: {scale: string; size: [number, number]; lengths: number[]}[]}
+  /**
+   * Why it is drawn in a form both revisions share, when it or the unit around it says so (`data-projections-union-form`,
+   * the kit's `unionFormMark`): `neutral-endpoints` reports how it differs from an unchanged comparison as exempt.
+   */
+  unionForm?: string
 }
 
 /** The links a renderer routes between cards (`data-projections-route`): how many, and those that cross cards. */
@@ -460,10 +484,14 @@ export interface CoveredFrame {
   rule?: string
   /**
    * The side where `fill` leaves a gap in the edge the box's other rows draw (`gap`), or draws its own edge against the
-   * box's (without `gap`).
+   * box's (without `gap`), or where `text` touches the box's inside.
    */
-  side?: 'left' | 'right'
+  side?: 'left' | 'right' | 'bottom'
   gap?: boolean
+  /** Text drawn against the box's inside with no padding between (`unpaddedText`), quoted. */
+  text?: string
+  /** How far `text` is from the box's inside on `side`, CSS px. */
+  inset?: number
 }
 
 /** A change region whose text of several lines is drawn against its edge (probe call `insets`). */
@@ -505,6 +533,16 @@ export interface WordBreak {
   text: string
   /** A separator on its value's last line but this many CSS pixels from its last character, rather than below it. */
   apart?: number
+}
+
+/** Text cut short with an ellipsis where it had room to wrap (probe call `textCuts`). */
+export interface TextCut {
+  /** The entity (or element) holding the text, described. */
+  element: string
+  /** The text as drawn, its ellipsis included. */
+  text: string
+  /** How many lines the text takes: 1 for a box cut on one line, else its wrapped lines. */
+  lines: number
 }
 
 /** A name drawn beside its value but off the value's first line (probe call `labelLines`). */
@@ -600,11 +638,56 @@ export interface StageInsetsMeasurement {
   fitted?: string
 }
 
+/**
+ * A counted element (probe call `headerCounts`): one whose header shows how many items it lists
+ * (`data-projections-count`), and how many it visibly lists.
+ */
+export interface HeaderCount {
+  /** The counted element, described. */
+  element: string
+  /** Its heading's text, or its accessible label. */
+  title: string
+  /** The count it declares, which its header shows. */
+  count: number
+  /** The text of the label that shows the count (`data-projections-count-label`), when it has one. */
+  label?: string
+  /** How many items it visibly lists: its listed rows, cards and closed folds' items, or the drawn items it names. */
+  listed: number
+  /** For a list cut short, how many items it says it is cut from (`data-projections-count-total`). */
+  total?: number
+  /** For a list cut short, the row IDs it names as what it is cut from (`data-projections-count-source`). */
+  source?: string[]
+  /** For a list cut short, the IDs of the rows it visibly lists. */
+  listedIds?: string[]
+}
+
 /** A kit card's insets (probe call `cardInsets`): its content's distance from its top and bottom edges, CSS px. */
 export interface CardInsets {
   card: string
   top: number
   bottom: number
+}
+
+/**
+ * What frames the stage (probe call `stageFrame`): elements whose edge runs along both of the frame's sides, inside its
+ * stage padding, and elements other than the document that scroll vertically, each described.
+ */
+export interface StageFrameMeasurement {
+  framing: string[]
+  scrollers: string[]
+}
+
+/** The unit `stage-frame` selects (probe call `revealTarget`): its ID, and whether it is taller than the frame shows. */
+export interface RevealTarget {
+  id: string
+  tall: boolean
+}
+
+/** Where a revealed item starts in the frame (probe call `revealed`), and the top the stage pads, CSS px. */
+export interface RevealedItem {
+  /** Its first element's top, or `null` when nothing draws it. */
+  top: number | null
+  allowance: number
 }
 
 /** Whether the renderer document scrolls sideways (probe call `overflow`): its widths in CSS px and what sticks out. */
@@ -680,12 +763,15 @@ export type CheckId =
   | 'quiet-endpoints'
   | 'extraction-status'
   | 'card-insets'
+  | 'header-counts'
+  | 'scope-hidden'
   | 'content-top'
   | 'opens-fitted'
   | 'relationships'
   | 'palette'
   | 'stage-surface'
   | 'stage-insets'
+  | 'stage-frame'
   | 'type-scale'
   | 'spacing'
   | 'nested-accents'
@@ -709,6 +795,7 @@ export type CheckId =
   | 'subject-icons'
   | 'changes-shown'
   | 'label-lines'
+  | 'wrap-before-cut'
   | 'drawn-reported'
 
 /**
@@ -728,10 +815,12 @@ export interface CheckResult {
 
 /**
  * How a check run the stage started (`StageApi.startChecks`) is going, for a caller that can't wait on its promise,
- * such as `projections check` holding it to a time: the first render's time once it's known, the checks that have
- * finished, the one running and for how long, and whether the run has ended (or why it threw).
+ * such as `projections check` holding it to a time: how many checks it runs, the first render's time once it's known,
+ * the checks that have finished, the one running and for how long, and whether the run has ended (or why it threw).
  */
 export interface CheckProgress {
+  /** How many checks the run runs (`selectedChecks`), which with the first render sets the time a caller allows it. */
+  checks: number
   /** How long the subject's first load took, once it has (`CheckOptions.onLoaded`). */
   firstRenderMs: number | null
   finished: CheckResult[]

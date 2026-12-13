@@ -10,7 +10,7 @@ import {
   type RulesRuntime,
   type WithheldRenderer,
 } from '@githubnext/projections-host'
-import {type ExtractionDocument, type ProjectionEngine, customComparator} from '@githubnext/projections-schemas'
+import {type ExtractionDocument, type ProjectionEngine, rulesComparator} from '@githubnext/projections-schemas'
 import {InspectorRequestError} from '../transport.js'
 import type {InspectorApi} from '../client/api.js'
 import type {PartOverrides} from '../parts/model.js'
@@ -82,9 +82,10 @@ export function useComparison({
   const loadComparator = useCallback(
     async (document: ExtractionDocument, signal: AbortSignal): Promise<ComparatorSource> => {
       const declared = document.provenance.definition.comparator
-      const path = customComparator(declared)?.file
-      if (!path) return {kind: 'default'}
-      const what = `comparator file ${path}`
+      const named = rulesComparator(declared)
+      if (!named) return {kind: 'default'}
+      const path = named.id
+      const what = named.builtin ? `built-in comparator ${path}` : `comparator file ${path}`
       if (!api) {
         throw new ComparisonError(
           'comparator-unavailable',
@@ -119,7 +120,7 @@ export function useComparison({
       const source = chosen?.startsWith('custom:') ? chosen.slice('custom:'.length) : document.projection.id
       if (definitionPolicy(lists[ref], source).rendererRequiresTrust && !(authorized && trusted)) {
         return {
-          withheld: `The custom renderer ${document.projection.renderer.bundle} is repository code that differs from the default branch's, so it runs only with trust, like an extractor that runs repository code. ${
+          withheld: `The custom renderer ${document.projection.renderer.bundle} is repository code, so it runs only with trust, like an extractor that runs repository code. ${
             authorized ? '' : "Trust the workspace (the runner's --trust) to run it."
           }`,
         }

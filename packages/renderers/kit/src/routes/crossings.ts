@@ -3,7 +3,8 @@ import type {Point} from '../edge-arrows.js'
 import {sampleSpline, type Spline} from '../splines.js'
 import {crossingWork} from './crossing-work.js'
 import {contactCrossings, segmentMeeting, type Contact} from './segment-crossing.js'
-import {crossingChunk, crossingGroup, crossingBoundsMargin} from '../constants.js'
+import {crossingBoundsMargin, crossingChunk, crossingGroup, pixelTolerance} from '../constants.js'
+import {samePoint} from '../tolerance.js'
 
 /**
  * Where two routes cross: their sampled courses pass from one side of each
@@ -121,6 +122,7 @@ function crossingsBetween(pa: readonly Point[], pb: readonly Point[], ignore: re
   const contacts: Contact[] = []
   // Routes whose bounds don't meet never cross.
   if (!ca.runs.length || !cb.runs.length || apart(ca.box, cb.box)) return result
+  crossingWork.walked += pa.length + pb.length
   // Routes from one point (a trunk) or into one point run together at first (or last): no crossing there.
   const together = (a: readonly Point[], b: readonly Point[], reversed: boolean) => {
     // Both walk the same course from the shared point, so the nearest of `b`'s samples only moves forward.
@@ -132,9 +134,9 @@ function crossingsBetween(pa: readonly Point[], pb: readonly Point[], ignore: re
       const point = at(a, count)
       while (j + 1 < b.length && distance(at(b, j + 1), point) <= distance(at(b, j), point)) j++
       if (
-        distance(at(b, j), point) >= 0.5 &&
-        (j + 1 >= b.length || segmentDistance(point, at(b, j), at(b, j + 1)) >= 0.5) &&
-        (j === 0 || segmentDistance(point, at(b, j - 1), at(b, j)) >= 0.5)
+        distance(at(b, j), point) >= pixelTolerance &&
+        (j + 1 >= b.length || segmentDistance(point, at(b, j), at(b, j + 1)) >= pixelTolerance) &&
+        (j === 0 || segmentDistance(point, at(b, j - 1), at(b, j)) >= pixelTolerance)
       ) {
         break
       }
@@ -142,7 +144,7 @@ function crossingsBetween(pa: readonly Point[], pb: readonly Point[], ignore: re
     }
     return count
   }
-  const same = (p?: Point, q?: Point) => !!p && !!q && Math.hypot(p.x - q.x, p.y - q.y) < 0.5
+  const same = (p?: Point, q?: Point) => !!p && !!q && samePoint(p, q)
   const [headA, headB] = same(pa[0], pb[0]) ? [together(pa, pb, false), together(pb, pa, false)] : [0, 0]
   const [tailA, tailB] = same(pa.at(-1), pb.at(-1)) ? [together(pa, pb, true), together(pb, pa, true)] : [0, 0]
   const shared = (list: readonly Point[], index: number, head: number, tail: number) => index < head || index + 1 >= list.length - tail

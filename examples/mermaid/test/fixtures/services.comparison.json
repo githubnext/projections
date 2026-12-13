@@ -1,0 +1,695 @@
+{
+  "after": {
+    "digest": "b9195d09bcc1d506fb147a2d6c3674fcc982a2c0a6472ad0f6260ad79095736e",
+    "extraction": {
+      "entities": [
+        {
+          "confidence": "authoritative",
+          "data": {
+            "language": "TypeScript"
+          },
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "id": "service:admin",
+          "kind": "service",
+          "label": "admin"
+        },
+        {
+          "confidence": "authoritative",
+          "data": {
+            "language": "Go"
+          },
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "id": "service:api",
+          "kind": "service",
+          "label": "api"
+        },
+        {
+          "confidence": "authoritative",
+          "data": {
+            "language": "Go"
+          },
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "id": "service:auth",
+          "kind": "service",
+          "label": "auth"
+        },
+        {
+          "confidence": "authoritative",
+          "data": {
+            "language": "Java"
+          },
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "id": "service:billing",
+          "kind": "service",
+          "label": "billing"
+        },
+        {
+          "confidence": "authoritative",
+          "data": {
+            "language": "Kotlin"
+          },
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "id": "service:inventory",
+          "kind": "service",
+          "label": "inventory"
+        },
+        {
+          "confidence": "authoritative",
+          "data": {
+            "language": "Go"
+          },
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "id": "service:notifications",
+          "kind": "service",
+          "label": "notifications"
+        },
+        {
+          "confidence": "authoritative",
+          "data": {
+            "language": "Go"
+          },
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "id": "service:payments",
+          "kind": "service",
+          "label": "payments"
+        },
+        {
+          "confidence": "authoritative",
+          "data": {
+            "language": "Rust"
+          },
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "id": "service:search",
+          "kind": "service",
+          "label": "search"
+        },
+        {
+          "confidence": "authoritative",
+          "data": {
+            "language": "TypeScript"
+          },
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "id": "service:web",
+          "kind": "service",
+          "label": "web"
+        }
+      ],
+      "metadata": {
+        "authority": "Declared service catalog, not runtime topology discovery."
+      },
+      "protocolVersion": 0,
+      "relationships": [
+        {
+          "confidence": "authoritative",
+          "data": {},
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "from": "service:admin",
+          "id": "dependency:[\"admin\",\"api\"]",
+          "kind": "depends-on",
+          "to": "service:api"
+        },
+        {
+          "confidence": "authoritative",
+          "data": {},
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "from": "service:api",
+          "id": "dependency:[\"api\",\"auth\"]",
+          "kind": "depends-on",
+          "to": "service:auth"
+        },
+        {
+          "confidence": "authoritative",
+          "data": {},
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "from": "service:api",
+          "id": "dependency:[\"api\",\"payments\"]",
+          "kind": "depends-on",
+          "to": "service:payments"
+        },
+        {
+          "confidence": "authoritative",
+          "data": {},
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "from": "service:api",
+          "id": "dependency:[\"api\",\"search\"]",
+          "kind": "depends-on",
+          "to": "service:search"
+        },
+        {
+          "confidence": "authoritative",
+          "data": {},
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "from": "service:web",
+          "id": "dependency:[\"web\",\"api\"]",
+          "kind": "depends-on",
+          "to": "service:api"
+        },
+        {
+          "confidence": "authoritative",
+          "data": {},
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "from": "service:web",
+          "id": "dependency:[\"web\",\"auth\"]",
+          "kind": "depends-on",
+          "to": "service:auth"
+        }
+      ],
+      "schema": "architecture/v0"
+    },
+    "format": "projections.extraction",
+    "projection": {
+      "id": "services-node",
+      "renderer": "architecture",
+      "title": "Services extracted by Node"
+    },
+    "provenance": {
+      "configuration": {
+        "declared": [],
+        "files": []
+      },
+      "definition": {
+        "execution": {
+          "network": false,
+          "timeoutMs": 5000
+        },
+        "extractor": {
+          "command": [
+            "node",
+            "collect.mjs"
+          ],
+          "sources": [
+            "collect.mjs"
+          ]
+        },
+        "id": "services-node",
+        "renderer": "architecture",
+        "title": "Services extracted by Node"
+      },
+      "definitionDigest": "sha256:c830c9ec3912886208ebab85f4793a66e4eb8a794b9d80202a5595404286b8e5",
+      "execution": {
+        "at": "2026-12-13T00:23:33Z",
+        "determinism": "environmental",
+        "environment": "sha256:ec620181a3e9b7d1e4a4c4af4383c66def04ed7725a3ada8f21ee0a0c534cc56",
+        "fidelity": "exact",
+        "source": "local-in-place",
+        "tree": "3cfd22cea957f04a0228d46d69631ffe9b650b03"
+      },
+      "extractor": {
+        "id": "executable",
+        "version": "unversioned"
+      },
+      "limitations": [
+        "Local execution is not a sandbox; network and reproducibility declarations are descriptive, not enforcement.",
+        "External toolchains are not installed or pinned automatically.",
+        "Extracted in place in a clean checkout of this commit; tools may also read ignored files such as installed dependencies."
+      ],
+      "reproducibility": "local",
+      "revision": {
+        "commit": "4e918d9884bd551ad84bcde669855c3e6d202cc9",
+        "dirty": false,
+        "kind": "commit",
+        "ref": "4e918d9884bd551ad84bcde669855c3e6d202cc9"
+      },
+      "toolchain": {
+        "projections": "0.5.0"
+      }
+    },
+    "version": 0
+  },
+  "attribution": {
+    "differences": [],
+    "status": "same",
+    "unrecorded": []
+  },
+  "before": {
+    "digest": "707c35bd26c01370ceafcb60624f08571e0bfe4e344597251d43e555247da84e",
+    "extraction": {
+      "entities": [
+        {
+          "confidence": "authoritative",
+          "data": {
+            "language": "TypeScript"
+          },
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "id": "service:admin",
+          "kind": "service",
+          "label": "admin"
+        },
+        {
+          "confidence": "authoritative",
+          "data": {
+            "language": "Python"
+          },
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "id": "service:api",
+          "kind": "service",
+          "label": "api"
+        },
+        {
+          "confidence": "authoritative",
+          "data": {
+            "language": "Go"
+          },
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "id": "service:auth",
+          "kind": "service",
+          "label": "auth"
+        },
+        {
+          "confidence": "authoritative",
+          "data": {
+            "language": "Java"
+          },
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "id": "service:billing",
+          "kind": "service",
+          "label": "billing"
+        },
+        {
+          "confidence": "authoritative",
+          "data": {
+            "language": "Kotlin"
+          },
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "id": "service:inventory",
+          "kind": "service",
+          "label": "inventory"
+        },
+        {
+          "confidence": "authoritative",
+          "data": {
+            "language": "Go"
+          },
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "id": "service:notifications",
+          "kind": "service",
+          "label": "notifications"
+        },
+        {
+          "confidence": "authoritative",
+          "data": {
+            "language": "Python"
+          },
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "id": "service:reports",
+          "kind": "service",
+          "label": "reports"
+        },
+        {
+          "confidence": "authoritative",
+          "data": {
+            "language": "Rust"
+          },
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "id": "service:search",
+          "kind": "service",
+          "label": "search"
+        },
+        {
+          "confidence": "authoritative",
+          "data": {
+            "language": "TypeScript"
+          },
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "id": "service:web",
+          "kind": "service",
+          "label": "web"
+        }
+      ],
+      "metadata": {
+        "authority": "Declared service catalog, not runtime topology discovery."
+      },
+      "protocolVersion": 0,
+      "relationships": [
+        {
+          "confidence": "authoritative",
+          "data": {},
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "from": "service:admin",
+          "id": "dependency:[\"admin\",\"api\"]",
+          "kind": "depends-on",
+          "to": "service:api"
+        },
+        {
+          "confidence": "authoritative",
+          "data": {},
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "from": "service:api",
+          "id": "dependency:[\"api\",\"auth\"]",
+          "kind": "depends-on",
+          "to": "service:auth"
+        },
+        {
+          "confidence": "authoritative",
+          "data": {},
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "from": "service:api",
+          "id": "dependency:[\"api\",\"search\"]",
+          "kind": "depends-on",
+          "to": "service:search"
+        },
+        {
+          "confidence": "authoritative",
+          "data": {},
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "from": "service:reports",
+          "id": "dependency:[\"reports\",\"api\"]",
+          "kind": "depends-on",
+          "to": "service:api"
+        },
+        {
+          "confidence": "authoritative",
+          "data": {},
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "from": "service:web",
+          "id": "dependency:[\"web\",\"api\"]",
+          "kind": "depends-on",
+          "to": "service:api"
+        },
+        {
+          "confidence": "authoritative",
+          "data": {},
+          "evidence": [
+            {
+              "kind": "declared-service-catalog",
+              "source": "services.json"
+            }
+          ],
+          "from": "service:web",
+          "id": "dependency:[\"web\",\"auth\"]",
+          "kind": "depends-on",
+          "to": "service:auth"
+        }
+      ],
+      "schema": "architecture/v0"
+    },
+    "format": "projections.extraction",
+    "projection": {
+      "id": "services-node",
+      "renderer": "architecture",
+      "title": "Services extracted by Node"
+    },
+    "provenance": {
+      "configuration": {
+        "declared": [],
+        "files": []
+      },
+      "definition": {
+        "execution": {
+          "network": false,
+          "timeoutMs": 5000
+        },
+        "extractor": {
+          "command": [
+            "node",
+            "collect.mjs"
+          ],
+          "sources": [
+            "collect.mjs"
+          ]
+        },
+        "id": "services-node",
+        "renderer": "architecture",
+        "title": "Services extracted by Node"
+      },
+      "definitionDigest": "sha256:c830c9ec3912886208ebab85f4793a66e4eb8a794b9d80202a5595404286b8e5",
+      "execution": {
+        "at": "2026-12-13T00:23:28Z",
+        "determinism": "environmental",
+        "environment": "sha256:ec620181a3e9b7d1e4a4c4af4383c66def04ed7725a3ada8f21ee0a0c534cc56",
+        "fidelity": "exact",
+        "source": "local-materialized",
+        "strategy": "fresh",
+        "tree": "4c3a1229293aa2f86ac60d76b2185aee02bf4ba0"
+      },
+      "extractor": {
+        "id": "executable",
+        "version": "unversioned"
+      },
+      "limitations": [
+        "Local execution is not a sandbox; network and reproducibility declarations are descriptive, not enforcement.",
+        "External toolchains are not installed or pinned automatically.",
+        "Historical input is materialized from immutable raw Git blobs without checkout filters.",
+        "Dependencies were borrowed from the working tree, whose lockfiles match this commit's."
+      ],
+      "reproducibility": "local",
+      "revision": {
+        "commit": "09987a01074a4b1a5c2a7a913dcdc9b03637489f",
+        "dirty": false,
+        "kind": "commit",
+        "ref": "09987a01074a4b1a5c2a7a913dcdc9b03637489f"
+      },
+      "toolchain": {
+        "projections": "0.5.0"
+      }
+    },
+    "version": 0
+  },
+  "comparator": {
+    "digest": "sha256:5730233fafc52ccbbc338b4fe93a4c3068cfd002f03d12593ea65b8282120636",
+    "id": "default"
+  },
+  "comparison": {
+    "changes": [
+      {
+        "after": [
+          "service:api"
+        ],
+        "before": [
+          "service:api"
+        ],
+        "collection": "entities",
+        "correspondence": "exact",
+        "id": "service:api",
+        "status": "modified"
+      },
+      {
+        "after": [
+          "service:payments"
+        ],
+        "before": [],
+        "collection": "entities",
+        "correspondence": "none",
+        "id": "service:payments",
+        "status": "added"
+      },
+      {
+        "after": [],
+        "before": [
+          "service:reports"
+        ],
+        "collection": "entities",
+        "correspondence": "none",
+        "id": "service:reports",
+        "status": "removed"
+      },
+      {
+        "after": [
+          "dependency:[\"api\",\"payments\"]"
+        ],
+        "before": [],
+        "collection": "relationships",
+        "context": {
+          "after": [
+            "service:api",
+            "service:payments"
+          ],
+          "before": []
+        },
+        "correspondence": "none",
+        "id": "dependency:[\"api\",\"payments\"]",
+        "status": "added"
+      },
+      {
+        "after": [],
+        "before": [
+          "dependency:[\"reports\",\"api\"]"
+        ],
+        "collection": "relationships",
+        "context": {
+          "after": [],
+          "before": [
+            "service:api",
+            "service:reports"
+          ]
+        },
+        "correspondence": "none",
+        "id": "dependency:[\"reports\",\"api\"]",
+        "status": "removed"
+      }
+    ],
+    "order": {
+      "reverse": "mirror"
+    },
+    "protocolVersion": 0,
+    "steps": [
+      {
+        "changes": [
+          "service:reports",
+          "dependency:[\"reports\",\"api\"]"
+        ],
+        "kind": "remove"
+      },
+      {
+        "changes": [
+          "service:api"
+        ],
+        "kind": "restructure"
+      },
+      {
+        "changes": [
+          "service:payments",
+          "dependency:[\"api\",\"payments\"]"
+        ],
+        "kind": "add"
+      }
+    ]
+  },
+  "format": "projections.comparison",
+  "version": 0
+}

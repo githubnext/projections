@@ -69,11 +69,11 @@ impl Runner {
         // (installed dependencies, generated code) its identity can't see.
         // An observed extraction is never reused silently.
         let observed = determinism(definition) == projections_extractor_sdk::Determinism::Observed;
-        // Nor are build outputs, which the examined tree doesn't hold.
-        let built = !super::build_outputs::declared(definition).is_empty();
+        // Nor is one reading files the examined tree doesn't hold: build outputs, or a program run from a relative path.
+        let outside = super::executables::reads_outside_the_tree(definition, |path| examined.is_regular(path));
         // Nor is a run that skips its prepare steps, for want of --trust.
         let skips = self.skips_preparation(program, definition, files_only)?;
-        let key = (self.cache.is_some() && !observed && !built && !skips && (files_only || examined.is_commit()))
+        let key = (self.cache.is_some() && !observed && !outside && !skips && (files_only || examined.is_commit()))
             .then(|| self.cache_key(examined, program, definition, &definition_digest, files_only))
             .transpose()?;
         // A commit's official extraction is the run its CI published: it comes
@@ -89,6 +89,8 @@ impl Runner {
             )? {
                 crate::ci_artifacts::Lookup::Found(mut document) => {
                     Self::restamp(&mut document, examined, definition);
+                    // Restamped with this definition, whose configuration may differ from the one CI recorded.
+                    self.rerecord_configuration(&mut document, examined, definition)?;
                     let document = artifact::validate_extraction(&document)?;
                     // Not cached: whether CI's extraction is official depends on the
                     // artifact policy, which is checked again on every run.
@@ -122,8 +124,10 @@ impl Runner {
         files_only: bool,
     ) -> Result<Value> {
         if let Some(key) = &key
-            && let Some(document) = self.cached(key, examined, definition, &definition_digest)
+            && let Some(mut document) = self.cached(key, examined, definition, &definition_digest)
         {
+            self.record_producer(&mut document["provenance"], examined, definition)?;
+            let document = artifact::validate_extraction(&document)?;
             self.harvest(definition, &document, crate::generation_store::Source::Local);
             return Ok(document);
         }
@@ -149,7 +153,7 @@ impl Runner {
         }
         let (extraction, warnings) = self
             .run_request_warned(definition, &argv, request, &placement)
-            .map_err(|error| super::reasons::with_circumstance(placement.borrowed.as_deref(), error))
+            .map_err(|error| super::reasons::with_circumstance(self.circumstance(placement.borrowed.as_deref(), &error).as_deref(), error))
             .map_err(|error| super::unprepared::explain(placement.unprepared.as_deref(), error))?;
         // What the extractor warned about without failing, among the extraction's limitations.
         placement.limitations.extend(warnings.iter().map(super::limits::warned));

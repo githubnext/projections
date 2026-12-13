@@ -2,7 +2,7 @@
 import {useLayoutEffect, useMemo, useRef, useState, type RefObject} from 'react'
 import type {RendererFocus} from '@githubnext/projections-renderer-sdk/protocol'
 import type {GraphTransition} from '../../graph-transition.js'
-import {busiestWindow, contentStart, openingZoom, type ContentBox, type ScrollStart} from '../../zoom.js'
+import {busiestWindow, contentStart, openingZoom, type ContentBox, type HeldScale, type ScrollStart} from '../../zoom.js'
 import {useBorderWidths} from '../border.js'
 import {useFitScale} from '../fit.js'
 import {useCoveredPadding, useScrolledPadding} from '../covered-padding.js'
@@ -10,7 +10,7 @@ import {useFrameSizing, useStageCover, useStageInset, useStageInsetBottom, useSt
 import {useOpeningFloor, useStageZoom} from '../zoom.js'
 import type {LaidOutGraphProps} from './drawing.js'
 import type {FocusArea} from '../../graph-canvas/focus.js'
-import {graphPadding, strokeRoom, cutCardMargin} from '../../constants.js'
+import {cutCardMargin, graphPadding, layoutEpsilon, pixelTolerance, strokeRoom} from '../../constants.js'
 
 /**
  * The space around a fitted graph, CSS px: `graphPadding`, or across the host's `stage-inset` (`styles/graph.css`
@@ -18,8 +18,11 @@ import {graphPadding, strokeRoom, cutCardMargin} from '../../constants.js'
  * `useFraming`), so they line up with the host's column; and above it the host's `stage-inset-top`, where it sends
  * one, so the graph opens below what the host overlays on the frame's top. A host that says exactly what it overlays
  * (`stage-cover`) leaves the top to `useCoveredPadding`, which moves it down only where the fitted graph would reach.
+ * Below it, at least `strip` (how far the footer strip floating over the stage's foot reaches up from the stage's
+ * bottom edge, see `GraphFooter`) and `graphPadding` above that, so the drawing keeps clear of the strip as it is fitted,
+ * opened, focused and scrolled to its end.
  */
-export function useGraphPadding(): GraphPadding {
+export function useGraphPadding(strip = 0): GraphPadding {
   const x = useStageInset() ?? graphPadding
   const insetTop = useStageInsetTop()
   const insetBottom = useStageInsetBottom()
@@ -27,7 +30,8 @@ export function useGraphPadding(): GraphPadding {
   // only bands keeps clear of them.
   const covered = Boolean(useStageCover())
   const top = covered ? graphPadding : (insetTop ?? graphPadding)
-  const y = covered ? graphPadding : Math.max(graphPadding, insetBottom ?? 0)
+  const band = covered ? graphPadding : Math.max(graphPadding, insetBottom ?? 0)
+  const y = strip > 0 ? Math.max(band, strip + graphPadding) : band
   return useMemo(() => ({x, y, top}), [x, y, top])
 }
 
@@ -97,7 +101,8 @@ export function useFraming(transition: GraphTransition, diff: boolean) {
  * without an area fits everything whatever the floor. Zoom
  * enlarges it. All of it comes from the framing (every layout the transition passes through), so the scale only
  * changes with the frame, never while scrubbing. `hold` keeps a drawn scale across a new layout (see
- * `StageZoomOptions.hold`). Also reads the theme's border widths.
+ * `StageZoomOptions.hold`). `strip` is the room the footer strip takes at the stage's foot (`useGraphPadding`). Also
+ * reads the theme's border widths.
  */
 export function useGraphZoom(
   scroller: RefObject<HTMLDivElement | null>,
@@ -107,11 +112,12 @@ export function useGraphZoom(
   focus: {area: FocusArea | undefined; request: RendererFocus | undefined} = {area: undefined, request: undefined},
   orientation: 'vertical' | 'horizontal' = 'vertical',
   drawn: readonly ContentBox[] = [],
-  hold?: {key: unknown; scale: number},
+  hold?: HeldScale,
+  strip = 0,
 ) {
   const {area, request} = focus
   const floor = useOpeningFloor(scroller, framing)
-  const padding = useCoveredPadding(scroller, bounds, useGraphPadding())
+  const padding = useCoveredPadding(scroller, bounds, useGraphPadding(strip))
   const flush = useStageInset() !== undefined
   // The scale drawn last: zoomed in, a content-sized stage grows to it (see `FitOptions.drawnScale`).
   const [drawnScale, setDrawnScale] = useState(0)
@@ -146,13 +152,14 @@ export function useGraphZoom(
       contentStart(shown.current.length ? shown.current : all, content, drawnPadding, 12, align, flush ? drawnPadding.x : 0)(view)
   }, [framing, content, orientation, drawnPadding, flush])
   const sized = useFrameSizing() === 'content'
-  // The bands the host's overlays take at the view's ends, which a focus is fitted and centred clear of.
+  // The bands the host's overlays take at the view's ends, and the footer strip at its foot, which a focus is fitted and
+  // centred clear of.
   const covered = Boolean(useStageCover()?.length)
   const insetTop = useStageInsetTop()
   const insetBottom = useStageInsetBottom()
   const bands = useMemo(
-    () => ({top: covered ? (insetTop ?? 0) : 0, bottom: covered ? (insetBottom ?? 0) : 0}),
-    [covered, insetTop, insetBottom],
+    () => ({top: covered ? (insetTop ?? 0) : 0, bottom: Math.max(covered ? (insetBottom ?? 0) : 0, strip)}),
+    [covered, insetTop, insetBottom, strip],
   )
   const opening = useMemo(
     () =>
@@ -203,7 +210,7 @@ function focusOpening({
   padding: GraphPadding
   /** The padding as drawn (`useScrolledPadding`), which the opening is placed in. */
   drawn: GraphPadding
-  /** The bands the host's overlays take at the view's top and bottom, CSS px (0 without a cover). */
+  /** The bands the host's overlays take at the view's top and bottom, CSS px (0 without a cover), the bottom at least the footer strip's. */
   bands: {top: number; bottom: number}
 }): {zoom: number; start: ScrollStart; centred: boolean} | undefined {
   if (!fit) return undefined
@@ -219,8 +226,11 @@ function focusOpening({
   // Asked for, the area is fitted (at most at full size, and not below the floor unless `fit`). Diff mode's own focus
   // fits its changes too where that keeps text at the floor, else stays at the floor; in a content-sized frame, which
   // takes the content's height at the floor, it stays there.
-  const scale = Math.max(fit, request?.fit ? fitted : request || !sized ? Math.max(fitted, floor) : floor)
-  const fits = fitted >= scale * (1 - 1e-6)
+  // A request to fit takes the fitted scale; otherwise it opens no smaller than the floor, or than fitted when it asks
+  // for a scale or the stage isn't sized yet.
+  const unfitted = request || !sized ? Math.max(fitted, floor) : floor
+  const scale = Math.max(fit, request?.fit ? fitted : unfitted)
+  const fits = fitted >= scale * (1 - layoutEpsilon)
   const centred: ScrollStart = ({scale: viewScale, width, height}) => ({
     left: (box.x + box.width / 2 - content.x) * viewScale + drawn.x - width / 2,
     // Centred in the room the bands leave, not the whole view.
@@ -298,18 +308,20 @@ function uncutStart(
           start - cutCardMargin - width,
         ]),
       ]
-        .filter(value => Math.abs(value - from) <= slack + 1e-6)
+        .filter(value => Math.abs(value - from) <= slack + layoutEpsilon)
         .map(value => Math.min(range[1], Math.max(range[0], value)))
-      const cut = (start: number, end: number, edge: number) => start < edge - 0.5 && edge + 0.5 < end
-      const cuts = (value: number) =>
-        cards.reduce(
-          (cost, [start, end, weight]) => cost + (cut(start, end, value) ? 2 * weight : cut(start, end, value + width) ? weight : 0),
-          0,
-        )
+      const cut = (start: number, end: number, edge: number) => start < edge - pixelTolerance && edge + pixelTolerance < end
+      // A card cut at the view's leading edge costs twice its weight; one cut at its trailing edge, its weight.
+      const cutCost = (start: number, end: number, weight: number, value: number) => {
+        if (cut(start, end, value)) return 2 * weight
+        return cut(start, end, value + width) ? weight : 0
+      }
+      const cuts = (value: number) => cards.reduce((cost, [start, end, weight]) => cost + cutCost(start, end, weight, value), 0)
       // A changed card the opening shows whole, clear of the host's bands, stays so: no edge is worth losing a change.
       const [near, far] = axis.position === 'y' ? [bands.top / scale, bands.bottom / scale] : [0, 0]
       const shows = (value: number, card: ContentBox) =>
-        card[axis.position] >= value + near - 0.5 && card[axis.position] + card[axis.size] <= value + width - far + 0.5
+        card[axis.position] >= value + near - pixelTolerance &&
+        card[axis.position] + card[axis.size] <= value + width - far + pixelTolerance
       const held = area.changed.filter(
         card => card[other.position] < high && card[other.position] + card[other.size] > low && shows(from, card),
       )

@@ -5,24 +5,27 @@ use serde_json::{Map, Value, json};
 
 use super::tokens;
 use super::{
-    FieldError, default_comparator_options, fields, identifier, object, parse,
+    FieldError,
+    builtin::{builtin_alternative, normalized_builtin},
+    default_comparator_options, fields, identifier, object, parse,
     presentation::presentation_defaults,
-    relevance_hints, text,
+    project_glob_fields, text,
     values::{repository_path, reproducibility, safe_positive_integer, strings},
 };
 
 /// Where custom comparators are documented, for messages about the forms they replaced.
 pub const COMPARATOR_DOCS: &str = concat!(crate::docs_base!(), "docs/guides/comparators.md");
 
-/// A comparator file's path: relative to the project, ending in `.comparator.yaml`
-/// or `.comparator.yml`.
+/// A comparator file's path: relative to the project, named `comparator.yaml`
+/// or ending in `.comparator.yaml` (or `.yml`).
 fn comparator_file<'a>(value: &'a Value, label: &str) -> Result<&'a str> {
     let path = repository_path(value, label)?;
     if !projections_comparator_runtime::is_comparator_file(path) {
         return Err(FieldError {
             pointer: format!("/{}", label.replace('.', "/")),
             message: format!(
-                "{label} must name a comparator file, ending in `.comparator.yaml` or `.comparator.yml` (for example `{}`). See {COMPARATOR_DOCS}",
+                "{label} must name {}a comparator file: `comparator.yaml` in the projection's folder, or a name ending in `.comparator.yaml` or `.comparator.yml` (for example `{}`). See {COMPARATOR_DOCS}",
+                builtin_alternative(label),
                 suggested_comparator_file(path)
             ),
         }
@@ -98,6 +101,7 @@ pub fn validate_definition(value: &Value) -> Result<Value> {
             "correspondence",
             "execution",
             "relevance",
+            "configuration",
             "tokens",
             "presentation",
         ],
@@ -126,9 +130,7 @@ pub fn validate_definition(value: &Value) -> Result<Value> {
     if let Some(execution) = value.get("execution") {
         result["execution"] = normalized_execution(execution)?;
     }
-    if let Some(relevance) = value.get("relevance") {
-        result["relevance"] = relevance_hints(relevance)?;
-    }
+    project_glob_fields(value, &mut result)?;
     tokens::normalize(value, &mut result)?;
     if let Some(presentation) = value.get("presentation") {
         result["presentation"] = presentation_defaults(presentation)?;
@@ -178,9 +180,15 @@ fn normalized_extractor(value: &Value) -> Result<Value> {
     })
 }
 
-/// A definition's `comparator`: a string or an object with `file` is a custom
-/// comparator; an object without `file` is the default comparator.
+/// A definition's `comparator`: a built-in comparator's ID or an object with
+/// `builtin` names a built-in comparator; any other string or an object with
+/// `file` is a custom comparator; an object with neither is the default comparator.
 fn normalized_comparator(comparator: &Value) -> Result<Value> {
+    normalized_builtin(comparator)?.map_or_else(|| normalized_file_or_default(comparator), Ok)
+}
+
+/// A definition's `comparator` that names no built-in comparator: a comparator file, or the default comparator.
+fn normalized_file_or_default(comparator: &Value) -> Result<Value> {
     Ok(if comparator.is_string() {
         json!({"file": comparator_file(comparator, "comparator")?})
     } else {

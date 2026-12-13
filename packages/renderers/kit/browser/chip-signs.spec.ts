@@ -141,13 +141,20 @@ async function probe<T>(target: Page, call: string): Promise<T> {
 
 const show = (target: Page, scene: ChipScene) => target.evaluate(shown => globalThis.showChips(shown), JSON.stringify(scene))
 
+/** The emphasis a highlighting setting draws chips at: none when off, the given strength, else full in the diff and the comparison's own as it plays. */
+function expectedEmphasis(highlighting: number | 'auto' | 'off' | undefined, diff: boolean, progress: number): number {
+  if (highlighting === 'off') return 0
+  if (typeof highlighting === 'number') return highlighting
+  return diff ? 1 : diffEmphasis(progress)
+}
+
 /** The renderer checks' driver over the page: it draws the scene's chips at whatever the checks present. */
 function pageDriver(target: Page, scene: ChipScene['scene']): CheckDriver {
   let state: StageState
   let subject: Extract<StageSubject, {mode: 'comparison'}>
   let diff = false
   const draw = async (progress: number, highlighting: number | 'auto' | 'off' | undefined) => {
-    const value = highlighting === 'off' ? 0 : typeof highlighting === 'number' ? highlighting : diff ? 1 : diffEmphasis(progress)
+    const value = expectedEmphasis(highlighting, diff, progress)
     await show(target, {
       scene,
       before: subject.before,

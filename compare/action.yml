@@ -1,0 +1,117 @@
+name: Projections compare
+description: >-
+  Compare a pull request's Projections run with the base branch's, from their artifacts alone: find both runs'
+  artifacts, check them, compare each projection's saved extractions and draw what the pull request changes, light and
+  dark. Uploads the comparison, with its images, as an artifact for the comment and publish commands. Never extracts,
+  checks out or fetches a commit. Needs actions: read, contents: read and pull-requests: read.
+author: GitHub Next
+branding:
+  icon: git-pull-request
+  color: purple
+inputs:
+  run-id:
+    description: >-
+      The pull request's Projections run to compare. The default, on a workflow_run event, is the run that triggered
+      this one.
+    default: ${{ github.event.workflow_run.id }}
+  expected-base:
+    description: >-
+      Compare only when the pull request's merge commit merges into this commit, else skip: the base branch commit
+      whose run's completion triggered the comparison. Empty compares with whatever the merge commit merges into.
+    default: ''
+  artifact-name:
+    description: The artifact the Projections Action uploads in both runs (its artifact-name)
+    default: projections
+  comparison-artifact-name:
+    description: The name to upload the comparison under
+    default: projections-comparison
+  html:
+    description: >-
+      Also export each projection the pull request changes as a self-contained interactive viewer, <id>.html, drawn as
+      the images are, and upload them as the <comparison-artifact-name>-html artifact. 'true' exports them.
+    default: 'false'
+  retention-days:
+    description: Days to keep the comparison artifact (0 uses the repository default)
+    default: '0'
+  token:
+    description: Token that reads the runs, their artifacts and the pull request (actions read) and installs the CLI
+    default: ${{ github.token }}
+outputs:
+  skip:
+    description: "'true' when there was nothing to compare (the run wasn't a pull request's, say); the log says why"
+    value: ${{ steps.resolve.outputs.skip }}
+  number:
+    description: The pull request's number
+    value: ${{ steps.resolve.outputs.number }}
+  directory:
+    description: The comparison directory (comparison.json, snapshots.json and the images)
+    value: ${{ steps.render.outputs.directory }}
+  notable:
+    description: "'true' when the pull request affects a projection, or the base wasn't projected yet"
+    value: ${{ steps.render.outputs.notable }}
+  html:
+    description: >-
+      With html, a JSON array of the viewers exported, [{id, path}], each path relative to html-directory and to the
+      html artifact
+    value: ${{ steps.render.outputs.html }}
+  html-directory:
+    description: With html, the directory holding the viewers
+    value: ${{ steps.render.outputs.html-directory }}
+  html-artifact-id:
+    description: With html, ID of the uploaded viewers' artifact
+    value: ${{ steps.upload-html.outputs.artifact-id }}
+  html-artifact-url:
+    description: With html, URL of the uploaded viewers' artifact
+    value: ${{ steps.upload-html.outputs.artifact-url }}
+  cli-path:
+    description: The Projections CLI the comparison installed, for later steps of the job
+    value: ${{ steps.resolve.outputs.cli-path }}
+  artifact-id:
+    description: ID of the uploaded comparison artifact
+    value: ${{ steps.upload.outputs.artifact-id }}
+  artifact-url:
+    description: URL of the uploaded comparison artifact
+    value: ${{ steps.upload.outputs.artifact-url }}
+runs:
+  using: composite
+  steps:
+    # The only step with the token: it reads the runs, their artifacts and the pull request, and installs the CLI.
+    - id: resolve
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        INPUT_RUN_ID: ${{ inputs.run-id }}
+        INPUT_EXPECTED_BASE: ${{ inputs.expected-base }}
+        INPUT_ARTIFACT_NAME: ${{ inputs.artifact-name }}
+        INPUT_CLI_REPOSITORY: ${{ github.action_repository }}
+      run: node "$GITHUB_ACTION_PATH/../packages/integrations/github-action/src/pull-request/resolve.mjs"
+    # No token: the CLI compares and draws in the browser's sandbox.
+    - id: render
+      if: steps.resolve.outputs.skip == 'false'
+      shell: bash
+      env:
+        PROJECTIONS_INPUTS: ${{ steps.resolve.outputs.directory }}
+        INPUT_HTML: ${{ inputs.html }}
+      run: node "$GITHUB_ACTION_PATH/../packages/integrations/github-action/src/pull-request/render.mjs"
+    - id: upload
+      if: steps.resolve.outputs.skip == 'false'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.comparison-artifact-name }}
+        path: ${{ steps.render.outputs.directory }}
+        retention-days: ${{ inputs.retention-days }}
+        if-no-files-found: error
+        include-hidden-files: false
+        overwrite: true
+    # One artifact for every viewer: an unarchived artifact holds a single file, and an action can't upload one per
+    # projection.
+    - id: upload-html
+      if: steps.render.outputs.html-count != '' && steps.render.outputs.html-count != '0'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.comparison-artifact-name }}-html
+        path: ${{ steps.render.outputs.html-directory }}
+        retention-days: ${{ inputs.retention-days }}
+        if-no-files-found: error
+        include-hidden-files: false
+        overwrite: true

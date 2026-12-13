@@ -115,6 +115,55 @@ export const MissingInputNoticesSchema = Closed({
   ),
 })
 
+/**
+ * `packages/schemas/fixtures/no-changes-wording.json`: what a comparison without changes says, from the projection's
+ * title and declared noun (`presentation.noun`), which the renderer SDK (`noChangesWords`) and the CLI
+ * (`render::no_changes_words`) must word alike. Each case expects its `heading`, `detail` and `sentence`.
+ */
+export const NoChangesWordingSchema = Closed({
+  version: Type.Literal(0),
+  description: Text,
+  cases: Type.Array(
+    Closed({
+      id: Id,
+      projection: Closed({title: Text, noun: Type.Optional(published('definition', '#/$defs/projectionNoun'))}),
+      heading: Text,
+      detail: Text,
+      sentence: Text,
+    }),
+    {minItems: 1},
+  ),
+})
+
+const AttributionSide = Type.Object(
+  {provenance: Type.Object({extractor: Type.Object({version: Text})})},
+  {description: "An extraction document, cut to what attribution reads: its provenance's extractor and configuration record."},
+)
+
+/**
+ * `packages/schemas/fixtures/attribution-notices.json`: whether what produced a comparison's two extractions differs
+ * besides the code, which the engine (`attribute`) derives, and which the CLI (`artifact::attribution_notices`) and the
+ * hosts (`attributionNotices` in `@githubnext/projections-host`) must word alike. Each case expects its `attribution`
+ * and the `lead` and `note` it says for `reviewable` changes, `null` for none.
+ */
+export const AttributionNoticesSchema = Closed({
+  version: Type.Literal(0),
+  description: Text,
+  cases: Type.Array(
+    Closed({
+      id: Id,
+      description: Text,
+      before: AttributionSide,
+      after: AttributionSide,
+      reviewable: Type.Integer({minimum: 0}),
+      attribution: published('comparison-document', '#/$defs/attribution'),
+      lead: Type.Union([Text, Type.Null()]),
+      note: Type.Union([Text, Type.Null()]),
+    }),
+    {minItems: 1},
+  ),
+})
+
 const EstimatorVersion = Type.String({pattern: '^[0-9]+$'})
 
 const Milli = Type.Integer({minimum: 0})

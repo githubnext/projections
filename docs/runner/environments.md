@@ -148,8 +148,8 @@ In `config.json`, `"ci": true` enables `--ci` by default, and
 `"ciWorkflows": [".github/workflows/ci.yml"]` restricts which workflow runs
 `--ci` accepts, just like [`--ci-workflow`](caches.md#ci-artifacts-as-a-source).
 `"toolchainCaches": {"go": {"budgetBytes": 4294967296}}` sets the budget of the
-Go build cache Projections keeps (see
-[toolchain caches](caches.md#toolchain-caches)).
+Go build cache Projections keeps, and `"goModules"` that of its Go module cache
+(see [toolchain caches](caches.md#toolchain-caches)).
 
 Each strategy keeps up to four workspace slots per repository, guarded by OS
 file locks so concurrent runs never step on each other. Use
@@ -270,7 +270,7 @@ interpreter on `PATH` instead, and have it hand over to the environment that
 steps installed):
 
 ```python
-# .github/projections/run-in-venv.py: runs extract.py with the checkout's .venv.
+# .github/projections/models/run-in-venv.py: runs extract.py with the checkout's .venv.
 import json, os, subprocess, sys
 
 raw = sys.stdin.buffer.read()
@@ -285,7 +285,7 @@ sys.exit(subprocess.run([python, os.path.join(here, "extract.py")], input=raw).r
 ```
 
 ```json
-{"extractor": {"command": ["python3", ".github/projections/run-in-venv.py"], "sources": [".github/projections/run-in-venv.py", ".github/projections/extract.py"]}}
+{"extractor": {"command": ["python3", ".github/projections/models/run-in-venv.py"], "sources": [".github/projections/models/run-in-venv.py", ".github/projections/models/extract.py"]}}
 ```
 
 Declare a prepare step that creates `.venv` and installs the project into it

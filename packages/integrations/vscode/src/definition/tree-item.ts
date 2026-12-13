@@ -56,7 +56,7 @@ function fileItem(item: vscode.TreeItem, node: DefinitionNode, context: ItemCont
 }
 
 function scenariosItem(item: vscode.TreeItem, node: DefinitionNode, context: ItemContext) {
-  item.description = node.count !== undefined ? `${node.count} scenario${node.count === 1 ? '' : 's'}` : ''
+  item.description = node.count !== undefined ? `${node.count} ${node.count === 1 ? 'scenario' : 'scenarios'}` : ''
   item.iconPath = new vscode.ThemeIcon('beaker')
   item.tooltip = new vscode.MarkdownString(
     [`\`${node.file}\``, '', "Click to open the renderer's scenarios in the renderer and comparator workbench."].join('\n'),

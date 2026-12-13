@@ -9,7 +9,7 @@
 /** The facts of a projection tab and what its page presents, as `current_view` reads them. */
 
 /** One side of the pair the tab shows. */
-export interface ViewSide {
+export interface ShownSide {
   /** The ref the pair names: `working-tree`, `HEAD`, a branch, a tag or a commit. */
   ref: string
   /** The commit it resolved to; none for the working tree. */
@@ -41,7 +41,9 @@ export interface ViewContext {
 
 /** A summary bar figure: its count of a noun and, in a comparison, the changes of it. */
 export interface ViewFigure {
-  noun: {singular: string; plural: string}
+  /** Its words; absent for a kind nothing names, written as written with `kind`: `service (3)`. */
+  noun?: {singular: string; plural: string}
+  kind?: string
   count: number
   added?: number
   removed?: number
@@ -56,6 +58,8 @@ export interface PageView {
   compared?: boolean
   rows?: number
   changes?: Record<string, number>
+  /** What the page says of a comparison without changes, scoped to what the projection tracks: `No workflow changes. …`. */
+  noChanges?: string
   /** The presented items, changed ones first (at most 100). */
   items?: ViewItem[]
   selection?: ViewItem
@@ -92,8 +96,8 @@ export interface TabFacts {
   /** The choice it shows, as the toolbar names it: `Branch changes`, `#12 Fix the login`, a bookmark. */
   choice: {id: string; name: string; detail?: string}
   pinned: boolean
-  before?: ViewSide
-  after?: ViewSide
+  before?: ShownSide
+  after?: ShownSide
   /** The revision whose definition the shown result applies (`working-tree` or `HEAD`). */
   definitionRevision?: string
   /**
@@ -108,23 +112,7 @@ export interface TabFacts {
   others?: string[]
 }
 
-/** What the tools take from the tab: its projection and the revisions it shows, resolved to commits. */
-export interface TabDefaults {
-  folder: string
-  projection: string
-  title: string
-  choice: string
-  pinned: boolean
-  /** The resolved pair; only `after` when it shows one revision. */
-  pair?: {before?: string; after: string}
-  /** The revision whose definition the tab applies to its projection (`working-tree` or `HEAD`). */
-  definitionRevision?: string
-  parts?: TabFacts['parts']
-  /** How the page presents it, for a screenshot of what the person sees. */
-  view?: {mode?: string; progress?: number; theme?: 'light' | 'dark'; width?: number; height?: number}
-}
-
 /** A side's resolved revision: its commit, else its ref (the working tree). */
-export function resolved(side: ViewSide): string {
+export function resolved(side: ShownSide): string {
   return side.commit ?? side.ref
 }

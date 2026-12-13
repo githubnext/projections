@@ -50,6 +50,42 @@ pub(super) async fn route(state: &Arc<ServiceState>, path: &str, query: Option<&
             let pairs = blocking_runner(state, move |runner| crate::history::pairs(&runner, projection.as_deref())).await?;
             json_response(StatusCode::OK, pairs)
         }
+        "/api/view" => {
+            if state.document.is_some() {
+                return Err(HttpError::new(StatusCode::FORBIDDEN, "Offline review has no repository history"));
+            }
+            let request = view_request(query)?;
+            let description = blocking_runner(state, move |runner| crate::history::describe::describe(&runner, &request)).await?;
+            json_response(StatusCode::OK, description)
+        }
+        "/api/definition-edits" => {
+            forbid_offline(state)?;
+            let report = blocking_runner(state, |runner| crate::history::edits::report(&runner)).await?;
+            json_response(StatusCode::OK, report)
+        }
+        "/api/files" => {
+            forbid_offline(state)?;
+            let required = |name: &str| -> Result<String, HttpError> {
+                query_value(query, name)?.ok_or_else(|| HttpError::new(StatusCode::BAD_REQUEST, format!("{name} is required")))
+            };
+            let (from, to) = (required("from")?, required("to")?);
+            let files = blocking_runner(state, move |runner| crate::history::files::files(&runner, &from, &to)).await?;
+            json_response(StatusCode::OK, files)
+        }
+        "/api/scoped-tree" => {
+            forbid_offline(state)?;
+            let tree = query_value(query, "tree")?.ok_or_else(|| HttpError::new(StatusCode::BAD_REQUEST, "tree is required"))?;
+            let scope: Vec<String> = query_value(query, "scope")?
+                .and_then(|scope| serde_json::from_str(&scope).ok())
+                .ok_or_else(|| HttpError::new(StatusCode::BAD_REQUEST, "scope is a JSON array of paths"))?;
+            let scoped = blocking_runner(state, move |runner| crate::history::files::scoped_tree(&runner, &tree, &scope)).await?;
+            json_response(StatusCode::OK, scoped)
+        }
+        "/api/pulls" => {
+            forbid_offline(state)?;
+            let pulls = blocking_runner(state, |runner| crate::history::pulls::pulls(&runner)).await?;
+            json_response(StatusCode::OK, pulls)
+        }
         "/api/scenarios" => {
             if state.document.is_some() {
                 return Err(HttpError::new(
@@ -76,6 +112,44 @@ pub(super) async fn route(state: &Arc<ServiceState>, path: &str, query: Option<&
         _ => return Ok(None),
     };
     Ok(Some(response))
+}
+
+/// Refuses a request about the repository in offline review, which has none.
+fn forbid_offline(state: &ServiceState) -> Result<(), HttpError> {
+    if state.document.is_some() {
+        return Err(HttpError::new(StatusCode::FORBIDDEN, "Offline review has no repository"));
+    }
+    Ok(())
+}
+
+/// `/api/view`'s query: what to describe, and how.
+fn view_request(query: Option<&str>) -> Result<crate::history::describe::Request, HttpError> {
+    use crate::history::describe::{Opening, Request, Verbosity};
+    let value = |name: &str| query_value(query, name);
+    let flag = |name: &str| -> Result<bool, HttpError> { Ok(value(name)?.is_some_and(|value| value == "true" || value.is_empty())) };
+    let invalid = |message: &str| HttpError::new(StatusCode::BAD_REQUEST, message.to_owned());
+    let opening = match value("opening")? {
+        Some(opening) => Opening::parse(&opening).ok_or_else(|| invalid("opening must be review or local-edits"))?,
+        None => Opening::default(),
+    };
+    let verbosity = match value("verbosity")? {
+        Some(verbosity) => Verbosity::parse(&verbosity).ok_or_else(|| invalid("verbosity must be compact or full"))?,
+        None => Verbosity::default(),
+    };
+    Ok(Request {
+        choice: value("choice")?,
+        before: value("before")?,
+        after: value("after")?,
+        title: value("title")?,
+        projection: value("projection")?,
+        opening,
+        verbosity,
+        definition_revision: value("definitionRevision")?,
+        scenario: value("scenario")?,
+        hold: flag("hold")?,
+        pinned: flag("pinned")?,
+        choices: flag("choices")?,
+    })
 }
 
 /// `/api/changes`: waits for the working tree to change after generation `since`.

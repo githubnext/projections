@@ -4,12 +4,12 @@ import type {SummaryCount, SummarySubject} from './summary.js'
 
 /**
  * A kind counted by a key rather than item by item (see `SummaryNouns`): items that share a key count once, so a
- * tool's several schemas, say, are one tool. Its words are `noun`, or the host's. The host counts kinds itself, so a
+ * tool's several schemas, say, are one tool. Its words are `noun`. The host counts kinds itself, so a
  * kind counted by key is sent as a fact (`keyedFact`) in the kind's place, filtering to the items it counts.
  */
 export interface SummaryKindCount {
-  /** The kind's words; the host's words (`humanizeKind`) when absent. */
-  noun?: SummaryNoun
+  /** The kind's words. */
+  noun: SummaryNoun
   /** The key an item of the kind counts by; `undefined` leaves the item out of the count. */
   distinct: (item: Entity | Relationship) => string | undefined
 }

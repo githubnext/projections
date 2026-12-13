@@ -1,4 +1,5 @@
 import {expect, test} from '@playwright/test'
+import type {Extraction} from '@githubnext/projections-schemas'
 import {harnessInspector, openRenderer} from '@githubnext/projections-renderer-harness/playwright'
 import {openStage} from '@githubnext/projections-renderer-testing/playwright'
 import {featureFlags, fileReflow, layeredWaves, massRemoval, wideFanOut} from '../../kit/browser/fixtures.js'
@@ -237,7 +238,9 @@ test('node names are monospace identifiers that stay inside their cards; kinds s
 test('a wide fan-out wraps into a block whose relationships enter and leave its tray as one', async ({page}) => {
   const {before, after} = wideFanOut()
   for (const request of [{extraction: after}, {before, after, progress: 1}, {before, after, comparisonMode: 'diff' as const}]) {
-    const renderer = await openRenderer(page, {renderer: 'graph', ...request})
+    // A custom projection declares its words for its kinds, which the trays count in.
+    const projection = {id: 'tools', title: 'Tools', kinds: {tool: {noun: {singular: 'tool', plural: 'tools'}}}}
+    const renderer = await openRenderer(page, {renderer: 'graph', projection, ...request})
     // In screen pixels: whether a card is in a tray is the same at any zoom.
     const drawn = await renderer.frame.locator('svg.graph').evaluate(svg => {
       const box = (element: Element | null) => {
@@ -314,4 +317,27 @@ test('16 reports removed together fold into one card that presents them to the h
   // `--entity` on a folded report opens on its card.
   const focused = await openStage(page, harnessInspector(), {scenario: 'graph/mass-removal', progress: 0, focus: {id: 'report:refunds'}})
   await expect(focused.frame.locator(`.graph-node[data-entity-id="${fold}"]`)).toBeInViewport()
+})
+
+test('a label cut short carries its whole text, the text its font was chosen by', async ({page}) => {
+  // Jellyfin's scheduled tasks: a name in words that ends in code is monospace; one all in words is sans. Each is longer
+  // than a card's `titleLines` hold, so it wraps and then is cut, keeping its end (`cutKeepingEnd`).
+  const tasks = {
+    'task:TmdbRefreshUpcomingEpisodes':
+      'Refresh upcoming and missing episodes of every series in every library, then their images and people (The MovieDb)',
+    'task:RefreshMediaLibrary':
+      'Refresh the media library and every collection in it, then its people, their images and the chapters of every video',
+  }
+  const extraction: Extraction = {
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: Object.entries(tasks).map(([id, label]) => ({id, kind: 'task', label})),
+    relationships: [],
+  }
+  const renderer = await openRenderer(page, {renderer: 'graph', extraction})
+  for (const [id, label] of Object.entries(tasks)) {
+    const text = renderer.frame.locator(`.graph-node[data-entity-id="${id}"] text.node-label`)
+    await expect(text).toHaveAttribute('data-projections-whole-text', label)
+    expect(await text.textContent()).toContain('…')
+  }
 })

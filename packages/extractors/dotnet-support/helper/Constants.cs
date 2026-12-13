@@ -21,6 +21,9 @@ internal static class Constants
     /// <summary>The diagnostic listener whose HostBuilding and HostBuilt events stop a minimal host.</summary>
     public const string HostingListener = "Microsoft.Extensions.Hosting";
 
+    /// <summary>The method a positional record's compiler generates to deconstruct it (<c>var (a, b) = value;</c>).</summary>
+    public const string Deconstruct = "Deconstruct";
+
     public const string JsonElementType = "System.Text.Json.JsonElement";
     public const string JsonDocumentType = "System.Text.Json.JsonDocument";
     public const string JsonDocumentOptionsType = "System.Text.Json.JsonDocumentOptions";

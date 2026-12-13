@@ -401,6 +401,34 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
     for hidden in ["Hidden", "secret", "PrivateNested"] {
         assert!(!signatures.contains(hidden));
     }
+    // A record's compiler-generated members aren't listed, its hand-written ones are, and its type
+    // says whether it has the generated Deconstruct.
+    let members = |record: &str| {
+        let prefix = format!("Fixture.{record}.");
+        items(&api, "entities")
+            .iter()
+            .filter_map(|node| node["id"].as_str()?.split_once(&prefix).map(|(_, member)| member.to_owned()))
+            .collect::<std::collections::BTreeSet<_>>()
+    };
+    let named = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
+    assert_eq!(members("Identifier"), named(&["#ctor", "#ctor(System.Int32)", "Value"]));
+    assert_eq!(
+        members("CaseInsensitiveRoute"),
+        named(&[
+            "#ctor(System.String)",
+            "Equals(Fixture.CaseInsensitiveRoute)",
+            "GetHashCode",
+            "Name"
+        ])
+    );
+    let native = |id: &str| {
+        let node = items(&api, "entities")
+            .into_iter()
+            .find(|node| node["id"].as_str().is_some_and(|node| node.ends_with(id)));
+        node.unwrap()["data"]["contract"]["native"]["positional"].clone()
+    };
+    assert_eq!(native(":T:Fixture.Identifier"), json!(true));
+    assert_eq!(native(":T:Fixture.OpaqueKey"), Value::Null);
     assert_eq!(items(&api, "entities").iter().filter(|node| node["label"] == "Create").count(), 2);
     // The repository's own globalPackagesFolder wins over the user's folder: with an
     // empty user home and no NUGET_PACKAGES, the offline restore succeeds only from

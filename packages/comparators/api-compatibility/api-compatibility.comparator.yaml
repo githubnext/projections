@@ -464,6 +464,10 @@ functions:
               'set': {'level': 'breaking', 'rule': 'default-implementation', 'kinds': ['binary', 'source'],
                 'text': 'Lost its default implementation; implementers must now implement it'},
               'cleared': {'level': 'compatible', 'rule': 'default-implementation', 'text': 'Gained a default implementation'}},
+            'positional': {'fact': 'positional', 'native': true,
+              'set': {'level': 'additive', 'rule': 'positional', 'text': 'Became a positional record; it can be deconstructed'},
+              'cleared': {'level': 'breaking', 'rule': 'CP0002', 'kinds': ['binary', 'source'],
+                'text': 'Is no longer a positional record; its generated `Deconstruct` was removed, so deconstructing it fails'}},
           },
           'typescript': {
             'static': {'fact': 'static',
@@ -848,6 +852,7 @@ functions:
             {'old': prose.code(facts(before).underlying), 'new': prose.code(facts(after).underlying)}))),
       })
       + dotnetConstraints(before, after, holds(before, 'sealed'))
+      + toggles('dotnet', before, after, ['positional'])
   dotnetMemberRules:
     description: "A member's rules; CP0002 compares a method's return type, or the member's own type."
     params: ['before', 'after']

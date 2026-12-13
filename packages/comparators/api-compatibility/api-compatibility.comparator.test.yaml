@@ -227,8 +227,14 @@ cases:
     expect:
       metadata:
         compatibility:
-          counts: {breaking: 4, additive: 2, compatible: 2, unknown: 0}
+          counts: {breaking: 5, additive: 3, compatible: 2, unknown: 0}
       changes:
+        - id: T:Point
+          summary: >-
+            Breaking (binary, source): Is no longer a positional record; its generated `Deconstruct` was removed,
+            so deconstructing it fails.
+        - id: T:Pair
+          summary: 'Additive: Became a positional record; it can be deconstructed.'
         - id: 'T:Box`1'
           summary: 'Compatible: Type parameter `T` lost the constraint `class`; code that compiled against it still does.'
         - id: T:Helpers

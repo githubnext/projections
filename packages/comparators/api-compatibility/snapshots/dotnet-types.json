@@ -77,6 +77,32 @@
     },
     {
       "after": [
+        "T:Pair"
+      ],
+      "before": [
+        "T:Pair"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "T:Pair",
+      "status": "modified",
+      "summary": "Additive: Became a positional record; it can be deconstructed."
+    },
+    {
+      "after": [
+        "T:Point"
+      ],
+      "before": [
+        "T:Point"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "T:Point",
+      "status": "modified",
+      "summary": "Breaking (binary, source): Is no longer a positional record; its generated `Deconstruct` was removed, so deconstructing it fails."
+    },
+    {
+      "after": [
         "T:Shape"
       ],
       "before": [
@@ -232,6 +258,36 @@
           "level": "additive",
           "reason": "`Node` was added"
         },
+        "T:Pair": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "Became a positional record; it can be deconstructed",
+              "rule": "positional"
+            }
+          ],
+          "level": "additive",
+          "reason": "Became a positional record; it can be deconstructed"
+        },
+        "T:Point": {
+          "findings": [
+            {
+              "kinds": [
+                "binary",
+                "source"
+              ],
+              "level": "breaking",
+              "reason": "Is no longer a positional record; its generated `Deconstruct` was removed, so deconstructing it fails",
+              "rule": "CP0002"
+            }
+          ],
+          "kinds": [
+            "binary",
+            "source"
+          ],
+          "level": "breaking",
+          "reason": "Is no longer a positional record; its generated `Deconstruct` was removed, so deconstructing it fails"
+        },
         "T:Shape": {
           "findings": [
             {
@@ -283,8 +339,8 @@
         }
       },
       "counts": {
-        "additive": 2,
-        "breaking": 4,
+        "additive": 3,
+        "breaking": 5,
         "compatible": 2,
         "unknown": 0
       },
@@ -304,6 +360,8 @@
         "T:Bag`1",
         "T:Box`1",
         "T:Helpers",
+        "T:Pair",
+        "T:Point",
         "T:Shape",
         "T:Tagged",
         "T:Widget"

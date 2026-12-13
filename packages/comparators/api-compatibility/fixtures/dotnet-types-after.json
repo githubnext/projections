@@ -12,7 +12,9 @@
     {"id":"T:IStore","kind":"type","label":"IStore","data":{"signature":"public interface IStore","contract":{"declaration":"interface","term":"interface","visibility":"public"}}},
     {"id":"T:IStore.Node","kind":"type","label":"Node","data":{"signature":"public abstract class IStore.Node","contract":{"declaration":"class","term":"class","visibility":"public","abstract":true}}},
     {"id":"T:Factory","kind":"type","label":"Factory","data":{"signature":"public abstract class Factory","contract":{"declaration":"class","term":"class","visibility":"public","abstract":true,"sealed":true}}},
-    {"id":"M:Factory.Create","kind":"method","label":"Create","data":{"signature":"public abstract object Create()","contract":{"declaration":"method","term":"method","visibility":"public","abstract":true,"signatures":[{"parameters":[],"returns":{"text":"object"}}]}}}
+    {"id":"M:Factory.Create","kind":"method","label":"Create","data":{"signature":"public abstract object Create()","contract":{"declaration":"method","term":"method","visibility":"public","abstract":true,"signatures":[{"parameters":[],"returns":{"text":"object"}}]}}},
+    {"id":"T:Point","kind":"type","label":"Point","data":{"signature":"public record Point","contract":{"declaration":"class","term":"record class","visibility":"public"}}},
+    {"id":"T:Pair","kind":"type","label":"Pair","data":{"signature":"public record Pair","contract":{"declaration":"class","term":"record class","visibility":"public","native":{"positional":true}}}}
   ],
   "relationships": [
     {"id":"contains:IStore:Node","kind":"contains","from":"T:IStore","to":"T:IStore.Node"},

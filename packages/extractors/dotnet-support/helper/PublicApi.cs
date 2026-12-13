@@ -14,6 +14,22 @@ internal static partial class PublicApi
     private static bool Exported(ISymbol symbol) =>
         symbol.DeclaredAccessibility is Accessibility.Public or Accessibility.Protected or Accessibility.ProtectedOrInternal;
 
+    /// <summary>
+    /// A member the compiler generates for a record (<c>Equals</c>, <c>GetHashCode</c>, <c>ToString</c>,
+    /// <c>==</c>, <c>!=</c>, <c>Deconstruct</c>, <c>&lt;Clone&gt;$</c>, <c>PrintMembers</c>,
+    /// <c>EqualityContract</c> and the copy constructor): the record declaration implies them, so they
+    /// aren't API anyone wrote. Its implicit parameterless constructor stays, as a class's does: callers
+    /// name it. The type's <c>positional</c> fact stands for the generated <c>Deconstruct</c>
+    /// (<see cref="Positional"/>); hand-written members stay.
+    /// </summary>
+    private static bool RecordGenerated(ISymbol member) =>
+        member.ContainingType.IsRecord && member.IsImplicitlyDeclared
+        && member is not IMethodSymbol { MethodKind: MethodKind.Constructor, Parameters.Length: 0 };
+
+    /// <summary>Whether a record's positional parameters give it a compiler-generated <c>Deconstruct</c>.</summary>
+    private static bool Positional(INamedTypeSymbol type) =>
+        type.IsRecord && type.GetMembers(Constants.Deconstruct).Any(member => member.IsImplicitlyDeclared);
+
     private static string SymbolId(ISymbol symbol) =>
         $"api:{symbol.ContainingAssembly.Identity.Name}:{symbol.GetDocumentationCommentId() ?? throw new InvalidOperationException($"Symbol has no semantic ID: {Code(symbol.ToString()!)}")}";
 
@@ -31,7 +47,7 @@ internal static partial class PublicApi
             foreach (var member in type.GetMembers())
             {
                 if (member is INamedTypeSymbol nested) { VisitType(nested, id); continue; }
-                if (!Exported(member)) continue;
+                if (!Exported(member) || RecordGenerated(member)) continue;
                 if (member is IMethodSymbol method && method.MethodKind is not (MethodKind.Ordinary or MethodKind.Constructor or MethodKind.UserDefinedOperator or MethodKind.Conversion or MethodKind.Destructor)) continue;
                 if (member is not (IMethodSymbol or IPropertySymbol or IFieldSymbol or IEventSymbol)) continue;
                 AddSymbol(member, SymbolId(member), member.Kind.ToString().ToLowerInvariant(), id);

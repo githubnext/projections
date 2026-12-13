@@ -18,10 +18,13 @@ signatures with their parameters, accessors as `access`, generic constraints,
 constant values and attributes) as
 [language-neutral contract facts](../../../docs/reference/schemas/api.md#contract),
 with C#'s word for each kind of declaration as `term` (such as `record class`);
-only the `virtual`, `override` and `sealed` modifiers are .NET's own, in
-`contract.native`. The extraction declares `metadata.ecosystem: "dotnet"`. The
-built-in [`api-compatibility` comparator](../../comparators/api-compatibility),
-which explore proposes it with, classifies changes from them; see
+only the `virtual`, `override` and `sealed` modifiers, and whether a record is
+positional, are .NET's own, in `contract.native`. A record's compiler-generated
+members (`Equals`, `ToString`, `Deconstruct`, `<Clone>$` and the like) aren't
+listed; its type's `native.positional` stands for the generated `Deconstruct`.
+The extraction declares `metadata.ecosystem: "dotnet"`. The built-in
+[`api-compatibility` comparator](../../comparators/api-compatibility), which
+explore proposes it with, classifies changes from them; see
 [API compatibility](../../../docs/models/api-compatibility.md#net-apicompats-default-mode-reproduced).
 `tests/fixtures/compatibility` holds a before and after library whose every
 change the native test classifies.

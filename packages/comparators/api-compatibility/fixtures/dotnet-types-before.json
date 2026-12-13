@@ -10,7 +10,9 @@
     {"id":"T:Box`1","kind":"type","label":"Box<T>","data":{"signature":"public sealed class Box<T> where T : class","contract":{"declaration":"class","term":"class","visibility":"public","sealed":true,"native":{"sealed":true},"typeParameters":[{"name":"T","constraints":["class"]}]}}},
     {"id":"T:Bag`1","kind":"type","label":"Bag<T>","data":{"signature":"public class Bag<T> where T : class","contract":{"declaration":"class","term":"class","visibility":"public","typeParameters":[{"name":"T","constraints":["class"]}]}}},
     {"id":"T:IStore","kind":"type","label":"IStore","data":{"signature":"public interface IStore","contract":{"declaration":"interface","term":"interface","visibility":"public"}}},
-    {"id":"T:Factory","kind":"type","label":"Factory","data":{"signature":"public abstract class Factory","contract":{"declaration":"class","term":"class","visibility":"public","abstract":true,"sealed":true}}}
+    {"id":"T:Factory","kind":"type","label":"Factory","data":{"signature":"public abstract class Factory","contract":{"declaration":"class","term":"class","visibility":"public","abstract":true,"sealed":true}}},
+    {"id":"T:Point","kind":"type","label":"Point","data":{"signature":"public record Point","contract":{"declaration":"class","term":"record class","visibility":"public","native":{"positional":true}}}},
+    {"id":"T:Pair","kind":"type","label":"Pair","data":{"signature":"public record Pair","contract":{"declaration":"class","term":"record class","visibility":"public"}}}
   ],
   "relationships": []
 }

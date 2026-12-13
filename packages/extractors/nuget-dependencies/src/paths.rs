@@ -121,8 +121,8 @@ pub(crate) fn spellings(root: &str, windows: bool) -> Vec<String> {
 /// `text` with each occurrence of the directory `root` replaced by `prefix`, a
 /// relative directory ending in `/` or empty for `.`: `root/src/App.cs` becomes
 /// `{prefix}src/App.cs`, and `root` alone `.` or `prefix` without its `/`. Each
-/// byte of `root` may also be written as a `%XX` escape, in either case, as a
-/// `file:` URL may write it. On Windows a path may be spelt with either
+/// byte of `root` may be written as it is or as a `%XX` escape, in either case,
+/// as a `file:` URL may write it. On Windows a path may be spelt with either
 /// separator and in any ASCII case. A sibling whose name only begins with the
 /// root's last name (`/w/repo2` beside `/w/repo`) isn't the root.
 pub(crate) fn without_root(text: &str, root: &str, prefix: &str, windows: bool) -> String {
@@ -141,46 +141,50 @@ pub(crate) fn without_root(text: &str, root: &str, prefix: &str, windows: bool) 
         return text.to_owned();
     }
     let text = text.as_bytes();
-    // The byte at `at`, written as it is or escaped, and where the next one starts.
-    let byte_at = |at: usize| -> Option<(u8, usize)> {
-        let escaped = (text.get(at) == Some(&b'%'))
-            .then(|| text.get(at + 1..at + 3))
-            .flatten()
-            .and_then(|hex| u8::from_str_radix(std::str::from_utf8(hex).ok()?, 16).ok());
-        match escaped {
-            Some(byte) => Some((byte, at + 3)),
-            None => text.get(at).map(|byte| (*byte, at + 1)),
-        }
+    // The byte a `%XX` escape at `at` writes, and where the next one starts.
+    let escaped = |at: usize| -> Option<(u8, usize)> {
+        let hex = text.get(at + 1..at + 3).filter(|_| text[at] == b'%')?;
+        let byte = u8::from_str_radix(std::str::from_utf8(hex).ok()?, 16).ok()?;
+        Some((byte, at + 3))
     };
+    // The ways the text at `at` may continue: its byte as written, and the byte an escape there writes.
+    let readings = |at: usize| text.get(at).map(|byte| (*byte, at + 1)).into_iter().chain(escaped(at));
+    // Where `root` ends when it is written at `at`, each byte as it is or escaped, trying both where a `%` could be
+    // either (a directory named `my%20repo`).
+    fn ends_at(root: &[u8], at: usize, readings: &dyn Fn(usize) -> Vec<(u8, usize)>, same: &dyn Fn(u8, u8) -> bool) -> Option<usize> {
+        let Some((expected, rest)) = root.split_first() else {
+            return Some(at);
+        };
+        readings(at)
+            .into_iter()
+            .filter(|(byte, _)| same(*byte, *expected))
+            .find_map(|(_, next)| ends_at(rest, next, readings, same))
+    }
+    let read = |at: usize| readings(at).collect::<Vec<_>>();
     let continues_name = |byte: u8| byte.is_ascii_alphanumeric() || byte >= 0x80 || matches!(byte, b'-' | b'_' | b'~');
+    // Whether what follows a match at `at` ends the root's last name, as written or as an escape writes it: the
+    // runner refuses the root if either does.
+    let ends = |at: usize| match read(at).as_slice() {
+        [] => true,
+        readings => readings.iter().any(|(byte, next)| match byte {
+            b'.' => !read(*next).iter().any(|(byte, _)| continues_name(*byte)),
+            byte => !continues_name(*byte),
+        }),
+    };
     let mut result = Vec::with_capacity(text.len());
     let mut index = 0;
     while index < text.len() {
-        let mut at = index;
-        let matched = root.iter().all(|expected| match byte_at(at) {
-            Some((byte, next)) if same(byte, *expected) => {
-                at = next;
-                true
-            }
-            _ => false,
-        });
-        let following = byte_at(at);
-        let ends = match following {
-            Some((b'.', next)) => !byte_at(next).is_some_and(|(byte, _)| continues_name(byte)),
-            Some((byte, _)) => !continues_name(byte),
-            None => true,
-        };
-        if !(matched && ends) {
+        let Some(at) = ends_at(root, index, &read, &same).filter(|at| ends(*at)) else {
             result.push(text[index]);
             index += 1;
             continue;
-        }
-        match following {
-            Some((byte, next)) if separator(byte) => {
+        };
+        match read(at).into_iter().find(|(byte, _)| separator(*byte)) {
+            Some((_, next)) => {
                 result.extend_from_slice(prefix.as_bytes());
                 index = next;
             }
-            _ => {
+            None => {
                 result.extend_from_slice(prefix.strip_suffix('/').unwrap_or(".").as_bytes());
                 index = at;
             }
@@ -260,6 +264,15 @@ mod tests {
             unrooted("file:///C:/src/my%20repo(1)/feed", r"C:\src\my repo(1)", "", true),
             "file:///feed"
         );
+        // A `%` the directory's own name holds matches as written, and escaped.
+        for (said, expected) in [
+            ("at /tmp/my%20repo/shared/Common.csproj", "at shared/Common.csproj"),
+            ("at file:///tmp/my%2520repo/shared/Common.csproj", "at file://shared/Common.csproj"),
+        ] {
+            assert_eq!(unrooted(said, "/tmp/my%20repo", "", false), expected, "{said}");
+        }
+        // What follows the root ends its name if it does as written or as an escape writes it.
+        assert_eq!(unrooted("at /tmp/repo%41", "/tmp/repo", "", false), "at .%41");
     }
 
     #[test]

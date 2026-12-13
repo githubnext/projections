@@ -9,6 +9,8 @@ mod yarn_berry;
 mod yarn_classic;
 
 use crate::Manager;
+use crate::registries::Registries;
+use crate::source::{Integrity, Source};
 use anyhow::{Context, Result};
 use builder::Builder;
 use bun::{bun, bun_workspace_target};
@@ -34,10 +36,21 @@ pub enum Target {
 pub struct Installed {
     pub name: String,
     pub version: String,
+    /// Where it was fetched from; `None` when neither the lockfile nor the configuration says.
+    pub source: Option<Source>,
+    /// Its contents' integrity hash, as a fingerprint; `None` when the lockfile records none.
+    pub integrity: Option<Integrity>,
     /// What this package depends on, by kind and key, in the lockfile's own
     /// resolution; peer dependencies are left out because not every manager
     /// locks them.
     pub dependencies: Vec<Dependency>,
+}
+
+/// Where an installed package came from and the integrity of what was fetched, as its lockfile entry records them.
+#[derive(Clone, Default)]
+pub struct Origin {
+    pub source: Option<Source>,
+    pub integrity: Option<Integrity>,
 }
 
 pub struct Dependency {
@@ -127,13 +140,15 @@ impl Lockfile {
         }
     }
 
-    pub fn parse(manager: Manager, name: &str, text: &str) -> Result<Self> {
+    /// Reads `manager`'s lockfile `text`, named `name`; `registries` say where a package came from when the
+    /// lockfile doesn't.
+    pub fn parse(manager: Manager, name: &str, text: &str, registries: &Registries) -> Result<Self> {
         match manager {
-            Manager::Npm => npm(text),
-            Manager::Pnpm => pnpm(text),
-            Manager::YarnClassic => yarn_classic(text),
-            Manager::YarnBerry => yarn_berry(text),
-            Manager::Bun => bun(text),
+            Manager::Npm => npm(text, registries),
+            Manager::Pnpm => pnpm(text, registries),
+            Manager::YarnClassic => yarn_classic(text, registries),
+            Manager::YarnBerry => yarn_berry(text, registries),
+            Manager::Bun => bun(text, registries),
         }
         .with_context(|| format!("Cannot read {name}"))
     }

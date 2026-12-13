@@ -4,7 +4,9 @@
 //! another version (`pkg-a/react`, `@types/node-fetch/@types/node`). Each
 //! entry is `["<name>@<resolution>", …, {dependencies, …}?, …]`.
 
-use super::{Builder, Entries, LOCKED_KINDS, Lockfile, Target, split_name};
+use super::{Builder, Entries, LOCKED_KINDS, Lockfile, Origin, Target, split_name};
+use crate::registries::Registries;
+use crate::source::{Integrity, Kind, Source, classify, origin};
 use anyhow::{Context, Result, bail, ensure};
 use projections_extractor_sdk::parse_json;
 use serde_json::Value;
@@ -148,7 +150,25 @@ fn check_overrides(lock: &Value) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn bun(text: &str) -> Result<Lockfile> {
+/// Where a Bun package came from: the resolution in its first element when that names a source (`github:…`, a Git or
+/// tarball URL, `file:`, `link:`); otherwise it is a registry's version, from the registry its second element names,
+/// or, when that is empty, the registry configured for `name`. Its integrity is the hash a registry package's entry
+/// ends with.
+fn bun_origin(entry: &Value, name: &str, resolution: &str, registries: &Registries) -> Origin {
+    let source = classify(resolution, |host| registries.is_registry(host)).or_else(|| {
+        let registry = entry[1].as_str()?;
+        let host = if registry.is_empty() {
+            registries.host(name)
+        } else {
+            origin(registry)
+        };
+        Some(Source::new(Kind::Registry, host))
+    });
+    let integrity = entry.as_array().and_then(|items| items.last()?.as_str()).and_then(Integrity::sri);
+    Origin { source, integrity }
+}
+
+pub(super) fn bun(text: &str, registries: &Registries) -> Result<Lockfile> {
     let lock = parse_json(&strict_json(text))?;
     let version = version(&lock)?;
     if let Some(problem) = unsupported(version) {
@@ -174,7 +194,7 @@ pub(super) fn bun(text: &str) -> Result<Lockfile> {
             packages.insert(key.clone(), Installed::Workspace(directory.to_owned()));
             continue;
         }
-        let package = builder.add(name, resolution);
+        let package = builder.add(name, resolution, bun_origin(entry, name, resolution, registries));
         packages.insert(key.clone(), Installed::Package(package));
         if let Some(info) = entry.as_array().into_iter().flatten().skip(1).find(|item| item.is_object()) {
             infos.push((package, info));

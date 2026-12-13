@@ -1,6 +1,8 @@
 //! `pnpm-lock.yaml`, lockfile 5 to 9, as pnpm 7 to 12 write it.
 
-use super::{Builder, Entries, LOCKED_KINDS, Lockfile, Target, split_name, version_text};
+use super::{Builder, Entries, LOCKED_KINDS, Lockfile, Origin, Target, split_name, version_text};
+use crate::registries::Registries;
+use crate::source::{Integrity, Kind, Source, classify};
 use anyhow::{Context, Result, bail};
 use projections_extractor_sdk::parse_yaml_documents;
 use serde_json::Value;
@@ -19,7 +21,28 @@ pub(super) fn unsupported(version: &str, major: u32) -> Option<String> {
     (!(5..=9).contains(&major)).then(|| format!("lockfileVersion {version} is not supported; expected pnpm lockfile 5 to 9"))
 }
 
-pub(super) fn pnpm(text: &str) -> Result<Lockfile> {
+/// Where a pnpm package came from, by its `resolution`: a Git repository (`type: git`), a directory (`type:
+/// directory`), a tarball URL or path, or else a registry's version, which pnpm records with its integrity alone, from
+/// the registry configured for `name`.
+fn origin(resolution: &Value, name: &str, registries: &Registries) -> Origin {
+    if !resolution.is_object() {
+        return Origin::default();
+    }
+    let source = match (resolution["type"].as_str(), resolution["tarball"].as_str()) {
+        (Some("git"), _) => {
+            let repo = resolution["repo"].as_str().unwrap_or_default();
+            Some(Source::new(Kind::Git, classify(repo, |_| false).and_then(|source| source.host)))
+        }
+        (Some("directory"), _) => Some(Source::new(Kind::File, None)),
+        (_, Some(tarball)) => classify(tarball, |host| registries.is_registry(host)),
+        (Some(_), None) => None,
+        (None, None) => Some(Source::new(Kind::Registry, registries.host(name))),
+    };
+    let integrity = resolution["integrity"].as_str().and_then(Integrity::sri);
+    Origin { source, integrity }
+}
+
+pub(super) fn pnpm(text: &str, registries: &Registries) -> Result<Lockfile> {
     let lock = project_document(text)?;
     let version = version_text(&lock["lockfileVersion"]).context("lockfileVersion is missing")?;
     let major = major(&version).context("lockfileVersion is not a version")?;
@@ -35,7 +58,14 @@ pub(super) fn pnpm(text: &str) -> Result<Lockfile> {
     if let Some(map) = lock.get(section).and_then(Value::as_object) {
         for (key, entry) in map {
             let (name, version) = pnpm_package(key, major).with_context(|| format!("{section}.{key} does not name a package version"))?;
-            let package = builder.add(&name, &version);
+            // Lockfile 9 keeps each package's resolution in `packages`, under its key without peer suffixes.
+            let resolution = if major >= 9 {
+                let base = key.split('(').next().unwrap_or(key);
+                &lock["packages"][base]["resolution"]
+            } else {
+                &entry["resolution"]
+            };
+            let package = builder.add(&name, &version, origin(resolution, &name, registries));
             keys.insert(key.clone(), package);
             for kind in LOCKED_KINDS {
                 if let Some(dependencies) = entry.get(kind).and_then(Value::as_object) {

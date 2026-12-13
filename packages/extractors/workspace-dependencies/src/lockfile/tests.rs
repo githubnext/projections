@@ -1,8 +1,33 @@
-use super::bun::{bun, segments, strict_json};
+use super::bun::{segments, strict_json};
 use super::pnpm::{pnpm_package, pnpm_target, relative};
 use super::yarn_berry::berry_descriptor;
 use super::yarn_classic::descriptor_name;
 use super::*;
+
+/// The registries of a repository that configures none.
+fn defaults() -> Registries {
+    Registries::read(Manager::Npm, &|_| Ok(None)).unwrap()
+}
+
+fn npm(text: &str) -> Result<Lockfile> {
+    super::npm(text, &defaults())
+}
+
+fn pnpm(text: &str) -> Result<Lockfile> {
+    super::pnpm(text, &defaults())
+}
+
+fn yarn_classic(text: &str) -> Result<Lockfile> {
+    super::yarn_classic(text, &defaults())
+}
+
+fn yarn_berry(text: &str) -> Result<Lockfile> {
+    super::yarn_berry(text, &defaults())
+}
+
+fn bun(text: &str) -> Result<Lockfile> {
+    super::bun::bun(text, &defaults())
+}
 
 #[test]
 fn pnpm_keys_name_package_versions_without_peer_suffixes_across_lockfile_formats() {

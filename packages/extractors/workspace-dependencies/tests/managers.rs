@@ -78,10 +78,13 @@ fn npm_workspaces_resolve_from_package_lock() {
     assert_eq!(alias["to"], "package:is-number");
     assert_eq!(alias["data"]["resolved"], "6.0.0");
     assert_eq!(alias["id"], r#"dependency:["./packages/api","dependencies","number-check"]"#);
-    // A package records its name, which a second installed version's ID encodes.
+    // A package records its name, which a second installed version's ID encodes, the registry it came from and a
+    // fingerprint of its integrity hash.
     assert_eq!(
         entity(&npm, "package:is-number")["data"],
-        json!({"name":"is-number","version":"6.0.0"})
+        json!({"name":"is-number","version":"6.0.0",
+            "source":{"kind":"registry","host":"https://registry.npmjs.org"},
+            "integrity":{"algorithm":"sha512","fingerprint":"135a77817ddd36f3"}})
     );
     assert_eq!(entity(&npm, "package:is-odd@3")["data"]["name"], "is-odd");
     assert_eq!(entity(&npm, "workspace:./packages/api")["data"]["name"], "@acme/api");
@@ -1000,4 +1003,371 @@ fn a_name_another_member_takes_changes_no_other_package_s_identity() {
         assert_eq!(entity(&after, "workspace:./a")["label"], "alpha");
         assert_eq!(entity(&after, "workspace-root")["label"], "acme");
     }
+}
+
+/// A locked package for the source-change workspaces: its name, the range the root declares, the version installed,
+/// the URL npm and Yarn classic record it from (a registry tarball, or a Git URL), and its integrity hash.
+struct Locked {
+    name: &'static str,
+    range: &'static str,
+    version: &'static str,
+    url: &'static str,
+    integrity: Option<&'static str>,
+}
+
+const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
+const GIT_RANGE: &str = "git+https://github.com/debug-js/debug.git#0123456789abcdef0123456789abcdef01234567";
+const PRIVATE: &str = "https://npm.example.net";
+
+/// The workspace before: four packages from the public registry.
+const SOURCES_BEFORE: [Locked; 4] = [
+    Locked {
+        name: "@acme/widgets",
+        range: "1.0.0",
+        version: "1.0.0",
+        url: "https://registry.npmjs.org/@acme/widgets/-/widgets-1.0.0.tgz",
+        integrity: Some("sha512-widgetsPublic=="),
+    },
+    Locked {
+        name: "@acme/gadgets",
+        range: "^2.0.0",
+        version: "2.0.0",
+        url: "https://registry.npmjs.org/@acme/gadgets/-/gadgets-2.0.0.tgz",
+        integrity: Some("sha512-gadgetsPublic=="),
+    },
+    Locked {
+        name: "debug",
+        range: "^4.3.4",
+        version: "4.3.4",
+        url: "https://registry.npmjs.org/debug/-/debug-4.3.4.tgz",
+        integrity: Some("sha512-debugPublic=="),
+    },
+    Locked {
+        name: "ms",
+        range: "2.1.3",
+        version: "2.1.3",
+        url: "https://registry.npmjs.org/ms/-/ms-2.1.3.tgz",
+        integrity: Some("sha512-msOriginal=="),
+    },
+];
+
+/// The workspace after: `@acme/widgets` from another registry at the same version, `@acme/gadgets` bumped there too,
+/// `debug` from a Git repository and `ms` at the same version and registry with other contents.
+const SOURCES_AFTER: [Locked; 4] = [
+    Locked {
+        name: "@acme/widgets",
+        range: "1.0.0",
+        version: "1.0.0",
+        url: "https://npm.example.net/@acme/widgets/-/widgets-1.0.0.tgz",
+        integrity: Some("sha512-widgetsPrivate=="),
+    },
+    Locked {
+        name: "@acme/gadgets",
+        range: "^2.1.0",
+        version: "2.1.0",
+        url: "https://npm.example.net/@acme/gadgets/-/gadgets-2.1.0.tgz",
+        integrity: Some("sha512-gadgetsPrivate=="),
+    },
+    Locked {
+        name: "debug",
+        range: GIT_RANGE,
+        version: "4.3.4",
+        url: "git+ssh://git@github.com/debug-js/debug.git#0123456789abcdef0123456789abcdef01234567",
+        integrity: None,
+    },
+    Locked {
+        name: "ms",
+        range: "2.1.3",
+        version: "2.1.3",
+        url: "https://registry.npmjs.org/ms/-/ms-2.1.3.tgz",
+        integrity: Some("sha512-msRepublished=="),
+    },
+];
+
+fn git(package: &Locked) -> bool {
+    package.integrity.is_none()
+}
+
+fn root_manifest(packages: &[Locked], manager: &str) -> String {
+    let dependencies: serde_json::Map<String, Value> = packages.iter().map(|p| (p.name.to_owned(), json!(p.range))).collect();
+    json!({"name":"app","version":"1.0.0","packageManager":manager,"dependencies":dependencies}).to_string()
+}
+
+fn npm_lock(packages: &[Locked]) -> String {
+    let mut entries = serde_json::Map::new();
+    let dependencies: serde_json::Map<String, Value> = packages.iter().map(|p| (p.name.to_owned(), json!(p.range))).collect();
+    entries.insert("".to_owned(), json!({"name":"app","version":"1.0.0","dependencies":dependencies}));
+    for package in packages {
+        let mut entry = json!({"version":package.version,"resolved":package.url});
+        if let Some(integrity) = package.integrity {
+            entry["integrity"] = json!(integrity);
+        }
+        entries.insert(format!("node_modules/{}", package.name), entry);
+    }
+    json!({"name":"app","version":"1.0.0","lockfileVersion":3,"requires":true,"packages":entries}).to_string()
+}
+
+fn yarn_classic_lock(packages: &[Locked]) -> String {
+    let mut text = "# yarn lockfile v1\n\n".to_owned();
+    for package in packages {
+        text += &format!(
+            "\n\"{}@{}\":\n  version \"{}\"\n  resolved \"{}\"\n",
+            package.name, package.range, package.version, package.url
+        );
+        if let Some(integrity) = package.integrity {
+            text += &format!("  integrity {integrity}\n");
+        }
+    }
+    text
+}
+
+/// pnpm records a registry package's integrity alone, so a scope's registry is `.npmrc`'s.
+fn pnpm_lock(packages: &[Locked]) -> String {
+    let reference = |p: &Locked| if git(p) { p.range.to_owned() } else { p.version.to_owned() };
+    let mut text = "lockfileVersion: '9.0'\n\nimporters:\n\n  .:\n    dependencies:\n".to_owned();
+    for package in packages {
+        text += &format!(
+            "      '{}':\n        specifier: '{}'\n        version: '{}'\n",
+            package.name,
+            package.range,
+            reference(package)
+        );
+    }
+    text += "\npackages:\n\n";
+    for package in packages {
+        let resolution = match package.integrity {
+            Some(integrity) => format!("{{integrity: {integrity}}}"),
+            None => format!("{{type: git, repo: 'https://github.com/debug-js/debug.git', commit: {COMMIT}}}"),
+        };
+        text += &format!(
+            "  '{}@{}':\n    resolution: {resolution}\n    version: {}\n\n",
+            package.name,
+            reference(package),
+            package.version
+        );
+    }
+    text += "snapshots:\n\n";
+    for package in packages {
+        text += &format!("  '{}@{}': {{}}\n\n", package.name, reference(package));
+    }
+    text
+}
+
+/// Yarn Berry records a registry package's version alone, so a scope's registry is `.yarnrc.yml`'s.
+fn berry_lock(packages: &[Locked]) -> String {
+    let mut text = "__metadata:\n  version: 8\n  cacheKey: 10c0\n\n\"app@workspace:.\":\n  version: 0.0.0-use.local\n  resolution: \"app@workspace:.\"\n  dependencies:\n".to_owned();
+    for package in packages {
+        text += &format!("    \"{}\": \"{}\"\n", package.name, package.range);
+    }
+    text += "  languageName: unknown\n  linkType: soft\n";
+    for package in packages {
+        let (descriptor, resolution) = if git(package) {
+            let commit = package.range.trim_start_matches("git+").replace('#', "#commit=");
+            (format!("{}@{}", package.name, package.range), format!("{}@{commit}", package.name))
+        } else {
+            (
+                format!("{}@npm:{}", package.name, package.range),
+                format!("{}@npm:{}", package.name, package.version),
+            )
+        };
+        text += &format!(
+            "\n\"{descriptor}\":\n  version: {}\n  resolution: \"{resolution}\"\n",
+            package.version
+        );
+        if let Some(integrity) = package.integrity {
+            text += &format!(
+                "  checksum: 10c0/{}\n",
+                integrity.trim_start_matches("sha512-").trim_end_matches('=')
+            );
+        }
+        text += "  languageName: node\n  linkType: hard\n";
+    }
+    text
+}
+
+/// Bun records a registry other than the default with each package it installs from there.
+fn bun_lock(packages: &[Locked]) -> String {
+    let dependencies: serde_json::Map<String, Value> = packages.iter().map(|p| (p.name.to_owned(), json!(p.range))).collect();
+    let entries: serde_json::Map<String, Value> = packages
+        .iter()
+        .map(|package| {
+            let entry = match package.integrity {
+                Some(integrity) => {
+                    let registry = if package.url.starts_with(PRIVATE) {
+                        "https://npm.example.net/"
+                    } else {
+                        ""
+                    };
+                    json!([format!("{}@{}", package.name, package.version), registry, {}, integrity])
+                }
+                None => json!([
+                    format!("{}@{}", package.name, package.range),
+                    {},
+                    format!("debug-js-debug-{COMMIT}")
+                ]),
+            };
+            (package.name.to_owned(), entry)
+        })
+        .collect();
+    json!({"lockfileVersion":1,"workspaces":{"":{"name":"app","dependencies":dependencies}},"packages":entries}).to_string()
+}
+
+/// Extracts `before` and `after`, each a workspace locked by `manager` (with its other files), and compares them.
+fn source_changes(manager: &str, revisions: [Vec<(&str, String)>; 2]) -> (Value, Value, Value) {
+    let [base, head] = revisions.map(|files| {
+        let files: Vec<(&str, &str)> = files.iter().map(|(name, text)| (*name, text.as_str())).collect();
+        let scratch = Scratch::new(&format!("sources-{manager}-{}", files.len()), &files);
+        let extraction = extract(&scratch.0, json!({})).unwrap();
+        drop(scratch);
+        extraction
+    });
+    let comparison = projections_comparator_default::compare(&base, &head, &json!({})).unwrap();
+    (base, head, comparison)
+}
+
+fn data<'a>(extraction: &'a Value, name: &str) -> &'a Value {
+    &entity(extraction, &format!("package:{name}"))["data"]
+}
+
+/// The four ways a source changes, as every package manager's extraction records them: a host changed at the same
+/// version, a host changed with a version, a registry package now from Git, and contents changed at the same version.
+fn assert_source_changes(manager: &str, (base, head, comparison): (Value, Value, Value), public: &str) {
+    let registry = |host: &str| json!({"kind":"registry","host":host});
+    assert_eq!(data(&base, "@acme/widgets")["source"], registry(public), "{manager}");
+    assert_eq!(data(&head, "@acme/widgets")["source"], registry(PRIVATE), "{manager}");
+    assert_eq!(data(&head, "@acme/widgets")["version"], "1.0.0", "{manager}");
+    assert_eq!(data(&head, "@acme/gadgets")["source"], registry(PRIVATE), "{manager}");
+    assert_eq!(data(&head, "@acme/gadgets")["version"], "2.1.0", "{manager}");
+    assert_eq!(data(&base, "debug")["source"]["kind"], "registry", "{manager}");
+    assert_eq!(data(&head, "debug")["source"]["kind"], "git", "{manager}");
+    assert!(
+        data(&head, "debug")["source"]["host"].as_str().unwrap().ends_with("://github.com"),
+        "{manager}"
+    );
+    assert_eq!(data(&base, "ms")["source"], data(&head, "ms")["source"], "{manager}");
+    assert_eq!(data(&base, "ms")["version"], data(&head, "ms")["version"], "{manager}");
+    let (old, new) = (&data(&base, "ms")["integrity"], &data(&head, "ms")["integrity"]);
+    assert_eq!(old["algorithm"], new["algorithm"], "{manager}");
+    assert_ne!(old["fingerprint"], new["fingerprint"], "{manager}");
+    // Every one of them is a change, by the default comparator.
+    let modified: BTreeSet<&str> = comparison["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|change| change["status"] == "modified")
+        .filter_map(|change| change["id"].as_str())
+        .collect();
+    for name in ["@acme/widgets", "@acme/gadgets", "debug", "ms"] {
+        assert!(
+            modified.contains(format!("package:{name}").as_str()),
+            "{manager}: {name} {comparison:#}"
+        );
+    }
+    // Neither the lockfile's hashes, tarball paths nor any token reach the extraction (a Git range the manifest
+    // declares is the declaration's own).
+    let text = head.to_string();
+    for secret in ["SECRET", "Private==", "Republished", "/-/", ".tgz", "git+ssh"] {
+        assert!(!text.contains(secret), "{manager} keeps {secret}");
+    }
+}
+
+#[test]
+fn every_manager_records_where_each_package_came_from_and_a_change_of_source_or_contents() {
+    let npm = |packages: &[Locked]| {
+        vec![
+            ("package.json", root_manifest(packages, "npm@10.0.0")),
+            ("package-lock.json", npm_lock(packages)),
+        ]
+    };
+    assert_source_changes(
+        "npm",
+        source_changes("npm", [npm(&SOURCES_BEFORE), npm(&SOURCES_AFTER)]),
+        "https://registry.npmjs.org",
+    );
+
+    let classic = |packages: &[Locked]| {
+        vec![
+            ("package.json", root_manifest(packages, "yarn@1.22.22")),
+            ("yarn.lock", yarn_classic_lock(packages)),
+        ]
+    };
+    assert_source_changes(
+        "yarn classic",
+        source_changes("yarn-classic", [classic(&SOURCES_BEFORE), classic(&SOURCES_AFTER)]),
+        "https://registry.npmjs.org",
+    );
+
+    let pnpm = |packages: &[Locked], npmrc: &str| {
+        vec![
+            ("package.json", root_manifest(packages, "pnpm@9.0.0")),
+            ("pnpm-lock.yaml", pnpm_lock(packages)),
+            (".npmrc", npmrc.to_owned()),
+        ]
+    };
+    let private_scope = "@acme:registry=https://npm.example.net/\n//npm.example.net/:_authToken=SECRET_TOKEN\n";
+    assert_source_changes(
+        "pnpm",
+        source_changes(
+            "pnpm",
+            [
+                pnpm(&SOURCES_BEFORE, "auto-install-peers=true\n"),
+                pnpm(&SOURCES_AFTER, private_scope),
+            ],
+        ),
+        "https://registry.npmjs.org",
+    );
+
+    let berry = |packages: &[Locked], yarnrc: &str| {
+        vec![
+            ("package.json", root_manifest(packages, "yarn@4.5.0")),
+            ("yarn.lock", berry_lock(packages)),
+            (".yarnrc.yml", yarnrc.to_owned()),
+        ]
+    };
+    let private_scope = "npmScopes:\n  acme:\n    npmRegistryServer: \"https://npm.example.net\"\n    npmAuthToken: SECRET_TOKEN\n";
+    assert_source_changes(
+        "yarn berry",
+        source_changes(
+            "yarn-berry",
+            [
+                berry(&SOURCES_BEFORE, "nodeLinker: node-modules\n"),
+                berry(&SOURCES_AFTER, private_scope),
+            ],
+        ),
+        "https://registry.yarnpkg.com",
+    );
+
+    let bun = |packages: &[Locked]| {
+        vec![
+            ("package.json", root_manifest(packages, "bun@1.2.23")),
+            ("bun.lock", bun_lock(packages)),
+        ]
+    };
+    assert_source_changes(
+        "bun",
+        source_changes("bun", [bun(&SOURCES_BEFORE), bun(&SOURCES_AFTER)]),
+        "https://registry.npmjs.org",
+    );
+}
+
+#[test]
+fn a_registry_configured_for_every_package_moves_every_package_s_host() {
+    // pnpm and Yarn Berry never record a registry package's URL: the configuration names the registry.
+    let files = |npmrc: &str| {
+        vec![
+            ("package.json", root_manifest(&SOURCES_BEFORE, "pnpm@9.0.0")),
+            ("pnpm-lock.yaml", pnpm_lock(&SOURCES_BEFORE)),
+            (".npmrc", npmrc.to_owned()),
+        ]
+    };
+    let (base, head, comparison) = source_changes(
+        "pnpm-default",
+        [files(""), files("registry=https://ci:SECRET@mirror.example.net/npm/\n")],
+    );
+    for name in ["@acme/widgets", "ms"] {
+        assert_eq!(data(&base, name)["source"]["host"], "https://registry.npmjs.org");
+        assert_eq!(data(&head, name)["source"]["host"], "https://mirror.example.net");
+    }
+    assert!(!head.to_string().contains("SECRET"));
+    assert_eq!(comparison["changes"].as_array().unwrap().len(), 4, "{comparison:#}");
 }

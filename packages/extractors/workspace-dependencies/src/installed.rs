@@ -149,10 +149,17 @@ impl Transitive<'_> {
         for index in self.reached {
             let package = &self.installed[*index];
             let from = &self.ids[index];
+            let mut data = json!({"name":package.name,"version":package.version});
+            if let Some(source) = &package.source {
+                data["source"] = source.to_json();
+            }
+            if let Some(integrity) = &package.integrity {
+                data["integrity"] = integrity.to_json();
+            }
             graph.external.insert(
                 from.clone(),
                 json!({"id":from,"kind":"external-package","label":package.name,
-                    "data":{"name":package.name,"version":package.version},"confidence":"authoritative","evidence":evidence}),
+                    "data":data,"confidence":"authoritative","evidence":evidence}),
             );
             for dependency in &package.dependencies {
                 // The target's version is its own data, so a transitive relationship
@@ -212,6 +219,8 @@ mod tests {
         Installed {
             name: name.to_owned(),
             version: version.to_owned(),
+            source: None,
+            integrity: None,
             dependencies: uses
                 .iter()
                 .map(|target| Dependency {

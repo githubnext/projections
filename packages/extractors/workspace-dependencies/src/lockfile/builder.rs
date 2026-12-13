@@ -1,6 +1,6 @@
 //! Installed packages collected while parsing a lockfile.
 
-use super::{Dependency, Installed, Target};
+use super::{Dependency, Installed, Origin, Target};
 use std::collections::BTreeMap;
 
 /// Installed packages collected while parsing: one per name and version, with
@@ -9,16 +9,20 @@ use std::collections::BTreeMap;
 pub(super) struct Builder {
     index: BTreeMap<(String, String), usize>,
     packages: Vec<(String, String)>,
+    origins: Vec<Origin>,
     raw: Vec<BTreeMap<(&'static str, String), Option<String>>>,
 }
 
 impl Builder {
-    pub(super) fn add(&mut self, name: &str, version: &str) -> usize {
+    /// The package `name` at `version`, from `origin`; the first place it was installed decides its origin, as it
+    /// does its dependencies.
+    pub(super) fn add(&mut self, name: &str, version: &str, origin: Origin) -> usize {
         let key = (name.to_owned(), version.to_owned());
         if let Some(index) = self.index.get(&key) {
             return *index;
         }
         self.packages.push(key.clone());
+        self.origins.push(origin);
         self.raw.push(BTreeMap::new());
         self.index.insert(key, self.packages.len() - 1);
         self.packages.len() - 1
@@ -48,6 +52,7 @@ impl Builder {
             .iter()
             .map(|old| {
                 let (name, version) = self.packages[*old].clone();
+                let Origin { source, integrity } = self.origins[*old].clone();
                 let dependencies = self.raw[*old]
                     .iter()
                     .map(|((kind, key), range)| Dependency {
@@ -60,6 +65,8 @@ impl Builder {
                 Installed {
                     name,
                     version,
+                    source,
+                    integrity,
                     dependencies,
                 }
             })

@@ -48,6 +48,7 @@ mod terraform;
 mod tetragon;
 mod timeouts;
 mod typescript;
+pub mod unknown;
 mod vendored;
 
 use authored::authored;

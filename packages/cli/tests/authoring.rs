@@ -2655,6 +2655,77 @@ fn a_sweep_where_every_extraction_failed_says_so_and_fails() {
     assert!(error.contains("timed out") && error.contains("execution.timeoutMs"), "{error}");
 }
 
+/// A `-p` ID that names no projection fails the sweep before it starts, saying which ID and what it most likely
+/// meant. It used to fail only its own row, and a sweep that extracted nothing exited 0, as one whose every projection
+/// needs --trust still does.
+#[test]
+#[cfg(unix)]
+fn a_sweep_of_an_unknown_projection_fails_and_suggests_the_nearest() {
+    let repo = repository(None);
+    let root = repo.path();
+    let workflow = |job: &str| {
+        fs::write(
+            root.join(".github/workflows/ci.yml"),
+            format!("on: push\njobs:\n  {job}:\n    runs-on: x\n"),
+        )
+        .unwrap();
+    };
+    fs::create_dir_all(root.join(".github/workflows")).unwrap();
+    workflow("build");
+    fs::create_dir_all(root.join(".github/projections/custom")).unwrap();
+    fs::write(
+        root.join(".github/projections/custom/projection.json"),
+        serde_json::to_vec(&json!({"id": "custom", "renderer": "graph",
+            "extractor": {"command": ["/bin/sh", "-c", "exit 3"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    for job in ["test", "lint"] {
+        workflow(job);
+        git(root, &["commit", "--quiet", "-am", &format!("Run {job}")]);
+    }
+
+    // The extractor's ID fails before anything is swept, naming the extractor's projection: in text on stderr, and
+    // with --json as the error document.
+    let unknown = "github-actions-jobs is neither a projection this repository defines nor one explore proposes for it; did you mean `github-actions-jobs-ci`?";
+    let output = cli(root, &["explore", "--sweep", "-p", "github-actions-jobs"]);
+    assert!(output.stdout.is_empty(), "{}", String::from_utf8_lossy(&output.stdout));
+    let stderr = fail(output);
+    assert!(stderr.contains(unknown), "{stderr}");
+    assert!(!stderr.contains("Swept"), "{stderr}");
+    let output = cli(root, &["explore", "--sweep", "--json", "-p", "github-actions-jobs"]);
+    assert!(!output.status.success());
+    let error: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(error["format"], "projections.error", "{error}");
+    assert!(error["error"]["message"].as_str().unwrap().starts_with(unknown), "{error}");
+    // Far from any, it is named alone; a known ID beside it doesn't hide it.
+    let output = cli(
+        root,
+        &["explore", "--sweep", "-p", "github-actions-jobs-ci", "-p", "no-such-projection"],
+    );
+    let stderr = fail(output);
+    assert!(
+        stderr.contains("no-such-projection is neither a projection this repository defines nor one explore proposes for it\n"),
+        "{stderr}"
+    );
+    assert!(!stderr.contains("github-actions-jobs-ci is neither"), "{stderr}");
+
+    // A candidate still sweeps.
+    let swept: Value = serde_json::from_str(&succeed(cli(
+        root,
+        &["explore", "--sweep", "--json", "-p", "github-actions-jobs-ci"],
+    )))
+    .unwrap();
+    assert_eq!(swept["projections"][0]["projection"], "github-actions-jobs-ci", "{swept}");
+    assert_eq!(swept["projections"][0]["status"], "ready", "{swept}");
+    // A defined projection that needs --trust is skipped, extracting nothing, and the sweep still succeeds.
+    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json", "-p", "custom"]))).unwrap();
+    assert_eq!(swept["projections"][0]["status"], "trust", "{swept}");
+    assert_eq!(swept["cells"], json!([]), "{swept}");
+}
+
 /// A projection whose subject a change adds, and whose extractor fails once it is there, ran only on nothing at the
 /// change's parent and on an older change without it: that doesn't show it can run here, so every extraction failed
 /// and it is blocked, as one that failed at both revisions is, never ready with the failed signal.

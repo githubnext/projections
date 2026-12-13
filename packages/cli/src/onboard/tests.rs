@@ -63,6 +63,13 @@ fn adopting_previews_writes_and_never_replaces() {
     let error = adopt(flat.path(), &candidates, &ids, &[], None, true).unwrap_err();
     assert!(format!("{error:#}").contains("run `projections migrate`"), "{error:#}");
     assert!(format!("{unknown:#}").contains("it proposes files"), "{unknown:#}");
+    assert!(!format!("{unknown:#}").contains("did you mean"), "{unknown:#}");
+    // A near miss says what it most likely meant.
+    let near = adopt(root.path(), &candidates, &["file".to_owned()], &[], None, true).unwrap_err();
+    assert!(
+        format!("{near:#}").ends_with("(it proposes files); did you mean `files`?"),
+        "{near:#}"
+    );
 }
 
 #[test]

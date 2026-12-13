@@ -56,8 +56,9 @@ fn the_go_sdk_uses_only_the_standard_library() {
                 .collect::<Vec<_>>()
                 .join("\n"),
         };
-        for import in imports.split_whitespace().filter(|word| word.starts_with('"')) {
-            let path = import.trim_matches('"');
+        // A path is quoted either way Go allows: "x" or `x`.
+        for import in imports.split_whitespace().filter(|word| word.starts_with(['"', '`'])) {
+            let path = import.trim_matches(['"', '`']);
             assert!(
                 path == module || path.starts_with(&format!("{module}/")) || !path.split('/').next().unwrap().contains('.'),
                 "{path} in {} is not a standard library package",

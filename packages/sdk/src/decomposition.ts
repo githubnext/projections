@@ -48,21 +48,21 @@ export class Namespace {
   }
 }
 
-export interface Node<T extends Data = Data> extends Pick<Entity, 'evidence' | 'confidence' | 'previousIds'> {
+export interface Node<T extends object = Data> extends Pick<Entity, 'evidence' | 'confidence' | 'previousIds'> {
   readonly id: string
   readonly kind: string
   readonly label: string
   readonly data?: T
 }
 
-export interface Edge<T extends Data = Data> extends Pick<Entity, 'evidence' | 'confidence' | 'previousIds'> {
+export interface Edge<T extends object = Data> extends Pick<Entity, 'evidence' | 'confidence' | 'previousIds'> {
   readonly kind: string
   readonly from: string
   readonly to: string
   readonly data?: T
 }
 
-export interface Relationship<T extends Data = Data> extends Edge<T> {
+export interface Relationship<T extends object = Data> extends Edge<T> {
   readonly id: string
 }
 
@@ -82,7 +82,7 @@ export class Graph {
   }
 
   /** Draw an extension item in an unreserved namespace. */
-  draw<T extends Data>(node: Node<T>): void {
+  draw<T extends object>(node: Node<T>): void {
     const colon = node.id.indexOf(':')
     if (colon < 0) throw new RangeError(`Node ${JSON.stringify(node.id)} needs a namespace`)
     new Namespace(node.id.slice(0, colon), this.reserved).id(node.id.slice(colon + 1))
@@ -90,18 +90,19 @@ export class Graph {
   }
 
   /** Add a built-in item. Like the Go pilot's Entity, this is a low-level escape hatch. */
-  entity<T extends Data>(node: Node<T>): void {
+  entity<T extends object>(node: Node<T>): void {
     checkNode(node)
-    if (!this.nodes.has(node.id)) this.nodes.set(node.id, structuredClone(node))
+    if (!this.nodes.has(node.id)) this.nodes.set(node.id, copyNode(node))
   }
 
-  connect<T extends Data>(edge: Edge<T>): void {
+  connect<T extends object>(edge: Edge<T>): void {
     if ([edge.kind, edge.from, edge.to].some(value => typeof value !== 'string' || !value.trim())) {
       throw new TypeError('An edge needs a kind and both endpoints')
     }
-    if (edge.data !== undefined) checkData(edge.data)
+    const {data, ...fields} = edge
+    if (data !== undefined) checkData(data)
     const id = relationshipId(edge.kind, edge.from, edge.to)
-    if (!this.edges.has(id)) this.edges.set(id, structuredClone({...edge, id}))
+    if (!this.edges.has(id)) this.edges.set(id, structuredClone({...fields, id, ...(data === undefined ? {} : {data})}))
   }
 
   entities(): Node[] {
@@ -113,12 +114,12 @@ export class Graph {
   }
 }
 
-function checkData(data: unknown): void {
+function checkData(data: unknown): asserts data is Data {
   if (typeof data !== 'object' || data === null || Array.isArray(data)) throw new TypeError('Item data must be a JSON object')
   canonicalJson(data)
 }
 
-function checkNode(node: Node): void {
+function checkNode(node: Node<object>): void {
   if (
     typeof node.id !== 'string' ||
     !node.id.trim() ||
@@ -129,6 +130,13 @@ function checkNode(node: Node): void {
     throw new TypeError('A node needs an id, kind and label')
   }
   if (node.data !== undefined) checkData(node.data)
+}
+
+function copyNode(node: Node<object>): Node {
+  const {data, ...fields} = node
+  if (data === undefined) return structuredClone(fields)
+  checkData(data)
+  return structuredClone({...fields, data})
 }
 
 function compareId(left: {id: string}, right: {id: string}): number {
@@ -160,13 +168,13 @@ export class Flow<Analysis, Step = never> {
     this.graph = new Graph(reserved)
   }
 
-  addEntry<T extends Data>(namespace: string, key: string, label: string, data: T, steps: readonly Step[]): Entry<Step> {
+  addEntry<T extends object>(namespace: string, key: string, label: string, data: T, steps: readonly Step[]): Entry<Step> {
     const id = new Namespace(namespace, this.graph.reserved).id(key)
     return this.entry({id, kind: namespace, label, data}, steps)
   }
 
   /** Add a built-in entry, including one in a reserved namespace. */
-  entry<T extends Data>(node: Node<T>, steps: readonly Step[]): Entry<Step> {
+  entry<T extends object>(node: Node<T>, steps: readonly Step[]): Entry<Step> {
     if (this.entriesSealed) throw new Error('Entries cannot be added after reach; put the pass before reach')
     checkNode(node)
     const existing = this.startingPoints.get(node.id)
@@ -176,8 +184,10 @@ export class Flow<Analysis, Step = never> {
     }
     const entrySteps: Step[] = []
     const entry: Entry<Step> = {
-      ...structuredClone(node),
-      steps: entrySteps,
+      ...copyNode(node),
+      get steps() {
+        return [...entrySteps]
+      },
       run: step => {
         if (this.entriesSealed) throw new Error('Entry steps cannot be added after reach')
         if (!entrySteps.includes(step)) entrySteps.push(step)

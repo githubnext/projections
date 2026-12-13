@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {Flow, Graph, Namespace, Passes, type Pass} from '../src/decomposition.ts'
+import {Flow, Graph, Namespace, Passes, type Node, type Pass} from '../src/decomposition.ts'
 import {compose} from '../src/decomposition-testing.ts'
 import {extraction} from '../src/extractor/result.ts'
 
@@ -42,7 +42,11 @@ test('graph and entries enforce namespaces, object data and stable identity', ()
   assert.throws(() => graph.draw({id: 'no-colon', kind: 'x', label: 'x'}), /namespace/u)
   assert.throws(() => new Namespace('bad_prefix', []).id('x'), /namespace/u)
   assert.throws(() => new Namespace('widget', []).id(''), /nonempty/u)
-  graph.draw({id: 'widget:b', kind: 'widget', label: 'B', data: {rank: 1}})
+  interface WidgetData {
+    rank: number
+  }
+  const typed: Node<WidgetData> = {id: 'widget:b', kind: 'widget', label: 'B', data: {rank: 1}}
+  graph.draw(typed)
   graph.draw({id: 'widget:a', kind: 'widget', label: 'A'})
   graph.draw({id: 'widget:b', kind: 'widget', label: 'ignored'})
   graph.connect({kind: 'uses', from: 'widget:a', to: 'widget:b', data: {enabled: true}})
@@ -57,6 +61,8 @@ test('graph and entries enforce namespaces, object data and stable identity', ()
   flow.addEntry('widget', 'a', 'ignored', {}, ['step', 'other'])
   flow.entry({id: 'route:a', kind: 'route', label: 'Route'}, ['handler'])
   assert.deepEqual(flow.entries()[0]?.steps, ['step', 'other'])
+  Reflect.set(entry.steps, 0, 'changed')
+  assert.deepEqual(entry.steps, ['step', 'other'])
   flow.finish()
   assert.deepEqual(
     flow.graph.entities().map(item => item.id),

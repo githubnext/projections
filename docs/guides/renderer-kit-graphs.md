@@ -113,18 +113,13 @@ whole, then the most of the cards their changed relationships join, in the room
 the host's bands leave; its edges then move off cards they would cut, but never
 so far that a changed card it showed leaves the view.
 
-**Changing scope.** Switching between the Changes scope and All lays the same
-document out again, and the canvas moves from one layout to the other on one
-clock (`viewChangeMs`) rather than redrawing. The card in view that both scopes
-draw, a changed one first and then the one nearest the view's centre, stays
-where it is on screen at the scale drawn, and the rest of the drawing moves
-around it, so the view never snaps to the other layout's framing. A card a fold
-stands for (a neighbour group's member, or what a card presents through
-`aliases`) opens out of the fold's card as it fades in and folds back into it as
-it fades out, the same frames backwards. A relationship only one scope draws
-keeps its route attached to its cards while they move, and fades with the card
-that brings or takes it. With reduced motion the new layout is drawn at once,
-with the same card kept in place.
+**Changing scope.** Switching between Changes and All moves from one layout to
+the other on one clock (`viewChangeMs`). The card in view both scopes draw (a
+changed one first) stays where it is on screen at the scale drawn, and the rest
+moves around it. A fold's members (a neighbour group's, or a card's `aliases`)
+open out of its card and fold back into it; a relationship only one scope draws
+stays on its cards and fades with them. Reduced motion draws the new layout at
+once, the same card kept in place.
 
 Hubs widen automatically to provide a separate port for each incoming
 relationship (`fanInWidths`). Routes from a sibling block are counted once

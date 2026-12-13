@@ -1,14 +1,21 @@
-// Large architecture comparisons: unchanged module boundaries collapse into one summary card each, with their
-// relationships joined to it.
+// Large architectures: unchanged module boundaries collapse into one summary card each, and many unchanged components
+// of one kind that nothing contains into one card per kind (`kindFolds`), with their relationships joined to the card.
 import type {Entity, Relationship} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import type {SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
 import {compareIds, isChanged, moduleGroups, type ComparisonModel} from '@githubnext/projections-renderer-kit'
+import {besideFirstReach, foldCards, kindFolds, type KindFold} from './folds.js'
 import {collapseLimit} from './limits.js'
 import {containersOf, restMembers, unionGraph} from './union.js'
 
-export {collapseAbove, oneRevisionCollapseAbove} from './limits.js'
+export {besideFirstReach, foldKey, foldPrefix, type KindFold} from './folds.js'
+export {collapseAbove, kindFoldMinimum, listedKindFoldMinimum, oneRevisionCollapseAbove} from './limits.js'
 
-/** Summary cards, the cards that collapse an expanded boundary again, and their links: drawn, never selected. */
+/**
+ * Summary cards, the cards that collapse an expanded boundary again, kind folds and their links: drawn, never selected.
+ * Their IDs only name them within a view; whether an ID is one of them is the view's to say (`ArchitectureView.synthetic`),
+ * never its prefix, since an extraction's own IDs may start with anything (`boundary:storage:write`).
+ */
 export const summaryPrefix = 'boundary:'
 export const restPrefix = 'boundary-rest:'
 export const collapsePrefix = 'boundary-collapse:'
@@ -39,14 +46,15 @@ export interface ArchitectureView {
   /** Whether the architecture is large enough to collapse (whatever is expanded now). */
   collapsible: boolean
   cards: ReadonlyMap<string, BoundaryCard>
+  /** The kind folds' cards, by card ID. */
+  folds: ReadonlyMap<string, KindFold>
+  /** The IDs of every card and link the view adds: drawn, never selected. */
+  synthetic: ReadonlySet<string>
   /** Each joined link's collapsed boundaries, which activating it expands. */
   links: ReadonlyMap<string, readonly string[]>
-  /** The boundary each component a summary card hides is in. */
+  /** What opens each component a card hides: its boundary's ID, or its kind fold's key (`foldKey`). */
   hidden: ReadonlyMap<string, string>
 }
-
-export const isSynthetic = (id: string) =>
-  id.startsWith(summaryPrefix) || id.startsWith(restPrefix) || id.startsWith(collapsePrefix) || id.startsWith(linkPrefix)
 
 const shown = <T>(row: EntityChange<T>): T => (row.after ?? row.before)!
 
@@ -74,6 +82,9 @@ export function architectureView(
   expansion: Expansion,
   pinned: ReadonlySet<string>,
   limit = collapseLimit(model.mode),
+  noun: (kind: string) => SummaryNoun | undefined = () => undefined,
+  locale?: string,
+  listed: ReadonlySet<string> = new Set(),
 ): ArchitectureView {
   // The boundaries, and what each holds, are exactly those the canvas draws: `moduleGroups` over the union of both
   // revisions it lays out (see `unionGraph`). Containment-only entities of the boundary kinds become boundaries, none
@@ -84,7 +95,15 @@ export function architectureView(
   const parent = new Map<string, string>()
   for (const [boundary, members] of children) for (const member of members) if (!parent.has(member)) parent.set(member, boundary)
   const collapsible = model.entities.filter(row => !boundaries.has(row.id)).length > limit
-  const none: ArchitectureView = {model, collapsible, cards: new Map(), links: new Map(), hidden: new Map()}
+  const none: ArchitectureView = {
+    model,
+    collapsible,
+    cards: new Map(),
+    folds: new Map(),
+    synthetic: new Set(),
+    links: new Map(),
+    hidden: new Map(),
+  }
   if (!collapsible || expansion === 'all') return none
 
   const descendants = (id: string): string[] => (children.get(id) ?? []).flatMap(child => [child, ...descendants(child)])
@@ -123,7 +142,8 @@ export function architectureView(
   )
   const partial = [...rests.keys()].filter(id => !expansion.has(id))
   const reopened = [...rests.keys()].filter(id => expansion.has(id))
-  if (!collapsed.length && !opened.length && !rests.size) return none
+  const kinds = kindFolds(model, boundaries, containers, quiet, listed)
+  if (!collapsed.length && !opened.length && !rests.size && !kinds.length) return none
 
   const boundary = (id: string) => shown(model.entities.find(row => row.id === id)!)
   const label = (id: string) => boundary(id).label
@@ -158,6 +178,13 @@ export function architectureView(
     cards.set(card, {boundary: id, count: members.length, open: false, rest: true})
     extra.push(unchanged({id: card, kind: 'unchanged', label: components(members.length), data: {count: members.length, collapsed: true}}))
   }
+  // Each kind fold's card stands for its components unless the person opened it (see `foldCards`).
+  const {folds, cards: foldRows, members} = foldCards(kinds, key => expansion.has(key), noun, locale)
+  for (const [member, card] of members) {
+    cardOf.set(member, card)
+    hidden.set(member, card)
+  }
+  extra.push(...foldRows.map(unchanged))
   // A collapse card closes what the person opened: a whole boundary, or an open one's unchanged components.
   const closing = [...opened.map(id => [id, count(id)] as const), ...reopened.map(id => [id, rests.get(id)!.length] as const)]
   for (const [id, total] of closing) {
@@ -182,22 +209,27 @@ export function architectureView(
     const key = `${source}->${target}`
     const entry = joined.get(key) ?? {from: source, to: target, kinds: [], boundaries: new Set<string>()}
     entry.kinds.push(shown(row).kind)
-    for (const card of cardsAt) if (card) entry.boundaries.add(cards.get(card)!.boundary)
+    for (const card of cardsAt) if (card) entry.boundaries.add(cards.get(card)?.boundary ?? card)
     joined.set(key, entry)
   }
+  for (const key of besideFirstReach(joined, id => cards.has(id) || folds.has(id))) joined.delete(key)
   const links = new Map<string, readonly string[]>()
+  // The links the view adds, as against the document's own relationships it keeps.
+  const added: string[] = []
   for (const [key, entry] of [...joined].toSorted(([a], [b]) => compareIds(a, b))) {
     const id = `${linkPrefix}${key}`
+    added.push(id)
     const kind = entry.kinds.includes('contains') ? 'contains' : entry.kinds.toSorted(compareIds)[0]!
     relationships.push(unchanged({id, kind, from: entry.from, to: entry.to, data: {count: entry.kinds.length}}))
     if (kind !== 'contains') links.set(id, [...entry.boundaries].toSorted(compareIds))
   }
   for (const id of [...opened, ...reopened]) {
-    relationships.push(
-      unchanged({id: `${linkPrefix}${id}->${collapsePrefix}${id}`, kind: 'contains', from: id, to: `${collapsePrefix}${id}`}),
-    )
+    const link = `${linkPrefix}${id}->${collapsePrefix}${id}`
+    added.push(link)
+    relationships.push(unchanged({id: link, kind: 'contains', from: id, to: `${collapsePrefix}${id}`}))
   }
 
+  const synthetic = new Set([...extra.map(row => row.id), ...added])
   const entityRow = {before: new Map(model.entityRow.before), after: new Map(model.entityRow.after)}
   for (const row of extra) {
     entityRow.before.set(row.id, row.id)
@@ -219,6 +251,8 @@ export function architectureView(
     },
     collapsible,
     cards,
+    folds,
+    synthetic,
     links,
     hidden,
   }

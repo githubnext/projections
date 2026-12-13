@@ -205,7 +205,9 @@ adopt.
    candidate once it has finished (`status` `ready`; `trust` when it runs
    repository code and needs `--trust`: ask before passing it; or `timedOut`
    when its extraction timed out on 3 consecutive revisions, so the sweep
-   skipped the rest and says how many in `skipped`); and the last, `summary`,
+   skipped the rest and says how many in `skipped`; one that failed the same
+   way on 3 consecutive revisions has the rest skipped too, each skipped cell
+   saying why); and the last, `summary`,
    is the whole result, as `--json` prints it, with ready rows best first. A
    timed-out projection isn't quiet: it showed nothing because it never
    finished, so raise its `execution.timeoutMs` or leave it out. Each ready
@@ -418,7 +420,11 @@ compared and what you couldn't verify.
    `--definition-revision working-tree` does.
 
 5. **Check it end to end** before you say it works (the `check` tool runs
-   the same checks, and `render: true` adds the renderer checks):
+   the same checks, and `render: true` adds the renderer checks). While editing
+   the definition, extractor, or comparator, use
+   `projections check -p <id> --trust --no-render`. For renderer changes, use
+   `projections check -p <id> --trust --scenario working-tree` to check one
+   scenario. Run the full check before committing:
 
    ```sh
    projections check -p <id> --trust                       # every check, pass/fail/warn/skip
@@ -698,7 +704,8 @@ expect.
 `ContentView` sets its cards and tables in from the frame by the same stage
 padding on all four sides, as every host expects; don't pad or margin around it. The
 checks fail on any color, font size, spacing or radius that isn't a theme
-token, and name the token to use. `/renderer` is the host protocol client
+token (spacing with text on one side excepted: text has no hard edge), and name
+the token to use. `/renderer` is the host protocol client
 underneath it (`/renderer/react` its React hooks), `/vite` the build,
 `/testing` the checks and `/schemas` the document types. It needs Node and npm,
 like any front end. (npm 11 may warn that esbuild's install script isn't covered by
@@ -990,6 +997,13 @@ tokens, but they can't tell whether it reads well:
   word like "Job" or "Service") above it and at most one muted line below.
   Everything else in the card is quieter. A count or note belongs beside a
   label, never alone on a line.
+- **Wrap before you cut.** A title or value that doesn't fit its line wraps
+  between its words and its box grows (up to three lines for a title); cut it
+  with an ellipsis only past that, keeping the part that tells it apart (the
+  kit's `BreakableText`, `cardLabelLines` and `cutKeepingEnd`; see
+  [wrap before truncating](https://github.com/githubnext/projections/blob/main/docs/guides/renderer-kit-type.md#wrap-before-truncating)).
+  Never cut text on one line with CSS (`text-overflow: ellipsis`) where its row
+  could take another line; `wrap-before-cut` fails it.
 - **An icon says what kind of thing, and only that.** A projection is mostly
   text, so a small icon lets the eye land on what kind of thing changed before
   reading. Use the SDK's subjects (`subjectIconNames`: `route`, `command`,
@@ -1030,7 +1044,12 @@ Fix what fails, redraw and check again before showing the person.
 ## Comparator
 
 Leave `comparator` out of the definition unless the default comparison
-misses what a change means. Configure the default one first for order:
+misses what a change means, or a built-in comparator fits: a public-API
+projection (`go-public-api`, `dotnet-public-api`, `typescript-public-api`,
+`rust-public-api`, with the `api` renderer) names `"comparator":
+"api-compatibility"`, which ships with the CLI and classifies each change as
+breaking, additive or compatible for review (never as a CI gate); explore
+proposes it, so keep it when adopting. Configure the default one first for order:
 `{"comparator": {"options": {"order": {"by": "dependents", "direction": "descending"}}}}`.
 Write a custom one when the domain knows something about change that the
 extraction can't say alone, because only the comparator sees both revisions:

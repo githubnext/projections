@@ -4,6 +4,7 @@
 import type {RepoFacts} from './ci-facts.ts'
 import {executions, type CiPlan, type Execution} from './ci-plan.ts'
 import {changes, holds, resolveGroups, type CiRules, type Context, type When} from './ci-rules.ts'
+import {changedPathsShown, fewItems} from '../constants.ts'
 
 export interface Trace {
   holds: boolean
@@ -25,8 +26,11 @@ export interface Explanation {
   checks: Execution[]
 }
 
-const few = (items: readonly string[], limit = 4) =>
+const few = (items: readonly string[], limit = fewItems) =>
   items.length > limit ? `${items.slice(0, limit).join(', ')} and ${items.length - limit} more` : items.join(', ')
+
+/** Whether a matrix job's entry runs: the plan lists the entries it runs, and a job it doesn't plan runs none. */
+const matrixRuns = (planned: boolean | string[] | undefined, entry: string) => Array.isArray(planned) && planned.includes(entry)
 
 /** The chain from a reached unit back to the touched one it depends on: [unit, via, …, touched]. */
 function chain(plan: CiPlan, unit: string): string[] {
@@ -65,7 +69,7 @@ export function trace(when: When, context: Context, plan: CiPlan): Trace {
   }
   if ('changes' in when) {
     const what = Array.isArray(when.changes)
-      ? `changes ${few(when.changes, 6)}`
+      ? `changes ${few(when.changes, changedPathsShown)}`
       : when.changes.facts === 'coverage'
         ? 'changes a file a coverage gate watches'
         : 'changes a file a cargo-mutants configuration examines'
@@ -104,7 +108,7 @@ export function explain(plan: CiPlan, rules: CiRules, facts: RepoFacts): Explana
       ? [{check: job, runs: plan.jobs[job] === true, why: traced(job, definition.when)}]
       : definition.matrix.map(entry => ({
           check: `${job} (${entry.name})`,
-          runs: (plan.jobs[job] as string[]).includes(entry.name),
+          runs: matrixRuns(plan.jobs[job], entry.name),
           why: traced(job, entry.when),
         })),
   )

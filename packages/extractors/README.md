@@ -17,7 +17,7 @@ with its code, README, fixtures and any ecosystem helper together:
 | `catalog/` | The registry of the built-in extractors, in published order ([catalog](catalog/README.md)) |
 | `dotnet-support/` | The shared .NET helper and build orchestration for `dotnet-public-api`, `dotnet-di` and `efcore-schema` ([.NET support](dotnet-support/README.md)) |
 | `typescript-support/` | Builds the self-contained Node helper for `typescript-public-api`, `effect-di` and `nestjs-di`, and the Rust code that runs it ([TypeScript support](typescript-support/README.md)) |
-| `go-support/` | The shared Go helper and toolchain runner for Go extractors ([Go support](go-support/README.md)) |
+| `go-support/` | The toolchain runner for the Go extractors, whose programs are in the Go SDK ([Go support](go-support/README.md)) |
 | `ruby-support/` | The reader for declarative Ruby and ActiveSupport's inflections that `rails-schema` and `rails-routes` share ([Ruby support](ruby-support/README.md)) |
 | `elixir-support/` | The reader for Elixir source that `phoenix-routes` and `ecto-schema` share ([Elixir support](elixir-support/README.md)) |
 | `swift-support/` | The Swift lexer, package manifest readers and `Package.resolved` shared by the Swift extractors ([Swift support](swift-support/README.md)) |
@@ -45,7 +45,7 @@ verifies it on every use (see
 <!-- prettier-ignore -->
 | Path | Source |
 | --- | --- |
-| `helpers/go` | `go-support/helper`, which uses only the Go standard library |
+| `helpers/go` | `sdk-go`, the Go SDK module, whose programs the Go built-ins run; it uses only the Go standard library |
 | `helpers/dotnet` | The slim prebuilt `dotnet-support/helper` (`Projections.Dotnet.dll`, `.deps.json` and `.runtimeconfig.json`, first-party code only), published by `dotnet-support/scripts/publish.mjs` |
 | `helpers/python` | `django-schema/helper` |
 | `helpers/python-public-api` | `python-public-api/helper`, which uses only Python's standard library |
@@ -67,6 +67,7 @@ with an explicit error, never a fallback.
 | `nestjs-di` | Node.js 20+, the repository's own installed `typescript` 5.x/6.x and `@nestjs/core` 9.3+ ([NestJS](nestjs-di/README.md)) |
 | `swift-public-api` | The package's Swift toolchain 5.9+, which builds it, when not importing symbol graphs ([Swift public API](swift-public-api/README.md)) |
 | `go-public-api` | Go 1.24+ ([Go public API](go-public-api/README.md), [Go support](go-support/README.md)) |
+| `go-request-flows` | Go 1.24+; it type-checks the module and never runs it ([Go request flows](go-request-flows/README.md), [Go support](go-support/README.md)) |
 | `rust-public-api` | The project's Cargo with a nightly toolchain for rustdoc JSON format 61 ([Rust public API](rust-public-api/README.md)) |
 | `dotnet-public-api`, `dotnet-di`, `efcore-schema` | .NET SDK 8.0.100+; the slim helper ships prebuilt and uses the SDK's Roslyn and the application's own dependency injection and EF Core ([.NET support](dotnet-support/README.md)) |
 | `django-schema` | Python with the project's Django ([Django](django-schema/README.md)) |

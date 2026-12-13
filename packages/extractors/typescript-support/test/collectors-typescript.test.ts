@@ -1205,6 +1205,97 @@ test('a wildcard subpath reports each declaration once, and leaves out tests and
     /pattern \x60src\/\*\.ts\x60 needs a subpath key with exactly one \x60\*\x60/u,
   )
 })
+test('a wildcard of modules reaches declarations through the module each declares, as TypeScript resolves them', async t => {
+  const files = {
+    'package.json': JSON.stringify({name: 'library', exports: {'.': './src/index.ts', './types/*': {types: './types/*'}}}),
+    'src/index.ts': 'export const index: number = 1;',
+    'types/payload.d.ts': 'export interface Payload { kind: string }',
+    'types/events.d.mts': 'export interface Event { name: string }',
+  }
+  const labels = async (inputs?: Record<string, Json>): Promise<string[]> =>
+    (await collectTypeScript(await fixture(t, files, 'typescript-public-api', inputs))).entities
+      .filter(node => node.kind !== 'member')
+      .map(node => `${stringData(node, 'subpath')} ${node.label}`)
+      .toSorted()
+  const expected = ['. index', './types/events.mjs Event', './types/payload.js Payload']
+  assert.deepEqual(await labels(), expected)
+  // The same pattern in `inputs.entrypoints`, spelled as the export spells it.
+  assert.deepEqual(await labels({entrypoints: {'.': 'src/index.ts', './types/*': 'types/*'}}), expected)
+})
+test('a subpath a more specific export excludes with null is no entry, as Node resolves it', async t => {
+  const files = {
+    'package.json': JSON.stringify({
+      name: 'library',
+      exports: {'.': './src/index.ts', './types/*': {types: './types/*'}, './types/internal/*': null},
+    }),
+    'src/index.ts': 'export const index: number = 1;',
+    'types/payload.d.ts': 'export interface Payload { kind: string }',
+    'types/internal/state.d.ts': 'export interface State { secret: string }',
+  }
+  const labels = async (inputs?: Record<string, Json>): Promise<string[]> =>
+    (await collectTypeScript(await fixture(t, files, 'typescript-public-api', inputs))).entities
+      .filter(node => node.kind !== 'member')
+      .map(node => `${stringData(node, 'subpath')} ${node.label}`)
+      .toSorted()
+  const expected = ['. index', './types/payload.js Payload']
+  assert.deepEqual(await labels(), expected)
+  // `inputs.entrypoints` takes the same `null`; without it, the pattern reaches the internal modules too.
+  assert.deepEqual(await labels({entrypoints: {'.': 'src/index.ts', './types/*': 'types/*', './types/internal/*': null}}), expected)
+  assert.deepEqual(await labels({entrypoints: [{'.': 'src/index.ts', './types/*': 'types/*', './types/internal/*': null}]}), expected)
+  assert.deepEqual(await labels({entrypoints: {'.': 'src/index.ts', './types/*': 'types/*'}}), [
+    '. index',
+    './types/internal/state.js State',
+    './types/payload.js Payload',
+  ])
+  // A pattern whose matches are all excluded adds nothing, rather than matching nothing.
+  const internalOnly = Object.fromEntries(Object.entries(files).filter(([file]) => file !== 'types/payload.d.ts'))
+  const onlyExcluded = await fixture(t, internalOnly, 'typescript-public-api', {
+    entrypoints: {'.': 'src/index.ts', './types/*': 'types/*', './types/internal/*': null},
+  })
+  assert.deepEqual(
+    (await collectTypeScript(onlyExcluded)).entities.filter(node => node.kind !== 'member').map(node => node.label),
+    ['index'],
+  )
+  await assert.rejects(labels({entrypoints: {'./types/internal/*': null}}), /must name at least one source path/u)
+  await assert.rejects(labels({entrypoints: {'.': 'src/index.ts', './types/internal/*': false}}), /or \x60null\x60 to exclude a subpath/u)
+})
+test('the most specific export key owns a subpath, whatever order the keys are written in', async t => {
+  const files = {
+    'package.json': JSON.stringify({
+      name: 'library',
+      exports: {
+        './types/internal/*': null,
+        './types/*': './types/*',
+        './types/internal/kept': './types/internal/kept.d.ts',
+        './types/special/*': './special/*.d.ts',
+      },
+    }),
+    'types/payload.d.ts': 'export interface Payload { kind: string }',
+    'types/internal/state.d.ts': 'export interface State { secret: string }',
+    'types/internal/kept.d.ts': 'export interface Kept { name: string }',
+    'types/special/shadowed.d.ts': 'export interface Shadowed { name: string }',
+    'special/shadowed.d.ts': 'export interface Special { name: string }',
+  }
+  const labels = async (inputs?: Record<string, Json>): Promise<string[]> =>
+    (await collectTypeScript(await fixture(t, files, 'typescript-public-api', inputs))).entities
+      .filter(node => node.kind !== 'member')
+      .map(node => `${stringData(node, 'subpath')} ${node.label}`)
+      .toSorted()
+  // A key naming the subpath beats a pattern `null`, and a longer pattern beats a shorter one, as in Node.
+  const expected = ['./types/internal/kept Kept', './types/payload.js Payload', './types/special/shadowed Special']
+  assert.deepEqual(await labels(), expected)
+  assert.deepEqual(
+    await labels({
+      entrypoints: {
+        './types/internal/*': null,
+        './types/*': 'types/*',
+        './types/internal/kept': 'types/internal/kept.d.ts',
+        './types/special/*': 'special/*.d.ts',
+      },
+    }),
+    expected,
+  )
+})
 test('conditional exports with conflicting class members fail rather than dropping a surface', async t => {
   const context = await fixture(
     t,
@@ -1506,6 +1597,24 @@ test('actionable diagnostics and missing config/entrypoints fail instead of empt
   await assert.rejects(
     collectTypeScript(await fixture(t, {'package.json': '{"name":"app"}', 'index.ts': 'export const x = 1;'}, 'typescript-public-api')),
     /Cannot identify the public API. Define \x60package.json\x60 \x60exports\x60 or \x60types\x60/u,
+  )
+})
+test('a repository with no declared public API fails before any program is built', async t => {
+  // Building the program would fail on the reference leaving the repository; finding no public API comes first.
+  const files = {
+    'package.json': '{"name":"app"}',
+    'tsconfig.json': '{"references":[{"path":"../outside"}]}',
+    'index.ts': 'export const x = 1;',
+  }
+  await assert.rejects(collectTypeScript(await fixture(t, files, 'typescript-public-api')), /^Error: Cannot identify the public API\./u)
+  // Entry points, or a manifest that declares them, still build it, and fail on the reference.
+  await assert.rejects(
+    collectTypeScript(await fixture(t, files, 'typescript-public-api', {entrypoints: ['index.ts']})),
+    /references must stay within the repository/u,
+  )
+  await assert.rejects(
+    collectTypeScript(await fixture(t, {...files, 'package.json': '{"name":"app","types":"index.ts"}'}, 'typescript-public-api')),
+    /references must stay within the repository/u,
   )
 })
 test('unsafe paths and symlinks leaving the repository are rejected; symlinks inside it are followed', async t => {

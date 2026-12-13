@@ -40,6 +40,7 @@ Built-in extractors that use it by default:
 | Built-in extractor                                                          | Its default `renderer` |
 | --------------------------------------------------------------------------- | ---------------------- |
 | [`workspace-dependencies`](../extractors/workspace-dependencies.md)         | `dependencies`         |
+| [`go-request-flows`](../extractors/go-request-flows.md)                     | `architecture`         |
 | [`cargo-dependencies`](../extractors/cargo-dependencies.md)                 | `dependencies`         |
 | [`swift-package-dependencies`](../extractors/swift-package-dependencies.md) | `dependencies`         |
 | [`xcode-modules`](../extractors/xcode-modules.md)                           | `dependencies`         |
@@ -64,8 +65,10 @@ Each entity renders as a card with its kind in a small header line (`component`
 reads as Component) and its label in monospace underneath. Each relationship
 renders as a directed arrow from source to target. Cards are arranged in layers
 (top to bottom or left to right) so most arrows flow in one direction, and every
-card shares a uniform width sized to its longest text. Text that still overflows
-truncates with an ellipsis, with the full value available in a tooltip.
+card shares a uniform width sized to its longest text, up to the widest card. A
+label longer than that wraps between its words onto up to three lines and the
+card grows to hold them; only a label longer still is cut, keeping its end, with
+the full value in a tooltip.
 
 By default, the graph opens fitted to the viewport unless doing so would push
 the smallest text below 8 px. When that happens, it opens at 8 px on the top row
@@ -131,7 +134,9 @@ project or external service, a window for an executable, a container, a cylinder
 for a database, database server, cache or storage, a radio tower for a broker,
 queue, topic or subscription, and a gear for a parameter or connection string (a
 key for a secret parameter). A card's data can name another through the **Icon**
-control.
+control. A resource an `#if` branch adds says when it applies under its name
+(`when !UsePostgreSQL && UseSqlServer`), unless the **Subtitle** control names
+another field.
 
 Single revisions with up to 60 components render fully expanded; larger graphs
 open at the 8 px text floor on the top row so you can scroll without clicking
@@ -215,12 +220,15 @@ what explains a change and summarizes the rest:
   Selecting it expands that package by one level and turns the card into
   "Collapse 12 packages" to fold it back up (clearing any selection it hides).
   Turn on **All packages** to show everything without summary cards.
-- **One arrow per package.** Shared packages keep only the arrow from the first
-  package that pulls them in, plus any added or removed dependency; extra
-  dependents are counted on the kind line ("Package · +3 dependents"). The count
-  is of the packages this view shows, so an unchanged package's count can differ
-  between a comparison and either revision on its own; it describes the view,
-  not a change. Turn on **Every dependency** to draw all edges.
+- **One arrow per package.** In All, shared packages keep only the arrow from
+  the first package that pulls them in, plus any added or removed dependency.
+  Turn on **Every dependency** to draw all edges. The Changes scope draws every
+  edge between two packages it shows. A package's dependents without a drawn
+  arrow to it (folded into a summary card, left out of the Changes scope, or in
+  All shown as cards whose arrows are left out) are counted on its kind line
+  ("Package · +3 dependents"). The count is of the packages this view shows, so
+  an unchanged package's count can differ between a comparison and either
+  revision on its own; it describes the view, not a change.
 - **Focus highlighting.** Selecting a package highlights both its dependents and
   its dependencies—whether or not every arrow is drawn—and shows the counts in
   the footer (`3 packages depend on debug; it depends on 1 package`).
@@ -417,8 +425,8 @@ cards already in the bar. Each presentation then appends its own summary facts:
   (`18 major upgrades · 6 minor upgrades · 4 patch upgrades · 1 patch downgrade`),
   notes non-orderable or renamed packages (`2 packages changed otherwise`), and
   highlights direct dependency changes (`3 direct dependencies changed`). Cards
-  label version changes as **Upgraded** or **Downgraded**, and Diff mode names
-  the exact bump (**Major upgrade**, **Patch downgrade**).
+  name the exact bump of a version change in every mode (**Major upgrade**,
+  **Patch downgrade**).
 
 Selecting any card or arrow highlights it across every pane and in the host's
 table, where the details panel shows the change and any comparator summary.
@@ -459,8 +467,9 @@ inside the `invoicing` module along with its new dependencies.
 - Layout is automatic—you can't pin cards or assign custom layers, and grouping
   is limited to containment-only `module`s in `architecture` and the boundary
   kinds in `infrastructure`.
-- Outside Diff mode, long labels truncate with an ellipsis; check the tooltip or
-  the host's details panel for the full text.
+- Outside Diff mode, a label longer than three lines on the widest card is cut
+  in its middle, keeping its end; check the tooltip or the host's details panel
+  for the full text.
 - In Diff mode, only `infrastructure` lists attribute-level changes on modified
   cards; other presentations mark the card modified with its label or version
   change, while the host's details panel shows individual fields.

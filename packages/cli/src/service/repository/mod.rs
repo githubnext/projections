@@ -13,6 +13,7 @@ use super::{
     http::{HttpError, json_response, projection_parameter, query_reference, query_value, request_body},
     state::{ServiceState, WORKING_TREE, blocking_runner},
 };
+use crate::runtime::Runner;
 
 pub(super) async fn run_comparator_tests(state: &Arc<ServiceState>, request: Request) -> Result<Response, HttpError> {
     if state.document.is_some() {
@@ -109,12 +110,11 @@ pub(super) async fn definitions(state: &Arc<ServiceState>, query: Option<&str>) 
             let policies = definitions
                 .iter()
                 .map(|definition| {
-                    let mut policy = runner.policy(definition, &reference)?;
+                    let mut policy = Runner::policy(definition);
                     policy["id"] = definition["id"].clone();
                     // The working tree's custom renderer, from its development
-                    // server when one runs. What it serves is the package's
-                    // live sources, not the bundle the trust policy compared,
-                    // so it is offered only with --trust.
+                    // server when one runs. Like the bundle, what it serves is
+                    // repository code, so it is offered only with --trust.
                     let package = (reference == "working-tree")
                         .then(|| crate::dev_server::package(&runner.repo, definition))
                         .flatten();
@@ -125,9 +125,9 @@ pub(super) async fn definitions(state: &Arc<ServiceState>, query: Option<&str>) 
                     if let Some(file) = package.map(|package| package.join("scenarios.json")).filter(|file| file.is_file()) {
                         policy["scenarios"] = json!(file.strip_prefix(&runner.repo).unwrap_or(&file).to_string_lossy());
                     }
-                    Ok(policy)
+                    policy
                 })
-                .collect::<anyhow::Result<Vec<_>>>()?;
+                .collect::<Vec<_>>();
             // Comparator files are only offered for trying; listing them never fails the definitions.
             #[expect(
                 clippy::disallowed_methods,

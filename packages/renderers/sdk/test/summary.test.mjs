@@ -100,7 +100,7 @@ test('a comparison counts the after revision and the changes per kind, by the it
   )
 })
 
-test('summary items word each kind with the renderer nouns first, in their order, and leave out kinds mapped to false', () => {
+test('summary items word each kind with the renderer nouns, in count order, and leave out kinds mapped to false or summary: false', () => {
   const subject = {mode: 'comparison', before, after, comparison}
   const items = summaryItems(subject, {
     'depends-on': {singular: 'dependency', plural: 'dependencies'},
@@ -110,14 +110,6 @@ test('summary items word each kind with the renderer nouns first, in their order
   assert.deepEqual(items, [
     {
       type: 'count',
-      collection: 'relationships',
-      kind: 'depends-on',
-      count: 3,
-      added: 1,
-      noun: {singular: 'dependency', plural: 'dependencies'},
-    },
-    {
-      type: 'count',
       collection: 'entities',
       kind: 'workspace',
       count: 3,
@@ -125,8 +117,24 @@ test('summary items word each kind with the renderer nouns first, in their order
       added: 1,
       noun: {singular: 'workspace', plural: 'workspaces'},
     },
+    {
+      type: 'count',
+      collection: 'relationships',
+      kind: 'depends-on',
+      count: 3,
+      added: 1,
+      noun: {singular: 'dependency', plural: 'dependencies'},
+    },
   ])
   assert.deepEqual(parseSummaryItems(items), items)
+  // A kind named but never counted (`summary: false`) is left out too; the nouns' order never orders the figures.
+  assert.deepEqual(
+    summaryItems(subject, {
+      'depends-on': {singular: 'dependency', plural: 'dependencies'},
+      workspace: {singular: 'member', plural: 'members', summary: false},
+    }).map(item => item.kind),
+    ['package', 'depends-on'],
+  )
   // Without nouns, the host's words.
   assert.deepEqual(
     summaryItems({mode: 'extraction', extraction: before}).map(item => item.noun.plural),

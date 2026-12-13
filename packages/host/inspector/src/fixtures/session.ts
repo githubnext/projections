@@ -1,5 +1,5 @@
 import type {ComputedComparison, RendererEntry, RulesRuntime} from '@githubnext/projections-host'
-import {runChecks} from '@githubnext/projections-renderer-testing'
+import {runChecks, selectedChecks} from '@githubnext/projections-renderer-testing'
 import type {CheckDriver, CheckId, CheckResult, StageApi, StageLoad, StageSubject} from '@githubnext/projections-renderer-testing'
 import type {ProjectionEngine} from '@githubnext/projections-schemas'
 import type {RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
@@ -116,10 +116,11 @@ function rendererName(scenario: FixtureScenario, bundle: RendererEntry): string 
   return typeof scenario.renderer === 'string' ? scenario.renderer : bundle.name
 }
 
-/** The projection a scenario's `init` names, with its kind presentation (`presentation.kinds`). */
-function scenarioProjection(scenario: FixtureScenario): {id: string; title: string; kinds?: NonNullable<RendererProjection['kinds']>} {
+/** The projection a scenario's `init` names, with its kind presentation and noun (`presentation.kinds`, `presentation.noun`). */
+function scenarioProjection(scenario: FixtureScenario): {id: string; title: string} & Pick<RendererProjection, 'kinds' | 'noun'> {
   const kinds = scenario.presentation?.kinds
-  return {id: scenario.id, title: scenario.title, ...(kinds ? {kinds} : {})}
+  const noun = scenario.presentation?.noun
+  return {id: scenario.id, title: scenario.title, ...(kinds ? {kinds} : {}), ...(noun ? {noun} : {})}
 }
 
 /** Runs the built-in checks against a scenario in a stage. */
@@ -235,7 +236,7 @@ export function stageApi(stage: Stage, store: FixturesStore, context: FixturesCo
     runChecks: (name, {shareLayouts = true, ...options} = {}) =>
       checkScenario(stage, store, context, store.scenario(name), {...options, ...(shareLayouts ? {layouts} : {})}),
     startChecks(name, {shareLayouts = true, ...options} = {}) {
-      const run = progress.start()
+      const run = progress.start(selectedChecks(options).length)
       const {end, ...callbacks} = run
       checkScenario(stage, store, context, store.scenario(name), {...options, ...callbacks, ...(shareLayouts ? {layouts} : {})}).then(
         () => end(),

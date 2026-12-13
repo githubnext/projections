@@ -302,28 +302,35 @@ accept token scale steps rather than raw lengths or colors—this is how
   on all four sides by the host's `stage-inset` (defaulting to 12 px) so cards
   and tables sit cleanly in the frame. Custom root elements can get the same
   framing by adding `pk-stage` and leaving margins off outer cards.
-- `Group` renders a raised, edged panel with a header band and full-bleed body
-  (card grids inside keep the band's inset)—the standard container for a titled
-  table, list, or card set. Set `titleFont="code"` for code identifiers (a
-  command, kind, or path) in monospace while keeping prose titles in the UI
-  font. `icon` places a muted subject icon (`file`, `table`, any of
-  `subjectIconNames`) before the title, centered on its capitals—use icons on
-  every group in a view or none at all. `meta` adds muted trailing text and
-  `actions` places buttons at the end of the header band. To show how many items
-  the group lists, pass `count={{entries, noun}}` with the folded entries its
-  rows are drawn from, never a count of your own: the group counts them
-  (`listedCount`, each closed fold's items included), so the header always
-  matches the rows. Mark each row `listedMark()` (`EntityCard` and `Fold` mark
-  themselves). A list cut short by a limit also passes `source`, the row IDs it
-  is cut from, and the header reads `500 of 600`. The `header-counts` renderer
-  check holds every counted header to what it visibly lists, in the diff, each
-  pane and the extraction. In comparisons, `change` and `emphasis` render status
-  text in a reserved `--pk-status-width` cell, and in diff mode `mark` styles
-  the group and strikes through removed titles. Passing `id`, `selected`, and
-  `onSelect` turns the group itself into a selectable ring unit whose title acts
-  as the select button. Set `padded` for a body that isn't a table (prose,
-  chips, a short list): it is inset by the header band's own inset, so it lines
-  up with the title. Tables stay unpadded, so their rows run edge to edge.
+- `Group` renders a raised, edged panel with a header band and a body—the
+  standard container for a titled table, list, or card set. A kit table
+  (`DataTable`) or `Fold` in the body runs edge to edge; everything else (cards,
+  card grids, nested groups, a `MatrixGrid`, prose) keeps the band's inset from
+  the group's edge, so nothing touches it. Bare captions beside a table or fold
+  get their own padded body, a table set in a `Stack` included; beside a
+  component of your own that draws a table, give the caption a block of its own
+  (`<p>`). Set `titleFont="code"` for code identifiers (a command, kind, or
+  path) in monospace while keeping prose titles in the UI font. `icon` places a
+  muted subject icon (`file`, `table`, any of `subjectIconNames`) before the
+  title, centered on its capitals—use icons on every group in a view or none at
+  all. `meta` adds muted trailing text and `actions` places buttons at the end
+  of the header band. To show how many items the group lists, pass
+  `count={{entries, noun}}` with the folded entries its rows are drawn from,
+  never a count of your own: the group counts them (`listedCount`, each closed
+  fold's items included), so the header always matches the rows. Mark each row
+  `listedMark()` (`EntityCard` and `Fold` mark themselves). A list cut short by
+  a limit also passes `source`, the row IDs it is cut from, and the header reads
+  `500 of 600`. The `header-counts` renderer check holds every counted header to
+  what it visibly lists, in the diff, each pane and the extraction. In
+  comparisons, `change` and `emphasis` render status text in a reserved
+  `--pk-status-width` cell, and in diff mode `mark` styles the group and strikes
+  through removed titles. Passing `id`, `selected`, and `onSelect` turns the
+  group itself into a selectable ring unit whose title acts as the select
+  button. Set `padded` to inset the whole body as one block (prose, chips, a
+  short list) by the header band's own inset, so it lines up with the title. Set
+  `flush` when the body is your own rows, which pad their cells and run edge to
+  edge as a table's do. The `frame-edges` check fails text that touches the
+  sides of the group or card that frames it.
 - `CardGrid` lays cards out in as many columns as fit, collapsing to one column
   on phones, folding [mass changes](renderer-kit-graphs.md).
 - `EntityCard` renders a single entity as a ring unit with `data-entity-id`, a
@@ -496,3 +503,26 @@ When you occasionally need an inline style that these components do not cover,
 use `token` (re-exported from the SDK) for compile-time-checked CSS values:
 `token.space(2)`, `token.color('fg-muted')`, `token.fontSize('sm')`,
 `token.radius('sm')`, and `token.chart(index)`.
+
+## Change arrows
+
+On a line, a change is a replacement (`Replacement`, which `ValueChange` and
+`ValueText` use): `old → new` where both values fit, else the new value on a
+line of its own under the old, after the arrow turned down (`↳`). The kit
+measures which on the page; it never guesses from the text.
+
+- `ChangeArrow({layout})` is the arrow: `across` (→), `down` (↳) or `auto`
+  (whichever its `Replacement` measures). Hold it in a flex box with only the
+  value it points at: it centres its shaft on that value's box, on a whole
+  pixel, and pointing down rises to the box's top through a rounded corner. Both
+  layouts end in the same arrowhead, the kit's own glyph.
+- `Replacement({was, now, text})` lays out your own marks with it: the arrow
+  held with `now`, so it never ends a line with nothing after it, and `now` set
+  in under `was` where it wraps, the arrow's stem where `was`'s bottom edge
+  turns straight (its radius; text's start with `text`). The room after the
+  arrowhead and above the stem is the row's one gap, `space-1`.
+- `--pk-change-arrow-indent` (default `radius-sm`) sets where the stem stands
+  under the value above, and `--pk-change-arrow-corner` (default half of
+  `radius-sm`) how it turns.
+- In SVG, draw the same glyph with `changeArrowPaths(x, y)`; `changeArrowGlyph`
+  gives its box and stroke.

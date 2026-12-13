@@ -184,6 +184,25 @@ controlValues(controls: Array<RendererControl>, options?: RendererOptions): Reco
 
 Each control's value from `options`, or its default when absent or invalid.
 
+### `DeclaredNoun`
+
+```ts
+type DeclaredNoun = SummaryNoun & { summary?: false }
+```
+
+A kind's declared noun: its words, and `summary: false` for a kind a renderer draws and names (a fold of them reads
+`14 triggers removed`) but never counts in the summary bar.
+
+### `DeclaredNouns`
+
+```ts
+type DeclaredNouns = Readonly<Record<string, DeclaredNoun | false>>
+```
+
+A renderer's static words for every kind it draws, by `kind` or `collection:kind` (`entities:index`): a
+`DeclaredNoun`, or `false` for a kind it never draws (a relationship or structure kind). Plain literals, so the
+built-ins projection reads them as source; a renderer's `nounsOf` only refines them for one document.
+
 ### `defaultComparisonMode`
 
 ```ts
@@ -683,6 +702,15 @@ Validates control declarations strictly: unique IDs, at most
 `rendererLimits.controls` controls and `rendererLimits.choices` choices each,
 known types and icons, defaults that are valid values.
 
+### `parseDeclaredNouns`
+
+```ts
+parseDeclaredNouns(value: unknown): Readonly<Record<string, DeclaredNoun | false>> | undefined
+```
+
+Validated declared nouns (see `DeclaredNouns`), or undefined: at most `protocolLimits.nouns` keys, each a kind or a
+collection and a kind, and each value `false` or a summary noun with an optional `summary: false`.
+
 ### `parseDetails`
 
 ```ts
@@ -981,6 +1009,7 @@ Manifest each renderer bundle ships as `renderer.json` beside its `index.html`.
 | `format` | `format: "projections.renderer"` | Identifies the file as a renderer manifest. |
 | `handles` | `handles: Array<string>` | Definition renderer names this bundle presents, for example `["graph", "dag"]`. |
 | `name` | `name: string` | Bundle directory name, for example `basic`. |
+| `nouns` | `nouns?: Readonly<Record<string, DeclaredNoun \| false>>` | The renderer's words for the kinds it draws; absent means it declares none. See `DeclaredNouns`. |
 | `title` | `title: string` | The renderer's human-readable name, which hosts show in their messages and menus; 1 to 200 characters. |
 | `version` | `version: 0` | The manifest format version; hosts reject any other. |
 
@@ -1052,6 +1081,7 @@ The projection a renderer presents, as `init` names it.
 |---|---|---|
 | `id` | `id: string` | The projection definition's ID, stable across documents of the same projection. |
 | `kinds` | `kinds?: Record<string, RendererKind>` | How the definition presents extraction kinds (`presentation.kinds`), keyed by kind: a color for renderers that color items by kind (a meaning or a categorical hue, painted with theme tokens) and the summary bar's noun. Hosts send it when the definition sets it; renderers ignore kinds they don't draw. |
+| `noun` | `noun?: { plural: string; singular: string }` | What the projection tracks (`presentation.noun`), when the definition declares it: the words a comparison without changes says (`noChangesWords`), "No workflow changes". Hosts send it when the definition sets it. |
 | `renderer` | `renderer: string` | The definition's renderer: its renderer name (for example `graph-horizontal`), or the bundle path of a custom renderer. A bundle that handles several names uses it to choose a variant. |
 | `title` | `title: string` | The definition's title, for headings and accessible names. |
 

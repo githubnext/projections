@@ -8,9 +8,9 @@ The public API of one library crate, read from rustdoc's JSON output: every item
 reachable from the crate root through public modules and re-exports, with its
 signature and the contract facts the
 [Cargo SemVer reference](https://doc.rust-lang.org/cargo/reference/semver.html)'s
-rules inspect. The
-[`api-compatibility` comparator](../../comparators/api-compatibility) classifies
-changes from them; see
+rules inspect. The built-in
+[`api-compatibility` comparator](../../comparators/api-compatibility), which
+explore proposes it with, classifies changes from them; see
 [API compatibility](../../../docs/models/api-compatibility.md#rust-the-cargo-semver-reference).
 
 ```json
@@ -18,7 +18,7 @@ changes from them; see
   "extractor": "rust-public-api",
   "renderer": "api",
   "inputs": {"toolchain": "nightly-2026-09-17", "package": "throttle"},
-  "comparator": ".github/projections/api/comparator.yaml",
+  "comparator": "api-compatibility",
   "execution": {"timeoutMs": 300000, "environment": ["HOME", "RUSTUP_HOME", "CARGO_HOME"]}
 }
 ```
@@ -86,9 +86,19 @@ IDs are public paths: `rust:throttle::Limiter`, methods
 `rust:throttle::Limiter::check`, fields `rust:throttle::Config.rate`, variants
 `rust:throttle::Decision::Allow` and implementations
 `rust:throttle::Limiter: Send`. Types are shown by their item's own name and
-generic arguments, so how the source imports them doesn't matter. Blanket
-implementations, compiler-internal marker traits and `#[doc(hidden)]` items are
-excluded. The extraction declares `metadata.ecosystem: "rust"`.
+generic arguments, so how the source imports them doesn't matter. rustdoc lists
+an implementation under the type that implements it and under each crate type
+among its trait's arguments; the extractor lists it once, under the type that
+implements it (`impl From<Router> for Nested` is only
+`rust:routes::Nested: From<Router>`). One for `&T`, `Box<T>` or `Pin<T>` of a
+crate type, or for a foreign type, is listed under the crate type it names, and
+its ID names the implementing type:
+`rust:throttle::Limiter: From<Limiter> for String`. Blanket implementations (for
+`T`, `&T`, `Box<T>` or `Pin<T>`), compiler-internal marker traits and
+`#[doc(hidden)]` items are excluded. `tests/fixtures/impl-targets` is a crate
+with each of these, which the native test
+`native_rust_public_api_lists_an_implementation_under_the_type_that_implements_it`
+extracts. The extraction declares `metadata.ecosystem: "rust"`.
 
 A glob re-export of another crate (`pub use inner::*`,
 `pub use inner::module::*`), and a named re-export of a crate in the same

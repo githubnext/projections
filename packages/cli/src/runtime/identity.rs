@@ -79,7 +79,8 @@ impl Runner {
     /// The persistent cache key of an extraction (see [`super::cache_key::KeyParts`]):
     /// who makes it, the definition digest (and a nested definition's project), the
     /// examined tree (and the definition revision's, when it differs), the access
-    /// mode and the environment the extractor receives.
+    /// mode, the environment the extractor receives and the executables it runs
+    /// from absolute paths.
     pub(super) fn cache_key(
         &self,
         examined: &Revision,
@@ -104,6 +105,7 @@ impl Runner {
             Some(self.identity(program)?)
         };
         let tree = self.keyed_tree(examined, definition, digest, files_only)?;
+        let executables = super::executables::identities(definition);
         super::cache_key::cache_key(&super::cache_key::KeyParts {
             producer: super::cache_key::Producer::of(definition),
             definition_digest: digest,
@@ -113,6 +115,7 @@ impl Runner {
             environment,
             isolation: self.isolation.as_ref().map(|(engine, image)| format!("{engine} {image}")),
             project: crate::project::prefix(),
+            executables,
         })
     }
 
@@ -368,7 +371,7 @@ impl Runner {
     pub(super) fn restamp(document: &mut Value, examined: &Revision, definition: &Value) {
         let id = definition["id"].as_str().unwrap_or_default();
         document["provenance"]["revision"] = examined.repository.clone();
-        document["provenance"]["definition"] = definition.clone();
+        document["provenance"]["definition"] = artifact::recorded_definition(definition);
         document["projection"] = json!({"id": id,
             "title": definition["title"].as_str().unwrap_or(id), "renderer": definition["renderer"]});
     }

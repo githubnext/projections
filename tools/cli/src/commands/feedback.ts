@@ -5,24 +5,27 @@ import {TOOLS} from '../lib/gates.ts'
 import {buildDraft, currentOs, FEEDBACK_LABEL, repositorySlug, similarity, type FeedbackInput} from '../lib/feedback.ts'
 import {git, onPath, probe, readJson} from '../lib/repo.ts'
 import {UsageError} from './work/change-set.ts'
+import {duplicateSimilarity, ghTimeoutMs, similarIssuesShown, twoDecimalPlaces} from '../constants.ts'
+import {arrayOf, either, isNumber, isString, optional, parseJson, shape} from '../lib/guards.ts'
 
-interface Manifest {
-  version?: string
-  repository?: string | {url?: string}
-}
+/** `gh issue list --json number,title,url`. */
+const isIssueList = arrayOf(shape({number: isNumber, title: isString, url: isString}))
+
+/** The package.json fields feedback reads: the version and where the repository is. */
+const isManifest = shape({version: optional(isString), repository: optional(either(isString, shape({url: optional(isString)})))})
 
 /** The repository issues go to: tools' package.json `repository`, the root's, then the git remote. */
 export function feedbackRepository(root: string): string {
   const slug =
-    repositorySlug(readJson<Manifest>(root, 'tools/cli/package.json')?.repository) ??
-    repositorySlug(readJson<Manifest>(root, 'package.json')?.repository) ??
+    repositorySlug(readJson(root, 'tools/cli/package.json', isManifest)?.repository) ??
+    repositorySlug(readJson(root, 'package.json', isManifest)?.repository) ??
     repositorySlug(git(root, ['remote', 'get-url', 'origin']))
   if (!slug) throw new UsageError('No GitHub repository found', 'Set `repository` in package.json or add an origin remote')
   return slug
 }
 
 function gh(root: string, args: string[]): {ok: boolean; stdout: string; stderr: string} {
-  const result = spawnSync('gh', args, {cwd: root, encoding: 'utf8', timeout: 60_000})
+  const result = spawnSync('gh', args, {cwd: root, encoding: 'utf8', timeout: ghTimeoutMs})
   return {ok: result.status === 0, stdout: text(result.stdout), stderr: text(result.stderr)}
 }
 
@@ -38,7 +41,7 @@ export function feedbackReport(root: string, options: FeedbackOptions) {
   const draft = buildDraft(
     options,
     {
-      tools: readJson<Manifest>(root, 'tools/cli/package.json')?.version ?? 'unknown',
+      tools: readJson(root, 'tools/cli/package.json', isManifest)?.version ?? 'unknown',
       os: currentOs(),
       node: process.version,
       rust: probe(root, ['rustc', '--version']),
@@ -91,16 +94,16 @@ export function feedbackReport(root: string, options: FeedbackOptions) {
     '--limit',
     '10',
   ])
-  const open = listed.ok ? (JSON.parse(listed.stdout || '[]') as {number: number; title: string; url: string}[]) : []
+  const open = listed.ok ? parseJson(listed.stdout || '[]', isIssueList, '`gh issue list --json number,title,url`') : []
   const similar = open
-    .map(issue => ({...issue, similarity: Math.round(similarity(issue.title, draft.title) * 100) / 100}))
-    .filter(issue => issue.similarity >= 0.4)
+    .map(issue => ({...issue, similarity: Math.round(similarity(issue.title, draft.title) * twoDecimalPlaces) / twoDecimalPlaces}))
+    .filter(issue => issue.similarity >= duplicateSimilarity)
     .toSorted((a, b) => b.similarity - a.similarity)
   if (similar.length) {
     return {
       status: 'duplicate?' as const,
       repository,
-      similar: similar.slice(0, 3),
+      similar: similar.slice(0, similarIssuesShown),
       draft: preview,
       next: [
         `${TOOLS} feedback ${JSON.stringify(options.summary)} --submit --comment ${similar[0]?.number}  — add this as a comment instead`,

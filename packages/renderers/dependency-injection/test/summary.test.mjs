@@ -27,7 +27,7 @@ test("the summary bar names the composition's parts once each, then the facets t
   // A registration is counted once, as an entity; the relationship of that name folds it into its card.
   assert.equal(
     summarySentence(summary.items, 'en-US'),
-    '10 services +2 \u22121 · 11 registrations +2 \u22121 ~1 · 11 implementations +2 \u22121 · 10 dependencies +3 \u22122 · 1 runtime resolution +1 · 1 lifetime changed',
+    '11 implementations +2 \u22121 · 11 registrations +2 \u22121 ~1 · 10 services +2 \u22121 · 10 dependencies +3 \u22122 · 1 runtime resolution +1 · 1 lifetime changed',
   )
   const single = {...base, mode: 'extraction', extraction: after}
   assert.deepEqual(
@@ -36,6 +36,6 @@ test("the summary bar names the composition's parts once each, then the facets t
   )
   assert.equal(
     summarySentence(rendererSummary(single, dependencyInjectionNouns).items, 'en-US'),
-    '10 services · 11 registrations · 11 implementations · 10 dependencies · 1 runtime resolution',
+    '11 implementations · 11 registrations · 10 services · 10 dependencies · 1 runtime resolution',
   )
 })

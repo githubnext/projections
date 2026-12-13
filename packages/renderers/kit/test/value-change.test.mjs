@@ -1,9 +1,10 @@
 import {test} from 'node:test'
+import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
-import {cutAtBreak, cutChange, diffCardText, relationshipFieldLines, relationshipLines} from '../dist/index.js'
-import {Chip, SvgValueChange, ValueChange, ValueMark} from '../dist/react.js'
+import {cutAtBreak, cutChange, cutKeepingEnd, diffCardText, relationshipFieldLines, relationshipLines} from '../dist/index.js'
+import {Chip, EntityCard, SvgValueChange, ValueChange, ValueMark, valueChangeLimit} from '../dist/react.js'
 import {plain} from './markup.mjs'
 
 const html = node => renderToStaticMarkup(node)
@@ -16,6 +17,17 @@ test('a long value is cut at a word or identifier boundary, never inside a word'
   assert.equal(cutAtBreak('supercalifragilistic', 8), 'superca…', 'a first word longer than the room is cut inside itself')
 })
 
+test('a name cut past its lines keeps its end, where names that share a start differ', () => {
+  assert.equal(cutKeepingEnd('short', 10), 'short')
+  // Both the start and the end are whole words, and the end takes up to two thirds of the room.
+  assert.equal(cutKeepingEnd('Refresh upcoming and missing episodes', 26), 'Refresh…missing episodes')
+  assert.equal(cutKeepingEnd('Refresh upcoming and missing series', 26), 'Refresh…missing series')
+  assert.equal(cutKeepingEnd('Microsoft.Extensions.DependencyInjection.Abstractions', 24), 'Microsoft.…Abstractions')
+  // An end longer than its share of the room: one long word is cut at its end, as `wrapText` cuts one.
+  assert.equal(cutKeepingEnd('x'.repeat(30), 10), `${'x'.repeat(9)}…`)
+  assert.ok(cutKeepingEnd('Refresh upcoming and missing episodes', 26).length <= 26)
+})
+
 test("a change's two long values start where they first differ when what they share would hide it", () => {
   const before = 'add-labels max 3, only bug, enhancement, question, documentation'
   const after = `${before}, priority`
@@ -23,6 +35,24 @@ test("a change's two long values start where they first differ when what they sh
   assert.deepEqual(cutChange('1.2.3', '1.2.4', 30), ['1.2.3', '1.2.4'], 'short values stay whole')
   const [was, now] = cutChange('a completely different sentence about cats', 'another sentence entirely, about dogs', 20)
   assert.ok(was.endsWith('…') && now.endsWith('…') && !was.startsWith('…'), 'values that differ from the start keep it')
+})
+
+test("a change's side that starts past what both share is an excerpt, which the wrap-before-cut check passes by", () => {
+  const before = 'add-labels max 3, only bug, enhancement, question, documentation'
+  const after = `${before}, priority`
+  const excerpts = props =>
+    html(createElement(ValueChange, {before, after, limit: 30, ...props})).match(/data-projections-excerpt=""/gu) ?? []
+  for (const props of [{}, {variant: 'text'}, {variant: 'text', font: 'code'}]) {
+    assert.equal(excerpts(props).length, 2, JSON.stringify(props))
+  }
+  // A value cut only at its end is no excerpt: its ellipsis hides text, not a start both share.
+  assert.doesNotMatch(html(createElement(ValueChange, {before: `x ${before}`, after: 'y', limit: 30})), /data-projections-excerpt/u)
+  // So is each member of a list's change cut against the other it would read alike with.
+  const [was, now] = ['common.namespace.shared.component.old.Member', 'common.namespace.shared.component.new.Member']
+  for (const variant of ['pills', 'text']) {
+    const markup = html(createElement(ValueChange, {before: [was], after: [now], limit: 30, variant}))
+    assert.equal(markup.match(/data-projections-excerpt=""/gu)?.length, 2, variant)
+  }
 })
 
 test('a value change marks what it draws as a changed value, cut to its limit with the whole in its tooltip', () => {
@@ -35,6 +65,22 @@ test('a value change marks what it draws as a changed value, cut to its limit wi
   assert.equal(plain(html(createElement(ValueChange, {before: long, after: 'x', limit: false}))).includes(long), true)
 })
 
+test('a cut value long enough to be set whole keeps the whole value in every tooltip, never the cut', () => {
+  const long = 'abcdefghijklmnopqrstuvwx'
+  const titles = props =>
+    [...html(createElement(ValueChange, {limit: 16, ...props})).matchAll(/title="([^"]*)"/gu)].map(([, title]) => title)
+  for (const props of [
+    {before: [long], after: []},
+    {before: [long], after: [], variant: 'text'},
+    {before: long, after: 'x'},
+    {before: long, after: 'x', variant: 'text'},
+  ]) {
+    const found = titles(props)
+    assert.ok(found.length > 1, 'the value and its long segment both have a tooltip')
+    assert.deepEqual(new Set(found), new Set([long]), JSON.stringify(props))
+  }
+})
+
 test("a list's change shows the members it gained and lost by name, not the two lists whole", () => {
   const markup = html(createElement(ValueChange, {before: ['checkout', 'upload-artifact'], after: ['checkout', 'cache'], variant: 'text'}))
   assert.match(markup, /data-members=""/u)
@@ -44,7 +90,7 @@ test("a list's change shows the members it gained and lost by name, not the two 
   const given = html(createElement(ValueChange, {before: '[…]', after: '[…]', members: {added: ['b'], removed: []}}))
   assert.equal(plain(given), 'added b')
   // A list whose members only moved shows whole.
-  assert.equal(plain(html(createElement(ValueChange, {before: ['a', 'b'], after: ['b', 'a'], variant: 'text'}))), 'was a, b→, now b, a')
+  assert.equal(plain(html(createElement(ValueChange, {before: ['a', 'b'], after: ['b', 'a'], variant: 'text'}))), 'was a, b, now b, a')
 })
 
 test('a member a list gains or loses is marked as what changed; a changed member without its old value is not', () => {
@@ -177,7 +223,7 @@ test('two values differing inside one long word are excerpted where they differ'
 })
 
 test('lists that read alike show as JSON, and a relationship data field named like its kind is its own line', () => {
-  assert.equal(plain(html(createElement(ValueChange, {before: [1], after: ['1'], variant: 'text'}))), 'was [1]→, now [&quot;1&quot;]')
+  assert.equal(plain(html(createElement(ValueChange, {before: [1], after: ['1'], variant: 'text'}))), 'was [1], now [&quot;1&quot;]')
   const relationship = data => ({id: 'r', kind: 'calls', from: 'a', to: 'b', data})
   const row = {id: 'r', status: 'modified', before: relationship({kind: 'sync'}), after: relationship({kind: 'async'})}
   assert.deepEqual(relationshipLines(row), [{key: 'data.kind', before: 'sync', after: 'async'}])
@@ -207,4 +253,118 @@ test('values that would read alike are written as JSON, so the line still shows 
   const relationship = data => ({id: 'r', kind: 'uses', from: 'a', to: 'b', data})
   const row = {id: 'r', status: 'modified', before: relationship({optional: false}), after: relationship({optional: 'false'})}
   assert.deepEqual(relationshipLines(row), [{key: 'optional', before: 'false', after: '"false"'}])
+})
+
+test("a card named by a change in code keeps its name's lines whole, so its pills sit inside it, wrapped or not", () => {
+  const card = html(
+    createElement(EntityCard, {
+      id: 'route',
+      titleFont: 'code',
+      label: createElement(ValueChange, {layout: 'inline', before: 'PUT /items/{id}', after: 'PATCH /items/{id}'}),
+      selected: false,
+      onSelect: () => undefined,
+      mark: 'modified',
+    }),
+  )
+  // The change is inside the name label, which the stylesheet's exemption from trimming matches.
+  assert.match(
+    card,
+    /<span class="pk-entity-card-label pk-type-title pk-label pk-diff-text" data-projections-identifier=""><span class="pk-replacement pk-value-change"/u,
+  )
+  // Trimmed to its capitals, a label holding a change would end at its first pill's first baseline (status.css).
+  const css = readFileSync(new URL('../styles/status.css', import.meta.url), 'utf8')
+  // Wherever the change is inside the name: a renderer may hold it in an element of its own.
+  assert.match(css, /^\.pk \.pk-entity-card-label\.pk-label:has\(\.pk-value-change\) \{\n {2}text-box: none;/mu)
+})
+
+test('a value change shows its values whole by default, and cuts them only to a limit it is given', () => {
+  const before = 'function preloadCode(pathname: string): Promise<void>'
+  const after = 'function preloadCode(pathname: string, options?: {signal?: AbortSignal}): Promise<void>'
+  // Markup escapes the brackets: read the text as drawn.
+  const whole = plain(html(createElement(ValueChange, {font: 'code', before, after})))
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+  assert.ok(whole.includes(before) && whole.includes(after), 'both values whole')
+  assert.doesNotMatch(whole, /…/u)
+  // As text too, where the two values differ from their first word and the change is at their end (a Helm guard).
+  const guard = {before: '.Values.serviceMonitor.enabled', after: 'and .Values.serviceMonitor.enabled (not .Values.serviceMonitor.targets)'}
+  assert.ok(plain(html(createElement(ValueChange, {variant: 'text', code: true, ...guard}))).includes(guard.after), 'the guard whole')
+  // A dense row passes the kit's limit, and is cut there, whole in its tooltip.
+  const dense = html(createElement(ValueChange, {font: 'code', before, after, limit: valueChangeLimit}))
+  assert.match(plain(dense), /…/u)
+  assert.ok(dense.includes(`title="${after.replaceAll('<', '&lt;').replaceAll('>', '&gt;')}"`), 'the whole value in its tooltip')
+})
+
+test('two values differing at the end of one long word are excerpted where they differ, not shown whole', () => {
+  const word = 'q'.repeat(60)
+  const markup = html(createElement(ValueChange, {font: 'code', before: `${word}1`, after: `${word}2`}))
+  // Each side an excerpt that reaches its own end, the whole value in its tooltip.
+  assert.equal(markup.match(/data-projections-excerpt=""/gu)?.length, 2)
+  assert.match(plain(markup), /^was …q+1, now …q+2$/u)
+  // As a list's members gained and lost too.
+  const members = html(createElement(ValueChange, {font: 'code', before: [`${word}1`], after: [`${word}2`]}))
+  assert.equal(members.match(/data-projections-excerpt=""/gu)?.length, 2)
+  assert.match(plain(members), /…q+1/u)
+  assert.match(plain(members), /…q+2/u)
+  // Members whose ends read alike keep the start that tells them apart, up to where they differ, kept short.
+  const lists = (start, other) => ({
+    font: 'code',
+    before: [`${start}${word}1`, `${other}${word}1`],
+    after: [`${start}${word}2`, `${other}${word}2`],
+  })
+  const shown = (start, other) => plain(html(createElement(ValueChange, lists(start, other))))
+  for (const end of ['1', '2']) {
+    for (const start of ['a', 'b']) assert.match(shown('a', 'b'), new RegExp(`${start}…q{4}${end}`, 'u'))
+    for (const start of ['namea', 'nameb']) assert.match(shown('namea', 'nameb'), new RegExp(`${start}…q{4}${end}`, 'u'))
+    const prefix = 'x'.repeat(50)
+    for (const start of ['a', 'b']) assert.match(shown(`${prefix}a`, `${prefix}b`), new RegExp(`xxxx…xxxx${start}…q{4}${end}`, 'u'))
+  }
+  // A repeated member is compared with another text, not with itself.
+  const repeated = plain(
+    html(createElement(ValueChange, {font: 'code', members: {removed: [`${word}1`, `${word}1`], added: [`${word}2`]}})),
+  )
+  assert.match(repeated, /…q{4}1.*…q{4}1.*…q{4}2/u)
+  // A member that also differs in a later word from its nearest is still excerpted where its long word changes.
+  const later = plain(
+    html(createElement(ValueChange, {font: 'code', before: [`${word}1 one`, `${word}1 two`], after: [`${word}2 one`, `${word}2 two`]})),
+  )
+  for (const end of ['1 one', '1 two', '2 one', '2 two']) assert.match(later, new RegExp(`…q{4}${end}`, 'u'))
+  // A word appended after a long one is no change inside it: shown whole, as a scalar and as a member.
+  const extra = plain(html(createElement(ValueChange, {font: 'code', before: word, after: `${word} extra`})))
+  assert.ok(extra.includes(`${word} extra`) && !extra.includes('…'), extra)
+  const appendedMember = plain(html(createElement(ValueChange, {font: 'code', before: [word, 'a'], after: [`${word} extra`, 'a']})))
+  assert.ok(appendedMember.includes(`${word} extra`) && !appendedMember.includes('…'), appendedMember)
+  // Excerpts a line would start drawing alike keep the start that tells them apart.
+  const tail = 'r'.repeat(60)
+  const suffix = plain(
+    html(
+      createElement(ValueChange, {
+        font: 'code',
+        members: {removed: [`namea${word}1${tail}x`, `nameb${word}1${tail}y`], added: [`namea${word}2${tail}x`, `nameb${word}2${tail}y`]},
+      }),
+    ),
+  )
+  for (const start of ['namea', 'nameb']) for (const end of ['1', '2']) assert.match(suffix, new RegExp(`${start}…q{4}${end}`, 'u'))
+  // Three members whose excerpts still read alike keep them: each shows its changed end.
+  const three = plain(
+    html(
+      createElement(ValueChange, {
+        font: 'code',
+        before: [60, 61, 62].map(n => `${'q'.repeat(n)}1`),
+        after: [60, 61, 62].map(n => `${'q'.repeat(n)}2`),
+      }),
+    ),
+  )
+  assert.doesNotMatch(three, /q{20}/u)
+  assert.equal(three.match(/…q{4}1(?=removed|added|$)/gu)?.length, 3)
+  assert.equal(three.match(/…q{4}2(?=added|$)/gu)?.length, 3)
+  // A list with no word longer than the limit is shown whole, member by member.
+  assert.match(plain(html(createElement(ValueChange, {before: ['alpha', 'beta'], after: ['alpha', 'gamma']}))), /beta.*gamma/u)
+  // A word only appended to, or one no longer than the old default's cut, shows whole: a line holds it.
+  const labels = 'add-labels max 3, only bug, enhancement, question, documentation'
+  const appended = plain(html(createElement(ValueChange, {variant: 'text', before: labels, after: `${labels}, priority`})))
+  assert.ok(appended.includes(`${labels}, priority`) && !appended.includes('…'), appended)
+  // Words that wrap between them are shown whole, though they differ at their end.
+  const words = 'the first of many words, all of them shared by both values until the very'
+  assert.equal(plain(html(createElement(ValueChange, {before: `${words} end`, after: `${words} start`}))).includes(`${words} start`), true)
 })

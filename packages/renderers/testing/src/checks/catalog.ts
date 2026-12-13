@@ -120,6 +120,7 @@ export const checkTitles: Record<CheckId, string> = {
   'kind-lines': 'Kind labels cut at their end, after their note',
   'subject-icons': 'Subject icons beside their words, never in rows',
   'label-lines': "Names on their value's first line",
+  'wrap-before-cut': 'Text wraps before it is cut',
   'link-routes': 'Links routed around cards',
   'link-craft': 'Links clear of boundaries, with room for their arrowheads',
   touching: 'Nothing touches',
@@ -170,7 +171,11 @@ export const checkDescriptions: Record<CheckId, string> = {
   'status-text':
     'While a change is emphasized, its entity states its status as text (Added, Removed, Modified, Renamed or Moved), visibly or for assistive technology, never by color alone.',
   'card-insets':
-    'In a single extraction, at full and phone width, every kit card (EntityCard) holds its content as far from its bottom edge as from its top, within 2px (lines of different styles sit a pixel or so off their boxes): from its inner top edge to the first thing it draws (a line box of text, or a box it paints), and from the last to its inner bottom edge, less any room a row of cards stretched it by. Nothing blank sits at its foot; the kit keeps both at --pk-card-inset-block.',
+    'In a single extraction and, for a comparison whose renderer draws one, in the diff, at full and phone width, every kit card (EntityCard) holds its content as far from its bottom edge as from its top, within 2px (lines of different styles sit a pixel or so off their boxes): ' +
+    'from its inner top edge to the first thing it draws (a line box of text, or a box it paints), and from the last to its inner bottom edge (or, where a status footer ends the card, to the top of its band), less any room a row of cards stretched it by. ' +
+    "A line's box is read from the block that lays it out, not centred on its glyphs (a monospace face's glyphs sit off their line's middle): where the block's lines are all one height, by the line the text falls in; where they aren't, a first or last line ends at the block's edge within half a line height of its text. " +
+    "The room a row reserves for its change status (`ChangeStatus`, `ChangeGlyph`) is the row's, drawn or not, as the card's own band is. " +
+    "Nothing blank sits at its foot, and no last line, the kit's or a renderer's own (a note under its facts), sits on its edge; the kit keeps both at --pk-card-inset-block.",
   'header-counts':
     "A header that counts what its group lists (an element marked data-projections-count, as the kit's `Group` marks one given `count`) counts exactly the items it visibly lists: " +
     "each row or card it draws that is marked data-projections-listed (`listedMark()`; the kit's `EntityCard` marks itself), and each closed fold's items (the kit's `Fold` marks itself with its count, an open one with 0, as its items follow it), " +
@@ -215,16 +220,20 @@ export const checkDescriptions: Record<CheckId, string> = {
   'type-scale':
     "Text uses the theme's type: a font-size token (or the 11px floor, never smaller), the text or monospace font family, and a font-weight token.",
   spacing:
-    'Padding, margins and gaps are on the space scale (or a 1–2px hairline); corner radii are radius tokens (or a token less a 1–2px border, or fully rounded); border widths are border-width tokens.',
+    'Padding, margins and gaps between hard edges (borders, fills, shadows, icons and images) are on the space scale (or a 1–2px hairline). Text has no hard edge, so spacing with text on one side may be any length, em included: an icon beside its words, words beside words, padding around text in a box that paints nothing. Corner radii are radius tokens (or a token less a 1–2px border, or fully rounded); border widths are border-width tokens.',
   'dashes-removed':
     'A dashed line or edge marks a removed item only: every SVG stroke whose dashes are longer than 2px, and every dashed border or outline, is drawn on or inside something marked removed (`data-change="removed"`, or a `removed` class) or in the removed hue. Dotted lines (dashes of 2px or less) may mean anything else: a grouping, a view, a fold. Focus rings are exempt. Checked in the extraction, the diff and the animation after each step.',
   'nested-accents':
     "Change and accent colors never nest: an element that contains changed elements stays neutral, and only the innermost changed elements are drawn in a change color (added, removed, modified, moved) or the accent. No element whose background (its color or a gradient's), border or box shadow, its own or its ::before's or ::after's (an SVG shape's fill or outline), is one of those hues contains, or has drawn over it inside its box, another element painted in one, including text and lines. Checked in the diff and after the animation's steps, with the host's highlighting on.",
   'frame-edges':
     "A box with rounded corners and an edge (a border, or an outline inside it) whose painted contents reach a corner draws its edge over them: as the kit's frame (`pk-frame`, or a `Group`, which draws its border again above its contents), or as an outline its contents sit under. Where a fill's curve meets the edge's, whichever is painted last dilutes the other's antialiased pixels, so an edge painted first comes out thinner around the curve than along its sides, even where the fill follows the inner radius. A kit frame's `::after` is that edge: a renderer's rule may recolor it, but one that draws there (content, a fill, a size) fails, as its drawing loses to the kit's or moves the edge." +
-    "Its sides hold too: in a rounded frame its rows draw (a data table's, each row its stretch of the edge), a row across the frame that draws no edge where at least two others do breaks the edge off beside it, and a bordered box inside a frame whose border runs against the frame's on the same side reads with it as one thick line: set it in from the edge.",
+    "Its sides hold too: in a rounded frame its rows draw (a data table's, each row its stretch of the edge), a row across the frame that draws no edge where at least two others do breaks the edge off beside it, and a box with an edge (a border, or a sharp inset shadow) inside a frame whose edge runs against the frame's on the same side (its sides, or its bottom in a box edged all round, as a group or card is) reads with it as one thick line: set it in from the edge. A band across the frame (a fold, a row) may meet its bottom." +
+    " And what a frame holds never touches it: no line of text comes within 2px of the sides of the block-level box edged on both sides nearest it (a matrix's labels in a group that holds it bare), unless it runs under the edge (a row scrolled sideways). The kit's `Group` sets in everything but its tables and folds; a renderer's own rows (`Group` `flush`) pad their cells.",
   'region-insets':
-    "A change region (an element marked `data-change`, filled and edged all round, as the kit's `pk-region`) whose text runs to several lines keeps room between the edge's inside and the text's line boxes: at least 2px above and below, and 4px before its lines, so they read as set in from the tint rather than pressed against its edge. A region drawn as one row of text, whose label is centred in its height, isn't checked, nor is the end of a line, which an ellipsis may cut, nor an inline-level region (a chip or pill wrapping in its line), nor text on a surface of its own inside the region (a status band), nor a label's words, trimmed to their capitals and centred, which label-centring measures. Checked in the diff (or at progress 1) at full and phone width.",
+    "A change region (an element marked `data-change`, filled and edged all round, as the kit's `pk-region`) whose text runs to several lines keeps room between the edge's inside and the text's line boxes: at least 2px above and below, and 4px before its lines, so they read as set in from the tint rather than pressed against its edge. " +
+    "A row or band that paints a surface and draws a line above and below it (`role=\"row\"`, `tr`, a band surface: a table's header and rows) keeps the same room above and below, so a heading wrapped onto several lines doesn't touch the header's lines. " +
+    "A region drawn as one row of text, whose label is centred in its height, isn't checked, nor is the end of a line, which an ellipsis may cut, nor an inline-level region (a chip or pill wrapping in its line), nor text on a surface of its own inside the region (a status band), nor a label's words, trimmed to their capitals and centred, which label-centring measures, unless the label wraps in a row or band. " +
+    'Checked in the diff (or at progress 1) at full and phone width.',
   'label-centring':
     "A chip, bar or button's text is centred on its capitals: a capital E has as much room above it as below it, within half a pixel. A line of text centred by its line height sits a little high or low, by how its font's ascent, descent and cap height compare; the kit's `pk-label` trims the text's box to its capitals and baseline and pads it back to its line height, so whatever centres the box centres the capitals. Measured from the font's metrics on every HTML element up to 48px tall that paints a background (or edges above and below) under one line of its own text, by its main text (its largest font size; in a `pk-label`, at least the label's own); text in SVG is not checked. Checked at full width in the light theme.",
   'centred-pixels':
@@ -237,6 +246,18 @@ export const checkDescriptions: Record<CheckId, string> = {
     "A card's kind label (marked data-projections-kind, as the kit's cards mark theirs) is the more important of it and its note (data-projections-kind-note): when the two don't fit, the note gives way first (to the tooltip), and a kind still too long is cut at its end, never its start (`…dency`). Checked where `text-breaks` is.",
   'subject-icons':
     "A subject icon (a name in the SDK's `subjectIconNames`, such as `package`, `job` or `route`, drawn as an HTML or SVG `data-icon` or a graph card's `data-card-icon`) says what kind of thing a section holds or a card is, so the eye lands on it before reading: it leads a section's title or a card's kind word, hidden from assistive technology (`aria-hidden=\"true\"`), with its word on the same line, and is never drawn in a table row or cell, a fact's value, a relationship row, a list of values, a chip or a change status. Checked where `text-breaks` is.",
+  'wrap-before-cut':
+    "Titles and values wrap before they are cut (the wrap-before-truncating rule): text that doesn't fit its line " +
+    'wraps between its words onto more lines, its box growing to hold them, up to a limit (3 lines for a graph ' +
+    "card's label, the kit's `titleLines`), and only text that needs more, or a word longer than a whole line, ends " +
+    "in an ellipsis, keeping the part that tells it apart (a card's label keeps its end, `cutKeepingEnd`). Fails an " +
+    'HTML box that cuts its text on one line (`text-overflow: ellipsis`) where a break opportunity would put its ' +
+    "first line in the box, and SVG text (a graph card's label) cut on fewer than 3 lines though it could break " +
+    'before its ellipsis. Text held to one line by design is passed by: change status in its reserved band or cell, ' +
+    "a graph card's kind line, its note and the detail beside them, and a graph's footer caption; so is a cut that " +
+    'keeps a dense row one line, marked `data-projections-cut="density"` with its whole text in its title (the ' +
+    "kit's `densityCut`). Text cut in script (a literal ellipsis) counts as text cut with CSS. Checked where " +
+    '`text-breaks` is.',
   'label-lines':
     "A name in a description list (a `dt`, as the kit's `Field` and `Fact` draw theirs) drawn beside its value (the `dd` after it) is on the value's first line: where the value wraps, its name lines up with where it starts, never with a later line, which would read as the value of the row above. Compared by the middle of their first characters, within half a character's height; a value drawn under its name is passed by. Checked where `text-breaks` is.",
   'link-routes':

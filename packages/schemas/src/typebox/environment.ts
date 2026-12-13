@@ -1,18 +1,19 @@
 import Type from 'typebox'
 import {Closed, define} from './support.js'
+import {maxKeyGlobs, maxPathLength, maxPrepareSteps, maxStepArguments, maxTimeoutMs, maxToolchainCommands} from '../constants.js'
 
 const document = 'environment'
 
 const RelativePath = Type.String({
   minLength: 1,
-  maxLength: 1024,
+  maxLength: maxPathLength,
   pattern: '^(?!/)(?!.*(^|/)\\.\\.(/|$))[^\\\\\\u0000]+$',
   description: 'A repository-relative path, `/`-separated, without `..` segments.',
 })
 
 const Argv = Type.Array(Type.String({pattern: '^[^\\u0000]*$'}), {
   minItems: 1,
-  maxItems: 100,
+  maxItems: maxStepArguments,
   description: 'A program and its arguments, run directly, never through a shell.',
 })
 
@@ -32,7 +33,7 @@ export const PrepareStepSchema = define(
       run: Argv,
       key: Type.Array(Type.String({minLength: 1, pattern: '^(?!/)(?!.*(^|/)\\.\\.(/|$))[^\\\\\\u0000]+$'}), {
         minItems: 1,
-        maxItems: 50,
+        maxItems: maxKeyGlobs,
         description:
           'Globs (`*` within a path segment, `**` across them) of the files whose content decides whether the step must run again, typically lockfiles and manifests. The step reruns only when their paths or contents change.',
       }),
@@ -45,7 +46,7 @@ export const PrepareStepSchema = define(
         }),
       ),
       timeoutMs: Type.Optional(
-        Type.Integer({minimum: 1, maximum: 3_600_000, description: 'How long the step may run. Default ten minutes, at most an hour.'}),
+        Type.Integer({minimum: 1, maximum: maxTimeoutMs, description: 'How long the step may run. Default ten minutes, at most an hour.'}),
       ),
     },
     {description: 'One command that makes a checkout usable, such as installing its dependencies.'},
@@ -66,14 +67,14 @@ export const EnvironmentSchema = define(
       version: Type.Literal(0),
       prepare: Type.Optional(
         Type.Array(PrepareStepSchema, {
-          maxItems: 20,
+          maxItems: maxPrepareSteps,
           description:
             'Run in order in a workspace before a toolchain extractor runs there, and in the working tree only on demand (`projections prepare`). They are repository code, so they need `--trust`.',
         }),
       ),
       toolchain: Type.Optional(
         Type.Array(Argv, {
-          maxItems: 10,
+          maxItems: maxToolchainCommands,
           description:
             'Commands whose output identifies the toolchain, such as `node --version`; part of the environment fingerprint that keys cached environmental extractions.',
         }),

@@ -3,8 +3,9 @@ import './styles.css'
 import {zoomControls} from '@githubnext/projections-renderer-kit'
 import {mountRenderer} from '@githubnext/projections-renderer-kit/react'
 import {DependencyInjectionRenderer} from './renderer.js'
-import {dependencyInjectionFacts, dependencyInjectionNouns} from './summary.js'
+import {dependencyInjectionFacts} from './summary.js'
 import {accepts} from './accepts.js'
+import {declaredNouns} from './declared-nouns.js'
 
 mountRenderer(DependencyInjectionRenderer, {
   name: 'dependency-injection',
@@ -13,7 +14,7 @@ mountRenderer(DependencyInjectionRenderer, {
   accepts,
   capabilities: {changeHighlighting: 'supported', comparisonModes: ['side-by-side', 'animated', 'swipe', 'diff']},
   // The host's summary bar counts services, registrations and links, and states the facets that changed.
-  nouns: dependencyInjectionNouns,
+  nouns: declaredNouns,
   facts: dependencyInjectionFacts,
   controls: zoomControls,
   uncheckedSurfaces: {

@@ -24,6 +24,7 @@ import {
   Identifier,
   Notice,
   Prose,
+  Replacement,
   type RendererProps,
   useDrawnItem,
   useScopeKept,
@@ -32,6 +33,8 @@ import {
 import {comparisonNames, comparisonRows, compactRows, declarationLimit, declarationNoun, limitEntries, revisionRows} from './model.js'
 import {apiSection, declarationSections, rowSection, sectionOrder, type SectionId} from './sections.js'
 import {sectionCount} from './section-count.js'
+import {sharedRoutePrefix} from './routes.js'
+import {rowNames, type Names} from './row-names.js'
 import {breakingFirst, compatibilityOf, reasonText, type Compatibility} from './compatibility.js'
 import type {Side} from './signature.js'
 import {CompatibilityFooter, CompatibilityNotices} from './compatibility-view.js'
@@ -53,20 +56,38 @@ export const apiControls = [
   },
 ] as const satisfies RendererControl[]
 
+/** A section's title, with the path prefix its routes share when its compact rows leave it out: `Routes under /api`. */
+function sectionTitle(title: string, prefix: string | undefined): ReactNode {
+  if (prefix === undefined) return title
+  // The group gives a text title its tooltip; this one gives its own, so a prefix the band cuts stays readable.
+  return (
+    <span title={`${title} under ${prefix}`}>
+      {title} under <Identifier>{prefix}</Identifier>
+    </span>
+  )
+}
+
 /** The declaration's qualified name, when it says more than its label: `old → new` when it changed. */
 function Identity({ids, labels}: {ids: string[]; labels: string[]}) {
   if (ids.every((id, index) => id === labels[index])) return null
   return (
     <code className="semantic-id" {...identifier}>
       {ids.length > 1 && ids[0] !== ids[1] ? (
-        <>
-          <del>
-            <BreakableText text={ids[0] ?? ''} />
-          </del>
-          <span aria-hidden="true"> → </span>
-          <span className="sr-only"> now </span>
-          <BreakableText text={ids[1] ?? ''} />
-        </>
+        // The kit's replacement in text: `old → new` where they fit, the new one under the old (↳) where not.
+        <Replacement
+          text
+          was={
+            <del>
+              <BreakableText text={ids[0] ?? ''} />
+            </del>
+          }
+          now={
+            <span>
+              <span className="sr-only"> now </span>
+              <BreakableText text={ids[1] ?? ''} />
+            </span>
+          }
+        />
       ) : (
         <BreakableText text={ids.at(-1) ?? ''} />
       )}
@@ -90,6 +111,8 @@ function Declaration({
   compatibility,
   diff,
   names,
+  compactNames,
+  routePrefix,
   compact,
   side,
   children,
@@ -104,8 +127,15 @@ function Declaration({
   compatibility: Compatibility | undefined
   diff: boolean
   /** Qualified names of each revision's declarations, by ID. */
-  names: {before: ReadonlyMap<string, string>; after: ReadonlyMap<string, string>}
-  /** In a compact list a nested declaration is named by its qualified name alone, on one line. */
+  names: Names
+  /** Each revision's names as a compact list writes them: from a declaration's package down (`comparisonNames`). */
+  compactNames: Names
+  /** The path prefix its section shows once, which a compact route's name leaves out (`sharedRoutePrefix`). */
+  routePrefix: string | undefined
+  /**
+   * In a compact list a nested declaration is named by its qualified name alone, on one line, from its package down
+   * and cut at its start when it doesn't fit, its whole name in the tooltip.
+   */
   compact: boolean
   /** The revision a pane shows, whose names it uses; none in the diff. */
   side?: Side | undefined
@@ -117,10 +147,7 @@ function Declaration({
   const classified = compatibility?.changes.get(row.id)
   const relabelled = previous && previous.label !== entity.label
   const shown = previous ? [previous, entity] : [entity]
-  const nameOf = (item: Entity) => (side ? names[side].get(item.id) : (names.after.get(item.id) ?? names.before.get(item.id))) ?? item.id
-  const ids = previous ? [names.before.get(previous.id) ?? previous.id, names.after.get(entity.id) ?? entity.id] : [nameOf(entity)]
-  // Its qualified name in place of its label, when it names the declaration in both revisions alike.
-  const qualified = compact && !relabelled && ids.every(id => id === ids[0]) ? ids[0] : undefined
+  const {ids, qualified, short} = rowNames({entity, previous, side, names, compactNames, compact, routePrefix})
   return (
     <section
       className={`api-declaration${selected ? ' selected' : ''}`}
@@ -139,7 +166,13 @@ function Declaration({
               <span aria-hidden="true"> →</span>
             </span>
           )}
-          <DeclarationName label={entity.label} qualified={qualified} select={selectControl(selected)} onClick={() => onSelect(row.id)} />
+          <DeclarationName
+            label={entity.label}
+            qualified={qualified}
+            shown={short}
+            select={selectControl(selected)}
+            onClick={() => onSelect(row.id)}
+          />
         </span>
         {!qualified && <Identity ids={ids} labels={shown.map(item => item.label)} />}
       </div>
@@ -264,6 +297,14 @@ export function ApiView(props: RendererProps<typeof accepts>) {
   // In scope but past the limit, or opened beyond it: what the notice counts as not drawn.
   const total = shownScope ? folded.entries.filter(entry => entry.type === 'item').length + (scopeTotal - rows.length) : all.length
   const names = useMemo(() => comparisonNames(model), [model])
+  const compactNames = useMemo(() => comparisonNames(model, true), [model])
+  // The path prefix every route of the revision shown shares (After in the diff, as the summary bar counts), which a
+  // compact list shows once on its Routes section. Taken from that revision alone, an unchanged route reads the same
+  // whatever the other adds or removes; a removed route outside the prefix keeps its whole path (`withoutRoutePrefix`).
+  const routePrefix = useMemo(
+    () => sharedRoutePrefix(model[side].entities.filter(entity => sections[side].get(entity.id) === 'routes')),
+    [model, sections, side],
+  )
   // The definition's words for its kinds, as the summary bar counts them (`presentation.kinds.<kind>.noun`).
   const kinds = (init.projection as RendererProjection | undefined)?.kinds
   const noun = (items: readonly EntityChange<Entity>[], count: number) =>
@@ -302,7 +343,8 @@ export function ApiView(props: RendererProps<typeof accepts>) {
       props.locale,
       noun,
     )
-    return [{section: apiSection(id, entities), entries: inSection, count}]
+    const prefix = compact && id === 'routes' ? routePrefix : undefined
+    return [{section: apiSection(id, entities), entries: inSection, count, prefix}]
   })
   const notices = (compatibility?.notices.length ?? 0) > 0 || total > drawn
   const row = (entry: Folded<EntityChange<Entity>>) => {
@@ -318,7 +360,19 @@ export function ApiView(props: RendererProps<typeof accepts>) {
       )
     }
     const item = entry.item
-    const common = {row: item, comparing, selected: selectedId === item.id, onSelect, compatibility, diff, names, compact}
+    const prefix = sectionOf(item) === 'routes' ? routePrefix : undefined
+    const common = {
+      row: item,
+      comparing,
+      selected: selectedId === item.id,
+      onSelect,
+      compatibility,
+      diff,
+      names,
+      compactNames,
+      routePrefix: prefix,
+      compact,
+    }
     if (diff) {
       return (
         <Declaration
@@ -347,6 +401,15 @@ export function ApiView(props: RendererProps<typeof accepts>) {
       </Declaration>
     )
   }
+  // What a view without declarations to list says: no breaking changes when that is all it shows, else no declarations.
+  const emptyNotice = () => {
+    if (breakingOnly) return <EmptyDomain title="No breaking changes">No declaration in this comparison breaks its consumers.</EmptyDomain>
+    return (
+      <EmptyDomain title="No declarations">
+        {comparing ? 'Neither revision exports declarations.' : 'This revision exports no declarations.'}
+      </EmptyDomain>
+    )
+  }
   return (
     <div
       ref={root}
@@ -362,29 +425,28 @@ export function ApiView(props: RendererProps<typeof accepts>) {
         </div>
       )}
       {/* Folded wholly (a pane whose declarations are all context elsewhere), a pane still lists its folds. */}
-      {!(shownScope ? all.length : rows.length) ? (
-        breakingOnly ? (
-          <EmptyDomain title="No breaking changes">No declaration in this comparison breaks its consumers.</EmptyDomain>
-        ) : (
-          <EmptyDomain title="No declarations">
-            {comparing ? 'Neither revision exports declarations.' : 'This revision exports no declarations.'}
-          </EmptyDomain>
-        )
-      ) : (
-        // A section per kind of declaration, led by its subject. Without a classification, a comparison's status is a
-        // column beside the signature, not a line under it.
-        groups.map(({section, entries: sectionEntries, count}) => (
-          <Group key={section.id} title={section.title} icon={section.icon} count={count} className="api-section">
-            <div
-              className="api-declarations"
-              {...(comparing && !compatibility ? {'data-status-column': ''} : {})}
-              {...(compact ? {'data-density': 'compact'} : {})}
+      {!(shownScope ? all.length : rows.length)
+        ? emptyNotice()
+        : // A section per kind of declaration, led by its subject. Without a classification, a comparison's status is a
+          // column beside the signature, not a line under it.
+          groups.map(({section, entries: sectionEntries, count, prefix}) => (
+            <Group
+              key={section.id}
+              title={sectionTitle(section.title, prefix)}
+              icon={section.icon}
+              count={count}
+              className="api-section"
+              flush
             >
-              {sectionEntries.map(row)}
-            </div>
-          </Group>
-        ))
-      )}
+              <div
+                className="api-declarations"
+                {...(comparing && !compatibility ? {'data-status-column': ''} : {})}
+                {...(compact ? {'data-density': 'compact'} : {})}
+              >
+                {sectionEntries.map(row)}
+              </div>
+            </Group>
+          ))}
     </div>
   )
 }

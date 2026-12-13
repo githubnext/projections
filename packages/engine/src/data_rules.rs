@@ -196,6 +196,8 @@ pub const DATA_RULES: &[DataRule] = &[
             field("declaredLifetime", String, false),
             field("ordinal", Number, false),
             field("implementation", String, false),
+            field("registrationKind", String, false),
+            field("factory", String, false),
             field("module", String, false),
         ],
     },

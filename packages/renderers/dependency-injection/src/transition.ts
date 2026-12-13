@@ -9,6 +9,7 @@ import {
   type StepWindows,
 } from '@githubnext/projections-renderer-kit'
 import {endSnap} from './constants.js'
+import {presenceOpacity} from '@githubnext/projections-renderer-kit/policy'
 import {diCardHeight, diMetrics} from './geometry.js'
 import {lifetimePattern, markSpan, morphPattern, type LifetimePattern} from './lifetime-mark.js'
 import type {DiUnit, Lifetime} from './model.js'
@@ -201,7 +202,7 @@ export function createDiTransition(
                 }),
               }
             : undefined,
-          opacity: a ? (b ? 1 : 1 - local) : local,
+          opacity: presenceOpacity(!!a, !!b, local),
           // Only a unit in both revisions that a step changes crossfades; it is settled exactly outside its window.
           local: a && b && stepOf.has(unitPart.get(id)!) ? snapToEnds(local) : 1,
           lifetime: unit.lifetime,
@@ -225,7 +226,7 @@ export function createDiTransition(
           to: {x: to.x, y: to.y - height / 2},
           status,
           // A relationship never outlives, or precedes, either of its cards, and one leaving with its card fades once, with it.
-          opacity: Math.min(side === 'both' ? 1 : side === 'before' ? 1 - local : local, from.opacity, to.opacity),
+          opacity: Math.min(presenceOpacity(side !== 'after', side !== 'before', local), from.opacity, to.opacity),
           parameter: link.parameter,
           collection: link.collection,
           optional: link.optional,

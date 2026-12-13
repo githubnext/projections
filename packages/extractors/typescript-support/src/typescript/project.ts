@@ -2,11 +2,12 @@ import path from 'node:path'
 import type ts from 'typescript'
 import {containedPath, sourcePath, type ExtractorContext} from '../shared.js'
 import {compareIds} from '../values.js'
-import {entryMappings, inputs, native, slash, sourceExtension, strings, type Project} from './model.js'
+import {entryMaps, inputs, native, slash, sourceExtension, strings, type Project} from './model.js'
 import {SourceFiles} from './files.js'
 import {createHosts, readLibraries} from './hosts.js'
-import {apiPackages} from './packages.js'
-import {exposed, patternMatch} from './patterns.js'
+import {apiPackages, declaresApi} from './packages.js'
+import {UNIDENTIFIED_API} from './entries.js'
+import {patternMatches, subpathKey} from './patterns.js'
 import {buildPrograms} from './programs.js'
 import {AddsNothingAlone, foundPackage, readAlone} from './alone.js'
 import type {Selection} from './selection.js'
@@ -70,25 +71,31 @@ function nearestConfigs(files: SourceFiles, entryFiles: string[]): Selection {
   return {configs, owners}
 }
 
-/** The tracked sources a pattern in `inputs.entrypoints` (`src/*.ts`) matches that its package exposes. */
-function patternFiles(tracked: readonly string[], pattern: string): string[] {
+/** The tracked sources a pattern in `inputs.entrypoints` (`src/*.ts`) matches that its package exposes, each with its `*`'s text. */
+function patternFiles(tracked: readonly string[], pattern: string): {star: string; file: string}[] {
   // As a path is: `./src/./*.ts` is `src/*.ts`, as the entries it gives are resolved.
   const normalized = slash(path.normalize(pattern))
-  return tracked.filter(file => {
-    if (!sourceExtension.test(file) || file.split('/').includes('node_modules')) return false
-    const star = patternMatch(normalized, file)
-    return star !== undefined && exposed(normalized, file)
-  })
+  const sources = tracked.filter(file => sourceExtension.test(file) && !file.split('/').includes('node_modules'))
+  return patternMatches(normalized, sources)
 }
 
 /**
  * The files `inputs.entrypoints` names, as an array (of paths and subpath-to-path objects) or a subpath-to-path object,
- * with each pattern's matches.
+ * with each pattern's matches but those a `null` or another key owns (`subpathKey`), as the entries are read.
  */
 function selectedEntryFiles(options: ReturnType<typeof inputs>, tracked: readonly string[]): string[] {
   if (options.entrypoints === undefined) return []
-  const entryFiles = [...new Set(entryMappings(options.entrypoints).map(([, file]) => file))]
-  return entryFiles.flatMap(file => (file.includes('*') ? patternFiles(tracked, file) : [file]))
+  const files = entryMaps(options.entrypoints).flatMap(map => {
+    const keys = map.map(([subpath]) => subpath)
+    return map.flatMap(([subpath, file]) => {
+      if (file === null) return []
+      if (!file.includes('*')) return [file]
+      return patternFiles(tracked, file)
+        .filter(({star}) => subpathKey(keys, subpath.split('*').join(star)) === subpath)
+        .map(match => match.file)
+    })
+  })
+  return [...new Set(files)]
 }
 
 /** Tracked sources, manifests and tsconfig files: what the compiler starts from. */
@@ -129,7 +136,12 @@ function programSources(files: SourceFiles, programs: Project['programs']): Proj
   return sources.toSorted((a, b) => compareIds(a.source.fileName, b.source.fileName))
 }
 
-export async function projectFor(requested: ExtractorContext): Promise<Project> {
+/**
+ * The project a request reads. For the public API (`api`), a request that can't identify one fails before any program
+ * is built: no manifest declares it and `inputs.entrypoints` names none (`declaresApi`). Read alone (`--only`), one
+ * tsconfig that holds none of it adds nothing instead, as building its programs finds.
+ */
+export async function projectFor(requested: ExtractorContext, {api = false}: {api?: boolean} = {}): Promise<Project> {
   const root = await sourcePath(requested, '.')
   const files = new SourceFiles(requested, root)
   await loadTracked(requested, files)
@@ -148,6 +160,9 @@ export async function projectFor(requested: ExtractorContext): Promise<Project> 
   for (const file of [...configs, ...entryFiles]) {
     await containedPath(context, file)
     await files.load(path.join(root, file), true)
+  }
+  if (api && requested.only === undefined && options.entrypoints === undefined && !declaresApi(files)) {
+    throw new Error(UNIDENTIFIED_API)
   }
   const libraries = await readLibraries()
   const hosts = createHosts(files, libraries)

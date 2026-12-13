@@ -153,14 +153,19 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
         (true, Some(mode)) => mode.name().to_owned(),
         (true, None) => "the renderer's default mode".to_owned(),
     };
+    let follows = if rendered.incomplete.is_some() {
+        "the image follows, incomplete: the renderer ran out of time"
+    } else {
+        "the image follows"
+    };
     let mut text = format!(
-        "Rendered {projection} on {pair} ({presented}, {}, {width}×{height}): the image follows.\n",
+        "Rendered {projection} on {pair} ({presented}, {}, {width}×{height}): {follows}.\n",
         theme.name()
     );
     for notice in &rendered.notices {
         let _ = writeln!(text, "Note: {notice}");
     }
-    for warning in &rendered.warnings {
+    for warning in rendered.warnings.iter().chain(&rendered.incomplete) {
         let _ = writeln!(text, "Warning: {warning}");
     }
     let mut outcome = Outcome::new(
@@ -168,7 +173,8 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
         json!({"projection": projection, "scenario": input["scenario"], "before": before.filter(|_| !input["scenario"].is_string()),
             "after": (!input["scenario"].is_string()).then_some(&after), "mode": mode.map(|mode| mode.name()),
             "progress": progress, "theme": theme.name(), "width": width, "height": height,
-            "notices": rendered.notices.iter().chain(&rendered.warnings).collect::<Vec<_>>(), "bytes": rendered.png.len()}),
+            "notices": rendered.notices.iter().chain(&rendered.warnings).chain(&rendered.incomplete).collect::<Vec<_>>(),
+            "complete": rendered.incomplete.is_none(), "bytes": rendered.png.len()}),
     );
     outcome.image = Some(rendered.png);
     Ok(outcome)
@@ -181,7 +187,10 @@ pub(super) fn default_document(input: &mut Value, view: &super::ViewDefaults, el
         input["savedDocument"] = json!(document);
         input["savedBundle"] = json!(view.document_bundle);
         notes.retain(|note| !note.starts_with("Revision"));
-        notes.push("Document: the saved document the viewer shows; nothing is extracted.".to_owned());
+        notes.push(format!(
+            "Document: the saved document {} shows; nothing is extracted.",
+            view.named()
+        ));
     }
 }
 
@@ -191,11 +200,11 @@ pub(super) fn default_scenario(input: &mut Value, same: Option<&super::ViewDefau
     if input["scenario"].is_string() {
         return true;
     }
-    let shown = same.and_then(|view| view.scenario.as_deref());
+    let shown = same.and_then(|view| Some((view.scenario.as_deref()?, view.named())));
     match shown {
-        Some(scenario) if !input["before"].is_string() && !input["after"].is_string() => {
+        Some((scenario, named)) if !input["before"].is_string() && !input["after"].is_string() => {
             input["scenario"] = json!(scenario);
-            notes.push(format!("Scenario: {scenario}, the one the viewer shows."));
+            notes.push(format!("Scenario: {scenario}, the one {named} shows."));
             true
         }
         _ => false,

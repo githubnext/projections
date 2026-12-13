@@ -40,8 +40,13 @@ const IDENTITY_VERSIONS: &[(&str, &str)] = &[
     // 0.4.1 (#784): a dependency is its requested type and occurrence (`dependsOn:constructor:com.example.Repository#2`),
     // not its parameter position.
     ("spring-di", "2"),
-    // 0.4.1 (#728): a registration is `<service>:registration:<binding>[#n]`, its position its link's `ordinal`.
-    ("dotnet-di", "2"),
+    // 0.4.1 (#909): a factory that is an anonymous function is named by the member that declares it and its
+    // occurrence there (`…:registration:factory:App:App.Setup::AddCore:lambda#2`), not by the closure and method names
+    // its compiler numbers by their place, which shifted whenever the registering library was recompiled. Version 2
+    // (#728): a registration is `<service>:registration:<binding>[#n]`, its position its link's `ordinal`.
+    ("dotnet-di", "3"),
+    // A resource from an undecided `#if` branch is `<name> [<its branch's own test>]`, whatever its siblings.
+    ("aspire-app-model", "2"),
 ];
 
 /// A built-in extractor's identity version (see [`IDENTITY_VERSIONS`]).
@@ -55,7 +60,7 @@ pub fn identity_version(id: &str) -> &'static str {
 /// How long an extractor that only reads files may run by default.
 pub const STATIC_TIMEOUT_MS: u64 = 30_000;
 
-/// How long `go-public-api` may run by default: about 1.5× the slowest cold run seen, a large root module type-checked
+/// How long `go-public-api` (and `go-request-flows`, which loads a module the same way) may run by default: about 1.5× the slowest cold run seen, a large root module type-checked
 /// with an empty Go build cache on a 2-vCPU runner (traefik 414 s, consul 399 s, dagger 326 s; 14 to 78 s warm). A
 /// first run is cold on a fresh CI runner, clone or sweep, so the default is sized for one.
 pub const GO_PUBLIC_API_TIMEOUT_MS: u64 = 600_000;
@@ -107,6 +112,7 @@ registry!(
     projections_extractor_typescript_public_api => 180_000,
     projections_extractor_rust_public_api => 300_000,
     projections_extractor_go_public_api => GO_PUBLIC_API_TIMEOUT_MS,
+    projections_extractor_go_request_flows => GO_PUBLIC_API_TIMEOUT_MS,
     projections_extractor_swift_public_api => 300_000,
     projections_extractor_python_public_api => STATIC_TIMEOUT_MS,
     projections_extractor_cargo_dependencies => 180_000,
@@ -185,6 +191,60 @@ pub const VERSION_ATTRIBUTES: &[(&str, &[&str])] = &[
     ("typescript-public-api", &["value"]),
 ];
 
+/// What a built-in extractor's projection tracks, `(singular, plural)`, where the noun is plain: the default
+/// `presentation.noun` of a definition that names the extractor and declares none, so a comparison without changes
+/// says "No request flow changes" rather than naming the projection's title. A definition's own noun replaces it.
+/// Extractors not listed have no default noun, and their definitions name their title.
+pub const NOUNS: &[(&str, (&str, &str))] = &[
+    ("go-request-flows", ("request flow", "request flows")),
+    ("github-actions-jobs", ("workflow", "workflows")),
+    // The database renderer's schemas, which its pane called "No schema changes".
+    ("django-migrations", ("schema", "schemas")),
+    ("django-schema", ("schema", "schemas")),
+    ("ecto-schema", ("schema", "schemas")),
+    ("efcore-schema", ("schema", "schemas")),
+    ("go-orm-schema", ("schema", "schemas")),
+    ("jpa-schema", ("schema", "schemas")),
+    ("prisma-schema", ("schema", "schemas")),
+    ("rails-schema", ("schema", "schemas")),
+    // Dependency graphs.
+    ("bundler-dependencies", ("dependency", "dependencies")),
+    ("cargo-dependencies", ("dependency", "dependencies")),
+    ("composer-dependencies", ("dependency", "dependencies")),
+    ("go-dependencies", ("dependency", "dependencies")),
+    ("mix-dependencies", ("dependency", "dependencies")),
+    ("nuget-dependencies", ("dependency", "dependencies")),
+    ("python-dependencies", ("dependency", "dependencies")),
+    ("swift-package-dependencies", ("dependency", "dependencies")),
+    ("workspace-dependencies", ("dependency", "dependencies")),
+    // Public APIs and the HTTP APIs a specification or router declares.
+    ("dotnet-public-api", ("API", "APIs")),
+    ("go-public-api", ("API", "APIs")),
+    ("python-public-api", ("API", "APIs")),
+    ("rust-public-api", ("API", "APIs")),
+    ("swift-public-api", ("API", "APIs")),
+    ("typescript-public-api", ("API", "APIs")),
+    ("openapi-spec", ("API", "APIs")),
+    ("phoenix-routes", ("route", "routes")),
+    ("rails-routes", ("route", "routes")),
+];
+
+/// The default noun of the built-in extractor `id`, `(singular, plural)` ([`NOUNS`]), or `None` when it has none.
+pub fn noun(id: &str) -> Option<(&'static str, &'static str)> {
+    NOUNS.iter().find(|(extractor, _)| *extractor == id).map(|(_, noun)| *noun)
+}
+
+/// The built-in comparator each extractor's template names, written into every definition explore proposes for it so
+/// the definition shows which comparator applies. `api-compatibility` classifies public-API changes as breaking,
+/// additive or compatible by the ecosystem's own rules, which the CLI ships; its classifications inform review and
+/// never gate CI. Extractors not listed use the default comparator.
+pub const COMPARATORS: &[(&str, &str)] = &[
+    ("dotnet-public-api", "api-compatibility"),
+    ("go-public-api", "api-compatibility"),
+    ("rust-public-api", "api-compatibility"),
+    ("typescript-public-api", "api-compatibility"),
+];
+
 fn template(descriptor: &Descriptor) -> Value {
     let mut template = json!({"id":descriptor.id,"title":descriptor.title,"extractor":descriptor.id,"renderer":descriptor.renderer});
     if let Some(inputs) = &descriptor.template_inputs {
@@ -195,6 +255,9 @@ fn template(descriptor: &Descriptor) -> Value {
     }
     if let Some((_, attributes)) = VERSION_ATTRIBUTES.iter().find(|(id, _)| *id == descriptor.id) {
         template["presentation"] = json!({"versionAttributes": attributes});
+    }
+    if let Some((_, comparator)) = COMPARATORS.iter().find(|(id, _)| *id == descriptor.id) {
+        template["comparator"] = json!(comparator);
     }
     template
 }
@@ -325,6 +388,7 @@ const PACKAGES: &[(&str, Packages)] = &[
     ("dotnet-public-api", Packages::Of(&[Ecosystem::DotNet])),
     ("efcore-schema", Packages::Of(&[Ecosystem::DotNet])),
     ("go-public-api", Packages::Of(&[Ecosystem::Go])),
+    ("go-request-flows", Packages::Of(&[Ecosystem::Go])),
     ("effect-di", Packages::Of(&[Ecosystem::JavaScript])),
     ("nestjs-di", Packages::Of(&[Ecosystem::JavaScript])),
     ("nuget-dependencies", Packages::Of(&[Ecosystem::DotNet])),
@@ -406,6 +470,7 @@ pub fn programs(definition: &Value) -> Vec<projections_extractor_sdk::Program> {
         Some(projections_extractor_cargo_dependencies::ID) => projections_extractor_cargo_dependencies::programs,
         Some(projections_extractor_rust_public_api::ID) => projections_extractor_rust_public_api::programs,
         Some(projections_extractor_go_public_api::ID) => projections_extractor_go_public_api::programs,
+        Some(projections_extractor_go_request_flows::ID) => projections_extractor_go_request_flows::programs,
         Some(projections_extractor_swift_package_dependencies::ID) => projections_extractor_swift_package_dependencies::programs,
         Some(projections_extractor_swift_public_api::ID) => projections_extractor_swift_public_api::programs,
         Some(projections_extractor_python_public_api::ID) => projections_extractor_python_public_api::programs,
@@ -482,6 +547,12 @@ pub fn jpa_discovers(path: &str) -> bool {
 /// proposes that extractor only where a file does.
 pub fn registers_go_orm_models(source: &str) -> bool {
     projections_extractor_go_orm_schema::registers_models(source)
+}
+
+/// Whether Go source serves HTTP (it imports a router library or registers a net/http handler), read as
+/// `go-request-flows` reads it: explore proposes that extractor only for a module with such a source.
+pub fn serves_go_http(source: &str) -> bool {
+    projections_extractor_go_request_flows::serves_http(source)
 }
 
 /// Whether C# source declares an Aspire AppHost (it calls `DistributedApplication.CreateBuilder`), read as
@@ -571,7 +642,8 @@ mod tests {
         assert_eq!(identity_version("cargo-dependencies"), "2");
         assert_eq!(identity_version("nestjs-di"), "4");
         assert_eq!(identity_version("spring-di"), "2");
-        assert_eq!(identity_version("dotnet-di"), "2");
+        assert_eq!(identity_version("dotnet-di"), "3");
+        assert_eq!(identity_version("aspire-app-model"), "2");
         assert_eq!(identity_version("workspace-dependencies"), "1");
     }
 
@@ -603,5 +675,25 @@ mod tests {
         assert_eq!(default_timeout_ms("dotnet-di"), Some(300_000));
         assert_eq!(default_timeout_ms("github-actions-jobs"), Some(STATIC_TIMEOUT_MS));
         assert_eq!(default_timeout_ms("no-such-extractor"), None);
+    }
+
+    #[test]
+    fn public_api_templates_name_the_api_compatibility_comparator() {
+        let catalog = catalog();
+        let comparator = |id: &str| {
+            catalog["extractors"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|extractor| extractor["id"] == id)
+                .unwrap()["template"]["comparator"]
+                .clone()
+        };
+        for id in ["dotnet-public-api", "go-public-api", "rust-public-api", "typescript-public-api"] {
+            assert_eq!(comparator(id), "api-compatibility", "{id}");
+        }
+        // Only the ecosystems the comparator has rules for.
+        assert!(comparator("swift-public-api").is_null());
+        assert!(comparator("workspace-dependencies").is_null());
     }
 }

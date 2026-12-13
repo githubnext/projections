@@ -8,6 +8,9 @@ import {useHeldPane, useSelectable} from './shell/frame.js'
 import {useDrawnPart} from './drawn-report.js'
 import {useSelectControl} from './select-control.js'
 import type {TextFont} from './type.js'
+import {BreakableText} from './breakable.js'
+import {LineLimitedText} from './line-limit.js'
+import {tableHeadingLines} from '../constants.js'
 
 /** Whether an axis sets its values as code: its `font`, or the older `code`. */
 const codeAxis = (axis: MatrixAxis | undefined) => (axis?.font ?? (axis?.code ? 'code' : 'text')) === 'code'
@@ -20,6 +23,17 @@ export interface MatrixValue {
   label?: ReactNode
   /** The value's own change: it arrives or leaves along with its row or column. */
   change?: ChangeClassification | undefined
+  /**
+   * A column's heading's most lines, over the grid's (`MatrixGrid`'s `headingLines`); `null` for no limit. Read of the
+   * values headings run across, as `DataTableColumn.headingLines` is of a table's columns.
+   */
+  headingLines?: number | null
+  /**
+   * The ID of the item the heading names, when it is one (a reach grid's entry point): the heading is marked with it
+   * (`data-entity-id`), so the host's filter and annotations find it, and with the grid's `onSelect` it is a unit the
+   * host can select, as a cell with an `id` is.
+   */
+  id?: string | undefined
 }
 
 /** One axis of a `MatrixGrid`: its name, in words, and its values. */
@@ -69,17 +83,72 @@ const change = (value: ChangeClassification | undefined) => (value !== undefined
 const said = (value: ChangeClassification | undefined): value is Exclude<ChangeClassification, 'unchanged'> =>
   value !== undefined && value !== 'unchanged'
 
-function Heading({value, code}: {value: MatrixValue; code: boolean}) {
+/**
+ * How a cell or heading that draws an item (`id`) presents it: with `onSelect`, a unit the host selects, a button
+ * where anything can be selected. Its caller marks it with its ID (`data-entity-id`), so the host's filter and
+ * annotations find it whether or not it can be selected.
+ */
+function unitOf(
+  id: string | undefined,
+  onSelect: ((id: string) => void) | undefined,
+  selectedId: string | null | undefined,
+  selectable: boolean,
+  selectControl: ReturnType<typeof useSelectControl>,
+) {
+  const unit = id !== undefined && onSelect !== undefined ? {id, onSelect} : undefined
+  const button = unit !== undefined && selectable
+  const selected = id !== undefined && id === selectedId
+  const attributes = {
+    ...(unit && selectable ? {type: 'button' as const, onClick: () => unit.onSelect(unit.id)} : {}),
+    ...(unit ? {'data-projections-unit': '', ...selectControl(selected)} : {}),
+  }
+  return {element: button ? ('button' as const) : ('span' as const), selected, attributes}
+}
+
+/**
+ * A value's heading: its label, marked with its change (a kit change region, its status heard first); a unit the host
+ * selects when it names an item (`id`), as a cell that draws one is.
+ */
+function Heading({
+  value,
+  code,
+  lines,
+  onSelect,
+  selectedId,
+}: {
+  value: MatrixValue
+  code: boolean
+  lines?: number | null
+  onSelect?: ((id: string) => void) | undefined
+  selectedId?: string | null | undefined
+}) {
   const pane = useHeldPane()
   const shown = paneChange(value.change ?? 'unchanged', pane)
-  const changed = said(shown)
+  const status = said(shown) && <span className="sr-only">{statusLabels[shown]}: </span>
+  const label = value.label ?? value.key
+  const {element: Value, selected, attributes} = unitOf(value.id, onSelect, selectedId, useSelectable(), useSelectControl())
   return (
-    <span className={changed ? 'pk-matrix-value pk-region' : 'pk-matrix-value'} {...change(shown)} {...memberMark(shown, pane)}>
-      <span className="pk-label pk-diff-text" {...(code ? identifierAttributes : {})}>
-        {said(shown) && <span className="sr-only">{statusLabels[shown]}: </span>}
-        {value.label ?? value.key}
-      </span>
-    </span>
+    <Value
+      className={['pk-matrix-value', said(shown) && 'pk-region', selected && 'selected'].filter(Boolean).join(' ')}
+      {...attributes}
+      {...(value.id !== undefined ? {'data-entity-id': value.id} : {})}
+      {...change(shown)}
+      {...memberMark(shown, pane)}
+    >
+      {lines !== undefined && typeof label === 'string' ? (
+        <span className="pk-matrix-heading" {...(code ? identifierAttributes : {})}>
+          {status}
+          <LineLimitedText className="pk-diff-text" label text={label} lines={lines}>
+            {code ? <BreakableText text={label} /> : label}
+          </LineLimitedText>
+        </span>
+      ) : (
+        <span className="pk-label pk-diff-text" {...(code ? identifierAttributes : {})}>
+          {status}
+          {label}
+        </span>
+      )}
+    </Value>
   )
 }
 
@@ -107,7 +176,7 @@ export function matrixDrawn(
  * (`paneShows`), struck through nowhere. A cell that draws an item of its own carries its `id`, and with `onSelect`
  * is a unit the host selects (`selectedId`). Leave out `columns` for a single list of cells along `rows`: down the
  * side, or with `across`, in one row under the values. `caption` names the grid when several stand together (one per
- * further dimension).
+ * further dimension). Headings across the top wrap onto at most `headingLines` lines.
  */
 export function MatrixGrid({
   label,
@@ -121,6 +190,7 @@ export function MatrixGrid({
   emphasis,
   onSelect,
   selectedId,
+  headingLines = tableHeadingLines,
 }: {
   /** The grid's accessible name. */
   label: string
@@ -143,6 +213,14 @@ export function MatrixGrid({
   onSelect?: ((id: string) => void) | undefined
   /** The item selected, whose cell is marked selected. */
   selectedId?: string | null | undefined
+  /**
+   * The most lines a heading across the top wraps onto (`tableHeadingLines`, 3, by default, as a `DataTable`'s), so a
+   * long one (`global.rel.tunnels.api.visualstudio.com`) never widens the grid past its frame: past them it ends in an
+   * ellipsis, its whole text its tooltip and its accessible name (`LineLimitedText`). Code breaks only where the kit's
+   * line-break rule breaks it (`BreakableText`), words between them. `null` for no limit; a value's own `headingLines`
+   * overrides it. A heading drawn by a label of the renderer's own (an element) is drawn as it is.
+   */
+  headingLines?: number | null
 }) {
   const style = emphasis === undefined ? undefined : ({'--emphasis': emphasis} as Record<string, number>)
   const pane = useHeldPane()
@@ -163,21 +241,17 @@ export function MatrixGrid({
     }
     const changed = said(found.change)
     const content = shows(found.content)
-    const {id} = found
-    // A cell that draws an item the host can select is a unit and a button; one that can't be selected here is still
-    // the item the host's filter and annotations find.
-    const unit = id !== undefined && onSelect !== undefined
-    const Cell = unit && selectable ? 'button' : 'span'
-    const selected = id !== undefined && id === selectedId
+    // A cell that draws an item the host can select is a unit; one that can't be selected here is still the item the
+    // host's filter and annotations find.
+    const {element: Cell, selected, attributes} = unitOf(found.id, onSelect, selectedId, selectable, selectControl)
     return (
       <td key={column?.key ?? row.key}>
         <Cell
           className={['pk-matrix-cell', changed && 'pk-region', selected && 'selected'].filter(Boolean).join(' ')}
-          {...(Cell === 'button' && id !== undefined ? {type: 'button' as const, onClick: () => onSelect?.(id)} : {})}
-          {...(unit ? {'data-projections-unit': '', ...selectControl(selected)} : {})}
+          {...attributes}
           data-marked={content ? undefined : ''}
           title={found.title}
-          {...(id !== undefined ? {'data-entity-id': id} : {})}
+          {...(found.id !== undefined ? {'data-entity-id': found.id} : {})}
           {...change(found.change)}
           {...memberMark(found.change, pane)}
         >
@@ -212,7 +286,13 @@ export function MatrixGrid({
             </th>
             {(line ? rows : columns)?.values.map(value => (
               <th key={value.key} scope="col">
-                <Heading value={value} code={codeAxis(line ? rows : columns)} />
+                <Heading
+                  value={value}
+                  code={codeAxis(line ? rows : columns)}
+                  lines={value.headingLines === undefined ? headingLines : value.headingLines}
+                  onSelect={onSelect}
+                  selectedId={selectedId}
+                />
               </th>
             ))}
           </tr>
@@ -231,7 +311,7 @@ export function MatrixGrid({
             rows.values.map(row => (
               <tr key={row.key}>
                 <th scope="row">
-                  <Heading value={row} code={codeAxis(rows)} />
+                  <Heading value={row} code={codeAxis(rows)} onSelect={onSelect} selectedId={selectedId} />
                 </th>
                 {columns ? columns.values.map(column => body(row, column)) : body(row, undefined)}
               </tr>

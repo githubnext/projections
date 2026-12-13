@@ -32,6 +32,31 @@ export const proseDiffMaxTokens = 2000
  */
 export const listPairComparisons = 4000
 
+/**
+ * How much crossing work one routing pass spends polishing its routes, in samples walked (`crossingWork.walked`: both
+ * routes' samples for each pair whose bounds meet): a corridor between cards, tracks ordered to cross least,
+ * converging routes untangled, trunks swapped and hidden lines moved off. Each weighs a route against the others it
+ * may cross, so around hubs hundreds of long routes share (a module every example calls, a variable every resource
+ * reads) the work grows with the square of their routes, and a graph of thousands of relationships took minutes.
+ * Past it, the routes not yet built take one S where it is clear and ELK's course elsewhere, runs sharing a gap still
+ * take tracks of their own in the rule's order, and the gap still grows for them: every route is drawn, with less
+ * polish. The heaviest graphs the kit lays out in full (a monorepo's 592 imports, a hub-heavy module graph) walk at
+ * most about half of it.
+ */
+export const routePolishSamples = 300_000_000
+
+/** Sample spacing, in layout units, of the routes `separateBundles` counts crossings of. */
+export const bundleSampleSpacing = 8
+
+/** How near, in layout units, a crossing of bundled routes may come to a point they share before it counts. */
+export const bundleCrossingRadius = 6
+
+/** The cell, in layout units, crossings of bundled routes are counted in: crossings this close are one place. */
+export const bundleCrossingCell = 4
+
+/** How many crossings elsewhere one crossing of routes into or out of one card outweighs when bundles are ordered. */
+export const convergingCrossingWeight = 1000
+
 /** The least presence (`rowPresence`) a table row or a group's heading is drawn at; at or below it, it is absent. */
 export const tablePresentFrom = 0.01
 
@@ -109,6 +134,21 @@ export const cardWidthRange = {min: 112, max: 216} as const
 export const subtitleMetrics = {line: 16, gap: 17, lines: 3} as const
 /** Most characters of a kind line a boundary's heading shows; longer ones end in an ellipsis. */
 export const kindLineLength = 25
+/**
+ * The wrap-before-truncating rule's line limit for a title (a graph card's label, a group's title): a title longer
+ * than its line wraps between words onto up to this many lines, its box growing to hold them, and is cut only past
+ * them (`cutKeepingEnd`). Three lines hold a sentence-long task name or a long dotted package ID
+ * (`Microsoft.Extensions.DependencyInjection.Abstractions`) whole on the widest card, which stays wider than tall.
+ */
+export const titleLines = 3
+
+// cut.ts
+
+/**
+ * The most of a cut line the end `cutKeepingEnd` keeps may take, the ellipsis aside: the rest is the text's start, so
+ * a cut line still reads from where the text starts and ends where it ends.
+ */
+export const keptEndShare = 2 / 3
 
 // content-start.ts
 
@@ -149,6 +189,14 @@ export const pillMetrics = {height: 17, baseline: 13, padding: 3} as const
  */
 export const badgeMetrics = {height: 16, inset: 6, gap: 4, row: 20, accent: 4, icon: 10, iconGap: 4, tagGap: 10}
 
+// graph-canvas/compact-card.ts
+
+/**
+ * A compact card (see `compactCard`), in card units: one line `height` tall, its icon and its expander `inset` from
+ * its sides, and `gap` between its text and its expander.
+ */
+export const compactCardMetrics = {height: 28, inset: 10, gap: 6} as const
+
 // graph-canvas/fan-in.ts
 
 /** The least room between two ports on a hub's in face, so each arrowhead stands apart from the next. */
@@ -167,11 +215,56 @@ export const focusMargin = 24
 export const viewChangeMs = 420
 /** The least mix a view change's frame draws: its first frame is already under way, never exactly at its start. */
 export const firstFrameMix = 1e-6
+/** Where in a view change (0 to 1) a card only the old view draws has faded out, where it was. */
+export const viewChangeLeft = 0.45
+/** Where in a view change (0 to 1) a card only the new view draws starts to fade in, where it goes. */
+export const viewChangeArrives = 0.45
+/**
+ * The part of a view change (0 to 1) over which a card opening out of a fold fades in as it moves out of the fold's
+ * card. A card folding back into one fades out over the mirror of it (1 minus each end), so closing a fold draws the
+ * frames opening it does, backwards.
+ */
+export const viewChangeOpening = {start: 0.1, end: 0.7} as const
+/** Where in a view change (0 to 1) a relationship between two cards both views draw, that only one view has, has faded. */
+export const viewChangeRewired = 0.6
+/** How long the view rests after a scroll or resize before the cards in it are read again, ms. */
+export const cardsInViewSettleMs = 120
 
 // graph-transition/collisions.ts
 
 /** How far two boxes may overlap, in layout units, before they collide: touching faces don't. */
 export const collisionTolerance = 0.5
+
+// graph-transition/held-union.ts
+
+/**
+ * Frames read across each move into or out of the held union (plus one), to tell whether a card kept in it has a
+ * relationship drawn through a card.
+ */
+export const heldUnionSamples = 12
+/** How many times the held union drops the cards whose routes cross a card or run along another, and tries again. */
+export const heldUnionAttempts = 6
+/** The most cards the held union keeps between their ends: a few cards moving away and back, not a whole new layout. */
+export const heldUnionMost = 12
+/** How far inside a card's edges a route must reach to pass through it, layout units: touching its border doesn't. */
+export const heldCardInset = 2
+/** The least opacity at which a card or relationship counts as drawn, for the held union's check. */
+export const heldVisible = 0.5
+/** How near two routes' courses come, layout units, to run along one another (their strokes overlap). */
+export const heldLineApart = 3
+/** How far, layout units, a kept card's route may run along a route drawn differently: past it, one hides the other. */
+export const heldLineRun = 12
+/** How far apart, layout units, a route's points are read for the held union's checks: within `heldLineApart`. */
+export const heldTraceSpacing = 2
+/**
+ * The furthest a card may move, layout units, between two frames the held union's check reads: under the interior of
+ * the shortest card (a compact one's, less `heldCardInset` each side), so none passes a route between two unseen.
+ */
+export const heldSweepStep = 20
+/** The steepest a move's easing gets (`smootherstep`'s 1.875), as a multiple of its mean speed, rounded up. */
+export const heldEaseSlope = 2
+/** The most frames read across one move: a move whose cards travel further (over 1,200 units) isn't held at all. */
+export const heldSweepMost = 120
 
 // graph-transition/crossing.ts
 
@@ -309,6 +402,14 @@ export const wrapAcross = 6
  */
 export const massFoldMinimum = 12
 
+// change-groups/model.ts
+
+/**
+ * The fewest identical changes that group into one card (`identicalChangeGroups`): below it, the cards are as quick to
+ * read one by one as one card is to open, and a group of two or three would hide which items changed behind a click.
+ */
+export const identicalGroupMinimum = 4
+
 // palette.ts
 
 /** How many colors the generated palette has to choose from. */
@@ -330,9 +431,47 @@ export const absentNamed = 3
 /** Segments at least this long are set whole, cut with an ellipsis where a line is narrower (see `BreakableText`). */
 export const longSegment = 12
 
+// diff-card/metrics.ts and diff-card/lines.ts
+
+/**
+ * The most lines a diff card's changed field value takes, its old and new sides together, by the wrap-before-truncating
+ * rule: a change wraps whole onto up to this many, the card growing to hold them, then onto the part that differs whole
+ * (what both sides share at their start and end left out), and only past that is the part that differs cut. Twice a
+ * value's `valueLineLimit` (6), so a long expression with a condition added at its end (a Terraform `count` gate) shows
+ * the condition.
+ */
+export const changedValueLines = 12
+
+// wrap.ts
+
+/**
+ * The fewest hexadecimal digits a segment is that `isOpaqueHash` reads as a hash (a digest, a commit, a checksum): an
+ * MD5 is 32, a Git commit 40 and a SHA-256 digest 64. Shorter runs (a short commit, a color) are ordinary words.
+ */
+export const hashMinLength = 32
+/**
+ * How many of a hash's digits show when it doesn't fit whole even on a line of its own, before its ellipsis: its start
+ * identifies it, and a stable length reads the same at every width (`wrapText`, and `BreakableText`'s `pk-hash`).
+ */
+export const hashShownLength = 12
+
+// react/components.tsx
+
+/** How much of an SVG status line's width lies before its `x`, by its anchor: none at the start, half in the middle, all at the end. */
+export const textAnchorShare: Record<'start' | 'middle' | 'end', number> = {start: 0, middle: 0.5, end: 1}
+
 // react/diff-components.tsx
 
-/** Most characters a changed value shows by default (`ValueChange` `limit`); longer ones end in an ellipsis. */
+/**
+ * How many characters of a word set whole a change shows before where its two values first differ, where they differ
+ * inside a word longer than `valueChangeLimit` (`wholeChange`): enough to read the word's end as a continuation, few
+ * enough that the difference shows on the narrowest line.
+ */
+export const changeLead = 4
+/**
+ * Most characters an SVG changed value shows by default on its one line (`SvgValueChange` `limit`); longer ones end in
+ * an ellipsis. `ValueChange` shows its values whole by default, wrapped; pass this as its `limit` to cut a dense row.
+ */
 export const valueChangeLimit = 48
 
 // react/drag-pan.ts
@@ -570,3 +709,106 @@ export const edgeLabelMetrics = {
   /** How many points a cubic adds to a route's chain (`Spline`): two handles and its end. */
   cubicStride: 3,
 } as const
+
+/**
+ * How many lines a `DataTable` heading wraps onto before it ends in an ellipsis, its whole text its tooltip
+ * (`DataTableProps.headingLines`, `DataTableColumn.headingLines`): enough for a heading of a few words in a narrow
+ * column, so a long one never makes the header taller than the rows it heads.
+ */
+export const tableHeadingLines = 3
+
+// palette.ts
+
+/**
+ * Preferred palette slots for common non-language categories, so JSON, YAML
+ * or Markdown is usually the same color from one repository to the next.
+ * Others prefer a slot from a hash of their key.
+ */
+export const preferredSlots: Record<string, number> = {
+  JSON: 2,
+  'JSON with Comments': 2,
+  JSON5: 2,
+  YAML: 3,
+  Markdown: 7,
+  MDX: 7,
+  TOML: 9,
+  XML: 6,
+  SVG: 14,
+  Text: 16,
+  'Ignore List': 12,
+  '.png': 12,
+  '.jpg': 12,
+  '.jpeg': 12,
+  '.gif': 12,
+  '.webp': 12,
+  '.ico': 12,
+  '.lock': 15,
+  '.wasm': 5,
+  none: 13,
+}
+/** FNV-1a's 32-bit offset basis and prime, for a stable slot per key. */
+export const fnvOffset = 0x811c9dc5
+export const fnvPrime = 0x01000193
+/** sRGB's transfer curve, from an encoded channel to linear light: the linear segment's end and slope, then the curve's offset, scale and gamma. */
+export const srgbTransfer = {threshold: 0.04045, slope: 12.92, offset: 0.055, scale: 1.055, gamma: 2.4}
+/** Where each channel's two hex digits start in `#rrggbb`, and a channel's largest value. */
+export const hexChannels = [1, 3, 5] as const
+export const channelMax = 255
+/** Hexadecimal, as a color's channels are written. */
+export const hexRadix = 16
+/** OKLab's matrices (Björn Ottosson's): linear sRGB to cone responses, then the cube-rooted responses to L, a and b. */
+export const oklabCone = [
+  [0.4122214708, 0.5363325363, 0.0514459929],
+  [0.2119034982, 0.6806995451, 0.1073969566],
+  [0.0883024619, 0.2817188376, 0.6299787005],
+] as const
+export const oklabFromCone = [
+  [0.2104542553, 0.793617785, -0.0040720468],
+  [1.9779984951, -2.428592205, 0.4505937099],
+  [0.0259040371, 0.7827717662, -0.808675766],
+] as const
+/** The calm chart slots a category prefers before the brighter rest. */
+export const calmSlots = [1, 2, 3, 4, 5, 6, 7, 8]
+/** Categories a palette's legend lists with their swatches before the rest are one item. */
+export const legendLimit = 14
+
+// splines.ts
+
+/** A cubic's degree: its Bernstein coefficients are 1, 3, 3 and 1, and a straight one's handles a third of the way along. */
+export const cubicDegree = 3
+/** Points each segment adds to a chain of cubics (two handles and its end), and a lone cubic's points (with its start). */
+export const segmentPoints = 3
+export const cubicPoints = segmentPoints + 1
+/** Path data's coordinates are written to hundredths. */
+export const pathPrecision = 100
+/** How far apart `sampleSpline` samples a chain by default. */
+export const sampleSpacing = 3
+/** Straight steps a segment's length is measured in. */
+export const lengthSteps = 8
+/** Points of a chain of three segments or more, whose first and last (a tail stub and an arrowhead's lead-in) move wholly with their cards. */
+export const endsPoints = 3 * segmentPoints + 1
+/** Points of a chain of two segments or more, which may already end in a straight run along an arrowhead's axis. */
+export const runPoints = 2 * segmentPoints + 1
+/** How far off an arrowhead's axis a run's points may lie and still be on it. */
+export const onAxisTolerance = 0.25
+
+// react/layout-fit.ts
+
+/** How far a box's width may move without what is laid out in it being measured again: less than any line's room changes by. */
+export const layoutFitWidthSlack = 0.01
+
+// change-arrow.ts
+
+/**
+ * The change arrow's glyph (`ChangeArrow`, `changeArrowPaths`), in CSS px: its width is the theme's `space-3` (12), the
+ * room it takes between a replacement's two values; its stroke is `border-width` (1), the weight of a pill's edge, so its
+ * hard lines land on whole pixels as the pills' do.
+ */
+export const changeArrowWidth = 12
+/** The change arrow's stroke, `border-width`: one pixel, as a pill's edge is. */
+export const changeArrowStroke = 1
+/**
+ * How far each of the arrowhead's arms reaches back from its tip, across and up or down: `space-1` (4) less half the
+ * stroke, so the head is a whole `space-2` (8) tall, ink included, and its arms meet the shaft at a right angle.
+ */
+export const changeArrowHeadReach = 3.5

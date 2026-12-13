@@ -9,9 +9,14 @@ pub const CHECKS_TIMEOUT: Duration = Duration::from_secs(120);
 /// The most time the renderer checks get on a scenario by default, however slow its first render: fifteen minutes.
 pub const MAX_CHECKS_BUDGET: Duration = Duration::from_secs(900);
 
-/// How many first renders a scenario's checks get by default: about one for each of the ~45 checks, with room for the
-/// few that load it more than once.
-pub const RENDERS_PER_BUDGET: u32 = 60;
+/// What each check of a scenario gets by default, beyond its renders ([`RENDERS_PER_CHECK`]): the time a check spends
+/// waiting on the renderer's frames and answering the probe, whatever the document. Measured at 0.25 to 0.7 s a check on
+/// a fast machine, and about 2.3 s, renders included, on an idle 2-CPU one.
+pub const CHECK_ALLOWANCE: Duration = Duration::from_secs(3);
+
+/// How many first renders each check of a scenario gets by default: a comparison's checks load at most 1.2 frames a
+/// check (64 for 53 checks), each costing at most the first render, which also lays out what the later ones reuse.
+pub const RENDERS_PER_CHECK: u32 = 3;
 
 /// How often a running check run's progress is read.
 pub const PROGRESS_POLL: Duration = Duration::from_millis(250);

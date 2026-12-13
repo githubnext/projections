@@ -3,7 +3,18 @@
 import {useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject} from 'react'
 import {openingFloorPx} from '@githubnext/projections-renderer-sdk/presentation'
 import {placedAttribute} from '../focus.js'
-import {clampZoom, dotGrid, maxZoom, openingZoom, zoomLimits, type ScrollStart, type StageZoom, type StageZoomOptions} from '../zoom.js'
+import {
+  clampZoom,
+  dotGrid,
+  heldZoom,
+  maxZoom,
+  openingZoom,
+  stepZoom,
+  zoomLimits,
+  type ScrollStart,
+  type StageZoom,
+  type StageZoomOptions,
+} from '../zoom.js'
 import {pageWheel, useDragPan} from './drag-pan.js'
 import {useStageCover, useStageInsetTop} from './shell/frame.js'
 import {useControlActions} from './shell/mount.js'
@@ -175,7 +186,7 @@ export function useStageZoom(
   const [held, setHeld] = useState<unknown>()
   if (options.hold && options.hold.key !== held && fit > 0 && options.hold.scale > 0) {
     setHeld(options.hold.key)
-    const zoom = clampZoom(options.hold.scale / fit, fit)
+    const zoom = heldZoom(options.hold.scale / fit, fit, options.hold.below)
     if (zoom !== chosen) setChosen(zoom)
   }
   const opening = options.opening ? clampZoom(options.opening.zoom, fit) : openingZoom(fit, options.floor ?? 0)
@@ -187,8 +198,8 @@ export function useStageZoom(
     current.current = chosen ?? opening
   })
   useControlActions(onAction, {
-    'zoom-in': () => setChosen(clampZoom(current.current * zoomLimits.step, fitted.current)),
-    'zoom-out': () => setChosen(clampZoom(current.current / zoomLimits.step, fitted.current)),
+    'zoom-in': () => setChosen(stepZoom(current.current, zoomLimits.step, fitted.current)),
+    'zoom-out': () => setChosen(stepZoom(current.current, 1 / zoomLimits.step, fitted.current)),
     'zoom-fit': () => setChosen(1),
   })
   // A canvas gesture: Ctrl/⌘-wheel (and trackpad pinch, which browsers report the same way) zooms.
@@ -199,7 +210,7 @@ export function useStageZoom(
     const onWheel = (event: globalThis.WheelEvent) => {
       if (!event.ctrlKey && !event.metaKey) return
       event.preventDefault()
-      setChosen(clampZoom(current.current * Math.exp(-event.deltaY / 400), fitted.current))
+      setChosen(stepZoom(current.current, Math.exp(-event.deltaY / 400), fitted.current))
     }
     element.addEventListener('wheel', onWheel, {passive: false})
     return () => element.removeEventListener('wheel', onWheel)

@@ -1,9 +1,11 @@
 import type {Static} from 'typebox'
+import type {ArtifactVersion} from './artifact.js'
 import type {DomainSchema, Json, Vocabulary} from './constants.js'
 import type {DataOf, TypedKind} from './domains.js'
 import type {PresenceChange, PresenceSide} from './presence.js'
 import type {ChangeSchema, ComparisonSchema, ContextSchema, StepSchema, VariedSchema} from './typebox/comparison.js'
 import type {
+  BuiltinComparatorSchema,
   DefaultComparatorSchema,
   DefaultComparatorOptionsSchema,
   CommandExtractorSchema,
@@ -11,6 +13,7 @@ import type {
   CustomComparatorSchema,
   KindPresentationSchema,
   PresentationSettingsSchema,
+  ProjectionNounSchema,
   RendererBundleSchema,
   TokenSettingsSchema,
 } from './typebox/definition.js'
@@ -41,10 +44,28 @@ import type {ScenarioComparatorSchema, ScenarioSchema, ScenariosDocumentSchema} 
 // The document types are the static types of the TypeBox schemas in `./typebox`, which also generate the
 // published JSON Schemas. This entry imports them as types only, so it never loads TypeBox at runtime.
 
-export {customComparator, isComparatorFile} from './comparator.js'
+export {
+  artifactContract,
+  artifactLayouts,
+  artifactManifestPath,
+  artifactPath,
+  artifactPathPattern,
+  artifactProfiles,
+  artifactProjectionIdPattern,
+  artifactRoles,
+  artifactVersion,
+  artifactVersions,
+  type ArtifactLocation,
+  type ArtifactProfile,
+  type ArtifactProfileName,
+  type ArtifactRole,
+  type ArtifactVersion,
+} from './artifact.js'
+export {builtinComparator, customComparator, isComparatorFile, rulesComparator} from './comparator.js'
 export {extractionPresence, presenceChange} from './presence.js'
 export type {ExtractionPresence, PresenceChange, PresenceSide, PresenceTransition, SidePresence} from './presence.js'
 export {
+  builtinComparators,
   comparisonModes,
   comparisonSides,
   domainSchemas,
@@ -55,6 +76,7 @@ export {
   schemaBaseUrl,
   schemaUrl,
   vocabularyNames,
+  type BuiltinComparatorId,
   type DomainSchema,
   type Json,
   type KindColor,
@@ -263,6 +285,11 @@ export interface CommandExtractor extends Static<typeof CommandExtractorSchema> 
  */
 export interface DefaultComparator extends Static<typeof DefaultComparatorSchema> {}
 /**
+ * A built-in comparator in its object form, `{builtin, options?}`: a comparator file that ships with the CLI, named by
+ * its ID. A definition may also name it by its ID alone, as a string (`"comparator": "api-compatibility"`).
+ */
+export interface BuiltinComparator extends Static<typeof BuiltinComparatorSchema> {}
+/**
  * A custom comparator in its object form: a comparator file (`comparator.yaml` or `<name>.comparator.yaml`) run sandboxed over the
  * default comparator, with its options. A definition may also name the file alone, as a string.
  */
@@ -274,6 +301,11 @@ export interface CustomComparator extends Static<typeof CustomComparatorSchema> 
 export interface RendererBundle extends Static<typeof RendererBundleSchema> {}
 /** How viewers present one extraction kind (`presentation.kinds.<kind>`): its color and its summary noun. */
 export interface KindPresentation extends Static<typeof KindPresentationSchema> {}
+/**
+ * What a projection tracks (`presentation.noun`), in the words for one and for any other count: what a comparison
+ * without changes is scoped to ("No workflow changes").
+ */
+export interface ProjectionNoun extends Static<typeof ProjectionNounSchema> {}
 /** Initial settings a definition gives viewers, who can still change them. */
 export interface PresentationSettings extends Static<typeof PresentationSettingsSchema> {}
 /** Which token estimator version, and which family, a definition's extractor estimates tokens with. */
@@ -287,8 +319,11 @@ export interface Definition extends Omit<
   '$schema' | 'extractor' | 'comparator' | 'renderer' | 'presentation'
 > {
   extractor: string | CommandExtractor
-  /** A comparator file's path or `{file, ...}` is a custom comparator; an object without `file` is the built-in one. */
-  comparator?: string | CustomComparator | DefaultComparator
+  /**
+   * A built-in comparator's ID or `{builtin, ...}` names a comparator that ships with the CLI; a comparator file's path
+   * or `{file, ...}` is a custom comparator; an object with neither is the default comparator.
+   */
+  comparator?: string | BuiltinComparator | CustomComparator | DefaultComparator
   renderer: string | RendererBundle
   /** Initial host and renderer settings for viewers, who can still change them. */
   presentation?: PresentationSettings
@@ -357,8 +392,11 @@ export type ArtifactProjection = Static<typeof ArtifactProjectionSchema>
  * `projections.artifact.json`, the manifest at the root of the `projections`
  * Actions artifact the GitHub Action uploads. Each document's full-byte SHA-256
  * is recorded; hosted views verify it, the documents and every SHA against GitHub.
+ * `version` is any a reader accepts (`artifactVersions`): writers write `artifactVersion`, whose layout
+ * (`artifactLayouts`) says where each document is.
  */
-export interface ArtifactManifest extends Omit<Static<typeof ArtifactManifestSchema>, 'subject' | 'projections'> {
+export interface ArtifactManifest extends Omit<Static<typeof ArtifactManifestSchema>, 'version' | 'subject' | 'projections'> {
+  version: ArtifactVersion
   subject: ArtifactSubject
   projections: ArtifactProjection[]
 }
@@ -574,7 +612,7 @@ export function proseSpans(text: string): ProseSpan[] {
   let opening = -1
   let code = false
   for (let index = 0; index < text.length; index++) {
-    const character = text[index]!
+    const character = text.charAt(index)
     const next = text[index + 1]
     if (character === '\\' && (next === '`' || next === '\\')) {
       current += next

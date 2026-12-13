@@ -10,6 +10,7 @@ use subtle::ConstantTimeEq;
 use super::{RENDERER_CSP, files::static_response};
 use crate::{
     fixtures,
+    runtime::Runner,
     service::{
         http::{HttpError, projection_parameter},
         state::{FixturesState, ServiceState, blocking_runner},
@@ -61,7 +62,7 @@ pub(super) async fn custom(state: &Arc<ServiceState>, rest: &str) -> Result<Resp
             .iter()
             .find(|definition| definition["id"] == id.as_str())
             .with_context(|| format!("Projection {id} is not defined at {reference}"))?;
-        if !trusted && runner.renderer_requires_trust(definition, &reference)? {
+        if !trusted && Runner::renderer_requires_trust(definition) {
             return Ok(None);
         }
         runner.renderer_file(&id, &reference, &filename).map(Some)
@@ -71,7 +72,7 @@ pub(super) async fn custom(state: &Arc<ServiceState>, rest: &str) -> Result<Resp
     .ok_or_else(|| {
         HttpError::new(
             StatusCode::FORBIDDEN,
-            "This custom renderer is repository code that differs from the default branch's, so it runs only with --trust (in VS Code, a trusted workspace)",
+            "This custom renderer is repository code, so it runs only with --trust (in VS Code, a trusted workspace)",
         )
     })?;
     Ok(static_response(bytes, path, RENDERER_CSP))

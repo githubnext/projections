@@ -126,6 +126,8 @@ tables:
       - {key: packages/extractors/typescript-support, development: [packages/schemas, packages/engine/js]}
       # Samples to copy; they use the published package's extractor helpers, as a copy would.
       - {key: examples/extractors, development: [packages/engine/js, packages/sdk]}
+      # A script to copy, with no dependencies.
+      - {key: examples/mermaid}
       - {key: packages/integrations/github-action, development: [packages/cli, packages/schemas]}
       # One Storybook over every UI: a development tool above everything it shows, the kit's icons included.
       - key: tools/storybook

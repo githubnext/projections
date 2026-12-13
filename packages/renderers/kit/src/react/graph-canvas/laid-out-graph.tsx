@@ -16,7 +16,7 @@ import {Arrowheads, drawnLinks, GraphLink, linkRecedes, RaisedLink, raisedLinks}
 import {GroupNode} from './group-node.js'
 import {BlockTray} from './block-tray.js'
 import type {TransitionEdge} from '../../graph-transition.js'
-import {provisional, useViewChange, type Drawn} from './moving-view.js'
+import {foldsOf, provisional, useViewChange, type Drawn} from './moving-view.js'
 import {useAnchoredScroll} from './anchored-scroll.js'
 import {useSelectable} from '../shell/frame.js'
 import {useDrawnPart} from '../drawn-report.js'
@@ -24,6 +24,11 @@ import {changedEnds, drawnSize} from '../../drawn.js'
 import {ambiguousPairs} from '../../graph-canvas/relationship-fields.js'
 import {labelLinks, transitionHidden} from './labelled-links.js'
 import {EdgeLabelLayer, EdgeLabelNote} from './edge-labels.js'
+/** The footer's selection strip: none where nothing is selectable, else reserved where a focus can fill it, else as needed. */
+function footerStrip(selectable: boolean, focusable: boolean): 'none' | 'reserved' | 'needed' {
+  if (!selectable) return 'none'
+  return focusable ? 'reserved' : 'needed'
+}
 
 export function LaidOutGraph(props: LaidOutGraphProps) {
   const {progress, onSelect, comparing, transition, orientation, cap} = props
@@ -34,6 +39,8 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   const target = useMemo(() => (diff ? transition.diff : transition(progress)), [diff, transition, progress])
   const {framing, bounds, flush} = useFraming(transition, diff)
   const scroller = useRef<HTMLDivElement>(null)
+  // How far the footer strip, floating over the stage's foot, reaches up from the stage's bottom edge (`GraphFooter`).
+  const [strip, setStrip] = useState(0)
   // What was drawn last, as of the last render: a new view moves from it.
   const [drawnLast, setDrawnLast] = useState<Drawn>()
   // The synthetic relationships under the pointer and under keyboard focus, by key: the SDK rings only entities.
@@ -41,7 +48,12 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   const [focused, setFocused] = useState<string | null>(null)
   // The scope the layout shows: changing it (Changes and All) moves the cards between the two layouts.
   // Before the host's filter, every item is drawn provisionally: the first scope it chooses is drawn at once.
-  const scopeKey = props.filtered === false ? provisional : props.scope ? `changes:${props.scope.shown.size}` : 'all'
+  const changesKey = props.scope ? `changes:${props.scope.shown.size}` : 'all'
+  const scopeKey = props.filtered === false ? provisional : changesKey
+  // The cards this view's folds stand for, which open out of them or fold into them as the view changes.
+  const {aliases} = props
+  const groups = props.scope?.groups
+  const folds = useMemo(() => foldsOf(target, groups, aliases), [target, groups, aliases])
   const {frame, hold, overflow, change} = useViewChange(
     scroller,
     drawnLast,
@@ -50,6 +62,7 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
     target,
     props.reducedMotion,
     scopeKey,
+    folds,
   )
   // What the graph draws once settled, after its folds, scope and cap: the target frame's cards and boundaries that
   // show, each a change when changed, holding changes folded into it, or joined by a changed relationship it draws.
@@ -97,9 +110,10 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
     orientation,
     drawn,
     hold,
+    strip,
   )
   if (drawnLast?.transition !== transition || drawnLast.target !== target || drawnLast.bounds !== bounds || drawnLast.scale !== scale) {
-    setDrawnLast({transition, target, bounds, scale})
+    setDrawnLast({transition, target, bounds, scale, folds})
   }
   useAnchoredScroll(scroller, change, transition, target, bounds, scale, keep)
   const draw = drawing(props, diff, emphasisInset(borders), borders.normal, selectable)
@@ -123,106 +137,113 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   const hot = new Set([pointed, focused].filter(key => key !== null))
   // Sets a key while it is entered and clears it when the same one is left.
   const track = (set: typeof setPointed, key: string) => (entered: boolean) =>
-    set(current => (entered ? key : current === key ? null : current))
+    set(current => {
+      if (entered) return key
+      return current === key ? null : current
+    })
   const holding = boundariesHoldingChanges(nodes, edges, props.emphasis)
   return (
     <div className="graph-container" data-diff={diff ? '' : undefined}>
-      <div
-        className="graph-scroll pk-dot-grid"
-        data-projections-scroll="graph"
-        role="region"
-        aria-label="Scrollable graph"
-        tabIndex={0}
-        ref={scroller}
-        data-zoom={zoom}
-        style={{'--pk-fit-top': `${top}px`, '--pk-fit-bottom': `${bottom}px`} as CSSProperties}
-      >
-        {!nodes.length ? (
-          <div className="empty-state" role="status">
-            <h3>{comparing ? 'No entities at this point' : 'No entities to show'}</h3>
-            <p>{comparing ? 'Move the timeline to see the other state.' : 'This extraction has no entities.'}</p>
-          </div>
-        ) : (
-          <svg
-            className="graph"
-            role="group"
-            aria-label={`Graph, ${nodes.length} entities`}
-            data-orientation={orientation}
-            viewBox={`${bounds.minX} ${bounds.minY} ${bounds.width} ${bounds.height}`}
-            data-scale={scale}
-            style={{
-              width: `${bounds.width * scale}px`,
-              height: `${bounds.height * scale}px`,
-              visibility: scale ? undefined : 'hidden',
-              // Flush with the host's stage inset, strokes past the outermost cards draw in the drawing's padding.
-              ...(overflow || flush ? {overflow: 'visible'} : {}),
-            }}
-          >
-            {nodes
-              .filter(node => node.group)
-              .map(node => (
-                <GroupNode key={node.id} node={node} drawing={draw} holdsChanges={holding.has(node.id)} />
+      <div className="graph-stage">
+        <div
+          className="graph-scroll pk-dot-grid"
+          data-projections-scroll="graph"
+          role="region"
+          aria-label="Scrollable graph"
+          tabIndex={0}
+          ref={scroller}
+          data-zoom={zoom}
+          // What reveals a card (the SDK's `revealAlong`) keeps it clear of the strip floating over the stage's foot.
+          style={{'--pk-fit-top': `${top}px`, '--pk-fit-bottom': `${bottom}px`, scrollPaddingBottom: `${strip}px`} as CSSProperties}
+        >
+          {!nodes.length ? (
+            <div className="empty-state" role="status">
+              <h3>{comparing ? 'No entities at this point' : 'No entities to show'}</h3>
+              <p>{comparing ? 'Move the timeline to see the other state.' : 'This extraction has no entities.'}</p>
+            </div>
+          ) : (
+            <svg
+              className="graph"
+              role="group"
+              aria-label={`Graph, ${nodes.length} entities`}
+              data-orientation={orientation}
+              viewBox={`${bounds.minX} ${bounds.minY} ${bounds.width} ${bounds.height}`}
+              data-scale={scale}
+              style={{
+                width: `${bounds.width * scale}px`,
+                height: `${bounds.height * scale}px`,
+                visibility: scale ? undefined : 'hidden',
+                // Flush with the host's stage inset, strokes past the outermost cards draw in the drawing's padding.
+                ...(overflow || flush ? {overflow: 'visible'} : {}),
+              }}
+            >
+              {nodes
+                .filter(node => node.group)
+                .map(node => (
+                  <GroupNode key={node.id} node={node} drawing={draw} holdsChanges={holding.has(node.id)} />
+                ))}
+              {frame.blocks.map(block => (
+                <BlockTray key={block.key} block={block} nodes={nodeById} drawing={draw} />
               ))}
-            {frame.blocks.map(block => (
-              <BlockTray key={block.key} block={block} nodes={nodeById} drawing={draw} />
-            ))}
-            {links.map(link => {
-              const synthetic = draw.props.synthetic?.(link.edge.id) ?? false
-              return (
-                <GraphLink
-                  key={link.edge.key}
-                  link={link}
-                  drawing={draw}
-                  sharedOpen={sharedOpen}
-                  inspect={inspectEdge}
-                  hot={hot.has(link.edge.key)}
-                  {...(synthetic ? {onPointer: track(setPointed, link.edge.key), onFocusChange: track(setFocused, link.edge.key)} : {})}
-                />
-              )
-            })}
-            <g className="graph-links-raised" aria-hidden="true">
-              {raisedLinks(links, draw, hot).map(link => (
-                <RaisedLink key={link.edge.key} link={link} drawing={draw} hot={hot.has(link.edge.key)} />
+              {links.map(link => {
+                const synthetic = draw.props.synthetic?.(link.edge.id) ?? false
+                return (
+                  <GraphLink
+                    key={link.edge.key}
+                    link={link}
+                    drawing={draw}
+                    sharedOpen={sharedOpen}
+                    inspect={inspectEdge}
+                    hot={hot.has(link.edge.key)}
+                    {...(synthetic ? {onPointer: track(setPointed, link.edge.key), onFocusChange: track(setFocused, link.edge.key)} : {})}
+                  />
+                )
+              })}
+              <g className="graph-links-raised" aria-hidden="true">
+                {raisedLinks(links, draw, hot).map(link => (
+                  <RaisedLink key={link.edge.key} link={link} drawing={draw} hot={hot.has(link.edge.key)} />
+                ))}
+              </g>
+              {keyed(frame.junctions, point => `${point.x},${point.y}`).map(([key, point]) => (
+                <circle key={key} className="graph-junction" cx={point.x} cy={point.y} r="2.5" aria-hidden="true" />
               ))}
-            </g>
-            {keyed(frame.junctions, point => `${point.x},${point.y}`).map(([key, point]) => (
-              <circle key={key} className="graph-junction" cx={point.x} cy={point.y} r="2.5" aria-hidden="true" />
-            ))}
-            {nodes
-              .filter(node => !node.group)
-              .map(node => (
-                <EntityCard key={node.id} node={node} drawing={draw} />
-              ))}
-            <Arrowheads links={links} drawing={draw} junctions={frame.junctions} hot={hot} />
-            <EdgeOrigins
-              edges={links.map(link => ({
-                key: link.edge.key,
-                id: draw.props.synthetic?.(link.edge.id) ? undefined : link.edge.id,
-                start: link.arrow.start,
-                opacity: link.edge.opacity,
-                stroke: link.paint.stroke,
-                hot: hot.has(link.edge.key),
-                receded: linkRecedes(link, draw),
-              }))}
-            />
-            <EdgeLabelLayer placed={labels.placed} opacityOf={key => labels.opacities.get(key) ?? 0} />
-          </svg>
-        )}
+              {nodes
+                .filter(node => !node.group)
+                .map(node => (
+                  <EntityCard key={node.id} node={node} drawing={draw} />
+                ))}
+              <Arrowheads links={links} drawing={draw} junctions={frame.junctions} hot={hot} />
+              <EdgeOrigins
+                edges={links.map(link => ({
+                  key: link.edge.key,
+                  id: draw.props.synthetic?.(link.edge.id) ? undefined : link.edge.id,
+                  start: link.arrow.start,
+                  opacity: link.edge.opacity,
+                  stroke: link.paint.stroke,
+                  hot: hot.has(link.edge.key),
+                  receded: linkRecedes(link, draw),
+                }))}
+              />
+              <EdgeLabelLayer placed={labels.placed} opacityOf={key => labels.opacities.get(key) ?? 0} />
+            </svg>
+          )}
+        </div>
+        <GraphFooter
+          caption={caption}
+          strip={footerStrip(selectable, 'focus' in props)}
+          shared={selectable ? shared : []}
+          nodeById={nodeById}
+          sharedOpen={sharedOpen}
+          setSharedOpen={setSharedOpen}
+          onSelect={onSelect}
+          onRoom={setStrip}
+        />
       </div>
-      {/* Under the drawing, which starts at the frame's top as every renderer's content does. */}
+      {/* Under the stage, which starts at the frame's top as every renderer's content does. */}
       <EdgeLabelNote hidden={labels.hidden} />
       <Notice shown={cap.include.size} total={cap.total} noun="entities">
         {leftOut(cap)}
       </Notice>
-      <GraphFooter
-        caption={caption}
-        strip={!selectable ? 'none' : 'focus' in props ? 'reserved' : 'needed'}
-        shared={selectable ? shared : []}
-        nodeById={nodeById}
-        sharedOpen={sharedOpen}
-        setSharedOpen={setSharedOpen}
-        onSelect={onSelect}
-      />
     </div>
   )
 }

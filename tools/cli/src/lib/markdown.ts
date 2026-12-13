@@ -15,10 +15,10 @@ export function parseFrontMatter(text: string): FrontMatter {
   const data: Record<string, string> = {}
   let key: string | undefined
   for (const line of (match[1] ?? '').split('\n')) {
-    const pair = /^([A-Za-z][\w-]*):(.*)$/u.exec(line)
-    if (pair) {
-      key = pair[1]!
-      data[key] = unquote((pair[2] ?? '').trim())
+    const [, name, value] = /^([A-Za-z][\w-]*):(.*)$/u.exec(line) ?? []
+    if (name !== undefined) {
+      key = name
+      data[key] = unquote((value ?? '').trim())
     } else if (key && /^\s+\S/u.test(line)) {
       // A folded continuation line (`description: >-`, or a plain scalar wrapped onto the next line).
       const previous = ['>-', '>', '|'].includes(data[key] ?? '') ? '' : (data[key] ?? '')
@@ -94,8 +94,8 @@ function headingText(rest: string): string {
 
 /** The first `# ` heading, as plain text. */
 export function title(markdown: string): string | undefined {
-  const match = /^# +(\S.*)$/mu.exec(parseFrontMatter(markdown).body)
-  return match ? plain(match[1]!) || undefined : undefined
+  const text = /^# +(\S.*)$/mu.exec(parseFrontMatter(markdown).body)?.[1]
+  return text === undefined ? undefined : plain(text) || undefined
 }
 
 export interface Heading {
@@ -113,8 +113,8 @@ export function headings(markdown: string): Heading[] {
     .split('\n')
     .forEach((line, index) => {
       if (/^\s*(?:\x60\x60\x60|~~~)/u.test(line)) fenced = !fenced
-      const match = fenced ? null : /^(#{1,6}) (.+)$/u.exec(line)
-      if (match) found.push({level: match[1]!.length, text: plain(headingText(match[2]!)), line: index + 1})
+      const [, hashes, text] = (fenced ? null : /^(#{1,6}) (.+)$/u.exec(line)) ?? []
+      if (hashes !== undefined && text !== undefined) found.push({level: hashes.length, text: plain(headingText(text)), line: index + 1})
     })
   return found
 }

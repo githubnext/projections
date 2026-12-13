@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Decomposable built-ins (internal)",
+  "description": "Generated from packages/schemas/src/repository; internal and unversioned, never published. Validates .built-ins.yaml (see .dollarlint.toml).",
+  "type": "object",
+  "required": ["decomposed", "pending"],
+  "properties": {
+    "decomposed": {
+      "type": "object",
+      "propertyNames": {"pattern": "^(extractors|renderers)/[a-z0-9]+(-[a-z0-9]+)*$"},
+      "additionalProperties": {
+        "type": "object",
+        "required": ["library", "entry", "composition", "conformance"],
+        "properties": {
+          "library": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^/\\\\][^\\\\]*$",
+                "description": "A repository-relative path, or an @githubnext/projections-sdk export."
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[^/\\\\][^\\\\]*$",
+                  "description": "A repository-relative path, or an @githubnext/projections-sdk export."
+                },
+                "minItems": 1,
+                "uniqueItems": true
+              }
+            ]
+          },
+          "entry": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^/\\\\][^\\\\]*$",
+                "description": "A repository-relative path."
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[^/\\\\][^\\\\]*$",
+                  "description": "A repository-relative path."
+                },
+                "minItems": 1,
+                "uniqueItems": true
+              }
+            ]
+          },
+          "runtime": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^/\\\\][^\\\\]*$",
+                "description": "A repository-relative path."
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[^/\\\\][^\\\\]*$",
+                  "description": "A repository-relative path."
+                },
+                "minItems": 1,
+                "uniqueItems": true
+              }
+            ]
+          },
+          "composition": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "The built-in's default composition, as the conformance test names it."
+          },
+          "conformance": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^/\\\\][^\\\\]*$",
+            "description": "A repository-relative path."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "pending": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(extractors|renderers)/[a-z0-9]+(-[a-z0-9]+)*$",
+        "description": "A built-in extractor or renderer."
+      },
+      "uniqueItems": true
+    }
+  },
+  "additionalProperties": false
+}

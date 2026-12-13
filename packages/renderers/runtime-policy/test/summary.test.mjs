@@ -44,7 +44,7 @@ test('the summary bar says what the security line said: enforcing rules with the
   assert.ok(parseSummaryItems(summary.items))
   assert.deepEqual(
     summary.items.filter(item => item.type === 'count').map(item => summaryCountText(item.count, item.noun)),
-    ['2 policies', '2 hooks', '3 rules'],
+    ['3 rules', '2 hooks', '2 policies'],
   )
 })
 
@@ -62,6 +62,6 @@ test('one revision counts its enforcing rules, without a change', () => {
   assert.equal(facts[0].ids, undefined)
   assert.deepEqual(
     rendererSummary(init, runtimePolicyNouns, facts).items.map(item => (item.type === 'fact' ? item.id : item.kind)),
-    ['policy', 'hook', 'selector', 'enforcing'],
+    ['selector', 'hook', 'policy', 'enforcing'],
   )
 })

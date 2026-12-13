@@ -3,6 +3,7 @@ import type {SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Extraction} from '@githubnext/projections-schemas'
 import type {ComparisonModel} from '../model.js'
 import type {Side} from '../scope-parts.js'
+import {kindCountText} from '../counts.js'
 export {massFoldMinimum} from '../constants.js'
 
 /** The ID prefix of the cards and links `foldMassChanges` adds. */
@@ -56,7 +57,7 @@ export interface MassFoldOptions {
   open?: ReadonlySet<string>
   /** The fewest siblings that fold (`massFoldMinimum` by default). */
   minimum?: number
-  /** A kind's words (the definition's noun); `humanizeKind` by default. */
+  /** A kind's declared words (the definition's noun, else the renderer's); with none, its card counts it as written. */
   noun?: (kind: string) => SummaryNoun | undefined
   /** BCP 47 locale for the count (`en-US` by default). */
   locale?: string
@@ -71,9 +72,24 @@ export interface MassFoldOptions {
 /** The side that has an item of this status. */
 export const sideOf = (status: MassStatus): Side => (status === 'removed' ? 'before' : 'after')
 
-/** A fold's card label: `48 tables removed`; open, `Hide 48 removed tables`. */
-export function massFoldLabel(count: number, status: MassStatus, noun: SummaryNoun, open = false, locale = 'en-US'): string {
-  const words = count === 1 ? noun.singular : noun.plural
+/**
+ * A fold's card label, counting its `kind` in its declared words (`noun`): `48 tables removed`; open,
+ * `Hide 48 removed tables`. A kind without them is counted as written (`kindCountText`): `table (48) removed`; open,
+ * `Hide removed table (48)`.
+ */
+export function massFoldLabel(
+  count: number,
+  status: MassStatus,
+  kind: string,
+  noun: SummaryNoun | undefined,
+  open = false,
+  locale = 'en-US',
+): string {
   const number = count.toLocaleString(locale)
+  if (!noun) {
+    const counted = kindCountText(count, kind, undefined, locale)
+    return open ? `Hide ${status} ${counted}` : `${counted} ${status}`
+  }
+  const words = count === 1 ? noun.singular : noun.plural
   return open ? `Hide ${number} ${status} ${words}` : `${number} ${words} ${status}`
 }

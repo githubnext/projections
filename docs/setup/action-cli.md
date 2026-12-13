@@ -18,10 +18,12 @@ installs v0.7.0, and `@v0` the release `v0` points to, read from the Action's
 checkout. `latest`, and an Action pinned to a commit or branch, install the
 latest release, resolved once from where
 `github.com/<repository>/releases/latest` redirects, so the downloads and the
-verification name that one release. Besides github.com, the install reaches only
-Sigstore's trust roots (`tuf-repo-cdn.sigstore.dev` and `tuf-repo.github.com`).
-Another `cli-repository` is verified against its own name, approval workflow and
-tag; its repository ID can't be known without the API.
+verification name that one release. The install reaches only `github.com`, the
+release-asset storage its downloads redirect to
+(`release-assets.githubusercontent.com`), and Sigstore's trust roots
+(`tuf-repo-cdn.sigstore.dev` and `tuf-repo.github.com`). Another
+`cli-repository` is verified against its own name, approval workflow and tag;
+its repository ID can't be known without the API.
 
 An explicit `version: v0` on an Action pinned to a branch or commit, or `@v0`
 with another `cli-repository`, can't be resolved that way: set a release tag or
@@ -35,7 +37,8 @@ the Action neither downloads nor verifies:
 ```yaml
 - run: |
     cd "$RUNNER_TEMP" && sha256sum --check gh-projections-linux-amd64.sha256
-    GH_CONFIG_DIR="$(mktemp -d)" gh attestation verify gh-projections-linux-amd64 \
+    # gh's own configuration, for github.com, whatever host the runner names.
+    GH_CONFIG_DIR="$(mktemp -d)" GH_HOST=github.com gh attestation verify gh-projections-linux-amd64 \
       --bundle gh-projections-linux-amd64.sigstore.json --repo githubnext/projections \
       --cert-identity https://github.com/githubnext/projections/.github/workflows/release-approval.yml@refs/tags/v0.7.0 \
       --source-ref refs/tags/v0.7.0 --format json > verified.json

@@ -290,6 +290,51 @@ test('a package holding a folded change is drawn neutral and says how many chang
   await expect(card).toHaveAttribute('aria-label', /, Unchanged, 1 change below$/u)
 })
 
+test("a dependency's range update reads in its declared phrase on the card it points to", async ({page}) => {
+  // workspace-dependencies' extraction of an npm workspace whose web app moves @tanstack/react-query up a minor version
+  // in its manifest and lockfile, and the phrase the extractor records for a dependency's range (`requires`).
+  const lockfile = (range: string, resolved: string): Extraction => ({
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [
+      {id: 'workspace:@acme/web', kind: 'package', label: '@acme/web', data: {path: 'apps/web', version: '1.0.0', workspaceMember: true}},
+      {id: 'package:@tanstack/react-query', kind: 'external-package', label: '@tanstack/react-query', data: {version: resolved}},
+    ],
+    relationships: [
+      {
+        id: 'dependency:["@acme/web","dependencies","@tanstack/react-query"]',
+        kind: 'dependencies',
+        from: 'workspace:@acme/web',
+        to: 'package:@tanstack/react-query',
+        label: range,
+        data: {resolved, type: 'dependencies', version: range},
+      },
+    ],
+  })
+  const requires = {version: {phrase: 'requires'}}
+  const presented = {id: 'package-dependencies', title: 'Package dependencies', kinds: {dependencies: {fields: requires}}}
+  const open = (projection?: typeof presented) =>
+    openRenderer(page, {
+      renderer: 'dependencies',
+      ...(projection ? {projection} : {}),
+      before: lockfile('^5.107.2', '5.107.2'),
+      after: lockfile('^5.108.5', '5.108.5'),
+      comparisonMode: 'diff',
+    })
+  const card = (renderer: Awaited<ReturnType<typeof open>>) => renderer.frame.locator('[data-entity-id="package:@tanstack/react-query"]')
+  const query = card(await open(presented))
+  // The card's own detail is its resolved version; the line is the range, led by who requires it, in plain words.
+  await expect(query.locator('.node-detail')).toHaveText('5.107.2 → 5.108.5')
+  await expect(query.locator('.node-field-key')).toHaveText(['@acme/web requires'])
+  await expect(query.locator('.node-field-key .node-note')).toHaveText([/^\s*requires$/u])
+  await expect(query.locator('.node-field-value')).toHaveText(['^5.107.2 → ^5.108.5'])
+  await expect(query).not.toContainText('←')
+  // Without a declared phrase, the field keeps its name after the card it comes from.
+  const bare = card(await open())
+  await expect(bare.locator('.node-field-key')).toHaveText(['← @acme/web version'])
+  await expect(bare.locator('.node-field-value')).toHaveText(['^5.107.2 → ^5.108.5'])
+})
+
 test("a project's own change, such as its Ruby version, is a line on its diff card", async ({page}) => {
   const renderer = await openStage(page, harnessInspector(), {scenario: 'graph/bundler-ruby-update', comparisonMode: 'diff'})
   const card = renderer.frame.locator('[data-entity-id="project-root"]')

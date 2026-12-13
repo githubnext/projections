@@ -25,15 +25,37 @@ export function useHostFilter(message: FilterPayload | undefined): FilterPayload
 /**
  * Whether the picture draws the item a focus request names (`id`), as its renderer tells its host
  * (`DrawnSize.focused`): an element of it (`data-entity-id`), or of a fold that presents it (`data-entity-aliases`), or
- * of one of `containers` (`focusContainers`), which the opening view opens on instead, is in the page under `root`. It
- * reads what was drawn, after every cap, scope and filter a renderer applies, rather than what the model holds.
+ * of one of `containers` (`focusContainers`), which the opening view opens on instead, is shown in the page under
+ * `root` (`shows`). It reads what was drawn, after every cap, scope and filter a renderer applies, rather than what the
+ * model holds.
  */
-export function drawsFocus(root: ParentNode | null, id: string, containers: readonly string[]): boolean {
+export function drawsFocus(
+  root: ParentNode | null,
+  id: string,
+  containers: readonly string[],
+  shows: (element: Element) => boolean = shown,
+): boolean {
   if (!root) return false
   const wanted = new Set([id, ...containers])
   return [...root.querySelectorAll('[data-entity-id]')].some(
-    item => wanted.has(item.getAttribute('data-entity-id') ?? '') || aliasesOf(item).some(alias => wanted.has(alias)),
+    item => (wanted.has(item.getAttribute('data-entity-id') ?? '') || aliasesOf(item).some(alias => wanted.has(alias))) && shows(item),
   )
+}
+
+/**
+ * Whether an element is shown: neither it nor anything round it is removed from the layout, hidden from assistive
+ * technology or wholly transparent (a removed row kept, faded out, at After). Visibility isn't read: a stage that hides
+ * its drawing until it is measured still draws what it will show.
+ */
+function shown(element: Element): boolean {
+  if (element.closest('[aria-hidden="true"]')) return false
+  const view = element.ownerDocument.defaultView
+  if (!view) return true
+  for (let node: Element | null = element; node; node = node.parentElement) {
+    const style = view.getComputedStyle(node)
+    if (style.display === 'none' || Number(style.opacity) === 0) return false
+  }
+  return true
 }
 
 /**

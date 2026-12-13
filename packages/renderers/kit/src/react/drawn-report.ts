@@ -130,6 +130,11 @@ export function useDrawnReport(
   // A new document (or client): what was drawn is sent again, the host having cleared it; and whether it opened on the
   // item the host's focus names, once that is known.
   useLayoutEffect(() => schedule(), [schedule, client, init, focused])
+  // Opened on an item, whether it is drawn is read again after every commit (a frame sought to, a filter that lays
+  // out less), though what is drawn may count the same; an unchanged answer sends nothing.
+  useLayoutEffect(() => {
+    if (focused) schedule()
+  })
   return useMemo<DrawnReporter>(
     () => (part, size) => {
       if (size) parts.current.set(part, size)

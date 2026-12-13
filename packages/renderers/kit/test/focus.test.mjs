@@ -108,10 +108,16 @@ test('an item the picture may not draw on its own opens on what holds it, neares
   const element = (id, aliases) => ({getAttribute: name => (name === 'data-entity-id' ? id : (aliases ?? null))})
   const page = elements => ({querySelectorAll: () => elements})
   const drawn = page([element('uses'), element('fold', JSON.stringify(['tool:other'])), element('eval:merge')])
-  assert.equal(drawsFocus(drawn, 'uses', []), true)
-  assert.equal(drawsFocus(drawn, 'tool:other', []), true)
-  assert.equal(drawsFocus(drawn, 'expect:merge/one/a', focusContainers(evals, 'expect:merge/one/a')), true)
-  assert.equal(drawsFocus(drawn, 'does-not-exist', []), false)
-  assert.equal(drawsFocus(page([element('uses')]), 'tool:other', []), false)
+  const all = () => true
+  assert.equal(drawsFocus(drawn, 'uses', [], all), true)
+  assert.equal(drawsFocus(drawn, 'tool:other', [], all), true)
+  assert.equal(drawsFocus(drawn, 'expect:merge/one/a', focusContainers(evals, 'expect:merge/one/a'), all), true)
+  assert.equal(drawsFocus(drawn, 'does-not-exist', [], all), false)
+  assert.equal(drawsFocus(page([element('uses')]), 'tool:other', [], all), false)
   assert.equal(drawsFocus(null, 'uses', []), false)
+  // An element kept but not shown (a removed row faded out at After) isn't drawn.
+  assert.equal(
+    drawsFocus(drawn, 'uses', [], () => false),
+    false,
+  )
 })

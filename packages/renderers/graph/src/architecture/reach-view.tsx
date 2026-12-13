@@ -74,7 +74,7 @@ export function ReachView({
               {rest > 0 && (
                 <Fold
                   count={rest}
-                  {...(words ? {noun: words.plural} : {kind})}
+                  {...(words ? {noun: words.plural, singular: words.singular} : {kind})}
                   // One revision's rest isn't unchanged: it is more of the same, in the kind's declared words or as
                   // written, as the kit counts it (`kindCountText`).
                   label={comparing ? undefined : moreText(rest, kind, words, locale)}

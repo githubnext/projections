@@ -6532,7 +6532,7 @@ use `Facts` and `Fact`; for values in words (a description), `valueFont="text"`,
 ### `Fold`
 
 ```ts
-Fold({ count, noun, kind, open, onToggle, as: Element, columns, className, id, presents, label: said }: { as?: ElementType; className?: string; columns?: number; count: number; id?: string | undefined; label?: string | undefined; onToggle: () => void; open?: boolean | undefined; presents?: Array<string> | undefined } & { kind: string; noun?: undefined } | { as?: ElementType; className?: string; columns?: number; count: number; id?: string | undefined; label?: string | undefined; onToggle: () => void; open?: boolean | undefined; presents?: Array<string> | undefined } & { kind?: undefined; noun: string }): Element
+Fold({ count, noun, singular, kind, open, onToggle, as: Element, columns, className, id, presents, label: said }: { as?: ElementType; className?: string; columns?: number; count: number; id?: string | undefined; label?: string | undefined; onToggle: () => void; open?: boolean | undefined; presents?: Array<string> | undefined } & { kind: string; noun?: undefined; singular?: undefined } | { as?: ElementType; className?: string; columns?: number; count: number; id?: string | undefined; label?: string | undefined; onToggle: () => void; open?: boolean | undefined; presents?: Array<string> | undefined } & { kind?: undefined; noun: string; singular?: string | undefined }): Element
 ```
 
 A fold: "12 unchanged declarations", a button that opens the run in place; `open`, "Hide 12 unchanged declarations"
@@ -6545,11 +6545,12 @@ however it spans its list or grid.
 ### `FoldWords`
 
 ```ts
-type FoldWords = { kind: string; noun?: undefined } | { kind?: undefined; noun: string }
+type FoldWords = { kind: string; noun?: undefined; singular?: undefined } | { kind?: undefined; noun: string; singular?: string | undefined }
 ```
 
-How a fold names what it folds: the bare plural noun for them (`noun`), for example `declarations`, or, with none
-declared for them, their `kind` exactly as written, which it counts as `declaration (12) unchanged` (`kindCountText`).
+How a fold names what it folds: the bare plural noun for them (`noun`), for example `declarations`, with its declared
+`singular` for a fold of one (never derived: without it, one is said in the plural), or, with none declared for them,
+their `kind` exactly as written, which it counts as `declaration (12) unchanged` (`kindCountText`).
 The fold adds "unchanged" itself: a `noun` of `unchanged declarations` would read "12 unchanged unchanged declarations".
 
 ### `GeneratedMark`

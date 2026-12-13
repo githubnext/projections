@@ -507,3 +507,26 @@ test('in the Changes scope, the reach view reads the whole document, so unchange
   await expect(tool.locator('[data-change="removed"]')).toHaveCount(0)
   await expect(frame.locator('table.pk-matrix-grid [data-change="removed"]')).toHaveCount(0)
 })
+
+test("the reach view's fold of one entry point says its declared singular", async ({page}) => {
+  // Two routes: the one that arrives, and one unchanged, so the routes' fold holds one.
+  const kept = new Set(['route:GET /api/items', 'route:POST /api/exports'])
+  const lone = (document: Extraction): Extraction => {
+    const gone = (id: string) => id.startsWith('route:') && !kept.has(id)
+    return {
+      ...document,
+      entities: document.entities.filter(entity => !gone(entity.id)),
+      relationships: document.relationships.filter(row => !gone(row.from) && !gone(row.to)),
+    }
+  }
+  const renderer = await openRenderer(page, {
+    renderer: 'architecture',
+    before: lone(fixture('request-flows-reach-before')),
+    after: lone(fixture('request-flows-reach-after')),
+    comparisonMode: 'diff',
+    height: 650,
+  })
+  await expect.poll(async () => (await renderer.state()).controls.map(control => control.id)).toContain('view')
+  await renderer.setOptions({view: 'reach'})
+  await expect(renderer.frame.getByRole('button', {name: '1 unchanged route', exact: true})).toHaveCount(1)
+})

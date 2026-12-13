@@ -120,7 +120,7 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   const item = cap.around
   const onItem = item !== undefined && !moved
   const view = useOpenedView(scroller, onItem, bounds, scale)
-  const inView = shownIn({nodes, edges, junctions: frame.junctions}, view, scale, item)
+  const inView = shownIn({nodes, edges, junctions: frame.junctions}, view, scale, itemCards(item, nodeById, edges))
   const draw = drawing(props, diff, emphasisInset(borders), borders.normal, selectable)
   const caption = props.focus ? props.focus.label : ''
   // A block's tray holds only the cards drawn, so a view opened on one item draws none round cards it leaves out.
@@ -250,12 +250,19 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
  * the item and, when it draws any, its neighbors. Nothing when it draws every one.
  */
 function OpenedNotice({shown, total, label}: {shown: number; total: number; label: string}) {
-  if (total <= shown) return null
+  // Drawn whatever it says, and hidden when it draws every one, so its band never moves the stage the item is framed in.
   return (
-    <StatusNotice>
+    <StatusNotice {...(total <= shown ? {className: 'graph-notice-reserved'} : {})}>
       Showing {shown.toLocaleString()} of {total.toLocaleString()} entities, focused on {focusedOn(shown, label)}.
     </StatusNotice>
   )
+}
+
+/** The cards a view opened on `item` keeps wherever they are: an entity's own, or a relationship's two ends. */
+function itemCards(item: string | undefined, nodeById: ReadonlyMap<string, unknown>, edges: readonly TransitionEdge[]): Set<string> {
+  if (item === undefined) return new Set()
+  if (nodeById.has(item)) return new Set([item])
+  return new Set(edges.flatMap(edge => (edge.id === item ? [edge.fromId, edge.toId] : [])))
 }
 
 /** What a view opened on one item is focused on: the item alone when it draws nothing else, else it and its neighbors. */

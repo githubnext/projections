@@ -28,16 +28,20 @@ export function focusedIds(model: ComparisonModel | undefined, focus: RendererFo
 /**
  * Whether the picture opens on the item a focus request names, as the renderer tells its host (`DrawnSize.focused`): its
  * ID names one of the model's entities or relationships, or an item a row contains (`containers`, from
- * `focusContainers`), which the opening view opens on instead. Undefined without an item, or before the model.
+ * `focusContainers`), which the opening view opens on instead, that the picture draws: in the Changes scope, one it
+ * shows (`shown`, `ScopeView.shown`), so an item outside it isn't taken for one opened on. Undefined without an item,
+ * or before the model.
  */
 export function focusFound(
   model: Pick<ComparisonModel, 'entities' | 'relationships'> | undefined,
   focus: RendererFocus | undefined,
   containers: readonly string[] | undefined,
+  shown?: ReadonlySet<string>,
 ): boolean | undefined {
   const id = focus?.id
   if (id === undefined || !model) return undefined
-  return [...model.entities, ...model.relationships].some(row => row.id === id) || Boolean(containers?.length)
+  const drawn = (row: string) => !shown || shown.has(row)
+  return [...model.entities, ...model.relationships].some(row => row.id === id && drawn(id)) || Boolean(containers?.some(drawn))
 }
 
 /**

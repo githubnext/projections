@@ -109,4 +109,8 @@ test('an item the picture may not draw on its own opens on what holds it, neares
   assert.equal(found('uses'), true)
   assert.equal(found('does-not-exist'), false)
   assert.equal(focusFound(evals, {on: 'changes'}, undefined), undefined)
+  // In the Changes scope, only an item it shows (or what holds it) is opened on.
+  assert.equal(focusFound(evals, {id: 'tool:other'}, [], new Set(['uses'])), false)
+  assert.equal(focusFound(evals, {id: 'uses'}, [], new Set(['uses'])), true)
+  assert.equal(focusFound(evals, {id: 'expect:merge/one/a'}, focusContainers(evals, 'expect:merge/one/a'), new Set(['eval:merge'])), true)
 })

@@ -218,11 +218,13 @@ function focusOpening({
   // Diff mode's own focus: only when everything doesn't fit at the floor.
   if (!request && openingZoom(fit, floor) <= 1) return undefined
   const {box} = area
-  const room = Math.min(
-    Math.max(0, view.width - 2 * padding.x) / box.width,
-    Math.max(0, view.height - Math.max(padding.top, bands.top) - Math.max(padding.y, bands.bottom)) / box.height,
-  )
-  const fitted = Math.min(1, room)
+  // The scale at which a box fills the room the padding and the host's bands leave.
+  const roomFor = (on: ContentBox) =>
+    Math.min(
+      Math.max(0, view.width - 2 * padding.x) / on.width,
+      Math.max(0, view.height - Math.max(padding.top, bands.top) - Math.max(padding.y, bands.bottom)) / on.height,
+    )
+  const fitted = Math.min(1, roomFor(box))
   // Asked for, the area is fitted (at most at full size, and not below the floor unless `fit`). Diff mode's own focus
   // fits its changes too where that keeps text at the floor, else stays at the floor; in a content-sized frame, which
   // takes the content's height at the floor, it stays there.
@@ -243,7 +245,12 @@ function focusOpening({
   // the view holds round it; else (the changes) their reading start, as the whole graph opens.
   if (request) {
     if (fits) return {zoom: scale / fit, start: centred, centred: true}
-    if (area.item) return {zoom: scale / fit, start: centredOn(area.item), centred: true}
+    // The item itself (an entity's card, or a relationship's two ends) is opened whole, below the floor if it must be:
+    // it is what was asked for, and cropping draws nothing the view cuts.
+    if (area.item) {
+      const whole = Math.max(fit, Math.min(scale, roomFor(area.item)))
+      return {zoom: whole / fit, start: centredOn(area.item), centred: true}
+    }
     return {zoom: scale / fit, start: contentStart(area.cards, content, drawn), centred: false}
   }
   // Diff mode's own focus: centred on its changes where they fit; else on the part of the view's size that holds the

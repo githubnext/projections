@@ -435,6 +435,10 @@
 .graph-stage:has(+ .graph-notice) > .graph-footer {
   bottom: 0;
 }
+/* A view opened on one item keeps its notice's band when the notice has nothing to say, so the stage never resizes. */
+.graph-notice-reserved {
+  visibility: hidden;
+}
 @media (prefers-reduced-motion: reduce) {
   .pk *,
   .pk *::before,

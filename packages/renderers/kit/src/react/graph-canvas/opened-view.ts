@@ -61,7 +61,8 @@ export interface Shown {
 
 /**
  * The rule for what a view opened on one item (`view`, content units, drawn at `scale`) draws of a frame: every card
- * wholly in view (within a stroke's width, `shownCardSlackPx`), and the item's own card (`item`) wherever it is; every
+ * wholly in view (within a stroke's width, `shownCardSlackPx`), and the item's own cards (`item`: an entity's, or a
+ * relationship's two ends) wherever they are; every
  * boundary any of whose box is in view; and only the relationships whose two ends it draws, with the junctions on
  * them. A card the view cuts off isn't drawn, nor a relationship to it: a line whose other end can't be seen is just a
  * line. Without a view, everything.
@@ -70,7 +71,7 @@ export function shownIn(
   frame: {nodes: readonly TransitionNode[]; edges: readonly TransitionEdge[]; junctions: GraphFrame['junctions']},
   view: ContentBox | undefined,
   scale: number,
-  item: string | undefined,
+  item: ReadonlySet<string>,
 ): Shown {
   if (!view || !scale) return {nodes: [...frame.nodes], edges: [...frame.edges], junctions: frame.junctions}
   const slack = shownCardSlackPx / scale
@@ -80,7 +81,7 @@ export function shownIn(
     const [left, top] = [node.x - node.width / 2, node.y - node.height / 2]
     const [end, foot] = [node.x + node.width / 2, node.y + node.height / 2]
     if (node.group) return left < right && end > view.x && top < bottom && foot > view.y
-    return node.id === item || (left >= view.x - slack && end <= right + slack && top >= view.y - slack && foot <= bottom + slack)
+    return item.has(node.id) || (left >= view.x - slack && end <= right + slack && top >= view.y - slack && foot <= bottom + slack)
   }
   const nodes = frame.nodes.filter(shows)
   const ids = new Set(nodes.map(node => node.id))

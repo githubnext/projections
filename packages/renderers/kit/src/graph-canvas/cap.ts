@@ -27,7 +27,8 @@ export interface GraphCap {
  *
  * Opened on one item (`around`, an entity's ID or a relationship's, whose ends it opens on), the rows are chosen by how
  * near they are to it instead, whatever the graph's size: the item, then what it connects to, then what those connect
- * to, each ring's changes and hubs first, up to `focusedLimit`, and nothing it doesn't reach. A layout of the item's
+ * to, each ring's changes and hubs first, up to `focusedLimit`, and nothing it doesn't reach. The item itself, with the
+ * boundaries that hold it, is always laid out, even when they alone are more than `focusedLimit`. A layout of the item's
  * neighbourhood draws it among what it connects to, where a layout of the whole graph (or its hubs) puts it wherever
  * the whole graph's layers place it, far from most of its neighbours. An item nothing presented names is ignored.
  */
@@ -78,9 +79,8 @@ export function graphCap(
     .filter(id => !distance || distance.has(id))
     .toSorted((a, b) => near(a) - near(b) || Number(changed.has(b)) - Number(changed.has(a)) || degree(b) - degree(a) || compareIds(a, b))
   const include = new Set<string>()
-  for (const id of ranked) {
-    if (include.size >= budget) break
-    // A row comes with every boundary that holds it, in either revision, when they all fit.
+  // A row comes with every boundary that holds it, in either revision.
+  const chainOf = (id: string) => {
     const chain = new Set<string>()
     const pending = [id]
     for (let at = pending.pop(); at !== undefined; at = pending.pop()) {
@@ -88,6 +88,15 @@ export function graphCap(
       chain.add(at)
       pending.push(...(parents.get(at) ?? []))
     }
+    return chain
+  }
+  // The item opened on (an entity, or a relationship's two ends) is always laid out, with what holds it, even where
+  // that alone is past the limit: the view is opened on it, so it is never left out for its neighbours.
+  for (const seed of seeds) for (const member of chainOf(seed)) include.add(member)
+  for (const id of ranked) {
+    if (include.size >= budget) break
+    // Any other row only when it and every boundary that holds it fit.
+    const chain = chainOf(id)
     if (include.size + chain.size <= budget) for (const member of chain) include.add(member)
   }
   return {

@@ -23,6 +23,10 @@ type Probe<V> = (value: V, model: ComparisonModel, props: GraphCanvasProps) => u
 const ofEntities: Probe<((entity: Entity) => unknown) | undefined> = (value, model) =>
   value && model.entities.map(row => sides(row).map(side => value(side)))
 
+/** Each entity revision's kind's answer: `kindLabel` is asked of a card's kind. */
+const ofKinds: Probe<((kind: string) => unknown) | undefined> = (value, model) =>
+  value && model.entities.map(row => sides(row).map(side => value(side.kind)))
+
 /** Each item ID's answer, entities and relationships: `synthetic` is asked of cards and links alike. */
 const ofIds: Probe<((id: string) => unknown) | undefined> = (value, model) =>
   value && [...model.entities, ...model.relationships].map(row => value(row.id))
@@ -97,6 +101,7 @@ export function useSettledCallbacks(props: GraphCanvasProps): GraphCanvasProps {
     detail: useSettled(props.detail, props, ofEntities),
     prose: useSettled(props.prose, props, ofEntities),
     kindLine: useSettled(props.kindLine, props, ofEntities),
+    kindLabel: useSettled(props.kindLabel, props, ofKinds),
     describeStatus: useSettled(props.describeStatus, props, ofStatus),
     badges: useSettled(props.badges, props, ofEntities),
     subtitle: useSettled(props.subtitle, props, ofEntities),

@@ -29,6 +29,7 @@ function View(props: RendererProps) {
     detail: entity => (typeof entity.data?.version === 'string' ? `${entity.data.version}${suffix}` : undefined),
     prose: () => false,
     kindLine: entity => ({text: entity.kind}),
+    kindLabel: kind => (kind === 'package' ? 'Package' : undefined),
     describeStatus: () => undefined,
     badges: entity => (entity.kind === 'package' ? [{text: 'npm'}] : undefined),
     subtitle: entity => `The ${entity.label} package`,

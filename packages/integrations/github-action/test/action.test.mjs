@@ -824,6 +824,12 @@ fi
   const installed = install({})
   assert.equal(installed.status, 0, installed.stderr)
   assert.ok(readFileSync(path.join(directory, 'outputs'), 'utf8').includes(`cli-version=projections ${cliVersion}\n`))
+  // The path later steps run it from, which the project command's cli-path output names.
+  assert.ok(
+    readFileSync(path.join(directory, 'outputs'), 'utf8').includes(
+      `cli-path=${path.join(directory, 'projections-cli', 'bin', 'projections')}\n`,
+    ),
+  )
   const calls = readFileSync(log, 'utf8').trim().split('\n')
   assert.equal(
     calls[0],

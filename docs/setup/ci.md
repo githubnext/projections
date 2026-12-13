@@ -62,6 +62,17 @@ Here's why each setting matters:
 The Action automatically runs every projection defined in your repository, so
 adopting more projections later requires no CI changes.
 
+To run the same CLI in a later step of the job, give the step an `id` and use
+its `cli-path` output, rather than a path under `$RUNNER_TEMP`:
+
+```yaml
+- id: projections
+  uses: githubnext/projections@v0
+- run: '"$PROJECTIONS_CLI" --version'
+  env:
+    PROJECTIONS_CLI: ${{ steps.projections.outputs.cli-path }}
+```
+
 ## The commands
 
 The Action is a set of commands, each its own action in this repository, like

@@ -1,5 +1,5 @@
 import {pageLines} from './page-text.ts'
-import {resolved, type TabFacts, type ViewSide} from './types.ts'
+import {resolved, type TabFacts, type ShownSide} from './types.ts'
 
 /** A revision as the agent reads it: a commit's first 8 characters, else the ref. */
 export function shortRevision(ref: string): string {
@@ -18,7 +18,7 @@ export function partText(part: unknown): string | undefined {
 }
 
 /** A side as the agent reads it: its short commit (or ref) and how the toolbar names it. */
-export const sideText = (side: ViewSide) =>
+export const sideText = (side: ShownSide) =>
   `${side.commit ? shortRevision(side.commit) : side.ref === 'working-tree' ? 'working-tree' : side.ref}${side.text ? ` (${side.text})` : ''}`
 
 /** The result when no projection tab is open. */

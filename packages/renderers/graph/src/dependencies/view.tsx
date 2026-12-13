@@ -73,7 +73,7 @@ export function DependencyGraph(props: RendererProps) {
     () => stepEmphasis(view.schedule, progress, highlighting, props.pane),
     [view.schedule, progress, highlighting, props.pane],
   )
-  const {diff, locale} = props
+  const {locale} = props
   // A row drawn on another's card (a project on its framework's, churn on its owner's) is that card: selected,
   // focused and found by the host there.
   const onCard = (id: string) => view.folded.get(id) ?? id
@@ -171,7 +171,7 @@ export function DependencyGraph(props: RendererProps) {
           // A card holding folded changes says how many, in place of a status of its own.
           const count = view.held.get(node.id)
           if (count !== undefined) return heldStatus(count, locale)
-          return diff ? bumpStatus(node) : versionStatus(node)
+          return versionStatus(node)
         }}
         holdsChanges={id => view.held.has(id)}
         changedFields={packageFields}
@@ -214,8 +214,4 @@ function heldStatus(count: number, locale: string | undefined): StatusPart[] {
       label: `${countText(count, 'change', 'changes', locale)} below`,
     },
   ]
-}
-
-function bumpStatus(change: Parameters<typeof versionStatus>[0]) {
-  return versionStatus(change, {bump: true})
 }

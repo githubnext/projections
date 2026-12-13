@@ -564,8 +564,14 @@ test('version changes read as upgrades and downgrades in icon and word', () => {
     after: {id: 'p', kind: 'package', label: 'p', data: {version: after}},
     ...extra,
   })
-  assert.deepEqual(versionStatus(change('1.0.0', '2.0.0')), [{status: 'modified', glyph: '↑', icon: 'upgraded', label: 'Upgraded'}])
-  assert.deepEqual(versionStatus(change('2.0.0', '1.0.0')), [{status: 'modified', glyph: '↓', icon: 'downgraded', label: 'Downgraded'}])
+  assert.deepEqual(versionStatus(change('1.0.0', '2.0.0')), [{status: 'modified', glyph: '↑', icon: 'upgraded', label: 'Major upgrade'}])
+  assert.deepEqual(versionStatus(change('2.0.0', '1.0.0')), [
+    {status: 'modified', glyph: '↓', icon: 'downgraded', label: 'Major downgrade'},
+  ])
+  assert.deepEqual(
+    versionStatus(change('1.0.0-rc.1', '1.0.0'))?.map(part => part.label),
+    ['Prerelease upgrade'],
+  )
   assert.equal(versionStatus(change('1.0.0', '1.0.0')), undefined)
   assert.equal(versionStatus(change('1.0.0', '2.0.0', {renamed: true})), undefined)
 })
@@ -628,7 +634,7 @@ test('without a lockfile, a package shows its declared range, and a range update
   }
   const left = viewRow(view, 'package:left-pad')
   assert.deepEqual(shownRanges('package:left-pad'), ['modified', '^1.2', '^1.3'])
-  assert.deepEqual(versionStatus(left), [{status: 'modified', glyph: '↑', icon: 'upgraded', label: 'Upgraded'}])
+  assert.deepEqual(versionStatus(left), [{status: 'modified', glyph: '↑', icon: 'upgraded', label: 'Minor upgrade'}])
   assert.deepEqual(shownRanges('package:zod'), ['modified', '^3', '^3, ^3.1'])
   assert.deepEqual(shownRanges('package:ms'), ['modified', '^1.2, ^1.3', '^1.2, ^1.3'])
   assert.deepEqual(shownRanges('package:debug'), ['modified', '^4.1', '^4.3'])

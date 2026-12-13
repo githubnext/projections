@@ -79,17 +79,19 @@ tries per extractor tries them first.
 - **A small standard-library helper** shipped as source with Projections and
   executed with `go run` (or a prebuilt binary at `goHelperPath`), so nothing
   needs to be downloaded to run it.
-- **Your module cache, and Projections' build cache.** Go never downloads
-  another toolchain (`GOTOOLCHAIN=local`) and uses the module cache configured
-  in your Go environment. It builds into a
-  [build cache Projections keeps](../../runner/caches.md#toolchain-caches) to a
-  size budget (2 GiB by default), not your own `~/.cache/go-build`, so a sweep
-  doesn't grow your cache by gigabytes. Because extractors only see environment
-  variables you grant, include `HOME` (plus any custom `GOPATH`, `GOMODCACHE`,
-  or `GOFLAGS`) in `execution.environment`; `projections explore` and `adopt`
-  grant `HOME`, `GOPATH`, `GOMODCACHE` and `GOCACHE` (which Projections' own
-  build cache replaces). In offline environments, module dependencies must
-  already be cached or vendored. When `go.mod` needs a newer Go than the one on
+- **Projections' module and build caches.** Go never downloads another toolchain
+  (`GOTOOLCHAIN=local`). It downloads modules into a
+  [module cache Projections keeps](../../runner/caches.md#toolchain-caches) to a
+  size budget (4 GiB by default), copying those your own module cache already
+  holds rather than fetching them again, and builds into a build cache it keeps
+  to 2 GiB, not your own `~/go/pkg/mod` and `~/.cache/go-build`, so a sweep
+  doesn't grow your caches by gigabytes. A `GOMODCACHE` you set and grant is
+  used as it is instead. Because extractors only see environment variables you
+  grant, include `HOME` (plus any custom `GOPATH`, `GOMODCACHE`, or `GOFLAGS`)
+  in `execution.environment`; `projections explore` and `adopt` grant `HOME`,
+  `GOPATH`, `GOMODCACHE` and `GOCACHE` (which Projections' own build cache
+  replaces). In offline environments, module dependencies must already be in
+  your module cache or vendored. When `go.mod` needs a newer Go than the one on
   `PATH`, the error names the version: install it, or set `GOTOOLCHAIN=auto` and
   grant `GOTOOLCHAIN` so Go may switch to it. Go's temporary build directories
   (`go-build*`) go in a private `GOTMPDIR` that is removed when the extraction

@@ -18,6 +18,8 @@ fn tools_get_the_runners_temporary_directory_and_toolchain_caches_without_a_gran
             ("TMP", "/run/extraction"),
             ("TEMP", "/run/extraction"),
             ("GOCACHE", "/home/dev/.cache/projections/toolchains/go-build"),
+            ("GOMODCACHE", "/home/dev/.cache/projections/toolchains/go-modules"),
+            ("PROJECTIONS_TOOLCHAIN_CACHES", "GOCACHE,GOMODCACHE"),
             ("HOME", "/home/dev"),
         ]
         .map(|(name, value)| (name.to_owned(), value.to_owned())),
@@ -28,5 +30,7 @@ fn tools_get_the_runners_temporary_directory_and_toolchain_caches_without_a_gran
         assert_eq!(environment[name], "/run/extraction", "{name}");
     }
     assert_eq!(environment["GOCACHE"], "/home/dev/.cache/projections/toolchains/go-build");
+    assert_eq!(environment["GOMODCACHE"], "/home/dev/.cache/projections/toolchains/go-modules");
+    assert_eq!(environment["PROJECTIONS_TOOLCHAIN_CACHES"], "GOCACHE,GOMODCACHE");
     assert!(!environment.contains_key("HOME"), "only what the definition grants");
 }

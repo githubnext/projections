@@ -5,9 +5,9 @@ import {extractionPresence, extractionSize} from './presence.mjs'
 import {proseSpans} from './prose.mjs'
 import {verificationMarkdown, withVerification} from './verification.mjs'
 
-export {artifactManifest, artifactPath, artifactProblems, readProfile, writerProfile} from './artifact.mjs'
+export {artifactManifest, artifactPath, artifactProblems, projectionId, readProfile, writerProfile} from './artifact.mjs'
 export const commentMarker = '<!-- projections:sticky-comment -->'
-const commitSha = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u
+export const commitSha = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u
 /** The diagnostic the CLI reports when a definition's build outputs aren't on disk: nothing in this job produced them. */
 export const buildOutputsUnavailable = 'BUILD_OUTPUTS_UNAVAILABLE'
 
@@ -45,25 +45,6 @@ export function eventSubject(eventName, event, ref, {sha} = {}) {
   throw new Error(
     `Projections runs on pull_request and push events, not ${eventName}. pull_request_target is refused because it would run pull request code with the base repository's secrets.`,
   )
-}
-
-/**
- * The CLI arguments for a subject, as argv (never a shell string): every projection of the commit the job checked
- * out, extracted in place (`--in-place`), so extractors read what the job installed and built, and, with `sarif`, its
- * structural verification written there as SARIF.
- */
-export function cliArguments(subject, {trust, output, sarif}) {
-  return [
-    'show',
-    '--all',
-    subject.revision,
-    '--json',
-    '--output',
-    output,
-    ...(trust ? ['--trust'] : []),
-    '--in-place',
-    ...(sarif ? ['--sarif', sarif] : []),
-  ]
 }
 
 /**
@@ -221,6 +202,10 @@ function code(value) {
   const pad = text.startsWith('`') || text.endsWith('`') ? ' ' : ''
   return `${fence}${pad}${text}${pad}${fence}`
 }
+
+/** Escapers for repository text in Markdown, for the compare and comment commands (pull-request/). */
+export {plain as markdownText, code as markdownCode, html as htmlText}
+
 const count = (number, one, many) => `${number} ${number === 1 ? one : many}`
 const short = sha => code(String(sha ?? '').slice(0, 7))
 
@@ -413,50 +398,6 @@ export function snapshotPlan(manifest, ids) {
     else renders.push({id, path: entry.path})
   }
   return {renders, skipped}
-}
-
-/** A directory in the repository for committed snapshots, such as `.github/projections/snapshots`. */
-export function repositoryDirectory(text) {
-  const value = String(text ?? '')
-    .trim()
-    .replaceAll(/^\/+|\/+$/gu, '')
-  const parts = value.split('/')
-  if (!value || value.length > 200 || parts.some(part => !/^[\w.-]+$/u.test(part) || part === '.' || part === '..' || part === '.git')) {
-    throw new Error(`snapshots-path must be a relative directory such as .github/projections/snapshots, not ${JSON.stringify(text)}`)
-  }
-  return value
-}
-
-const branchName = /^(?!-|\/|.*(?:\.\.|\/\/|\.lock$|\/$|@\{))[\w./-]{1,100}$/u
-
-/**
- * Where the snapshots of this run are committed, if anywhere: on a push to the
- * default branch with `snapshots-commit`, into `snapshots-path` on that branch;
- * on a pull request from this repository with `snapshots-branch`, under
- * `pull/<number>/` on that branch (created without history when missing).
- */
-export function snapshotTarget(subject, event, {commit, path, branch, message}, repository) {
-  if (subject.kind === 'push') {
-    if (!commit) return {reason: 'snapshots-commit is not true'}
-    const defaultBranch = event?.repository?.default_branch
-    if (typeof defaultBranch !== 'string' || subject.ref !== `refs/heads/${defaultBranch}`) {
-      return {reason: `snapshots are committed only for pushes to the default branch${defaultBranch ? ` (${defaultBranch})` : ''}`}
-    }
-    return {
-      branch: defaultBranch,
-      directory: repositoryDirectory(path),
-      expected: subject.revision,
-      message: message || 'Update Projections snapshots',
-    }
-  }
-  if (!branch) return {reason: 'snapshots-branch is not set'}
-  if (!branchName.test(branch)) throw new Error(`snapshots-branch ${JSON.stringify(branch)} is not a valid branch name`)
-  const pull = event?.pull_request
-  if (branch === pull?.base?.ref || branch === pull?.head?.ref || branch === event?.repository?.default_branch) {
-    throw new Error('snapshots-branch must be a dedicated branch, not the pull request base, head or default branch')
-  }
-  if (pull?.head?.repo?.full_name !== repository) return {reason: 'pull requests from forks get a read-only token'}
-  return {branch, directory: `pull/${subject.number}`, orphan: true, message: `Projections snapshots for #${subject.number}`}
 }
 
 /** Git's blob ID of some bytes, to tell whether a committed file already has them. */

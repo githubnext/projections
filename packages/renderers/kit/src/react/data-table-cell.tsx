@@ -5,10 +5,20 @@ import {ValueChange} from './diff-components.js'
 import {breakable} from './breakable.js'
 import type {DataTableColumn} from './data-table.js'
 import {codeCell} from './data-table-font.js'
+import {valueChangeLimit} from '../constants.js'
 import type {TableRow} from '../table.js'
 
 /** Whether a cell's value draws anything: a missing one (`undefined`, `null`, `false` or empty) doesn't. */
 const present = (value: ReactNode) => value !== undefined && value !== null && value !== false && value !== ''
+
+/**
+ * Whether a column's rendered content is plain text (a string or a number) or nothing (`present`), as a version without
+ * the value renders: a cell sets either as it sets its own text, as a label. Anything else a `render` returns (an
+ * element, a list) is content with lines of its own.
+ */
+export function plainText(content: ReactNode): boolean {
+  return typeof content === 'string' || typeof content === 'number' || !present(content)
+}
 
 /**
  * A version as a pill in its side's hue while its change is emphasized, in its own font; as `room`, the same box
@@ -90,10 +100,10 @@ export function CellReserve({
 /**
  * How much of a changed value a cell shows (`ValueChange`'s `limit`): a column whose content wraps within it
  * (`DataTableColumn.wrap`) shows each version whole, as it shows an unchanged value, since it has the lines to; any other
- * cuts a long one at `ValueChange`'s default, the whole value in its tooltip.
+ * holds its row to one line, and cuts a long one at `valueChangeLimit`, the whole value in its tooltip.
  */
-export function cellChangeLimit(column: {wrap?: boolean | undefined}): {limit?: false} {
-  return column.wrap === true ? {limit: false} : {}
+export function cellChangeLimit(column: {wrap?: boolean | undefined}): {limit: number | false} {
+  return {limit: column.wrap === true ? false : valueChangeLimit}
 }
 
 /**

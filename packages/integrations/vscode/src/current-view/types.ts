@@ -56,6 +56,8 @@ export interface PageView {
   compared?: boolean
   rows?: number
   changes?: Record<string, number>
+  /** What the page says of a comparison without changes, scoped to what the projection tracks: `No workflow changes. …`. */
+  noChanges?: string
   /** The presented items, changed ones first (at most 100). */
   items?: ViewItem[]
   selection?: ViewItem

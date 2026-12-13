@@ -111,9 +111,10 @@ export interface GraphCanvasProps extends RendererProps {
   /**
    * Entity rows to bring forward, for example what depends on the selection:
    * other cards and relationships recede. `label` says what is highlighted,
-   * for people who don't see the graph, in a strip under it. Passing `focus`,
-   * as `undefined` while nothing is focused, keeps that strip from the start,
-   * so a focus never refits the graph.
+   * for people who don't see the graph, in a strip that floats over the
+   * stage's foot. Passing `focus`, as `undefined` while nothing is focused,
+   * keeps room for that strip from the start, so a focus never refits the
+   * graph.
    */
   focus?: {ids: ReadonlySet<string>; label: string} | undefined
   /**

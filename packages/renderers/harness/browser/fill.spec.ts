@@ -23,6 +23,11 @@ const cases = [
   {key: 'database/organizations', content: '.database-content', stage: '.database-view', fit: true},
 ]
 
+/** Whether a caption strip (`footer`) floats over the stage's foot rather than sitting under it. */
+function footerOverlays(stage: {bottom: number}, footer: {top: number} | null): footer is {top: number} {
+  return footer !== null && footer.top < stage.bottom - 1
+}
+
 for (const {key, content, stage: stageSelector, fit} of cases) {
   test(`${key}: the canvas fills a tall frame and its content uses the space`, async ({page}, testInfo) => {
     const mobile = testInfo.project.name.includes('mobile')
@@ -99,9 +104,11 @@ for (const {key, content, stage: stageSelector, fit} of cases) {
       testInfo.annotations.push({type: 'smallest text', description: `${m.smallestText.toFixed(1)}px at scale ${m.scale.toFixed(3)}`})
     }
     if (!m.overflows) {
-      // Centred both ways, with no more than the padding between it and the stage on the fitted axis.
+      // Centred both ways in the room the stage leaves above a caption strip that floats over its foot, with no more
+      // than the padding between it and the stage on the fitted axis.
+      const room = {top: m.stage.top, bottom: footerOverlays(m.stage, m.footer) ? m.footer.top : m.stage.bottom}
       expect(Math.abs((m.content.left + m.content.right) / 2 - (m.stage.left + m.stage.right) / 2)).toBeLessThan(2)
-      expect(Math.abs((m.content.top + m.content.bottom) / 2 - (m.stage.top + m.stage.bottom) / 2)).toBeLessThan(2)
+      expect(Math.abs((m.content.top + m.content.bottom) / 2 - (room.top + room.bottom) / 2)).toBeLessThan(2)
       const share = Math.max(m.content.width / m.stage.width, m.content.height / m.stage.height)
       if (fit) {
         expect(m.scale, 'fitted, never magnified').toBeLessThanOrEqual(1.0001)

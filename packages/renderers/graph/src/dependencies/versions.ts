@@ -66,27 +66,38 @@ export function compareVersions(before: string, after: string): 'upgraded' | 'do
   return order > 0 ? 'downgraded' : 'changed'
 }
 
+type VersionDirection = 'upgraded' | 'downgraded'
+
+/** The words a card's status says for a version change, by the part of the version that moved. */
+const bumpLabels: Record<VersionBump, Record<VersionDirection, string>> = {
+  major: {upgraded: 'Major upgrade', downgraded: 'Major downgrade'},
+  minor: {upgraded: 'Minor upgrade', downgraded: 'Minor downgrade'},
+  patch: {upgraded: 'Patch upgrade', downgraded: 'Patch downgrade'},
+  prerelease: {upgraded: 'Prerelease upgrade', downgraded: 'Prerelease downgrade'},
+}
+
+/** The status part of each direction; its label when the moved part can't be named. */
+const directionParts: Record<VersionDirection, StatusPart> = {
+  upgraded: {status: 'modified', glyph: '↑', icon: 'upgraded', label: 'Upgraded'},
+  downgraded: {status: 'modified', glyph: '↓', icon: 'downgraded', label: 'Downgraded'},
+}
+
 /**
- * A modified package's status as a version change: Upgraded or
- * Downgraded, with the matching icon, when both versions are ordered,
- * otherwise the generic status. Icon and word, so the change never depends on
- * color.
+ * A modified package's status as a version change, naming the part of the
+ * version that moved (`Major upgrade`, `Patch downgrade`) with the matching
+ * icon when both versions are ordered, otherwise the generic status. The same
+ * in every mode. Icon and word, so the change never depends on color.
  */
-export function versionStatus(change: EntityChange<Entity>, options: {bump?: boolean} = {}): StatusPart[] | undefined {
+export function versionStatus(change: EntityChange<Entity>): StatusPart[] | undefined {
   if (change.status !== 'modified' || change.renamed) return undefined
   const before = shownVersionOf(change.before),
     after = shownVersionOf(change.after)
   if (!before || !after || before === after) return undefined
   const direction = compareVersions(before, after)
   if (direction === 'changed') return undefined
-  // With `bump`, the part of the version that moved: `Major upgrade`, `Patch downgrade`.
-  const bump = options.bump ? versionBump(before, after) : undefined
-  const word = (verb: string, noun: string) => (bump ? `${bump[0]!.toUpperCase()}${bump.slice(1)} ${noun}` : verb)
-  return [
-    direction === 'upgraded'
-      ? {status: 'modified', glyph: '↑', icon: 'upgraded', label: word('Upgraded', 'upgrade')}
-      : {status: 'modified', glyph: '↓', icon: 'downgraded', label: word('Downgraded', 'downgrade')},
-  ]
+  const bump = versionBump(before, after)
+  const part = directionParts[direction]
+  return [bump ? {...part, label: bumpLabels[bump][direction]} : part]
 }
 
 export type VersionBump = 'major' | 'minor' | 'patch' | 'prerelease'

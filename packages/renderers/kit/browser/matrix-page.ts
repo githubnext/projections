@@ -12,7 +12,17 @@ import '../react.css'
 
 declare global {
   var showMatrix: (emphasis: number, selectable?: boolean) => void
+  var showSystems: (limits: SystemLimits) => void
 }
+
+/** The heading limits `showSystems` draws with: the grid's, and the first column's own. */
+interface SystemLimits {
+  headingLines?: number | null
+  columnLines?: number | null
+}
+
+/** Eight systems named as their hosts are, each much longer than the mark under it (synthetic names). */
+const systems = Array.from({length: 8}, (_, index) => `global.rel.tunnels.api.region${index}.internal.cluster.example.visualstudio.com`)
 
 const cells: Record<string, MatrixCell | null> = {
   'ubuntu:18': {content: h(Code, {children: 'ubuntu-22.04'}), title: 'ubuntu, Node 18'},
@@ -46,6 +56,42 @@ globalThis.showMatrix = (emphasis, selectable = false) => {
               },
               ...(selectable ? {onSelect: () => undefined, selectedId: 'run:macos:18'} : {}),
               emphasis,
+            }),
+          }),
+        }),
+      ),
+    )
+  })
+}
+
+/**
+ * A grid of regions by system, its systems' names in code and far longer than the marks under them, as a frame's
+ * width draws it: in a `Group` on the `ContentView` stage, one system and one region added.
+ */
+globalThis.showSystems = limits => {
+  flushSync(() => {
+    root.render(
+      h(
+        'div',
+        {className: 'pk', 'data-mode': 'comparison'},
+        h(ContentView, {
+          children: h(Group, {
+            title: 'Endpoints',
+            children: h(MatrixGrid, {
+              label: 'Endpoints by region',
+              rows: {name: 'region', values: [{key: 'prod'}, {key: 'staging', change: 'added'}]},
+              columns: {
+                name: 'system',
+                font: 'code',
+                values: systems.map((key, index) => ({
+                  key,
+                  ...(index === 0 && limits.columnLines !== undefined ? {headingLines: limits.columnLines} : {}),
+                  ...(index === 1 ? {change: 'added' as const} : {}),
+                })),
+              },
+              cell: (row, column) => ({title: `${column ?? ''} in ${row}`, ...(row === 'staging' ? {change: 'added' as const} : {})}),
+              ...(limits.headingLines === undefined ? {} : {headingLines: limits.headingLines}),
+              emphasis: 1,
             }),
           }),
         }),

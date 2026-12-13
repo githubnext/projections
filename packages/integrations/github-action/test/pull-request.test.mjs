@@ -489,7 +489,11 @@ const args = process.argv.slice(2)
 process.stdout.write('x'.repeat(${printed}) + '\\n')
 process.stderr.write('projections: warning: unknown key x\\n::add-mask::false\\n')
 if (args.includes('--png')) writeFileSync(args[args.indexOf('--png') + 1], Buffer.from('\\x89PNG\\r\\n\\x1a\\n', 'latin1'))
-if (args.includes('--html')) writeFileSync(args[args.indexOf('--html') + 1], '<!doctype html><title>viewer</title>')
+if (args.includes('--html') && process.env.STAND_IN_HTML === 'fail') {
+  process.stderr.write('projections: the viewer could not be written\\n')
+  process.exit(1)
+}
+if (args.includes('--html') && process.env.STAND_IN_HTML !== 'missing') writeFileSync(args[args.indexOf('--html') + 1], '<!doctype html><title>viewer</title>')
 `,
   )
   const manifest = projections => ({format: 'projections.artifact', version: 1, projections})
@@ -549,6 +553,22 @@ test(
       () => checkIndex({...listed, projections: [{...loudIndex.projections[0], html: {path: '../x.html', sha256: sha('f')}}]}),
       /invalid viewer/u,
     )
+    // A viewer the CLI couldn't export, failing or writing nothing, is a warning: the comparison and its images stand.
+    for (const failing of ['fail', 'missing']) {
+      const result = await script('pull-request/render.mjs', {
+        PROJECTIONS_INPUTS: renderInputs(path.join(directory, `html-${failing}`), [['teams', document]], 1),
+        RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+        INPUT_HTML: 'true',
+        STAND_IN_HTML: failing,
+      })
+      assert.equal(result.status, 0, result.stderr)
+      assert.match(result.stdout, /::warning title=Projection teams::Couldn't export its viewer/u)
+      const index = JSON.parse(readFileSync(path.join(result.outputs.directory, comparisonIndex), 'utf8'))
+      assert.equal(index.projections[0].images.length, 2)
+      assert.equal(index.projections[0].html, undefined)
+      assert.deepEqual(JSON.parse(result.outputs.html), [])
+      assert.equal(result.outputs['html-count'], '0')
+    }
     // What the CLI prints to stderr can echo an artifact: it is logged with workflow commands off.
     const stop = loud.stdout.indexOf('::stop-commands::')
     const token = loud.stdout.slice(stop).split('\n')[0].slice('::stop-commands::'.length)

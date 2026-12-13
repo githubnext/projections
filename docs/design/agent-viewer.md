@@ -25,43 +25,37 @@ carries it. The listener binds loopback only and rejects any request whose
 `Host` isn't a loopback address (`127.0.0.1`, `localhost`, or `[::1]` on this
 port) with 403, blocking DNS rebinding.
 
-**Stable URLs across restarts, for a while.** App panes keep the link open and
-browser tabs keep asking at it, so a viewer restarted after an idle timeout,
-`view stop`, or `--trust` should come back at the same address and those pages
-reconnect. We store the token and port per project in the per-user cache next to
-the state record (`views/<key>.address.json`, mode `0600` in a `0700` directory,
-read only if it is a regular file owned by the current user and unreadable by
-others) — never inside the repository — with the time the token was made. On
-startup, the viewer reuses the saved port (falling back to any free port if the
-old one is busy, and saving that new port), and reuses the saved token only at
-the saved port and only if it was made less than a day ago (`TOKEN_REUSE`);
-otherwise it makes a new one. A token is never served at another port: the pages
-still asking at the old one would hand it to whoever took that port, another
-user on the machine included. A viewer that replaces a running one (`--trust`)
-at its port keeps that one's token, since its pages are open, without restarting
-the day. A running viewer keeps its token while it runs. Passing `--port N` to
+**A stable port; a new token every start.** We store the port and token per
+project in the per-user cache next to the state record
+(`views/<key>.address.json`, mode `0600` in a `0700` directory, read only if it
+is a regular file owned by the current user and unreadable by others), never
+inside the repository. On startup, the viewer reuses the saved port (falling
+back to any free port if the old one is busy, and saving that new port), and
+makes a new token. So a link stops working when its viewer stops, after an idle
+timeout, `view stop`, a crash or a reboot: open pages show that the viewer
+stopped, and the person opens the new link (`projections view current`). A token
+can't safely outlive its viewer. A page that is reloaded, restored after its tab
+was discarded, or opened from a bookmark or history sends the token in its very
+first request, before any of the viewer's script can check who answers, so
+another user on the machine who bound the freed port would catch it. The one
+exception is a viewer started with `--trust` that replaces a running one in
+place: at that viewer's port, while it still holds the port, it keeps the
+running viewer's token, so the pages open on it carry on. Passing `--port N` to
 `projections view` or `projections view show` pins that port: it either binds
 there or fails loudly if the port is occupied, never silently picking another.
 If a viewer is already running, requesting a different `--port` is refused until
 you stop it, because each project has one viewer and one URL its open pages
-expect. Running `projections view stop --rotate` (or deleting the file) discards
-the saved address so the next viewer starts with a fresh token and port,
-invalidating all prior links — handy if you ever paste a screenshot or log
-containing the URL.
+expect. Running `projections view stop --rotate` (or deleting the file) also
+discards the saved port.
 
-Keeping the token across restarts doesn't weaken the security boundary. It
-already lived in an owner-only file while a viewer ran, guarding against other
-local users and against web pages that can hit loopback without reading
-responses (no CORS, plus the `Host` check). The only thing that changes is how
-long a leaked link (from a browser's history, a log or a screenshot) stays
-valid: no longer than the viewer that started within a day of the token's making
-runs, which `--rotate` cuts short. A page that lost its server doesn't send its
-token to whatever answers at its URL next: it first asks for a proof
-(`GET /proof?nonce=N`, the one request the viewer answers without its token),
-HMAC-SHA256 of a fresh 128-bit nonce keyed by the token, and polls with the
-token only once that proof checks out. A process that takes the port while the
-viewer is stopped can't make the proof, so it never sees the token, and the next
-viewer can still serve the link the pages hold.
+A page's own requests, and the CLI's, still check the server first: before
+sending the token, they ask for a proof (`GET /proof?challenge=C`, the one
+request the viewer answers without its token), HMAC-SHA256 of a fresh 128-bit
+challenge keyed by the token, and send the token only once that proof checks
+out. This covers the page's polls, its renderer catalog and documents, and its
+renderer frames' loads, and the CLI's probes of a recorded viewer. A process
+that takes the port while the viewer is stopped can't make the proof, so none of
+those requests ever reach it.
 
 **The link shows the viewer; only the control key drives it.** The agents'
 control endpoints (`TOKEN/control/…`: showing a projection, the tools, refresh,
@@ -585,10 +579,11 @@ window would just duplicate it with fewer capabilities.
 ## Security
 
 - Loopback-only binding, constant-time token checks on every path, and strict
-  `Host` validation. The token is stored per project with owner-only permissions
-  so URLs survive restarts within a day of the token's making, and
-  `projections view stop --rotate` invalidates old links at once. The bare port
-  explains how to obtain the link and never leaks or redirects to it.
+  `Host` validation. The port is kept per project with owner-only permissions;
+  every viewer that starts has a new token, so a link ends with its viewer (a
+  `--trust` viewer replacing a running one in place keeps its token), and
+  `projections view stop --rotate` also forgets the port. The bare port explains
+  how to obtain the link and never leaks or redirects to it.
 - Driving the viewer (`TOKEN/control/…`) also takes its control key, a per-run
   secret only its owner-only state record holds, sent in a header and never in a
   URL. The page may be framed only by itself, by pages on loopback, and by the

@@ -5,8 +5,9 @@ status line. The person can switch the page to another of the repository's
 projections from its title; otherwise there is no editing, and the page names no
 files; errors reach the agent in full. The URL carries a random session token;
 requests without it are refused, and the bare port says only how to get the
-link. The token and port are kept per project in the user cache, so a viewer
-that restarts has the same URL; view stop --rotate forgets them. It prints the
+link. The port is kept per project in the user cache, so a viewer that restarts
+listens at the same port, with a new token (a --trust viewer that replaces a
+running one keeps its URL); view stop --rotate forgets the port. It prints the
 URL (--open also opens the default browser) and keeps serving until interrupted.
 The page follows the working tree: editing a definition or the files it reads
 extracts and replays again. Agents drive it with the open_projection,

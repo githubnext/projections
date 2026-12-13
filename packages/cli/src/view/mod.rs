@@ -203,17 +203,16 @@ pub struct Start {
     pub definition_revision: Option<String>,
 }
 
-/// Starts a viewer for the project of the repository at `root` at its kept address, so a restarted viewer serves the
-/// URL the last one did: its port unless that is taken (or another is asked for), and, at that port, its token while
-/// that may be reused ([`address::token_for`]). Keeps the address it started at.
+/// Starts a viewer for the project of the repository at `root` at its kept port unless that is taken (or another is
+/// asked for), with a new token unless it replaces a running viewer in place ([`address::token_for`]). Keeps the
+/// address it started at.
 pub fn start_kept(service: Arc<Service>, root: &Path, start: Start) -> Result<Viewer> {
     let kept = address::read(root);
     let replacing = start.replacing.as_ref().map(|(port, token)| (*port, token.as_str()));
-    let now = address::now();
     let frame_ancestors = frame_ancestors_from_environment()?;
     // The token depends on the port it binds (see `address::token_for`): it is chosen for each port tried.
-    let start_at = |service: Arc<Service>, port: u16| -> Result<(Viewer, String, u64)> {
-        let (token, issued) = address::token_for(kept.as_ref(), replacing, port, now);
+    let start_at = |service: Arc<Service>, port: u16| -> Result<(Viewer, String)> {
+        let token = address::token_for(replacing, port);
         let viewer = Viewer::start(
             service,
             ViewerOptions {
@@ -224,9 +223,9 @@ pub fn start_kept(service: Arc<Service>, root: &Path, start: Start) -> Result<Vi
                 frame_ancestors: Some(frame_ancestors.clone()),
             },
         )?;
-        Ok((viewer, token, issued))
+        Ok((viewer, token))
     };
-    let (viewer, token, issued) = match start.port {
+    let (viewer, token) = match start.port {
         Port::Exactly(port) if port != 0 => start_at(service, port)
             .with_context(|| format!("Port {port} is taken: stop what uses it, or pass another --port (or none, for any free one)"))?,
         Port::Exactly(_) => start_at(service, 0)?,
@@ -250,7 +249,6 @@ pub fn start_kept(service: Arc<Service>, root: &Path, start: Start) -> Result<Vi
     let address = Address {
         port: viewer.port(),
         token,
-        issued,
     };
     if let Err(error) = address::write(root, &address) {
         eprintln!("projections: the viewer's address isn't kept, so it changes when it restarts: {error:#}");

@@ -934,7 +934,7 @@ fn a_stale_record_is_replaced_and_a_viewer_stops_or_is_replaced_with_trust() {
 }
 
 #[test]
-fn a_restarted_viewer_keeps_its_url_until_rotated_and_ports_are_never_silently_ignored() {
+fn a_restarted_viewer_keeps_its_port_with_a_new_token_and_ports_are_never_silently_ignored() {
     let root = std::env::current_dir()
         .unwrap()
         .join("target")
@@ -1020,21 +1020,13 @@ fn a_restarted_viewer_keeps_its_url_until_rotated_and_ports_are_never_silently_i
     assert_eq!(show(&["--port", &port_of(&first).0.to_string()]), first);
     assert_eq!(show(&["--trust", "--port", &port_of(&first).0.to_string()]), first);
 
-    // Stopped and started again, it serves the same URL: the same port and token.
+    // Stopped and started again, it listens at the same port with a new token: a page reopened at the old link (a
+    // reload, a restored tab, a bookmark) sends the token before anything can check who answers there.
     assert!(projections(&["view", "stop"]).status.success());
-    assert_eq!(show(&[]), first);
-
-    // Once its token is older than a viewer reuses, the next viewer keeps the port and makes a new token: a link seen
-    // once doesn't work for good.
-    assert!(projections(&["view", "stop"]).status.success());
-    let mut address: Value = serde_json::from_slice(&fs::read(&kept).unwrap()).unwrap();
-    let made = address["issued"].as_u64().expect("the address says when its token was made");
-    address["issued"] = json!(made - projections_cli::view::address::TOKEN_REUSE.as_secs());
-    fs::write(&kept, address.to_string()).unwrap();
-    let aged = show(&[]);
-    assert_eq!(port_of(&aged).0, port_of(&first).0, "the port is kept");
-    assert_ne!(port_of(&aged).1, port_of(&first).1, "the token isn't");
-    let first = aged;
+    let restarted = show(&[]);
+    assert_eq!(port_of(&restarted).0, port_of(&first).0, "the port is kept");
+    assert_ne!(port_of(&restarted).1, port_of(&first).1, "the token isn't");
+    let first = restarted;
 
     // Its kept port taken while it was stopped, the viewer moves to another and makes a new token there: the pages still
     // asking at the old port would hand the token to whoever took it.
@@ -1080,7 +1072,10 @@ fn a_restarted_viewer_keeps_its_url_until_rotated_and_ports_are_never_silently_i
     let stopped = projections(&["view", "stop"]);
     assert!(stopped.status.success());
     assert!(!String::from_utf8_lossy(&stopped.stdout).contains(&key) && !String::from_utf8_lossy(&stopped.stderr).contains(&key));
-    assert_eq!(show(&[]), first);
+    let restarted = show(&[]);
+    assert_eq!(port_of(&restarted).0, port_of(&first).0);
+    assert_ne!(port_of(&restarted).1, port_of(&first).1);
+    let first = restarted;
 
     // Rotated, the next viewer has a new token.
     let rotated = projections(&["view", "stop", "--rotate"]);
@@ -1124,13 +1119,11 @@ fn a_restarted_viewer_keeps_its_url_until_rotated_and_ports_are_never_silently_i
         })
         .expect("a free port within five tries");
     assert_eq!(port_of(&moved).0, free);
-    assert_ne!(
-        port_of(&moved).1,
-        port_of(&second).1,
-        "a token is served again only at its own port"
-    );
+    assert_ne!(port_of(&moved).1, port_of(&second).1, "a new viewer has a new token");
     assert!(projections(&["view", "stop"]).status.success());
-    assert_eq!(show(&[]), moved);
+    let again = show(&[]);
+    assert_eq!(port_of(&again).0, free, "the port it was asked for is kept");
+    assert_ne!(port_of(&again).1, port_of(&moved).1);
     assert!(projections(&["view", "stop"]).status.success());
     drop(holder);
     let _ = fs::remove_dir_all(&root);

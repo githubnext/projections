@@ -113,7 +113,8 @@ separate inspector to start.
   the same options in the repository: it finds the MCP server's viewer). Give
   them the bare link only when you can open neither. Later calls change what
   the open page shows, so don't open it again. The link (with its secret
-  token) stays the same when the viewer restarts; `--port N` on
+  token) changes when the viewer restarts (after its idle exit or a stop), so
+  get the current one with `projections view current`; `--port N` on
   `projections view show` picks its port when it starts one. If
   `current_view` says no page is open although the person has one, it says
   what it saw instead (a page that never connected, a rewritten address, a
@@ -133,7 +134,8 @@ separate inspector to start.
   `preview_start`, then navigate the Preview tab to the full link that
   `projections view show --theme claude …` prints for it, path, token and
   `?theme=` included: the bare port only shows a page asking for its full
-  link. The link stays the same when the viewer restarts. Whether
+  link. The port stays the same when the viewer restarts, but the token
+  doesn't: after a restart, navigate to the new link. Whether
   `.claude/launch.json` is committed or ignored is the repository's choice; ask
   before committing it.
 - **In your own app's browser pane** (a custom harness showing the page beside

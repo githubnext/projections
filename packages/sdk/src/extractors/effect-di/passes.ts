@@ -25,6 +25,7 @@ export const PASS_LAYERS = 'layers'
 
 /** The extraction's schema and vocabulary. */
 export const SCHEMA = 'architecture/v0'
+/** The vocabulary identifier used by effect-di's output schema. */
 export const VOCABULARY = 'dependency-injection/v0'
 
 const services: EffectPass = {

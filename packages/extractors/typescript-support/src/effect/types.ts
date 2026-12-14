@@ -7,6 +7,7 @@ export function effectFile(node: ts.Node, module?: string): boolean {
   return declared !== undefined && (module === undefined || declared.module === module)
 }
 
+/** Resolve an expression's symbol, following imports to the original declaration. */
 export function symbolAt(checker: ts.TypeChecker, expression: ts.Expression): ts.Symbol | undefined {
   const symbol = checker.getSymbolAtLocation(expression)
   return symbol && symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol
@@ -79,6 +80,7 @@ export function requiresScope(checker: ts.TypeChecker, expression: ts.Expression
   })
 }
 
+/** The service types an Effect Layer outputs, requires, or could not resolve. */
 export interface LayerTypes {
   outputs: ts.Type[]
   requirements: ts.Type[]
@@ -98,6 +100,7 @@ export function layerTypesOf(checker: ts.TypeChecker, reference: ts.Type): Layer
   }
 }
 
+/** Read the service types from an Effect Layer expression, if its type is a Layer. */
 export function layerTypes(checker: ts.TypeChecker, expression: ts.Expression): LayerTypes | undefined {
   return layerTypesOf(checker, checker.getTypeAtLocation(expression))
 }

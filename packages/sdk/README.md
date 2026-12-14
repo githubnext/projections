@@ -74,9 +74,9 @@ and the
 
 ## Composing extractor libraries
 
-Composable extractor primitives let a library expose typed facts and named passes.
-Each library supplies its own analysis, default passes, reserved namespaces and
-runner; `/extractors/effect-di` is the first, and its
+Composable extractor primitives let a library expose typed facts and named
+passes. Each library supplies its own analysis, default passes, reserved
+namespaces and runner; `/extractors/effect-di` is the first, and its
 [Extending](../extractors/effect-di/README.md#extending) section shows a
 convention composed on top of it. A convention adds its own entries before the
 library's reach pass:

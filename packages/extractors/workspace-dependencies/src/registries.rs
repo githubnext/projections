@@ -113,7 +113,7 @@ impl Registries {
             ReplaceHost::Npmjs => recorded == NPM_REGISTRY,
             ReplaceHost::Never => false,
             ReplaceHost::Always => true,
-            ReplaceHost::Host(host) => recorded.split_once("://").is_some_and(|(_, address)| address == host),
+            ReplaceHost::Host(host) => hostname(recorded) == Some(host.as_str()),
         };
         if replaced { self.host(name) } else { Some(recorded.to_owned()) }
     }
@@ -141,6 +141,15 @@ impl Registries {
             .chain(self.scopes.values().flatten())
             .map(String::as_str)
             .collect()
+    }
+}
+
+/// An origin's host name, without its scheme or port (`npm.example.net` of `https://npm.example.net:4873`).
+fn hostname(origin: &str) -> Option<&str> {
+    let (_, address) = origin.split_once("://")?;
+    match address.strip_prefix('[') {
+        Some(_) => address.find(']').map(|end| &address[..=end]),
+        None => address.split(':').next(),
     }
 }
 
@@ -329,6 +338,12 @@ mod tests {
             Some("https://mirror.example.net")
         );
         assert_eq!(named.npm_host("a", NPM_REGISTRY).as_deref(), Some(NPM_REGISTRY));
+        // A host name names its host on any port.
+        assert_eq!(
+            named.npm_host("a", "https://npm.example.net:4873").as_deref(),
+            Some("https://mirror.example.net")
+        );
+        assert_eq!(hostname("https://[::1]:4873"), Some("[::1]"));
         // Without a configured registry, the public registry is the one fetched.
         assert_eq!(npm("").npm_host("a", NPM_REGISTRY).as_deref(), Some(NPM_REGISTRY));
     }

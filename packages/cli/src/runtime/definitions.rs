@@ -58,11 +58,17 @@ impl Runner {
             let checked = parsed
                 .as_ref()
                 .map_err(|error| anyhow!("{error:#}"))
-                .and_then(|value| match package_file(&path, value) {
-                    Some(what) => bail!(
-                        "This looks like {what}, not a projection definition: every .json file directly in a definition directory is a definition. Move it, with the extractor's code it belongs to, into a subfolder such as {relative}/<projection>/"
-                    ),
-                    None => artifact::validate_definition(value),
+                .and_then(|value| {
+                    // A newer Projections' definition says so, rather than failing on what this one doesn't know.
+                    if let Some(newer) = crate::newer::newer_definition(&file.path, value) {
+                        bail!("{newer}");
+                    }
+                    match package_file(&path, value) {
+                        Some(what) => bail!(
+                            "This looks like {what}, not a projection definition: every .json file directly in a definition directory is a definition. Move it, with the extractor's code it belongs to, into a subfolder such as {relative}/<projection>/"
+                        ),
+                        None => artifact::validate_definition(value),
+                    }
                 })
                 .and_then(|definition| {
                     crate::project::check(&definition)?;
@@ -115,6 +121,16 @@ impl Runner {
                 }
             }
         }
+        // A later layout's definitions are listed as ones this CLI can't read, so a repository that uses a newer
+        // Projections says to upgrade rather than defining nothing.
+        let known: Vec<String> = definitions
+            .keys()
+            .cloned()
+            .chain(invalid.iter().filter_map(|failure| failure["id"].as_str().map(str::to_owned)))
+            .collect();
+        for (path, folder, message) in crate::newer::layout_definitions(&revision.files, &known) {
+            invalid.push(invalid_definition(&path, "", Some(folder), &anyhow!(message)));
+        }
         layout::warn_flat(&self.repo, &flat);
         // A trial never stands in for a definition file, valid or not (see `require_definition_file_valid`).
         for trial in self.trials.iter() {
@@ -129,6 +145,7 @@ impl Runner {
         Ok(if definitions.is_empty() && !invalid.is_empty() {
             (Vec::new(), invalid)
         } else if definitions.is_empty() {
+            crate::newer::warn_unrecognized(&self.repo, &revision.files);
             // The workspace-dependencies default fails without a root package.json,
             // so it only applies to revisions that have one.
             let manifest = revision.is_regular(&crate::project::path("package.json"));

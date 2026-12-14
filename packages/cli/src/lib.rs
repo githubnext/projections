@@ -29,6 +29,7 @@ pub mod json_text;
 pub mod layout;
 pub mod mcp;
 pub mod migrate;
+pub mod newer;
 pub mod node;
 pub mod onboard;
 pub mod project;

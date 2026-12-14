@@ -9,8 +9,11 @@ import {sourceFile, within} from './model.js'
 /** The Node.js releases whose `module.registerHooks` loads an application that runs as native ES modules. */
 export const MODULE_HOOKS = 'Node.js 22.15 or newer'
 
-/** The URLs `loaded` lists for each application root, kept for the whole process: see {@link installModuleHooks}. */
-const loadedByRoot = new Map<string, string[]>()
+/**
+ * What hooks listed in this process, which `loaded` lists again (see {@link installModuleHooks}): the package files
+ * loaded as ES modules, whichever application loaded them, and each application root's own sources.
+ */
+const listed = {packages: new Set<string>(), sources: new Map<string, Set<string>>()}
 
 /**
  * Loads repository TypeScript with the repository's own compiler as Node runs it: each source as a native ES module
@@ -18,7 +21,7 @@ const loadedByRoot = new Map<string, string[]>()
  * `import` and `require`. `options` are the CommonJS ones {@link compilerOptions} gives; an ES module keeps its
  * `import`, `export`, `import.meta` and top-level `await`. `loaded` lists each source it compiled, each of the
  * application's own ES modules in JavaScript and each package file loaded as an ES module, as its URL, including those
- * earlier hooks for the same root listed in this process.
+ * earlier hooks in this process listed: the package files any of them listed, and the sources they listed for `root`.
  * `undefined` when this Node.js has no `registerHooks`.
  *
  * For an application that runs as CommonJS (`application: 'commonjs'`), whose `require` calls the CommonJS loader
@@ -37,10 +40,16 @@ export function installModuleHooks(
   const module: ts.CompilerOptions = {...options, module: ts.ModuleKind.ESNext}
   const file = (url: string | undefined): string | undefined => (url?.startsWith('file:') ? fileURLToPath(url) : undefined)
   const everything = application === 'module'
-  // Node imports an ES module once per process: an application analyzed again comes from its module cache, through no
-  // hook, so what its earlier loads compiled is listed again.
-  const loaded = loadedByRoot.get(root) ?? []
-  loadedByRoot.set(root, loaded)
+  // Node imports an ES module once per process: an application analyzed again, or a package another application
+  // already imported, comes from its module cache, through no hook, so what earlier loads listed is listed again.
+  const sources = listed.sources.get(root) ?? new Set<string>()
+  listed.sources.set(root, sources)
+  const loaded = [...listed.packages, ...sources]
+  const list = (url: string, inPackage: boolean): void => {
+    if (!loaded.includes(url)) loaded.push(url)
+    if (inPackage) listed.packages.add(url)
+    else sources.add(url)
+  }
   const hooks = Module.registerHooks({
     resolve(specifier, context, nextResolve) {
       const from = file(context.parentURL)
@@ -104,18 +113,18 @@ export function installModuleHooks(
       if (!source(compiled)) {
         // A package's ES modules are listed too, so its classes are known as the package's.
         const loadedPackage = nextLoad(url, context)
-        if (loadedPackage.format === 'module' && packageOf(compiled) && !loaded.includes(url)) loaded.push(url)
+        if (loadedPackage.format === 'module' && packageOf(compiled)) list(url, true)
         return loadedPackage
       }
       if (!sourceFile.test(compiled) || compiled.endsWith('.d.ts')) {
         // The application's own JavaScript needs no compiling, but its classes are the application's too.
         const plain = nextLoad(url, context)
-        if (plain.format === 'module' && !loaded.includes(url)) loaded.push(url)
+        if (plain.format === 'module') list(url, packageOf(compiled) !== undefined)
         return plain
       }
       const format = moduleFormat(root, compiled).kind === 'module' ? 'module' : 'commonjs'
       const text = transpile(root, compiled, format === 'module' ? module : options)
-      if (!loaded.includes(url)) loaded.push(url)
+      list(url, packageOf(compiled) !== undefined)
       return {format, source: text, shortCircuit: true}
     },
   })

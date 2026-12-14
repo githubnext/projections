@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
-import {realpathSync} from 'node:fs'
-import {mkdir, mkdtemp, rm, writeFile} from 'node:fs/promises'
+import {existsSync, realpathSync} from 'node:fs'
+import {cp, mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises'
+import {createRequire} from 'node:module'
 import path from 'node:path'
 import test from 'node:test'
 import {fileURLToPath} from 'node:url'
@@ -176,10 +177,7 @@ test('an application that runs as native ES modules keeps its own modules when i
   await mkdir(path.join(checkout, 'tmp'), {recursive: true})
   const root = await mkdtemp(path.join(checkout, 'tmp/nestjs-esm-'))
   t.after(() => rm(root, {recursive: true, force: true}))
-  for (const [file, text] of Object.entries(esmShop)) {
-    await mkdir(path.dirname(path.join(root, file)), {recursive: true})
-    await writeFile(path.join(root, file), text)
-  }
+  await write(root, esmShop)
   const base = context()
   const esm: ExtractorContext = {
     ...base,
@@ -190,6 +188,87 @@ test('an application that runs as native ES modules keeps its own modules when i
   const first = await services()
   assert.deepEqual(first, ['service:OrdersModule:class:OrdersService', 'service:OrdersModule:class:OrdersWorker'])
   assert.deepEqual(await services(), first)
+})
+
+/** An ES module package that provides a Nest module, as a library a team shares between applications does. */
+const library: Record<string, string> = {
+  'package.json': JSON.stringify({name: 'shop-library', private: true, type: 'module', exports: './index.js'}),
+  'index.js': `import { Injectable, Module } from '@nestjs/common';
+export class LibraryService {}
+Injectable()(LibraryService);
+export class LibraryModule {}
+Module({ providers: [LibraryService], exports: [LibraryService] })(LibraryModule);
+`,
+}
+
+/** An application that injects the library's service. */
+const libraryApplication: Record<string, string> = {
+  ...esmShop,
+  'src/app.module.ts': `import { Injectable, Module } from '@nestjs/common';
+import { LibraryModule, LibraryService } from 'shop-library';
+@Injectable()
+export class Checkout {
+  constructor(readonly library: LibraryService) {}
+}
+@Module({ imports: [LibraryModule], providers: [Checkout] })
+export class AppModule {}
+`,
+}
+
+/**
+ * Install workspace packages and what they depend on into a checkout's flat `node_modules`, as its package manager
+ * would, so nothing it loads resolves from the workspace above it.
+ */
+async function install(root: string, names: readonly string[]): Promise<void> {
+  const pending: [name: string, from: string][] = names.map(name => [name, checkout])
+  const installed = new Set<string>()
+  for (let next = pending.shift(); next; next = pending.shift()) {
+    const [name, from] = next
+    if (installed.has(name)) continue
+    installed.add(name)
+    const manifest = createRequire(path.join(from, 'package.json'))
+      .resolve.paths(name)
+      ?.map(directory => path.join(directory, name, 'package.json'))
+      .find(file => existsSync(file))
+    assert.ok(manifest, `${name} is installed in the workspace`)
+    const source = path.dirname(manifest)
+    await cp(source, path.join(root, 'node_modules', name), {recursive: true, dereference: true})
+    const parsed: unknown = JSON.parse(await readFile(manifest, 'utf8'))
+    const dependencies: unknown = typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, 'dependencies') : undefined
+    const required = typeof dependencies === 'object' && dependencies !== null ? Object.keys(dependencies) : []
+    for (const dependency of required) pending.push([dependency, source])
+  }
+}
+
+/** Write `sources` under `root`. */
+async function write(root: string, sources: Record<string, string>): Promise<void> {
+  for (const [file, text] of Object.entries(sources)) {
+    await mkdir(path.dirname(path.join(root, file)), {recursive: true})
+    await writeFile(path.join(root, file), text)
+  }
+}
+
+test("two applications that import one ES module package each know its classes as the package's", async t => {
+  await mkdir(path.join(checkout, 'tmp'), {recursive: true})
+  const shared = await mkdtemp(path.join(checkout, 'tmp/nestjs-library-'))
+  t.after(() => rm(shared, {recursive: true, force: true}))
+  await install(shared, ['@nestjs/common', '@nestjs/core', 'reflect-metadata', 'rxjs', 'typescript'])
+  await write(path.join(shared, 'node_modules/shop-library'), library)
+  const ids = async (name: string) => {
+    const root = path.join(shared, name)
+    await write(root, libraryApplication)
+    const base = context()
+    const application: ExtractorContext = {
+      ...base,
+      files: Object.keys(libraryApplication),
+      toolchain: {checkout: shared},
+      input: {...base.input, repository: {...base.input.repository, root}},
+    }
+    return (await extract(application)).entities.map(item => item.id).filter(id => id.includes('LibraryService'))
+  }
+  const first = await ids('first')
+  assert.ok(first.includes('service:LibraryModule:class:LibraryService@shop-library'), first.join(', '))
+  assert.deepEqual(await ids('second'), first)
 })
 
 // The runner's preload for an extractor it runs with `node`, which maps `@githubnext/projections-sdk/extractor` to its own.

@@ -187,6 +187,13 @@ Left out:
   `declaredNouns`, a `{one, other}` pair, or both literals in a ternary
   (`count === 1 ? 'file' : 'files'`). A kind nothing names is written as written
   with its count, `service (3)` (`kindCountText`).
+- `words/no-derived-casing` (`tools/scripts/casing-rule.mjs`): no casing is
+  derived from text either, so nothing raises a string's first letter
+  (`text.charAt(0).toUpperCase()`, `text[0]?.toUpperCase()`,
+  `text.replace(/^./, letter => letter.toUpperCase())`). Write the word as it
+  starts a label as a literal or a declared label (`subjectLabel`,
+  `GraphCanvasProps.kindLabel`, a renderer's own table of words), or show the
+  text as written.
 - Local hosts ask the CLI (`eslint.config.js`'s `localHosts`: the VS Code
   extension and the Copilot canvas). Every fact about the repository, its
   revisions and GitHub comes from the CLI (`GET /api/view`, `/api/files`,
@@ -303,4 +310,4 @@ request.
 | `tools/scripts/check-machines/baseline.json` | `npm run check:machines`        | `node tools/scripts/check-machines.mjs --update` |
 | `.silent-failures.yaml`                      | `npm run check:silent-failures` | lowering or removing the entry by hand           |
 | The variances in `.considered.yaml`          | `npm run check:considered`      | `node tools/scripts/considered.mjs lower`        |
-| The `pending` built-ins in `.built-ins.yaml` | `npm run check:built-ins`       | removing a built-in once it is decomposed        |
+| The `pending` built-ins in `.built-ins/`     | `npm run check:built-ins`       | removing a built-in once it is decomposed        |

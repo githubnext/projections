@@ -42,7 +42,7 @@ These apply to every command.
 | [`projections view stop`](#projections-view-stop) | Stop the viewer running for this repository; its open pages say so, and reconnect if one starts at its URL. |
 | [`projections canvas`](#projections-canvas) | Add the viewer to the GitHub Copilot app as a canvas, for this repository. |
 | [`projections canvas install`](#projections-canvas-install) | Write the Projections canvas extension to .github/extensions/projections/extension.mjs. |
-| [`projections list`](#projections-list) | List the projections a revision defines, running nothing. |
+| [`projections list`](#projections-list) | List the projections a revision defines and, for the working tree, the built-in ones that apply, running nothing. |
 | [`projections compare`](#projections-compare) | Compare two revisions, or one revision with the working tree. |
 | [`projections bookmark`](#projections-bookmark) | List or run saved comparisons (.projections-bookmarks.json). |
 | [`projections bookmark list`](#projections-bookmark-list) | List the saved comparisons. |
@@ -308,18 +308,21 @@ projections show [OPTIONS] [REVISION]
 | `--definition-revision <REVISION>` | Apply the definition and component code from this revision, so extractions of several revisions compare. |
 | `--sarif <FILE>` | With --all, also write the structural verification of every projection with rules to a new FILE as SARIF 2.1.0, as projections enforce --sarif does. |
 | `--from <FILE>` | Present a saved extraction or comparison document instead of running extractors; with -p, an extractor's raw output, which the working tree's definition of that projection normalizes, digests and validates. |
-| `--projections <DIR>` | With --from and --png, --frames or --html, a folder laid out as .github/projections that holds the saved document's custom renderer as a built bundle (index.html and renderer.json). Default: the repository's renderer at the document's revision, else in the working tree, else a projections folder beside the document's documents/ folder. |
+| `--projections <DIR>` | With --from and --png, --apng, --frames or --html, a folder laid out as .github/projections that holds the saved document's custom renderer as a built bundle (index.html and renderer.json). Default: the repository's renderer at the document's revision, else in the working tree, else a projections folder beside the document's documents/ folder. |
 | `--json` | Print the JSON document instead of text. |
 | `--output <FILE>` | Write the JSON document to a new FILE instead of printing it. |
 | `--png <FILE>` | Also draw it with its real renderer in a headless browser, to a new PNG FILE. |
 | `--html <FILE>` | Also write it to a new self-contained HTML FILE that presents it with its real renderer, interactively, from file:// with no server or network. The image options don't apply to it. |
-| `--frames <DIR>` | Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, as PNG frames in the new directory DIR with frames.json, which lists each frame's file, progress, direction and duration; a hold is one frame. |
-| `--fps <FPS>` | Frames a second that --frames samples playback at. Default: `12`. |
-| `--theme <THEME>` | One of `light`, `dark`. Default: `light`. |
-| `--frame <FRAME>` | How the image frames the renderer's content. One of: `card` — One rounded card with a hairline border holding the renderer's content, its legend and the summary bar, transparent outside its corners; the image is as tall as the card, which hugs the content up to --height (without it, as tall as the content needs, up to 4096 CSS and 8192 device pixels); see --width for its width; `none` — The renderer's content alone, edge to edge, without the legend or the summary bar. Default: `card`. |
+| `--apng <FILE>` | Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, to a new animated PNG FILE that loops forever and shows each frame for its duration; a hold is one frame. Browsers and GitHub play it; a viewer without animated PNG support shows its first frame. |
+| `--frames <DIR>` | Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, as PNG frames in the new directory DIR with frames.json, which lists each frame's file, progress, direction and duration; a hold is one frame. --apng writes the same playback as one animated PNG. |
+| `--fps <FPS>` | Frames a second that --apng and --frames sample playback at. Default: `12`. |
+| `--theme <THEME>` | The theme to draw in, or both, comma-separated (light,dark): both lays the image out once, in the first, and redraws it in the second at the same size rather than drawing it again from scratch; --png FILE then writes one image for each, the theme before FILE's extension (--png files.png writes files.light.png and files.dark.png). One of `light`, `dark`. Default: `light`. Repeatable. |
+| `--frame <FRAME>` | How the image frames the renderer's content. One of: `card` — One rounded card with a hairline border holding the renderer's content, its legend and the summary bar, transparent outside its corners; the image is the card's border box, sized as --width and --height say; `none` — The renderer's content alone, edge to edge, without the legend or the summary bar, sized as --width and --height say. Default: `card`. |
 | `--matte <COLOR>` | Fill outside the card's rounded corners with this #rgb or #rrggbb COLOR instead of transparency, for formats without alpha such as GIF. |
-| `--width <WIDTH>` | Viewport width in CSS pixels [default: 1280; with --frame card, content 1280 cuts off is drawn as wide as it is, up to 4000 CSS and 8192 device pixels, wider content scaled down to fit, with a warning when its text may be too small to read]; a given width is kept, with a warning when it cuts the content off. |
-| `--height <HEIGHT>` | Viewport height in CSS pixels [default: 800]; with --frame card, the most the image is: --png crops it to the card, which hugs the renderer's content. Without it, a card grows to fit content that is taller, or that its renderer cuts off at its top or bottom, up to 4096 CSS and 8192 device pixels; with it, a warning says when that is cut off. |
+| `--width <WIDTH>` | The image's width, exactly, in CSS pixels, including the card's border. Narrower content sits where its renderer puts it; wider content is scaled down to fit, on both axes, with a warning when its text may be too small to read. Default: as wide as the content, up to 4000 CSS and 8192 device pixels; content that fills any width gets 1280. |
+| `--max-width <WIDTH>` | The most the image's width is, in CSS pixels: it hugs the content up to this, scaling wider content down to fit. The summary bar wraps rather than hide counts. |
+| `--height <HEIGHT>` | The image's height, exactly, in CSS pixels, including the card's border: the card fills it. Taller content is scaled down to fit, the same on both axes. Default: as tall as the content, up to 4096 CSS and 8192 device pixels. |
+| `--max-height <HEIGHT>` | The most the image's height is, in CSS pixels: it hugs the content up to this, scaling taller content down to fit. |
 | `--scale <SCALE>` | Device pixels per CSS pixel; 2 for high-density displays. Default: `1`. |
 | `--progress <0..1>` | Comparisons: the transition's progress, 0 (before) to 1 (after, the default). |
 | `--mode <MODE>` | Comparisons: how to present them. Default: the renderer's default, its diff when it has one; animated with --progress. One of: `animated` — One frame at a transition progress (--progress); `side-by-side` — The before and after revisions in two panes; `diff` — One frame with the renderer's own static comparison. |
@@ -404,7 +407,7 @@ projections view [OPTIONS]
 | `--document <FILE>` | A saved comparison or extraction to show instead of the repository's revisions (`projections compare --json`, `projections show --json`): nothing is extracted or compared, and no repository is needed. |
 | `--projections <DIR>` | With --document, a folder laid out as .github/projections that holds the document's custom renderer as a built bundle (index.html and renderer.json). Default: a projections folder beside the document's documents/ folder. |
 | `--viewer <NAME>` | Show it in a named viewer, its own page and URL beside the others, to show several projections side by side. Default: the default viewer. |
-| `--theme <SEED>` | Color the page as the app that shows it, for a harness whose surfaces the default theme doesn't match: a theme seed: a built-in one's name (`claude`, Claude Code's Preview pane; `chatgpt`, the ChatGPT and Codex apps), inline JSON or a JSON file, `{"light": {"background": …, "border": …}, "dark": {…}}`. It goes in the printed link (`?theme=`), so only a page opened from that link takes it. Default: the page's own theme. |
+| `--theme <SEED>` | Color the page as the app that shows it, for a harness whose surfaces the default theme doesn't match: a theme seed: a built-in one's name (`claude`, Claude Code's Preview pane; `chatgpt`, the ChatGPT and Codex apps; `t3code`, T3 Code's in-app browser), inline JSON or a JSON file, `{"light": {"background": …, "border": …}, "dark": {…}}`. It goes in the printed link (`?theme=`), so only a page opened from that link takes it. Default: the page's own theme. |
 | `--port <PORT>` | The port to listen on; 0 for any free one. Default: the port this project's viewer last listened on, else any free one. |
 | `--open` | Also open the page in the default browser. |
 | `--trust` | Let it run repository code (custom extractors and renderers). Review the projections' code first. A viewer already running without trust is replaced, at the same URL. |
@@ -439,7 +442,7 @@ projections view show [OPTIONS]
 | `--document <FILE>` | A saved comparison or extraction to show instead of the repository's revisions (`projections compare --json`, `projections show --json`): nothing is extracted or compared, and no repository is needed. |
 | `--projections <DIR>` | With --document, a folder laid out as .github/projections that holds the document's custom renderer as a built bundle (index.html and renderer.json). Default: a projections folder beside the document's documents/ folder. |
 | `--viewer <NAME>` | Show it in a named viewer, its own page and URL beside the others, to show several projections side by side. Default: the default viewer. |
-| `--theme <SEED>` | Color the page as the app that shows it, for a harness whose surfaces the default theme doesn't match: a theme seed: a built-in one's name (`claude`, Claude Code's Preview pane; `chatgpt`, the ChatGPT and Codex apps), inline JSON or a JSON file, `{"light": {"background": …, "border": …}, "dark": {…}}`. It goes in the printed link (`?theme=`), so only a page opened from that link takes it. Default: the page's own theme. |
+| `--theme <SEED>` | Color the page as the app that shows it, for a harness whose surfaces the default theme doesn't match: a theme seed: a built-in one's name (`claude`, Claude Code's Preview pane; `chatgpt`, the ChatGPT and Codex apps; `t3code`, T3 Code's in-app browser), inline JSON or a JSON file, `{"light": {"background": …, "border": …}, "dark": {…}}`. It goes in the printed link (`?theme=`), so only a page opened from that link takes it. Default: the page's own theme. |
 | `--open` | Also open the page in the default browser. |
 | `--trust` | Let the viewer run repository code: one is started with trust, or replaces one running without it. |
 | `--port <PORT>` | The port a viewer this starts listens on; 0 for any free one. Refused when a viewer already runs on another. Default: the port this project's viewer last listened on, else any free one. |
@@ -475,8 +478,10 @@ projections view screenshot [OPTIONS] --out <FILE>
 | `--mode <MODE>` | How to present a comparison. Default: the viewer's. One of: `animated` — One frame at a transition progress (--progress); `side-by-side` — The before and after revisions in two panes; `diff` — One frame with the renderer's own static comparison. |
 | `--progress <0..1>` | Animated mode: the transition's progress, 0 to 1. Default: the viewer's playback position. |
 | `--theme <THEME>` | . Default: the page's. One of `light`, `dark`. |
-| `--width <WIDTH>` | Viewport width in CSS pixels. Default: the page's, else 1280. |
-| `--height <HEIGHT>` | Viewport height in CSS pixels, the most the image is: it is as tall as its card, which hugs the content. Default: the page's, else 800. |
+| `--width <WIDTH>` | The image's width in CSS pixels, exactly, wider content scaled down to fit; with --page, the viewport's. Default: the page's, else as wide as the content. |
+| `--max-width <WIDTH>` | The most the image's width is, in CSS pixels: it hugs the content up to this. |
+| `--height <HEIGHT>` | The image's height in CSS pixels, exactly, the card filling it and taller content scaled down to fit; with --page, the viewport's. Default: with --page, the page's; else as tall as the content, up to --max-height. |
+| `--max-height <HEIGHT>` | The most the image's height is, in CSS pixels: it hugs the content up to this. Default: the page's, unless --height is given. |
 | `--focus <WHAT>` | Open the image on a comparison's changes or on everything. Default: the renderer's choice. One of: `changes` — A comparison's changed items and the relationships between them; in the Changes scope, with the items next to them, not the rest of the scope's context; `all` — Everything. |
 | `--entity <ID>` | Open the image on one item, by its ID, centred with what it connects to (an unchanged item the Changes scope leaves out opens on every item, as `--focus all`). |
 | `--fit` | Fit what the image opens on whole, even when its text is drawn smaller than the renderer would open at. |
@@ -534,7 +539,7 @@ projections canvas install [OPTIONS]
 
 ## `projections list`
 
-List the projections a revision defines, running nothing.
+List the projections a revision defines and, for the working tree, the built-in ones that apply, running nothing.
 
 ```sh
 projections list [OPTIONS]
@@ -569,13 +574,16 @@ projections compare [OPTIONS] <BASE>[..<HEAD>]
 | `--output <FILE>` | Write the JSON document to a new FILE instead of printing it. |
 | `--png <FILE>` | Also draw it with its real renderer in a headless browser, to a new PNG FILE. |
 | `--html <FILE>` | Also write it to a new self-contained HTML FILE that presents it with its real renderer, interactively, from file:// with no server or network. The image options don't apply to it. |
-| `--frames <DIR>` | Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, as PNG frames in the new directory DIR with frames.json, which lists each frame's file, progress, direction and duration; a hold is one frame. |
-| `--fps <FPS>` | Frames a second that --frames samples playback at. Default: `12`. |
-| `--theme <THEME>` | One of `light`, `dark`. Default: `light`. |
-| `--frame <FRAME>` | How the image frames the renderer's content. One of: `card` — One rounded card with a hairline border holding the renderer's content, its legend and the summary bar, transparent outside its corners; the image is as tall as the card, which hugs the content up to --height (without it, as tall as the content needs, up to 4096 CSS and 8192 device pixels); see --width for its width; `none` — The renderer's content alone, edge to edge, without the legend or the summary bar. Default: `card`. |
+| `--apng <FILE>` | Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, to a new animated PNG FILE that loops forever and shows each frame for its duration; a hold is one frame. Browsers and GitHub play it; a viewer without animated PNG support shows its first frame. |
+| `--frames <DIR>` | Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, as PNG frames in the new directory DIR with frames.json, which lists each frame's file, progress, direction and duration; a hold is one frame. --apng writes the same playback as one animated PNG. |
+| `--fps <FPS>` | Frames a second that --apng and --frames sample playback at. Default: `12`. |
+| `--theme <THEME>` | The theme to draw in, or both, comma-separated (light,dark): both lays the image out once, in the first, and redraws it in the second at the same size rather than drawing it again from scratch; --png FILE then writes one image for each, the theme before FILE's extension (--png files.png writes files.light.png and files.dark.png). One of `light`, `dark`. Default: `light`. Repeatable. |
+| `--frame <FRAME>` | How the image frames the renderer's content. One of: `card` — One rounded card with a hairline border holding the renderer's content, its legend and the summary bar, transparent outside its corners; the image is the card's border box, sized as --width and --height say; `none` — The renderer's content alone, edge to edge, without the legend or the summary bar, sized as --width and --height say. Default: `card`. |
 | `--matte <COLOR>` | Fill outside the card's rounded corners with this #rgb or #rrggbb COLOR instead of transparency, for formats without alpha such as GIF. |
-| `--width <WIDTH>` | Viewport width in CSS pixels [default: 1280; with --frame card, content 1280 cuts off is drawn as wide as it is, up to 4000 CSS and 8192 device pixels, wider content scaled down to fit, with a warning when its text may be too small to read]; a given width is kept, with a warning when it cuts the content off. |
-| `--height <HEIGHT>` | Viewport height in CSS pixels [default: 800]; with --frame card, the most the image is: --png crops it to the card, which hugs the renderer's content. Without it, a card grows to fit content that is taller, or that its renderer cuts off at its top or bottom, up to 4096 CSS and 8192 device pixels; with it, a warning says when that is cut off. |
+| `--width <WIDTH>` | The image's width, exactly, in CSS pixels, including the card's border. Narrower content sits where its renderer puts it; wider content is scaled down to fit, on both axes, with a warning when its text may be too small to read. Default: as wide as the content, up to 4000 CSS and 8192 device pixels; content that fills any width gets 1280. |
+| `--max-width <WIDTH>` | The most the image's width is, in CSS pixels: it hugs the content up to this, scaling wider content down to fit. The summary bar wraps rather than hide counts. |
+| `--height <HEIGHT>` | The image's height, exactly, in CSS pixels, including the card's border: the card fills it. Taller content is scaled down to fit, the same on both axes. Default: as tall as the content, up to 4096 CSS and 8192 device pixels. |
+| `--max-height <HEIGHT>` | The most the image's height is, in CSS pixels: it hugs the content up to this, scaling taller content down to fit. |
 | `--scale <SCALE>` | Device pixels per CSS pixel; 2 for high-density displays. Default: `1`. |
 | `--progress <0..1>` | Comparisons: the transition's progress, 0 (before) to 1 (after, the default). |
 | `--mode <MODE>` | Comparisons: how to present them. Default: the renderer's default, its diff when it has one; animated with --progress. One of: `animated` — One frame at a transition progress (--progress); `side-by-side` — The before and after revisions in two panes; `diff` — One frame with the renderer's own static comparison. |

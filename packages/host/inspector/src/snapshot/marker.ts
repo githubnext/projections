@@ -1,16 +1,16 @@
 import type {PlaybackFrame} from '@githubnext/projections-host'
 import type {DrawnSize} from '@githubnext/projections-renderer-sdk/protocol'
 
-/** How long the page must stay unchanged after every pane has painted, ms. */
-export const quiet = 250
+export {quiet} from '../constants.js'
 
 /**
  * Sets the marker `projections snapshot` waits for, with the failure's message, or the playback turn (see
  * `SnapshotSettings.turnFrameMs`) when it was asked for. Ready, it names the page's `viewport` (`WIDTHxHEIGHT`, CSS px)
  * its frames were painted for, so a capture that resized the page waits for the marker of its new size rather than
- * taking the one from before; and how much the picture draws (`snapshotDrawn`) when its renderer says, as
- * `{"items", "changes"}` in `data-projections-snapshot-drawn`, with `"focused"` when the renderers say whether they
- * opened on the item the snapshot's `--entity` names.
+ * taking the one from before; the `theme` it was painted in (`data-projections-snapshot-theme`), so a capture that
+ * switched it (`snapshotThemeEvent`) waits for the marker of the new one; and how much the picture draws
+ * (`snapshotDrawn`) when its renderer says, as `{"items", "changes"}` in `data-projections-snapshot-drawn`, with
+ * `"focused"` when the renderers say whether they opened on the item the snapshot's `--entity` names.
  */
 export function markSnapshot(
   state: 'ready' | 'failed' | undefined,
@@ -18,10 +18,13 @@ export function markSnapshot(
   turn?: readonly PlaybackFrame[],
   viewport?: string,
   drawn?: DrawnSize,
+  theme?: 'light' | 'dark',
 ): void {
   const data = document.documentElement.dataset
   if (state === 'ready' && viewport) data.projectionsSnapshotViewport = viewport
   else delete data.projectionsSnapshotViewport
+  if (state === 'ready' && theme) data.projectionsSnapshotTheme = theme
+  else delete data.projectionsSnapshotTheme
   if (drawn) data.projectionsSnapshotDrawn = JSON.stringify({items: drawn.items, changes: drawn.changes, focused: drawn.focused})
   else delete data.projectionsSnapshotDrawn
   if (turn) data.projectionsSnapshotTurn = JSON.stringify(turn)

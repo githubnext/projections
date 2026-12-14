@@ -1,6 +1,7 @@
 import * as vscode from 'vscode'
 import {testTree, type TestNode} from '../test-items.js'
 import {range, type TestState, type Watched} from './state.js'
+import {sortKeyDigits} from '../constants.ts'
 
 /** A node's test item: the one it had (when its file is the same), so its results stay, else a new one. */
 function nodeItem(state: TestState, watched: Watched, node: TestNode, existing: vscode.TestItem | undefined, id: string, index: number) {
@@ -10,7 +11,7 @@ function nodeItem(state: TestState, watched: Watched, node: TestNode, existing: 
   const item = existing && existing.uri?.toString() === uri?.toString() ? existing : state.controller.createTestItem(id, node.label, uri)
   item.label = node.label
   // In the tree's order (checks, then cases at their lines), not by label.
-  item.sortText = String(index).padStart(4, '0')
+  item.sortText = String(index).padStart(sortKeyDigits, '0')
   item.description = [
     node.description,
     node.kind === 'projection' || node.kind === 'file' ? (multiRoot ? folder.name : undefined) : undefined,

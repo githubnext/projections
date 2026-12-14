@@ -8,7 +8,8 @@ export async function collectBuiltin(context: ExtractorContext): Promise<Warned<
     case 'typescript-public-api':
       return (await import('./typescript.js')).collectTypeScript(context)
     case 'effect-di':
-      return (await import('./effect.js')).collectEffect(context)
+      // The built-in's own entry, beside its Rust crate: a composition of its public library.
+      return (await import('../../effect-di/src/effect.js')).collectEffect(context)
     case 'nestjs-di':
       return (await import('./nestjs.js')).collectNest(context)
     default:

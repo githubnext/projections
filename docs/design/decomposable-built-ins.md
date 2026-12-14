@@ -3,8 +3,8 @@
 Status: **decided; enforced.** Every built-in extractor and renderer is
 decomposable, and `npm run check:built-ins` (part of `tools check --fast`)
 checks it. Built-ins written before the rule are listed in
-[`.built-ins.yaml`](../../.built-ins.yaml) under `pending`, a list that only
-shrinks; [the appendix](#appendix-migration-plan) is the plan for emptying it.
+[`.built-ins/`](../../.built-ins/) under `pending`, a list that only shrinks;
+[the appendix](#appendix-migration-plan) is the plan for emptying it.
 
 ## The rule
 
@@ -69,6 +69,9 @@ Decomposable built-ins extend the same idea from the SDKs to the built-ins
 themselves.
 
 ## Anatomy of a decomposable built-in
+
+The proposed [extractor pass contract](extractor-passes.md) defines the shared
+model, family APIs and conformance expectations.
 
 ```text
 ┌──────────────────────── public library (typed, documented) ───────────────────────┐
@@ -143,7 +146,10 @@ custom extractors already have:
 
 ## What the check enforces
 
-[`.built-ins.yaml`](../../.built-ins.yaml) declares each decomposed built-in's
+[`.built-ins/`](../../.built-ins/) has one file per built-in, named
+`.built-ins/<extractors|renderers>/<id>.yaml`. Each file declares exactly its
+own built-in, either under `decomposed` or `pending`. For example,
+`.built-ins/extractors/go-request-flows.yaml` declares the decomposed built-in's
 parts, with paths relative to the repository root:
 
 ```yaml
@@ -156,6 +162,7 @@ decomposed:
     runtime: [packages/extractors/go-support] # Rust crates that only start the program
     composition: <package>.Default # the default composition an extension builds on
     conformance: packages/extractors/sdk-go/<package>/extend_test.go
+pending: []
 ```
 
 `npm run check:built-ins` checks each built-in, meaning each extractor the
@@ -174,7 +181,11 @@ catalog registers and each renderer the Inspector bundles:
    JavaScript; teach it a language before you declare an entry written in it.
 3. **An extension conformance test.** It's a test that uses the library, as an
    extension would, to compose a convention of its own on top of the default
-   composition without changing the built-in.
+   composition without changing the built-in. A test case must use the
+   composition, or call a function of the same file that does, and name it
+   through the library's import (an alias or a namespace is fine). A mention in
+   a comment, a string, an unused helper, a skipped or ignored test or a Go
+   example without an output comment doesn't count.
 4. **A README with an `## Extending` section**, which says how to compose a
    convention on top and links to a working example.
 
@@ -200,7 +211,7 @@ Every built-in is either declared or pending. The `pending` list is a ratchet:
 - [ ] A conformance test composes a sample convention pass on top of the default
       composition, through the library alone.
 - [ ] The README has an `## Extending` section with a complete example.
-- [ ] `.built-ins.yaml` declares it (never under `pending`).
+- [ ] Its file in `.built-ins/` declares it (never under `pending`).
 - [ ] Refactoring an existing built-in leaves its extractions unchanged: compare
       the extraction documents for its fixtures before and after, and explain
       each difference in the changelog.
@@ -244,7 +255,7 @@ the `graph` renderer's architecture layout without forking it.
 | `efcore-schema`              | Rust runner + .NET (`dotnet-support`)      | loader, EF model → entities, keys, relations                                                                  | M      |
 | `nuget-dependencies`         | Rust (+ `dotnet` when restoring)           | restore/assets reader, package graph → direct, transitive                                                     | M      |
 | `typescript-public-api`      | Rust runner + Node (`typescript-support`)  | program loader, declaration model → exports, symbols                                                          | M      |
-| `effect-di`                  | Rust runner + Node (`typescript-support`)  | loader, layer model → layers, providers, requirements                                                         | M      |
+| `effect-di`                  | Rust runner + Node (`typescript-support`)  | loader, layer model → services, provisions, layers                                                            | done   |
 | `nestjs-di`                  | Rust runner + Node (`typescript-support`)  | loader, decorator model → modules, providers, injections                                                      | M      |
 | `bundler-dependencies`       | Rust (`ruby-support`)                      | `Gemfile.lock`/gemspec readers → graph, sources                                                               | M      |
 | `rails-schema`               | Rust (`ruby-support`)                      | Ruby reader, SQL reader, schema model → tables, columns, relations                                            | L      |
@@ -305,9 +316,11 @@ core instead of each inventing one.
 2. **TypeScript helpers and the renderer kit.** `typescript-support` becomes a
    public typed loader exported from `@githubnext/projections-sdk`, and
    `typescript-public-api`, `effect-di` and `nestjs-di` become passes on top of
-   it. In parallel, the smallest renderers (`text-diff`, `runtime-policy`,
-   `file-packing`) export their models and layouts through the SDK. This proves
-   the pattern for renderers before `graph` does it.
+   it. `effect-di` was first: its library is
+   `@githubnext/projections-sdk/extractors/effect-di`, on the SDK's pass
+   primitives. In parallel, the smallest renderers (`text-diff`,
+   `runtime-policy`, `file-packing`) export their models and layouts through the
+   SDK. This proves the pattern for renderers before `graph` does it.
 3. **.NET.** `dotnet-support` becomes a published, typed library for the helper,
    with `dotnet-public-api`, `dotnet-di` and `efcore-schema` as compositions,
    then `nuget-dependencies`.

@@ -1,5 +1,5 @@
 ---
-applyTo: 'packages/extractors/**,packages/renderers/**,.built-ins.yaml'
+applyTo: 'packages/extractors/**,packages/renderers/**,.built-ins/**'
 ---
 
 # Built-ins are decomposable
@@ -11,8 +11,8 @@ helper binary or setting environment variables
 ([docs/design/decomposable-built-ins.md](../../docs/design/decomposable-built-ins.md)).
 When you review a change to a built-in, flag:
 
-- A new built-in that isn't declared under `decomposed` in `.built-ins.yaml`, or
-  any entry added to `pending` there. That list only shrinks.
+- A new built-in that isn't declared under `decomposed` in `.built-ins/`, or any
+  entry added to `pending` there. That list only shrinks.
 - Logic that shapes the extraction or view added to the built-in's entry (its
   crate's `src/lib.rs`, its program's `main`, or a renderer's `main.tsx`) rather
   than to its public library as a utility or a named pass.

@@ -4,6 +4,7 @@ import {chooseFolder} from '../pickers.js'
 import type {ControlRequest} from '../protocol.js'
 import {describeView} from '../cli-facts.js'
 import type {Services} from '../services.js'
+import {shortCommitDigits} from '../constants.ts'
 
 /**
  * The Inspector's commands: the repository's Inspector and Explore views, Compare Branch with Default, a saved
@@ -31,7 +32,7 @@ export function inspectorCommands(services: Services): vscode.Disposable[] {
         const before = base.headMergeBase
         if (!before) throw new Error(`HEAD has no merge base with ${base.ref}`)
         await panel.control({op: 'setPair', before, after: 'HEAD'})
-        output.info(`Comparing ${base.ref} (merge base ${before.slice(0, 8)}) → HEAD`)
+        output.info(`Comparing ${base.ref} (merge base ${before.slice(0, shortCommitDigits)}) → HEAD`)
       } catch (error) {
         void vscode.window.showErrorMessage(`Projections: ${error instanceof Error ? error.message : String(error)}`)
       }

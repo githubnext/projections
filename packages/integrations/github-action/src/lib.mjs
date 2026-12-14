@@ -1,5 +1,6 @@
 // Pure helpers for the Projections GitHub Action. No dependencies; Node 20 or later.
 import {createHash} from 'node:crypto'
+import {join as joinPath} from 'node:path'
 import {artifactManifest, artifactPath, artifactProblems, artifactVersion, place, projectionId, writerProfile} from './artifact.mjs'
 import {extractionPresence, extractionSize} from './presence.mjs'
 import {proseSpans} from './prose.mjs'
@@ -378,6 +379,28 @@ export function snapshotIds(text) {
 /** A snapshot's file name: `<id>.<theme>.png`. */
 export function snapshotName(id, theme) {
   return `${id}.${theme}.png`
+}
+
+/**
+ * Draws `id` in every theme (`snapshotThemes`) into `directory`, each image at its `snapshotName`, by calling `run` with
+ * the `show` options that say what to draw where: once with `--theme light,dark`, which lays the image out once and
+ * draws it in each theme (writing `--png <id>.png` as each theme's `snapshotName`), or, with a CLI from before that
+ * (it refuses the value before doing anything), once for each theme. Returns each run's `{themes, result}`.
+ */
+export async function drawThemes(directory, id, run) {
+  const both = await run(['--png', joinPath(directory, `${id}.png`), '--theme', snapshotThemes.join(',')])
+  if (!predatesBothThemes(both)) return [{themes: snapshotThemes, result: both}]
+  console.log('This CLI draws one theme a run, so each theme is drawn on its own')
+  const runs = []
+  for (const theme of snapshotThemes) {
+    runs.push({themes: [theme], result: await run(['--png', joinPath(directory, snapshotName(id, theme)), '--theme', theme])})
+  }
+  return runs
+}
+
+/** Whether a CLI run refused `--theme light,dark`, as a CLI from before it does (see `drawThemes`). */
+export function predatesBothThemes(result) {
+  return result.status === 2 && /invalid value '[a-z,]+' for '--theme/u.test(String(result.stderr ?? ''))
 }
 
 /**

@@ -103,9 +103,15 @@ const centredSteps = {
   still: [step({cluster: 'centre'})],
 } as const
 
+/** The actions a toolbar offers: every one, in collapse order, for `true`; none for `false`; else those listed. */
+export function offeredActions(actions: ToolbarContent['actions']): readonly ToolbarAction[] {
+  if (actions === true) return actionCollapseOrder
+  return actions === false ? [] : (actions ?? [])
+}
+
 /** The collapse order for a toolbar's content, without steps that change nothing it holds. */
 export function toolbarSteps(content: ToolbarContent): readonly ToolbarLayout[] {
-  const actions = content.actions === true ? actionCollapseOrder : content.actions === false ? [] : (content.actions ?? [])
+  const actions = offeredActions(content.actions)
   const seen = new Set<string>()
   const centred = content.modes && content.centre === true ? centredSteps[content.playback ? 'animated' : 'still'] : []
   return [...centred, ...(content.playback ? animatedSteps : stillSteps)]

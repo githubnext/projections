@@ -2,8 +2,9 @@
 //! line and column in the rules file, and the lines `coverage-ignore:`
 //! comments exclude.
 
+use crate::children::children;
 use crate::yaml::Position;
-use cel::common::ast::{EntryExpr, Expr, IdedExpr, SourceInfo};
+use cel::common::ast::{Expr, IdedExpr, SourceInfo};
 use std::collections::BTreeMap;
 
 const MARKER: &str = "coverage-ignore:";
@@ -59,38 +60,7 @@ fn span(expr: &IdedExpr, info: &SourceInfo, source: &str, out: &mut Option<(u32,
             None => (start, stop),
         });
     }
-    let mut visit = |child: &IdedExpr| span(child, info, source, out);
-    match &expr.expr {
-        Expr::Call(call) => {
-            if let Some(target) = &call.target {
-                visit(target);
-            }
-            call.args.iter().for_each(&mut visit);
-        }
-        Expr::Comprehension(c) => {
-            for child in [&c.iter_range, &c.accu_init, &c.loop_cond, &c.loop_step, &c.result] {
-                visit(child);
-            }
-        }
-        Expr::List(items) => items.elements.iter().for_each(&mut visit),
-        Expr::Map(map) => {
-            for entry in &map.entries {
-                if let EntryExpr::MapEntry(entry) = &entry.expr {
-                    visit(&entry.key);
-                    visit(&entry.value);
-                }
-            }
-        }
-        Expr::Struct(structure) => {
-            for entry in &structure.entries {
-                if let EntryExpr::StructField(field) = &entry.expr {
-                    visit(&field.value);
-                }
-            }
-        }
-        Expr::Select(select) => visit(&select.operand),
-        _ => {}
-    }
+    children(expr).for_each(|child| span(child, info, source, out));
 }
 
 fn identifier(byte: u8) -> bool {

@@ -1,3 +1,4 @@
+import {badgeMax} from './constants.ts'
 /*
  * How a Projections row shows its status, without VS Code: a change count as a right-edge badge in the modified
  * resource color (as a changed file's), a muted label when it hasn't been compared, a short description only for what
@@ -28,7 +29,7 @@ export interface RowStatus {
 
 /** A count as a badge: at most two characters. */
 export function badgeText(count: number): string {
-  return count > 9 ? '9+' : String(Math.max(0, Math.floor(count)))
+  return count > badgeMax ? `${badgeMax}+` : String(Math.max(0, Math.floor(count)))
 }
 
 /**
@@ -61,11 +62,13 @@ export function rowStatus(status: string, choice?: string): RowStatus {
       return {description: 'needs trust', tooltip: 'Runs repository code: trust the workspace to compare it.'}
     case 'failed':
       return {description: 'failed', color: rowColors.failed, tooltip: 'It failed: open it to see why.'}
+    case 'extracting…':
+      return {description: status, tooltip: `Extracting…${on}`}
+    case 'comparing…':
+      return {description: status, tooltip: `Comparing…${on}`}
     default:
-      return {
-        description: status,
-        tooltip: `${status[0]?.toUpperCase() ?? ''}${status.slice(1)}${on}`,
-      }
+      // A status nothing words is shown as written: no casing is derived from it.
+      return {description: status, tooltip: `${status}${on}`}
   }
 }
 

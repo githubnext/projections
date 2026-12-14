@@ -54,13 +54,17 @@ export function compatibilityOf(metadata: unknown): Compatibility | undefined {
 
 /** Compatibility kinds the renderer knows, as human words; any other kind appears exactly as the data has it. */
 const compatibilityKindWords: Record<string, string> = {binary: 'binary', source: 'source', behavioral: 'behavioral'}
+/** Each compatibility kind's word as it starts a sentence, written out. */
+const compatibilityKindStarts: Record<string, string> = {binary: 'Binary', source: 'Source', behavioral: 'Behavioral'}
 
 /** `Binary and source: reason`, or the reason alone. A sentence starts with a capital only when it starts with a human word, never by recasing data. */
 export function reasonText(classified: Classified): string {
   if (!classified.kinds.length) return classified.reason
-  const phrase = classified.kinds.map(kind => compatibilityKindWords[kind] ?? kind).join(' and ')
-  const human = Object.hasOwn(compatibilityKindWords, classified.kinds[0]!)
-  return `${human ? `${phrase[0]!.toUpperCase()}${phrase.slice(1)}` : phrase}: ${classified.reason}`
+  // The first kind starts the sentence in its written-out start; a kind no word names stays as written.
+  const phrase = classified.kinds
+    .map((kind, index) => (index === 0 ? compatibilityKindStarts : compatibilityKindWords)[kind] ?? kind)
+    .join(' and ')
+  return `${phrase}: ${classified.reason}`
 }
 
 /** Breaking changes first, then everything else; each group keeps its order. */

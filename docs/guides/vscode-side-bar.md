@@ -408,9 +408,9 @@ backend picks it up and the tab reloads the renderer.
 - **Trust:** Because build scripts are repository code, nothing runs in an
   untrusted workspace. The row displays `needs trust` and a notification offers
   **Manage Workspace Trust**; once trusted, the build starts automatically.
-- **Lifecycle:** Opening a tab whose renderer sources are newer than its bundle
-  also triggers a build. The watcher stops automatically once no tabs for that
-  projection remain open.
+- **Lifecycle:** Opening a tab whose renderer sources changed since its last
+  build (or, before one, are newer than its bundle) also triggers a build. The
+  watcher stops automatically once no tabs for that projection remain open.
 - **Dependencies:** Run `npm install` once inside the renderer's folder; until
   dependencies are installed, the row reminds you.
 

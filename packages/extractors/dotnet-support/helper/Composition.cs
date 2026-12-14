@@ -30,6 +30,7 @@ internal static partial class Composition
         if (!File.Exists(assemblyPath)) throw new FileNotFoundException("Configured application assembly was not built. inputs.assembly is relative to --artifacts-path when inputs.project is set.", assemblyPath);
         var application = Toolchain.LoadApplication(assemblyPath);
         var owned = new List<object>();
+        UseAppConfiguration(options);
         try
         {
             object value;
@@ -70,6 +71,46 @@ internal static partial class Composition
             ?? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") ?? "Development";
         foreach (var name in new[] { "ASPNETCORE_ENVIRONMENT", "DOTNET_ENVIRONMENT" })
             if (configured is not null || Environment.GetEnvironmentVariable(name) is null) Environment.SetEnvironmentVariable(name, environment);
+    }
+
+    /// <summary>
+    /// `inputs.appConfiguration`: placeholder values for configuration the application requires only to build its host,
+    /// which is never started. Each is the host's lowest-priority configuration (see
+    /// <see cref="Constants.HostConfigurationPrefixes"/>), so appsettings.json, user secrets, the environment and the
+    /// command line all win over it. A value a granted variable of either prefix already holds wins too: it fills the
+    /// other prefix as well, so no host reads the placeholder over it. A granted variable is matched as the host
+    /// matches it (<see cref="Granted"/>), whatever its case. The extractor has checked each is a string.
+    /// </summary>
+    private static void UseAppConfiguration(JsonElement options)
+    {
+        if (!options.TryGetProperty("appConfiguration", out var configuration) || configuration.ValueKind != JsonValueKind.Object) return;
+        foreach (var item in configuration.EnumerateObject())
+        {
+            var name = item.Name.Replace(":", Constants.EnvironmentSectionSeparator);
+            var granted = Constants.HostConfigurationPrefixes
+                .Select(prefix => Granted(prefix, item.Name))
+                .FirstOrDefault(value => value is not null);
+            var value = granted ?? item.Value.GetString();
+            foreach (var prefix in Constants.HostConfigurationPrefixes)
+                if (Granted(prefix, item.Name) is null) Environment.SetEnvironmentVariable(prefix + name, value);
+        }
+    }
+
+    /// <summary>
+    /// The value an environment variable already gives configuration <paramref name="key"/> under a host
+    /// <paramref name="prefix"/>, matched as the host's environment configuration matches it: the prefix and the key
+    /// case-insensitively, with <see cref="Constants.EnvironmentSectionSeparator"/> between sections. On Linux,
+    /// <c>ASPNETCORE_IDENTITYURL</c> gives <c>IdentityUrl</c>, though no variable is named exactly so.
+    /// </summary>
+    private static string? Granted(string prefix, string key)
+    {
+        foreach (DictionaryEntry variable in Environment.GetEnvironmentVariables())
+        {
+            if (variable.Key is not string name || !name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+            var named = name[prefix.Length..].Replace(Constants.EnvironmentSectionSeparator, ":");
+            if (string.Equals(named, key, StringComparison.OrdinalIgnoreCase)) return variable.Value as string;
+        }
+        return null;
     }
 
     private static async Task<object> InvokeFactory(Assembly assembly, JsonElement options, JsonElement input)

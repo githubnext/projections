@@ -40,6 +40,12 @@ exclude = [
   # github-agentic-workflows extractor reads, with no workflow body to validate.
   "packages/extractors/github-agentic-workflows/tests/fixtures/**/*.lock.yml",
   "docs/images/sources/docs-bot/**/*.lock.yml",
+  # Renderer starter template: its {{name}} interpolation is replaced when the template is copied, so the unrendered
+  # renderer name cannot satisfy the scenarios schema.
+  "packages/cli/templates/renderer/scenarios.json",
+  # effect-di helper output goldens: their test-only status/stdout envelope has no published schema, and the tests
+  # verify each complete helper result byte for byte.
+  "packages/extractors/typescript-support/test/fixtures/effect-output/*.json",
   # Bicep-generated ARM templates. They declare Azure's deployment-template schema, but its Microsoft.Network
   # provider schema takes minutes to compile (dollarlint/dollarlint#238).
   "packages/extractors/azure-what-if/tests/fixtures/*/main.json",
@@ -290,7 +296,7 @@ file = ".change-hues.yaml"
 schema = "./packages/schemas/internal/change-hues.json"
 
 [[schemas.associations]]
-file = ".built-ins.yaml"
+file = ".built-ins/*/*.yaml"
 schema = "./packages/schemas/internal/built-ins.json"
 
 [[schemas.associations]]

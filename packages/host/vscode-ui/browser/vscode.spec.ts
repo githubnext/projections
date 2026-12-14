@@ -3,6 +3,13 @@ import {colors, contrast, focused, ready, story, themes} from './harness.js'
 
 // One explorer per test: renderer frames are heavy, so the suite is meant to run with few workers (two locally).
 
+/** The theme kind a VS Code frame's classes name, the most specific first; a frame with none of them is dark. */
+const themeKinds = [
+  ['vscode-high-contrast-light', 'high-contrast-light'],
+  ['vscode-high-contrast', 'high-contrast'],
+  ['vscode-light', 'light'],
+] as const
+
 test.describe('the VS Code UI renders in every captured VS Code theme', () => {
   for (const theme of themes) {
     test(theme, async ({page}) => {
@@ -11,13 +18,7 @@ test.describe('the VS Code UI renders in every captured VS Code theme', () => {
       const root = page.locator('.phv-root')
       await expect(root).toHaveAttribute('data-host-ui', 'vscode')
       const classes = new Set((await page.locator('.sb-vscode-frame').getAttribute('class'))!.split(/\s+/u))
-      const kind = classes.has('vscode-high-contrast-light')
-        ? 'high-contrast-light'
-        : classes.has('vscode-high-contrast')
-          ? 'high-contrast'
-          : classes.has('vscode-light')
-            ? 'light'
-            : 'dark'
+      const kind = themeKinds.find(([name]) => classes.has(name))?.[1] ?? 'dark'
       await expect(root).toHaveAttribute('data-vscode-theme-kind', kind)
       // The chrome draws the theme's own editor background and its font.
       const expected = await page.locator('.sb-vscode-frame').evaluate(frame => {

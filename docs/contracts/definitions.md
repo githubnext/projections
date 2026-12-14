@@ -230,6 +230,28 @@ comment, a comparator test's fixtures and snapshots) so they still resolve.
 Running it again changes nothing, and `-C <dir>` migrates a nested project.
 `environment.json` stays where it is.
 
+### A newer layout or format
+
+A repository set up with a newer Projections may hold definitions an earlier CLI
+can't read. Rather than report no projections, or an invalid field, the CLI
+reports each such file as an invalid definition that says the repository uses a
+newer version of Projections and how to upgrade the CLI:
+
+- **A later layout**: a projection folder holding a `projection.<extension>`
+  file other than `projection.json`, and no `projection.json`. Later layouts
+  keep a folder per projection with its definition in such a file.
+- **A later definition format**: a definition whose `$schema` names a later
+  version of the definition schema, such as
+  `https://schemas.projections.githubnext.com/definition/v1.json`. A release
+  that changes the format writes that `$schema` in the definitions it creates.
+- **A later environment file**: an `environment.json` whose `version` is above
+  the one the CLI reads.
+
+When a definition directory holds projection folders but no definition at all,
+the CLI also warns on stderr that it found none there and how to upgrade, in
+case the repository uses a newer version. Releases before this behavior report
+such a repository as defining no projections; upgrading them is the only fix.
+
 ### Invalid definitions
 
 A definition file that isn't valid never hides the others: `list` and `check`

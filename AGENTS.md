@@ -34,6 +34,15 @@ it on a depth-1 checkout of a single commit.
 
 ## Working here
 
+To only view or check a projection here (this repository's own `self-topology`,
+say), you don't need to build anything: use the installed `projections` (check
+`projections --version`; [install](docs/agents/install.md) it if it's missing)
+from the repository root, for example
+`projections view show -p self-topology --trust`. If it's too old for this
+checkout's projections, install the latest release. Build the CLI from source
+(`tools build packages/cli`) only to test changes to it or to what it embeds, or
+when even the latest release can't read this checkout.
+
 Ask the repository rather than this file: `tools` is its command line for
 agents. Here `tools` means `npm run tools --`, run from the repository root
 (`npx tools` works too). If `tools link` has put `projections-tools` on `PATH`,
@@ -87,7 +96,7 @@ that runs the same commands from anywhere, using the checkout you are in.
   composition of public, typed utilities (its library), so a team adds its house
   conventions with a small pass of its own, never by forking, patching or
   swapping a helper. A declarative input is only sugar over a pass. Declare a
-  new built-in in `.built-ins.yaml`, never under `pending`, which only shrinks;
+  new built-in in `.built-ins/`, never under `pending`, which only shrinks;
   `npm run check:built-ins` enforces it (see
   [decomposable built-ins](docs/design/decomposable-built-ins.md)).
 - Local hosts (the VS Code extension, the Copilot canvas) get every fact about

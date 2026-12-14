@@ -5,6 +5,7 @@ import type {InspectorDefinitionList} from '../types.js'
 import type {Marks} from './pairs.js'
 import {resultsOf, type RowState} from './revisions.js'
 import type {Rows} from './use-extractions.js'
+import {summaryRows} from '../constants.js'
 
 /** What the handle reads when a host calls it: the latest render's. */
 export interface HandleState {
@@ -128,7 +129,7 @@ function summaryItems(controller: ProjectionController): NonNullable<InspectorSu
   const changed = (row: (typeof controller.rows)[number]) => (!!row.status && row.status !== 'unchanged') || identity(row) !== undefined
   return controller.rows
     .toSorted((a, b) => Number(!changed(a)) - Number(!changed(b)))
-    .slice(0, 100)
+    .slice(0, summaryRows)
     .map(row => {
       const context = contextOf(row)
       const correspondence = identity(row)

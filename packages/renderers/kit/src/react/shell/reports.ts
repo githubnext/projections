@@ -138,6 +138,21 @@ export function useAspectReport(client: RendererClient | undefined): (ratio: num
   )
 }
 
+/** Reports the content's own frame width (see `useContentWidth`) once per whole pixel. */
+export function useWidthReport(client: RendererClient | undefined): (px: number | undefined) => void {
+  const widthSent = useRef<number>(undefined)
+  return useCallback(
+    (px: number | undefined) => {
+      if (!client || px === undefined) return
+      const rounded = Math.ceil(px)
+      if (widthSent.current === rounded) return
+      widthSent.current = rounded
+      client.width(rounded)
+    },
+    [client],
+  )
+}
+
 /** Reports the legend the host draws (see `RendererProps.reportLegend`); repeated identical legends are ignored. */
 export function useLegendReport(client: RendererClient | undefined): (legend: RendererLegend) => void {
   const reportedLegend = useRef<string>('')

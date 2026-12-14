@@ -22,6 +22,11 @@ inputs:
   artifact-url:
     description: URL of the comparison artifact, for the comment to link (the compare command's artifact-url output)
     default: ''
+  html-artifact-url:
+    description: >-
+      URL of the interactive viewers' artifact, for the comment to link (the compare command's html-artifact-url output,
+      with html). Empty leaves the viewers out of the comment.
+    default: ''
   token:
     description: >-
       Token that comments; it needs pull-requests write, and actions read unless the compared pull request run
@@ -51,4 +56,5 @@ runs:
         PROJECTIONS_COMPARISON: ${{ inputs.comparison || format('{0}/projections-comment', runner.temp) }}
         PROJECTIONS_IMAGES: ${{ inputs.images }}
         PROJECTIONS_ARTIFACT_URL: ${{ inputs.artifact-url }}
+        PROJECTIONS_HTML_ARTIFACT_URL: ${{ inputs.html-artifact-url }}
       run: node "$GITHUB_ACTION_PATH/../packages/integrations/github-action/src/pull-request/post.mjs"

@@ -9,11 +9,19 @@
 
 mod settings;
 
+use super::policies::{Policy, configuration};
+use super::steps::Toolchain;
 use serde_json::{Value, json};
 use settings::Physical;
 use std::path::Path;
 
 const EXTRACTOR: &str = "jpa-schema";
+
+/// Proposed only where a source declares an entity, naming the project's naming strategy.
+pub(super) const POLICIES: &[Policy] = &[Policy::template(EXTRACTOR)
+    .detect(|scan, matched| entities(scan.id, scan.root, matched))
+    .prepare(|definition, scan, _, _| configuration(prepare(definition, scan.id, scan.root, scan.listing.files)))
+    .toolchain(Toolchain::Java)];
 
 /// The largest source read, as the extractor reads at most.
 const MAX_SOURCE: u64 = 32 * 1024 * 1024;
@@ -54,7 +62,7 @@ fn configured(project: &Path, files: &[String]) -> Physical {
             let name = file.rsplit('/').next().unwrap_or(file);
             name.starts_with("application") && [".properties", ".yml", ".yaml"].iter().any(|extension| name.ends_with(extension))
         })
-        .filter_map(|file| Some(settings::physical(file, &super::tetragon::read(&project.join(file))?)))
+        .filter_map(|file| Some(settings::physical(file, &super::files::read(&project.join(file))?)))
         .max()
         .unwrap_or(Physical::Unset)
 }

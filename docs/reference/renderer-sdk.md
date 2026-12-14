@@ -143,6 +143,7 @@ are rounded to hundredths of a pixel.
 | `subscribe` | `subscribe: (listener: (message: HostMessage) => void) => () => void` | Observes every valid host message after the handlers run. Returns a function that stops observing. |
 | `summary` | `summary: (summary: RendererSummary) => void` | Gives the host the words for its summary bar: a figure per extraction kind in the renderer's vocabulary (`SummaryItem`), in display order; an empty list returns the bar to the host's own words. Throws when the summary is invalid. |
 | `viewport` | `viewport: (position: ScrollPosition) => void` | Reports that the person scrolled a container (capability `scrollSync`). |
+| `width` | `width: (px: number) => void` | Reports the frame width, CSS px, at which the content is drawn whole at its own size, with the room kept around it, over the whole transition, so a host that sizes its box to the content (an image that hugs it) can give the frame that width. Omit it when the content fills whatever width it is given. Rounded up to a whole pixel and clamped to 1–`rendererLimits.maxWidth`; a host drops a width that isn't a number. |
 
 ### `RendererConnectionError`
 
@@ -593,7 +594,7 @@ mirrors its timeline exactly.
 ### `ContainmentSource`
 
 ```ts
-type ContainmentSource = { entities: Entity[]; relationships: Relationship[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; }
+type ContainmentSource = { entities: Entity[]; relationships: Relationship[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; }
 ```
 
 The parts of an extraction `isContainment` reads.
@@ -1981,7 +1982,7 @@ Spread onto each line of a wrapped value: `<text {...wrapped('label')}>`.
 ### `AcceptedExtraction`
 
 ```ts
-type AcceptedExtraction<A extends Array<RendererAccepts>> = { [I in keyof A]: A[I] extends { schema: infer S extends "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabulary: infer V extends "agentic-workflows/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0"; } ? ExtractionOf<S, V> : A[I] extends { schema: infer S extends "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; } ? ExtractionOf<S, never> : never; }[number]
+type AcceptedExtraction<A extends Array<RendererAccepts>> = { [I in keyof A]: A[I] extends { schema: infer S extends "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabulary: infer V extends "agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0"; } ? ExtractionOf<S, V> : A[I] extends { schema: infer S extends "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; } ? ExtractionOf<S, never> : never; }[number]
 ```
 
 The typed extraction a renderer that accepts `A` receives: the union of what each entry guarantees.
@@ -2791,7 +2792,7 @@ vocabulary. Without `vocabulary`, any extraction in the schema matches, whatever
 | Member | Signature | Description |
 |---|---|---|
 | `schema` | `schema: "api/v0" \| "architecture/v0" \| "dag/v0" \| "database/v0" \| "graph/v0" \| "metrics/v0" \| "treemap/v0"` | The domain schema the extraction is in, for example `architecture/v0`. |
-| `vocabulary` | `vocabulary?: "agentic-workflows/v0" \| "dependency-injection/v0" \| "infrastructure/v0" \| "runtime-policy/v0" \| "scenarios/v0"` | A vocabulary the extraction must declare, for example `dependency-injection/v0`. |
+| `vocabulary` | `vocabulary?: "agentic-workflows/v0" \| "aspire/v0" \| "dependency-injection/v0" \| "infrastructure/v0" \| "runtime-policy/v0" \| "scenarios/v0"` | A vocabulary the extraction must declare, for example `dependency-injection/v0`. |
 
 ### `RendererCapabilities`
 
@@ -2881,7 +2882,7 @@ host would load it into its own frame, or why the host can't supply it. Exactly 
 ### `RendererEnvelope`
 
 ```ts
-type RendererEnvelope = Envelope & { capabilities: RendererCapabilities; type: "ready" } | Envelope & { context: Array<string>; type: "scope" } | Envelope & { controls: Array<RendererControl>; type: "controls" } | Envelope & { ends: Array<number>; slots?: number; type: "steps" } | Envelope & { generation?: number; progress: number; size?: FrameSize; type: "rendered" } | Envelope & { id: null | string; path?: string; type: "select" } | Envelope & { id: null | string; type: "hover" } | Envelope & { id: string; rect: AnchorRect | null; type: "anchor" } | Envelope & { id: string; type: "annotation" } | Envelope & { id: string; type: "control"; value: ControlValue } | Envelope & { line?: number; path: string; type: "open" } | Envelope & { message: string; type: "error" } | Envelope & { px: number; type: "height" } | Envelope & { ratio: number; type: "aspect" } | Envelope & { renderer: string; type: "document-request" } | Envelope & { type: "details" } & RendererDetails | Envelope & { type: "drawn" } & DrawnSize | Envelope & { type: "legend" } & RendererLegend | Envelope & { type: "summary" } & RendererSummary | Envelope & { type: "viewport" } & ScrollPosition
+type RendererEnvelope = Envelope & { capabilities: RendererCapabilities; type: "ready" } | Envelope & { context: Array<string>; type: "scope" } | Envelope & { controls: Array<RendererControl>; type: "controls" } | Envelope & { ends: Array<number>; slots?: number; type: "steps" } | Envelope & { generation?: number; progress: number; size?: FrameSize; type: "rendered" } | Envelope & { id: null | string; path?: string; type: "select" } | Envelope & { id: null | string; type: "hover" } | Envelope & { id: string; rect: AnchorRect | null; type: "anchor" } | Envelope & { id: string; type: "annotation" } | Envelope & { id: string; type: "control"; value: ControlValue } | Envelope & { line?: number; path: string; type: "open" } | Envelope & { message: string; type: "error" } | Envelope & { px: number; type: "height" } | Envelope & { px: number; type: "width" } | Envelope & { ratio: number; type: "aspect" } | Envelope & { renderer: string; type: "document-request" } | Envelope & { type: "details" } & RendererDetails | Envelope & { type: "drawn" } & DrawnSize | Envelope & { type: "legend" } & RendererLegend | Envelope & { type: "summary" } & RendererSummary | Envelope & { type: "viewport" } & ScrollPosition
 ```
 
 A renderer message as posted to the host: the message with the protocol version and channel.
@@ -2973,7 +2974,7 @@ A renderer's legend: an optional title and its items; no items clears it.
 ### `rendererLimits`
 
 ```ts
-rendererLimits: { annotationCount: 1000000; annotationLabel: 64; annotations: 10000; aspect: { max: 100; min: 0.01 }; choices: 50; controls: 32; detailsItems: 200; detailsLabel: 80; detailsSections: 16; documentTimeoutMs: 10000; filterIds: 20000; legendItems: 24; legendLabel: 64; maxCoordinate: 1000000; maxHeight: 20000; messageBytes: number; messagesPerSecond: 240; minHeight: 120; paceStepMs: { max: 5000; min: 300 }; readyTimeoutMs: 10000; steps: 1000; summaryDescription: 256; summaryFactIds: 1000; summaryItems: 32; summaryKind: 256; summaryNoun: 64; textLength: 4096; themeTokens: 256; tokenLength: 512 }
+rendererLimits: { annotationCount: 1000000; annotationLabel: 64; annotations: 10000; aspect: { max: 100; min: 0.01 }; choices: 50; controls: 32; detailsItems: 200; detailsLabel: 80; detailsSections: 16; documentTimeoutMs: 10000; filterIds: 20000; legendItems: 24; legendLabel: 64; maxCoordinate: 1000000; maxHeight: 20000; maxWidth: 20000; messageBytes: number; messagesPerSecond: 240; minHeight: 120; paceStepMs: { max: 5000; min: 300 }; readyTimeoutMs: 10000; steps: 1000; summaryDescription: 256; summaryFactIds: 1000; summaryItems: 32; summaryKind: 256; summaryNoun: 64; textLength: 4096; themeTokens: 256; tokenLength: 512 }
 ```
 
 Bounds the host enforces on renderer-to-host messages.
@@ -3000,7 +3001,7 @@ Manifest each renderer bundle ships as `renderer.json` beside its `index.html`.
 ### `RendererMessage`
 
 ```ts
-type RendererMessage = { capabilities: RendererCapabilities; type: "ready" } | { context: Array<string>; type: "scope" } | { controls: Array<RendererControl>; type: "controls" } | { ends: Array<number>; slots?: number; type: "steps" } | { generation?: number; progress: number; size?: FrameSize; type: "rendered" } | { id: null | string; path?: string; type: "select" } | { id: null | string; type: "hover" } | { id: string; rect: AnchorRect | null; type: "anchor" } | { id: string; type: "annotation" } | { id: string; type: "control"; value: ControlValue } | { line?: number; path: string; type: "open" } | { message: string; type: "error" } | { px: number; type: "height" } | { ratio: number; type: "aspect" } | { renderer: string; type: "document-request" } | { type: "details" } & RendererDetails | { type: "drawn" } & DrawnSize | { type: "legend" } & RendererLegend | { type: "summary" } & RendererSummary | { type: "viewport" } & ScrollPosition
+type RendererMessage = { capabilities: RendererCapabilities; type: "ready" } | { context: Array<string>; type: "scope" } | { controls: Array<RendererControl>; type: "controls" } | { ends: Array<number>; slots?: number; type: "steps" } | { generation?: number; progress: number; size?: FrameSize; type: "rendered" } | { id: null | string; path?: string; type: "select" } | { id: null | string; type: "hover" } | { id: string; rect: AnchorRect | null; type: "anchor" } | { id: string; type: "annotation" } | { id: string; type: "control"; value: ControlValue } | { line?: number; path: string; type: "open" } | { message: string; type: "error" } | { px: number; type: "height" } | { px: number; type: "width" } | { ratio: number; type: "aspect" } | { renderer: string; type: "document-request" } | { type: "details" } & RendererDetails | { type: "drawn" } & DrawnSize | { type: "legend" } & RendererLegend | { type: "summary" } & RendererSummary | { type: "viewport" } & ScrollPosition
 ```
 
 Every message a renderer sends its host, without its envelope (`RendererEnvelope`), as `parseRendererMessage`

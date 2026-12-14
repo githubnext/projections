@@ -14,6 +14,7 @@ import {declaredFieldPhrase} from '../../field-phrases.js'
 import {useDocumentModel, useTimeline} from './document.js'
 import {
   ContentAspect,
+  ContentWidth,
   FrameFill,
   FrameSizing,
   FrameViewport,
@@ -34,6 +35,7 @@ import {useStageCoverOf} from './cover.js'
 import type {MountOptions, RendererProps} from './props.js'
 import {
   useAspectReport,
+  useWidthReport,
   useDeclaredControls,
   useFrameFillReport,
   useLegendReport,
@@ -45,7 +47,8 @@ import {showsNoChanges} from '../../scope.js'
 import type {ComparisonModel} from '../../model.js'
 import {partOwners} from '../../scope-filter.js'
 import {ScopeKeptContext, useScopeContextReport, useScopeView} from './scope.js'
-import {useFocusProbe, useHostFilter, useOpeningReveal} from './focus.js'
+import {useFocusProbe, useHostFilter} from './focus.js'
+import {useOpeningReveal} from './opening-reveal.js'
 import {useSelection} from './selection.js'
 import {useSummaryReport} from './summary.js'
 import {useDetailsReport} from './details.js'
@@ -92,6 +95,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   const root = useRef<HTMLDivElement>(null)
   const {filling, fill} = useFrameFillReport(client, root)
   const reportAspect = useAspectReport(client)
+  const reportWidth = useWidthReport(client)
   const model = useDocumentModel(init)
   const resolved = model && !(model.model instanceof Error) ? model.model : undefined
   const owners = useMemo(() => partOwners(resolved), [resolved])
@@ -190,7 +194,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
     () => (focus?.id !== undefined && resolved ? focusContainers(resolved, focus.id) : undefined),
     [resolved, focus],
   )
-  useOpeningReveal(root, focused, resolved, containers)
+  useOpeningReveal(root, focused, resolved, containers, client)
   const reportDrawn = useDrawnReport(client, init, useFocusProbe(root, focus?.id, containers))
 
   const presence = useMemo(
@@ -223,7 +227,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
     if (absent) {
       return (
         <FrameFill value={fill}>
-          <AbsentPane presence={presence} side={absentSide} noun={options.subjectNoun} />
+          <AbsentPane presence={presence} side={absentSide} noun={options.subjectNoun} label={options.subjectLabel} />
         </FrameFill>
       )
     }
@@ -238,69 +242,71 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
     }
     return (
       <ContentAspect value={reportAspect}>
-        <FrameFill value={fill}>
-          <FrameSizing value={sizing}>
-            <FrameViewport value={renderer.viewport}>
-              <StageInset value={stageInset}>
-                <StageCover value={stageCover}>
-                  <StageMaxHeight value={stageMaxHeight}>
-                    <PaintGate value={hold}>
-                      <RendererBoundary resetKey={init} onError={onError}>
-                        <LegendContext value={reportLegend}>
-                          <KindNouns value={nouns}>
-                            <DefinedKindNouns value={definedNouns}>
-                              <DefinedFieldPhrases value={definedPhrases}>
-                                <TouchedRows value={touched}>
-                                  <Renderer
-                                    init={init}
-                                    model={document!.model as ComparisonModel}
-                                    comparing={comparing}
-                                    diff={diff}
-                                    comparisonMode={init.mode === 'comparison' ? init.comparisonMode : undefined}
-                                    pane={pane}
-                                    focusRequest={focus}
-                                    scope={scope}
-                                    filtered={filter !== undefined}
-                                    presence={presence}
-                                    progress={position.progress}
-                                    highlighting={highlighting}
-                                    emphasis={emphasis}
-                                    sign={sign}
-                                    direction={position.direction}
-                                    schedule={schedule}
-                                    rendererName={init.projection.renderer}
-                                    selectedId={selected}
-                                    hoveredId={renderer.hovered}
-                                    onSelect={onSelect}
-                                    onOpen={onOpen}
-                                    reportSteps={reportSteps}
-                                    controls={controls}
-                                    declareControls={declareControls}
-                                    setControl={setControl}
-                                    onAction={onAction}
-                                    reportLegend={reportLegend}
-                                    declareNouns={declareNouns}
-                                    options={renderer.options}
-                                    viewport={renderer.viewport}
-                                    reducedMotion={renderer.environment?.reducedMotion ?? init.reducedMotion}
-                                    locale={renderer.environment?.locale ?? init.locale}
-                                    colorMode={renderer.environment?.theme.colorMode ?? init.theme.colorMode}
-                                    environment={environment!}
-                                    requestDocument={requestDocument}
-                                  />
-                                </TouchedRows>
-                              </DefinedFieldPhrases>
-                            </DefinedKindNouns>
-                          </KindNouns>
-                        </LegendContext>
-                      </RendererBoundary>
-                    </PaintGate>
-                  </StageMaxHeight>
-                </StageCover>
-              </StageInset>
-            </FrameViewport>
-          </FrameSizing>
-        </FrameFill>
+        <ContentWidth value={reportWidth}>
+          <FrameFill value={fill}>
+            <FrameSizing value={sizing}>
+              <FrameViewport value={renderer.viewport}>
+                <StageInset value={stageInset}>
+                  <StageCover value={stageCover}>
+                    <StageMaxHeight value={stageMaxHeight}>
+                      <PaintGate value={hold}>
+                        <RendererBoundary resetKey={init} onError={onError}>
+                          <LegendContext value={reportLegend}>
+                            <KindNouns value={nouns}>
+                              <DefinedKindNouns value={definedNouns}>
+                                <DefinedFieldPhrases value={definedPhrases}>
+                                  <TouchedRows value={touched}>
+                                    <Renderer
+                                      init={init}
+                                      model={document!.model as ComparisonModel}
+                                      comparing={comparing}
+                                      diff={diff}
+                                      comparisonMode={init.mode === 'comparison' ? init.comparisonMode : undefined}
+                                      pane={pane}
+                                      focusRequest={focus}
+                                      scope={scope}
+                                      filtered={filter !== undefined}
+                                      presence={presence}
+                                      progress={position.progress}
+                                      highlighting={highlighting}
+                                      emphasis={emphasis}
+                                      sign={sign}
+                                      direction={position.direction}
+                                      schedule={schedule}
+                                      rendererName={init.projection.renderer}
+                                      selectedId={selected}
+                                      hoveredId={renderer.hovered}
+                                      onSelect={onSelect}
+                                      onOpen={onOpen}
+                                      reportSteps={reportSteps}
+                                      controls={controls}
+                                      declareControls={declareControls}
+                                      setControl={setControl}
+                                      onAction={onAction}
+                                      reportLegend={reportLegend}
+                                      declareNouns={declareNouns}
+                                      options={renderer.options}
+                                      viewport={renderer.viewport}
+                                      reducedMotion={renderer.environment?.reducedMotion ?? init.reducedMotion}
+                                      locale={renderer.environment?.locale ?? init.locale}
+                                      colorMode={renderer.environment?.theme.colorMode ?? init.theme.colorMode}
+                                      environment={environment!}
+                                      requestDocument={requestDocument}
+                                    />
+                                  </TouchedRows>
+                                </DefinedFieldPhrases>
+                              </DefinedKindNouns>
+                            </KindNouns>
+                          </LegendContext>
+                        </RendererBoundary>
+                      </PaintGate>
+                    </StageMaxHeight>
+                  </StageCover>
+                </StageInset>
+              </FrameViewport>
+            </FrameSizing>
+          </FrameFill>
+        </ContentWidth>
       </ContentAspect>
     )
   }

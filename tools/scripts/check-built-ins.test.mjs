@@ -9,6 +9,8 @@ import {
   goImports,
   goRefers,
   rendererBuiltIns,
+  registryFromFiles,
+  registryPaths,
   rustModules,
   rustCode,
   rustPathDependencies,
@@ -77,12 +79,46 @@ test('a decomposed Go built-in passes every check', () => {
 
 test('every built-in is decomposed or pending, never both, and pending names only built-ins', () => {
   assert.deepEqual(run(goFiles, {decomposed: {}, pending: ['renderers/graph', 'renderers/gone']}), [
-    '.built-ins.yaml: extractors/flows is a built-in without a decomposition; declare its library, entry, composition and conformance test under decomposed (docs/design/decomposable-built-ins.md)',
-    '.built-ins.yaml: renderers/gone is not a built-in; remove it from pending',
+    '.built-ins: extractors/flows is a built-in without a decomposition; declare its library, entry, composition and conformance test under decomposed (docs/design/decomposable-built-ins.md)',
+    '.built-ins: renderers/gone is not a built-in; remove it from pending',
   ])
   assert.deepEqual(run(goFiles, {decomposed: {'extractors/flows': goDeclaration}, pending: ['extractors/flows', 'renderers/graph']}), [
-    '.built-ins.yaml: extractors/flows is decomposed: remove it from pending',
+    '.built-ins: extractors/flows is decomposed: remove it from pending',
   ])
+})
+
+test('split registry files own exactly one matching identity', () => {
+  const files = [
+    ['.built-ins/extractors/flows.yaml', 'decomposed: {}\npending: [extractors/flows]\n'],
+    ['.built-ins/renderers/graph.yaml', 'decomposed:\n  renderers/graph:\n    library: x\npending: []\n'],
+  ]
+  const loaded = registryFromFiles(files)
+  assert.deepEqual(loaded.problems, [])
+  assert.deepEqual(loaded.registry.pending, ['extractors/flows'])
+  assert.deepEqual(Object.keys(loaded.registry.decomposed), ['renderers/graph'])
+  assert.match(
+    registryFromFiles([['.built-ins/extractors/flows.yaml', 'decomposed: {}\npending: [renderers/graph]']]).problems[0],
+    /exactly extractors\/flows/u,
+  )
+  assert.match(
+    registryFromFiles([['.built-ins/extractors/flows.yaml', 'decomposed: {}\npending: [extractors/flows, renderers/graph]']]).problems[0],
+    /exactly extractors\/flows/u,
+  )
+  assert.match(registryFromFiles([['.built-ins/extractors/flows.yaml', 'pending: [']]).problems[0], /invalid YAML/u)
+  assert.match(registryFromFiles([['.built-ins/extractors/flows.txt', '']]).problems[0], /expected .built-ins/u)
+})
+
+test('registry discovery treats working and base trees alike', () => {
+  assert.deepEqual(
+    registryPaths([
+      '.built-ins/README.md',
+      '.built-ins/extractors/flows.yaml',
+      '.built-ins/extractors/nested/other.yaml',
+      '.built-ins/renderers/invalid.txt',
+      '.built-ins/other/entry.yaml',
+    ]),
+    ['.built-ins/extractors/flows.yaml', '.built-ins/renderers/invalid.txt'],
+  )
 })
 
 test('pending only shrinks: an entry missing from the base list, or a built-in new since the base, is an addition', () => {
@@ -149,7 +185,7 @@ test('a renderer entry imports its library and the published SDK, nothing privat
       "import {mount} from '@githubnext/projections-renderer-kit'\nimport {layout} from '../../graph-core/src/layout'\nimport {view} from './view'\nimport {engine} from '@githubnext/projections-engine'\nmount(view(layout(engine)))\n",
     'packages/renderers/graph/src/view.tsx': 'export const view = () => null\n',
     'packages/renderers/graph/test/extend.test.mjs':
-      "import {architecture} from '@githubnext/projections-sdk/graph'\narchitecture.with([])\n",
+      "import test from 'node:test'\nimport {architecture} from '@githubnext/projections-sdk/graph'\ntest('extends', () => architecture.with([]))\n",
     'packages/renderers/graph/README.md': '# Graph\n',
   }
   const declaration = {
@@ -180,7 +216,6 @@ test('the conformance test composes the default composition through the library,
   }
   const problems = run(files, {decomposed: {'extractors/flows': goDeclaration}, pending: ['renderers/graph']})
   assert.ok(problems.some(problem => problem.includes('is not a test')))
-  assert.ok(problems.some(problem => problem.includes('never uses flows.Default')))
   assert.ok(problems.some(problem => problem.includes('has no "## Extending" section')))
   assert.match(
     run(goFiles, {decomposed: {'extractors/flows': {library: 'x'}}, pending: ['renderers/graph']})[0],
@@ -273,7 +308,7 @@ test('an entry may import only the SDK entries the SDK publishes, and a Go confo
   const files = {
     'packages/renderers/graph/src/main.tsx': "import {policy} from '@githubnext/projections-renderer-kit/policy'\nmount(policy)\n",
     'packages/renderers/graph/test/extend.test.mjs':
-      "import {architecture} from '@githubnext/projections-sdk/kit'\narchitecture.with([])\n",
+      "import test from 'node:test'\nimport {architecture} from '@githubnext/projections-sdk/kit'\ntest('extends', () => architecture.with([]))\n",
     'packages/renderers/graph/README.md': '# Graph\n\n## Extending\n',
   }
   const declaration = {
@@ -316,7 +351,7 @@ test('review regressions, round two: references after a colon, literals in Rust,
   const files = {
     'packages/renderers/graph/src/main.tsx': "import {mount} from '@githubnext/projections-sdk/kit'\nmount()\n",
     'packages/renderers/graph/test/extend.test.mjs':
-      "import {architecture} from '@githubnext/projections-sdk/kit'\narchitecture.with([])\n",
+      "import test from 'node:test'\nimport {architecture} from '@githubnext/projections-sdk/kit'\ntest('extends', () => architecture.with([]))\n",
     'packages/renderers/graph/README.md': '# Graph\n\n## Extending\n',
   }
   const declaration = {
@@ -375,4 +410,159 @@ test('review regressions, round four: a Rust conformance test is an integration 
     })
   assert.deepEqual(checked('packages/extractors/core/tests/extend.rs'), [])
   assert.ok(checked('packages/extractors/core/src/lib.rs').some(problem => problem.includes('an integration test in tests/ for Rust')))
+})
+
+test('the conformance test must use the composition in a test case, through the library: a mention is not enough', () => {
+  const uses = 'has no test case that uses'
+  // TypeScript: the composition through the library's import, in code a test case runs.
+  const script = (text, composition = 'architecture.with') =>
+    check({
+      builtIns: ['renderers/graph'],
+      registry: {
+        decomposed: {
+          'renderers/graph': {
+            library: '@githubnext/projections-sdk/kit',
+            entry: 'packages/renderers/graph/src/main.tsx',
+            composition,
+            conformance: 'packages/renderers/graph/test/extend.test.mjs',
+          },
+        },
+      },
+      repo: repository({
+        'packages/renderers/graph/src/main.tsx': "import {mount} from '@githubnext/projections-sdk/kit'\nmount()\n",
+        'packages/renderers/graph/test/extend.test.mjs': `import test from 'node:test'\n${text}`,
+        'packages/renderers/graph/README.md': '# Graph\n\n## Extending\n',
+      }),
+      context: {...context, sdkBundled: new Set(['@githubnext/projections-sdk/kit'])},
+    }).filter(problem => problem.includes('extend.test.mjs'))
+  const kit = "import {architecture} from '@githubnext/projections-sdk/kit'\n"
+  for (const passing of [
+    `${kit}test('extends', () => architecture.with([]))\n`,
+    "import {architecture as arch} from '@githubnext/projections-sdk/kit'\ntest('extends', () => arch.with([]))\n",
+    "import * as sdk from '@githubnext/projections-sdk/kit'\ntest('extends', () => { sdk.architecture.with([]) })\n",
+    `${kit}const extend = () => architecture.with([])\ntest('extends', () => { extend() })\n`,
+    `${kit}function extend() { return architecture.with([]) }\ntest.describe('a convention', () => test('extends', extend))\n`,
+    `${kit}function extend() { architecture.with([]) }\ntest('extends', extend)\ntest.skip('later', extend)\n`,
+  ]) {
+    assert.deepEqual(script(passing), [], passing)
+  }
+  for (const failing of [
+    `${kit}test('extends', () => {})\n// architecture.with([])\n`,
+    `${kit}test('extends', () => 'architecture.with([])')\n`,
+    `${kit}function extend() { return architecture.with([]) }\ntest('extends', () => {})\n`,
+    `${kit}architecture.with([])\ntest('extends', () => {})\n`,
+    `${kit}test('extends', () => { const architecture = {with: () => []}; architecture.with([]) })\n`,
+    `${kit}test('other', () => {})\ntest.skip('extends', () => architecture.with([]))\n`,
+    "import {architecture} from './architecture.mjs'\ntest('extends', () => architecture.with([]))\n",
+    `${kit}test('other', () => {})\ntest('extends', {skip: 'later'}, () => architecture.with([]))\n`,
+    `${kit}test('other', () => {})\ntest.describe('a convention', () => architecture.with([]))\n`,
+    `${kit}const built = architecture.with([])\ntest('extends', () => built)\n`,
+  ]) {
+    assert.ok(
+      script(failing).some(problem => problem.includes(uses)),
+      failing,
+    )
+  }
+  // A type is erased: naming the composition in one, or through a type-only import, runs nothing.
+  for (const failing of [
+    "import type {architecture} from '@githubnext/projections-sdk/kit'\ntest('extends', () => { architecture })\n",
+    `${kit}test('extends', () => { type T = typeof architecture })\n`,
+  ]) {
+    assert.ok(
+      script(failing, 'architecture').some(problem => problem.includes(uses)),
+      failing,
+    )
+  }
+  assert.deepEqual(script(`${kit}test('extends', () => { architecture })\n`, 'architecture'), [])
+  assert.ok(script(`${kit}architecture.with([])\n`).some(problem => problem.includes('is not a test')))
+
+  // Go: flows.Default through the library's import, in a Test function or a function one calls.
+  const go = text =>
+    run(
+      {...goFiles, 'packages/extractors/sdk-go/flows/extend_test.go': text},
+      {decomposed: {'extractors/flows': goDeclaration}, pending: ['renderers/graph']},
+    )
+  const header = (alias = '') =>
+    `package flows_test\n\nimport (\n\t"testing"\n\n\t${alias}"github.com/githubnext/projections/packages/extractors/sdk-go/flows"\n\tother "example.com/other"\n)\n\n`
+  for (const passing of [
+    `${header('f ')}func TestExtend(t *testing.T) { _ = f.Default() }\n`,
+    `${header()}func compose() []flows.Pass {\n\treturn flows.Default()\n}\n\nfunc TestExtend(t *testing.T) { _ = compose() }\n`,
+    `${header()}func Example() {\n\t_ = flows.Default()\n\t// Output:\n}\n`,
+  ]) {
+    assert.deepEqual(go(passing), [], passing)
+  }
+  for (const failing of [
+    `${header()}func TestExtend(t *testing.T) {\n\t// flows.Default()\n}\n`,
+    `${header()}func TestExtend(t *testing.T) { _ = "flows.Default()" }\n`,
+    `${header()}func compose() { _ = flows.Default() }\n\nfunc TestExtend(t *testing.T) {}\n`,
+    `${header()}func TestExtend(t *testing.T) { _ = other.Default() }\n`,
+    `${header('f ')}func TestExtend(t *testing.T) { _ = flows.Default() }\n`,
+    `${header()}func TestOther(t *testing.T) {}\n\nfunc Example() {\n\t_ = flows.Default()\n}\n`,
+    `${header()}var _ = flows.Default\n\nfunc TestExtend(t *testing.T) {\n\tflows := struct{ Default func() }{func() {}}\n\tflows.Default()\n}\n`,
+    `${header()}func TestOther(t *testing.T) {}\n\nfunc Testify(t *testing.T) { _ = flows.Default() }\n`,
+    `${header()}func compose() { _ = flows.Default() }\n\nfunc TestExtend(t *testing.T) {\n\tcompose := func() {}\n\tcompose()\n}\n`,
+  ]) {
+    assert.ok(
+      go(failing).some(problem => problem.includes(uses)),
+      failing,
+    )
+  }
+
+  // go test runs only _test.go files.
+  const notTest = run(
+    {...goFiles, 'packages/extractors/sdk-go/flows/extend.go': goFiles['packages/extractors/sdk-go/flows/extend_test.go']},
+    {
+      decomposed: {'extractors/flows': {...goDeclaration, conformance: 'packages/extractors/sdk-go/flows/extend.go'}},
+      pending: ['renderers/graph'],
+    },
+  )
+  assert.ok(notTest.some(problem => problem.includes('is not a test')))
+
+  // Rust: default() through the library crate, by path, alias or `use`, in a #[test] function or one it calls.
+  const rust = text =>
+    check({
+      builtIns: ['extractors/flows'],
+      registry: {
+        decomposed: {
+          'extractors/flows': {
+            library: 'packages/extractors/core',
+            entry: 'packages/extractors/flows/src/lib.rs',
+            composition: 'default()',
+            conformance: 'packages/extractors/core/tests/extend.rs',
+          },
+        },
+      },
+      repo: repository({
+        'packages/extractors/core/Cargo.toml': '[package]\nname = "projections-core"\n',
+        'packages/extractors/core/src/lib.rs': '//! Core.\npub fn default() {}\n',
+        'packages/extractors/core/tests/extend.rs': text,
+        'packages/extractors/flows/Cargo.toml':
+          '[package]\nname = "projections-extractor-flows"\n\n[dependencies]\nprojections-core = { path = "../core" }\n',
+        'packages/extractors/flows/src/lib.rs': '//! Flows.\npub fn collect() { projections_core::default() }\n',
+        'packages/extractors/flows/README.md': '# Flows\n\n## Extending\n',
+      }),
+      context,
+    })
+  for (const passing of [
+    'use projections_core as core;\n\n#[test]\nfn extends() { core::default(); }\n',
+    'use projections_core::{default as base};\n\nfn compose() { base() }\n\n#[test]\nfn extends() { compose(); }\n',
+    'use projections_core::flows::default as base;\n\n#[test]\nfn extends() { base(); }\n',
+    'use projections_core::flows;\n\n#[cfg(test)]\n#[test]\nfn extends() { flows::default(); }\n',
+  ]) {
+    assert.deepEqual(rust(passing), [], passing)
+  }
+  for (const failing of [
+    '#[test]\nfn extends() { /* projections_core::default() */ }\n',
+    'fn unused() { projections_core::default(); }\n\n#[test]\nfn extends() {}\n',
+    'use projections_core::default;\n\n#[test]\nfn extends() { let _ = "default()"; }\n',
+    '#[test]\nfn other() {}\n\n#[test]\n#[ignore]\nfn extends() { projections_core::default(); }\n',
+    'use projections_core::default;\n\n#[test]\nfn extends() {\n    fn default() {}\n    default();\n}\n',
+    'use projections_core as core;\n\n#[test]\nfn extends() {\n    use other_crate as core;\n    core::default();\n}\n',
+    'fn compose() { projections_core::default(); }\n\n#[test]\nfn extends() {\n    let compose = || {};\n    compose();\n}\n',
+  ]) {
+    assert.ok(
+      rust(failing).some(problem => problem.includes(uses)),
+      failing,
+    )
+  }
 })

@@ -72,7 +72,7 @@ export function DetailCard({
       style={style}
       aria-labelledby={titleId}
       data-detail-card={row.id}
-      data-placement={placement ? (placement.sheet ? 'sheet' : placement.side) : undefined}
+      data-placement={placement?.sheet ? 'sheet' : placement?.side}
     >
       <header className="phv-detail-card-header">
         <h3 id={titleId} tabIndex={-1} data-detail-card-title="" className="phv-detail-card-title">

@@ -58,7 +58,27 @@ function listed(items: unknown, field: 'entities' | 'relationships'): Record<str
   }
   // The Engine's order: UTF-16 code units, JavaScript's own string order.
   const id = (item: Record<string, unknown>) => item.id as string
-  return list.toSorted((left, right) => (id(left) < id(right) ? -1 : id(left) > id(right) ? 1 : 0))
+  return list.toSorted((left, right) => byCodeUnits(id(left), id(right)))
+}
+
+/** Orders two strings by their UTF-16 code units: below, above or equal. */
+function byCodeUnits(left: string, right: string): number {
+  if (left < right) return -1
+  return left > right ? 1 : 0
+}
+
+/** Sort and check IDs without applying process-wide subject state. @internal */
+export function sortedItems(entities: Items<Entity>, relationships: Items<Relationship>): Pick<Extraction, 'entities' | 'relationships'> {
+  const sorted = {
+    entities: listed(entities, 'entities') as unknown as Entity[],
+    relationships: listed(relationships, 'relationships') as unknown as Relationship[],
+  }
+  const seen = new Set<string>()
+  for (const item of [...sorted.entities, ...sorted.relationships]) {
+    if (seen.has(item.id)) throw new RangeError(`Two items have the id ${quoted(item.id)}; entities and relationships share one set of IDs`)
+    seen.add(item.id)
+  }
+  return sorted
 }
 
 /**
@@ -77,13 +97,7 @@ export function extraction(fields: ExtractionFields = {}): Extraction {
   const document: Record<string, unknown> = {
     protocolVersion: PROTOCOL_VERSION,
     schema,
-    entities: listed(entities, 'entities'),
-    relationships: listed(relationships, 'relationships'),
-  }
-  const seen = new Set<string>()
-  for (const item of [...(document.entities as Entity[]), ...(document.relationships as Relationship[])]) {
-    if (seen.has(item.id)) throw new RangeError(`Two items have the id ${quoted(item.id)}; entities and relationships share one set of IDs`)
-    seen.add(item.id)
+    ...sortedItems(entities, relationships),
   }
   // JavaScript callers can pass anything; an undefined or null field is left out.
   for (const [name, value] of Object.entries(optional as Record<string, unknown>)) {

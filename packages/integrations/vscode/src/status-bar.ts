@@ -13,9 +13,10 @@ import {coalesce} from './updates.js'
 import {changedFiles} from './cli-facts.js'
 import type {RevisionPair} from './projections/pairs.js'
 import {runningIndicator, type Running} from '@githubnext/projections-host-vscode/running'
+import {statusBarPriority} from './constants.ts'
 
 export class StatusBar implements vscode.Disposable {
-  private readonly item = vscode.window.createStatusBarItem('projections.pair', vscode.StatusBarAlignment.Left, 50)
+  private readonly item = vscode.window.createStatusBarItem('projections.pair', vscode.StatusBarAlignment.Left, statusBarPriority)
   /** How many files differ in the shown pair: its folder and pair, the `changes` generation it was counted at, and the count. */
   private files: {pair: string; generation: number; count?: number | undefined} | undefined
   /** Whether the item is shown, for tests. */

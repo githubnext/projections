@@ -112,6 +112,33 @@ export function buildFindings(root: string): Finding[] {
   return findings
 }
 
+/** How to fix a missing or mismatched toolchain: the pinned Node, rustup's toolchain for this directory, or else install it. */
+function toolFix(name: string, required: string | undefined): string {
+  if (name === 'node') return 'use the Node version in .node-version'
+  if (name === 'rust') return 'rustup toolchain install (in this directory)'
+  return `install ${name} ${required ?? ''}`.trim()
+}
+
+/** The doctor's verdict: failing if any finding fails, else warning if any warns, else ok. */
+function worstStatus(findings: readonly Finding[]): Status {
+  if (findings.some(finding => finding.status === 'fail')) return 'fail'
+  return findings.some(finding => finding.status === 'warn') ? 'warn' : 'ok'
+}
+
+/** Whether gh can file feedback issues: installed and signed in, it can; otherwise feedback falls back to a URL. */
+function ghFinding(root: string): Finding {
+  if (!onPath('gh')) return {check: 'gh', status: 'warn', detail: 'not installed; tools feedback --submit falls back to a URL'}
+  if (probe(root, ['gh', 'auth', 'status']) !== undefined) {
+    return {check: 'gh', status: 'ok', detail: 'installed and authenticated (tools feedback --submit can file issues)'}
+  }
+  return {
+    check: 'gh',
+    status: 'warn',
+    detail: 'installed but not authenticated; tools feedback --submit falls back to a URL',
+    fix: 'gh auth login',
+  }
+}
+
 export function doctorReport(root: string) {
   const findings: Finding[] = []
   for (const tool of toolchains(root, {optional: true})) {
@@ -122,12 +149,7 @@ export function doctorReport(root: string) {
       ...(tool.status === 'ok'
         ? {}
         : {
-            fix:
-              tool.name === 'node'
-                ? 'use the Node version in .node-version'
-                : tool.name === 'rust'
-                  ? 'rustup toolchain install (in this directory)'
-                  : `install ${tool.name} ${tool.required ?? ''}`.trim(),
+            fix: toolFix(tool.name, tool.required),
           }),
     })
   }
@@ -187,25 +209,9 @@ export function doctorReport(root: string) {
         }
       : {check: 'memory', status: 'ok', detail: `${gigabytes(memory.available)} available of ${gigabytes(memory.total)}`},
   )
-  const gh = onPath('gh')
-  findings.push(
-    gh
-      ? probe(root, ['gh', 'auth', 'status']) !== undefined
-        ? {check: 'gh', status: 'ok', detail: 'installed and authenticated (tools feedback --submit can file issues)'}
-        : {
-            check: 'gh',
-            status: 'warn',
-            detail: 'installed but not authenticated; tools feedback --submit falls back to a URL',
-            fix: 'gh auth login',
-          }
-      : {check: 'gh', status: 'warn', detail: 'not installed; tools feedback --submit falls back to a URL'},
-  )
+  findings.push(ghFinding(root))
   findings.push(...linkFindings(root))
-  const status: Status = findings.some(finding => finding.status === 'fail')
-    ? 'fail'
-    : findings.some(finding => finding.status === 'warn')
-      ? 'warn'
-      : 'ok'
+  const status = worstStatus(findings)
   const fixes = findings.flatMap(finding => (finding.status === 'fail' && finding.fix ? [finding.fix] : []))
   return {status, findings, next: fixes.length ? fixes : [`${TOOLS} context`]}
 }

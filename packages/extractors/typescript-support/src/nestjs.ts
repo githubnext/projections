@@ -6,8 +6,9 @@ import {sourcePath, type ExtractorContext} from './shared.js'
 import {composeApplication} from './nestjs/application.js'
 import {installModuleHooks, MODULE_HOOKS} from './nestjs/hooks.js'
 import {compilerOptions, installLoader, moduleFormat, quietly} from './nestjs/loader.js'
-import {MINIMUM_NEST, nearest, optionalString, slash} from './nestjs/model.js'
+import {nearest, optionalString, slash} from './nestjs/model.js'
 import {rootModule} from './nestjs/root.js'
+import {DECIMAL, MINIMUM_NEST} from './constants.js'
 
 /**
  * `nestjs-di`: the application's NestJS container, read through the repository's
@@ -18,7 +19,7 @@ import {rootModule} from './nestjs/root.js'
  */
 
 function version(value: string): [number, number] {
-  const [major, minor] = value.split('.').map(part => Number.parseInt(part, 10))
+  const [major, minor] = value.split('.').map(part => Number.parseInt(part, DECIMAL))
   return [major ?? 0, minor ?? 0]
 }
 

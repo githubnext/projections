@@ -65,7 +65,10 @@ fn refresh_digest(value: &mut Value) {
 
 fn error_contains<T: std::fmt::Debug>(result: anyhow::Result<T>, message: &str) {
     let error = format!("{:#}", result.unwrap_err());
-    assert!(error.contains(message), "expected {message:?}, got {error}");
+    assert!(
+        error.to_lowercase().contains(&message.to_lowercase()),
+        "expected {message:?}, got {error}"
+    );
 }
 
 #[test]
@@ -297,7 +300,7 @@ fn extraction_preserves_explicit_toolchain_title_and_working_tree_provenance() {
     value["provenance"]["revision"]["dirty"] = json!(true);
     assert_eq!(validate_extraction(&value).unwrap(), value);
     value["provenance"]["revision"]["ref"] = json!("HEAD");
-    error_contains(validate_extraction(&value), "Working-tree provenance");
+    error_contains(validate_extraction(&value), "working-tree revision's `ref`");
 }
 
 #[test]

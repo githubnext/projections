@@ -1869,6 +1869,14 @@
     },
     {
       "renderer": "architecture",
+      "id": "aspire-frontend",
+      "title": "Aspire: the front end becomes optional",
+      "description": "What aspire-app-model reads from a synthetic AppHost when its web front end moves under a configuration switch: the front end, and both its reference to the API and its wait for it, become conditional. Each of the two relationships between the same two resources is listed on the API's card under its own kind.",
+      "before": "fixtures/aspire-frontend-before.json",
+      "after": "fixtures/aspire-frontend-after.json"
+    },
+    {
+      "renderer": "architecture",
       "id": "aspire-ordering",
       "title": "Aspire: ordering joins the app model",
       "description": "What aspire-app-model reads from a synthetic shop's AppHost: an ordering API and worker arrive with their own database and a RabbitMQ broker, which helper extension methods reference and wait for; the catalog now waits for a migrations container to complete, the basket waits for the cache, and an Azure Container Apps environment is added only when publishing. Every resource sits inside the AppHost's boundary.",
@@ -1960,6 +1968,166 @@
           "peerDependencies": {"fields": {"version": {"phrase": "requires"}}},
           "optionalDependencies": {"fields": {"version": {"phrase": "requires"}}}
         }
+      }
+    },
+    {
+      "id": "version-rolls",
+      "title": "Versions that roll",
+      "description": "Each package's version changes a different way: react-query's minor and patch move, zod's major moves as its minor and patch lose digits, next moves to a release candidate of its next minor, date-fns's major and minor move, and the workspace's own minor gains a digit. In Animated mode only the parts that changed roll, and the room a part gains or loses opens or closes.",
+      "renderer": "dependencies",
+      "before": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "workspace:@acme/web",
+            "kind": "workspace-package",
+            "label": "@acme/web",
+            "data": {
+              "version": "1.9.4",
+              "workspaceMember": true
+            }
+          },
+          {
+            "id": "package:@tanstack/react-query",
+            "kind": "external-package",
+            "label": "@tanstack/react-query",
+            "data": {
+              "version": "5.107.2"
+            }
+          },
+          {
+            "id": "package:zod",
+            "kind": "external-package",
+            "label": "zod",
+            "data": {
+              "version": "3.25.76"
+            }
+          },
+          {
+            "id": "package:next",
+            "kind": "external-package",
+            "label": "next",
+            "data": {
+              "version": "15.0.3"
+            }
+          },
+          {
+            "id": "package:date-fns",
+            "kind": "external-package",
+            "label": "date-fns",
+            "data": {
+              "version": "2.30.0"
+            }
+          }
+        ],
+        "relationships": [
+          {
+            "id": "workspace:@acme/web>package:@tanstack/react-query",
+            "kind": "dependencies",
+            "label": "^5.107.2",
+            "from": "workspace:@acme/web",
+            "to": "package:@tanstack/react-query"
+          },
+          {
+            "id": "workspace:@acme/web>package:zod",
+            "kind": "dependencies",
+            "label": "^3.25.76",
+            "from": "workspace:@acme/web",
+            "to": "package:zod"
+          },
+          {
+            "id": "workspace:@acme/web>package:next",
+            "kind": "dependencies",
+            "label": "^15.0.3",
+            "from": "workspace:@acme/web",
+            "to": "package:next"
+          },
+          {
+            "id": "workspace:@acme/web>package:date-fns",
+            "kind": "dependencies",
+            "label": "^2.30.0",
+            "from": "workspace:@acme/web",
+            "to": "package:date-fns"
+          }
+        ]
+      },
+      "after": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "workspace:@acme/web",
+            "kind": "workspace-package",
+            "label": "@acme/web",
+            "data": {
+              "version": "1.10.0",
+              "workspaceMember": true
+            }
+          },
+          {
+            "id": "package:@tanstack/react-query",
+            "kind": "external-package",
+            "label": "@tanstack/react-query",
+            "data": {
+              "version": "5.108.5"
+            }
+          },
+          {
+            "id": "package:zod",
+            "kind": "external-package",
+            "label": "zod",
+            "data": {
+              "version": "4.0.0"
+            }
+          },
+          {
+            "id": "package:next",
+            "kind": "external-package",
+            "label": "next",
+            "data": {
+              "version": "15.1.0-rc.2"
+            }
+          },
+          {
+            "id": "package:date-fns",
+            "kind": "external-package",
+            "label": "date-fns",
+            "data": {
+              "version": "3.6.0"
+            }
+          }
+        ],
+        "relationships": [
+          {
+            "id": "workspace:@acme/web>package:@tanstack/react-query",
+            "kind": "dependencies",
+            "label": "^5.108.5",
+            "from": "workspace:@acme/web",
+            "to": "package:@tanstack/react-query"
+          },
+          {
+            "id": "workspace:@acme/web>package:zod",
+            "kind": "dependencies",
+            "label": "^4.0.0",
+            "from": "workspace:@acme/web",
+            "to": "package:zod"
+          },
+          {
+            "id": "workspace:@acme/web>package:next",
+            "kind": "dependencies",
+            "label": "15.1.0-rc.2",
+            "from": "workspace:@acme/web",
+            "to": "package:next"
+          },
+          {
+            "id": "workspace:@acme/web>package:date-fns",
+            "kind": "dependencies",
+            "label": "^3.6.0",
+            "from": "workspace:@acme/web",
+            "to": "package:date-fns"
+          }
+        ]
       }
     },
     {

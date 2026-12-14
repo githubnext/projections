@@ -112,7 +112,11 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
               d="M-82.5 -7.5h6.5l3.5 3.5v11h-10z M-76 -7.5v3.5h3.5"
             />
           )}
-          {card ? <DiffCardLines card={card} top={top} left={-width / 2} /> : <CardLines node={node} text={text} />}
+          {card ? (
+            <DiffCardLines card={card} top={top} left={-width / 2} />
+          ) : (
+            <CardLines node={node} text={text} reducedMotion={props.reducedMotion} />
+          )}
           {!fileNode && <CardIcon node={node} icon={props.icon} diff={drawing.diff} x={text.textLeft} baseline={text.kindY} />}
           <CardSubtitle node={node} drawing={drawing} baseline={textBottom} />
           <CardBadges node={node} drawing={drawing} />

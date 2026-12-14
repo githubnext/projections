@@ -29,12 +29,20 @@ pub(super) async fn page_state(shared: &Arc<Shared>, view: &NamedView, query: &H
         .filter(|page| page.len() <= 64 && page.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-'))
         .cloned();
     let seen = |shared: &Shared| {
+        let mut arrived = false;
         if let Some(page) = &page {
             let mut pages = view.pages.lock().unwrap_or_else(|e| e.into_inner());
-            pages
-                .entry(page.clone())
-                .and_modify(|(seen, _)| *seen = Instant::now())
-                .or_insert((Instant::now(), Value::Null));
+            match pages.entry(page.clone()) {
+                std::collections::hash_map::Entry::Occupied(mut known) => known.get_mut().0 = Instant::now(),
+                std::collections::hash_map::Entry::Vacant(new) => {
+                    new.insert((Instant::now(), Value::Null));
+                    arrived = true;
+                }
+            }
+        }
+        // A new page reached the viewer: the launch page that sent it, if one did, has done its job and holds the token.
+        if arrived && let Some(launch) = query.get(super::launch::LAUNCH_PARAMETER) {
+            super::launch::acknowledge_cached(launch, &shared.token);
         }
         shared.touch();
     };

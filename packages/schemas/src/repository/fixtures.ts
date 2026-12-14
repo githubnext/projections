@@ -59,7 +59,17 @@ export const ConformanceSchema = Closed({
       request: Type.Object(
         {
           version: Type.Literal(0),
-          operation: Type.Enum(['decode', 'normalize', 'canonicalize', 'pair', 'presence', 'vary', 'review', 'validate-comparison']),
+          operation: Type.Enum([
+            'decode',
+            'normalize',
+            'canonicalize',
+            'pair',
+            'presence',
+            'vary',
+            'review',
+            'validate-comparison',
+            'validate-revision',
+          ]),
         },
         {description: "An engine request; the other fields are the operation's."},
       ),
@@ -267,7 +277,8 @@ export const TokenEstimatesSchema = Closed({
 })
 
 /**
- * `packages/schemas/fixtures/extractor-helpers.json`: the cases the Python and Node extractor helpers must agree on.
+ * `packages/schemas/fixtures/extractor-helpers.json`: the cases the Python and Node extractor helpers must agree on, and
+ * the Go and Rust extractor SDKs run as far as they apply.
  * Each reads `stdin` (deliberately any JSON, valid requests or not) or `stdinText`, with `files` written to a fresh
  * `repository.root`, then reads `accessors`, calls the request's methods in `checks` (each `[name, argument]`), reports
  * the `warnings` listed, and calls result() with `result` or fail() with `fail` (`[summary, first?]`), and expects

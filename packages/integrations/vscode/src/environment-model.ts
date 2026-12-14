@@ -3,6 +3,7 @@
 // backend arguments a workspace strategy adds, and the provenance badge an extraction's run earns.
 import type {Runner} from './runner.js'
 import {noop} from './noop.ts'
+import {msPerSecond, preparePollMs, statusAccepted, statusOk} from './constants.ts'
 
 /** What `POST /api/prepare` and `GET /api/prepare/:id` return. */
 export interface PrepareRun {
@@ -34,7 +35,7 @@ export function eventLine(event: PrepareEvent): string {
     case 'skip':
       return `✓ ${event.step}: up to date (${event.reason ?? 'unchanged'})`
     case 'succeeded':
-      return `✓ ${event.step}: done in ${((event.durationMs ?? 0) / 1000).toFixed(1)} s`
+      return `✓ ${event.step}: done in ${((event.durationMs ?? 0) / msPerSecond).toFixed(1)} s`
     case 'failed':
       return `✗ ${event.step}: ${event.error ?? 'failed'}${event.log ? ` (log: ${event.log})` : ''}`
   }
@@ -51,14 +52,14 @@ export async function prepareEnvironment(
   options: {revision?: string; steps?: string[]; force?: boolean},
   report: (line: string) => void,
   signal?: AbortSignal,
-  pollMs = 300,
+  pollMs = preparePollMs,
 ): Promise<PrepareRun> {
   const body: Record<string, unknown> = {}
   if (options.revision) body.revision = options.revision
   if (options.steps?.length !== undefined && options.steps.length > 0) body.steps = options.steps
   if (options.force) body.force = true
   const started = await runner.request({method: 'POST', path: '/api/prepare', body})
-  if (started.status !== 202) throw new Error(refusal(started.body) ?? `Preparing failed (${started.status})`)
+  if (started.status !== statusAccepted) throw new Error(refusal(started.body) ?? `Preparing failed (${started.status})`)
   const id = (started.body as PrepareRun).id
   const cancel = () => void runner.request({method: 'POST', path: `/api/prepare/${id}/cancel`}).catch(noop)
   signal?.addEventListener('abort', cancel, {once: true})
@@ -66,7 +67,7 @@ export async function prepareEnvironment(
   try {
     for (;;) {
       const response = await runner.request({method: 'GET', path: `/api/prepare/${id}`})
-      if (response.status !== 200) throw new Error(refusal(response.body) ?? `Preparing failed (${response.status})`)
+      if (response.status !== statusOk) throw new Error(refusal(response.body) ?? `Preparing failed (${response.status})`)
       const run = response.body as PrepareRun
       for (const event of run.events.slice(shown)) report(eventLine(event))
       shown = run.events.length

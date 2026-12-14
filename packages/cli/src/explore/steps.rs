@@ -37,51 +37,49 @@ pub(super) fn scope(root: &Path, candidates: &mut [Value]) {
     }
 }
 
-/// The steps of `extractor`'s own ecosystem, by the program each runs (`npm ci` installs Node packages, `uv sync`
-/// Python's); None where explore can't tell: an extractor it knows no ecosystem of, or a step whose program it
-/// doesn't know (a shell script, `make`), which may prepare anything.
+/// The toolchain a prepare step runs, or a built-in extractor reads the installed packages or build output of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Toolchain {
+    Node,
+    Python,
+    Go,
+    Rust,
+    DotNet,
+    Java,
+    Swift,
+    Terraform,
+}
+
+/// The steps of `extractor`'s own toolchain, by the program each runs (`npm ci` installs Node packages, `uv sync`
+/// Python's); None where explore can't tell: an extractor whose discovery policy names no toolchain, or a step whose
+/// program it doesn't know (a shell script, `make`), which may prepare anything.
 fn own_steps<'a>(extractor: &str, steps: &'a [Step]) -> Option<Vec<&'a str>> {
-    let ecosystem = ecosystem_of(extractor)?;
+    let toolchain = super::policies::of(extractor)?.toolchain?;
     let mut own = Vec::new();
     for step in steps {
-        if program_ecosystem(&step.run)? == ecosystem {
+        if program_toolchain(&step.run)? == toolchain {
             own.push(step.id.as_str());
         }
     }
     Some(own)
 }
 
-/// The ecosystem whose installed packages or build output a built-in toolchain extractor reads.
-fn ecosystem_of(extractor: &str) -> Option<&'static str> {
-    Some(match extractor {
-        "typescript-public-api" | "nestjs-di" | "effect-di" => "node",
-        "django-schema" => "python",
-        "go-public-api" | "go-request-flows" | "go-dependencies" => "go",
-        "rust-public-api" | "cargo-dependencies" => "rust",
-        "dotnet-public-api" | "dotnet-di" | "efcore-schema" | "nuget-dependencies" => "dotnet",
-        "spring-di" | "jpa-schema" => "java",
-        "swift-public-api" | "swift-package-dependencies" | "xcode-modules" => "swift",
-        "terraform-infrastructure" => "terraform",
-        _ => return None,
-    })
-}
-
-/// The ecosystem a step's program belongs to, by its name; None for any other, a shell included.
-fn program_ecosystem(run: &[String]) -> Option<&'static str> {
+/// The toolchain a step's program belongs to, by its name; None for any other, a shell included.
+fn program_toolchain(run: &[String]) -> Option<Toolchain> {
     let program = run.first()?.rsplit(['/', '\\']).next()?;
     let program = program
         .strip_suffix(".cmd")
         .or_else(|| program.strip_suffix(".exe"))
         .unwrap_or(program);
     Some(match program {
-        "npm" | "pnpm" | "yarn" | "bun" | "npx" | "bunx" | "node" | "tsc" | "corepack" => "node",
-        "uv" | "pip" | "pip3" | "python" | "python3" | "poetry" | "pdm" | "pipenv" => "python",
-        "go" => "go",
-        "cargo" | "rustup" => "rust",
-        "dotnet" => "dotnet",
-        "mvn" | "mvnw" | "gradle" | "gradlew" => "java",
-        "swift" | "xcodebuild" => "swift",
-        "terraform" | "tofu" => "terraform",
+        "npm" | "pnpm" | "yarn" | "bun" | "npx" | "bunx" | "node" | "tsc" | "corepack" => Toolchain::Node,
+        "uv" | "pip" | "pip3" | "python" | "python3" | "poetry" | "pdm" | "pipenv" => Toolchain::Python,
+        "go" => Toolchain::Go,
+        "cargo" | "rustup" => Toolchain::Rust,
+        "dotnet" => Toolchain::DotNet,
+        "mvn" | "mvnw" | "gradle" | "gradlew" => Toolchain::Java,
+        "swift" | "xcodebuild" => Toolchain::Swift,
+        "terraform" | "tofu" => Toolchain::Terraform,
         _ => return None,
     })
 }

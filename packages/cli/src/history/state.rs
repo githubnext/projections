@@ -1,12 +1,30 @@
 //! Where the checkout stands, and the pair candidates that follow from it.
 
-use super::WORKING_TREE;
+use super::{
+    WORKING_TREE,
+    constants::{PATH_PREFIXED_TAG, PRODUCT_RELEASE_TAG},
+};
 use crate::runtime::Runner;
 use serde_json::{Value, json};
 use std::path::Path;
 
 /// The most `git status` output read, in bytes.
 pub(crate) const STATUS_LIMIT: usize = 16 * 1024 * 1024;
+
+/// Prefer the product's bare version tags over path-prefixed module tags.
+fn describe_tag(runner: &Runner, root: &Path, reference: &str, exact: bool, product: bool) -> Option<String> {
+    let mut args = vec!["describe", "--tags"];
+    if exact {
+        args.push("--exact-match");
+    } else {
+        args.push("--abbrev=0");
+    }
+    if product {
+        args.extend(["--match", PRODUCT_RELEASE_TAG, "--exclude", PATH_PREFIXED_TAG]);
+    }
+    args.extend(["--end-of-options", reference]);
+    runner.git_text(root, &args).ok().map(|tag| tag.trim().to_owned())
+}
 
 /// One `git status --porcelain=v1 -z` entry: its two-letter code and repository-relative path.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -118,19 +136,18 @@ impl State {
     /// uncommitted changes.
     fn head_candidates(&self, runner: &Runner, root: &Path, candidates: &mut Vec<Value>) {
         let dirty = self.dirty;
-        let tag_at = |reference: &str| {
-            runner
-                .git_text(root, &["describe", "--tags", "--abbrev=0", "--end-of-options", reference])
-                .ok()
-                .map(|tag| tag.trim().to_owned())
-        };
-        // The nearest tag before HEAD; when HEAD is tagged, that tag is the after side.
-        let at_head = runner
-            .git_text(root, &["describe", "--tags", "--exact-match", "--end-of-options", "HEAD"])
-            .ok()
-            .map(|tag| tag.trim().to_owned());
-        if let Some(previous) = tag_at("HEAD^") {
-            let after = at_head.clone().unwrap_or_else(|| "HEAD".to_owned());
+        // Stay in the product release series when it exists; otherwise keep supporting any tag.
+        let product = describe_tag(runner, root, "HEAD^", false, true);
+        let previous = product.clone().or_else(|| describe_tag(runner, root, "HEAD^", false, false));
+        if let Some(previous) = previous {
+            let at_head = describe_tag(runner, root, "HEAD", true, true).or_else(|| {
+                if product.is_none() {
+                    describe_tag(runner, root, "HEAD", true, false)
+                } else {
+                    None
+                }
+            });
+            let after = at_head.unwrap_or_else(|| "HEAD".to_owned());
             if previous != after {
                 candidates.push(json!({
                     "before": previous, "after": after,

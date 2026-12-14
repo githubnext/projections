@@ -21,6 +21,7 @@ export {
   useStageCover,
   useStageHeightCap,
   useContentAspect,
+  useContentWidth,
   usePaintGate,
   usePaintHold,
   useSelectable,

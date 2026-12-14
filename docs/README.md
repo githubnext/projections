@@ -69,7 +69,8 @@ the same tasks: [explore](agents/explore.md), [install](agents/install.md),
   [components](guides/renderer-kit-components.md),
   [type and values](guides/renderer-kit-type.md),
   [tables](guides/renderer-kit-tables.md),
-  [identical changes](guides/renderer-kit-change-groups.md), and
+  [identical changes](guides/renderer-kit-change-groups.md),
+  [edge labels](guides/renderer-kit-edge-labels.md), and
   [change emphasis](guides/change-emphasis.md)), and the
   [renderer SDK guide](guides/renderer-sdk.md). When you need API details, check
   the [renderer kit API](reference/renderer-kit.md), the
@@ -99,6 +100,7 @@ single renderer and comparator can work for all of them:
   plans and Azure what-if results into a single resource graph.
 - [One model for runtime security policies](models/runtime-policy-model.md)
 - [One model for agentic workflows](models/agentic-workflow-model.md)
+- [One model for Aspire app models](models/aspire-model.md)
 - [One model for renderer scenarios](models/scenarios-model.md)
 - [API compatibility](models/api-compatibility.md)
 

@@ -3,6 +3,7 @@
 // flight, reports and retries failed polls, and cancels everything when the grid unmounts.
 import {after, defineMachine, emit, ignore} from '@githubnext/projections-machine'
 import type {Sweep} from '../types.js'
+import {sweepPollMs} from '../constants.js'
 
 /** Fields shown in every state: the latest sweep (`undefined` before the first response) and any error. */
 interface Shown {
@@ -47,8 +48,7 @@ export interface SweepPollActivity {
   readonly key: string
 }
 
-/** Delay in ms before polling a running sweep again after a response. */
-export const sweepPollMs = 1000
+export {sweepPollMs}
 
 /** Next state after a response: wait 1s to poll again while running, otherwise idle. */
 const settle = (sweep: Sweep | null, round: number): SweepPoll =>

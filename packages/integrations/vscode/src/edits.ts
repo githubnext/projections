@@ -8,6 +8,7 @@
 import {customComparator} from '@githubnext/projections-schemas'
 import type {Definition} from './projections/definitions.js'
 import {inRepository} from './project-paths.ts'
+import {porcelainPathStart} from './constants.ts'
 
 export type EditState = 'edited' | 'new' | undefined
 
@@ -60,9 +61,9 @@ export function parseStatus(text: string): StatusEntry[] {
   const entries: StatusEntry[] = []
   for (let index = 0; index < fields.length; index++) {
     const field = fields[index]!
-    if (field.length < 4) continue
+    if (field.length <= porcelainPathStart) continue
     const code = field.slice(0, 2)
-    entries.push({code, path: field.slice(3)})
+    entries.push({code, path: field.slice(porcelainPathStart)})
     if (code.startsWith('R') || code.startsWith('C')) index++
   }
   return entries

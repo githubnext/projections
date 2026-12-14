@@ -157,6 +157,54 @@ test("a modified relationship's changes show on the card it points to, a label r
   )
 })
 
+test('relationships of different kinds between the same two cards name their kind', () => {
+  const entity = id => ({id, kind: 'project', label: id})
+  const relationship = (kind, data) => ({id: `${kind}:web->api`, kind, from: 'web', to: 'api', data})
+  const modified = kind => ({
+    id: `${kind}:web->api`,
+    status: 'modified',
+    before: relationship(kind, {}),
+    after: relationship(kind, {conditional: true}),
+  })
+  const rows = new Map([
+    ['web', 'web'],
+    ['api', 'api'],
+    ['db', 'db'],
+  ])
+  const model = {
+    entities: ['web', 'api', 'db'].map(id => ({id, status: 'unchanged', before: entity(id), after: entity(id)})),
+    relationships: [
+      modified('references'),
+      modified('waits-for'),
+      {
+        ...modified('references'),
+        id: 'references:api->db',
+        before: {...relationship('references', {}), from: 'api', to: 'db'},
+        after: {...relationship('references', {conditional: true}), from: 'api', to: 'db'},
+      },
+    ],
+    entityRow: {before: rows, after: rows},
+  }
+  const lines = relationshipFieldLines(model)
+  assert.deepEqual(
+    lines.get('api')?.map(line => line.key),
+    ['← web (references) conditional', '← web (waits-for) conditional'],
+  )
+  // One kind between two cards needs none.
+  assert.deepEqual(
+    lines.get('db')?.map(line => line.key),
+    ['← api conditional'],
+  )
+  // A vocabulary the extractions declare names each kind in its words.
+  const declared = {vocabularies: ['aspire/v0']}
+  assert.deepEqual(
+    relationshipFieldLines({...model, before: declared, after: declared})
+      .get('api')
+      ?.map(line => line.key),
+    ['← web (references) conditional', '← web (waits for) conditional'],
+  )
+})
+
 /** A dependency from `from` to `@tanstack/react-query` whose declared range moved, as the model the canvas draws. */
 function rangeUpdate(from, kind = 'dependencies') {
   const relationship = version => ({id: 'web->query', kind, from: 'web', to: 'query', data: {version}})
@@ -434,4 +482,30 @@ test('two values differing at the end of one long word are excerpted where they 
   // Words that wrap between them are shown whole, though they differ at their end.
   const words = 'the first of many words, all of them shared by both values until the very'
   assert.equal(plain(html(createElement(ValueChange, {before: `${words} end`, after: `${words} start`}))).includes(`${words} start`), true)
+})
+
+test('two kinds that share a phrase between the same cards say their kind with it', () => {
+  const relationship = (kind, version) => ({id: `${kind}:web->query`, kind, from: 'web', to: 'query', data: {version}})
+  const row = kind => ({
+    id: `${kind}:web->query`,
+    status: 'modified',
+    before: relationship(kind, '^1.0.0'),
+    after: relationship(kind, '^2.0.0'),
+  })
+  const entity = id => ({id, status: 'unchanged', before: {id, kind: 'package', label: id}, after: {id, kind: 'package', label: id}})
+  const rows = new Map([
+    ['web', 'web'],
+    ['query', 'query'],
+  ])
+  const model = {
+    entities: [entity('web'), entity('query')],
+    relationships: [row('dependencies'), row('peerDependencies')],
+    entityRow: {before: rows, after: rows},
+  }
+  const shared = {dependencies: {fields: {version: {phrase: 'requires'}}}, peerDependencies: {fields: {version: {phrase: 'requires'}}}}
+  const lines = relationshipFieldLines(model, undefined, (kind, field) => declaredFieldPhrase(kind, field, shared)).get('query')
+  assert.deepEqual(
+    lines?.map(line => `${line.key} ${line.phrase}`),
+    ['web requires (dependencies)', 'web requires (peerDependencies)'],
+  )
 })

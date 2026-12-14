@@ -41,7 +41,16 @@ export const codeStatisticsScopes: readonly {id: CodeStatisticsScope; label: str
 export function isCodeStatisticsScope(value: unknown): value is CodeStatisticsScope {
   return value === 'all' || value === 'tests' || value === 'other'
 }
-const testKey = (key: StatisticsKey) => `test${key[0]!.toUpperCase()}${key.slice(1)}`
+/** The `data` field that counts each measure in test files, as the code-statistics extractor names it. */
+const testKeys: Record<StatisticsKey, string> = {
+  code: 'testCode',
+  comment: 'testComment',
+  blank: 'testBlank',
+  lines: 'testLines',
+  files: 'testFiles',
+  value: 'testValue',
+}
+const testKey = (key: StatisticsKey) => testKeys[key]
 const count = (entity: Entity | undefined, key: string) => {
   const value = entity?.data?.[key]
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined

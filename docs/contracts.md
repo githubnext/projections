@@ -263,9 +263,9 @@ explaining why. Hosted views never load artifact-supplied renderers.
 ## One implementation, native and browser
 
 Both the native and browser Engines implement the same request/response contract
-(engine ABI version 0), exposing nine operations: `parse-json`, `decode`,
-`normalize`, `canonicalize`, `validate-comparison`, `vary`, `pair`, `review`,
-and `presence`.
+(engine ABI version 0), exposing eleven operations: `parse-json`, `decode`,
+`normalize`, `canonicalize`, `validate-comparison`, `validate-revision`, `vary`,
+`pair`, `review`, `presence`, and `attribute`.
 
 - `review` (`{comparison}`, reading only each change's `status`,
   `correspondence`, and `varied` fields on an engine-validated comparison)

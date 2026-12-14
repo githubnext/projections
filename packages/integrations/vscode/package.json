@@ -858,8 +858,8 @@
         "tags": [
           "projections"
         ],
-        "userDescription": "List the projections this repository defines (in .github/projections or .projections): each one's ID, title, extractor, renderer and comparator, whether it runs repository code (and so needs trust), and definition files that are invalid, with their errors.",
-        "modelDescription": "List the projections this repository defines (in .github/projections or .projections): each one's ID, title, extractor, renderer and comparator, whether it runs repository code (and so needs trust), and definition files that are invalid, with their errors. Call it first to learn the projection IDs the other tools take. Runs nothing.",
+        "userDescription": "List the projections this repository defines (in .github/projections or .projections): each one's ID, title, extractor, renderer and comparator, whether it runs repository code (and so needs trust), and definition files that are invalid, with their errors; then the built-in projections that apply here but aren't adopted (explore describes them).",
+        "modelDescription": "List the projections this repository defines (in .github/projections or .projections): each one's ID, title, extractor, renderer and comparator, whether it runs repository code (and so needs trust), and definition files that are invalid, with their errors; then the built-in projections that apply here but aren't adopted (explore describes them). Call it first to learn the projection IDs the other tools take. Runs nothing.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -1395,9 +1395,21 @@
               "type": "string"
             },
             "height": {
-              "description": "Viewport height in CSS pixels, the most the image is: it is as tall as its card, which hugs the content; default the current view's, else 800",
+              "description": "The image's height in CSS pixels, exactly: the card fills it, and taller content is scaled down to fit. Not with maxHeight",
               "maximum": 1600,
               "minimum": 240,
+              "type": "integer"
+            },
+            "maxHeight": {
+              "description": "The most the image's height is, in CSS pixels: it hugs the content up to this; default the current view's, else as tall as the content. Not with height",
+              "maximum": 1600,
+              "minimum": 240,
+              "type": "integer"
+            },
+            "maxWidth": {
+              "description": "The most the image's width is, in CSS pixels: it hugs the content up to this. Not with width",
+              "maximum": 2560,
+              "minimum": 320,
               "type": "integer"
             },
             "mode": {
@@ -1442,7 +1454,7 @@
               "type": "string"
             },
             "width": {
-              "description": "Viewport width in CSS pixels; default the current view's, else 1280",
+              "description": "The image's width in CSS pixels, exactly: wider content is scaled down to fit; default the current view's, else as wide as the content. Not with maxWidth",
               "maximum": 2560,
               "minimum": 320,
               "type": "integer"

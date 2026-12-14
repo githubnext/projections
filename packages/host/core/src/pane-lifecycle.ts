@@ -36,6 +36,7 @@ export type PaneLifecycleEvent =
   | {readonly type: 'controls'; readonly controls: RendererControl[]}
   | {readonly type: 'steps'; readonly ends: number[]; readonly slots?: number | undefined}
   | {readonly type: 'aspect'; readonly ratio: number}
+  | {readonly type: 'width'; readonly px: number}
   | {readonly type: 'height'; readonly px: number}
   | ({readonly type: 'legend'} & RendererLegend)
   | {readonly type: 'summary'; readonly items: SummaryItem[]}
@@ -111,6 +112,8 @@ const reports = {
   },
   aspect: (state: Reporting, event: {ratio: number}) =>
     state.reports.aspect === event.ratio ? state : reporting(state, {...state.reports, aspect: event.ratio}),
+  width: (state: Reporting, event: {px: number}) =>
+    state.reports.width === event.px ? state : reporting(state, {...state.reports, width: event.px}),
   height: (state: Reporting, event: {px: number}) =>
     state.reports.height === event.px ? state : reporting(state, {...state.reports, height: event.px}),
   legend: (state: Reporting, event: {type: 'legend'} & RendererLegend) => {
@@ -201,6 +204,7 @@ export const paneLifecycle = defineMachine<PaneLifecycleState, PaneLifecycleEven
         controls: ignore,
         steps: ignore,
         aspect: ignore,
+        width: ignore,
         height: ignore,
         legend: ignore,
         summary: ignore,

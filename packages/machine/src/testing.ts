@@ -88,8 +88,14 @@ export class ExplorationError extends Error {
   }
 }
 
+/** Orders two strings by their UTF-16 code units: below, above or equal. */
+function byCodeUnits(a: string, b: string): number {
+  if (a < b) return -1
+  return a > b ? 1 : 0
+}
+
 const sortedEntries = (entries: [unknown, unknown][]) =>
-  entries.map(([key, value]) => [stableKey(key), value] as const).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  entries.map(([key, value]) => [stableKey(key), value] as const).toSorted(([a], [b]) => byCodeUnits(a, b))
 
 /** A stable JSON of `value`: object keys sorted, Maps and Sets as sorted entries, functions as their names. */
 export function stableKey(value: unknown): string {
@@ -98,7 +104,7 @@ export function stableKey(value: unknown): string {
     if (item instanceof Set) return {'@set': [...item].map(stableKey).toSorted()}
     if (typeof item === 'function') return `@function ${item.name}`
     if (typeof item === 'object' && item !== null && !Array.isArray(item)) {
-      return Object.fromEntries(Object.entries(item).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      return Object.fromEntries(Object.entries(item).toSorted(([a], [b]) => byCodeUnits(a, b)))
     }
     return item
   })

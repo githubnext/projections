@@ -4,6 +4,7 @@ import {artifactChoices, type Artifact} from './artifacts.js'
 import {errorText} from './errors.js'
 import type {Marks} from './pairs.js'
 import type {InspectorDocument} from './props.js'
+import {bytesPerMib} from '../constants.js'
 
 /**
  * The saved artifact (or renderer scenario) presented instead of live extractions, its own Before → After marks, and
@@ -29,7 +30,7 @@ export function useArtifacts({
     setLoadingArtifact(true)
     setError(null)
     try {
-      if (file.size > maxArtifactBytes) throw new Error(`This artifact exceeds the ${maxArtifactBytes / 1024 / 1024} MiB Inspector limit`)
+      if (file.size > maxArtifactBytes) throw new Error(`This artifact exceeds the ${maxArtifactBytes / bytesPerMib} MiB Inspector limit`)
       const loaded = artifactChoices(await loadArtifact(await file.text()))
       setArtifact({name: file.name, ...loaded})
       setArtifactMarks({a: loaded.before, b: loaded.after})

@@ -42,6 +42,8 @@ test('parseRendererMessage accepts every valid renderer message', () => {
     {type: 'height', px: 640},
     {type: 'aspect', ratio: 4.5},
     {type: 'aspect', ratio: 0.25},
+    {type: 'width', px: 640},
+    {type: 'width', px: rendererLimits.maxWidth},
     {type: 'steps', ends: []},
     {type: 'steps', ends: [0.25, 0.5, 1]},
     {type: 'steps', ends: [0.25, 0.5], slots: 3.5},
@@ -74,6 +76,9 @@ test('parseRendererMessage rejects foreign envelopes and malformed messages', ()
     {type: 'aspect', ratio: 0},
     {type: 'aspect', ratio: 1000},
     {type: 'aspect', ratio: '2'},
+    {type: 'width', px: 0},
+    {type: 'width', px: rendererLimits.maxWidth + 1},
+    {type: 'width', px: '640'},
     {type: 'height', px: Number.POSITIVE_INFINITY},
     {type: 'steps', ends: [0.5, 0.5]},
     {type: 'steps', ends: [0.6, 0.4]},
@@ -1659,4 +1664,20 @@ test('a read-only view marks the document root, from init and environment alike,
   // A window without a document is left alone.
   markSelectable({}, {type: 'init', selectable: false})
   assert.equal(attributes.has('data-selectable'), false)
+})
+
+test('the document root says the color mode of the last init or environment the renderer handled', async () => {
+  const {markHandled} = await import('../dist/client/dataset.js')
+  const attributes = new Map()
+  const view = {
+    document: {
+      documentElement: {setAttribute: (name, value) => attributes.set(name, value), removeAttribute: name => attributes.delete(name)},
+    },
+  }
+  markHandled(view, {type: 'init', theme: {colorMode: 'light'}})
+  assert.equal(attributes.get('data-handled-color-mode'), 'light')
+  markHandled(view, {type: 'progress', progress: 1})
+  assert.equal(attributes.get('data-handled-color-mode'), 'light')
+  markHandled(view, {type: 'environment', theme: {colorMode: 'dark'}})
+  assert.equal(attributes.get('data-handled-color-mode'), 'dark')
 })

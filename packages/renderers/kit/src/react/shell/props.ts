@@ -251,12 +251,18 @@ export interface MountOptions {
    */
   nounsOf?: SummaryNounsOf
   /**
-   * What the projection describes, as a lowercase noun ("workflow", "schema", "API"), for the state of a revision that
-   * doesn't have it (`AbsentDomain`): "Workflow not added yet". Without it, "Not added yet". The Changes scope of a
+   * What the projection describes, as a noun as written mid-sentence ("workflow", "schema", "API"), for the state of a
+   * revision that doesn't have it (`AbsentDomain`): "No workflow at this revision". Without it, "Not in this revision".
+   * A title that starts with it uses `subjectLabel`, else the noun as written. The Changes scope of a
    * comparison without changes (`NoChanges`) doesn't read it: it says what the definition declares
    * (`presentation.noun`, else its title), as the host and the CLI do.
    */
   subjectNoun?: string
+  /**
+   * `subjectNoun` as it starts a title, exactly as declared ("Workflow"): "Workflow not added yet", "Workflow
+   * removed". Without it, the noun as written ("workflow removed"); no casing is derived from it.
+   */
+  subjectLabel?: string
   /**
    * Who draws a revision without what the projection describes (`RendererProps.presence`) in a held pane or an
    * extraction: `shell` (the default) draws `AbsentDomain` in place of the component; `renderer` leaves it to the

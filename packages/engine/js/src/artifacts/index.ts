@@ -8,6 +8,7 @@ import {
 } from '@githubnext/projections-schemas'
 import {validateComparisonDocument, validateExtractionDocument, type SchemaValidator} from './validators.js'
 import {artifactByteLimit} from '../constants.js'
+import {EngineError} from '../transport.js'
 
 /** A saved artifact `loadArtifact` has verified: an extraction or a comparison, told apart by `format`. */
 export type ArtifactDocument = ExtractionDocument | ComparisonDocument
@@ -56,6 +57,18 @@ function assertSchema<T>(value: unknown, validate: SchemaValidator<T>): asserts 
   )
 }
 
+/** The engine's rule between a saved revision's fields (`engine.validateRevision`), reported as provenance. */
+async function verifyRevision(document: ExtractionDocument, engine: ProjectionEngine, prefix: string): Promise<void> {
+  try {
+    await engine.validateRevision(document.provenance.revision)
+  } catch (error) {
+    if (!(error instanceof EngineError)) throw error
+    const [diagnostic] = error.diagnostics
+    const field = diagnostic?.path.replace(/^\/revision/u, '') ?? ''
+    throw new ArtifactError('ARTIFACT_PROVENANCE', `${prefix}/provenance/revision${field}`, diagnostic?.message ?? error.message)
+  }
+}
+
 async function verifyExtraction(document: ExtractionDocument, engine: ProjectionEngine, prefix: string): Promise<ExtractionDocument> {
   const definition = document.provenance.definition
   if (
@@ -69,6 +82,7 @@ async function verifyExtraction(document: ExtractionDocument, engine: Projection
       'Projection identity, title and renderer must match the recorded definition',
     )
   }
+  await verifyRevision(document, engine, prefix)
   const extractor = typeof definition.extractor === 'string' ? definition.extractor : 'executable'
   if (document.provenance.extractor.id !== extractor) {
     throw new ArtifactError(

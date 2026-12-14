@@ -2,6 +2,7 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import {fieldChanges, formatValue, type FieldStatus} from '@githubnext/projections-renderer-kit'
 import type {ChangeLine} from './change-lines.js'
+import {fieldLabel} from './field-labels.js'
 
 /** A field's value as the schema writes it: a function default as its call (`cuid(1)`, `now()`), else as extracted. */
 function fieldValue(value: unknown): string {
@@ -20,15 +21,6 @@ function fieldValue(value: unknown): string {
 export const rowShows = (line: ChangeLine, shows: (value: string) => boolean) =>
   line.after !== undefined && !line.list && !line.key.startsWith('field-') && shows(line.after)
 
-/** A data field's name in words: `primaryKey` is `Primary key`. */
-function fieldWords(key: string): string {
-  const words = key
-    .replaceAll(/([a-z0-9])([A-Z])/gu, '$1 $2')
-    .replaceAll(/[_-]+/gu, ' ')
-    .toLowerCase()
-  return `${words.charAt(0).toUpperCase()}${words.slice(1)}`
-}
-
 /** How a field's line words its change (`Default added`), by the kit's field presence rule (`fieldStatus`). */
 const fieldChangeWords: Readonly<Record<FieldStatus, string>> = {added: 'added', removed: 'removed', modified: 'changed'}
 
@@ -43,7 +35,9 @@ export function otherFields(before: Entity, after: Entity, said: readonly string
       // The entity's own label, kind and confidence aren't fields here; a `data` field of one of those names is.
       .filter(change => change.source === 'data' && !said.includes(change.key))
       .map(change => {
-        const line = {key: `field-${change.key}`, word: `${fieldWords(change.key)} ${fieldChangeWords[change.status]}`}
+        const label = fieldLabel(change.key)
+        const changed = fieldChangeWords[change.status]
+        const line = {key: `field-${change.key}`, word: `${label.start} ${changed}`, phrase: `${label.phrase} ${changed}`}
         if (change.status === 'added') return {...line, after: fieldValue(change.after)}
         if (change.status === 'removed') return {...line, before: fieldValue(change.before)}
         // Values that read alike though they differ (`null` and `"null"`) are told apart as JSON.

@@ -10,6 +10,7 @@
 //! and the input, never on the host or its speed, and a comparison that
 //! exceeds its budget fails with `cost-limit`.
 
+use crate::children::children;
 use cel::common::ast::{CallExpr, EntryExpr, Expr, IdedExpr};
 use cel::common::value::{CowVal, Val};
 use cel::{Context, ExecutionError, FunctionContext};
@@ -153,38 +154,5 @@ fn unmetered(call: &CallExpr) -> bool {
 
 /// The highest node ID in `expr`.
 pub fn max_id(expr: &IdedExpr) -> u64 {
-    let mut max = expr.id;
-    let mut visit = |child: &IdedExpr| max = max.max(max_id(child));
-    match &expr.expr {
-        Expr::Call(call) => {
-            if let Some(target) = &call.target {
-                visit(target);
-            }
-            call.args.iter().for_each(&mut visit);
-        }
-        Expr::Comprehension(c) => {
-            for child in [&c.iter_range, &c.accu_init, &c.loop_cond, &c.loop_step, &c.result] {
-                visit(child);
-            }
-        }
-        Expr::List(items) => items.elements.iter().for_each(&mut visit),
-        Expr::Map(map) => {
-            for entry in &map.entries {
-                if let EntryExpr::MapEntry(entry) = &entry.expr {
-                    visit(&entry.key);
-                    visit(&entry.value);
-                }
-            }
-        }
-        Expr::Struct(structure) => {
-            for entry in &structure.entries {
-                if let EntryExpr::StructField(field) = &entry.expr {
-                    visit(&field.value);
-                }
-            }
-        }
-        Expr::Select(select) => visit(&select.operand),
-        _ => {}
-    }
-    max
+    children(expr).map(max_id).fold(expr.id, u64::max)
 }

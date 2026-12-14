@@ -5,12 +5,21 @@
 //! describe the same API (a Swagger 2.0 document and the OpenAPI 3 conversion
 //! generated from it) propose the source, naming the others.
 
+use super::policies::{Outcome, Policy, each_file};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::Path;
 
 const EXTRACTOR: &str = "openapi-spec";
+
+/// Proposed per document, each naming the others of the same API.
+pub(super) const POLICIES: &[Policy] = &[Policy::template(EXTRACTOR).propose(|scan, matched| {
+    let (matched, same) = documents(scan.id, scan.root, matched);
+    let mut found = each_file(scan, &matched);
+    note_same_api(&mut found, &same);
+    Outcome::of(found)
+})];
 
 /// Bytes of each file read, a chunk at a time, to decide whether to read the rest.
 const HEAD: u64 = 64 * 1024;

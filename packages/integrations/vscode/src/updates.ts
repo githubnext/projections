@@ -6,6 +6,7 @@
  */
 import type {RevisionPair} from './projections/pairs.js'
 import type {TabSummary} from './projections/rows.js'
+import {keptPairSummaries} from './constants.ts'
 
 interface Timers {
   set: (run: () => void, ms: number) => unknown
@@ -81,7 +82,7 @@ export class PairSummaries {
   private readonly byProjection = new Map<string, Map<string, TabSummary>>()
   private readonly limit: number
 
-  constructor(limit = 8) {
+  constructor(limit = keptPairSummaries) {
     this.limit = limit
   }
 

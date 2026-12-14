@@ -24,6 +24,7 @@
 
 #[doc(hidden)]
 pub mod check;
+mod children;
 mod core;
 mod cost;
 mod coverage;

@@ -1,5 +1,6 @@
 import type {SweepCell, SweepChange} from '@githubnext/projections-schemas/runner'
 import {countWords, plural} from '../plural.ts'
+import {isoDateLength, recentLimit, recentShortCommit} from '../constants.ts'
 
 /*
  * The Viewing view's model, which its quick pick shares: its rows (Current state, Uncommitted changes, Branch changes,
@@ -12,7 +13,7 @@ import {countWords, plural} from '../plural.ts'
 /** A revision as the Viewing view's rows show it: a commit's short SHA (7), the working tree, or a ref verbatim. */
 export function shortCommit(ref: string): string {
   if (ref === 'working-tree') return 'working tree'
-  return /^[0-9a-f]{40}$/u.test(ref) ? ref.slice(0, 7) : ref
+  return /^[0-9a-f]{40}$/u.test(ref) ? ref.slice(0, recentShortCommit) : ref
 }
 
 /** Markdown with what a commit subject or a name could make of it escaped. */
@@ -32,9 +33,6 @@ export interface RecentChange {
   /** The projections it changes, in the run's order, with how many changes each. */
   projections: {id: string; title: string; changes: number}[]
 }
-
-/** The most recent commits that change a projection the Viewing view lists. */
-export const recentLimit = 10
 
 /**
  * The recent commits that change any projection, newest first as the run lists them: each with the projections it
@@ -79,7 +77,7 @@ export function recentTooltip(change: RecentChange, thumbnail?: string): string 
   return [
     `**${escapeMarkdown(change.title)}**`,
     '',
-    `\`${shortCommit(change.before)}\` → \`${shortCommit(change.after)}\`${change.date ? ` · ${change.date.slice(0, 10)}` : ''}`,
+    `\`${shortCommit(change.before)}\` → \`${shortCommit(change.after)}\`${change.date ? ` · ${change.date.slice(0, isoDateLength)}` : ''}`,
     '',
     `Changes ${escapeMarkdown(changedProjections(change))}.`,
     ...(thumbnail ? ['', `![What it changes in ${escapeMarkdown(change.projections[0]!.title)}](${thumbnail})`] : []),

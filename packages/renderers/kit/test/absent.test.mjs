@@ -16,15 +16,17 @@ const state = props => {
 
 test('a pane without what the projection describes says whether the change adds or removes it', () => {
   const added = {change: 'added', missing: {before: [workflow], after: []}}
-  assert.deepEqual(state({presence: added, side: 'before', noun: 'workflow'}), [
+  assert.deepEqual(state({presence: added, side: 'before', noun: 'workflow', label: 'Workflow'}), [
     'Workflow not added yet',
     "v2-router.yml doesn't exist at this revision. This change adds it.",
   ])
   const removed = {change: 'removed', missing: {before: [], after: [workflow]}}
-  assert.deepEqual(state({presence: removed, side: 'after', noun: 'workflow'}), [
+  assert.deepEqual(state({presence: removed, side: 'after', noun: 'workflow', label: 'Workflow'}), [
     'Workflow removed',
     "v2-router.yml doesn't exist at this revision. This change removes it.",
   ])
+  // Without a declared label, the noun as written: no casing is derived from it.
+  assert.equal(state({presence: removed, side: 'after', noun: 'workflow'})[0], 'workflow removed')
   const absent = {change: 'absent', missing: {before: [workflow], after: [workflow]}}
   for (const side of ['before', 'after', undefined]) {
     assert.deepEqual(state({presence: absent, side, noun: 'workflow'}), [

@@ -151,6 +151,7 @@ Every input is optional.
 | `artifact-name` | `projections-comparison` | The comparison artifact to download when comparison is empty (the compare command's comparison-artifact-name). |
 | `images` |  | The publish command's images output, for the comparison's images. Empty links the comparison artifact instead. |
 | `artifact-url` |  | URL of the comparison artifact, for the comment to link (the compare command's artifact-url output). |
+| `html-artifact-url` |  | URL of the interactive viewers' artifact, for the comment to link (the compare command's html-artifact-url output, with html). Empty leaves the viewers out of the comment. |
 | `token` | `${{ github.token }}` | Token that comments; it needs pull-requests write, and actions read unless the compared pull request run triggered this one, to read that run. |
 
 ### Outputs

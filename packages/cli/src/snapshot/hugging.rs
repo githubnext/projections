@@ -1,10 +1,9 @@
-//! A card frame that hugs the renderer's content: the page sizes the card to it (`hug=1`) and the capture is cropped
-//! to the card, at most the viewport. Content taller than the viewport grows it first, up to the tallest snapshot, when
-//! the request lets it (`grow`), and the page is opened again at that height (`open`); otherwise the image cuts the
-//! content off, and says so. `--frames` keeps every frame the viewport's size. Past the tallest snapshot, it names what
-//! opens on less of the content: `--entity ID`, and `--focus changes` only where that opens on something else (see
-//! `focusable`). A page captured smaller to fit the image's width (`Capture::zoom`, see `width`) grows to what the image's
-//! height allows at that size.
+//! A card frame (or bare stage) that hugs the renderer's content: the page sizes the card to it (`hug=1`), or fills its
+//! height with it (`fill=1`, an exact `--height`), and the capture is cropped to the image (`size`). Content taller
+//! than the viewport grows it first, up to the largest page (`tallest_page`), and the page is opened again at that
+//! height (`open`); an image smaller than that draws it smaller to fit (`fitting::fit`). Past the largest page, the image
+//! cuts the content off and says so, naming what opens on less of it: `--entity ID`, and `--focus changes` only where
+//! that opens on something else (see `focusable`).
 
 use std::time::Instant;
 
@@ -18,11 +17,10 @@ pub(super) fn tallest(scale: f64) -> u32 {
     ((MAX_PIXELS / scale).floor() as u32).min(4096)
 }
 
-/// The tallest page a card grows to, in CSS pixels: `tallest`, more when the page is captured smaller (`Capture::zoom`),
-/// so the image is at most `tallest`, and at most the largest page its renderers' frames rasterize
-/// (`raster::largest_page`).
+/// The tallest page a card grows to, in CSS pixels: the largest page its renderers' frames rasterize
+/// (`raster::largest_page`). An image less tall than that draws it smaller to fit (`fitting::fit`).
 pub(super) fn tallest_page(options: &Capture) -> u32 {
-    ((f64::from(tallest(options.scale)) / options.zoom).floor() as u32).min(raster::largest_page(options.scale))
+    raster::largest_page(options.scale)
 }
 
 /// The page's metrics, `Emulation.setDeviceMetricsOverride`'s, for a page `width` by `height` CSS px at the image's
@@ -73,7 +71,7 @@ pub(super) fn settle(browser: &mut Browser, session: &str, options: &Capture, de
 
 /// How many CSS pixels more the renderer asks for than the page gives its stage: the page marks the height a hugging
 /// card's stage asks for (`data-requested-height`), and a viewport too short for it shrinks the stage below that.
-fn shortfall(browser: &mut Browser, session: &str, deadline: Instant) -> Result<f64> {
+pub(super) fn shortfall(browser: &mut Browser, session: &str, deadline: Instant) -> Result<f64> {
     let text = evaluate_string(
         browser,
         session,
@@ -90,7 +88,7 @@ pub(super) struct Cropped {
     pub needed: u32,
     /// The viewport height the card grew to.
     pub grown: u32,
-    /// The tallest snapshot at this scale, when the content asked for more than it.
+    /// The tallest page at this scale (`tallest_page`), when the content asked for more than it.
     pub tallest: Option<u32>,
 }
 
@@ -99,9 +97,9 @@ impl Cropped {
     /// `--focus changes` only when `focus`, and nothing when the image is opened on one item already (`framed`).
     pub fn notice(&self, focus: bool, framed: bool) -> String {
         let limit = match self.tallest {
-            Some(tallest) if framed => format!("the tallest snapshot, {tallest} px at this --scale"),
+            Some(tallest) if framed => format!("the tallest page a snapshot lays out, {tallest} px at this --scale"),
             Some(tallest) => format!(
-                "the tallest snapshot, {tallest} px at this --scale; {} opens on less of it",
+                "the tallest page a snapshot lays out, {tallest} px at this --scale; {} opens on less of it",
                 if focus { "--focus changes or --entity ID" } else { "--entity ID" }
             ),
             None => format!("the {} px it grew to", self.grown),
@@ -170,15 +168,18 @@ pub(super) fn grow(browser: &mut Browser, session: &str, options: &mut Capture, 
     Ok(())
 }
 
-/// Gives a hugging card the height its content asks for: grows the viewport to it when `options.grow` and `growing`
-/// (at most `tallest`), then says when the image still cuts the content off and no height could fit it. A card opened
-/// on one item (`Capture::framed`) keeps the viewport's height, framed on the item, and says nothing of the rest.
+/// Gives a hugging card the height its content asks for: grows the viewport to it when `growing` (at most the tallest
+/// page), then says when the page still cuts the content off and no height could fit it. A card opened on one item
+/// (`Capture::framed`) keeps the viewport's height, framed on the item, and says nothing of the rest.
 fn fit(browser: &mut Browser, session: &str, options: &mut Capture, growing: bool, deadline: Instant) -> Result<Option<Cropped>> {
     if !options.hug {
         return Ok(None);
     }
-    let most = if options.grow && growing && !options.framed {
-        tallest_page(options)
+    let most = if growing && !options.framed {
+        options
+            .grow_limit
+            .map_or(tallest_page(options), |most| most.min(tallest_page(options)))
+            .max(options.height)
     } else {
         options.height
     };
@@ -186,16 +187,16 @@ fn fit(browser: &mut Browser, session: &str, options: &mut Capture, growing: boo
     let short = shortfall(browser, session, deadline)?;
     let needed = options.height + short.ceil() as u32;
     let tallest_page = tallest_page(options);
-    // An explicit height is the most the image is, which a renderer fitted to its stage only draws smaller in.
-    if short < 1.0 || options.framed || !(options.grow || needed > tallest_page) {
+    // An exact height its renderer fits the content to (`Capture::grow_limit`) says nothing here: `height::lengthen`
+    // warns when that cuts it off.
+    let fitted = options.grow_limit.is_some() && matches!(options.size.height, super::Extent::Exact(_));
+    if short < 1.0 || options.framed || fitted {
         return Ok(None);
     }
-    // In the image's pixels, which a page captured smaller (`Capture::zoom`) has fewer of than its own.
-    let image = |page: u32| (f64::from(page) * options.zoom).round() as u32;
     Ok(Some(Cropped {
-        needed: image(needed),
-        grown: image(options.height),
-        tallest: (needed > tallest_page).then(|| tallest(options.scale)),
+        needed,
+        grown: options.height,
+        tallest: (needed > tallest_page).then_some(tallest_page),
     }))
 }
 
@@ -235,12 +236,28 @@ fn opened_on(browser: &mut Browser, session: &str, options: &mut Capture, deadli
     Ok(())
 }
 
-/// Asks the page for a hugging card, when `hug`.
+/// Asks the page for a hugging card (or bare stage), when `hug`: one that fills the page's height when the image's
+/// height is exact (`fill=1`).
 pub(super) fn hug(options: &mut Capture, hug: bool) {
     if hug {
         options.url += "&hug=1";
+        if matches!(options.size.height, super::Extent::Exact(_)) {
+            options.url += "&fill=1";
+        }
         options.hug = true;
     }
+}
+
+/// The bottom edge, CSS px, of the box the image is (`data-snapshot-box`: the card, or the bare stage), once the page
+/// lays it out.
+pub(super) fn box_bottom(browser: &mut Browser, session: &str, deadline: Instant) -> Result<Option<f64>> {
+    let bottom = evaluate_string(
+        browser,
+        session,
+        "String(document.querySelector('#snapshot [data-snapshot-box]')?.getBoundingClientRect().bottom ?? '')",
+        deadline,
+    )?;
+    Ok(bottom.parse::<f64>().ok().filter(|bottom| bottom.is_finite()))
 }
 
 /// A screenshot of the whole viewport, scaled by the page's zoom (`capture_clip`).
@@ -252,23 +269,31 @@ pub(super) fn viewport_capture(options: &Capture) -> Value {
     parameters
 }
 
-/// The screenshot's parameters: the whole viewport (`viewport_capture`), or for a hugging card its height from the top
-/// (with the pixel of room below its edge that the page keeps), at most the viewport's, scaled by the page's zoom.
+/// The screenshot's parameters: the whole viewport (`viewport_capture`), or the image its page was fitted to
+/// (`Capture::image`) at the page's zoom: a hugging box's height from the top, as the page lays it out now (with the
+/// whole image pixel of room below its edge that the page keeps, `size::room`), at most the most the image's height may
+/// be at that zoom: a box that grew since its page was fitted (a renderer drawn at another width asking for another
+/// height) is captured whole, not cut at the height it was laid out for.
 pub(super) fn capture_parameters(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<Value> {
     let mut parameters = viewport_capture(options);
-    if !options.hug {
+    let Some([width, height]) = options.image else {
         return Ok(parameters);
+    };
+    let mut height = f64::from(height) / options.zoom;
+    if options.hug
+        && !matches!(options.size.height, super::Extent::Exact(_))
+        && let Some(bottom) = box_bottom(browser, session, deadline)?
+    {
+        let most = f64::from(options.size.limits(options.scale)[1]) / options.zoom;
+        height = (bottom + super::size::room(options.zoom)).ceil().min(most);
     }
-    let bottom = evaluate_string(
-        browser,
-        session,
-        "String(document.querySelector('#snapshot .pi-snapshot-card')?.getBoundingClientRect().bottom ?? '')",
-        deadline,
-    )?;
-    if let Ok(bottom) = bottom.parse::<f64>() {
-        let height = f64::from(options.height).min((bottom + 1.0).ceil()).max(1.0);
-        parameters["clip"] = capture_clip(options.width, height, options.zoom);
-    }
+    let clip = |extent: f64, page: u32| extent.min(f64::from(page)).max(1.0);
+    parameters["clip"] = json!({
+        "x": 0, "y": 0,
+        "width": clip(f64::from(width) / options.zoom, options.width),
+        "height": clip(height, options.height),
+        "scale": options.zoom,
+    });
     Ok(parameters)
 }
 

@@ -3,6 +3,7 @@
 import type {ViewKind} from '@githubnext/projections-host-vscode'
 import {hostTag, restoreTag, type TabPair, type TabRestore} from '../protocol.js'
 import {fromExtension, post, vscode} from './host.js'
+import {restoreWaitMs} from '../constants.ts'
 
 /** What a projection tab keeps with VS Code's webview state, so a restored or re-shown tab comes back as it was. */
 interface TabState {
@@ -58,7 +59,7 @@ export function restore(): Promise<TabRestore | undefined> {
       if (message?.tag !== restoreTag) return
       finish(message as TabRestore)
     })
-    const timer = setTimeout(() => finish(undefined), 5000)
+    const timer = setTimeout(() => finish(undefined), restoreWaitMs)
     function finish(restored: TabRestore | undefined) {
       clearTimeout(timer)
       stop()

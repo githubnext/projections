@@ -122,13 +122,10 @@ impl Runner {
             }
         }
         // A later layout's definitions are listed as ones this CLI can't read, so a repository that uses a newer
-        // Projections says to upgrade rather than defining nothing.
-        let known: Vec<String> = definitions
-            .keys()
-            .cloned()
-            .chain(invalid.iter().filter_map(|failure| failure["id"].as_str().map(str::to_owned)))
-            .collect();
-        for (path, folder, message) in crate::newer::layout_definitions(&revision.files, &known) {
+        // Projections says to upgrade rather than defining nothing. One with the same ID in a layout this CLI reads
+        // (a flat file, another definition directory) doesn't stand in for it: the projection is defined by neither.
+        for (path, folder, message) in crate::newer::layout_definitions(&revision.files) {
+            definitions.remove(&folder);
             invalid.push(invalid_definition(&path, "", Some(folder), &anyhow!(message)));
         }
         layout::warn_flat(&self.repo, &flat);

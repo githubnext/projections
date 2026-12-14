@@ -198,13 +198,12 @@ pub fn warn_unrecognized(root: &Path, files: &[String]) {
     }
 }
 
-/// The later layout's definitions among a revision's `files` in each definition directory, except those of projections
-/// in `known`: `(path, folder, why it isn't read)`.
-pub fn layout_definitions(files: &[String], known: &[String]) -> Vec<(String, String, String)> {
+/// The later layout's definitions among a revision's `files` in each definition directory: `(path, folder, why it
+/// isn't read)`.
+pub fn layout_definitions(files: &[String]) -> Vec<(String, String, String)> {
     crate::project::directories()
         .iter()
         .flat_map(|directory| newer_layout_files(directory, files))
-        .filter(|(_, folder)| !known.contains(folder))
         .map(|(path, folder)| {
             let message = newer_layout(&path);
             (path, folder, message)

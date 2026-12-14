@@ -123,13 +123,13 @@ fn definitions(root: &Path) -> (Vec<PathBuf>, Vec<Value>) {
     (paths, definitions)
 }
 
-/// Whether the working tree defines any projection, in a layout this CLI reads or a later one; without one, runners
-/// use the built-in defaults.
+/// Whether the working tree holds a definition file, in a layout this CLI reads or a later one, valid or not; without
+/// one, runners use the built-in defaults. What a file holds doesn't matter: a later format's, or a broken one, is
+/// reported as it is rather than passed over for the defaults.
 pub fn authored(root: &Path) -> bool {
-    !definitions(root).1.is_empty()
-        || crate::project::directories()
-            .iter()
-            .any(|directory| crate::newer::present_on_disk(root, directory))
+    crate::project::directories().iter().any(|directory| {
+        !crate::layout::definition_files_on_disk(root, directory).is_empty() || crate::newer::present_on_disk(root, directory)
+    })
 }
 
 /// Fingerprints the working tree of the checkout at `root`.

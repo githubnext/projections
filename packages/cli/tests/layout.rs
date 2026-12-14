@@ -381,3 +381,47 @@ fn folders_without_any_definition_are_warned_of_when_nothing_is_defined() {
     let (_, stderr) = listed(root);
     assert!(!stderr.contains("holds no projection.json"), "{stderr}");
 }
+
+#[test]
+fn a_newer_layout_s_projection_is_not_taken_from_an_older_layout_beside_it() {
+    let repo = repository();
+    let root = repo.path();
+    write(root, ".github/projections/map.json", &definition("map"));
+    write(root, ".github/projections/map/projection.yaml", "id: map\n");
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let (list, _) = listed(root);
+    assert_eq!(ids(&list), Vec::<&str>::new());
+    let (id, message) = only_invalid(&list);
+    assert_eq!(id, "map");
+    assert!(message.contains("newer layout"), "{message}");
+    let output = cli(root, &["show", "-p", "map"]);
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("newer layout"));
+}
+
+#[test]
+fn a_newer_format_without_this_format_s_id_still_counts_as_defined() {
+    let repo = repository();
+    let root = repo.path();
+    write(
+        root,
+        ".github/projections/map/projection.json",
+        r#"{"$schema": "https://schemas.projections.githubnext.com/definition/v1.json", "name": "map"}"#,
+    );
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let (list, _) = listed(root);
+    assert_eq!(list["defaults"], false);
+    let (id, message) = only_invalid(&list);
+    assert_eq!(id, "map");
+    assert!(message.contains("newer format (definition v1)"), "{message}");
+    let output = cli(root, &["check"]);
+    let said = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(!said.contains("defines no projections"), "{said}");
+    assert!(said.contains("newer format"), "{said}");
+}

@@ -114,7 +114,8 @@ function useFocusOnOpen(list: RefObject<HTMLUListElement | null>, shown: string 
 
 /**
  * Returns focus to the arrow whose relationships were listed (`picking`, its drawn key) once the list closes, whether
- * one was chosen or the arrow was activated again, so a keyboard keeps its place in the drawing.
+ * one was chosen or the arrow was activated again, so a keyboard keeps its place in the drawing. Only while the list or
+ * the arrow had the focus: a list the host closed (its Relationships control) leaves the focus where the person put it.
  */
 export function useFocusBackOnClose(scroller: RefObject<HTMLElement | null>, picking: string | null): void {
   const listed = useRef<string | null>(null)
@@ -123,7 +124,11 @@ export function useFocusBackOnClose(scroller: RefObject<HTMLElement | null>, pic
     listed.current = picking
     if (picking !== null || closed === null) return
     const arrow = scroller.current?.querySelector<SVGElement>(`.graph-link[data-edge-key="${CSS.escape(closed)}"] .edge-hit`)
-    arrow?.focus({preventScroll: true})
+    const document = arrow?.ownerDocument
+    if (!arrow || !document?.hasFocus()) return
+    // The list's chosen button went with it (the focus is on the body), or the arrow itself was activated.
+    const active = document.activeElement
+    if (active === null || active === document.body || active === arrow) arrow.focus({preventScroll: true})
   }, [scroller, picking])
 }
 

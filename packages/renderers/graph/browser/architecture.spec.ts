@@ -181,9 +181,18 @@ test("another arrow's list takes the focus, and a list whose arrow stops drawing
   await clickPill(1)
   await expect(picker.getByRole('button').first()).not.toHaveText(first ?? '')
   await expect(picker.getByRole('button').first()).toBeFocused()
-  // Drawing one kind, no arrow draws two relationships: the list closes, and stays closed when both kinds return.
+  // Drawing one kind, no arrow draws two relationships: the list closes, and stays closed when both kinds return. The
+  // host's control keeps the focus: closing it, the drawing takes nothing back.
+  await page.evaluate(() => {
+    const control = document.createElement('button')
+    control.id = 'host-relationships'
+    control.textContent = 'Relationships'
+    document.body.append(control)
+    control.focus()
+  })
   await renderer.setOptions({relationships: 'references'})
   await expect(picker).toHaveCount(0)
+  await expect(page.locator('#host-relationships')).toBeFocused()
   await renderer.setOptions({relationships: 'all'})
   await expect(labels).toHaveCount(2)
   await expect(picker).toHaveCount(0)

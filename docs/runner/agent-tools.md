@@ -272,12 +272,16 @@ asking for the full link):
 }
 ```
 
-Use this entry verbatim. Include `--trust` in `runtimeArgs` only when the
-projection runs repository code, and keep `autoPort: false` so Claude does not
-reassign the server to a different port that the viewer wouldn't follow. Keep
+Use this entry as it is, changing only the port when 47470 is taken (in both
+`runtimeArgs` and `port`). Keep `autoPort: false` so Claude does not reassign
+the server to a different port that the viewer wouldn't follow, and keep
 `runtimeExecutable` the installed `projections` (its absolute path, from
 `command -v projections`, if the app's `PATH` lacks it) rather than a shell
-wrapper or a binary built from source. Whether to commit or ignore
+wrapper or a binary built from source. Add `--trust` to `runtimeArgs` only when
+the projection runs repository code and the user has agreed: it lets every later
+launch of the entry run the checkout's code as it is then. A checkout has one
+viewer, so stop one that `projections view show` or `projections mcp` started
+(`projections view stop`) before `preview_start`. Whether to commit or ignore
 `.claude/launch.json` is up to the repository. Because the Preview pane blocks
 requests from sandboxed frames to loopback addresses—including the viewer's
 renderer frames—the viewer opens renderer documents directly inside the same

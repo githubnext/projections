@@ -6,7 +6,7 @@ This file guides you, a coding agent, to build a Projections projection for this
 
 ## Your task
 
-1. Check the CLI: `projections --version`, and use that installed `projections` for every step below; never build Projections from source to set up or view projections (a source build is only for testing changes to Projections itself). If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.6.0/docs/agents/install.md.
+1. Check the CLI before you run `projections` yourself (a command, the viewer or an MCP server; the VS Code extension's tools use the CLI it bundles): `projections --version`, and use that installed `projections`; never build Projections from source to set up or view projections (a source build is only for testing changes to Projections itself). If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.6.0/docs/agents/install.md.
 2. Scaffold: `projections init <id>`, with a short ID for what the person wants to see (for example `service-map`). It writes the definition, a starter extractor in this project’s toolchain and the projections skill, which holds the guide below, in the skills directory the repository already uses (else `.agents/skills/`), and prints where. Tell the person where it went; if the repository keeps its skills somewhere else, pass `--skills-dir DIR`, and if they don’t want the skill, `--no-skill`. If you are Claude Code, or the person uses it, add `--claude` so Claude Code finds the skill too. Then run the repository’s own formatter and linter on the files it wrote, and install the renderer through the package registry the repository configures (“Make the files the repository’s own” below).
 3. Build the extractor and its renderer using the guide below, aiming for a picture a long-time maintainer recognizes as their codebase (see “Aim for recognition”). For a system characteristic of this codebase, write a custom renderer on the renderer kit (`projections init <id> --renderer custom`); built-ins suit standard systems such as Actions workflows, database schemas or package dependencies. Keep in `data` only facts about each item itself: a count or list of things elsewhere (“files importing this module”) or a line number makes an item modified on changes that didn’t touch it.
 4. Verify: `projections check -p <id> --trust` (or the `check` tool) passes. Fix everything it reports; don’t weaken the projection to make it pass.
@@ -67,14 +67,15 @@ comparator only when the order of changes needs explaining.
 
 `projections help authoring` prints this guide for the installed CLI.
 
-**Use the installed CLI.** Before anything else, check for `projections` on
-`PATH` (`projections --version`) and run that one for every step, viewer
-included. When it's missing, install the released CLI by following
+**Use the installed CLI.** Before you run `projections` yourself (a command,
+the viewer or an MCP server), check for it on `PATH` (`projections --version`)
+and run that one. When it's missing, install the released CLI by following
 https://github.com/githubnext/projections/blob/main/docs/agents/install.md.
-Never build Projections from source to set up, view
-or check projections, even in a clone of the Projections repository: a source
-build is only for testing changes to Projections itself, and takes many
-minutes where the installed CLI takes seconds.
+The VS Code extension's tools run the CLI the extension bundles, so they need
+neither. Never build Projections from source to set up, view or check
+projections, even in a clone of the Projections repository: a source build is
+only for testing changes to Projections itself, and takes many minutes where
+the installed CLI takes seconds.
 
 **Use the Projections tools when you have them; otherwise the CLI.** In VS
 Code's agent the Projections extension offers them (`#projections_compare`
@@ -160,15 +161,19 @@ separate inspector to start.
   }
   ```
 
-  Change only what these say: append `"--trust"` to `runtimeArgs` if the
-  projection runs repository code, and if 47470 is taken, pick another free
-  port and put it in both `runtimeArgs` and `port`. Never drop
-  `"autoPort": false`: without it Claude may move the server to another port,
-  which the viewer doesn't follow, and the pane shows nothing. Keep
-  `runtimeExecutable` the installed `projections` itself, not a shell (`bash
-  -c`), a version manager or a source-built binary; if the app can't find
-  `projections` on its `PATH`, use the absolute path `command -v projections`
-  prints. Start it with
+  Change only the port, if 47470 is taken: pick another free one and put it
+  in both `runtimeArgs` and `port`. Never drop `"autoPort": false`: without it
+  Claude may move the server to another port, which the viewer doesn't follow,
+  and the pane shows nothing. Keep `runtimeExecutable` the installed
+  `projections` itself, not a shell (`bash -c`), a version manager or a
+  source-built binary; if the app can't find `projections` on its `PATH`, use
+  the absolute path `command -v projections` prints. A projection that runs
+  repository code needs `"--trust"` in `runtimeArgs`, which lets every later
+  launch of this entry run the repository's code as it is then: add it only
+  once the person has agreed, after you've said what it runs, and take it out
+  when you're done unless they want it kept. Only one viewer runs per
+  checkout, so if one already runs (from `projections view show` or the MCP
+  server), stop it with `projections view stop` first. Start it with
   `preview_start`, then navigate the Preview tab to the full link that
   `projections view show --theme claude …` prints for it, path, token and
   `?theme=` included: the bare port only shows a page asking for its full

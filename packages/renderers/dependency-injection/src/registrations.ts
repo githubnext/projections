@@ -176,10 +176,17 @@ const facetNames: Record<RegistrationFacet, [string, string]> = {
   lifetime: ['lifetime', 'lifetimes'],
 }
 
+/** Each facet's words as they start a line, singular and plural, written out: "Lifetime changed". */
+const facetStarts: Record<RegistrationFacet, [string, string]> = {
+  implementation: ['Implementation', 'Implementations'],
+  lifetime: ['Lifetime', 'Lifetimes'],
+}
+
 /** A modified row's facets in words: "Lifetime changed", "Implementation and lifetime changed"; plural for several rows. */
 function facetWords(facets: readonly RegistrationFacet[], plural: boolean): string {
-  const words = facets.map(facet => facetNames[facet][plural ? 1 : 0]).join(' and ') || 'registration'
-  return `${words.charAt(0).toUpperCase()}${words.slice(1)} changed`
+  const form = plural ? 1 : 0
+  const words = facets.map((facet, at) => (at === 0 ? facetStarts : facetNames)[facet][form]).join(' and ') || 'Registration'
+  return `${words} changed`
 }
 
 /**

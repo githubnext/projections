@@ -23,6 +23,7 @@
 //! three or more `? :` is a lint warning, since one of the macros, or a named
 //! function, almost always reads better.
 
+use crate::children::children;
 use cel::common::ast::{CallExpr, EntryExpr, Expr, IdedExpr, ListExpr, LiteralValue, SelectExpr, SourceInfo};
 mod template;
 
@@ -99,33 +100,10 @@ fn chains(expr: &IdedExpr, in_chain: bool, out: &mut Vec<(u64, usize)>) {
             out.push((expr.id, length));
         }
     }
-    let mut visit = |child: &IdedExpr, continues: bool| chains(child, continues, out);
-    match &expr.expr {
-        Expr::Call(call) => {
-            if let Some(target) = &call.target {
-                visit(target, false);
-            }
-            for (index, arg) in call.args.iter().enumerate() {
-                // A branch of a conditional continues its chain; its condition doesn't.
-                visit(arg, conditional && index > 0);
-            }
-        }
-        Expr::Comprehension(c) => {
-            for child in [&c.iter_range, &c.accu_init, &c.loop_cond, &c.loop_step, &c.result] {
-                visit(child, false);
-            }
-        }
-        Expr::List(list) => list.elements.iter().for_each(|child| visit(child, false)),
-        Expr::Map(map) => {
-            for entry in &map.entries {
-                if let EntryExpr::MapEntry(entry) = &entry.expr {
-                    visit(&entry.key, false);
-                    visit(&entry.value, false);
-                }
-            }
-        }
-        Expr::Select(select) => visit(&select.operand, false),
-        _ => {}
+    // A conditional has no target: its children are its condition, then its
+    // branches, and a branch continues its chain.
+    for (index, child) in children(expr).enumerate() {
+        chains(child, conditional && index > 0, out);
     }
 }
 

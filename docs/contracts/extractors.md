@@ -350,7 +350,12 @@ language's idioms require it, so an extractor reads the same in each. Names
 follow TypeScript's, in each language's case: Python and Rust use snake_case,
 and Go's exported names are capitalized. Messages use the same words. The
 TypeScript, Python and Go SDKs all run the same cases,
-[`extractor-helpers.json`](../../packages/schemas/fixtures/extractor-helpers.json).
+[`extractor-helpers.json`](../../packages/schemas/fixtures/extractor-helpers.json),
+and the Rust SDK checks the `missingInputs` and `presence` that
+`Context::finish` adds against every case that writes an extraction. Each adds
+the inputs it records as missing to those an extractor gives, as one set in byte
+order, and leaves a `missingInputs` that isn't an array of strings for the
+runner to report.
 
 Swift has no extractor SDK yet. Its `projections init` starter speaks the
 protocol directly: it decodes the request and encodes the extraction with

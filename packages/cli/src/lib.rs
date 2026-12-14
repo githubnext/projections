@@ -1,3 +1,4 @@
+pub mod apng;
 pub mod artifact;
 pub mod assets;
 pub mod browser;
@@ -29,6 +30,7 @@ pub mod json_text;
 pub mod layout;
 pub mod mcp;
 pub mod migrate;
+pub mod newer;
 pub mod node;
 pub mod onboard;
 pub mod project;

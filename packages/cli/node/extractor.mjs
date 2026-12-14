@@ -23,6 +23,10 @@ function described(value) {
   return made === Object || !made ? 'an object' : article(made.name)
 }
 // src/extractor/subject.ts
+/** Whether `value` is an array of strings, as `missingInputs` is: anything else is left for the runner to report. */
+function isStrings(value) {
+  return Array.isArray(value) && value.every(item => typeof item === 'string')
+}
 /** UTF-8 byte order, as the Rust SDK and Python sort paths. */
 function byBytes(a, b) {
   return Buffer.compare(Buffer.from(a), Buffer.from(b))
@@ -81,15 +85,16 @@ function globExpression(pattern) {
   return new RegExp(`${source}$`, 'u')
 }
 /**
- * `document` with what the extractor found of its subject: the anchors it lacks added to `missingInputs`, and, when it
- * checked any and `document` doesn't report `presence` itself, `presence`: `absent` when none exists, else `present`.
- * Fails when none exists but `document` has items: an absent subject has none.
+ * `document` with what the extractor found of its subject: the anchors it lacks added to `missingInputs` (their union
+ * with those it gives, in byte order), and, when it checked any and `document` doesn't report `presence` itself,
+ * `presence`: `absent` when none exists, else `present`. A `missingInputs` that isn't an array of strings is left as
+ * given, for the runner to report. Fails when none exists but `document` has items: an absent subject has none.
  */
 function withSubject(document) {
   const subject = currentSubject()
   if (subject.missing.size) {
     const given = document.missingInputs
-    if (given === void 0 || Array.isArray(given))
+    if (given === void 0 || isStrings(given))
       document.missingInputs = [.../* @__PURE__ */ new Set([...(given ?? []), ...subject.missing])].toSorted(byBytes)
   }
   if (subject.checked && document.presence === void 0) {
@@ -226,7 +231,12 @@ function listed$1(items, field) {
       if (typeof item[name] !== 'string') throw new RangeError(`The ${singular[field]} ${quoted(item.id)} needs ${name}, a string`)
   }
   const id = item => item.id
-  return list.toSorted((left, right) => (id(left) < id(right) ? -1 : id(left) > id(right) ? 1 : 0))
+  return list.toSorted((left, right) => byCodeUnits(id(left), id(right)))
+}
+/** Orders two strings by their UTF-16 code units: below, above or equal. */
+function byCodeUnits(left, right) {
+  if (left < right) return -1
+  return left > right ? 1 : 0
 }
 /** Sort and check IDs without applying process-wide subject state. @internal */
 function sortedItems(entities, relationships) {
@@ -1610,6 +1620,10 @@ function listed(directory) {
       }
     })
 }
+/** A revision's files when the runner gave no listing: a copy's walked, or Git's list of a checkout's. */
+function unlistedFiles(mode, root) {
+  return mode === 'materialized' ? walk(root) : listed(root)
+}
 /** The revision's own files the runner listed in `file` (`repository.files.file`): a JSON array of paths. */
 function listedBefore(file) {
   const names = JSON.parse(readFileSync(file, 'utf8'))
@@ -1686,7 +1700,7 @@ var Request = class {
     const root = this.repositoryRoot
     const listing = this.repository.files?.file
     const names = [
-      ...(listing ? listedBefore(listing) : this.repository.mode === 'materialized' ? walk(root) : listed(root)),
+      ...(listing ? listedBefore(listing) : unlistedFiles(this.repository.mode, root)),
       ...(this.repository.buildOutputs ?? []),
     ]
     const scope = this.repository.scope

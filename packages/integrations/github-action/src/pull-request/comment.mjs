@@ -141,12 +141,16 @@ function picture(projection, images) {
 
 /**
  * The sticky comment: each projection the pull request affects, with its images where they were published (else a
- * link to the artifact holding them) and the CLI's list of its changes, then a table of the rest. Repository text is
- * escaped; everything fits GitHub's limit.
+ * link to the artifact holding them) and the CLI's list of its changes, then a table of the rest. With the viewers'
+ * artifact's URL (`htmlArtifactUrl`), it links the interactive viewers the index lists. Repository text is escaped;
+ * everything fits GitHub's limit.
  * @param {any} index The compare command's index (checkIndex).
- * @param {{images?: Record<string, string>, artifactUrl?: string, runUrl?: string, server?: string, limit?: number}} [options]
+ * @param {{images?: Record<string, string>, artifactUrl?: string, htmlArtifactUrl?: string, runUrl?: string, server?: string, limit?: number}} [options]
  */
-export function comparisonComment(index, {images, artifactUrl, runUrl, server = 'https://github.com', limit = commentLimit} = {}) {
+export function comparisonComment(
+  index,
+  {images, artifactUrl, htmlArtifactUrl, runUrl, server = 'https://github.com', limit = commentLimit} = {},
+) {
   const commit = sha => `[${short(sha)}](${server}/${index.repository}/commit/${sha})`
   const run = id => (id ? ` ([run](${server}/${index.repository}/actions/runs/${id}))` : '')
   const shown = index.projections.filter(projection => projection.notable)
@@ -165,6 +169,13 @@ export function comparisonComment(index, {images, artifactUrl, runUrl, server = 
   const withImages = shown.filter(projection => projection.images?.length)
   const published = withImages.every(projection => images?.[imageName(projection.id, 'light')])
   if (withImages.length && !published && artifactUrl) head.push('', `The images are in the [comparison artifact](${artifactUrl}).`)
+  // One artifact holds every viewer: an artifact's files can't be linked one by one.
+  if (htmlArtifactUrl && shown.some(projection => projection.html)) {
+    head.push(
+      '',
+      `**[Open the viewers](${htmlArtifactUrl})** to explore the changes interactively: one \`<id>.html\` per projection, in one download.`,
+    )
+  }
 
   const sections = shown.map(projection => {
     // A heading is Markdown: the title is escaped as Markdown, so it can't add an image or a link.

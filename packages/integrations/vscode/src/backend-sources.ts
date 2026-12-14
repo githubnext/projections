@@ -21,6 +21,12 @@ export function sourceKey(source: PanelSource): string {
     : `${source.kind}:${(source.kind === 'document' ? source.file : source.directory).toString()}`
 }
 
+/** What a saved document's or scenarios' panel opens: the document, or the scenarios directory; a repository's opens neither. */
+function sourceTarget(source: PanelSource): vscode.Uri | undefined {
+  if (source.kind === 'document') return source.file
+  return source.kind === 'fixtures' ? source.directory : undefined
+}
+
 /** Where a panel's backend runs, and repository-relative paths open from. */
 export function sourceRoot(source: PanelSource): vscode.Uri {
   if (source.kind === 'repository') return source.folder.uri
@@ -40,7 +46,7 @@ export async function launch(context: vscode.ExtensionContext, output: vscode.Lo
   if (cli.source === 'bundled') ensureExecutable(cli.path)
   const {version: declared} = context.extension.packageJSON as {version?: unknown}
   const version = typeof declared === 'string' ? declared : '0.0.0'
-  const path = source.kind === 'document' ? source.file.fsPath : source.kind === 'fixtures' ? source.directory.fsPath : undefined
+  const path = sourceTarget(source)?.fsPath
   const scenarios = source.kind === 'fixtures' && path ? scenarioRenderer(path, vscode.workspace.isTrusted) : undefined
   if (scenarios?.withheld) {
     void vscode.window.showWarningMessage(

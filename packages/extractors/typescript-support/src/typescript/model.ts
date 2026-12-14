@@ -11,6 +11,7 @@ export interface Package {
   directory: string
   manifest: Record<string, unknown>
 }
+/** TypeScript compiler state and shared input model for API extraction steps. */
 export interface Project {
   context: ExtractorContext
   root: string
@@ -24,6 +25,7 @@ export interface Project {
   libraries: string
 }
 export const sourceExtension = /\.[cm]?[jt]sx?$/u
+/** Convert a native filesystem path to POSIX separators. */
 export const slash = (value: string): string => value.split(path.sep).join('/')
 /** Raw tool text (compiler diagnostics) as protocol prose: backticks and backslashes escaped. */
 export const escape = (text: string): string => text.replaceAll(/[\\\x60]/gu, character => `\\${character}`)
@@ -31,10 +33,12 @@ export const escape = (text: string): string => text.replaceAll(/[\\\x60]/gu, ch
 export const code = (text: string): string => `\`${escape(text)}\``
 /** TypeScript spells file names with `/` on every platform; this is the native path. */
 export const native = (fileName: string): string => path.resolve(fileName)
+/** Encode identifier parts into a stable colon-delimited ID. */
 export const id = (...parts: string[]): string => parts.map(encodeURIComponent).join(':')
 /** A member's ID: its parent's, as it is, then its own parts encoded, so the parent's ID isn't encoded a second time. */
 export const child = (parent: string, ...parts: string[]): string => `${parent}:${id(...parts)}`
 export const sort = <T extends {id: string}>(items: T[]): T[] => items.toSorted((a, b) => compareIds(a.id, b.id))
+/** Read configured inputs from the projection definition. */
 export const inputs = (context: ExtractorContext): Record<string, Json> => context.input.projection.definition.inputs ?? {}
 /** `value` as a nonempty array of nonempty strings, or an error naming the input `label`. */
 export function strings(value: unknown, label: string): string[] {

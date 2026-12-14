@@ -43,7 +43,7 @@ export const interactionChecks: Pick<Checks, 'affordances' | 'rings' | 'selectio
 
   async rings(driver, subject, {maxEntities, modes}) {
     const failures: string[] = []
-    const at = (state: string, where: string) => (failure: string) => `${where}${state[0]!.toUpperCase()}${state.slice(1)}: ${failure}.`
+    const at = (state: string, where: string) => (failure: string) => `${where}${state}: ${failure}.`
     // The primary mode, then the diff when the renderer also offers one (fewer entities there).
     const passes: {mode: {comparisonMode?: ComparisonMode}; where: string; count: number}[] = [
       {mode: primaryMode(subject, modes), where: '', count: maxEntities},
@@ -62,14 +62,14 @@ export const interactionChecks: Pick<Checks, 'affordances' | 'rings' | 'selectio
           await driver.measure('ringNeutral', id)
           await driver.hover(id)
           if (await until(async () => (await driver.measure<string[]>('hovered')).includes(id), driver)) {
-            failures.push(...(await driver.measure<string[]>('rings', {id, state: 'hover'})).map(at('hover', where)))
+            failures.push(...(await driver.measure<string[]>('rings', {id, state: 'hover'})).map(at('Hover', where)))
           }
           await driver.hover(null)
         }
-        failures.push(...(await driver.measure<string[]>('ringFocus', id)).map(at('keyboard focus', where)))
+        failures.push(...(await driver.measure<string[]>('ringFocus', id)).map(at('Keyboard focus', where)))
         await driver.measure('ringNeutral', id)
         await driver.select(id)
-        failures.push(...(await driver.measure<string[]>('rings', {id, state: 'selected'})).map(at('selection', where)))
+        failures.push(...(await driver.measure<string[]>('rings', {id, state: 'selected'})).map(at('Selection', where)))
         await driver.select(null)
         if (failures.length >= limit) break
       }

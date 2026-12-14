@@ -2,6 +2,7 @@ import {useId, type CSSProperties, type KeyboardEvent} from 'react'
 import type {ProjectionController, RendererControl} from '@githubnext/projections-host'
 import {ActionButton, VscButton, VscCheckbox, VscOption, Radio, VscRadioGroup, VscSingleSelect} from './elements.js'
 import {vscodeControlIcons} from './codicons.js'
+import {percentScale, segmentedChoicesMax, slowestSpeed} from './constants.js'
 
 /** The default for an optional list prop: one array, so a default never changes between renders. */
 const none: readonly never[] = []
@@ -78,7 +79,7 @@ export function RangeInput({
   className?: string
   title?: string
 }) {
-  const fill = max > min ? ((value - min) / (max - min)) * 100 : 0
+  const fill = max > min ? ((value - min) / (max - min)) * percentScale : 0
   return (
     <input
       id={id}
@@ -123,7 +124,7 @@ export function VscodeRendererControl({
   if (control.type === 'choice') {
     return (
       <div className="phv-control" data-control={control.id} title={control.description}>
-        {control.choices.length <= 4 ? (
+        {control.choices.length <= segmentedChoicesMax ? (
           <>
             <span id={`${id}-label`} className="phv-control-label">
               {control.label}
@@ -239,7 +240,7 @@ export function VscodeRendererControls({projection: p, exclude = none}: {project
  * `factor` the multiplier `ProjectionController.setSpeed` takes (2 plays twice as fast).
  */
 export const speeds = [
-  {value: '0.5', label: '0.5×', factor: 0.5},
+  {value: '0.5', label: '0.5×', factor: slowestSpeed},
   {value: '1', label: '1×', factor: 1},
   {value: '2', label: '2×', factor: 2},
 ] as const

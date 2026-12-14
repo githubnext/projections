@@ -6,6 +6,7 @@ import {foldTargetFrameworks, withoutFolded} from './fold.js'
 import {displayed, summaryOwner} from './kinds.js'
 import {hiddenDependents, shownEdges} from './paths.js'
 import {withDeclaredRanges} from './ranges.js'
+import {withImportNames} from './import-names.js'
 import {withSummaries} from './steps.js'
 import {hiddenReach} from './scope.js'
 
@@ -88,9 +89,10 @@ export function dependencyView(
   whole: ComparisonModel = input,
 ): DependencyView {
   const ranged = withDeclaredRanges(input, whole)
-  const folded = foldTargetFrameworks(ranged.model)
+  const named = withImportNames(ranged.model, whole)
+  const folded = foldTargetFrameworks(named.model)
   const {model} = folded
-  const steps = withoutFolded(ranged.inSteps(schedule), folded)
+  const steps = withoutFolded(named.inSteps(ranged.inSteps(schedule)), folded)
   const graph = dependencyGraph(model)
   const {visible, hidden, ownedIn, opened, presented} = collapse(graph, expansion)
   const {summaries, summaryEdges, summaryOf} = summaryCards(graph.rows, ownedIn, opened)

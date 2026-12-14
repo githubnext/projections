@@ -1,6 +1,6 @@
 // A relationship as drawn: its hit target and emphasised line, and its arrowhead and origin dot over the cards.
 import type {KeyboardEvent} from 'react'
-import {annotationAtAttribute} from '@githubnext/projections-renderer-sdk/interactions'
+import {annotationAtAttribute, entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
 import {relationshipName} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Relationship} from '@githubnext/projections-schemas'
 import {arrowHeadStyle} from '../../arrowhead.js'
@@ -12,6 +12,7 @@ import {changeMark} from '../../diff/model.js'
 import {drawnEdge, edgeEnd, raisedEdges} from '../../graph-canvas/edges.js'
 import type {Point} from '../../edge-arrows.js'
 import {crossedCards, routeMark, surfaceMark, type RouteObstacle} from '../../surfaces.js'
+import type {LabelBox} from '../../graph-canvas/edge-label-placement.js'
 import {edgeDescription, type Drawing} from './drawing.js'
 import {isDrawn} from '../../policy/emphasis.js'
 import {presenceStatus} from '../../policy/presence.js'
@@ -34,6 +35,13 @@ export interface DrawnLink {
   blocks: {from: string | undefined; to: string | undefined}
   /** The cards its route passes through, when no route around them was found (`data-projections-route="crossing"`). */
   crosses: string[]
+  /**
+   * The relationships it draws as one arrow, each by ID and name, when an edge label merges them (`labelLinks`): it
+   * carries their label, and inspecting it offers each of them.
+   */
+  members?: readonly {id: string; name: string}[] | undefined
+  /** The label whose arrow draws it (`labelLinks`): its element lies on that arrow, under it, for its rings and annotations. */
+  mergedInto?: string | undefined
 }
 
 /** Each relationship's route, name, change and paint as drawn now. */
@@ -111,6 +119,7 @@ export function RaisedLink({link, drawing, hot}: {link: DrawnLink; drawing: Draw
       className={`graph-link-raised${linkRecedes(link, drawing) ? ' receded' : ''}${synthetic && hot ? ' hot' : ''}`}
       opacity={link.edge.opacity}
       data-edge-key={link.edge.key}
+      data-merged-into={link.mergedInto}
       {...surfaceMark('route')}
       {...(synthetic ? {} : {'data-projections-ring-with': link.edge.id})}
     >
@@ -127,6 +136,7 @@ export function GraphLink({
   hot = false,
   onPointer,
   onFocusChange,
+  pill,
 }: {
   link: DrawnLink
   drawing: Drawing
@@ -138,13 +148,17 @@ export function GraphLink({
   onPointer?: (over: boolean) => void
   /** Reports keyboard focus entering (`true`) or leaving it. */
   onFocusChange?: (focused: boolean) => void
+  /** The box of the edge label it carries (`EdgeLabelLayer`), which takes the pointer for it: the pill takes none. */
+  pill?: LabelBox | undefined
 }) {
   const {edge, arrow, name, change} = link
   const {props, diff} = drawing
-  const menu = edge.shared
+  const menu = edge.shared || link.members !== undefined
   const synthetic = props.synthetic?.(edge.id) ?? false
-  // Where nothing can be selected, only a synthetic relationship (its own action) is a control.
-  const control = synthetic || drawing.selectable
+  // Where nothing can be selected, only a synthetic relationship (its own action) is a control; one drawn by another's
+  // arrow is inspected through that arrow.
+  const merged = link.mergedInto !== undefined
+  const control = !merged && (synthetic || drawing.selectable)
   // A selected or hovered card's relationships, drawn again over the others (`raisedLinks`).
   const incident = [props.selectedId, props.hoveredId].some(id => id !== null && (id === edge.fromId || id === edge.toId))
   return (
@@ -162,6 +176,8 @@ export function GraphLink({
       data-from-block={link.blocks.from}
       data-to-block={link.blocks.to}
       data-incident={incident ? '' : undefined}
+      data-merged-into={link.mergedInto}
+      {...aliasesOf(link)}
       data-end={`${arrow.tip.x},${arrow.tip.y}`}
     >
       {/* Its name, for its tooltip and for what names it elsewhere, such as its annotation badge. */}
@@ -169,6 +185,7 @@ export function GraphLink({
       <path
         d={arrow.d}
         className="edge-hit"
+        {...(merged ? {pointerEvents: 'none', 'aria-hidden': true} : {})}
         aria-label={`${control ? 'Inspect relationship' : 'Relationship'} ${name}${props.comparing ? `, ${edgeDescription(edge)}` : ''}`}
         {...(control
           ? {
@@ -190,6 +207,26 @@ export function GraphLink({
             }
           : {role: 'img'})}
       />
+      {pill && control && (
+        // Invisible (so it paints nothing), it takes a click or hover anywhere on the pill, not only on the line under it.
+        <rect
+          className="edge-hit-pill"
+          x={pill.x}
+          y={pill.y}
+          width={pill.width}
+          height={pill.height}
+          opacity={0}
+          aria-hidden="true"
+          // A control, as the line's hit target is: opening the list of its relationships selects none of them.
+          data-projections-action=""
+          onClick={event => {
+            event.preventDefault()
+            inspect(edge)
+          }}
+          onPointerEnter={() => onPointer?.(true)}
+          onPointerLeave={() => onPointer?.(false)}
+        />
+      )}
       <EdgeLine link={link} />
       {/*
         A relationship's annotation badge sits at its target end, where its arrowhead starts, clear of the source card's
@@ -208,6 +245,15 @@ export function GraphLink({
       />
     </g>
   )
+}
+
+/**
+ * The other relationships an edge label's arrow draws, as its aliases (`data-entity-aliases`): the host's filter and
+ * find keep the arrow while any of them matches, as they keep a fold that presents a match.
+ */
+function aliasesOf(link: DrawnLink): Record<string, string> {
+  const others = (link.members ?? []).map(member => member.id).filter(id => id !== link.edge.id)
+  return others.length ? {[entityAliasesAttribute]: JSON.stringify(others)} : {}
 }
 
 /** The junction a relationship routed through a shared-prerequisite stage passes, if it is drawn. */
@@ -237,9 +283,11 @@ export function Arrowheads({
   const {props, receded} = drawing
   return (
     <g className="graph-arrowheads" aria-hidden="true" {...surfaceMark('route')}>
-      {links.map(({edge, arrow, paint}) => (
+      {/* A relationship an edge label's arrow draws comes after the arrow's own head, so its ring is drawn over it. */}
+      {[...links.filter(link => !link.mergedInto), ...links.filter(link => link.mergedInto)].map(({edge, arrow, paint, mergedInto}) => (
         <g
           key={edge.key}
+          data-merged-into={mergedInto}
           className={`graph-link-head${props.focus && (receded(edge.fromId) || receded(edge.toId)) ? ' receded' : ''}${hot.has(edge.key) ? ' hot' : ''}`}
           opacity={edge.opacity}
           data-edge-key={edge.key}

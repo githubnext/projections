@@ -2,7 +2,7 @@ import type {InitPayload} from '@githubnext/projections-renderer-sdk/protocol'
 import {twoPaneMode, type ComparisonMode} from '../modes.js'
 import type {PaneKey, ProjectionController, ProjectionOptions, RendererStatus} from './types.js'
 import type {PaneState} from '../pane.js'
-import {frameSizeTolerance} from '../constants.js'
+import {frameSizeTolerance, progressEpsilon} from '../constants.js'
 
 /**
  * Whether the renderer frames show what the controller asks: `none` without a renderer; `loading` or `failed` while a
@@ -27,12 +27,16 @@ export function paintState(
   const shown = keys.map(key => panes[key])
   if (shown.some(pane => pane.status === 'failed')) return 'failed'
   if (shown.some(pane => pane.status === 'loading')) return 'loading'
-  const expected = (key: PaneKey) => (key === 'before' ? 0 : key === 'after' ? 1 : comparing && mode === 'animated' ? progress : undefined)
+  const expected = (key: PaneKey) => {
+    if (key === 'before') return 0
+    if (key === 'after') return 1
+    return comparing && mode === 'animated' ? progress : undefined
+  }
   const painted = keys.every((key, index) => {
     const pane = shown[index]!
     const rendered = init && pane.renderedInit && pane.renderedInit !== init ? undefined : pane.rendered
     const target = expected(key)
-    return rendered !== undefined && (target === undefined || Math.abs(rendered - target) < 1e-9)
+    return rendered !== undefined && (target === undefined || Math.abs(rendered - target) < progressEpsilon)
   })
   return painted ? 'painted' : 'painting'
 }

@@ -2,12 +2,14 @@ import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {fieldLines, type FieldLine} from '@githubnext/projections-renderer-kit'
 import {isRootEntity} from './kinds.js'
+import {importNamesKey} from './import-names.js'
 
 /**
- * A root's fields its card already says or that aren't about it: where it is, that it is a workspace member, and its
- * own `version`, the card's detail line (`shownVersionOf`).
+ * A root's fields its card already says or that aren't about it: where it is, that it is a workspace member, its own
+ * `version`, the card's detail line (`shownVersionOf`), and the names its dependents import it under, its subtitle
+ * (`importNote`).
  */
-const said = ['path', 'workspaceMember', 'version']
+const said = ['path', 'workspaceMember', 'version', importNamesKey]
 
 /**
  * What changed about a workspace member or project itself, as the diff's value-change lines on its card: the

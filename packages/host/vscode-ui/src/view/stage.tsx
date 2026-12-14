@@ -19,7 +19,10 @@ const cardEdge: PaneEdge = {border: 'var(--borderWidth-thin) solid var(--phv-div
  */
 const flatEdge: PaneEdge = {border: '0 none', radius: '0', between: '1px solid var(--phv-pane-divider)'}
 /** Renderer and host messages read as sentences. */
-const sentence = (text: string | undefined) => (!text ? '' : /[.!?]$/u.test(text) ? text : `${text}.`)
+function sentence(text: string | undefined): string {
+  if (!text) return ''
+  return /[.!?]$/u.test(text) ? text : `${text}.`
+}
 
 interface PaneStatusProps {
   pane: PaneState

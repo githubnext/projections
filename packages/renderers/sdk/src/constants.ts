@@ -121,6 +121,8 @@ export const rendererLimits = {
   /** Requested frame height bounds, in CSS pixels. */
   minHeight: 120,
   maxHeight: 20000,
+  /** Largest reported content `width`, in CSS pixels. */
+  maxWidth: 20000,
   /** Most declared controls, and most choices per control. */
   controls: 32,
   choices: 50,

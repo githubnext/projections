@@ -28,9 +28,9 @@ const lackedBy: Record<'before' | 'after', {change: SubjectPresence['change']; t
 }
 
 /** An absent pane's title: not added yet where the comparison adds it, removed where it removes it, else not in this revision. */
-function absentTitle(transition: 'adds' | 'removes' | undefined, noun: string | undefined, Noun: string | undefined): string {
-  if (transition === 'adds') return Noun ? `${Noun} not added yet` : 'Not added yet'
-  if (transition === 'removes') return Noun ? `${Noun} removed` : 'Removed'
+function absentTitle(transition: 'adds' | 'removes' | undefined, noun: string | undefined, label: string | undefined): string {
+  if (transition === 'adds') return label ? `${label} not added yet` : 'Not added yet'
+  if (transition === 'removes') return label ? `${label} removed` : 'Removed'
   return noun ? `No ${noun} at this revision` : 'Not in this revision'
 }
 
@@ -44,24 +44,28 @@ function absentTitle(transition: 'adds' | 'removes' | undefined, noun: string | 
  * - After a change that removes it: "Workflow removed", "… This change removes it."
  * - Otherwise (absent on both sides, or one extraction): "No workflow at this revision".
  *
- * Without a noun the titles are "Not added yet", "Removed" and "Not in this revision". It names the missing inputs by
- * their file names, each with its full path as a tooltip.
+ * A title starts with `label`, the noun as it starts a title, exactly as declared ("Workflow"); without one, with the
+ * noun as written ("workflow not added yet"): no casing is derived from it. Without a noun the titles are "Not added
+ * yet", "Removed" and "Not in this revision". It names the missing inputs by their file names, each with its full path
+ * as a tooltip.
  */
 export function AbsentDomain({
   presence,
   side,
   noun,
+  label = noun,
 }: {
   presence: Pick<SubjectPresence, 'change' | 'missing'>
   side: 'before' | 'after' | undefined
   noun?: string | undefined
+  /** The noun as it starts a title, exactly as declared ("Workflow"); the noun as written by default. */
+  label?: string | undefined
 }) {
   // It says what is absent in place of a picture: it draws nothing.
   useDrawnPart(nothingDrawn)
-  const Noun = noun ? `${noun.charAt(0).toUpperCase()}${noun.slice(1)}` : undefined
   const lacks = side ? lackedBy[side] : undefined
   const transition = lacks?.change === presence.change ? lacks.transition : undefined
-  const title = absentTitle(transition, noun, Noun)
+  const title = absentTitle(transition, noun, label)
   // Only what this revision lacks: the other side may lack other inputs.
   const missing = presence.missing[side ?? 'after'] ?? []
   const named = missing.slice(0, absentNamed).map(path => ({

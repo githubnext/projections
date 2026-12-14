@@ -28,7 +28,7 @@ export function filterState(comparing: boolean, value: ValueOf, changesScope = t
   const regeneratedOnly = comparing && value('regeneratedOnly')
   const noise = variedOnly || regeneratedOnly
   const changesOnly = comparing && !noise && changesScope && value('changesOnly')
-  const scope: ViewScope = noise ? 'noise' : changesOnly ? 'changes' : 'all'
+  const scope = viewScope(noise, changesOnly)
   return {scope, variedOnly, regeneratedOnly, summaryFilter: value('summaryFilter') ?? null, changesOnly, search: value('search')}
 }
 
@@ -224,4 +224,10 @@ export function filterActions({variedOnly, regeneratedOnly}: FilterState, value:
     setSummaryFilter: next => request('summaryFilter', next),
     setSearch: next => request('search', next.slice(0, rendererLimits.textLength)),
   }
+}
+
+/** What the view shows: what varies between runs (noise), or only what changed, else everything. */
+function viewScope(noise: boolean, changesOnly: boolean): ViewScope {
+  if (noise) return 'noise'
+  return changesOnly ? 'changes' : 'all'
 }

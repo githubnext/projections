@@ -4,12 +4,15 @@
 //! viewport its frames were painted for (`data-projections-snapshot-viewport`, `WIDTHxHEIGHT` CSS px). A capture that
 //! sizes the page takes only a mark for the viewport it set: a mark from before a resize, or one the page hasn't
 //! replaced yet, says nothing about the drawing at the new size, which a renderer slow to redraw (a large graph on a
-//! busy machine) can show only seconds later. Nothing waits a fixed time or a fixed number of tries for it: the page
+//! busy machine) can show only seconds later. So does the theme it was painted in (`data-projections-snapshot-theme`):
+//! a capture that switched it in place (`themes`) takes only a mark for the theme it switched to. Nothing waits a fixed time or a fixed number of tries for it: the page
 //! is read until it says it is ready at the size, or failed. A capture not ready by its deadline is `Unready`, naming
 //! the size: a card saves the page as it stands with that as a warning (see `Unready::best_effort`), and the other
 //! captures fail, saving nothing.
 
 use std::{fmt, time::Duration};
+
+use super::Theme;
 
 /// The page's snapshot marker, as one reading has it; every field empty while the page can't say yet.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -20,6 +23,8 @@ pub(super) struct Mark {
     pub error: String,
     /// The viewport the page was ready at, `WIDTHxHEIGHT` CSS px, when `ready`.
     pub viewport: String,
+    /// The theme the page was ready in, `light` or `dark`, when `ready`.
+    pub theme: String,
     /// What the page still waits for, when it says (`data-projections-snapshot-waiting`): a renderer painted at a size
     /// its frame no longer has.
     pub waiting: String,
@@ -28,7 +33,7 @@ pub(super) struct Mark {
 /// What a reading of the page says about capturing it now.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Readiness {
-    /// Painted at the viewport the capture set: capture it.
+    /// Painted at the viewport the capture set, in its theme: capture it.
     Ready,
     /// Still painting, or painted for another viewport: read it again.
     Waiting,
@@ -44,12 +49,13 @@ pub(super) fn viewport(width: u32, height: u32) -> String {
     format!("{width}x{height}")
 }
 
-/// The capture readiness rule (see the module): `mark` read from a page the capture sized `width` by `height` CSS px.
-pub(super) fn readiness(mark: &Mark, width: u32, height: u32) -> Readiness {
+/// The capture readiness rule (see the module): `mark` read from a page the capture sized `width` by `height` CSS px and
+/// shows in `theme`.
+pub(super) fn readiness(mark: &Mark, width: u32, height: u32, theme: Theme) -> Readiness {
     match mark.state.as_str() {
         "failed" if mark.error.is_empty() => Readiness::Failed(UNEXPLAINED_FAILURE.to_owned()),
         "failed" => Readiness::Failed(mark.error.clone()),
-        "ready" if mark.viewport == viewport(width, height) => Readiness::Ready,
+        "ready" if mark.viewport == viewport(width, height) && mark.theme == theme.name() => Readiness::Ready,
         _ => Readiness::Waiting,
     }
 }
@@ -105,9 +111,18 @@ pub(super) fn out_of_time(error: anyhow::Error, past: bool, unready: impl FnOnce
     unready().into()
 }
 
-/// Why a capture of a page `width` by `height` CSS px wasn't ready within `timeout`, from the page's last `mark`.
-pub(super) fn unready(mark: &Mark, width: u32, height: u32, timeout: Duration) -> Unready {
+/// Why a capture of a page `width` by `height` CSS px in `theme` wasn't ready within `timeout`, from the page's last
+/// `mark`.
+pub(super) fn unready(mark: &Mark, width: u32, height: u32, theme: Theme, timeout: Duration) -> Unready {
     let seconds = timeout.as_secs();
+    if mark.state == "ready" && mark.viewport == viewport(width, height) {
+        return Unready(format!(
+            "The renderer did not finish painting within {seconds} s (--timeout): it had painted in the {} theme, not \
+             the {} one",
+            mark.theme,
+            theme.name()
+        ));
+    }
     if mark.state == "ready" {
         return Unready(format!(
             "The renderer did not finish painting within {seconds} s (--timeout): it had painted for a {} px page, \
@@ -137,6 +152,7 @@ mod tests {
         Mark {
             state: state.to_owned(),
             viewport: viewport.to_owned(),
+            theme: "light".to_owned(),
             ..Mark::default()
         }
     }
@@ -144,10 +160,27 @@ mod tests {
     /// Only a mark for the viewport the capture set is ready: one painted for the page before it grew is waited past.
     #[test]
     fn a_page_is_ready_only_at_the_viewport_the_capture_set() {
-        assert_eq!(readiness(&mark("ready", "1280x4096"), 1280, 4096), Readiness::Ready);
-        assert_eq!(readiness(&mark("ready", "1280x800"), 1280, 4096), Readiness::Waiting);
-        assert_eq!(readiness(&mark("ready", ""), 1280, 4096), Readiness::Waiting);
-        assert_eq!(readiness(&mark("", ""), 1280, 4096), Readiness::Waiting);
+        assert_eq!(readiness(&mark("ready", "1280x4096"), 1280, 4096, Theme::Light), Readiness::Ready);
+        assert_eq!(readiness(&mark("ready", "1280x800"), 1280, 4096, Theme::Light), Readiness::Waiting);
+        assert_eq!(readiness(&mark("ready", ""), 1280, 4096, Theme::Light), Readiness::Waiting);
+        assert_eq!(readiness(&mark("", ""), 1280, 4096, Theme::Light), Readiness::Waiting);
+    }
+
+    /// After a capture switches the page's theme in place, a mark from the theme before is waited past, and a capture
+    /// out of time names both.
+    #[test]
+    fn a_page_is_ready_only_in_the_theme_the_capture_switched_to() {
+        assert_eq!(readiness(&mark("ready", "1280x800"), 1280, 800, Theme::Dark), Readiness::Waiting);
+        let dark = Mark {
+            theme: "dark".to_owned(),
+            ..mark("ready", "1280x800")
+        };
+        assert_eq!(readiness(&dark, 1280, 800, Theme::Dark), Readiness::Ready);
+        assert_eq!(
+            unready(&mark("ready", "1280x800"), 1280, 800, Theme::Dark, Duration::from_secs(60)).to_string(),
+            "The renderer did not finish painting within 60 s (--timeout): it had painted in the light theme, not the \
+             dark one, so nothing was saved"
+        );
     }
 
     /// A failure fails the capture at any viewport, with the page's message or one that says it failed.
@@ -158,11 +191,11 @@ mod tests {
             ..mark("failed", "")
         };
         assert_eq!(
-            readiness(&failed, 1280, 4096),
+            readiness(&failed, 1280, 4096, Theme::Light),
             Readiness::Failed("The Graph renderer stopped".to_owned())
         );
         assert_eq!(
-            readiness(&mark("failed", ""), 1280, 4096),
+            readiness(&mark("failed", ""), 1280, 4096, Theme::Light),
             Readiness::Failed(UNEXPLAINED_FAILURE.to_owned())
         );
     }
@@ -172,12 +205,12 @@ mod tests {
     fn a_capture_out_of_time_names_the_size_it_waited_for() {
         let timeout = Duration::from_secs(60);
         assert_eq!(
-            unready(&mark("ready", "1280x800"), 1280, 4096, timeout).to_string(),
+            unready(&mark("ready", "1280x800"), 1280, 4096, Theme::Light, timeout).to_string(),
             "The renderer did not finish painting within 60 s (--timeout): it had painted for a 1280x800 px page, not \
              this 1280x4096 px one, so nothing was saved"
         );
         assert_eq!(
-            unready(&mark("", ""), 1280, 4096, timeout).to_string(),
+            unready(&mark("", ""), 1280, 4096, Theme::Light, timeout).to_string(),
             "The renderer did not finish painting within 60 s (--timeout) at 1280x4096 px, so nothing was saved"
         );
         let resized = Mark {
@@ -185,7 +218,7 @@ mod tests {
             ..mark("", "")
         };
         assert_eq!(
-            unready(&resized, 1280, 4096, timeout).to_string(),
+            unready(&resized, 1280, 4096, Theme::Light, timeout).to_string(),
             "The renderer did not finish painting within 60 s (--timeout) at 1280x4096 px: its renderer last painted its \
              frame at 1276x767 px, and the frame is 1276x4063 px, so nothing was saved"
         );
@@ -195,7 +228,7 @@ mod tests {
     /// an error before the deadline stays as it was.
     #[test]
     fn only_a_capture_past_its_deadline_is_out_of_time() {
-        let late = || unready(&mark("", ""), 1280, 4096, Duration::from_secs(60));
+        let late = || unready(&mark("", ""), 1280, 4096, Theme::Light, Duration::from_secs(60));
         let timed_out = || anyhow::anyhow!("The browser did not answer Page.captureScreenshot in time");
         assert!(out_of_time(timed_out(), true, late).downcast_ref::<Unready>().is_some());
         assert!(out_of_time(timed_out(), false, late).downcast_ref::<Unready>().is_none());
@@ -206,7 +239,7 @@ mod tests {
     /// An image saved out of time says what it shows, and what may let it finish.
     #[test]
     fn an_image_saved_out_of_time_says_it_shows_what_was_drawn() {
-        let late = unready(&mark("", ""), 1280, 4096, Duration::from_secs(600));
+        let late = unready(&mark("", ""), 1280, 4096, Theme::Light, Duration::from_secs(600));
         assert_eq!(
             late.best_effort(),
             "The renderer did not finish painting within 600 s (--timeout) at 1280x4096 px, so the image shows only what \

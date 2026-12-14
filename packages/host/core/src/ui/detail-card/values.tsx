@@ -2,9 +2,10 @@ import {Activity} from 'lucide-react'
 import type {VariedField} from '../../details/fields.js'
 import {statusTone} from '../views.js'
 import {cn} from '../lib/utils.js'
+import {longValue, shortValueKeep} from '../../constants.js'
 
 /** Long values are shortened in the card; the whole value is the pill's title. */
-export const short = (text: string) => (text.length > 160 ? `${text.slice(0, 157)}…` : text)
+export const short = (text: string) => (text.length > longValue ? `${text.slice(0, shortValueKeep)}…` : text)
 const pill = 'pj:inline pj:rounded-sm pj:border pj:px-1 pj:py-px pj:text-xs pj:[box-decoration-break:clone] pj:break-words'
 
 /**

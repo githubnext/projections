@@ -106,8 +106,10 @@ export const fitPlanLifecycle = defineMachine<FitPlanState, FitPlanEvent, never,
           state.plan === plan && state.settled === plan && state.locked === locked ? state : {...state, plan, settled: plan, locked},
         // Focus that moves while a lock holds the plan may have left the control in use: plan again, but not between a
         // press and its click, since another plan would remount the control being clicked (WebKit moves focus on press).
-        moved: state =>
-          !state.locked ? state : state.hand === 'pressing' ? {...planned(state), kind: 'held'} : {...planned(state), kind: 'releasing'},
+        moved: state => {
+          if (!state.locked) return state
+          return state.hand === 'pressing' ? {...planned(state), kind: 'held'} : {...planned(state), kind: 'releasing'}
+        },
         rendered: state => ({...planned(state), kind: 'planning', run: state.run + 1}),
         replan: ignore,
       },

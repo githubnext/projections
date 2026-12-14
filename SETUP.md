@@ -13,7 +13,9 @@ watches the results in the viewer, a local page that you drive.
 
 1. **Install the CLI** if `projections --version` doesn't already print a
    version. Follow [docs/agents/install.md](docs/agents/install.md) and verify
-   the download as instructed.
+   the download as instructed. Use that installed `projections` for every step
+   below; don't build Projections from source, which is only for working on
+   Projections itself.
 2. **Explore the repository.** Run `projections help agents explore` from the
    repository root and follow its instructions. It identifies the projections
    that fit the codebase, tries them against recent pull requests, and helps you

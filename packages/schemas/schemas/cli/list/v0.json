@@ -18,13 +18,20 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "title", "renderer", "requiresTrust", "rendererRequiresTrust", "definition"],
+        "required": ["id", "title", "renderer", "requiresTrust", "rendererRequiresTrust", "source", "definition"],
         "properties": {
           "id": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier"},
           "title": {"type": "string"},
           "renderer": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/renderer"},
           "requiresTrust": {"description": "Whether its extractor runs repository code.", "type": "boolean"},
           "rendererRequiresTrust": {"description": "Whether its custom renderer needs explicit trust.", "type": "boolean"},
+          "source": {
+            "description": "Where it comes from: `defined`, a definition file in the repository, or `default`, a built-in default that stands in while the listed revision has no definition files.",
+            "anyOf": [
+              {"type": "string", "const": "defined"},
+              {"type": "string", "const": "default"}
+            ]
+          },
           "definition": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json"}
         }
       }
@@ -33,6 +40,11 @@
     "defaults": {
       "description": "Whether the projections are the built-in defaults, because the working tree defines none of its own.",
       "type": "boolean"
+    },
+    "builtIns": {
+      "description": "For the working tree, the built-in projections that apply to the repository but aren't among `projections`, as `projections explore --list` proposes them: none is defined, and adopting one (`projections adopt <id>`) writes its definition.",
+      "type": "array",
+      "items": {"$ref": "https://schemas.projections.githubnext.com/cli/explore/v0.json#/$defs/candidate"}
     }
   },
   "$defs": {

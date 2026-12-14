@@ -54,7 +54,8 @@ export const pairOf = (id: string): RevisionPair | undefined => {
   if (!id.startsWith('pair:') || /[\n\r\u2028\u2029]/u.test(id)) return undefined
   const names = id.slice('pair:'.length)
   // The last `..` that leaves a nonempty after.
-  const at = names.length < 3 ? -1 : names.lastIndexOf('..', names.length - 3)
+  const tail = '..'.length + 1
+  const at = names.length < tail ? -1 : names.lastIndexOf('..', names.length - tail)
   if (at < 0) return undefined
   const before = names.slice(0, at)
   return {...(before ? {before} : {}), after: names.slice(at + 2)}

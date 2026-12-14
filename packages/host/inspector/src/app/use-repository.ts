@@ -6,6 +6,7 @@ import {errorText} from './errors.js'
 import {currentKey, openedOn, readJson} from './persistence.js'
 import type {InspectorOpenedOn} from './props.js'
 import {workingTree} from './revisions.js'
+import {recentRevisions} from '../constants.js'
 
 /**
  * What the runner says of the repository: the projections it defines (at the revision whose definitions apply), the
@@ -41,7 +42,7 @@ export function useRepository({
   useEffect(() => {
     if (!api) return undefined
     const abort = new AbortController()
-    Promise.all([api.definitions(openedDefinitionRevision ?? workingTree, abort.signal), api.revisions(abort.signal, 30)])
+    Promise.all([api.definitions(openedDefinitionRevision ?? workingTree, abort.signal), api.revisions(abort.signal, recentRevisions)])
       .then(([list, revisionList]) => {
         setDefinitions(list)
         setLists(current => ({...current, [list.ref]: list}))

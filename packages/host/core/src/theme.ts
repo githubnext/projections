@@ -13,3 +13,8 @@ export function hostTheme(colorMode: ColorMode, overrides: Record<string, string
 export function themeStyle(theme: RendererTheme): Record<string, string> {
   return Object.fromEntries(Object.entries(theme.tokens).map(([name, value]) => [`--projections-${name}`, value]))
 }
+
+/** The color mode the person's system prefers: dark when it asks for dark, else light. */
+export function systemColorMode(prefersDark: boolean): ColorMode {
+  return prefersDark ? 'dark' : 'light'
+}

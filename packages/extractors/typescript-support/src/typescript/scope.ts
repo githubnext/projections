@@ -18,7 +18,7 @@ export interface Configuration {
    * The files its tsconfig includes, when entry points narrowed its roots: the program `tsc -p` builds, whose ambient
    * type packages the narrowed one keeps (see `ambientTypes`).
    */
-  full?: readonly string[]
+  full?: readonly string[] | undefined
 }
 
 /** Whether a source declares globals other files use without importing it: a declaration file, or `declare global`. */

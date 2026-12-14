@@ -29,6 +29,175 @@ selectionSuite(architectureModules(), 'worker')
 statusSuite(architectureModules())
 paneStatusSuite(architectureModules())
 
+test('two kinds of relationship between the same resources are labelled only while both are drawn', async ({page}) => {
+  // aspire-app-model's goldens declare aspire/v0. The basket references the cache before and also waits for it after;
+  // the catalog stops waiting for its database. A lone kind is never labelled, at either end or between: a label names
+  // two kinds on one arrow, or one kind beside another arrow between the same cards.
+  const renderer = await openRenderer(page, {
+    renderer: 'architecture',
+    before: fixture('aspire-before'),
+    after: fixture('aspire-after'),
+    progress: 0,
+  })
+  const labels = () =>
+    renderer.frame.locator('.pk').evaluate(root =>
+      [...root.querySelectorAll('[data-edge-label-of]')].map(label => {
+        const link = root.querySelector<SVGElement>(
+          `.graph-link[data-edge-key="${CSS.escape(label.getAttribute('data-edge-label-of') ?? '')}"]`,
+        )
+        // Arrows: a relationship an edge label's arrow draws (`data-merged-into`) lies on that arrow, and isn't one.
+        const shown = [...root.querySelectorAll<SVGElement>('.graph-link:not([data-merged-into])')].filter(
+          other =>
+            other.dataset.from === link?.dataset.from && other.dataset.to === link?.dataset.to && Number(other.getAttribute('opacity')) > 0,
+        )
+        return {
+          text: label.querySelector('title')?.textContent ?? '',
+          arrows: shown.length,
+          opacity: Number(label.getAttribute('opacity')),
+          edge: Number(link?.getAttribute('opacity') ?? 0),
+        }
+      }),
+    )
+  let seen = 0
+  await renderer.scrub(
+    Array.from({length: 41}, (_, index) => index / 40),
+    async () => {
+      for (const label of await labels()) {
+        seen++
+        expect(label.text.includes(' · ') || label.arrows > 1, `${label.text} is a lone kind`).toBe(true)
+        // Never more present than its arrow.
+        expect(label.opacity).toBeLessThanOrEqual(label.edge + 0.001)
+      }
+    },
+  )
+  expect(seen).toBeGreaterThan(0)
+})
+
+test("one arrow labelled for two relationships keeps each one's identity, and offers each to inspect", async ({page}) => {
+  // The front end both references and waits for the API (both become conditional), and the API references and waits
+  // for its database: each pair is one arrow with one label.
+  const renderer = await openRenderer(page, {
+    renderer: 'architecture',
+    before: fixture('aspire-frontend-before'),
+    after: fixture('aspire-frontend-after'),
+    progress: 1,
+  })
+  await expect(renderer.frame.locator('[data-edge-label-of]')).toHaveCount(2)
+  const label = renderer.frame.locator('[data-edge-label-of]').first()
+  const key = await label.getAttribute('data-edge-label-of')
+  const arrow = renderer.frame.locator(`.graph-link[data-edge-key="${key}"]`)
+  const member = renderer.frame.locator(`.graph-link[data-merged-into="${key}"]`)
+  // The other relationship keeps its own element on the arrow, for its selection, hover and annotations.
+  await expect(member).toHaveCount(1)
+  const ids = [await arrow.getAttribute('data-entity-id'), await member.getAttribute('data-entity-id')]
+  expect(new Set(ids).size).toBe(2)
+  // The label is decoration: the pointer reaches the arrow under it.
+  await expect(renderer.frame.locator('.pk-edge-labels')).toHaveCSS('pointer-events', 'none')
+  // Inspecting the arrow offers each relationship, and choosing one selects it.
+  // A click on the pill's words, away from the line under its middle, reaches the arrow.
+  const pill = await label.boundingBox()
+  if (!pill) throw new Error('The pill has no box')
+  await page.mouse.click(pill.x + pill.width * 0.9, pill.y + pill.height / 2)
+  // Opening the list selects nothing until a relationship is chosen from it.
+  expect((await renderer.state()).selection ?? null).toBeNull()
+  const picker = renderer.frame.getByRole('list', {name: 'Relationships drawn as one arrow'})
+  await expect(picker.getByRole('button')).toHaveCount(2)
+  // The arrow activated again closes its list without choosing, and once more opens it. The strip takes room only
+  // while it lists them, so the drawing may move: each click is where the pill is now.
+  const clickPill = async () => {
+    const box = await label.boundingBox()
+    if (!box) throw new Error('The pill has no box')
+    await page.mouse.click(box.x + box.width * 0.9, box.y + box.height / 2)
+  }
+  await clickPill()
+  await expect(picker).toHaveCount(0)
+  expect((await renderer.state()).selection ?? null).toBeNull()
+  await clickPill()
+  await expect(picker.getByRole('button')).toHaveCount(2)
+  // Opened, the list has the focus on its first choice; chosen, the focus goes back to the arrow.
+  await expect(picker.getByRole('button').first()).toBeFocused()
+  await picker.getByRole('button').nth(1).click()
+  await expect(arrow.locator('.edge-hit')).toBeFocused()
+  await expect.poll(async () => (await renderer.state()).selection).toBe(ids[1])
+  await expect(picker).toHaveCount(0)
+  // A filter matching only the relationship the arrow draws under it keeps the arrow, and its pill, at full strength.
+  const [, memberId] = ids
+  if (!memberId) throw new Error('The member has no ID')
+  await renderer.filter({query: '', changesOnly: false, ids: [memberId], scope: null})
+  await expect(arrow).not.toHaveAttribute('data-projections-filtered')
+  await expect(label).not.toHaveAttribute('data-projections-filtered')
+  // Matching neither, both recede together.
+  await renderer.filter({query: '', changesOnly: false, ids: ['nothing'], scope: null})
+  await expect(arrow).toHaveAttribute('data-projections-filtered')
+  await expect(label).toHaveAttribute('data-projections-filtered')
+})
+
+test("a merged arrow's words take their change hue in their step as it plays, and are muted at the ends", async ({page}) => {
+  // Both of the front end's relationships to the API become conditional (modified), in one step.
+  const renderer = await openRenderer(page, {
+    renderer: 'architecture',
+    before: fixture('aspire-frontend-before'),
+    after: fixture('aspire-frontend-after'),
+    progress: 0,
+  })
+  const key = 'references:src%2FTodo.AppHost%3Awebfrontend:src%2FTodo.AppHost%3Awebapi'
+  const words = renderer.frame.locator(`[data-edge-label-of="${key}"] tspan:not(.pk-edge-label-muted)`)
+  const hued = new Set<number>()
+  await renderer.scrub(
+    Array.from({length: 21}, (_, index) => index / 20),
+    async progress => {
+      const fills = await words.evaluateAll(spans => spans.map(span => span.getAttribute('style') ?? ''))
+      if (fills.some(fill => fill.includes('color-mix'))) hued.add(progress)
+    },
+  )
+  expect(hued.size).toBeGreaterThan(0)
+  expect(hued.has(0) || hued.has(1), 'the ends are neutral').toBe(false)
+  // With highlighting off, the words stay muted throughout.
+  await renderer.seek(0.7, {highlighting: 'off'})
+  expect(await words.evaluateAll(spans => spans.filter(span => (span.getAttribute('style') ?? '').includes('color-mix')).length)).toBe(0)
+})
+
+test("another arrow's list takes the focus, and a list whose arrow stops drawing more than one relationship stays closed", async ({
+  page,
+}) => {
+  const renderer = await openRenderer(page, {
+    renderer: 'architecture',
+    before: fixture('aspire-frontend-before'),
+    after: fixture('aspire-frontend-after'),
+    progress: 1,
+  })
+  const labels = renderer.frame.locator('[data-edge-label-of]')
+  await expect(labels).toHaveCount(2)
+  const picker = renderer.frame.getByRole('list', {name: 'Relationships drawn as one arrow'})
+  const clickPill = async (index: number) => {
+    const box = await labels.nth(index).boundingBox()
+    if (!box) throw new Error('The pill has no box')
+    await page.mouse.click(box.x + box.width * 0.9, box.y + box.height / 2)
+  }
+  await clickPill(0)
+  await expect(picker.getByRole('button').first()).toBeFocused()
+  const first = await picker.getByRole('button').first().textContent()
+  // Straight from one list to another arrow's: its first choice has the focus.
+  await clickPill(1)
+  await expect(picker.getByRole('button').first()).not.toHaveText(first ?? '')
+  await expect(picker.getByRole('button').first()).toBeFocused()
+  // Drawing one kind, no arrow draws two relationships: the list closes, and stays closed when both kinds return. The
+  // host's control keeps the focus: closing it, the drawing takes nothing back.
+  await page.evaluate(() => {
+    const control = document.createElement('button')
+    control.id = 'host-relationships'
+    control.textContent = 'Relationships'
+    document.body.append(control)
+    control.focus()
+  })
+  await renderer.setOptions({relationships: 'references'})
+  await expect(picker).toHaveCount(0)
+  await expect(page.locator('#host-relationships')).toBeFocused()
+  await renderer.setOptions({relationships: 'all'})
+  await expect(labels).toHaveCount(2)
+  await expect(picker).toHaveCount(0)
+})
+
 test('module containment is a boundary around its resources, not arrows', async ({page}) => {
   const {before, after} = architectureModules()
   const renderer = await openRenderer(page, {renderer: 'architecture', before, after, progress: 0})

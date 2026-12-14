@@ -2,13 +2,15 @@
 // - the lifecycle rule (check-machines/lifecycle-rule.mjs) finds no more in a file than check-machines/baseline.json
 //   allows: existing implicit lifecycles are converted over time, and no new ones are added. A file with fewer than its
 //   baseline fails too, until `--update` lowers it; `--update` never raises one, so the baseline only ever shrinks.
-// - every machine (`defineMachine`) is exported, and its workspace's tests pass it to `explore`.
+// - every machine (`defineMachine`) is exported, and a test case in its workspace passes it to `explore`: the machine
+//   and `explore` imported and called in code the test case runs (check-machines/explored.mjs), not just named.
 // Usage: node tools/scripts/check-machines.mjs [--update]
 import {readFile, readdir, writeFile} from 'node:fs/promises'
-import {existsSync} from 'node:fs'
+import {existsSync, readFileSync} from 'node:fs'
 import {dirname, join, relative, sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {ESLint} from 'eslint'
+import {exploredMachines} from './check-machines/explored.mjs'
 import {lifecycleFiles} from './check-machines/lifecycle-rule.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
@@ -69,15 +71,15 @@ const workspaceOf = path => {
   }
   return root
 }
-const tests = new Map()
-const testsOf = async workspace => {
-  if (!tests.has(workspace)) {
-    tests.set(
-      workspace,
-      await Promise.all((await files(join(workspace, 'test'), /\.(?:test\.[cm]?[jt]sx?|[cm]?ts)$/u)).map(path => readFile(path, 'utf8'))),
-    )
+const read = path => (existsSync(path) ? readFileSync(path, 'utf8') : undefined)
+const explored = new Map()
+const exploredIn = async workspace => {
+  if (!explored.has(workspace)) {
+    const paths = await files(join(workspace, 'test'), /\.(?:test\.[cm]?[jt]sx?|[cm]?ts)$/u)
+    const tests = new Map(await Promise.all(paths.map(async path => [path, await readFile(path, 'utf8')])))
+    explored.set(workspace, exploredMachines(workspace, tests, read))
   }
-  return tests.get(workspace)
+  return explored.get(workspace)
 }
 const definition = /\b(export\s+)?const\s+(\w+)\s*=\s*defineMachine\s*</gu
 for (const path of await files(join(root, 'packages'), /\.tsx?$/u)) {
@@ -95,11 +97,9 @@ for (const path of await files(join(root, 'packages'), /\.tsx?$/u)) {
     const line = `${posix(relative(root, path))}:${at(match.index)}`
     if (!match[1]) problems.push(`${line}: export ${match[2]}, so its explore test can import it`)
     const workspace = workspaceOf(path)
-    // Passed to `explore`, perhaps through a namespace import (`explore(machines.name`).
-    const explored = (await testsOf(workspace)).some(test => new RegExp(`\\bexplore\\(\\s*(?:\\w+\\.)?${match[2]}\\b`).test(test))
-    if (!explored) {
+    if (!(await exploredIn(workspace)).has(`${path}#${match[2]}`)) {
       problems.push(
-        `${line}: ${match[2]} has no explore test in ${posix(relative(root, join(workspace, 'test')))} (docs/guides/state-machines.md#test-it)`,
+        `${line}: ${match[2]} has no explore test in ${posix(relative(root, join(workspace, 'test')))}: a test case there must import it and pass it to explore from @githubnext/projections-machine/testing (docs/guides/state-machines.md#test-it)`,
       )
     }
   }

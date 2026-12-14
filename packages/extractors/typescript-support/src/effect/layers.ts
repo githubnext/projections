@@ -5,6 +5,7 @@ import {argumentsAsLayers, pipe, unwrapped} from './provision.js'
 import {property, serviceOptions} from './services.js'
 import {effectOperation, layerTypes, layerTypesOf, operation, symbolAt, type LayerTypes} from './types.js'
 
+/** A Layer expression with its resolved services and Effect's memoization and resource-lifecycle context. */
 export interface LayerBinding extends LayerTypes {
   /** The Layer expression. */
   node: ts.Expression
@@ -43,6 +44,7 @@ const groupOperations = new Set(['merge', 'mergeAll', 'provide', 'provideMerge']
  */
 export type Initialized = (ts.VariableDeclaration | ts.PropertyDeclaration) & {initializer: ts.Expression}
 
+/** Whether a variable or static property declaration has an initializer. */
 export function initialized(node: ts.Node | undefined): node is Initialized {
   if (node === undefined || !(ts.isVariableDeclaration(node) || ts.isPropertyDeclaration(node)) || node.initializer === undefined) {
     return false

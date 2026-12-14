@@ -156,9 +156,9 @@ export function Playback({
         {...(reduced ? {'aria-describedby': `${id}-motion`} : {})}
         onChange={event => p.seek(event.target.valueAsNumber / 100)}
         onKeyDown={keys}
-        aria-valuetext={`${percent} percent, ${p.position === 0 ? beforeLabel : p.position === 1 ? afterLabel : 'transition'}`}
+        aria-valuetext={`${percent} percent, ${positionText(p.position, beforeLabel, afterLabel)}`}
       />
-      {minimal ? null : compact ? (
+      {!minimal && compact && (
         <ToolbarPopover
           icon={<EllipsisVertical />}
           label="More playback controls"
@@ -171,9 +171,8 @@ export function Playback({
             {position}
           </div>
         </ToolbarPopover>
-      ) : (
-        position
       )}
+      {!minimal && !compact && position}
       {reduced && (
         <span id={`${id}-motion`} className="ph-motion pj:sr-only">
           {motionNote}
@@ -240,4 +239,10 @@ export function PlaybackExtras({
       )}
     </>
   )
+}
+
+/** Where playback is, as the slider reads it out: at the before side, at the after side, or in transition. */
+function positionText(position: number, beforeLabel: string, afterLabel: string): string {
+  if (position === 0) return beforeLabel
+  return position === 1 ? afterLabel : 'transition'
 }

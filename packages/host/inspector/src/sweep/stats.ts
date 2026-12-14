@@ -1,9 +1,10 @@
 import type {Sweep, SweepCell, SweepChange, SweepProjection} from '../types.js'
 import {countWords, plural} from '../plural.js'
+import {botWeight, judgedFrom, noisyFrom, rareUpTo, shortCommit, signalRank, skippedRank} from '../constants.js'
 
 /** How a change reads: its pull request number, else its short commit. */
 export function changeLabel(change: Pick<SweepChange, 'number' | 'after'>): string {
-  return change.number === null ? change.after.slice(0, 8) : `#${change.number}`
+  return change.number === null ? change.after.slice(0, shortCommit) : `#${change.number}`
 }
 
 /**
@@ -54,11 +55,6 @@ export interface ColumnStats {
   signal: 'noisy' | 'rare' | 'steady' | 'quiet' | 'unknown' | 'partial' | 'failed'
 }
 
-/** Below this many swept changes, a projection's signal isn't judged. */
-const JUDGED_FROM = 4
-/** How much a bot change counts when ranking, as a share of another change (`BOT_SHARE` in the CLI's signal.rs). */
-const BOT_WEIGHT = 1 / 4
-
 /** Whether a cell's change added or removed what the projection describes, or lacked it on both sides: not judged. */
 const outside = (cell: SweepCell) => cell.status !== 'failed' && cell.presence !== undefined
 
@@ -75,12 +71,11 @@ export function columnStats(projection: string, cells: readonly SweepCell[]): Co
   const changed = mine.filter(cell => cell.status === 'changed' && !cell.versionOnly)
   const versionOnly = mine.filter(cell => cell.status === 'changed' && cell.versionOnly).length
   const counts = changed.map(cell => cell.changes ?? 0).toSorted((a, b) => a - b)
-  const middle = Math.floor(counts.length / 2)
-  const median = counts.length === 0 ? 0 : counts.length % 2 ? counts[middle]! : (counts[middle - 1]! + counts[middle]!) / 2
+  const median = medianOf(counts)
   const judgedCells = mine.filter(cell => cell.status !== 'failed')
   const judged = judgedCells.length
   const failed = mine.length - judged
-  const weight = (cell: SweepCell) => (cell.bot ? BOT_WEIGHT : 1)
+  const weight = (cell: SweepCell) => (cell.bot ? botWeight : 1)
   const bots = changed.filter(cell => cell.bot).length
   const others = judged - judgedCells.filter(cell => cell.bot).length
   const weighted = changed.reduce((sum, cell) => sum + weight(cell), 0)
@@ -88,19 +83,7 @@ export function columnStats(projection: string, cells: readonly SweepCell[]): Co
   const ratio = of ? weighted / of : 0
   // Any failure is said, never read as a projection that showed nothing.
   const [added, removed, absent] = [presence('added'), presence('removed'), presence('absent')]
-  const signal = failed
-    ? judged + added + removed + absent
-      ? 'partial'
-      : 'failed'
-    : judged < JUDGED_FROM
-      ? 'unknown'
-      : changed.length === 0 || (changed.length === bots && others >= JUDGED_FROM)
-        ? 'quiet'
-        : ratio >= 0.8
-          ? 'noisy'
-          : ratio <= 0.25
-            ? 'rare'
-            : 'steady'
+  const signal = columnSignal({failed, judged, outside: added + removed + absent, changed: changed.length, bots, others, ratio})
   return {swept: all.length, changed: changed.length, bots, weighted, versionOnly, failed, added, removed, absent, median, signal}
 }
 
@@ -127,25 +110,19 @@ export function statsText(stats: ColumnStats): {summary: string; hint?: string} 
     partial: "Failed on some changes, so it isn't judged; a failed cell says why",
     noisy: 'Changes on nearly every change; may be noisy',
     rare: 'Rarely changes; shows up for structural work',
-    quiet: stats.bots
-      ? 'Changed only on bot updates here'
-      : stats.versionOnly
-        ? 'Only versions changed here (dependency or action bumps)'
-        : "Didn't change here; may not suit this repository",
+    quiet: quietHint(stats),
     steady: undefined,
     unknown: presence.length ? "What it describes isn't on both sides of most of these changes, so it isn't judged" : undefined,
   }[stats.signal]
   return hint ? {summary, hint} : {summary}
 }
 
-const SIGNAL_RANK: Record<ColumnStats['signal'], number> = {rare: 0, steady: 1, unknown: 2, partial: 3, noisy: 4, quiet: 5, failed: 6}
-
 /**
  * Projections in signal order: structural ones first, then steady, partly failed, noisy, quiet and failed ones; skipped
  * ones last.
  */
 export function bySignal(rows: readonly SweepProjection[], cells: readonly SweepCell[]): SweepProjection[] {
-  const rank = (row: SweepProjection) => (row.status === 'ready' ? SIGNAL_RANK[columnStats(row.projection, cells).signal] : 7)
+  const rank = (row: SweepProjection) => (row.status === 'ready' ? signalRank[columnStats(row.projection, cells).signal] : skippedRank)
   return rows.toSorted(
     (a, b) =>
       rank(a) - rank(b) ||
@@ -169,4 +146,38 @@ export function signalCounts(sweep: Pick<Sweep, 'cells' | 'projections'>): Map<s
     }
   }
   return counts
+}
+
+/** The middle of sorted counts: the middle one, or the mean of the middle two; 0 for none. */
+function medianOf(sorted: readonly number[]): number {
+  if (sorted.length === 0) return 0
+  const middle = Math.floor(sorted.length / 2)
+  return sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2
+}
+
+/**
+ * A column's signal: partial or failed when any change failed (partial if any other ran); unknown before enough were
+ * judged; quiet when nothing changed, or only bot changes did once enough others were judged; else noisy, rare or
+ * steady by the weighted share of changes.
+ */
+function columnSignal(facts: {
+  failed: number
+  judged: number
+  outside: number
+  changed: number
+  bots: number
+  others: number
+  ratio: number
+}): ColumnStats['signal'] {
+  if (facts.failed) return facts.judged + facts.outside ? 'partial' : 'failed'
+  if (facts.judged < judgedFrom) return 'unknown'
+  if (facts.changed === 0 || (facts.changed === facts.bots && facts.others >= judgedFrom)) return 'quiet'
+  if (facts.ratio >= noisyFrom) return 'noisy'
+  return facts.ratio <= rareUpTo ? 'rare' : 'steady'
+}
+
+/** Why a quiet column is quiet: only bot updates changed it, or only versions changed, else it didn't change here. */
+function quietHint(stats: ColumnStats): string {
+  if (stats.bots) return 'Changed only on bot updates here'
+  return stats.versionOnly ? 'Only versions changed here (dependency or action bumps)' : "Didn't change here; may not suit this repository"
 }

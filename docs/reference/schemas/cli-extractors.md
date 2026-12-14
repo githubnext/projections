@@ -30,7 +30,7 @@ No other properties are allowed.
 | `access` | `"files"` or `"checkout"` | Yes | File reads only, or a checkout. |
 | `determinism` | `"pure"` or `"environmental"` or `"observed"` | Yes |  |
 | `inputs` | map of string | Yes | Its inputs, each with what it means. |
-| `template` | [Projection definition](definition.md) | Yes | The definition `projections init --extractor` writes. |
+| `template` | [Projections projection definition](definition.md) | Yes | The definition `projections init --extractor` writes. |
 | `detects` | array of string | Yes | The file patterns that mean it may apply. |
 | `relevance` | array of string | Yes | Its default relevance hints for its template's inputs: globs, relative to the project, naming the files whose changes may change what it shows. A definition without `relevance` gets these for its own inputs; empty when any file may. |
 | `configuration` | array of string |  | Its own configuration globs for its template's inputs: relative to the project, naming repository files that shape what it produces without being what it describes, such as an OpenRewrite recipe. Each extraction records their digests with those of its definition's `configuration`; empty when it reads none. |

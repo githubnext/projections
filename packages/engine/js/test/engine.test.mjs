@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import {test} from 'node:test'
 import {createNativeEngine, EngineError} from '../dist/native.js'
 import {createWasmEngine} from '../dist/browser.js'
-import {comparatorCases, engineCases} from './vectors.mjs'
+import {comparatorCases, engineCall, engineCases} from './vectors.mjs'
 
 const noop = () => undefined
 
@@ -18,23 +18,10 @@ const corpus = JSON.parse(await readFile(new URL('../../../schemas/fixtures/conf
 corpus.cases.push(...engineCases)
 const state = (entities = [], relationships = [], schema = 'graph/v0') => ({protocolVersion: 0, schema, entities, relationships})
 const node = id => ({id, kind: 'service', label: id})
-const methods = {'parse-json': 'parseJson', 'validate-comparison': 'validateComparison'}
-const argumentsOf = ({operation, extraction, before, after, comparison, json}) =>
-  operation === 'decode' || operation === 'parse-json'
-    ? [json]
-    : operation === 'validate-comparison'
-      ? [before, after, comparison]
-      : operation === 'vary' || operation === 'pair' || operation === 'presence'
-        ? [before, after]
-        : operation === 'review'
-          ? [comparison]
-          : [extraction]
-
 for (const [name, engine] of Object.entries(engines)) {
   for (const item of corpus.cases) {
     test(`${name}: shared corpus ${item.id}`, async () => {
-      const method = methods[item.request.operation] ?? item.request.operation
-      const args = argumentsOf(item.request)
+      const {method, args} = engineCall(item.request)
       if (item.expectError) {
         await assert.rejects(engine[method](...args), error => {
           assert.ok(error instanceof EngineError)

@@ -1,5 +1,6 @@
 import type {InspectorHandle, InspectorSummary} from '../control.js'
 import type {ViewerState} from './state.js'
+import {hexRadix, pageIdBytes} from '../constants.js'
 
 type View = NonNullable<ReturnType<InspectorHandle['view']>>
 
@@ -55,7 +56,7 @@ export function settle(page: ViewerPage, view: View | null) {
  * loopback origin is. `getRandomValues` works in every context.
  */
 export function pageId(): string {
-  return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
+  return Array.from(crypto.getRandomValues(new Uint8Array(pageIdBytes)), byte => byte.toString(hexRadix).padStart(2, '0')).join('')
 }
 
 /** Whether the page shows the view settled (see `viewerMark`), and when not yet, the renderer it waits for or why it can't. */

@@ -3,6 +3,7 @@ import type {RevisionPair} from '../projections/pairs.js'
 import type {Choice, RepositoryFacts} from './model.ts'
 import {choiceName} from './names.ts'
 import {escapeMarkdown, shortCommit} from './recent.ts'
+import {refLimit, shortCommitDigits, subjectLimit} from '../constants.ts'
 
 /*
  * The status bar item's readout of the Viewing choice: the projector mark and the choice's short human name, nothing
@@ -12,10 +13,6 @@ import {escapeMarkdown, shortCommit} from './recent.ts'
  * ends with a spinning `sync` while the tab in front's runs).
  */
 
-/** How long a commit subject (a bookmark, a recent change) may be in the status bar before it is cut with "…". */
-export const subjectLimit = 24
-/** How long each side's name may be in a two-revision comparison. */
-export const refLimit = 20
 /** The product icon (`contributes.icons`): the Projections mark. */
 export const markIcon = '$(projections-mark)'
 /** Added while the tab in front is out of date. */
@@ -62,8 +59,8 @@ export function statusName(
     const key = id.slice('bookmark:'.length)
     return truncate(facts.bookmarks.find(item => item.id === key)?.label ?? key, subjectLimit)
   }
-  if (id.startsWith('pair:')) return choice.title ? truncate(choice.title, subjectLimit) : pair ? pairName(pair, labels) : 'Two revisions'
-  if (id === 'custom') return pair ? pairName(pair, labels) : 'Two revisions'
+  if (id.startsWith('pair:') && choice.title) return truncate(choice.title, subjectLimit)
+  if (id.startsWith('pair:') || id === 'custom') return pair ? pairName(pair, labels) : 'Two revisions'
   return truncate(choiceName(choice, facts), subjectLimit)
 }
 
@@ -72,6 +69,8 @@ export function sideDetail(ref: string, label: SideLabel | undefined): string {
   if (ref === 'working-tree' || label?.kind === 'working-tree') return 'your files'
   const commit = label?.commit ?? (/^[0-9a-f]{40}$/u.test(ref) ? ref : undefined)
   const name = label?.name ?? ref
-  if (commit && (label?.kind === 'commit' || name === commit || name === commit.slice(0, 8))) return `\`${shortCommit(commit)}\``
+  if (commit && (label?.kind === 'commit' || name === commit || name === commit.slice(0, shortCommitDigits))) {
+    return `\`${shortCommit(commit)}\``
+  }
   return commit ? `${escapeMarkdown(name)} \`${shortCommit(commit)}\`` : escapeMarkdown(name)
 }

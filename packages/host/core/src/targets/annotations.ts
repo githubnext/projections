@@ -38,15 +38,7 @@ export function placeAnnotations(
   const marks = [...byRow].map(([id, list]) => {
     const counted = list.filter(item => item.count !== undefined)
     const count = counted.length ? counted.reduce((sum, item) => sum + item.count!, 0) : undefined
-    const tone: AnnotationTone | undefined = list.some(item => item.tone === 'attention')
-      ? 'attention'
-      : list.every(item => item.tone === 'done')
-        ? 'done'
-        : list.every(item => item.tone === 'subtle')
-          ? 'subtle'
-          : list.some(item => item.tone)
-            ? 'neutral'
-            : undefined
+    const tone = combinedTone(list.map(item => item.tone))
     const label = list.length === 1 ? list[0]!.label : undefined
     const shape = combinedShape(list.map(item => item.shape))
     return {
@@ -86,4 +78,12 @@ export function mergeMarks(embedder: readonly Mark[], host: readonly Mark[]): Ma
     }
   })
   return [...merged, ...own.values()]
+}
+
+/** The tone a row's annotations share: attention if any asks for it; done or subtle when all are; neutral when any has one. */
+function combinedTone(tones: readonly (AnnotationTone | undefined)[]): AnnotationTone | undefined {
+  if (tones.includes('attention')) return 'attention'
+  if (tones.every(tone => tone === 'done')) return 'done'
+  if (tones.every(tone => tone === 'subtle')) return 'subtle'
+  return tones.some(tone => tone !== undefined) ? 'neutral' : undefined
 }

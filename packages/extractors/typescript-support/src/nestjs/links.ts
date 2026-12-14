@@ -2,14 +2,19 @@ import {compareIds} from '../values.js'
 import {declaredDependencies, lookup} from './metadata.js'
 import type {Dependency, Graph, NestModule, Registration, Wrapper} from './model.js'
 
+/** An injection Nest resolved: one registration's request, satisfied by another. */
 export interface Link {
   from: Registration
   to: Registration
+  /** What `from` requested, when its declaration is known. */
   dependency: Dependency | undefined
+  /** `authoritative` from Nest's serialized graph; `derived` from Nest's own lookup of a token it left out. */
   confidence: 'authoritative' | 'derived'
+  /** Whether `from` is an alias (`useExisting`) forwarding to `to`. */
   alias: boolean
 }
 
+/** Every registration, by its wrapper and by the wrapper's Nest ID. */
 export interface Registrations {
   byWrapper: Map<Wrapper, Registration>
   byId: Map<string, Registration>

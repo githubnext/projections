@@ -20,6 +20,7 @@ import {bySignal, signalCounts} from './stats.js'
 import {SweepTable, type Adoptable} from './table.js'
 import {useThumbnailQueue} from './thumbnails.js'
 import {sweepPollMachine} from './poll.js'
+import {sweepLastDefault, sweepLastMax, sweepTooltipDelayMs} from '../constants.js'
 
 const message = (failure: unknown) => (failure instanceof Error ? failure.message : String(failure))
 
@@ -53,7 +54,7 @@ export function SweepGrid({
   selected: ReadonlySet<string>
   onSelect: (id: string, selected: boolean) => void
 }) {
-  const [last, setLast] = useState(20)
+  const [last, setLast] = useState(sweepLastDefault)
   const [order, setOrder] = useState<'signal' | 'name'>('signal')
   const [changedOnly, setChangedOnly] = useState(false)
   const queue = useThumbnailQueue(api)
@@ -99,7 +100,7 @@ export function SweepGrid({
   const total = projections.filter(row => row.status === 'ready').length * (sweep?.changes.length ?? 0)
 
   return (
-    <TooltipProvider delayDuration={250}>
+    <TooltipProvider delayDuration={sweepTooltipDelayMs}>
       <section aria-labelledby="pi-sweep-title" className="pj:flex pj:flex-col pj:gap-3">
         <div className="pj:flex pj:flex-wrap pj:items-end pj:justify-between pj:gap-3">
           <div className="pj:flex pj:max-w-3xl pj:flex-col pj:gap-1">
@@ -127,14 +128,14 @@ export function SweepGrid({
                 id="pi-sweep-last"
                 type="number"
                 min={1}
-                max={100}
+                max={sweepLastMax}
                 value={last}
-                onChange={event => setLast(Math.min(100, Math.max(1, Number(event.target.value) || 1)))}
+                onChange={event => setLast(Math.min(sweepLastMax, Math.max(1, Number(event.target.value) || 1)))}
                 className="pj:w-20"
               />
             </div>
             <Button type="submit" size="sm" variant={sweep ? 'outline' : 'default'} disabled={running}>
-              {running ? (labels?.running ?? 'Sweeping…') : sweep ? (labels?.again ?? 'Sweep again') : (labels?.run ?? 'Sweep')}
+              {sweepButtonLabel(running, Boolean(sweep), labels)}
             </Button>
           </form>
         </div>
@@ -198,4 +199,10 @@ export function SweepGrid({
       </section>
     </TooltipProvider>
   )
+}
+
+/** The sweep button's label, a host's own if it gives one: sweeping while it runs, again after a sweep, else the first. */
+function sweepButtonLabel(running: boolean, swept: boolean, labels: SweepLabels | undefined): string {
+  if (running) return labels?.running ?? 'Sweeping…'
+  return swept ? (labels?.again ?? 'Sweep again') : (labels?.run ?? 'Sweep')
 }

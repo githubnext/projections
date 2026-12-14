@@ -17,6 +17,7 @@ const events = [
   {type: 'controls', controls: []},
   {type: 'steps', ends: [0.5], slots: 3},
   {type: 'aspect', ratio: 2},
+  {type: 'width', px: 640},
   {type: 'height', px: 300},
   {type: 'legend', items: [{label: 'Added', shape: 'swatch', token: 'color-added-muted'}]},
   {type: 'legend', items: []},
@@ -74,6 +75,9 @@ test('the pane reports its status, failure and what its renderer said, as PaneSt
   assert.equal(paneStateOf(state).renderedInit, undefined)
   const aspect = paneLifecycle.transition(state, {type: 'aspect', ratio: 2}).state
   assert.equal(paneLifecycle.transition(aspect, {type: 'aspect', ratio: 2}).state, aspect, 'the same report changes nothing')
+  const width = paneLifecycle.transition(state, {type: 'width', px: 640}).state
+  assert.equal(paneStateOf(width).width, 640)
+  assert.equal(paneLifecycle.transition(width, {type: 'width', px: 640}).state, width, 'the same width changes nothing')
   send({type: 'failed', message: 'navigated'})
   assert.deepEqual([paneStateOf(state).status, paneStateOf(state).message], ['failed', 'navigated'])
   send({type: 'revealed'})

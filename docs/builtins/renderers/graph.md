@@ -195,7 +195,11 @@ what kind of thing it is at a glance: a package box for packages (and their
 summary cards), and the `module` icon for workspace members, projects and
 project references, the repository's own code. A long dotted package name
 (`Microsoft.Extensions.Logging.Abstractions`) wraps after its dots onto up to
-three lines instead of being cut short, so cards stay narrow and names whole.
+three lines instead of being cut short, so cards stay narrow and names whole. A
+package a dependency installs under another name, such as an npm alias
+(`"web-vitals-soft-navs": "npm:web-vitals@6.2.1"`), says so under its name
+(`imported as web-vitals-soft-navs`, or `also imported as …` when other
+dependents use its own name), from the dependency's `data.alias`.
 
 Because lockfiles often resolve hundreds of packages, this presentation surfaces
 what explains a change and summarizes the rest:
@@ -260,7 +264,7 @@ The host provides these controls; set their starting values by ID in
 | `graph`, `graph-horizontal`, `dag`, `architecture` | Tags (offered with Badges) | `tags` | `none`, or a field (`/data/runs`) | `none` |
 | `graph`, `graph-horizontal`, `dag`, `architecture` | Color by | `colorBy` | `none`, `kind`, or a field of strings, numbers or booleans (`/data/scope`) | `none` |
 | `graph`, `graph-horizontal`, `dag`, `architecture` | Relationships (offered when two or more relationship kinds are drawn) | `relationships` | `all`, or one relationship kind (`depends-on`) | `all` |
-| `graph`, `graph-horizontal`, `dag`, `architecture` | Relationship colors (offered when two or more relationship kinds are drawn) | `relationshipColors` | `true`, `false` | `true` when two cards are linked by relationships of different kinds, otherwise `false` |
+| `graph`, `graph-horizontal`, `dag`, `architecture` | Relationship colors (offered when two or more relationship kinds are drawn) | `relationshipColors` | `true`, `false` | `true` when two cards are linked by relationships of different kinds that no declared vocabulary labels, otherwise `false` |
 | `infrastructure` | Dependents | `dependents` | `true`, `false` | `true` |
 | `dependencies` | All packages | `transitive` | `true`, `false` | `false` |
 | `dependencies` | Every dependency | `paths` | `true`, `false` | `false` |
@@ -333,7 +337,14 @@ diffs), summarizing nested object changes in one line (`2 more fields changed`)
 with full details in the host's details panel. A list that changed in one or two
 places shows each place by its path (`payload[5].type: string → number`), and a
 value too long for the card shows only the part that changed, with `…` for the
-rest.
+rest. A modified relationship's changes are listed on the card it points to, led
+by the card it comes from, and by its kind when relationships of more than one
+kind join the same two cards (`← webfrontend (waits for) conditional`), so an
+Aspire resource's reference and wait for another read apart. Relationships carry
+no labels, except where relationships of more than one kind join two cards: they
+are drawn as one arrow labelled with each kind (`references · waits for`), in
+the words the extraction's vocabulary declares, or, where they changed
+differently, as an arrow and a label each.
 
 - **Color by** adds a colored accent stripe along each card's leading edge based
   on its kind or a field value (booleans show the field name or `not <field>`).
@@ -342,7 +353,8 @@ rest.
   always keeping containment boundaries), which helps untangle dense graphs.
 - **Relationship colors** gives each relationship kind its own distinct color.
   It starts on when two cards are linked by relationships of different kinds,
-  which would otherwise look the same.
+  which would otherwise look the same, unless the extraction's vocabulary labels
+  them: then they are drawn as one labelled arrow instead.
 
 Colors come from the theme's categorical palette—never from change colors—and
 card values never collide with relationship colors. If every value in a field is

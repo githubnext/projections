@@ -6,6 +6,7 @@ import {Input} from './components/input.js'
 import {Label} from './components/label.js'
 import {cn} from './lib/utils.js'
 import {ToolbarPopover} from './toolbar-popover.js'
+import {filterCollapseMs} from '../constants.js'
 
 /**
  * A Filter button that expands into the "Filter rows" find field (and stays expanded while a query applies), with the
@@ -143,7 +144,7 @@ export function FilterButton({
             // Collapse once the click that moved focus away has landed: the row can rewrap when the field collapses.
             setTimeout(() => {
               if (document.activeElement !== input.current) collapse(false)
-            }, 300)
+            }, filterCollapseMs)
           }}
         />
         {active && (

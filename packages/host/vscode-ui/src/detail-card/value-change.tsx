@@ -1,4 +1,5 @@
-const short = (text: string) => (text.length > 160 ? `${text.slice(0, 157)}…` : text)
+import {shortValueKept, shortValueLength} from '../constants.js'
+const short = (text: string) => (text.length > shortValueLength ? `${text.slice(0, shortValueKept)}…` : text)
 
 /**
  * A value that changed, in the renderer kit's `ValueChange` vocabulary: the old value struck through in a removed

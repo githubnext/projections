@@ -2,6 +2,7 @@ import {spawn, type ChildProcess} from 'node:child_process'
 import {createInterface} from 'node:readline'
 import {createRpcClient} from './runner/rpc.ts'
 import {noop} from './noop.ts'
+import {msPerSecond, serveStartMs, serveStopMs, unexpectedQuoted} from './constants.ts'
 
 // The JSON-RPC client and the CLI's location and compatibility; this module starts the backend and reads its answers.
 // Its modules import each other with `.ts` specifiers, which Node loads from source (unit tests, scripts/tools.mjs).
@@ -113,7 +114,9 @@ export function parseInfo(value: unknown): RunnerInfo {
     typeof info.trusted !== 'boolean' ||
     typeof info.explore !== 'boolean'
   ) {
-    throw new Error(`projections serve speaks an unsupported protocol: ${(JSON.stringify(value) as string | undefined)?.slice(0, 200)}`)
+    throw new Error(
+      `projections serve speaks an unsupported protocol: ${(JSON.stringify(value) as string | undefined)?.slice(0, unexpectedQuoted)}`,
+    )
   }
   return info as RunnerInfo
 }
@@ -168,7 +171,7 @@ export async function startRunner({
   repository,
   trust,
   log,
-  timeoutMs = 20_000,
+  timeoutMs = serveStartMs,
   check,
   args: extra = [],
 }: {
@@ -205,14 +208,14 @@ export async function startRunner({
     child.stdin!.end()
     const kill = setTimeout(() => {
       child.kill('SIGTERM')
-    }, 3000)
+    }, serveStopMs)
     void exited.then(() => clearTimeout(kill))
   }
   try {
     const initialized = await Promise.race([
       client.call('initialize'),
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error(`projections serve did not start within ${timeoutMs / 1000} seconds`)), timeoutMs)
+        timer = setTimeout(() => reject(new Error(`projections serve did not start within ${timeoutMs / msPerSecond} seconds`)), timeoutMs)
       }),
     ])
     const info = parseInfo(initialized.result)

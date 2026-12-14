@@ -68,7 +68,11 @@ scrolling synchronized between them.
   every pane so both sides of a side-by-side view keep the same layout. The SDK
   sets `data-selectable="false"` on the document root, so the SDK's ring
   stylesheet draws no hover or selection rings. Keyboard focus rings still
-  appear on controls that take focus. The kit handles the rest for you.
+  appear on controls that take focus. The kit handles the rest for you. Once
+  your handlers have handled an `init` or `environment`, the SDK marks the root
+  `data-handled-color-mode` with its color mode, which
+  `--png --theme light,dark` waits for before capturing your frame in the new
+  theme.
 - `action` carries the `id` of a triggered `action` control.
 - `filter` (capability `filter`) carries `query`, `changesOnly`, `ids` (matching
   selection IDs, or `null`), and `scope` (what to lay out in Changes scope). Lay
@@ -105,6 +109,11 @@ scrolling synchronized between them.
   content across the whole transition, 0.01–100) so hosts can stack wide
   side-by-side panes vertically; the kit's `useFitScale` sends this
   automatically.
+- `width` optionally reports `px`, the frame width that draws the content whole
+  at its own size with the room around it, across the whole transition, so a
+  host that sizes its box to the content (an image that hugs it) can give the
+  frame that width; the kit's `useFitScale` sends this automatically. Renderers
+  whose content fills whatever width they are given omit it.
 - `steps` reports `ends` (increasing progress values in 0..1 where playback can
   hold) and optional `slots` (total step slots including reading time,
   `timelineSlots`) so the host can compute default playback pacing.

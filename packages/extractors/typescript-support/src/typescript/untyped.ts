@@ -23,6 +23,11 @@ export function untypedModules(program: ts.Program): UntypedModule | undefined {
   }
 }
 
+/** The resolution a source file cached for a module name, if it keeps a cache (older compilers). */
+function cachedResolution(source: ts.SourceFile, name: string, mode: ts.ResolutionMode) {
+  return cached(source) ? source.resolvedModules.get(name, mode) : undefined
+}
+
 /**
  * What a module specifier in `program` resolved to, as the compiler keeps it: on the program from TypeScript 5.3, on
  * the source file before. Undefined when it didn't resolve.
@@ -30,11 +35,10 @@ export function untypedModules(program: ts.Program): UntypedModule | undefined {
 export function resolvedModule(program: ts.Program, specifier: ts.StringLiteralLike): Resolution['resolvedModule'] {
   const source = specifier.getSourceFile()
   const mode = ts.getModeForUsageLocation(source, specifier, program.getCompilerOptions())
+  // The program's resolution when it resolves on demand, else the source file's cached one, if it has any.
   const found = resolving(program)
     ? program.getResolvedModule(source, specifier.text, mode)
-    : cached(source)
-      ? source.resolvedModules.get(specifier.text, mode)
-      : undefined
+    : cachedResolution(source, specifier.text, mode)
   return found?.resolvedModule
 }
 

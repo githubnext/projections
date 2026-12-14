@@ -28,8 +28,8 @@ One projection's (or bookmark's) result: its document, or why it failed.
 | `id` | string | Yes | The projection or bookmark, as requested: an error keeps an ID that names neither. |
 | `status` | `"extracted"` or `"changed"` or `"unchanged"` or `"head-only"` or `"base-only"` or `"error"` | Yes | `extracted` (show), `changed` or `unchanged` (compared), `head-only` or `base-only` (one revision defines it, shown alone), or `error`. |
 | `projectionId` | [`identifier`](definition.md#identifier) |  | A bookmark's projection, for `bookmark run`, whose `id` is the bookmark's. |
-| `extraction` | [Saved extraction](extraction-document.md) |  |  |
-| `comparison` | [Saved comparison](comparison-document.md) |  |  |
+| `extraction` | [Projections saved extraction](extraction-document.md) |  |  |
+| `comparison` | [Projections saved comparison](comparison-document.md) |  |  |
 | `notices` | array of string |  |  |
 | `review` | object |  | The engine's review counts of a comparison. |
 | `review.reviewable` | integer | Yes | At least 0. At most 9007199254740991. |
@@ -37,8 +37,8 @@ One projection's (or bookmark's) result: its document, or why it failed.
 | `review.identity` | integer | Yes | At least 0. At most 9007199254740991. |
 | `review.variation` | integer | Yes | At least 0. At most 9007199254740991. |
 | `diagnostics` | array of [`diagnostic`](cli-error.md#diagnostic) |  | Why it failed, for `error`. |
-| `definition` | [Projection definition](definition.md) |  | Its definition, for `error` once it resolved. |
-| `verification` | [Verification](verification.md) |  | What enforcing the projection's structural rules found in its extraction (`show --all`), when it has a rules file. |
+| `definition` | [Projections projection definition](definition.md) |  | Its definition, for `error` once it resolved. |
+| `verification` | [Projections verification](verification.md) |  | What enforcing the projection's structural rules found in its extraction (`show --all`), when it has a rules file. |
 | `verificationDiagnostics` | array of [`diagnostic`](cli-error.md#diagnostic) |  | Why the projection's rules couldn't be enforced: an invalid rules file, say. |
 
 No other properties are allowed.

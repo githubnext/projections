@@ -3,7 +3,7 @@
 // the artifact of the base branch's push run of the commit the merge commit merges into, downloads both, checks they
 // are what those runs should have uploaded, and installs the CLI to compare them with: the newer of the releases that
 // produced them. It extracts nothing, fetches no commit and runs nothing from the pull request; its token reads
-// Actions artifacts and the pull request. render.mjs, which gets no token, finds everything it needs in one
+// Actions artifacts and the pull request, and the install, which takes none, never gets it. render.mjs, which gets no token, finds everything it needs in one
 // directory (plan.json, head/, base/ and the CLI).
 import {spawnSync} from 'node:child_process'
 import {appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
@@ -12,6 +12,7 @@ import {fileURLToPath} from 'node:url'
 import {gitHub} from '../github.mjs'
 import {commitSha} from '../lib.mjs'
 import {associatedPullRequests, runPullRequest} from '../run-pull-request.mjs'
+import {tokenVariables} from '../tools.mjs'
 import {unzip, writeFiles} from '../zip.mjs'
 import {
   annotation,
@@ -184,12 +185,14 @@ if (environment.PROJECTIONS_TEST_CLI) {
   version = spawnSync(cli, ['--version'], {encoding: 'utf8'}).stdout.trim()
 } else {
   const install = fileURLToPath(new URL('../install.mjs', import.meta.url))
+  const withoutTokens = Object.fromEntries(Object.entries(environment).filter(([name]) => !tokenVariables.includes(name)))
   for (const tag of tags) {
     const outputs = path.join(temporary, 'projections-install-outputs.txt')
     writeFileSync(outputs, '')
     const result = spawnSync(process.execPath, [install], {
       stdio: 'inherit',
-      env: {...environment, INPUT_VERSION: tag ?? 'latest', INPUT_BUILD_FROM_SOURCE: 'false', GITHUB_OUTPUT: outputs},
+      // The install takes no token, so this step's never reaches it.
+      env: {...withoutTokens, INPUT_VERSION: tag ?? 'latest', INPUT_BUILD_FROM_SOURCE: 'false', GITHUB_OUTPUT: outputs},
     })
     if (result.status !== 0) {
       console.log(`::warning title=Projections pull request comparison::Could not install the CLI ${tag ?? 'latest'}`)

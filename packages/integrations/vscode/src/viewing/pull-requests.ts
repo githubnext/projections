@@ -1,6 +1,7 @@
 import type {FolderModel} from '../folder-model.js'
 import type {ViewingHost} from './types.js'
 import {noop} from '../noop.ts'
+import {pullRequestKnownMs} from '../constants.ts'
 
 /** Each folder's current branch's open pull request, asked of `gh` at most every five minutes per branch. */
 export class PullRequests {
@@ -24,7 +25,7 @@ export class PullRequests {
     const key = model.folder.uri.toString()
     const known = this.pulls.get(key)
     if (!branch || branch === model.pairs?.defaultBranch) return
-    if (known?.branch === branch && Date.now() - known.at < 300_000) return
+    if (known?.branch === branch && Date.now() - known.at < pullRequestKnownMs) return
     this.pulls.set(key, {branch, at: Date.now()})
     void this.host.pullRequest(model.folder, branch).then(number => {
       this.pulls.set(key, {branch, number, at: Date.now()})

@@ -14,6 +14,7 @@ import {repository} from './new-projection/steps.js'
 import {title, Wizard} from './new-projection/wizard.js'
 import {byTitle} from './projections/definitions.js'
 import type {Runner} from './runner.js'
+import {nextTickMs} from './constants.ts'
 
 type Pick = <Item extends vscode.QuickPickItem>(
   items: readonly Item[],
@@ -102,7 +103,7 @@ export function registerNewProjection(host: NewProjectionHost) {
         wizard.shownInput.value = value
         // The extension host sends the value on its next tick: accept once the workbench has it.
         await new Promise(resolve => {
-          setTimeout(resolve, 200)
+          setTimeout(resolve, nextTickMs)
         })
         await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem')
       },

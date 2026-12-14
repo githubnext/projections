@@ -15,7 +15,11 @@ type MessageOf<O extends Op> = Partial<Extract<ControlMessage, {op: O}>>
 type Ready = (loaded: boolean) => Promise<InspectorHandle>
 type Operation<O extends Op> = (message: MessageOf<O>, ready: Ready) => unknown
 
-const text = (value: unknown) => (value === undefined ? undefined : typeof value === 'string' ? value : JSON.stringify(value))
+/** A view action's value as text: as it is when a string, else as JSON; nothing stays nothing. */
+function text(value: unknown): string | undefined {
+  if (value === undefined) return undefined
+  return typeof value === 'string' ? value : JSON.stringify(value)
+}
 
 /** The editor's title actions on a projection tab's view: how it shows, its mode, playback, changes only and actions. */
 function runViewAction(view: View | null | undefined, {action, value}: MessageOf<'view'>) {

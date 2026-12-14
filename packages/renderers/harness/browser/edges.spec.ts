@@ -120,8 +120,9 @@ for (const {key} of graphs) {
     }
 
     // Tab moves through the edges' hit targets in their order, whichever is ringed: from a synthetic edge where there
-    // is one, which its own focus highlights.
-    const hits = stage.frame.locator('.graph-link > .edge-hit')
+    // is one, which its own focus highlights. A relationship an edge label's arrow draws (`data-merged-into`) is
+    // inspected through that arrow, so it takes no focus of its own.
+    const hits = stage.frame.locator('.graph-link:not([data-merged-into]) > .edge-hit')
     const order = await hits.evaluateAll(all => all.map(hit => hit.parentElement?.getAttribute('data-edge-key') ?? ''))
     const from = Math.max(0, order.indexOf(synthetic?.key ?? ''))
     if (order.length - from >= 3) {

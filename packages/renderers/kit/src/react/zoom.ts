@@ -16,16 +16,13 @@ import {
   type StageZoomOptions,
 } from '../zoom.js'
 import {pageWheel, useDragPan} from './drag-pan.js'
+import {inputEvents, scrollKeys} from './scroll-input.js'
 import {useStageCover, useStageInsetTop} from './shell/frame.js'
 import {useControlActions} from './shell/mount.js'
 import type {RendererProps} from './shell/props.js'
 import {viewCentre} from '../constants.js'
 
 const topLeft: ScrollStart = {x: 0, y: 0}
-
-/** Input by which a person scrolls a view themselves. */
-const inputEvents = ['wheel', 'pointerdown', 'touchstart', 'keydown'] as const
-const scrollKeys = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', ' '])
 
 /**
  * Keeps the point at the middle of a scroll container in the middle when the

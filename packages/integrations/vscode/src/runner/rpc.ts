@@ -1,5 +1,6 @@
 import {createInterface} from 'node:readline'
 import type {Readable, Writable} from 'node:stream'
+import {unexpectedQuoted} from '../constants.ts'
 
 /** A JSON-RPC 2.0 client over newline-delimited JSON: requests with ids, cancellation and notifications. */
 export interface RpcClient {
@@ -37,7 +38,7 @@ export function createRpcClient({input, output, log}: {input: Readable; output: 
     try {
       message = JSON.parse(line) as typeof message
     } catch {
-      log?.(`The backend wrote a line that isn't JSON: ${line.slice(0, 200)}`)
+      log?.(`The backend wrote a line that isn't JSON: ${line.slice(0, unexpectedQuoted)}`)
       return
     }
     if (typeof message?.method === 'string') {

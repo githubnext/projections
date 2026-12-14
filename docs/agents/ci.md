@@ -79,7 +79,8 @@ The Action automatically runs every projection defined in your repository, so
 adopting more projections later requires no CI changes.
 
 To run the same CLI in a later step of the job, use the step's `cli-path`
-output: see [Running the Action's CLI](https://github.com/githubnext/projections/blob/main/docs/setup/action-cli.md).
+output: see
+[Running the Action's CLI](https://github.com/githubnext/projections/blob/main/docs/setup/action-cli.md#running-it-in-a-later-step).
 
 ## The commands
 
@@ -246,13 +247,11 @@ and gives the commands that [compare it](#comparing-a-pull-request) with
 `projections compare --ci`.
 
 Before running anything, the Action downloads the matching CLI binary for the
-runner's OS and architecture from GitHub Releases and verifies both its
-`.sha256` digest and its build provenance attestation via
-`gh attestation verify`. By default, it picks the CLI release matching the
-Action's version tag: `@v0.1.0` installs v0.1.0, and `@v0` tracks the latest
-stable v0 release without jumping to v1. Each stable release advances its major
-tag (`v0`), while pinning a commit SHA, branch, or `@latest` installs the latest
-release.
+runner's OS and architecture from GitHub Releases and verifies its `.sha256`
+digest and its attestation, with no token
+([where the CLI comes from](https://github.com/githubnext/projections/blob/main/docs/setup/action-cli.md#where-it-comes-from)). By default, it
+installs the Action's version: `@v0.7.0` installs v0.7.0, and `@v0` the release
+`v0` points to. A commit SHA, branch, or `@latest` installs the latest release.
 
 <!-- prettier-ignore -->
 | Input | Default | Meaning |
@@ -268,9 +267,10 @@ release.
 | `sarif` | `false` | Upload the structural verification to [code scanning](https://github.com/githubnext/projections/blob/main/docs/guides/structural-verification.md#sarif-and-code-scanning) instead of annotating its violations. Needs `security-events: write`, and in a private repository `actions: read` and GitHub Code Security. Skipped from forks' pull requests. |
 | `snapshots` | none | Projection IDs to render as PNG [snapshots](#snapshots), light and dark. |
 | `snapshots-commit`, `snapshots-path`, `snapshots-commit-message`, `snapshots-branch` | | Deprecated: the [publish command](#publishing-snapshots) replaces them. |
-| `version` | the Action's version | A CLI release such as `v0.1.0`, a major version such as `v0` (its newest stable release), or `latest`. |
+| `version` | the Action's version | A CLI release such as `v0.7.0`, a major version such as `v0` (on an Action at that tag), or `latest`, which trusts github.com's redirect to pick the version (never older than the Action's own): pin an exact tag for rollback resistance. |
 | `build-from-source` | `false` | Build the CLI from the Action's source instead (needs Rust), for testing unreleased versions. |
-| `working-directory`, `artifact-name`, `hosted-url`, `token`, `cli-repository` | | Less common settings, documented in `action.yml`. |
+| `cli-path` | none | A CLI an earlier step installed and verified, which the Action neither downloads nor verifies: for GitHub Enterprise Server syncing actions with actions-sync (no release assets), or a runner that can't reach github.com's release assets or Sigstore ([more](https://github.com/githubnext/projections/blob/main/docs/setup/action-cli.md#a-cli-the-action-doesnt-install)). |
+| `working-directory`, `artifact-name`, `hosted-url`, `token` | | Less common settings, documented in `action.yml`. |
 
 ### Not produced
 

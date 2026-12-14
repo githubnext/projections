@@ -21,6 +21,7 @@ import type {InspectorComparison} from './props.js'
 import type {Artifact} from './artifacts.js'
 import {workingTree} from './revisions.js'
 import type {Rows} from './use-extractions.js'
+import {httpNotFound} from '../constants.js'
 
 const customManifest: RendererManifest = {format: 'projections.renderer', version: 0, name: 'custom', title: 'Custom', handles: []}
 
@@ -100,7 +101,7 @@ export function useComparison({
             ? await api.rulesFile(chosen.slice('file:'.length), definitionOf(document), signal)
             : await api.comparator(document.projection.id, definitionOf(document), signal)
       } catch (failure) {
-        if (failure instanceof InspectorRequestError && failure.status === 404) {
+        if (failure instanceof InspectorRequestError && failure.status === httpNotFound) {
           throw new ComparisonError(
             'comparator-unavailable',
             `This local runner does not supply custom comparators (GET /api/comparator returned 404), so the ${what} cannot run here. Update the Projections CLI.`,

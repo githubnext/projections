@@ -57,7 +57,7 @@ A built-in projection that applies to the repository, as a trial definition.
 | `basis.packages` | array of object |  | The packages one candidate shows in one picture. |
 | `basis.reason` | string |  | Why the extractor applies, when explore checked more than a file matching: `python-public-api`’s `a library: pyproject.toml declares a [project] and publishes the package …`. |
 | `adopted` | string or null | Yes | The authored definition that already uses it, if any. |
-| `definition` | [Projection definition](definition.md) | Yes |  |
+| `definition` | [Projections projection definition](definition.md) | Yes |  |
 | `needs` | array of [`need`](#need) |  |  |
 
 No other properties are allowed.

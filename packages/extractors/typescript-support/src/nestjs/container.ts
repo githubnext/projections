@@ -1,31 +1,37 @@
+// The application's NestJS container, read through the repository's own `@nestjs/core`. The root module is loaded and
+// composed in preview mode (`NestFactory.createApplicationContext(root, {preview: true, snapshot: true})`), which scans
+// modules and resolves every dependency without instantiating a provider; the serialized graph Nest's devtools read
+// supplies the resolved edges.
 import path from 'node:path'
-import type {Extraction} from './types.js'
-import {selectTypeScript} from './compiler.js'
-import {loadTypeScript, resolvePackage, startDirectory} from './toolchain.js'
-import {sourcePath, type ExtractorContext} from './shared.js'
-import {composeApplication} from './nestjs/application.js'
-import {installModuleHooks, MODULE_HOOKS} from './nestjs/hooks.js'
-import {compilerOptions, installLoader, moduleFormat, quietly} from './nestjs/loader.js'
-import {MINIMUM_NEST, nearest, optionalString, slash} from './nestjs/model.js'
-import {rootModule} from './nestjs/root.js'
-
-/**
- * `nestjs-di`: the application's NestJS container, read through the repository's
- * own `@nestjs/core`. The root module is loaded and composed in preview mode
- * (`NestFactory.createApplicationContext(root, {preview: true, snapshot: true})`),
- * which scans modules and resolves every dependency without instantiating a
- * provider; the serialized graph Nest's devtools read supplies the resolved edges.
- */
+import {selectTypeScript} from '../compiler.js'
+import {loadTypeScript, resolvePackage, startDirectory} from '../toolchain.js'
+import {sourcePath, type ExtractorContext} from '../shared.js'
+import {composeApplication, type Container} from './application.js'
+import {installModuleHooks, MODULE_HOOKS} from './hooks.js'
+import {compilerOptions, installLoader, moduleFormat, quietly} from './loader.js'
+import {nearest, optionalString, slash} from './model.js'
+import {rootModule} from './root.js'
+import {DECIMAL, MINIMUM_NEST} from '../constants.js'
 
 function version(value: string): [number, number] {
-  const [major, minor] = value.split('.').map(part => Number.parseInt(part, 10))
+  const [major, minor] = value.split('.').map(part => Number.parseInt(part, DECIMAL))
   return [major ?? 0, minor ?? 0]
 }
 
-export async function collectNest(context: ExtractorContext): Promise<Extraction> {
+/** Loading the application runs its code: only a trusted run may. */
+export function requireTrust(context: ExtractorContext): void {
   if (!context.input.capabilities.trusted) {
     throw new Error("nestjs-di loads the application's modules and runs their decorators and module factories; review it and pass --trust.")
   }
+}
+
+/**
+ * Load and compose the application the definition's inputs name, and give `read` its container while it is loaded:
+ * the repository's sources are compiled as Node loads them, the working directory is the project's and what the
+ * application prints goes to stderr. Read every fact `read` needs before it returns.
+ */
+export async function withContainer<T>(context: ExtractorContext, read: (container: Container) => T | Promise<T>): Promise<T> {
+  requireTrust(context)
   const include = optionalString(context, 'include') ?? 'application'
   if (include !== 'application' && include !== 'all') throw new Error('inputs.include must be "application" or "all"')
   const root = await sourcePath(context, '.')
@@ -74,7 +80,7 @@ export async function collectNest(context: ExtractorContext): Promise<Extraction
   process.chdir(project)
   try {
     return await quietly(() =>
-      composeApplication({root, core, moduleFile, moduleName, entry, include, format, loaded: hooks?.loaded ?? []}),
+      composeApplication({root, core, moduleFile, moduleName, entry, include, format, loaded: hooks?.loaded ?? []}, read),
     )
   } finally {
     process.chdir(workingDirectory)

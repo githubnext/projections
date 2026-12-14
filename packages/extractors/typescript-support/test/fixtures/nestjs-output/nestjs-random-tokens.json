@@ -1,0 +1,2289 @@
+{
+  "status": 0,
+  "stdout": {
+    "protocolVersion": 0,
+    "schema": "architecture/v0",
+    "entities": [
+      {
+        "id": "implementation:InternalCoreModule:class:ApplicationConfig@@nestjs/core",
+        "kind": "implementation",
+        "label": "ApplicationConfig",
+        "data": {
+          "type": "ApplicationConfig"
+        }
+      },
+      {
+        "id": "implementation:InternalCoreModule:class:ExternalContextCreator@@nestjs/core",
+        "kind": "implementation",
+        "label": "useFactory()",
+        "data": {
+          "factory": "useFactory"
+        }
+      },
+      {
+        "id": "implementation:InternalCoreModule:class:HttpAdapterHost@@nestjs/core",
+        "kind": "implementation",
+        "label": "useFactory()",
+        "data": {
+          "factory": "useFactory"
+        }
+      },
+      {
+        "id": "implementation:InternalCoreModule:class:InternalCoreModule@@nestjs/core",
+        "kind": "implementation",
+        "label": "InternalCoreModule",
+        "data": {
+          "type": "InternalCoreModule"
+        }
+      },
+      {
+        "id": "implementation:InternalCoreModule:class:LazyModuleLoader@@nestjs/core",
+        "kind": "implementation",
+        "label": "lazyModuleLoaderFactory()",
+        "data": {
+          "factory": "lazyModuleLoaderFactory"
+        }
+      },
+      {
+        "id": "implementation:InternalCoreModule:class:ModuleRef@@nestjs/core",
+        "kind": "implementation",
+        "label": "ModuleRef",
+        "data": {
+          "type": "ModuleRef"
+        }
+      },
+      {
+        "id": "implementation:InternalCoreModule:class:ModulesContainer@@nestjs/core",
+        "kind": "implementation",
+        "label": "useFactory()",
+        "data": {
+          "factory": "useFactory"
+        }
+      },
+      {
+        "id": "implementation:InternalCoreModule:class:Reflector@@nestjs/core",
+        "kind": "implementation",
+        "label": "Reflector",
+        "data": {
+          "type": "Reflector"
+        }
+      },
+      {
+        "id": "implementation:InternalCoreModule:class:SerializedGraph@@nestjs/core",
+        "kind": "implementation",
+        "label": "useFactory()",
+        "data": {
+          "factory": "useFactory"
+        }
+      },
+      {
+        "id": "implementation:InternalCoreModule:string:INQUIRER",
+        "kind": "implementation",
+        "label": "noop()",
+        "data": {
+          "factory": "noop"
+        }
+      },
+      {
+        "id": "implementation:InternalCoreModule:string:REQUEST",
+        "kind": "implementation",
+        "label": "noop()",
+        "data": {
+          "factory": "noop"
+        }
+      },
+      {
+        "id": "implementation:MailModule:class:ApplicationConfig@@nestjs/core",
+        "kind": "implementation",
+        "label": "ApplicationConfig",
+        "data": {
+          "type": "ApplicationConfig"
+        }
+      },
+      {
+        "id": "implementation:MailModule:class:MailModule",
+        "kind": "implementation",
+        "label": "MailModule",
+        "data": {
+          "type": "MailModule"
+        },
+        "evidence": [
+          {
+            "kind": "nestjs",
+            "source": "src/root.module.ts"
+          }
+        ]
+      },
+      {
+        "id": "implementation:MailModule:class:Mailer",
+        "kind": "implementation",
+        "label": "Mailer",
+        "data": {
+          "type": "Mailer"
+        },
+        "evidence": [
+          {
+            "kind": "nestjs",
+            "source": "src/root.module.ts"
+          }
+        ]
+      },
+      {
+        "id": "implementation:MailModule:class:ModuleRef@@nestjs/core",
+        "kind": "implementation",
+        "label": "ModuleRef",
+        "data": {
+          "type": "ModuleRef"
+        }
+      },
+      {
+        "id": "implementation:NotifyModule:class:ApplicationConfig@@nestjs/core",
+        "kind": "implementation",
+        "label": "ApplicationConfig",
+        "data": {
+          "type": "ApplicationConfig"
+        }
+      },
+      {
+        "id": "implementation:NotifyModule:class:ModuleRef@@nestjs/core",
+        "kind": "implementation",
+        "label": "ModuleRef",
+        "data": {
+          "type": "ModuleRef"
+        }
+      },
+      {
+        "id": "implementation:NotifyModule:class:Notifier",
+        "kind": "implementation",
+        "label": "Notifier",
+        "data": {
+          "type": "Notifier"
+        },
+        "evidence": [
+          {
+            "kind": "nestjs",
+            "source": "src/root.module.ts"
+          }
+        ]
+      },
+      {
+        "id": "implementation:NotifyModule:class:NotifyModule",
+        "kind": "implementation",
+        "label": "NotifyModule",
+        "data": {
+          "type": "NotifyModule"
+        },
+        "evidence": [
+          {
+            "kind": "nestjs",
+            "source": "src/root.module.ts"
+          }
+        ]
+      },
+      {
+        "id": "implementation:QueueModule@MailModule:class:ApplicationConfig@@nestjs/core",
+        "kind": "implementation",
+        "label": "ApplicationConfig",
+        "data": {
+          "type": "ApplicationConfig"
+        }
+      },
+      {
+        "id": "implementation:QueueModule@MailModule:class:ModuleRef@@nestjs/core",
+        "kind": "implementation",
+        "label": "ModuleRef",
+        "data": {
+          "type": "ModuleRef"
+        }
+      },
+      {
+        "id": "implementation:QueueModule@MailModule:class:QueueModule",
+        "kind": "implementation",
+        "label": "QueueModule",
+        "data": {
+          "type": "QueueModule"
+        },
+        "evidence": [
+          {
+            "kind": "nestjs",
+            "source": "src/queue.module.ts"
+          }
+        ]
+      },
+      {
+        "id": "implementation:QueueModule@MailModule:class:QueueOptionsHolder",
+        "kind": "implementation",
+        "label": "QueueOptionsHolder",
+        "data": {
+          "type": "QueueOptionsHolder"
+        }
+      },
+      {
+        "id": "implementation:QueueModule@MailModule:string:Queue_email",
+        "kind": "implementation",
+        "label": "useFactory()",
+        "data": {
+          "factory": "useFactory"
+        }
+      },
+      {
+        "id": "implementation:QueueModule@NotifyModule:class:ApplicationConfig@@nestjs/core",
+        "kind": "implementation",
+        "label": "ApplicationConfig",
+        "data": {
+          "type": "ApplicationConfig"
+        }
+      },
+      {
+        "id": "implementation:QueueModule@NotifyModule:class:ModuleRef@@nestjs/core",
+        "kind": "implementation",
+        "label": "ModuleRef",
+        "data": {
+          "type": "ModuleRef"
+        }
+      },
+      {
+        "id": "implementation:QueueModule@NotifyModule:class:QueueModule",
+        "kind": "implementation",
+        "label": "QueueModule",
+        "data": {
+          "type": "QueueModule"
+        },
+        "evidence": [
+          {
+            "kind": "nestjs",
+            "source": "src/queue.module.ts"
+          }
+        ]
+      },
+      {
+        "id": "implementation:QueueModule@NotifyModule:class:QueueOptionsHolder#1",
+        "kind": "implementation",
+        "label": "QueueOptionsHolder",
+        "data": {
+          "type": "QueueOptionsHolder"
+        }
+      },
+      {
+        "id": "implementation:QueueModule@NotifyModule:class:QueueOptionsHolder#2",
+        "kind": "implementation",
+        "label": "QueueOptionsHolder",
+        "data": {
+          "type": "QueueOptionsHolder"
+        }
+      },
+      {
+        "id": "implementation:QueueModule@NotifyModule:string:Queue_push",
+        "kind": "implementation",
+        "label": "useFactory()",
+        "data": {
+          "factory": "useFactory"
+        }
+      },
+      {
+        "id": "implementation:QueueModule@NotifyModule:string:Queue_sms",
+        "kind": "implementation",
+        "label": "useFactory()",
+        "data": {
+          "factory": "useFactory"
+        }
+      },
+      {
+        "id": "implementation:RootModule:class:ApplicationConfig@@nestjs/core",
+        "kind": "implementation",
+        "label": "ApplicationConfig",
+        "data": {
+          "type": "ApplicationConfig"
+        }
+      },
+      {
+        "id": "implementation:RootModule:class:ModuleRef@@nestjs/core",
+        "kind": "implementation",
+        "label": "ModuleRef",
+        "data": {
+          "type": "ModuleRef"
+        }
+      },
+      {
+        "id": "implementation:RootModule:class:RootModule",
+        "kind": "implementation",
+        "label": "RootModule",
+        "data": {
+          "type": "RootModule"
+        },
+        "evidence": [
+          {
+            "kind": "nestjs",
+            "source": "src/root.module.ts"
+          }
+        ]
+      },
+      {
+        "id": "module:InternalCoreModule",
+        "kind": "module",
+        "label": "InternalCoreModule",
+        "data": {
+          "global": true,
+          "origin": "framework",
+          "root": false
+        }
+      },
+      {
+        "id": "module:MailModule",
+        "kind": "module",
+        "label": "MailModule",
+        "data": {
+          "global": false,
+          "origin": "application",
+          "root": false
+        },
+        "evidence": [
+          {
+            "kind": "nestjs",
+            "source": "src/root.module.ts"
+          }
+        ]
+      },
+      {
+        "id": "module:NotifyModule",
+        "kind": "module",
+        "label": "NotifyModule",
+        "data": {
+          "global": false,
+          "origin": "application",
+          "root": false
+        },
+        "evidence": [
+          {
+            "kind": "nestjs",
+            "source": "src/root.module.ts"
+          }
+        ]
+      },
+      {
+        "id": "module:QueueModule@MailModule",
+        "kind": "module",
+        "label": "QueueModule",
+        "data": {
+          "global": false,
+          "origin": "application",
+          "root": false
+        },
+        "evidence": [
+          {
+            "kind": "nestjs",
+            "source": "src/queue.module.ts"
+          }
+        ]
+      },
+      {
+        "id": "module:QueueModule@NotifyModule",
+        "kind": "module",
+        "label": "QueueModule",
+        "data": {
+          "global": false,
+          "origin": "application",
+          "root": false
+        },
+        "evidence": [
+          {
+            "kind": "nestjs",
+            "source": "src/queue.module.ts"
+          }
+        ]
+      },
+      {
+        "id": "module:RootModule",
+        "kind": "module",
+        "label": "RootModule",
+        "data": {
+          "global": false,
+          "origin": "application",
+          "root": true
+        },
+        "evidence": [
+          {
+            "kind": "nestjs",
+            "source": "src/root.module.ts"
+          }
+        ]
+      },
+      {
+        "id": "service:InternalCoreModule:class:ApplicationConfig@@nestjs/core",
+        "kind": "service",
+        "label": "ApplicationConfig",
+        "data": {
+          "token": "class:ApplicationConfig@@nestjs/core",
+          "tokenKind": "class",
+          "module": "InternalCoreModule",
+          "exported": false
+        }
+      },
+      {
+        "id": "service:InternalCoreModule:class:ApplicationConfig@@nestjs/core:registration",
+        "kind": "registration",
+        "label": "ApplicationConfig (InternalCoreModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "value",
+          "module": "InternalCoreModule",
+          "exported": false,
+          "role": "provider",
+          "origin": "framework",
+          "implementation": "ApplicationConfig"
+        }
+      },
+      {
+        "id": "service:InternalCoreModule:class:ExternalContextCreator@@nestjs/core",
+        "kind": "service",
+        "label": "ExternalContextCreator",
+        "data": {
+          "token": "class:ExternalContextCreator@@nestjs/core",
+          "tokenKind": "class",
+          "module": "InternalCoreModule",
+          "exported": true
+        }
+      },
+      {
+        "id": "service:InternalCoreModule:class:ExternalContextCreator@@nestjs/core:registration",
+        "kind": "registration",
+        "label": "ExternalContextCreator (InternalCoreModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "factory",
+          "module": "InternalCoreModule",
+          "exported": true,
+          "role": "provider",
+          "origin": "framework",
+          "factory": "useFactory"
+        }
+      },
+      {
+        "id": "service:InternalCoreModule:class:HttpAdapterHost@@nestjs/core",
+        "kind": "service",
+        "label": "HttpAdapterHost",
+        "data": {
+          "token": "class:HttpAdapterHost@@nestjs/core",
+          "tokenKind": "class",
+          "module": "InternalCoreModule",
+          "exported": true
+        }
+      },
+      {
+        "id": "service:InternalCoreModule:class:HttpAdapterHost@@nestjs/core:registration",
+        "kind": "registration",
+        "label": "HttpAdapterHost (InternalCoreModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "factory",
+          "module": "InternalCoreModule",
+          "exported": true,
+          "role": "provider",
+          "origin": "framework",
+          "factory": "useFactory"
+        }
+      },
+      {
+        "id": "service:InternalCoreModule:class:InternalCoreModule@@nestjs/core",
+        "kind": "service",
+        "label": "InternalCoreModule",
+        "data": {
+          "token": "class:InternalCoreModule@@nestjs/core",
+          "tokenKind": "class",
+          "module": "InternalCoreModule",
+          "exported": false
+        }
+      },
+      {
+        "id": "service:InternalCoreModule:class:InternalCoreModule@@nestjs/core:registration",
+        "kind": "registration",
+        "label": "InternalCoreModule (InternalCoreModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "class",
+          "module": "InternalCoreModule",
+          "exported": false,
+          "role": "provider",
+          "origin": "framework",
+          "implementation": "InternalCoreModule"
+        }
+      },
+      {
+        "id": "service:InternalCoreModule:class:LazyModuleLoader@@nestjs/core",
+        "kind": "service",
+        "label": "LazyModuleLoader",
+        "data": {
+          "token": "class:LazyModuleLoader@@nestjs/core",
+          "tokenKind": "class",
+          "module": "InternalCoreModule",
+          "exported": true
+        }
+      },
+      {
+        "id": "service:InternalCoreModule:class:LazyModuleLoader@@nestjs/core:registration",
+        "kind": "registration",
+        "label": "LazyModuleLoader (InternalCoreModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "factory",
+          "module": "InternalCoreModule",
+          "exported": true,
+          "role": "provider",
+          "origin": "framework",
+          "factory": "lazyModuleLoaderFactory"
+        }
+      },
+      {
+        "id": "service:InternalCoreModule:class:ModuleRef@@nestjs/core",
+        "kind": "service",
+        "label": "ModuleRef",
+        "data": {
+          "token": "class:ModuleRef@@nestjs/core",
+          "tokenKind": "class",
+          "module": "InternalCoreModule",
+          "exported": false
+        }
+      },
+      {
+        "id": "service:InternalCoreModule:class:ModuleRef@@nestjs/core:registration",
+        "kind": "registration",
+        "label": "ModuleRef (InternalCoreModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "class",
+          "module": "InternalCoreModule",
+          "exported": false,
+          "role": "provider",
+          "origin": "framework",
+          "implementation": "ModuleRef"
+        }
+      },
+      {
+        "id": "service:InternalCoreModule:class:ModulesContainer@@nestjs/core",
+        "kind": "service",
+        "label": "ModulesContainer",
+        "data": {
+          "token": "class:ModulesContainer@@nestjs/core",
+          "tokenKind": "class",
+          "module": "InternalCoreModule",
+          "exported": true
+        }
+      },
+      {
+        "id": "service:InternalCoreModule:class:ModulesContainer@@nestjs/core:registration",
+        "kind": "registration",
+        "label": "ModulesContainer (InternalCoreModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "factory",
+          "module": "InternalCoreModule",
+          "exported": true,
+          "role": "provider",
+          "origin": "framework",
+          "factory": "useFactory"
+        }
+      },
+      {
+        "id": "service:InternalCoreModule:class:Reflector@@nestjs/core",
+        "kind": "service",
+        "label": "Reflector",
+        "data": {
+          "token": "class:Reflector@@nestjs/core",
+          "tokenKind": "class",
+          "module": "InternalCoreModule",
+          "exported": true
+        }
+      },
+      {
+        "id": "service:InternalCoreModule:class:Reflector@@nestjs/core:registration",
+        "kind": "registration",
+        "label": "Reflector (InternalCoreModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "class",
+          "module": "InternalCoreModule",
+          "exported": true,
+          "role": "provider",
+          "origin": "framework",
+          "implementation": "Reflector"
+        }
+      },
+      {
+        "id": "service:InternalCoreModule:class:SerializedGraph@@nestjs/core",
+        "kind": "service",
+        "label": "SerializedGraph",
+        "data": {
+          "token": "class:SerializedGraph@@nestjs/core",
+          "tokenKind": "class",
+          "module": "InternalCoreModule",
+          "exported": true
+        }
+      },
+      {
+        "id": "service:InternalCoreModule:class:SerializedGraph@@nestjs/core:registration",
+        "kind": "registration",
+        "label": "SerializedGraph (InternalCoreModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "factory",
+          "module": "InternalCoreModule",
+          "exported": true,
+          "role": "provider",
+          "origin": "framework",
+          "factory": "useFactory"
+        }
+      },
+      {
+        "id": "service:InternalCoreModule:string:INQUIRER",
+        "kind": "service",
+        "label": "INQUIRER",
+        "data": {
+          "token": "string:INQUIRER",
+          "tokenKind": "string",
+          "module": "InternalCoreModule",
+          "exported": true
+        }
+      },
+      {
+        "id": "service:InternalCoreModule:string:INQUIRER:registration",
+        "kind": "registration",
+        "label": "INQUIRER (InternalCoreModule)",
+        "data": {
+          "lifetime": "transient",
+          "scope": "TRANSIENT",
+          "ordinal": 0,
+          "registrationKind": "factory",
+          "module": "InternalCoreModule",
+          "exported": true,
+          "role": "provider",
+          "origin": "framework",
+          "factory": "noop"
+        }
+      },
+      {
+        "id": "service:InternalCoreModule:string:REQUEST",
+        "kind": "service",
+        "label": "REQUEST",
+        "data": {
+          "token": "string:REQUEST",
+          "tokenKind": "string",
+          "module": "InternalCoreModule",
+          "exported": true
+        }
+      },
+      {
+        "id": "service:InternalCoreModule:string:REQUEST:registration",
+        "kind": "registration",
+        "label": "REQUEST (InternalCoreModule)",
+        "data": {
+          "lifetime": "scoped",
+          "scope": "REQUEST",
+          "ordinal": 0,
+          "registrationKind": "factory",
+          "module": "InternalCoreModule",
+          "exported": true,
+          "role": "provider",
+          "origin": "framework",
+          "factory": "noop"
+        }
+      },
+      {
+        "id": "service:InternalCoreModule:string:Reflector",
+        "kind": "service",
+        "label": "Reflector",
+        "data": {
+          "token": "string:Reflector",
+          "tokenKind": "string",
+          "module": "InternalCoreModule",
+          "exported": true
+        }
+      },
+      {
+        "id": "service:InternalCoreModule:string:Reflector:registration",
+        "kind": "registration",
+        "label": "Reflector (InternalCoreModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "alias",
+          "module": "InternalCoreModule",
+          "exported": true,
+          "role": "provider",
+          "origin": "framework"
+        }
+      },
+      {
+        "id": "service:MailModule:class:ApplicationConfig@@nestjs/core",
+        "kind": "service",
+        "label": "ApplicationConfig",
+        "data": {
+          "token": "class:ApplicationConfig@@nestjs/core",
+          "tokenKind": "class",
+          "module": "MailModule",
+          "exported": false
+        }
+      },
+      {
+        "id": "service:MailModule:class:ApplicationConfig@@nestjs/core:registration",
+        "kind": "registration",
+        "label": "ApplicationConfig (MailModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "value",
+          "module": "MailModule",
+          "exported": false,
+          "role": "provider",
+          "origin": "framework",
+          "implementation": "ApplicationConfig"
+        }
+      },
+      {
+        "id": "service:MailModule:class:MailModule",
+        "kind": "service",
+        "label": "MailModule",
+        "data": {
+          "token": "class:MailModule",
+          "tokenKind": "class",
+          "module": "MailModule",
+          "exported": false
+        },
+        "evidence": [
+          {
+            "kind": "nestjs",
+            "source": "src/root.module.ts"
+          }
+        ]
+      },
+      {
+        "id": "service:MailModule:class:MailModule:registration",
+        "kind": "registration",
+        "label": "MailModule (MailModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "class",
+          "module": "MailModule",
+          "exported": false,
+          "role": "provider",
+          "origin": "framework",
+          "implementation": "MailModule"
+        }
+      },
+      {
+        "id": "service:MailModule:class:Mailer",
+        "kind": "service",
+        "label": "Mailer",
+        "data": {
+          "token": "class:Mailer",
+          "tokenKind": "class",
+          "module": "MailModule",
+          "exported": false
+        },
+        "evidence": [
+          {
+            "kind": "nestjs",
+            "source": "src/root.module.ts"
+          }
+        ]
+      },
+      {
+        "id": "service:MailModule:class:Mailer:registration",
+        "kind": "registration",
+        "label": "Mailer (MailModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "class",
+          "module": "MailModule",
+          "exported": false,
+          "role": "provider",
+          "origin": "application",
+          "implementation": "Mailer"
+        }
+      },
+      {
+        "id": "service:MailModule:class:ModuleRef@@nestjs/core",
+        "kind": "service",
+        "label": "ModuleRef",
+        "data": {
+          "token": "class:ModuleRef@@nestjs/core",
+          "tokenKind": "class",
+          "module": "MailModule",
+          "exported": false
+        }
+      },
+      {
+        "id": "service:MailModule:class:ModuleRef@@nestjs/core:registration",
+        "kind": "registration",
+        "label": "ModuleRef (MailModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "class",
+          "module": "MailModule",
+          "exported": false,
+          "role": "provider",
+          "origin": "framework",
+          "implementation": "ModuleRef"
+        }
+      },
+      {
+        "id": "service:NotifyModule:class:ApplicationConfig@@nestjs/core",
+        "kind": "service",
+        "label": "ApplicationConfig",
+        "data": {
+          "token": "class:ApplicationConfig@@nestjs/core",
+          "tokenKind": "class",
+          "module": "NotifyModule",
+          "exported": false
+        }
+      },
+      {
+        "id": "service:NotifyModule:class:ApplicationConfig@@nestjs/core:registration",
+        "kind": "registration",
+        "label": "ApplicationConfig (NotifyModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "value",
+          "module": "NotifyModule",
+          "exported": false,
+          "role": "provider",
+          "origin": "framework",
+          "implementation": "ApplicationConfig"
+        }
+      },
+      {
+        "id": "service:NotifyModule:class:ModuleRef@@nestjs/core",
+        "kind": "service",
+        "label": "ModuleRef",
+        "data": {
+          "token": "class:ModuleRef@@nestjs/core",
+          "tokenKind": "class",
+          "module": "NotifyModule",
+          "exported": false
+        }
+      },
+      {
+        "id": "service:NotifyModule:class:ModuleRef@@nestjs/core:registration",
+        "kind": "registration",
+        "label": "ModuleRef (NotifyModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "class",
+          "module": "NotifyModule",
+          "exported": false,
+          "role": "provider",
+          "origin": "framework",
+          "implementation": "ModuleRef"
+        }
+      },
+      {
+        "id": "service:NotifyModule:class:Notifier",
+        "kind": "service",
+        "label": "Notifier",
+        "data": {
+          "token": "class:Notifier",
+          "tokenKind": "class",
+          "module": "NotifyModule",
+          "exported": false
+        },
+        "evidence": [
+          {
+            "kind": "nestjs",
+            "source": "src/root.module.ts"
+          }
+        ]
+      },
+      {
+        "id": "service:NotifyModule:class:Notifier:registration",
+        "kind": "registration",
+        "label": "Notifier (NotifyModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "class",
+          "module": "NotifyModule",
+          "exported": false,
+          "role": "provider",
+          "origin": "application",
+          "implementation": "Notifier"
+        }
+      },
+      {
+        "id": "service:NotifyModule:class:NotifyModule",
+        "kind": "service",
+        "label": "NotifyModule",
+        "data": {
+          "token": "class:NotifyModule",
+          "tokenKind": "class",
+          "module": "NotifyModule",
+          "exported": false
+        },
+        "evidence": [
+          {
+            "kind": "nestjs",
+            "source": "src/root.module.ts"
+          }
+        ]
+      },
+      {
+        "id": "service:NotifyModule:class:NotifyModule:registration",
+        "kind": "registration",
+        "label": "NotifyModule (NotifyModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "class",
+          "module": "NotifyModule",
+          "exported": false,
+          "role": "provider",
+          "origin": "framework",
+          "implementation": "NotifyModule"
+        }
+      },
+      {
+        "id": "service:QueueModule@MailModule:class:ApplicationConfig@@nestjs/core",
+        "kind": "service",
+        "label": "ApplicationConfig",
+        "data": {
+          "token": "class:ApplicationConfig@@nestjs/core",
+          "tokenKind": "class",
+          "module": "QueueModule@MailModule",
+          "exported": false
+        }
+      },
+      {
+        "id": "service:QueueModule@MailModule:class:ApplicationConfig@@nestjs/core:registration",
+        "kind": "registration",
+        "label": "ApplicationConfig (QueueModule@MailModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "value",
+          "module": "QueueModule@MailModule",
+          "exported": false,
+          "role": "provider",
+          "origin": "framework",
+          "implementation": "ApplicationConfig"
+        }
+      },
+      {
+        "id": "service:QueueModule@MailModule:class:ModuleRef@@nestjs/core",
+        "kind": "service",
+        "label": "ModuleRef",
+        "data": {
+          "token": "class:ModuleRef@@nestjs/core",
+          "tokenKind": "class",
+          "module": "QueueModule@MailModule",
+          "exported": false
+        }
+      },
+      {
+        "id": "service:QueueModule@MailModule:class:ModuleRef@@nestjs/core:registration",
+        "kind": "registration",
+        "label": "ModuleRef (QueueModule@MailModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "class",
+          "module": "QueueModule@MailModule",
+          "exported": false,
+          "role": "provider",
+          "origin": "framework",
+          "implementation": "ModuleRef"
+        }
+      },
+      {
+        "id": "service:QueueModule@MailModule:class:QueueModule",
+        "kind": "service",
+        "label": "QueueModule",
+        "data": {
+          "token": "class:QueueModule",
+          "tokenKind": "class",
+          "module": "QueueModule@MailModule",
+          "exported": false
+        },
+        "evidence": [
+          {
+            "kind": "nestjs",
+            "source": "src/queue.module.ts"
+          }
+        ]
+      },
+      {
+        "id": "service:QueueModule@MailModule:class:QueueModule:registration",
+        "kind": "registration",
+        "label": "QueueModule (QueueModule@MailModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "class",
+          "module": "QueueModule@MailModule",
+          "exported": false,
+          "role": "provider",
+          "origin": "framework",
+          "implementation": "QueueModule"
+        }
+      },
+      {
+        "id": "service:QueueModule@MailModule:class:QueueOptionsHolder",
+        "kind": "service",
+        "label": "QueueOptionsHolder",
+        "data": {
+          "token": "class:QueueOptionsHolder",
+          "tokenKind": "class",
+          "module": "QueueModule@MailModule",
+          "exported": false
+        }
+      },
+      {
+        "id": "service:QueueModule@MailModule:class:QueueOptionsHolder:registration",
+        "kind": "registration",
+        "label": "QueueOptionsHolder (QueueModule@MailModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "class",
+          "module": "QueueModule@MailModule",
+          "exported": false,
+          "role": "provider",
+          "origin": "application",
+          "implementation": "QueueOptionsHolder"
+        }
+      },
+      {
+        "id": "service:QueueModule@MailModule:string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]",
+        "kind": "service",
+        "label": "CONFIGURABLE_MODULE_OPTIONS[QueueModule]",
+        "data": {
+          "token": "string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]",
+          "tokenKind": "string",
+          "module": "QueueModule@MailModule",
+          "exported": false
+        }
+      },
+      {
+        "id": "service:QueueModule@MailModule:string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]:registration",
+        "kind": "registration",
+        "label": "CONFIGURABLE_MODULE_OPTIONS[QueueModule] (QueueModule@MailModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "value",
+          "module": "QueueModule@MailModule",
+          "exported": false,
+          "role": "provider",
+          "origin": "application"
+        }
+      },
+      {
+        "id": "service:QueueModule@MailModule:string:Queue_email",
+        "kind": "service",
+        "label": "Queue_email",
+        "data": {
+          "token": "string:Queue_email",
+          "tokenKind": "string",
+          "module": "QueueModule@MailModule",
+          "exported": true
+        }
+      },
+      {
+        "id": "service:QueueModule@MailModule:string:Queue_email:registration",
+        "kind": "registration",
+        "label": "Queue_email (QueueModule@MailModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "factory",
+          "module": "QueueModule@MailModule",
+          "exported": true,
+          "role": "provider",
+          "origin": "application",
+          "factory": "useFactory"
+        }
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:class:ApplicationConfig@@nestjs/core",
+        "kind": "service",
+        "label": "ApplicationConfig",
+        "data": {
+          "token": "class:ApplicationConfig@@nestjs/core",
+          "tokenKind": "class",
+          "module": "QueueModule@NotifyModule",
+          "exported": false
+        }
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:class:ApplicationConfig@@nestjs/core:registration",
+        "kind": "registration",
+        "label": "ApplicationConfig (QueueModule@NotifyModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "value",
+          "module": "QueueModule@NotifyModule",
+          "exported": false,
+          "role": "provider",
+          "origin": "framework",
+          "implementation": "ApplicationConfig"
+        }
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:class:ModuleRef@@nestjs/core",
+        "kind": "service",
+        "label": "ModuleRef",
+        "data": {
+          "token": "class:ModuleRef@@nestjs/core",
+          "tokenKind": "class",
+          "module": "QueueModule@NotifyModule",
+          "exported": false
+        }
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:class:ModuleRef@@nestjs/core:registration",
+        "kind": "registration",
+        "label": "ModuleRef (QueueModule@NotifyModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "class",
+          "module": "QueueModule@NotifyModule",
+          "exported": false,
+          "role": "provider",
+          "origin": "framework",
+          "implementation": "ModuleRef"
+        }
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:class:QueueModule",
+        "kind": "service",
+        "label": "QueueModule",
+        "data": {
+          "token": "class:QueueModule",
+          "tokenKind": "class",
+          "module": "QueueModule@NotifyModule",
+          "exported": false
+        },
+        "evidence": [
+          {
+            "kind": "nestjs",
+            "source": "src/queue.module.ts"
+          }
+        ]
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:class:QueueModule:registration",
+        "kind": "registration",
+        "label": "QueueModule (QueueModule@NotifyModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "class",
+          "module": "QueueModule@NotifyModule",
+          "exported": false,
+          "role": "provider",
+          "origin": "framework",
+          "implementation": "QueueModule"
+        }
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:class:QueueOptionsHolder#1",
+        "kind": "service",
+        "label": "QueueOptionsHolder",
+        "data": {
+          "token": "class:QueueOptionsHolder#1",
+          "tokenKind": "class",
+          "module": "QueueModule@NotifyModule",
+          "exported": false
+        }
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:class:QueueOptionsHolder#1:registration",
+        "kind": "registration",
+        "label": "QueueOptionsHolder (QueueModule@NotifyModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "class",
+          "module": "QueueModule@NotifyModule",
+          "exported": false,
+          "role": "provider",
+          "origin": "application",
+          "implementation": "QueueOptionsHolder"
+        }
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:class:QueueOptionsHolder#2",
+        "kind": "service",
+        "label": "QueueOptionsHolder",
+        "data": {
+          "token": "class:QueueOptionsHolder#2",
+          "tokenKind": "class",
+          "module": "QueueModule@NotifyModule",
+          "exported": false
+        }
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:class:QueueOptionsHolder#2:registration",
+        "kind": "registration",
+        "label": "QueueOptionsHolder (QueueModule@NotifyModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "class",
+          "module": "QueueModule@NotifyModule",
+          "exported": false,
+          "role": "provider",
+          "origin": "application",
+          "implementation": "QueueOptionsHolder"
+        }
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]",
+        "kind": "service",
+        "label": "CONFIGURABLE_MODULE_OPTIONS[QueueModule]",
+        "data": {
+          "token": "string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]",
+          "tokenKind": "string",
+          "module": "QueueModule@NotifyModule",
+          "exported": false
+        }
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]:registration",
+        "kind": "registration",
+        "label": "CONFIGURABLE_MODULE_OPTIONS[QueueModule] (QueueModule@NotifyModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "value",
+          "module": "QueueModule@NotifyModule",
+          "exported": false,
+          "role": "provider",
+          "origin": "application"
+        }
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:string:Queue_push",
+        "kind": "service",
+        "label": "Queue_push",
+        "data": {
+          "token": "string:Queue_push",
+          "tokenKind": "string",
+          "module": "QueueModule@NotifyModule",
+          "exported": true
+        }
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:string:Queue_push:registration",
+        "kind": "registration",
+        "label": "Queue_push (QueueModule@NotifyModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "factory",
+          "module": "QueueModule@NotifyModule",
+          "exported": true,
+          "role": "provider",
+          "origin": "application",
+          "factory": "useFactory"
+        }
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:string:Queue_sms",
+        "kind": "service",
+        "label": "Queue_sms",
+        "data": {
+          "token": "string:Queue_sms",
+          "tokenKind": "string",
+          "module": "QueueModule@NotifyModule",
+          "exported": true
+        }
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:string:Queue_sms:registration",
+        "kind": "registration",
+        "label": "Queue_sms (QueueModule@NotifyModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "factory",
+          "module": "QueueModule@NotifyModule",
+          "exported": true,
+          "role": "provider",
+          "origin": "application",
+          "factory": "useFactory"
+        }
+      },
+      {
+        "id": "service:RootModule:class:ApplicationConfig@@nestjs/core",
+        "kind": "service",
+        "label": "ApplicationConfig",
+        "data": {
+          "token": "class:ApplicationConfig@@nestjs/core",
+          "tokenKind": "class",
+          "module": "RootModule",
+          "exported": false
+        }
+      },
+      {
+        "id": "service:RootModule:class:ApplicationConfig@@nestjs/core:registration",
+        "kind": "registration",
+        "label": "ApplicationConfig (RootModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "value",
+          "module": "RootModule",
+          "exported": false,
+          "role": "provider",
+          "origin": "framework",
+          "implementation": "ApplicationConfig"
+        }
+      },
+      {
+        "id": "service:RootModule:class:ModuleRef@@nestjs/core",
+        "kind": "service",
+        "label": "ModuleRef",
+        "data": {
+          "token": "class:ModuleRef@@nestjs/core",
+          "tokenKind": "class",
+          "module": "RootModule",
+          "exported": false
+        }
+      },
+      {
+        "id": "service:RootModule:class:ModuleRef@@nestjs/core:registration",
+        "kind": "registration",
+        "label": "ModuleRef (RootModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "class",
+          "module": "RootModule",
+          "exported": false,
+          "role": "provider",
+          "origin": "framework",
+          "implementation": "ModuleRef"
+        }
+      },
+      {
+        "id": "service:RootModule:class:RootModule",
+        "kind": "service",
+        "label": "RootModule",
+        "data": {
+          "token": "class:RootModule",
+          "tokenKind": "class",
+          "module": "RootModule",
+          "exported": false
+        },
+        "evidence": [
+          {
+            "kind": "nestjs",
+            "source": "src/root.module.ts"
+          }
+        ]
+      },
+      {
+        "id": "service:RootModule:class:RootModule:registration",
+        "kind": "registration",
+        "label": "RootModule (RootModule)",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "DEFAULT",
+          "ordinal": 0,
+          "registrationKind": "class",
+          "module": "RootModule",
+          "exported": false,
+          "role": "provider",
+          "origin": "framework",
+          "implementation": "RootModule"
+        }
+      }
+    ],
+    "relationships": [
+      {
+        "id": "implementation:MailModule:class:Mailer:dependsOn:constructor:string:Queue_email",
+        "kind": "dependsOn",
+        "from": "implementation:MailModule:class:Mailer",
+        "to": "service:QueueModule@MailModule:string:Queue_email",
+        "label": "queue",
+        "data": {
+          "injection": "constructor",
+          "optional": false,
+          "collection": false,
+          "parameter": "queue",
+          "token": "string:Queue_email"
+        },
+        "confidence": "authoritative"
+      },
+      {
+        "id": "implementation:NotifyModule:class:Notifier:dependsOn:constructor:string:Queue_push",
+        "kind": "dependsOn",
+        "from": "implementation:NotifyModule:class:Notifier",
+        "to": "service:QueueModule@NotifyModule:string:Queue_push",
+        "label": "push",
+        "data": {
+          "injection": "constructor",
+          "optional": false,
+          "collection": false,
+          "parameter": "push",
+          "token": "string:Queue_push"
+        },
+        "confidence": "authoritative"
+      },
+      {
+        "id": "implementation:NotifyModule:class:Notifier:dependsOn:constructor:string:Queue_sms",
+        "kind": "dependsOn",
+        "from": "implementation:NotifyModule:class:Notifier",
+        "to": "service:QueueModule@NotifyModule:string:Queue_sms",
+        "label": "sms",
+        "data": {
+          "injection": "constructor",
+          "optional": false,
+          "collection": false,
+          "parameter": "sms",
+          "token": "string:Queue_sms"
+        },
+        "confidence": "authoritative"
+      },
+      {
+        "id": "implementation:QueueModule@MailModule:class:QueueOptionsHolder:dependsOn:constructor:string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]",
+        "kind": "dependsOn",
+        "from": "implementation:QueueModule@MailModule:class:QueueOptionsHolder",
+        "to": "service:QueueModule@MailModule:string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]",
+        "label": "options",
+        "data": {
+          "injection": "constructor",
+          "optional": false,
+          "collection": false,
+          "parameter": "options",
+          "token": "string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]"
+        },
+        "confidence": "authoritative"
+      },
+      {
+        "id": "implementation:QueueModule@MailModule:string:Queue_email:dependsOn:factory:class:QueueOptionsHolder",
+        "kind": "dependsOn",
+        "from": "implementation:QueueModule@MailModule:string:Queue_email",
+        "to": "service:QueueModule@MailModule:class:QueueOptionsHolder",
+        "label": "options",
+        "data": {
+          "injection": "factory",
+          "optional": false,
+          "collection": false,
+          "parameter": "options",
+          "token": "class:QueueOptionsHolder"
+        },
+        "confidence": "authoritative"
+      },
+      {
+        "id": "implementation:QueueModule@NotifyModule:class:QueueOptionsHolder#1:dependsOn:constructor:string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]",
+        "kind": "dependsOn",
+        "from": "implementation:QueueModule@NotifyModule:class:QueueOptionsHolder#1",
+        "to": "service:QueueModule@NotifyModule:string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]",
+        "label": "options",
+        "data": {
+          "injection": "constructor",
+          "optional": false,
+          "collection": false,
+          "parameter": "options",
+          "token": "string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]"
+        },
+        "confidence": "authoritative"
+      },
+      {
+        "id": "implementation:QueueModule@NotifyModule:class:QueueOptionsHolder#2:dependsOn:constructor:string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]",
+        "kind": "dependsOn",
+        "from": "implementation:QueueModule@NotifyModule:class:QueueOptionsHolder#2",
+        "to": "service:QueueModule@NotifyModule:string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]",
+        "label": "options",
+        "data": {
+          "injection": "constructor",
+          "optional": false,
+          "collection": false,
+          "parameter": "options",
+          "token": "string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]"
+        },
+        "confidence": "authoritative"
+      },
+      {
+        "id": "implementation:QueueModule@NotifyModule:string:Queue_push:dependsOn:factory:class:QueueOptionsHolder%232",
+        "kind": "dependsOn",
+        "from": "implementation:QueueModule@NotifyModule:string:Queue_push",
+        "to": "service:QueueModule@NotifyModule:class:QueueOptionsHolder#2",
+        "label": "options",
+        "data": {
+          "injection": "factory",
+          "optional": false,
+          "collection": false,
+          "parameter": "options",
+          "token": "class:QueueOptionsHolder#2"
+        },
+        "confidence": "authoritative"
+      },
+      {
+        "id": "implementation:QueueModule@NotifyModule:string:Queue_sms:dependsOn:factory:class:QueueOptionsHolder%231",
+        "kind": "dependsOn",
+        "from": "implementation:QueueModule@NotifyModule:string:Queue_sms",
+        "to": "service:QueueModule@NotifyModule:class:QueueOptionsHolder#1",
+        "label": "options",
+        "data": {
+          "injection": "factory",
+          "optional": false,
+          "collection": false,
+          "parameter": "options",
+          "token": "class:QueueOptionsHolder#1"
+        },
+        "confidence": "authoritative"
+      },
+      {
+        "id": "module:InternalCoreModule:provides:service:InternalCoreModule:class:ApplicationConfig@@nestjs/core:registration",
+        "kind": "provides",
+        "from": "module:InternalCoreModule",
+        "to": "service:InternalCoreModule:class:ApplicationConfig@@nestjs/core:registration"
+      },
+      {
+        "id": "module:InternalCoreModule:provides:service:InternalCoreModule:class:ExternalContextCreator@@nestjs/core:registration",
+        "kind": "provides",
+        "from": "module:InternalCoreModule",
+        "to": "service:InternalCoreModule:class:ExternalContextCreator@@nestjs/core:registration"
+      },
+      {
+        "id": "module:InternalCoreModule:provides:service:InternalCoreModule:class:HttpAdapterHost@@nestjs/core:registration",
+        "kind": "provides",
+        "from": "module:InternalCoreModule",
+        "to": "service:InternalCoreModule:class:HttpAdapterHost@@nestjs/core:registration"
+      },
+      {
+        "id": "module:InternalCoreModule:provides:service:InternalCoreModule:class:InternalCoreModule@@nestjs/core:registration",
+        "kind": "provides",
+        "from": "module:InternalCoreModule",
+        "to": "service:InternalCoreModule:class:InternalCoreModule@@nestjs/core:registration"
+      },
+      {
+        "id": "module:InternalCoreModule:provides:service:InternalCoreModule:class:LazyModuleLoader@@nestjs/core:registration",
+        "kind": "provides",
+        "from": "module:InternalCoreModule",
+        "to": "service:InternalCoreModule:class:LazyModuleLoader@@nestjs/core:registration"
+      },
+      {
+        "id": "module:InternalCoreModule:provides:service:InternalCoreModule:class:ModuleRef@@nestjs/core:registration",
+        "kind": "provides",
+        "from": "module:InternalCoreModule",
+        "to": "service:InternalCoreModule:class:ModuleRef@@nestjs/core:registration"
+      },
+      {
+        "id": "module:InternalCoreModule:provides:service:InternalCoreModule:class:ModulesContainer@@nestjs/core:registration",
+        "kind": "provides",
+        "from": "module:InternalCoreModule",
+        "to": "service:InternalCoreModule:class:ModulesContainer@@nestjs/core:registration"
+      },
+      {
+        "id": "module:InternalCoreModule:provides:service:InternalCoreModule:class:Reflector@@nestjs/core:registration",
+        "kind": "provides",
+        "from": "module:InternalCoreModule",
+        "to": "service:InternalCoreModule:class:Reflector@@nestjs/core:registration"
+      },
+      {
+        "id": "module:InternalCoreModule:provides:service:InternalCoreModule:class:SerializedGraph@@nestjs/core:registration",
+        "kind": "provides",
+        "from": "module:InternalCoreModule",
+        "to": "service:InternalCoreModule:class:SerializedGraph@@nestjs/core:registration"
+      },
+      {
+        "id": "module:InternalCoreModule:provides:service:InternalCoreModule:string:INQUIRER:registration",
+        "kind": "provides",
+        "from": "module:InternalCoreModule",
+        "to": "service:InternalCoreModule:string:INQUIRER:registration"
+      },
+      {
+        "id": "module:InternalCoreModule:provides:service:InternalCoreModule:string:REQUEST:registration",
+        "kind": "provides",
+        "from": "module:InternalCoreModule",
+        "to": "service:InternalCoreModule:string:REQUEST:registration"
+      },
+      {
+        "id": "module:InternalCoreModule:provides:service:InternalCoreModule:string:Reflector:registration",
+        "kind": "provides",
+        "from": "module:InternalCoreModule",
+        "to": "service:InternalCoreModule:string:Reflector:registration"
+      },
+      {
+        "id": "module:MailModule:imports:QueueModule@MailModule",
+        "kind": "imports",
+        "from": "module:MailModule",
+        "to": "module:QueueModule@MailModule",
+        "data": {
+          "reexported": false
+        }
+      },
+      {
+        "id": "module:MailModule:provides:service:MailModule:class:ApplicationConfig@@nestjs/core:registration",
+        "kind": "provides",
+        "from": "module:MailModule",
+        "to": "service:MailModule:class:ApplicationConfig@@nestjs/core:registration"
+      },
+      {
+        "id": "module:MailModule:provides:service:MailModule:class:MailModule:registration",
+        "kind": "provides",
+        "from": "module:MailModule",
+        "to": "service:MailModule:class:MailModule:registration"
+      },
+      {
+        "id": "module:MailModule:provides:service:MailModule:class:Mailer:registration",
+        "kind": "provides",
+        "from": "module:MailModule",
+        "to": "service:MailModule:class:Mailer:registration"
+      },
+      {
+        "id": "module:MailModule:provides:service:MailModule:class:ModuleRef@@nestjs/core:registration",
+        "kind": "provides",
+        "from": "module:MailModule",
+        "to": "service:MailModule:class:ModuleRef@@nestjs/core:registration"
+      },
+      {
+        "id": "module:NotifyModule:imports:QueueModule@NotifyModule",
+        "kind": "imports",
+        "from": "module:NotifyModule",
+        "to": "module:QueueModule@NotifyModule",
+        "data": {
+          "reexported": false
+        }
+      },
+      {
+        "id": "module:NotifyModule:provides:service:NotifyModule:class:ApplicationConfig@@nestjs/core:registration",
+        "kind": "provides",
+        "from": "module:NotifyModule",
+        "to": "service:NotifyModule:class:ApplicationConfig@@nestjs/core:registration"
+      },
+      {
+        "id": "module:NotifyModule:provides:service:NotifyModule:class:ModuleRef@@nestjs/core:registration",
+        "kind": "provides",
+        "from": "module:NotifyModule",
+        "to": "service:NotifyModule:class:ModuleRef@@nestjs/core:registration"
+      },
+      {
+        "id": "module:NotifyModule:provides:service:NotifyModule:class:Notifier:registration",
+        "kind": "provides",
+        "from": "module:NotifyModule",
+        "to": "service:NotifyModule:class:Notifier:registration"
+      },
+      {
+        "id": "module:NotifyModule:provides:service:NotifyModule:class:NotifyModule:registration",
+        "kind": "provides",
+        "from": "module:NotifyModule",
+        "to": "service:NotifyModule:class:NotifyModule:registration"
+      },
+      {
+        "id": "module:QueueModule@MailModule:provides:service:QueueModule@MailModule:class:ApplicationConfig@@nestjs/core:registration",
+        "kind": "provides",
+        "from": "module:QueueModule@MailModule",
+        "to": "service:QueueModule@MailModule:class:ApplicationConfig@@nestjs/core:registration"
+      },
+      {
+        "id": "module:QueueModule@MailModule:provides:service:QueueModule@MailModule:class:ModuleRef@@nestjs/core:registration",
+        "kind": "provides",
+        "from": "module:QueueModule@MailModule",
+        "to": "service:QueueModule@MailModule:class:ModuleRef@@nestjs/core:registration"
+      },
+      {
+        "id": "module:QueueModule@MailModule:provides:service:QueueModule@MailModule:class:QueueModule:registration",
+        "kind": "provides",
+        "from": "module:QueueModule@MailModule",
+        "to": "service:QueueModule@MailModule:class:QueueModule:registration"
+      },
+      {
+        "id": "module:QueueModule@MailModule:provides:service:QueueModule@MailModule:class:QueueOptionsHolder:registration",
+        "kind": "provides",
+        "from": "module:QueueModule@MailModule",
+        "to": "service:QueueModule@MailModule:class:QueueOptionsHolder:registration"
+      },
+      {
+        "id": "module:QueueModule@MailModule:provides:service:QueueModule@MailModule:string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]:registration",
+        "kind": "provides",
+        "from": "module:QueueModule@MailModule",
+        "to": "service:QueueModule@MailModule:string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]:registration"
+      },
+      {
+        "id": "module:QueueModule@MailModule:provides:service:QueueModule@MailModule:string:Queue_email:registration",
+        "kind": "provides",
+        "from": "module:QueueModule@MailModule",
+        "to": "service:QueueModule@MailModule:string:Queue_email:registration"
+      },
+      {
+        "id": "module:QueueModule@NotifyModule:provides:service:QueueModule@NotifyModule:class:ApplicationConfig@@nestjs/core:registration",
+        "kind": "provides",
+        "from": "module:QueueModule@NotifyModule",
+        "to": "service:QueueModule@NotifyModule:class:ApplicationConfig@@nestjs/core:registration"
+      },
+      {
+        "id": "module:QueueModule@NotifyModule:provides:service:QueueModule@NotifyModule:class:ModuleRef@@nestjs/core:registration",
+        "kind": "provides",
+        "from": "module:QueueModule@NotifyModule",
+        "to": "service:QueueModule@NotifyModule:class:ModuleRef@@nestjs/core:registration"
+      },
+      {
+        "id": "module:QueueModule@NotifyModule:provides:service:QueueModule@NotifyModule:class:QueueModule:registration",
+        "kind": "provides",
+        "from": "module:QueueModule@NotifyModule",
+        "to": "service:QueueModule@NotifyModule:class:QueueModule:registration"
+      },
+      {
+        "id": "module:QueueModule@NotifyModule:provides:service:QueueModule@NotifyModule:class:QueueOptionsHolder#1:registration",
+        "kind": "provides",
+        "from": "module:QueueModule@NotifyModule",
+        "to": "service:QueueModule@NotifyModule:class:QueueOptionsHolder#1:registration"
+      },
+      {
+        "id": "module:QueueModule@NotifyModule:provides:service:QueueModule@NotifyModule:class:QueueOptionsHolder#2:registration",
+        "kind": "provides",
+        "from": "module:QueueModule@NotifyModule",
+        "to": "service:QueueModule@NotifyModule:class:QueueOptionsHolder#2:registration"
+      },
+      {
+        "id": "module:QueueModule@NotifyModule:provides:service:QueueModule@NotifyModule:string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]:registration",
+        "kind": "provides",
+        "from": "module:QueueModule@NotifyModule",
+        "to": "service:QueueModule@NotifyModule:string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]:registration"
+      },
+      {
+        "id": "module:QueueModule@NotifyModule:provides:service:QueueModule@NotifyModule:string:Queue_push:registration",
+        "kind": "provides",
+        "from": "module:QueueModule@NotifyModule",
+        "to": "service:QueueModule@NotifyModule:string:Queue_push:registration"
+      },
+      {
+        "id": "module:QueueModule@NotifyModule:provides:service:QueueModule@NotifyModule:string:Queue_sms:registration",
+        "kind": "provides",
+        "from": "module:QueueModule@NotifyModule",
+        "to": "service:QueueModule@NotifyModule:string:Queue_sms:registration"
+      },
+      {
+        "id": "module:RootModule:imports:MailModule",
+        "kind": "imports",
+        "from": "module:RootModule",
+        "to": "module:MailModule",
+        "data": {
+          "reexported": false
+        }
+      },
+      {
+        "id": "module:RootModule:imports:NotifyModule",
+        "kind": "imports",
+        "from": "module:RootModule",
+        "to": "module:NotifyModule",
+        "data": {
+          "reexported": false
+        }
+      },
+      {
+        "id": "module:RootModule:provides:service:RootModule:class:ApplicationConfig@@nestjs/core:registration",
+        "kind": "provides",
+        "from": "module:RootModule",
+        "to": "service:RootModule:class:ApplicationConfig@@nestjs/core:registration"
+      },
+      {
+        "id": "module:RootModule:provides:service:RootModule:class:ModuleRef@@nestjs/core:registration",
+        "kind": "provides",
+        "from": "module:RootModule",
+        "to": "service:RootModule:class:ModuleRef@@nestjs/core:registration"
+      },
+      {
+        "id": "module:RootModule:provides:service:RootModule:class:RootModule:registration",
+        "kind": "provides",
+        "from": "module:RootModule",
+        "to": "service:RootModule:class:RootModule:registration"
+      },
+      {
+        "id": "service:InternalCoreModule:class:ApplicationConfig@@nestjs/core:registration:binds",
+        "kind": "registration",
+        "from": "service:InternalCoreModule:class:ApplicationConfig@@nestjs/core",
+        "to": "service:InternalCoreModule:class:ApplicationConfig@@nestjs/core:registration"
+      },
+      {
+        "id": "service:InternalCoreModule:class:ApplicationConfig@@nestjs/core:registration:implements",
+        "kind": "implements",
+        "from": "service:InternalCoreModule:class:ApplicationConfig@@nestjs/core:registration",
+        "to": "implementation:InternalCoreModule:class:ApplicationConfig@@nestjs/core"
+      },
+      {
+        "id": "service:InternalCoreModule:class:ExternalContextCreator@@nestjs/core:registration:binds",
+        "kind": "registration",
+        "from": "service:InternalCoreModule:class:ExternalContextCreator@@nestjs/core",
+        "to": "service:InternalCoreModule:class:ExternalContextCreator@@nestjs/core:registration"
+      },
+      {
+        "id": "service:InternalCoreModule:class:ExternalContextCreator@@nestjs/core:registration:implements",
+        "kind": "implements",
+        "from": "service:InternalCoreModule:class:ExternalContextCreator@@nestjs/core:registration",
+        "to": "implementation:InternalCoreModule:class:ExternalContextCreator@@nestjs/core"
+      },
+      {
+        "id": "service:InternalCoreModule:class:HttpAdapterHost@@nestjs/core:registration:binds",
+        "kind": "registration",
+        "from": "service:InternalCoreModule:class:HttpAdapterHost@@nestjs/core",
+        "to": "service:InternalCoreModule:class:HttpAdapterHost@@nestjs/core:registration"
+      },
+      {
+        "id": "service:InternalCoreModule:class:HttpAdapterHost@@nestjs/core:registration:implements",
+        "kind": "implements",
+        "from": "service:InternalCoreModule:class:HttpAdapterHost@@nestjs/core:registration",
+        "to": "implementation:InternalCoreModule:class:HttpAdapterHost@@nestjs/core"
+      },
+      {
+        "id": "service:InternalCoreModule:class:InternalCoreModule@@nestjs/core:registration:binds",
+        "kind": "registration",
+        "from": "service:InternalCoreModule:class:InternalCoreModule@@nestjs/core",
+        "to": "service:InternalCoreModule:class:InternalCoreModule@@nestjs/core:registration"
+      },
+      {
+        "id": "service:InternalCoreModule:class:InternalCoreModule@@nestjs/core:registration:implements",
+        "kind": "implements",
+        "from": "service:InternalCoreModule:class:InternalCoreModule@@nestjs/core:registration",
+        "to": "implementation:InternalCoreModule:class:InternalCoreModule@@nestjs/core"
+      },
+      {
+        "id": "service:InternalCoreModule:class:LazyModuleLoader@@nestjs/core:registration:binds",
+        "kind": "registration",
+        "from": "service:InternalCoreModule:class:LazyModuleLoader@@nestjs/core",
+        "to": "service:InternalCoreModule:class:LazyModuleLoader@@nestjs/core:registration"
+      },
+      {
+        "id": "service:InternalCoreModule:class:LazyModuleLoader@@nestjs/core:registration:implements",
+        "kind": "implements",
+        "from": "service:InternalCoreModule:class:LazyModuleLoader@@nestjs/core:registration",
+        "to": "implementation:InternalCoreModule:class:LazyModuleLoader@@nestjs/core"
+      },
+      {
+        "id": "service:InternalCoreModule:class:ModuleRef@@nestjs/core:registration:binds",
+        "kind": "registration",
+        "from": "service:InternalCoreModule:class:ModuleRef@@nestjs/core",
+        "to": "service:InternalCoreModule:class:ModuleRef@@nestjs/core:registration"
+      },
+      {
+        "id": "service:InternalCoreModule:class:ModuleRef@@nestjs/core:registration:implements",
+        "kind": "implements",
+        "from": "service:InternalCoreModule:class:ModuleRef@@nestjs/core:registration",
+        "to": "implementation:InternalCoreModule:class:ModuleRef@@nestjs/core"
+      },
+      {
+        "id": "service:InternalCoreModule:class:ModulesContainer@@nestjs/core:registration:binds",
+        "kind": "registration",
+        "from": "service:InternalCoreModule:class:ModulesContainer@@nestjs/core",
+        "to": "service:InternalCoreModule:class:ModulesContainer@@nestjs/core:registration"
+      },
+      {
+        "id": "service:InternalCoreModule:class:ModulesContainer@@nestjs/core:registration:implements",
+        "kind": "implements",
+        "from": "service:InternalCoreModule:class:ModulesContainer@@nestjs/core:registration",
+        "to": "implementation:InternalCoreModule:class:ModulesContainer@@nestjs/core"
+      },
+      {
+        "id": "service:InternalCoreModule:class:Reflector@@nestjs/core:registration:binds",
+        "kind": "registration",
+        "from": "service:InternalCoreModule:class:Reflector@@nestjs/core",
+        "to": "service:InternalCoreModule:class:Reflector@@nestjs/core:registration"
+      },
+      {
+        "id": "service:InternalCoreModule:class:Reflector@@nestjs/core:registration:implements",
+        "kind": "implements",
+        "from": "service:InternalCoreModule:class:Reflector@@nestjs/core:registration",
+        "to": "implementation:InternalCoreModule:class:Reflector@@nestjs/core"
+      },
+      {
+        "id": "service:InternalCoreModule:class:SerializedGraph@@nestjs/core:registration:binds",
+        "kind": "registration",
+        "from": "service:InternalCoreModule:class:SerializedGraph@@nestjs/core",
+        "to": "service:InternalCoreModule:class:SerializedGraph@@nestjs/core:registration"
+      },
+      {
+        "id": "service:InternalCoreModule:class:SerializedGraph@@nestjs/core:registration:implements",
+        "kind": "implements",
+        "from": "service:InternalCoreModule:class:SerializedGraph@@nestjs/core:registration",
+        "to": "implementation:InternalCoreModule:class:SerializedGraph@@nestjs/core"
+      },
+      {
+        "id": "service:InternalCoreModule:string:INQUIRER:registration:binds",
+        "kind": "registration",
+        "from": "service:InternalCoreModule:string:INQUIRER",
+        "to": "service:InternalCoreModule:string:INQUIRER:registration"
+      },
+      {
+        "id": "service:InternalCoreModule:string:INQUIRER:registration:implements",
+        "kind": "implements",
+        "from": "service:InternalCoreModule:string:INQUIRER:registration",
+        "to": "implementation:InternalCoreModule:string:INQUIRER"
+      },
+      {
+        "id": "service:InternalCoreModule:string:REQUEST:registration:binds",
+        "kind": "registration",
+        "from": "service:InternalCoreModule:string:REQUEST",
+        "to": "service:InternalCoreModule:string:REQUEST:registration"
+      },
+      {
+        "id": "service:InternalCoreModule:string:REQUEST:registration:implements",
+        "kind": "implements",
+        "from": "service:InternalCoreModule:string:REQUEST:registration",
+        "to": "implementation:InternalCoreModule:string:REQUEST"
+      },
+      {
+        "id": "service:InternalCoreModule:string:Reflector:registration:aliases",
+        "kind": "aliases",
+        "from": "service:InternalCoreModule:string:Reflector:registration",
+        "to": "service:InternalCoreModule:class:Reflector@@nestjs/core",
+        "confidence": "authoritative"
+      },
+      {
+        "id": "service:InternalCoreModule:string:Reflector:registration:binds",
+        "kind": "registration",
+        "from": "service:InternalCoreModule:string:Reflector",
+        "to": "service:InternalCoreModule:string:Reflector:registration"
+      },
+      {
+        "id": "service:MailModule:class:ApplicationConfig@@nestjs/core:registration:binds",
+        "kind": "registration",
+        "from": "service:MailModule:class:ApplicationConfig@@nestjs/core",
+        "to": "service:MailModule:class:ApplicationConfig@@nestjs/core:registration"
+      },
+      {
+        "id": "service:MailModule:class:ApplicationConfig@@nestjs/core:registration:implements",
+        "kind": "implements",
+        "from": "service:MailModule:class:ApplicationConfig@@nestjs/core:registration",
+        "to": "implementation:MailModule:class:ApplicationConfig@@nestjs/core"
+      },
+      {
+        "id": "service:MailModule:class:MailModule:registration:binds",
+        "kind": "registration",
+        "from": "service:MailModule:class:MailModule",
+        "to": "service:MailModule:class:MailModule:registration"
+      },
+      {
+        "id": "service:MailModule:class:MailModule:registration:implements",
+        "kind": "implements",
+        "from": "service:MailModule:class:MailModule:registration",
+        "to": "implementation:MailModule:class:MailModule"
+      },
+      {
+        "id": "service:MailModule:class:Mailer:registration:binds",
+        "kind": "registration",
+        "from": "service:MailModule:class:Mailer",
+        "to": "service:MailModule:class:Mailer:registration"
+      },
+      {
+        "id": "service:MailModule:class:Mailer:registration:implements",
+        "kind": "implements",
+        "from": "service:MailModule:class:Mailer:registration",
+        "to": "implementation:MailModule:class:Mailer"
+      },
+      {
+        "id": "service:MailModule:class:ModuleRef@@nestjs/core:registration:binds",
+        "kind": "registration",
+        "from": "service:MailModule:class:ModuleRef@@nestjs/core",
+        "to": "service:MailModule:class:ModuleRef@@nestjs/core:registration"
+      },
+      {
+        "id": "service:MailModule:class:ModuleRef@@nestjs/core:registration:implements",
+        "kind": "implements",
+        "from": "service:MailModule:class:ModuleRef@@nestjs/core:registration",
+        "to": "implementation:MailModule:class:ModuleRef@@nestjs/core"
+      },
+      {
+        "id": "service:NotifyModule:class:ApplicationConfig@@nestjs/core:registration:binds",
+        "kind": "registration",
+        "from": "service:NotifyModule:class:ApplicationConfig@@nestjs/core",
+        "to": "service:NotifyModule:class:ApplicationConfig@@nestjs/core:registration"
+      },
+      {
+        "id": "service:NotifyModule:class:ApplicationConfig@@nestjs/core:registration:implements",
+        "kind": "implements",
+        "from": "service:NotifyModule:class:ApplicationConfig@@nestjs/core:registration",
+        "to": "implementation:NotifyModule:class:ApplicationConfig@@nestjs/core"
+      },
+      {
+        "id": "service:NotifyModule:class:ModuleRef@@nestjs/core:registration:binds",
+        "kind": "registration",
+        "from": "service:NotifyModule:class:ModuleRef@@nestjs/core",
+        "to": "service:NotifyModule:class:ModuleRef@@nestjs/core:registration"
+      },
+      {
+        "id": "service:NotifyModule:class:ModuleRef@@nestjs/core:registration:implements",
+        "kind": "implements",
+        "from": "service:NotifyModule:class:ModuleRef@@nestjs/core:registration",
+        "to": "implementation:NotifyModule:class:ModuleRef@@nestjs/core"
+      },
+      {
+        "id": "service:NotifyModule:class:Notifier:registration:binds",
+        "kind": "registration",
+        "from": "service:NotifyModule:class:Notifier",
+        "to": "service:NotifyModule:class:Notifier:registration"
+      },
+      {
+        "id": "service:NotifyModule:class:Notifier:registration:implements",
+        "kind": "implements",
+        "from": "service:NotifyModule:class:Notifier:registration",
+        "to": "implementation:NotifyModule:class:Notifier"
+      },
+      {
+        "id": "service:NotifyModule:class:NotifyModule:registration:binds",
+        "kind": "registration",
+        "from": "service:NotifyModule:class:NotifyModule",
+        "to": "service:NotifyModule:class:NotifyModule:registration"
+      },
+      {
+        "id": "service:NotifyModule:class:NotifyModule:registration:implements",
+        "kind": "implements",
+        "from": "service:NotifyModule:class:NotifyModule:registration",
+        "to": "implementation:NotifyModule:class:NotifyModule"
+      },
+      {
+        "id": "service:QueueModule@MailModule:class:ApplicationConfig@@nestjs/core:registration:binds",
+        "kind": "registration",
+        "from": "service:QueueModule@MailModule:class:ApplicationConfig@@nestjs/core",
+        "to": "service:QueueModule@MailModule:class:ApplicationConfig@@nestjs/core:registration"
+      },
+      {
+        "id": "service:QueueModule@MailModule:class:ApplicationConfig@@nestjs/core:registration:implements",
+        "kind": "implements",
+        "from": "service:QueueModule@MailModule:class:ApplicationConfig@@nestjs/core:registration",
+        "to": "implementation:QueueModule@MailModule:class:ApplicationConfig@@nestjs/core"
+      },
+      {
+        "id": "service:QueueModule@MailModule:class:ModuleRef@@nestjs/core:registration:binds",
+        "kind": "registration",
+        "from": "service:QueueModule@MailModule:class:ModuleRef@@nestjs/core",
+        "to": "service:QueueModule@MailModule:class:ModuleRef@@nestjs/core:registration"
+      },
+      {
+        "id": "service:QueueModule@MailModule:class:ModuleRef@@nestjs/core:registration:implements",
+        "kind": "implements",
+        "from": "service:QueueModule@MailModule:class:ModuleRef@@nestjs/core:registration",
+        "to": "implementation:QueueModule@MailModule:class:ModuleRef@@nestjs/core"
+      },
+      {
+        "id": "service:QueueModule@MailModule:class:QueueModule:registration:binds",
+        "kind": "registration",
+        "from": "service:QueueModule@MailModule:class:QueueModule",
+        "to": "service:QueueModule@MailModule:class:QueueModule:registration"
+      },
+      {
+        "id": "service:QueueModule@MailModule:class:QueueModule:registration:implements",
+        "kind": "implements",
+        "from": "service:QueueModule@MailModule:class:QueueModule:registration",
+        "to": "implementation:QueueModule@MailModule:class:QueueModule"
+      },
+      {
+        "id": "service:QueueModule@MailModule:class:QueueOptionsHolder:registration:binds",
+        "kind": "registration",
+        "from": "service:QueueModule@MailModule:class:QueueOptionsHolder",
+        "to": "service:QueueModule@MailModule:class:QueueOptionsHolder:registration"
+      },
+      {
+        "id": "service:QueueModule@MailModule:class:QueueOptionsHolder:registration:implements",
+        "kind": "implements",
+        "from": "service:QueueModule@MailModule:class:QueueOptionsHolder:registration",
+        "to": "implementation:QueueModule@MailModule:class:QueueOptionsHolder"
+      },
+      {
+        "id": "service:QueueModule@MailModule:string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]:registration:binds",
+        "kind": "registration",
+        "from": "service:QueueModule@MailModule:string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]",
+        "to": "service:QueueModule@MailModule:string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]:registration"
+      },
+      {
+        "id": "service:QueueModule@MailModule:string:Queue_email:registration:binds",
+        "kind": "registration",
+        "from": "service:QueueModule@MailModule:string:Queue_email",
+        "to": "service:QueueModule@MailModule:string:Queue_email:registration"
+      },
+      {
+        "id": "service:QueueModule@MailModule:string:Queue_email:registration:implements",
+        "kind": "implements",
+        "from": "service:QueueModule@MailModule:string:Queue_email:registration",
+        "to": "implementation:QueueModule@MailModule:string:Queue_email"
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:class:ApplicationConfig@@nestjs/core:registration:binds",
+        "kind": "registration",
+        "from": "service:QueueModule@NotifyModule:class:ApplicationConfig@@nestjs/core",
+        "to": "service:QueueModule@NotifyModule:class:ApplicationConfig@@nestjs/core:registration"
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:class:ApplicationConfig@@nestjs/core:registration:implements",
+        "kind": "implements",
+        "from": "service:QueueModule@NotifyModule:class:ApplicationConfig@@nestjs/core:registration",
+        "to": "implementation:QueueModule@NotifyModule:class:ApplicationConfig@@nestjs/core"
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:class:ModuleRef@@nestjs/core:registration:binds",
+        "kind": "registration",
+        "from": "service:QueueModule@NotifyModule:class:ModuleRef@@nestjs/core",
+        "to": "service:QueueModule@NotifyModule:class:ModuleRef@@nestjs/core:registration"
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:class:ModuleRef@@nestjs/core:registration:implements",
+        "kind": "implements",
+        "from": "service:QueueModule@NotifyModule:class:ModuleRef@@nestjs/core:registration",
+        "to": "implementation:QueueModule@NotifyModule:class:ModuleRef@@nestjs/core"
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:class:QueueModule:registration:binds",
+        "kind": "registration",
+        "from": "service:QueueModule@NotifyModule:class:QueueModule",
+        "to": "service:QueueModule@NotifyModule:class:QueueModule:registration"
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:class:QueueModule:registration:implements",
+        "kind": "implements",
+        "from": "service:QueueModule@NotifyModule:class:QueueModule:registration",
+        "to": "implementation:QueueModule@NotifyModule:class:QueueModule"
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:class:QueueOptionsHolder#1:registration:binds",
+        "kind": "registration",
+        "from": "service:QueueModule@NotifyModule:class:QueueOptionsHolder#1",
+        "to": "service:QueueModule@NotifyModule:class:QueueOptionsHolder#1:registration"
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:class:QueueOptionsHolder#1:registration:implements",
+        "kind": "implements",
+        "from": "service:QueueModule@NotifyModule:class:QueueOptionsHolder#1:registration",
+        "to": "implementation:QueueModule@NotifyModule:class:QueueOptionsHolder#1"
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:class:QueueOptionsHolder#2:registration:binds",
+        "kind": "registration",
+        "from": "service:QueueModule@NotifyModule:class:QueueOptionsHolder#2",
+        "to": "service:QueueModule@NotifyModule:class:QueueOptionsHolder#2:registration"
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:class:QueueOptionsHolder#2:registration:implements",
+        "kind": "implements",
+        "from": "service:QueueModule@NotifyModule:class:QueueOptionsHolder#2:registration",
+        "to": "implementation:QueueModule@NotifyModule:class:QueueOptionsHolder#2"
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]:registration:binds",
+        "kind": "registration",
+        "from": "service:QueueModule@NotifyModule:string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]",
+        "to": "service:QueueModule@NotifyModule:string:CONFIGURABLE_MODULE_OPTIONS[QueueModule]:registration"
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:string:Queue_push:registration:binds",
+        "kind": "registration",
+        "from": "service:QueueModule@NotifyModule:string:Queue_push",
+        "to": "service:QueueModule@NotifyModule:string:Queue_push:registration"
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:string:Queue_push:registration:implements",
+        "kind": "implements",
+        "from": "service:QueueModule@NotifyModule:string:Queue_push:registration",
+        "to": "implementation:QueueModule@NotifyModule:string:Queue_push"
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:string:Queue_sms:registration:binds",
+        "kind": "registration",
+        "from": "service:QueueModule@NotifyModule:string:Queue_sms",
+        "to": "service:QueueModule@NotifyModule:string:Queue_sms:registration"
+      },
+      {
+        "id": "service:QueueModule@NotifyModule:string:Queue_sms:registration:implements",
+        "kind": "implements",
+        "from": "service:QueueModule@NotifyModule:string:Queue_sms:registration",
+        "to": "implementation:QueueModule@NotifyModule:string:Queue_sms"
+      },
+      {
+        "id": "service:RootModule:class:ApplicationConfig@@nestjs/core:registration:binds",
+        "kind": "registration",
+        "from": "service:RootModule:class:ApplicationConfig@@nestjs/core",
+        "to": "service:RootModule:class:ApplicationConfig@@nestjs/core:registration"
+      },
+      {
+        "id": "service:RootModule:class:ApplicationConfig@@nestjs/core:registration:implements",
+        "kind": "implements",
+        "from": "service:RootModule:class:ApplicationConfig@@nestjs/core:registration",
+        "to": "implementation:RootModule:class:ApplicationConfig@@nestjs/core"
+      },
+      {
+        "id": "service:RootModule:class:ModuleRef@@nestjs/core:registration:binds",
+        "kind": "registration",
+        "from": "service:RootModule:class:ModuleRef@@nestjs/core",
+        "to": "service:RootModule:class:ModuleRef@@nestjs/core:registration"
+      },
+      {
+        "id": "service:RootModule:class:ModuleRef@@nestjs/core:registration:implements",
+        "kind": "implements",
+        "from": "service:RootModule:class:ModuleRef@@nestjs/core:registration",
+        "to": "implementation:RootModule:class:ModuleRef@@nestjs/core"
+      },
+      {
+        "id": "service:RootModule:class:RootModule:registration:binds",
+        "kind": "registration",
+        "from": "service:RootModule:class:RootModule",
+        "to": "service:RootModule:class:RootModule:registration"
+      },
+      {
+        "id": "service:RootModule:class:RootModule:registration:implements",
+        "kind": "implements",
+        "from": "service:RootModule:class:RootModule:registration",
+        "to": "implementation:RootModule:class:RootModule"
+      }
+    ],
+    "metadata": {
+      "nestjs": "11.2.8",
+      "rootModule": "RootModule",
+      "include": "all",
+      "limitations": [
+        "Composed in NestJS preview mode: no provider is instantiated and factories are not invoked, so a value provider's implementation is its value's class only when that class is known.",
+        "Enhancers (guards, interceptors, pipes and filters bound with decorators) and middleware are not registrations; providers bound to APP_GUARD and similar tokens are.",
+        "Every module and provider, including Nest's internal core module."
+      ]
+    }
+  }
+}

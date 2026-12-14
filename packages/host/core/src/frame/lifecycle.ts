@@ -1,6 +1,6 @@
 import {rendererLimits} from '@githubnext/projections-renderer-sdk/protocol'
 import type {RendererFrameEvent, RendererFrameStatus} from './types.js'
-import {unansweredLoadMs} from '../constants.js'
+import {msPerSecond, unansweredLoadMs} from '../constants.js'
 export {unansweredLoadMs} from '../constants.js'
 
 /**
@@ -67,7 +67,7 @@ export class FrameLifecycle {
   private startReadyTimer(): number {
     return this.view.setTimeout(() => {
       if (this.status !== 'loading') return
-      if (!this.retry()) this.fail(`The renderer did not become ready within ${this.readyTimeoutMs / 1000} seconds`)
+      if (!this.retry()) this.fail(`The renderer did not become ready within ${this.readyTimeoutMs / msPerSecond} seconds`)
     }, this.readyTimeoutMs)
   }
 

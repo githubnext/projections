@@ -1,4 +1,4 @@
-import {minimumHoldMs, playbackStopEpsilon} from './constants.js'
+import {advanceIterationsPerStop, maxFrameBounces, minimumHoldMs, playbackStopEpsilon} from './constants.js'
 export {stepHoldMs, endpointHoldMs, minimumHoldMs} from './constants.js'
 
 /** A hold scaled by the playback speed, but never shorter than `minimumHoldMs`. */
@@ -62,7 +62,8 @@ export function atStop(progress: number, plan: Pick<PlaybackPlan, 'stops' | 'loo
  */
 export function startPlayback(progress: number, direction: 1 | -1, plan: PlaybackPlan): PlaybackState {
   const endpoint = progress <= playbackStopEpsilon || progress >= 1 - playbackStopEpsilon
-  const hold = !atStop(progress, plan) ? 0 : endpoint ? plan.endpointHoldMs : plan.stepHoldMs
+  const stopHold = endpoint ? plan.endpointHoldMs : plan.stepHoldMs
+  const hold = atStop(progress, plan) ? stopHold : 0
   return {progress, direction, holdMs: hold / 2}
 }
 
@@ -77,7 +78,7 @@ export function advancePlayback(state: PlaybackState, elapsedMs: number, plan: P
   let {progress, direction, holdMs} = state
   let remaining = Math.max(0, elapsedMs)
   // Bounded: every iteration either consumes the remaining time or reaches a stop.
-  for (let guard = 0; guard < 4 * (stops.length + 2) && remaining > 0; guard++) {
+  for (let guard = 0; guard < advanceIterationsPerStop * (stops.length + 2) && remaining > 0; guard++) {
     if (holdMs > 0) {
       const used = Math.min(holdMs, remaining)
       holdMs -= used
@@ -238,7 +239,7 @@ export function advanceTimeline(
     return {position: Math.min(1, Math.max(0, position)), direction, stopped: false}
   }
   // Bounded: a single frame never covers more than a few turns.
-  for (let guard = 0; guard < 8 && (position > 1 || position < 0); guard++) {
+  for (let guard = 0; guard < maxFrameBounces && (position > 1 || position < 0); guard++) {
     if (position > 1) {
       position = 2 - position
       direction = -1

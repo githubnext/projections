@@ -2,6 +2,7 @@
 // compiled once and instantiated per request, so allocations go with each instance and typing never waits on it.
 import {readFileSync} from 'node:fs'
 import {parentPort, workerData} from 'node:worker_threads'
+import {lowHalfMask, packedBits, packedHalfBits} from './constants.ts'
 
 const exportName = 'projections_rules_editor'
 
@@ -24,9 +25,9 @@ export function editorCall(module: WebAssembly.Module, request: unknown): unknow
   const pointer = exports.projections_alloc(input.length) >>> 0
   if (pointer === 0 && input.length > 0) throw new Error('The rules interpreter could not allocate the request')
   new Uint8Array(exports.memory.buffer, pointer, input.length).set(input)
-  const packed = BigInt.asUintN(64, exports.projections_rules_editor(pointer, input.length))
-  const start = Number(packed >> 32n)
-  const length = Number(packed & 0xffff_ffffn)
+  const packed = BigInt.asUintN(packedBits, exports.projections_rules_editor(pointer, input.length))
+  const start = Number(packed >> packedHalfBits)
+  const length = Number(packed & lowHalfMask)
   return JSON.parse(new TextDecoder().decode(new Uint8Array(exports.memory.buffer, start, length)))
 }
 

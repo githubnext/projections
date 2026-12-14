@@ -4,6 +4,13 @@ import {sourceKey, type PanelSource} from '../backend-sources.js'
 import type {Services} from '../services.js'
 import {InspectorWebview} from './inspector-webview.js'
 
+/** An Inspector panel's title: its repository folder's name, a saved document's, or a scenarios directory's. */
+function panelTitle(source: PanelSource): string {
+  if (source.kind === 'repository') return `Projections · ${source.folder.name}`
+  if (source.kind === 'document') return `Projections · ${basename(source.file.fsPath)}`
+  return `Projections scenarios · ${basename(source.directory.fsPath)}`
+}
+
 /** One repository's (or document's, or scenarios') Inspector: its webview panel, on the source's shared backend. */
 export class InspectorPanel extends InspectorWebview {
   private static readonly panels = new Map<string, InspectorPanel>()
@@ -16,12 +23,7 @@ export class InspectorPanel extends InspectorWebview {
       if (panel.view !== view) panel.show(view)
       return panel
     }
-    const title =
-      source.kind === 'repository'
-        ? `Projections · ${source.folder.name}`
-        : source.kind === 'document'
-          ? `Projections · ${basename(source.file.fsPath)}`
-          : `Projections scenarios · ${basename(source.directory.fsPath)}`
+    const title = panelTitle(source)
     const webview = vscode.window.createWebviewPanel('projections.inspector', title, vscode.ViewColumn.Active, {
       enableScripts: true,
       retainContextWhenHidden: true,

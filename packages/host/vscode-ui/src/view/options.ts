@@ -11,7 +11,8 @@ export const featureOn = (features: VscodeProjectionFeatures) => (name: Exclude<
 function allowedMode(mode: ComparisonMode | undefined, features: VscodeProjectionFeatures | undefined): ComparisonMode | undefined {
   const modes = offeredModes(features)
   const limited = features?.modes !== undefined && features.modes !== false
-  return mode && modes.includes(mode) ? mode : limited ? modes[0] : mode
+  if (mode && modes.includes(mode)) return mode
+  return limited ? modes[0] : mode
 }
 
 /** The view's props that `useProjection` takes as they are, when given. */
@@ -57,6 +58,12 @@ function given(props: VscodeProjectionViewProps): PassedThrough {
   return options
 }
 
+/** The view's color mode: the one its props ask for unless that is auto, else the VS Code theme's when it was read, else auto. */
+function colorModeOf(asked: VscodeProjectionViewProps['colorMode'], vscode: Pick<VscodeTheme, 'colorMode' | 'tokens'>) {
+  if (asked && asked !== 'auto') return asked
+  return vscode.tokens ? vscode.colorMode : 'auto'
+}
+
 /**
  * The `useProjection` options for the view's props: its renderer first among the others, the VS Code theme's color
  * mode and tokens under the props' overrides, annotations unless turned off, and the initial mode the features allow.
@@ -74,7 +81,7 @@ export function projectionOptions(
     renderers: renderer ? [renderer, ...(props.renderers ?? []).filter(entry => entry.url !== renderer.url)] : [],
     rendererNotice: props.rendererNotice,
     presentation: props.presentation,
-    colorMode: props.colorMode && props.colorMode !== 'auto' ? props.colorMode : vscode.tokens ? vscode.colorMode : 'auto',
+    colorMode: colorModeOf(props.colorMode, vscode),
     themeTokens: {...vscode.tokens, ...props.themeTokens},
     ...given(props),
     onSelectionChange,

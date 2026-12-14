@@ -80,13 +80,14 @@ export const generators: Generator[] = [
   {
     name: 'schemas',
     description:
-      "The published JSON Schemas, the internal schemas (the runner API's and the repository files'), the engine data rules fixture and the CI artifact contract, from the TypeBox sources and src/artifact.ts",
+      "The published JSON Schemas, the internal schemas (the runner API's and the repository files'), the engine data rules fixture, the CI artifact contract and the Action's built-in comparator IDs, from the TypeBox sources, src/artifact.ts and src/constants.ts",
     outputs: [
       'packages/schemas/schemas/**/*.json',
       'packages/schemas/internal/*.json',
       'packages/schemas/fixtures/data-rules.json',
       'packages/schemas/fixtures/artifact-contract.json',
       'packages/integrations/github-action/src/artifact-contract.generated.mjs',
+      'packages/integrations/github-action/src/builtin-comparators.generated.mjs',
     ],
     inputs: ['packages/schemas/src/**', 'packages/schemas/scripts/generate.mjs'],
     generate: [npm('run', 'generate', '--workspace', '@githubnext/projections-schemas')],

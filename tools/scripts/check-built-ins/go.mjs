@@ -11,11 +11,14 @@ export function goCode(source) {
 export const goPackage = source => /^package\s+(\w+)/mu.exec(goCode(source))?.[1]
 
 /** A Go file's import paths, read from its import declarations. */
-export function goImports(source) {
+export const goImports = source => goImportNames(source).map(({path}) => path)
+
+/** A Go file's imports, `{name, path}`: `name` is the import's own name (an alias, `.` or `_`), else undefined. */
+export function goImportNames(source) {
   const imports = []
   const declarations = source.matchAll(/^import\s+(?:\(([\s\S]*?)^\)|([^\n]*))/gmu)
   for (const [, block, single] of declarations) {
-    for (const [, path] of (block ?? single).matchAll(/"([^"]+)"/gu)) imports.push(path)
+    for (const [, name, path] of (block ?? single).matchAll(/^[ \t]*(?:([\w.]+)[ \t]+)?"([^"]+)"/gmu)) imports.push({name, path})
   }
   return imports
 }

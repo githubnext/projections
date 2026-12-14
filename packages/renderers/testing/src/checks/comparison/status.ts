@@ -4,6 +4,10 @@ import type {EntitySample, EntityText, OpeningMeasurement, StageSubject} from '.
 import {Skip, progressModes, limit, samples, label, type Checks} from '../support.js'
 import type {CheckDriver} from '../catalog.js'
 import {changedEntities, pick} from './support.js'
+import {noHeightAttempts, quarterProgresses, sampledSteps, sizeAttempts} from '../../constants.js'
+
+/** A change's status as its words start a status line, written out: an unchanged item that has a change was renamed. */
+const statusStarts = {added: 'Added', removed: 'Removed', modified: 'Modified', renamed: 'Renamed', unchanged: 'Renamed'} as const
 
 export const statusChecks: Pick<Checks, 'stable-layout' | 'status-text'> = {
   async 'stable-layout'(driver, subject, {modes}) {
@@ -51,7 +55,7 @@ export const statusChecks: Pick<Checks, 'stable-layout' | 'status-text'> = {
       // (highlight-scope allows it), but an end changed by a later step has no status to state yet.
       const touches = subject.comparison.steps.map(step => new Set(step.changes))
       if (ends.length === touches.length) {
-        for (const [index, end] of pick([...ends.entries()], 12)) {
+        for (const [index, end] of pick([...ends.entries()], sampledSteps)) {
           await driver.seek(end, {highlighting: 1})
           await driver.measure('settle')
           failures.push(
@@ -85,7 +89,7 @@ export const statusWords = /\b(Added|Removed|Modified|Renamed|Moved)\b/u
 
 /** Progress values a renderer is presented at in its progress modes: through the transition when animated, else the endpoints. */
 function progressSamples(modes: readonly ComparisonMode[]): number[] {
-  if (modes.includes('animated')) return [0, 0.25, 0.5, 0.75, 1]
+  if (modes.includes('animated')) return [...quarterProgresses]
   return modes.some(mode => progressModes.includes(mode)) ? [0, 1] : []
 }
 
@@ -96,10 +100,10 @@ function progressSamples(modes: readonly ComparisonMode[]): number[] {
  * not the renderer.
  */
 async function sized(driver: CheckDriver): Promise<void> {
-  for (let attempt = 0; attempt < 60; attempt++) {
+  for (let attempt = 0; attempt < sizeAttempts; attempt++) {
     const asked = (await driver.state()).height
     // A renderer that asks for no height keeps the frame the host gives it.
-    if (asked === undefined && attempt >= 4) return
+    if (asked === undefined && attempt >= noHeightAttempts) return
     if (asked !== undefined && Math.abs((await driver.measure<OpeningMeasurement>('opening')).viewport.height - asked) < 1) return
     await driver.measure('settle')
   }
@@ -154,7 +158,7 @@ function statusOf(subject: Extract<StageSubject, {mode: 'comparison'}>, ids?: Re
   const result = new Map<string, string>()
   for (const change of changedEntities(subject.comparison)) {
     if (ids && ![change.id, ...change.before, ...change.after].some(id => ids.has(id))) continue
-    const word = change.status === 'unchanged' ? 'Renamed' : change.status[0]!.toUpperCase() + change.status.slice(1)
+    const word = statusStarts[change.status]
     result.set(change.id, word)
   }
   return result

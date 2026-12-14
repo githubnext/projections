@@ -11,7 +11,7 @@ import {useFraming, useGraphZoom} from './framing.js'
 import {focusArea, type FocusArea} from '../../graph-canvas/focus.js'
 import {boundariesHoldingChanges} from '../../graph-canvas/holds-changes.js'
 import {EntityCard} from './entity-card.js'
-import {GraphFooter, noStrip, type StripRoom} from './graph-footer.js'
+import {GraphFooter, noStrip, useFocusBackOnClose, type StripRoom} from './graph-footer.js'
 import {EdgeOrigins} from './edge-origins.js'
 import {Arrowheads, drawnLinks, GraphLink, linkRecedes, RaisedLink, raisedLinks} from './graph-link.js'
 import {GroupNode} from './group-node.js'
@@ -23,6 +23,9 @@ import {shownIn, useOpenedView} from './opened-view.js'
 import {useSelectable} from '../shell/frame.js'
 import {useDrawnPart} from '../drawn-report.js'
 import {changedEnds, drawnSize} from '../../drawn.js'
+import {labelledPairs} from '../../graph-canvas/relationship-fields.js'
+import {labelLinks, transitionHidden} from './labelled-links.js'
+import {EdgeLabelLayer, EdgeLabelNote} from './edge-labels.js'
 /** The footer's selection strip: none where nothing is selectable, else reserved where a focus can fill it, else as needed. */
 function footerStrip(selectable: boolean, focusable: boolean): 'none' | 'reserved' | 'needed' {
   if (!selectable) return 'none'
@@ -82,10 +85,8 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   const edges = frame.edges.filter(edge => !edge.containment && nodeById.has(edge.fromId) && nodeById.has(edge.toId))
   const shared = edges.filter(edge => edge.shared)
   const [sharedOpen, setSharedOpen] = useState(false)
-  const inspectEdge = (edge: TransitionEdge) => {
-    if (edge.shared) setSharedOpen(true)
-    else onSelect(edge.id)
-  }
+  // The arrow, by key, whose relationships (an edge label's, `DrawnLink.members`) the footer offers to inspect.
+  const [picking, setPicking] = useState<string | null>(null)
   const shown = props.scope?.shown
   // A layout drawn while the current props are laid out may hold items the new focus doesn't name, or more: framing
   // that focus within it would zoom the old drawing past its fit. Until its own layout arrives, it keeps the focus it
@@ -127,7 +128,40 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   // A block's tray holds only the cards drawn, so a view opened on one item draws none round cards it leaves out.
   const drawnById = new Map(inView.nodes.map(node => [node.id, node] as const))
   const blockOf = new Map(frame.blocks.flatMap(block => block.members.map(id => [id, block] as const)))
-  const links = drawnLinks(inView.edges, nodeById, draw, labelsIn, borders, blockOf)
+  // Edge labels (`kindsAmbiguous`): each pair two kinds of relationship join is drawn as one route, with one label, where
+  // a declared vocabulary names every kind; whether any pair is labelled holds for the whole comparison.
+  const labelled = useMemo(() => labelledPairs(props.model), [props.model])
+  // In a comparison, each kind's words take their change hue as strongly as their own relationships are highlighted:
+  // in their step as it plays, none at the ends (where arrows are neutral) or with highlighting off.
+  const frameBox = {x: bounds.minX, y: bounds.minY, width: bounds.width, height: bounds.height}
+  const labelContext = {comparing, model: props.model, borders, frame: frameBox}
+  // While animated, a label with no room at either end is left out throughout (the diff is one layout).
+  const hidden = labelled && !diff ? transitionHidden(transition, {...labelContext, drawing: draw, labelsIn}) : undefined
+  const labels = labelLinks(drawnLinks(inView.edges, nodeById, draw, labelsIn, borders, blockOf), {
+    ...labelContext,
+    nodes: inView.nodes,
+    nodeById,
+    blocks: frame.blocks,
+    blockOf,
+    hidden,
+  })
+  const links = labels.links
+  // An edge label's arrow offers each relationship it draws; the rest are inspected directly.
+  const membersOf = new Map(links.flatMap(link => (link.members ? [[link.edge.key, link.members] as const] : [])))
+  const inspectEdge = (edge: TransitionEdge) => {
+    if (edge.shared) setSharedOpen(true)
+    // Its arrow activated again, the list of its relationships closes without choosing one.
+    else if (membersOf.has(edge.key)) setPicking(current => (current === edge.key ? null : edge.key))
+    else onSelect(edge.id)
+  }
+  // An arrow that no longer draws more than one relationship (a kind filtered out, or played past) has no list: it
+  // closes, rather than reopen when the arrow draws them again.
+  if (picking !== null && !membersOf.has(picking)) setPicking(null)
+  const picked = picking === null ? undefined : membersOf.get(picking)
+  useFocusBackOnClose(scroller, picking)
+  const linkByKey = new Map(links.map(link => [link.edge.key, link] as const))
+  // Each placed pill's box, by the arrow that carries it, which takes the pointer over the pill too.
+  const pills = new Map(labels.placed.map(({label, box}) => [label.key, box] as const))
   const hot = new Set([pointed, focused].filter(key => key !== null))
   // Sets a key while it is entered and clears it when the same one is left.
   const track = (set: typeof setPointed, key: string) => (entered: boolean) =>
@@ -188,8 +222,9 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
                     key={link.edge.key}
                     link={link}
                     drawing={draw}
-                    sharedOpen={sharedOpen}
+                    sharedOpen={link.members ? picking === link.edge.key : sharedOpen}
                     inspect={inspectEdge}
+                    pill={pills.get(link.edge.key)}
                     hot={hot.has(link.edge.key)}
                     {...(synthetic ? {onPointer: track(setPointed, link.edge.key), onFocusChange: track(setFocused, link.edge.key)} : {})}
                   />
@@ -220,6 +255,14 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
                   receded: linkRecedes(link, draw),
                 }))}
               />
+              <EdgeLabelLayer
+                placed={labels.placed}
+                opacityOf={key => labels.opacities.get(key) ?? 0}
+                recedes={key => {
+                  const link = linkByKey.get(key)
+                  return link !== undefined && linkRecedes(link, draw)
+                }}
+              />
             </svg>
           )}
         </div>
@@ -232,9 +275,12 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
           setSharedOpen={setSharedOpen}
           onSelect={onSelect}
           onRoom={setStrip}
+          picked={picked}
+          onPicked={() => setPicking(null)}
         />
       </div>
       {/* Under the stage, which starts at the frame's top as every renderer's content does. */}
+      <EdgeLabelNote hidden={labels.hidden} reserved={labelled && !diff} />
       {/* Opened on one item, the notice is drawn from the first paint, before the view is measured, so the band it takes
           never shrinks the stage the item was framed in. */}
       {onItem ? (

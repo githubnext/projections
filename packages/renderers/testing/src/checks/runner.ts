@@ -2,7 +2,7 @@
 import type {ComparisonMode} from '@githubnext/projections-renderer-sdk/protocol'
 import type {CheckId, CheckResult, StageState, StageSubject} from '../types.js'
 import {adviceChecks, checkTitles, allChecks, ownCraftChecks, type CheckDriver, type CheckOptions} from './catalog.js'
-import {stageOverflowWidths} from '../constants.js'
+import {defaultMaxEntities, defaultPhoneWidth, stageOverflowWidths} from '../constants.js'
 import {Skip, Passed, progressModes, unanswered, type Settings, type Checks} from './support.js'
 import {styleChecks} from './style.js'
 import {comparisonChecks} from './comparison.js'
@@ -79,8 +79,8 @@ export async function runChecks(stage: CheckDriver, subject: StageSubject, optio
   }
   options.onLoaded?.(Date.now() - loading)
   const settings: Settings = {
-    maxEntities: options.maxEntities ?? 14,
-    phoneWidth: options.phoneWidth ?? 390,
+    maxEntities: options.maxEntities ?? defaultMaxEntities,
+    phoneWidth: options.phoneWidth ?? defaultPhoneWidth,
     stageWidths: options.stageWidths ?? stageOverflowWidths,
     modes,
     rendererOptions: options.rendererOptions ?? {},

@@ -83,8 +83,6 @@ const badgeStatuses: Partial<Record<IconName, ChangeClassification>> = {
   breaking: 'unchanged',
 }
 
-const word = (name: string) => `${name.charAt(0).toUpperCase()}${name.slice(1)}`
-
 /**
  * `names` in the categories that list them, in the SDK's order, and any the categories don't list (an icon the SDK
  * added since) in a last group, so every icon the SDK defines is shown.
@@ -95,7 +93,8 @@ function grouped(
   rest: string,
   status: (name: IconName) => ChangeClassification,
 ): IconGroup[] {
-  const entry = (name: IconName): IconEntry => ({name, label: word(name), status: status(name)})
+  // An icon's sample word is its name as written: no casing is derived from it.
+  const entry = (name: IconName): IconEntry => ({name, label: name, status: status(name)})
   const listed = new Set(categories.flatMap(([, members]) => members))
   const groups = categories
     .map(([title, members]) => ({title, icons: names.filter(name => members.includes(name)).map(entry)}))

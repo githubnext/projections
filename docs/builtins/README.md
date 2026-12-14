@@ -75,17 +75,17 @@ When you need domain-specific rules, a comparator file layers them on top of it.
 <!-- prettier-ignore -->
 | Renderer | What it draws | Also answers to |
 |---|---|---|
-| [Agentic workflows](renderers/agentic-workflows.md) | Each workflow's triggers, scope, outputs and budgets, and the direction each change moves them. | — |
-| [API](renderers/api.md) | Exported declarations with before and after signatures. | — |
-| [Code statistics](renderers/code-statistics.md) | Per-language counts as bars or share, staged by the comparison's steps. | — |
-| [Database](renderers/database.md) | Relationship-aware ERD cards with staged schema transitions. | `schema` |
-| [Dependency injection](renderers/dependency-injection.md) | Composed registrations with their lifetime marks, staged by the comparison's steps. | — |
-| [File packing](renderers/file-packing.md) | Files as circles sized by their bytes, packed inside their folders. | `treemap` |
-| [Gallery](renderers/gallery.md) | Renderer scenarios, each drawn by its own built-in renderer, nested. | — |
-| [GitHub Actions](renderers/github-actions.md) | A workflow's triggers, its jobs and their needs, each job's runner, timeout and actions, and its matrix as a grid of runs. | — |
-| [Graph](renderers/graph.md) | Staged, identity-stable graph transitions (graph, graph-horizontal, dag, architecture, infrastructure and dependencies). | `graph-horizontal`, `dag`, `architecture`, `infrastructure`, `dependencies` |
-| [Runtime security policies](renderers/runtime-policy.md) | Hooks, the rules that act there, their effect and who they apply to. | — |
-| [Text diff](renderers/text-diff.md) | Captured text outputs compared line by line. | — |
+| [Agentic workflows](renderers/agentic-workflows.md) | each workflow's triggers, scope, outputs and budgets, and the direction each change moves them. | — |
+| [API](renderers/api.md) | exported declarations with before and after signatures. | — |
+| [Code statistics](renderers/code-statistics.md) | per-language counts as bars or share, staged by the comparison's steps. | — |
+| [Database](renderers/database.md) | relationship-aware ERD cards with staged schema transitions. | `schema` |
+| [Dependency injection](renderers/dependency-injection.md) | composed registrations with their lifetime marks, staged by the comparison's steps. | — |
+| [File packing](renderers/file-packing.md) | files as circles sized by their bytes, packed inside their folders. | `treemap` |
+| [Gallery](renderers/gallery.md) | renderer scenarios, each drawn by its own built-in renderer, nested. | — |
+| [GitHub Actions](renderers/github-actions.md) | a workflow's triggers, its jobs and their needs, each job's runner, timeout and actions, and its matrix as a grid of runs. | — |
+| [Graph](renderers/graph.md) | staged, identity-stable graph transitions (graph, graph-horizontal, dag, architecture, infrastructure and dependencies). | `graph-horizontal`, `dag`, `architecture`, `infrastructure`, `dependencies` |
+| [Runtime security policies](renderers/runtime-policy.md) | hooks, the rules that act there, their effect and who they apply to. | — |
+| [Text diff](renderers/text-diff.md) | captured text outputs compared line by line. | — |
 
 <!-- end generated: renderers -->
 

@@ -4,6 +4,7 @@
 import type {ColorMode, ThemeTokenName} from '@githubnext/projections-renderer-sdk/protocol'
 import {appThemeTokens, srgb} from './app-theme.js'
 import {parseColor} from './color.js'
+import {systemColorMode} from './theme.js'
 
 /**
  * The variables of the app's documented canvas theme contract the mapping reads (the app mirrors them onto a canvas
@@ -65,7 +66,7 @@ export function readCopilotCanvasTheme(doc: Document, prefersDark = false): Copi
   const style = getComputedStyle(root)
   if (!style.getPropertyValue('--background-color-default').trim()) return undefined
   const marked = root.getAttribute('data-color-mode') ?? (doc.body as HTMLElement | null)?.getAttribute('data-color-mode')
-  const colorMode: ColorMode = marked === 'dark' || marked === 'light' ? marked : prefersDark ? 'dark' : 'light'
+  const colorMode: ColorMode = marked === 'dark' || marked === 'light' ? marked : systemColorMode(prefersDark)
   const variables: Record<string, string> = {}
   for (const name of copilotCanvasVariableNames) {
     const value = style.getPropertyValue(name).trim()

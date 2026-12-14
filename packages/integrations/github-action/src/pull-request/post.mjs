@@ -1,6 +1,7 @@
 // The comment command (comment/action.yml): from the compare command's comparison.json alone, it creates or updates
 // the one sticky pull request comment, or deletes it when the pull request changes no projection. Images show where
-// the publish command committed them (its images output), else the comment links the comparison artifact. It checks
+// the publish command committed them (its images output), else the comment links the comparison artifact; with the
+// compare command's html-artifact-url, it links the interactive viewers too. It checks
 // nothing out, runs nothing from the pull request, and does nothing for a run the pull request has since moved on
 // from.
 import {appendFileSync, existsSync, readFileSync} from 'node:fs'
@@ -113,7 +114,13 @@ try {
     process.exit(0)
   }
   const runUrl = `${server}/${repository}/actions/runs/${environment.GITHUB_RUN_ID}`
-  const body = comparisonComment(index, {images, artifactUrl: environment.PROJECTIONS_ARTIFACT_URL || undefined, runUrl, server})
+  const body = comparisonComment(index, {
+    images,
+    artifactUrl: environment.PROJECTIONS_ARTIFACT_URL || undefined,
+    htmlArtifactUrl: environment.PROJECTIONS_HTML_ARTIFACT_URL || undefined,
+    runUrl,
+    server,
+  })
   // The job's summary shows it too, so a run that can't comment still shows what it found.
   if (environment.GITHUB_STEP_SUMMARY) appendFileSync(environment.GITHUB_STEP_SUMMARY, `${body.split('\n').slice(2).join('\n')}\n`)
   const payload = JSON.stringify({body})

@@ -4,6 +4,8 @@
 //! [`contexts`]). Each sets `inputs.project` to it, rather than proposing the template's placeholder project, which no
 //! repository has.
 
+use super::policies::{Match, Outcome, Policy, Scan};
+use super::steps::Toolchain;
 use serde_json::Value;
 use std::io::Read as _;
 use std::path::Path;
@@ -13,6 +15,18 @@ mod contexts;
 
 /// The most of one file read for evidence of a host.
 const MAX_FILE: u64 = 1024 * 1024;
+
+/// Each proposed per project ([`candidates`]).
+pub(super) const POLICIES: &[Policy] = &[
+    Policy::template("dotnet-public-api").propose(projects).toolchain(Toolchain::DotNet),
+    Policy::template("dotnet-di").propose(projects).toolchain(Toolchain::DotNet),
+];
+
+/// The proposals of a .NET extractor that reads one project: `dotnet-public-api`, `dotnet-di` and `efcore-schema`.
+pub(super) fn projects<'a>(scan: &Scan<'a>, matched: Vec<Match<'a>>) -> Outcome<'a> {
+    let found = candidates(scan.root, scan.descriptor, &matched, scan.listing.files, scan.authored);
+    Outcome::or_template(found, matched)
+}
 
 /// Path segment words that mark a project as a test, fuzzing harness or benchmark: such a program exercises other
 /// code rather than composing an application, even when it has a `Program.cs`.

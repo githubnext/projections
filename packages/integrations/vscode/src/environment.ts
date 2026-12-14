@@ -4,6 +4,7 @@
 import * as vscode from 'vscode'
 import type {Lease} from './backends.js'
 import {prepareEnvironment} from './environment-model.js'
+import {logTailLines} from './constants.ts'
 
 export function registerEnvironment(lease: (folder: vscode.WorkspaceFolder) => Lease): vscode.Disposable[] {
   const output = vscode.window.createOutputChannel('Projections: Prepare')
@@ -66,7 +67,7 @@ export function registerEnvironment(lease: (folder: vscode.WorkspaceFolder) => L
           )
         } else {
           output.appendLine(run.error ?? run.status)
-          if (run.log) output.appendLine(`The log ends:\n${run.log.split('\n').slice(-20).join('\n')}`)
+          if (run.log) output.appendLine(`The log ends:\n${run.log.split('\n').slice(-logTailLines).join('\n')}`)
           const show = await vscode.window.showErrorMessage(`Preparing the environment ${run.status}: ${run.error ?? ''}`, 'Show Output')
           if (show) output.show()
         }

@@ -122,7 +122,9 @@ export function pageTheme(doc: Document = document, seed?: ThemeSeed): NonNullab
   const read = (): InspectorHostTheme => {
     const app = readCopilotCanvasTheme(doc, dark.matches)
     const marked = root.getAttribute('data-color-mode') ?? (doc.body as HTMLElement | null)?.getAttribute('data-color-mode')
-    const colorMode: ColorMode = app?.colorMode ?? (marked === 'dark' || marked === 'light' ? marked : dark.matches ? 'dark' : 'light')
+    const systemMode = dark.matches ? 'dark' : 'light'
+    const markedMode = marked === 'dark' || marked === 'light' ? marked : systemMode
+    const colorMode: ColorMode = app?.colorMode ?? markedMode
     const tokens = seeded[colorMode] ?? (app && copilotCanvasThemeTokens(app.variables, app.colorMode))
     return applyAppTheme(doc, {colorMode, tokens, modes: seeded}) ?? {colorMode}
   }

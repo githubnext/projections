@@ -1,12 +1,6 @@
 import {isRunnerResponse, type WorkspaceChanges} from '@githubnext/projections-schemas/runner'
 import type {RunnerReply} from '../runner.ts'
-
-/**
- * The largest backend response the bridge relays (an extraction or comparison document, base64 comparator rules): as
- * much as the CLI's `serve --stdio` answers, a comparison of two extractions at the 128 MiB that
- * `execution.maxOutputBytes` may allow, and room around it. A body this large still fits a JavaScript string.
- */
-export const maxResponseBytes = 336 * 1024 * 1024
+import {maxApiPath, maxResponseBytes, refusedBodyQuoted, rendererErrorQuoted, statusOk, statusSuccess} from '../constants.ts'
 
 /**
  * The working-tree changes since a generation, as `GET /api/changes?since=` and the `changes` notification carry them,
@@ -20,7 +14,7 @@ export function workspaceChanges(value: unknown): WorkspaceChanges | undefined {
 export function customRendererPath(path: unknown): path is string {
   return (
     typeof path === 'string' &&
-    path.length <= 4096 &&
+    path.length <= maxApiPath &&
     path.startsWith('/custom-renderers/') &&
     !path.includes('#') &&
     !path.includes('\\') &&
@@ -48,19 +42,21 @@ export function relayed(response: RunnerReply, blob: boolean): Relayed {
   const encoded = typeof base64 === 'string' ? base64 : Buffer.from(bodyText(response.body)).toString('base64')
   const bytes = typeof base64 === 'string' ? Buffer.byteLength(base64, 'base64') : response.size
   if (bytes > maxResponseBytes) return {type: 'failure', message: 'The backend response exceeds the bridge limit'}
-  if (status >= 200 && status < 300 && blob) return {type: 'response', status, body: {type: contentType, base64: encoded}}
-  if (status >= 200 && status < 300) {
+  if (status >= statusSuccess.from && status < statusSuccess.below && blob) {
+    return {type: 'response', status, body: {type: contentType, base64: encoded}}
+  }
+  if (status >= statusSuccess.from && status < statusSuccess.below) {
     return /^application\/(?:[\w.+-]+\+)?json\b/iu.test(contentType)
       ? {type: 'response', status, body: response.body}
       : {type: 'failure', message: 'The backend returned invalid JSON'}
   }
-  return {type: 'response', status, body: bodyText(response.body).slice(0, 2048)}
+  return {type: 'response', status, body: bodyText(response.body).slice(0, refusedBodyQuoted)}
 }
 
 /** A custom renderer bundle file from the backend's response, or why it is unavailable. */
 export function rendererFileOf(response: RunnerReply): RendererFile {
-  if (response.status !== 200) {
-    return {error: `The custom renderer is unavailable (${response.status}): ${bodyText(response.body).slice(0, 1024)}`}
+  if (response.status !== statusOk) {
+    return {error: `The custom renderer is unavailable (${response.status}): ${bodyText(response.body).slice(0, rendererErrorQuoted)}`}
   }
   const base64 = (response.body as {base64?: unknown} | null)?.base64
   const body = response.body ?? ''

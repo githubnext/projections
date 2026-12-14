@@ -20,6 +20,17 @@ export interface ChangelogReport {
   next: string[]
 }
 
+/** What to do after checking the changelog: shorten notes too long for the release, else fix the fragments, else nothing. */
+function changelogNext(tooLong: Problem[], problems: Problem[], version: string | undefined): string[] {
+  const [first] = tooLong
+  if (first) {
+    return [
+      `# Shorten the notes in ${first.file ?? 'CHANGELOG.md'} as the problem says, then check again: npm run tools -- changelog ${version}`,
+    ]
+  }
+  return problems.length ? ['Fix each fragment as its problem says; changelog.d/README.md has the format'] : []
+}
+
 export function changelogReport(root: string, options: {version?: string | undefined}): ChangelogReport {
   if (options.version !== undefined && !isVersion(options.version)) {
     throw new UsageError(`${options.version} is not a release version`, 'MAJOR.MINOR.PATCH, such as 0.3.2')
@@ -42,14 +53,7 @@ export function changelogReport(root: string, options: {version?: string | undef
     problems,
     notes: fragments.length ? renderSection(fragments, options.version) : '',
     ...(release ? {length: release.length} : {}),
-    next:
-      release?.problems.length !== undefined && release.problems.length > 0
-        ? [
-            `# Shorten the notes in ${release.problems[0]?.file ?? 'CHANGELOG.md'} as the problem says, then check again: npm run tools -- changelog ${options.version}`,
-          ]
-        : problems.length
-          ? ['Fix each fragment as its problem says; changelog.d/README.md has the format']
-          : [],
+    next: changelogNext(release?.problems ?? [], problems, options.version),
   }
 }
 

@@ -4,6 +4,7 @@
 
 pub mod apart;
 mod context;
+pub mod database;
 mod descriptor;
 mod entry;
 mod generation;

@@ -1,0 +1,62 @@
+{
+  "status": 0,
+  "stdout": {
+    "protocolVersion": 0,
+    "schema": "architecture/v0",
+    "entities": [
+      {
+        "id": "implementation:app.ts:DatabaseLive:app.ts:serve:1:1",
+        "kind": "implementation",
+        "label": "DatabaseLive",
+        "data": {
+          "factory": "DatabaseLive"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 4,
+              "column": 29
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:orders%2FDatabase",
+        "kind": "service",
+        "label": "Database",
+        "data": {
+          "type": "Database",
+          "token": "orders/Database",
+          "tokenKind": "effect-tag"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "tags.ts",
+            "location": {
+              "line": 3,
+              "column": 1
+            }
+          }
+        ]
+      }
+    ],
+    "relationships": [],
+    "metadata": {
+      "ecosystem": "effect"
+    },
+    "vocabularies": [
+      "dependency-injection/v0"
+    ],
+    "warnings": [
+      {
+        "path": "app.ts",
+        "line": 4,
+        "code": "TS2304",
+        "message": "The services of the Layer `DatabaseLive` didn't resolve (`unknown`), so the graph leaves out what it provides or requires. First: Cannot find name 'Database'."
+      }
+    ]
+  }
+}

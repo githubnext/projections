@@ -86,10 +86,12 @@ renderer as the images and needing no server or network. It uploads them
 together as the `<comparison-artifact-name>-html` artifact (the workflow's is
 `projections-comparison-<run ID>-html`; an unarchived artifact holds a single
 file, so they're in one archive), and lists them in its `html` output. The
-workflow passes `html` and `html-artifact-url` on as outputs (when a base branch
-run's completion compares several pull requests, one comparison's), and
-compare's `cli-path` output names the CLI it installed, for later steps of its
-job.
+workflow's comment links that artifact (**Open the viewers**); arranging the
+jobs yourself, pass compare's `html-artifact-url` output to the comment
+command's input of the same name. The workflow passes `html` and
+`html-artifact-url` on as outputs (when a base branch run's completion compares
+several pull requests, one comparison's), and compare's `cli-path` output names
+the CLI it installed, for later steps of its job.
 
 To arrange the jobs yourself, use the commands directly, for example
 `githubnext/projections/compare@v0` in a job with `actions: read`,

@@ -4,7 +4,8 @@
 the [compare](../compare/README.md) command's comparison: each projection the
 pull request changes, with the images the [publish](../publish/README.md)
 command committed (else a link to the comparison artifact) and its list of
-changes. It updates the comment on each run, deletes it when the pull request
+changes, and, given compare's `html-artifact-url`, a link to the interactive
+viewers. It updates the comment on each run, deletes it when the pull request
 changes no projection, and does nothing for a run the pull request has moved on
 from. It is the only command that needs `pull-requests: write`.
 

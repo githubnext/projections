@@ -137,13 +137,19 @@ function definitionLabel(path: string): string {
  * Definition view shows it as it is, and Go to Source… flattens it (`sourceItems`); the extension says which optional
  * files exist.
  */
+/** Each part's group in the tree, written out. */
+const partGroups = {extractor: 'Extractor', comparator: 'Comparator', renderer: 'Renderer'} as const satisfies Record<
+  string,
+  DefinitionNode['group']
+>
+
 export function definitionModel(input: DefinitionInput): DefinitionNode[] {
   const nodes: DefinitionNode[] = []
   if (input.definition) {
     nodes.push({kind: 'definition', group: 'Definition', label: definitionLabel(input.definition), file: input.definition, children: []})
   }
   for (const part of input.parts) {
-    const group = (part.part[0]!.toUpperCase() + part.part.slice(1)) as DefinitionNode['group']
+    const group = partGroups[part.part]
     const children: DefinitionNode[] = []
     if (part.part === 'comparator' && part.file && input.comparatorTests) {
       children.push({kind: 'tests', group, label: baseName(input.comparatorTests), file: input.comparatorTests, children: []})
@@ -199,32 +205,32 @@ export function sourceItems(input: DefinitionInput): SourceItem[] {
   return flattenSources(definitionModel(input))
 }
 
+/** A file as Go to Source… lists it: its name, and its path beside it. */
+function sourceFile(group: SourceItem['group'], path: string): SourceItem {
+  return {group, label: baseName(path), description: path, file: path}
+}
+
+/** A node's own entry in Go to Source…: its file, else Configure… for a default, else a built-in's documentation, else none. */
+function ownSources(node: DefinitionNode): SourceItem[] {
+  if (node.file) return [sourceFile(node.group, node.file)]
+  if (node.command) {
+    return [
+      {
+        group: node.group,
+        label: 'Default · Configure…',
+        description: 'Configure it, or choose a comparator file',
+        command: node.command,
+        ...(node.docs ? {docs: node.docs} : {}),
+      },
+    ]
+  }
+  return node.docs ? [{group: node.group, label: `${node.value} (built-in)`, description: 'Documentation', docs: node.docs}] : []
+}
+
 /** A definition model as Go to Source…'s entries: each node's file (or docs, or Configure…), then its children's files. */
 export function flattenSources(nodes: readonly DefinitionNode[]): SourceItem[] {
-  const file = (group: SourceItem['group'], path: string): SourceItem => ({group, label: baseName(path), description: path, file: path})
-  return nodes.flatMap(node => {
-    const own: SourceItem[] = node.file
-      ? [file(node.group, node.file)]
-      : node.command
-        ? [
-            {
-              group: node.group,
-              label: 'Default · Configure…',
-              description: 'Configure it, or choose a comparator file',
-              command: node.command,
-              ...(node.docs ? {docs: node.docs} : {}),
-            },
-          ]
-        : node.docs
-          ? [
-              {
-                group: node.group,
-                label: `${node.value} (built-in)`,
-                description: 'Documentation',
-                docs: node.docs,
-              },
-            ]
-          : []
-    return [...own, ...node.children.flatMap(child => (child.file ? [file(child.group, child.file)] : []))]
-  })
+  return nodes.flatMap(node => [
+    ...ownSources(node),
+    ...node.children.flatMap(child => (child.file ? [sourceFile(child.group, child.file)] : [])),
+  ])
 }

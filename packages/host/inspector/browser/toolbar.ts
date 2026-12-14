@@ -30,7 +30,7 @@ export async function showAs(page: Page, name: string) {
     await (await inToolbar(page, scope => scope.getByRole('button', {name: 'Settings', exact: true}))).click()
   }
   await settings.getByRole('group', {name: 'Show as'}).getByRole('menuitemradio', {name, exact: true}).click()
-  await expect(page.locator('.ph')).toHaveAttribute('data-view', name === 'Table' ? 'table' : name === 'Text' ? 'text' : 'renderer')
+  await expect(page.locator('.ph')).toHaveAttribute('data-view', viewOf(name))
   await closeToolbarMenus(page)
 }
 
@@ -82,4 +82,10 @@ export async function chooseMode(page: Page, name: string) {
     await page.getByRole('dialog', {name: 'Comparison mode'}).getByRole('radio', {name, exact: true}).click()
   }
   await expect(page.locator('.ph')).toHaveAttribute('data-comparison-mode', name === 'Side by side' ? 'side-by-side' : name.toLowerCase())
+}
+
+/** The `data-view` a "Show as" choice sets: the built-in table or text view, else the renderer. */
+function viewOf(name: string): string {
+  if (name === 'Table') return 'table'
+  return name === 'Text' ? 'text' : 'renderer'
 }

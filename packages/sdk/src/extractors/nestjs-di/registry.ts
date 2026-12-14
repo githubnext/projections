@@ -12,7 +12,7 @@ import {
   type Registration,
   type Wrapper,
 } from '@githubnext/projections-typescript-support/nestjs'
-import type {Flow} from '../../decomposition.ts'
+import type {Flow, Relationship} from '../../decomposition.ts'
 import type {Analysis} from './analysis.ts'
 
 /** The flow nestjs-di's passes share. */
@@ -231,31 +231,29 @@ export function register(flow: NestFlow, registration: Registration): void {
 }
 
 /**
- * Draw an injection: a registration's implementation depends on the service it requests, or an alias (`useExisting`)
- * aliases it. An implementation that isn't drawn (a value without a known class) depends on nothing.
+ * The relationship an injection draws: a registration's implementation depends on the service it requests, or an alias
+ * (`useExisting`) aliases it. An implementation that isn't drawn (a value without a known class) depends on nothing.
  */
-export function depend(flow: NestFlow, link: Link): void {
-  const {analysis} = flow
+export function dependencyOf(analysis: Analysis, link: Link): Relationship | undefined {
   const dependency = link.dependency
   const requested = dependency ? analysis.tokens.tokenId(dependency.token) : undefined
   if (link.alias) {
-    flow.graph.connect({
+    return {
       id: `${link.from.registration}:${RELATIONSHIP.aliases}`,
       kind: RELATIONSHIP.aliases,
       from: link.from.registration,
       to: link.to.service,
       confidence: link.confidence,
-    })
-    return
+    }
   }
   const implementation = implementationOf(analysis, link.from)?.id
-  if (!implementation) return
+  if (!implementation) return undefined
   const injection = dependency?.injection ?? 'constructor'
   const data: Record<string, Json> = {injection, optional: dependency?.optional ?? false, collection: false}
   if (dependency?.parameter) data.parameter = dependency.parameter
   if (requested) data.token = requested
   const counted = dependency && requested ? {...dependency, occurrence: occurrence(analysis, link.from, dependency, requested)} : dependency
-  flow.graph.connect({
+  return {
     id: `${implementation}:${RELATIONSHIP.dependsOn}:${injection}:${dependencyKey(counted, requested) ?? link.to.service}`,
     kind: RELATIONSHIP.dependsOn,
     from: implementation,
@@ -263,7 +261,13 @@ export function depend(flow: NestFlow, link: Link): void {
     ...(dependency?.parameter ? {label: dependency.parameter} : {}),
     data,
     confidence: link.confidence,
-  })
+  }
+}
+
+/** Draw an injection's relationship (see {@link dependencyOf}), unless it draws none. */
+export function depend(flow: NestFlow, link: Link): void {
+  const relationship = dependencyOf(flow.analysis, link)
+  if (relationship) flow.graph.connect(relationship)
 }
 
 /**

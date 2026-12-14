@@ -134,7 +134,8 @@ without forking or patching the built-in.
   replace or remove one, with `before`, `after`, `replace` and `without`.
 - **Helpers.** `drawModule(flow, module)`, `register(flow, registration)` and
   `depend(flow, link)` draw what the built-in draws for one module, registration
-  or injection; `moduleId` and `implementationOf` give their IDs.
+  or injection; `moduleId`, `implementationOf` and `dependencyOf` give their IDs
+  and relationships without drawing them.
 - **Identity.** The built-in's IDs start with `module:`, `service:`
   (registrations are under their service) and `implementation:`. Draw your items
   in a namespace of your own with `flow.graph.draw`; the library rejects the

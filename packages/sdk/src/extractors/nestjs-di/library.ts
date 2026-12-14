@@ -37,6 +37,7 @@ export type {Analysis, Include, Kept, Options} from './analysis.ts'
 export {
   applicationModule,
   depend,
+  dependencyOf,
   drawModule,
   ENTITY,
   evidenceOf,

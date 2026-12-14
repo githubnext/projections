@@ -8,9 +8,9 @@ import {
   type Registration,
   type Relationship,
 } from '@githubnext/projections-typescript-support/nestjs'
-import {Flow, Passes, type Pass} from '../../decomposition.ts'
+import {Flow, Passes, type Pass, type Relationship as GraphRelationship} from '../../decomposition.ts'
 import {nestOptions, withAnalysis, type Analysis, type Options} from './analysis.ts'
-import {depend, drawModule, register, RESERVED, type NestFlow} from './registry.ts'
+import {dependencyOf, drawModule, register, RESERVED, type NestFlow} from './registry.ts'
 
 /** A named step of nestjs-di's composition. */
 export type NestPass = Pass<Analysis>
@@ -54,11 +54,24 @@ function drawnRegistrations(analysis: Analysis): Iterable<Registration> {
 const dependencies: NestPass = {
   name: PASS_DEPENDENCIES,
   run(flow: NestFlow) {
-    const {kept} = flow.analysis
-    for (const link of flow.analysis.links) {
-      if (kept.registrations.has(link.from) && kept.registrations.has(link.to)) depend(flow, link)
-    }
+    for (const relationship of drawnDependencies(flow.analysis)) flow.graph.connect(relationship)
   },
+}
+
+/**
+ * The relationships of the injections between kept registrations, one for each ID: the last. A class a module lists as
+ * a controller, and provides under the same token as another class, is two registrations with one implementation ID,
+ * so a property each injects under one name is one dependency, the controller's.
+ */
+function drawnDependencies(analysis: Analysis): Iterable<GraphRelationship> {
+  const {kept} = analysis
+  const byId = new Map<string, GraphRelationship>()
+  for (const link of analysis.links) {
+    if (!kept.registrations.has(link.from) || !kept.registrations.has(link.to)) continue
+    const relationship = dependencyOf(analysis, link)
+    if (relationship) byId.set(relationship.id, relationship)
+  }
+  return byId.values()
 }
 
 /** nestjs-di's default composition. No input changes its passes; `options` keeps the shape a composition takes. */

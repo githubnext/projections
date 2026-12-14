@@ -300,7 +300,7 @@ fn extraction_preserves_explicit_toolchain_title_and_working_tree_provenance() {
     value["provenance"]["revision"]["dirty"] = json!(true);
     assert_eq!(validate_extraction(&value).unwrap(), value);
     value["provenance"]["revision"]["ref"] = json!("HEAD");
-    error_contains(validate_extraction(&value), "working-tree revision's ref");
+    error_contains(validate_extraction(&value), "working-tree revision's `ref`");
 }
 
 #[test]

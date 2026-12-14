@@ -59,11 +59,14 @@ impl Violation {
         }
     }
 
+    /// What's wrong, naming the field it's reported at.
     pub fn message(self) -> &'static str {
         match self {
-            Violation::DirtyCommit => "A commit revision must be clean: uncommitted changes make it a working-tree revision",
-            Violation::CommitRef => "A commit revision's ref must be its immutable commit, not a branch, tag or HEAD",
-            Violation::WorkingTreeRef => "A working-tree revision's ref must be `working-tree`",
+            Violation::DirtyCommit => {
+                "A commit revision must be clean (`dirty: false`): uncommitted changes make it a working-tree revision"
+            }
+            Violation::CommitRef => "A commit revision's `ref` must be its immutable commit, not a branch, tag or HEAD",
+            Violation::WorkingTreeRef => "A working-tree revision's `ref` must be `working-tree`",
         }
     }
 }
@@ -121,6 +124,13 @@ mod tests {
             assert_eq!(check(&revision(Kind::WorkingTree, WORKING_TREE, dirty)), Ok(()));
             assert_eq!(check(&revision(Kind::WorkingTree, COMMIT, dirty)), Err(Violation::WorkingTreeRef));
             assert_eq!(check(&revision(Kind::WorkingTree, "main", dirty)), Err(Violation::WorkingTreeRef));
+        }
+    }
+
+    #[test]
+    fn each_violation_names_the_field_it_is_reported_at() {
+        for violation in [Violation::DirtyCommit, Violation::CommitRef, Violation::WorkingTreeRef] {
+            assert!(violation.message().contains(&format!("`{}", violation.field())), "{violation:?}");
         }
     }
 }

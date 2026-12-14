@@ -200,8 +200,13 @@ things:
   `node tools/scripts/check-machines.mjs --update` in the change that converts
   the code.
 - **Every machine needs an `explore` test.** Bind each `defineMachine` to an
-  exported const, and have a test in the workspace's `test/` directory call
-  `explore(` with it.
+  exported const, and have a test case in the workspace's `test/` directory pass
+  it to `explore`. The check reads code, not text: `explore` must come from
+  `@githubnext/projections-machine/testing`, and the machine from the module
+  that defines it (its source or its built `dist/` file, renamed, through a
+  namespace or re-exported). The call must run in a test case, or in a function
+  of the same file that a test case calls. A comment, a string, a call at module
+  scope or in a skipped test doesn't count.
 
 ## Why not a library
 

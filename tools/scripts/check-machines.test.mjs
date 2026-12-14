@@ -1,5 +1,8 @@
+import assert from 'node:assert/strict'
+import {join, resolve} from 'node:path'
 import {test} from 'node:test'
 import {RuleTester} from 'eslint'
+import {exploredMachines} from './check-machines/explored.mjs'
 import {lifecycleRule} from './check-machines/lifecycle-rule.mjs'
 
 RuleTester.describe = (_name, run) => run()
@@ -31,4 +34,41 @@ tester.run('machines/lifecycle', lifecycleRule, {
       errors: [{messageId: 'deferredSetState', data: {setter: 'setCopied', callback: 'setTimeout'}}],
     },
   ],
+})
+
+test('a machine is explored only by an imported explore, given the imported machine, in code a test case runs', () => {
+  const workspace = resolve('/repo/packages/host')
+  const files = new Map([
+    [join(workspace, 'tsconfig.json'), '{\n  // Compiled to dist/ui.\n  "compilerOptions": {"outDir": "dist/ui", "rootDir": "src"}\n}\n'],
+    [join(workspace, 'src/lifecycle.ts'), 'export const pageLifecycle = defineMachine<State, Event>()({})\n'],
+    [join(workspace, 'src/other.ts'), 'export const pageLifecycle = {}\n'],
+    [join(workspace, 'src/index.ts'), "export {pageLifecycle as lifecycle} from './lifecycle.js'\nexport * from './other-index.js'\n"],
+  ])
+  const machine = `${join(workspace, 'src/lifecycle.ts')}#pageLifecycle`
+  const explored = text => {
+    const path = join(workspace, 'test/page.test.mjs')
+    const read = file => files.get(file)
+    return exploredMachines(workspace, new Map([[path, `import {test} from 'node:test'\n${text}`]]), read).has(machine)
+  }
+  const testing = "import {explore} from '@githubnext/projections-machine/testing'\n"
+  const built = "import {pageLifecycle} from '../dist/ui/lifecycle.js'\n"
+  for (const passing of [
+    `${testing}${built}test('explores', () => { explore(pageLifecycle, {}) })\n`,
+    "import {explore as walk} from '@githubnext/projections-machine/testing'\nimport {pageLifecycle as machine} from '../src/lifecycle.ts'\ntest('explores', () => walk(machine, {}))\n",
+    "import * as testing from '@githubnext/projections-machine/testing'\nimport * as host from '../dist/ui/index.js'\ntest('explores', () => testing.explore(host.lifecycle, {}))\n",
+    `${testing}${built}const walk = () => explore(pageLifecycle, {})\ntest('explores', () => { walk() })\n`,
+  ]) {
+    assert.equal(explored(passing), true, passing)
+  }
+  for (const failing of [
+    `${testing}${built}test('explores', () => {})\n// explore(pageLifecycle, {})\n`,
+    `${testing}${built}test('explores', () => 'explore(pageLifecycle, {})')\n`,
+    `${built}const explore = () => undefined\ntest('explores', () => explore(pageLifecycle, {}))\n`,
+    `${testing}import {pageLifecycle} from '../src/other.ts'\ntest('explores', () => explore(pageLifecycle, {}))\n`,
+    `${testing}${built}test('explores', () => { const pageLifecycle = {}; explore(pageLifecycle, {}) })\n`,
+    `${testing}${built}explore(pageLifecycle, {})\nfunction walk() { explore(pageLifecycle, {}) }\ntest('explores', () => {})\n`,
+    `${testing}${built}test.skip('explores', () => explore(pageLifecycle, {}))\n`,
+  ]) {
+    assert.equal(explored(failing), false, failing)
+  }
 })

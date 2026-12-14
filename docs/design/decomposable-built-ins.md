@@ -181,7 +181,10 @@ catalog registers and each renderer the Inspector bundles:
    JavaScript; teach it a language before you declare an entry written in it.
 3. **An extension conformance test.** It's a test that uses the library, as an
    extension would, to compose a convention of its own on top of the default
-   composition without changing the built-in.
+   composition without changing the built-in. A test case must use the
+   composition, or call a function of the same file that does, and name it
+   through the library's import (an alias or a namespace is fine). A mention in
+   a comment, a string, an unused helper or a skipped test doesn't count.
 4. **A README with an `## Extending` section**, which says how to compose a
    convention on top and links to a working example.
 

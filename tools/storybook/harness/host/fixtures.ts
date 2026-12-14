@@ -1,7 +1,7 @@
 import type {DomainSchema, Entity, Extraction, Relationship} from '@githubnext/projections-schemas'
 
 /** The checkout's data in the later revision, as its model or presentation shows a change. */
-function updatedData(model: string | undefined, presentation: string | undefined, data: Entity['data']): Entity['data'] {
+function updatedData(model: string | undefined, presentation: string | undefined, data: Entity['data']): NonNullable<Entity['data']> {
   if (model === 'metrics') return {value: 180, unit: 'ms'}
   if (model === 'api') return {signature: 'checkout(cart: Cart): Promise<Receipt>'}
   if (presentation === 'dependencies') return {version: '2.0.0', scope: 'runtime'}

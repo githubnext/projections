@@ -15,9 +15,13 @@ const project = {
   'out/index.d.ts': 'export declare const built: number\n',
 }
 
-async function directory(t: TestContext): Promise<string> {
-  const root = await mkdtemp(path.join(tmpdir(), 'projections-listing-'))
-  t.after(() => rm(root, {recursive: true, force: true}))
+/** Windows forbids a file name that ends in a space; elsewhere a checkout's may, and Git's path for it keeps the space. */
+const spaced = process.platform === 'win32' ? 'project' : 'project '
+
+async function directory(t: TestContext, name = 'project'): Promise<string> {
+  const base = await mkdtemp(path.join(tmpdir(), 'projections-listing-'))
+  t.after(() => rm(base, {recursive: true, force: true}))
+  const root = path.join(base, name)
   for (const [file, text] of Object.entries(project)) {
     await mkdir(path.dirname(path.join(root, file)), {recursive: true})
     await writeFile(path.join(root, file), text)
@@ -47,7 +51,9 @@ test('a Git checkout read as a materialized revision skips what Git ignores', as
   const plain = await directory(t)
   assert.deepEqual(await ids(plain), [kept, built], 'a plain directory is walked whole')
 
-  const checkout = await directory(t)
-  execFileSync('git', ['init', '--quiet'], {cwd: checkout})
-  assert.deepEqual(await ids(checkout), [kept], 'the ignored out/ is not read')
+  for (const name of new Set(['project', spaced])) {
+    const checkout = await directory(t, name)
+    execFileSync('git', ['init', '--quiet'], {cwd: checkout})
+    assert.deepEqual(await ids(checkout), [kept], `the ignored out/ is not read in ${JSON.stringify(name)}`)
+  }
 })

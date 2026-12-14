@@ -32,7 +32,8 @@ function git(cwd: string, args: string[], stderr: 'inherit' | 'ignore' = 'inheri
 async function isCheckout(top: string): Promise<boolean> {
   let toplevel: string
   try {
-    toplevel = git(top, ['rev-parse', '--show-toplevel'], 'ignore').toString('utf8').trim()
+    // Only Git's terminating newline: a directory's name may itself end in white space.
+    toplevel = git(top, ['rev-parse', '--show-toplevel'], 'ignore').toString('utf8').replace(/\n$/u, '')
   } catch {
     return false
   }

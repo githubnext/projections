@@ -14,6 +14,12 @@ use super::{MAX_PIXELS, hugging, width};
 /// The page height, CSS px, a hugging image first opens at, before it grows to its content.
 const FIRST_HEIGHT: u32 = 800;
 
+/// How much more than an exact box's side its content may ask for, CSS px, and still be drawn at the zoom the box's
+/// other side sets: what measuring the same content in another theme, or at a size rounded to whole pixels, differs by
+/// (the box's room and its renderer's fit take it), so an exact image drawn alone is the one drawn from another theme's
+/// layout at that size (`themes`).
+const SLACK: f64 = 4.0;
+
 /// The least and most a size given on either axis may be, CSS px.
 const SMALLEST: u32 = 64;
 const LARGEST: u32 = 4096;
@@ -164,7 +170,19 @@ pub fn layout(size: Size, limits: [u32; 2], content: [f64; 2], largest: u32) -> 
     };
     let needs = [need(size.width, content[0]), need(size.height, content[1])];
     let fits = [f64::from(limits[0]) / needs[0], f64::from(limits[1]) / needs[1]];
-    let fit = fits[0].min(fits[1]).min(1.0);
+    // An exact side whose content asks for no more than `SLACK` past what the other side's zoom gives it doesn't set the
+    // zoom.
+    let slack = |axis: usize, extent: Extent| match extent {
+        Extent::Exact(_) => f64::from(limits[axis]) / (needs[axis] - SLACK).max(1.0),
+        Extent::Max(_) | Extent::Hug => fits[axis],
+    };
+    let loose = [slack(0, size.width), slack(1, size.height)];
+    let fit = match () {
+        _ if loose[1] >= fits[0] => fits[0],
+        _ if loose[0] >= fits[1] => fits[1],
+        _ => fits[0].min(fits[1]),
+    }
+    .min(1.0);
     // An exact side is the page's at the zoom's inverse, which must be within the largest page.
     let least = [size.width, size.height]
         .iter()
@@ -381,6 +399,18 @@ mod tests {
         );
         // Within the largest page, the content's own zoom stands.
         assert!(!layout(size, size.limits(1.0), [700.0, 100.0], LARGEST).fitted);
+    }
+
+    #[test]
+    fn content_a_few_pixels_past_an_exact_side_takes_the_other_side_s_zoom() {
+        // 900 px wide content 2121 px wide is drawn at 900 / 2121; a height that asks for 2 px more than that zoom gives
+        // it (as the same content can, measured in another theme) leaves the zoom as the width sets it.
+        let size = Size::exact(900, 400);
+        let zoom = 900.0 / 2121.0;
+        let laid = layout(size, size.limits(1.0), [2121.0, 400.0 / zoom + 2.0], LARGEST);
+        assert_eq!((laid.zoom, laid.image), (zoom, [900, 400]));
+        // More than that draws it smaller.
+        assert!(layout(size, size.limits(1.0), [2121.0, 400.0 / zoom + 40.0], LARGEST).zoom < zoom);
     }
 
     #[test]

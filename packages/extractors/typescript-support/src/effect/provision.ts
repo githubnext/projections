@@ -19,6 +19,7 @@ export function unwrapped(expression: ts.Expression): ts.Expression {
   return expression
 }
 
+/** An Effect.provide call and the Layer arguments it provides. */
 export interface ProvisionSite {
   site: ts.CallExpression
   layers: ts.Expression[]

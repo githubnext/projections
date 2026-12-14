@@ -8,7 +8,8 @@ use std::{
 
 use serde_json::Value;
 
-use super::{Build, BuildState, MAX_LINE, MAX_LINES, Phase, RendererBuilds, build_script, fingerprint, read_build_line, renderer_sources};
+use super::{Build, BuildState, MAX_LINE, MAX_LINES, Phase, RendererBuilds, build_script, read_build_line, renderer_sources};
+use crate::supervision::Group;
 
 impl RendererBuilds {
     /// Starts the renderer's watch (or build) script, or says why it can't.
@@ -21,12 +22,20 @@ impl RendererBuilds {
         let Some((script, _)) = build_script(&manifest["scripts"]) else {
             return;
         };
-        let sources = fingerprint(&self.root, &renderer_sources(definition));
-        let run = {
+        let paths = renderer_sources(definition);
+        let sources = self.scan(&paths);
+        let id = super::next_id();
+        {
             let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
-            let build = builds.entry(projection.to_owned()).or_insert_with(|| Build::new(sources));
+            let build = builds
+                .entry(projection.to_owned())
+                .or_insert_with(|| Build::new(sources.clone(), paths.clone()));
+            build.inputs = Some(sources.clone());
             build.sources = sources;
+            build.paths = paths;
+            build.unknown_told = false;
             build.run += 1;
+            build.id = id;
             build.exit = None;
             build.again = false;
             build.state = BuildState {
@@ -35,8 +44,7 @@ impl RendererBuilds {
                 package: Some(package.to_owned()),
                 ..BuildState::default()
             };
-            build.run
-        };
+        }
         let failed = |error: String| BuildState {
             phase: Phase::Failed,
             error: Some(error),
@@ -75,11 +83,36 @@ impl RendererBuilds {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        // Its own process group (a Job Object on Windows, which ends it with this service), so stopping it stops the
+        // bundler npm started.
+        let mut group = match Group::new() {
+            Ok(group) => group,
+            Err(error) => {
+                self.set(projection, failed(format!("npm run {script} didn't start: {error:#}")));
+                return;
+            }
+        };
+        group.prepare(&mut command);
+        // The bundle it writes is no longer the one the record says was built, and while it runs, it's writing it.
+        let prepared = {
+            let _transition = self.transitions.lock().unwrap_or_else(|e| e.into_inner());
+            self.prepare_writing(projection, id, package)
+        };
+        let writer = match prepared {
+            Ok(writer) => writer,
+            Err(error) => {
+                self.set(projection, failed(error));
+                return;
+            }
+        };
+        // Whatever it leaves running in its process group still writes, after it exits or this service does: it names
+        // its group before it runs anything, or doesn't run.
         #[cfg(unix)]
-        {
+        if let Some(descriptor) = writer.as_ref().and_then(super::record::Writer::descriptor) {
             use std::os::unix::process::CommandExt;
-            // Its own process group, so stopping it stops the bundler npm started.
-            command.process_group(0);
+            unsafe {
+                command.pre_exec(move || super::record::name_group(descriptor));
+            }
         }
         let mut child = match command.spawn() {
             Ok(child) => child,
@@ -88,6 +121,11 @@ impl RendererBuilds {
                 return;
             }
         };
+        if let Err(error) = group.adopt(&mut child) {
+            self.set(projection, failed(format!("npm run {script} didn't start: {error:#}")));
+            return;
+        }
+
         {
             let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
             if let Some(build) = builds.get_mut(projection) {
@@ -95,7 +133,7 @@ impl RendererBuilds {
                 build.state.started = true;
             }
         }
-        self.line(projection, run, &format!("> npm run {script}"));
+        self.line(projection, id, &format!("> npm run {script}"));
         let readers: Vec<Box<dyn Read + Send>> = [
             child.stdout.take().map(|out| Box::new(out) as Box<dyn Read + Send>),
             child.stderr.take().map(|err| Box::new(err) as Box<dyn Read + Send>),
@@ -109,41 +147,96 @@ impl RendererBuilds {
                 let (builds, projection) = (self.clone(), projection.to_owned());
                 std::thread::spawn(move || {
                     for line in BufReader::new(reader).lines().map_while(Result::ok) {
-                        builds.line(&projection, run, &line);
+                        builds.line(&projection, id, &line);
                     }
                 })
             })
             .collect();
         let (builds, projection, definition, package) = (self.clone(), projection.to_owned(), definition.clone(), package.to_owned());
+        let leader = child.id();
         std::thread::spawn(move || {
             let code = child.wait().ok().and_then(|status| status.code());
+            // On Windows its job ends what it left running, before its output is drained, so nothing it left holds the
+            // output open. On Unix a group is only its leader's id: dropping it ends nothing.
+            #[allow(clippy::drop_non_drop)]
+            drop(group);
             for thread in threads {
                 let _ = thread.join();
             }
-            builds.ended(&projection, run, code, &definition, &package);
+            // It has exited: unless something it left runs on (see `record.rs`), it writes nothing more, so the run its
+            // end starts again isn't overlapping it.
+            drop(writer);
+            builds.ended(&projection, id, (leader, code), &definition, &package);
         });
         self.bump();
     }
 
-    /// One line of a run's output: kept, and read for the build's state.
-    fn line(&self, projection: &str, run: u64, line: &str) {
+    /// One line of a run's output: kept, and read for the build's state. A watcher that starts building again is
+    /// building from its sources as they are now, and one that built saves what it built from; a one-shot build saves
+    /// its record only once it exits successfully (`ended`), since a stage's success line isn't the build's.
+    fn line(&self, projection: &str, id: u64, line: &str) {
+        self.keep(projection, id, line, true);
+    }
+
+    /// A line of the service's own in a run's output: kept, but not read as the build's.
+    pub(super) fn note(&self, projection: &str, id: u64, line: &str) {
+        self.keep(projection, id, line, false);
+    }
+
+    fn keep(&self, projection: &str, id: u64, line: &str, read: bool) {
+        // Its stdout and stderr are read at once: each line's transition, claim, rescan and publication happen together.
+        let _transition = self.transitions.lock().unwrap_or_else(|e| e.into_inner());
         let line: String = line.chars().take(MAX_LINE).collect();
         let sequence = self.bump();
-        let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
-        let Some(build) = builds.get_mut(projection).filter(|build| build.run == run) else {
-            return;
+        let (before, after, watch) = {
+            let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
+            let Some(build) = builds.get_mut(projection).filter(|build| build.id == id) else {
+                return;
+            };
+            let before = build.state.phase;
+            if read {
+                build.state = read_build_line(&line, &build.state);
+            }
+            build.lines.push_back((sequence, line));
+            while build.lines.len() > MAX_LINES {
+                build.lines.pop_front();
+            }
+            (before, build.state.phase, build.state.script.as_deref() == Some("watch"))
         };
-        build.state = read_build_line(&line, &build.state);
-        build.lines.push_back((sequence, line));
-        while build.lines.len() > MAX_LINES {
-            build.lines.pop_front();
+        if !watch || before == after {
+            return;
+        }
+        if after == Phase::Building {
+            if let Some(package) = self.package(projection, id) {
+                // A watcher's later claim that fails leaves it nothing to publish; its first already superseded others.
+                let _ = self.claim_record(projection, id, &package);
+            }
+            self.rescan_inputs(projection, id);
+        }
+        if after == Phase::Built {
+            self.save_record(projection, id);
         }
     }
 
-    fn ended(self: &Arc<Self>, projection: &str, run: u64, code: Option<i32>, definition: &Value, package: &str) {
+    fn ended(self: &Arc<Self>, projection: &str, id: u64, exit: (u32, Option<i32>), definition: &Value, package: &str) {
+        let (leader, code) = exit;
+        // A one-shot build that exited successfully (it didn't report a failure) built its bundle from the sources it
+        // started with, once nothing it left in its process group runs on, still writing it: its record is published
+        // before its exit shows, so whoever sees the exit sees the record.
+        let saved = code == Some(0) && !super::record::group_running(leader) && {
+            let builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
+            builds
+                .get(projection)
+                .filter(|build| build.id == id)
+                .is_some_and(|build| build.state.phase != Phase::Failed && build.state.script.as_deref() != Some("watch"))
+        };
+        if saved {
+            let _transition = self.transitions.lock().unwrap_or_else(|e| e.into_inner());
+            self.save_record(projection, id);
+        }
         let again = {
             let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
-            let Some(build) = builds.get_mut(projection).filter(|build| build.run == run) else {
+            let Some(build) = builds.get_mut(projection).filter(|build| build.id == id) else {
                 return;
             };
             build.pid = None;

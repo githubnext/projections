@@ -1,8 +1,7 @@
 // A release leaves no changelog fragment behind (docs/maintainers/releasing.md#cutting-a-release). A change to the
 // release version is a release, and its bump (`tools version <version>`) folds every fragment in changelog.d/ into
 // CHANGELOG.md. A fragment still there merged after the bump ran: its change would ship in the release with its note
-// left for the next one. CI runs this on the merge queue's commit too, so a late merge bounces the release pull request
-// out of the queue instead.
+// left for the next one.
 import {cargoVersion} from './release.ts'
 import {git, readText} from './repo.ts'
 

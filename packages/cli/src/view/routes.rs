@@ -232,6 +232,10 @@ async fn endpoint(shared: &Arc<Shared>, request: Request, method: &Method, path:
             let view = query_view(shared, &request)?;
             json_response(StatusCode::OK, &control_state(shared, &view))
         }
+        (Method::POST, super::handover::HANDOVER) => {
+            let input = body(request).await?;
+            json_response(StatusCode::OK, &super::handover::give(shared, &input)?)
+        }
         (Method::POST, "/control/stop") => {
             stop(shared);
             json_response(StatusCode::OK, &json!({"stopped": true, "url": url(shared)}))

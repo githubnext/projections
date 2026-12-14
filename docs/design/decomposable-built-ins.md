@@ -251,7 +251,7 @@ the `graph` renderer's architecture layout without forking it.
 | `efcore-schema`              | Rust runner + .NET (`dotnet-support`)      | loader, EF model → entities, keys, relations                                                                  | M      |
 | `nuget-dependencies`         | Rust (+ `dotnet` when restoring)           | restore/assets reader, package graph → direct, transitive                                                     | M      |
 | `typescript-public-api`      | Rust runner + Node (`typescript-support`)  | program loader, declaration model → exports, symbols                                                          | M      |
-| `effect-di`                  | Rust runner + Node (`typescript-support`)  | loader, layer model → layers, providers, requirements                                                         | M      |
+| `effect-di`                  | Rust runner + Node (`typescript-support`)  | loader, layer model → services, provisions, layers                                                            | done   |
 | `nestjs-di`                  | Rust runner + Node (`typescript-support`)  | loader, decorator model → modules, providers, injections                                                      | M      |
 | `bundler-dependencies`       | Rust (`ruby-support`)                      | `Gemfile.lock`/gemspec readers → graph, sources                                                               | M      |
 | `rails-schema`               | Rust (`ruby-support`)                      | Ruby reader, SQL reader, schema model → tables, columns, relations                                            | L      |
@@ -312,9 +312,11 @@ core instead of each inventing one.
 2. **TypeScript helpers and the renderer kit.** `typescript-support` becomes a
    public typed loader exported from `@githubnext/projections-sdk`, and
    `typescript-public-api`, `effect-di` and `nestjs-di` become passes on top of
-   it. In parallel, the smallest renderers (`text-diff`, `runtime-policy`,
-   `file-packing`) export their models and layouts through the SDK. This proves
-   the pattern for renderers before `graph` does it.
+   it. `effect-di` was first: its library is
+   `@githubnext/projections-sdk/extractors/effect-di`, on the SDK's pass
+   primitives. In parallel, the smallest renderers (`text-diff`,
+   `runtime-policy`, `file-packing`) export their models and layouts through the
+   SDK. This proves the pattern for renderers before `graph` does it.
 3. **.NET.** `dotnet-support` becomes a published, typed library for the helper,
    with `dotnet-public-api`, `dotnet-di` and `efcore-schema` as compositions,
    then `nuget-dependencies`.

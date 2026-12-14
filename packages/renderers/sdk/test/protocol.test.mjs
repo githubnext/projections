@@ -1665,3 +1665,19 @@ test('a read-only view marks the document root, from init and environment alike,
   markSelectable({}, {type: 'init', selectable: false})
   assert.equal(attributes.has('data-selectable'), false)
 })
+
+test('the document root says the color mode of the last init or environment the renderer handled', async () => {
+  const {markHandled} = await import('../dist/client/dataset.js')
+  const attributes = new Map()
+  const view = {
+    document: {
+      documentElement: {setAttribute: (name, value) => attributes.set(name, value), removeAttribute: name => attributes.delete(name)},
+    },
+  }
+  markHandled(view, {type: 'init', theme: {colorMode: 'light'}})
+  assert.equal(attributes.get('data-handled-color-mode'), 'light')
+  markHandled(view, {type: 'progress', progress: 1})
+  assert.equal(attributes.get('data-handled-color-mode'), 'light')
+  markHandled(view, {type: 'environment', theme: {colorMode: 'dark'}})
+  assert.equal(attributes.get('data-handled-color-mode'), 'dark')
+})

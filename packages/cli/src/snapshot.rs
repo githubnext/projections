@@ -48,6 +48,7 @@ mod scrolled;
 mod settings;
 mod size;
 mod subjects;
+mod themes;
 mod width;
 
 pub use drawn::{Drawn, measure_with};
@@ -56,6 +57,7 @@ pub use recording::{PlaybackFrame, Recording, record};
 
 pub use settings::{Focus, FocusOn, Frame, MAX_PIXELS, Mode, Theme, matte, validate_settings};
 pub use size::{Extent, Size};
+pub use themes::render_themes;
 pub use width::{NARROWEST, READABLE};
 
 /// What to render and how.
@@ -218,32 +220,8 @@ pub async fn render(request: Request) -> Result<Snapshot> {
 
 /// Renders as [`render`] does, in a browser from `browsers`, which keeps it for the next render.
 pub async fn render_with(request: Request, browsers: &browser::Pool) -> Result<Snapshot> {
-    let hug = request.frame != Frame::Page;
-    let mut prepared = prepare(request).await?;
-    let host = prepared.host;
-    let mut notices = std::mem::take(&mut prepared.notices);
-    let mut options = prepared.capture;
-    hugging::hug(&mut options, hug);
-    let browsers = browsers.clone();
-    let captured = tokio::task::spawn_blocking(move || {
-        let (mut browser, page) = open(&options, &browsers)?;
-        let shot = card::shoot(&mut browser, &page.session, &mut options);
-        browsers.give(browser, page)?;
-        shot
-    })
-    .await;
-    host.close().await;
-    let card = captured.context("Snapshot capture task failed")??;
-    notices.extend(card.cropped);
-    if !card.settled {
-        notices.push(UNSETTLED.to_owned());
-    }
-    Ok(Snapshot {
-        png: card.png,
-        notices,
-        warnings: card.warnings,
-        incomplete: card.incomplete,
-    })
+    let mut snapshots = render_themes(request, &[], browsers).await?;
+    Ok(snapshots.remove(0))
 }
 
 const UNSETTLED: &str = "The renderer kept changing after it acknowledged painting; the snapshot shows its last frame";
@@ -352,6 +330,9 @@ async fn prepare(request: Request) -> Result<Prepared> {
         framed: false,
         missed: false,
         snapshot: true,
+        also: Vec::new(),
+        themed: Vec::new(),
+        lent: Duration::ZERO,
         timeout: request.timeout,
         cancel: request.cancel,
     };
@@ -421,6 +402,12 @@ struct Capture {
     /// Whether the page marks its snapshot readiness (`data-projections-snapshot`, see `readiness`), which a capture
     /// that sees it lapse waits for again; the viewer's own page marks its readiness another way (see `page`).
     snapshot: bool,
+    /// The other themes each capture is drawn in too, from the same layout (see `themes`).
+    also: Vec<Theme>,
+    /// The captures drawn in their other themes so far (`themes::captured`).
+    themed: Vec<themes::Themed>,
+    /// How long capturing the other themes has taken so far, which a fit's own time leaves out (`width::fit`).
+    lent: Duration,
     timeout: Duration,
     cancel: Arc<AtomicBool>,
 }
@@ -441,20 +428,22 @@ fn page_state(browser: &mut Browser, session: &str, deadline: Instant) -> Result
     let text = page::probe(
         browser,
         session,
-        "(({projectionsSnapshot, projectionsSnapshotError, projectionsSnapshotViewport, projectionsSnapshotWaiting}) => \
-         JSON.stringify([projectionsSnapshot ?? '', projectionsSnapshotError ?? '', projectionsSnapshotViewport ?? '', \
-         projectionsSnapshotWaiting ?? '']))(document.documentElement.dataset)",
+        "(({projectionsSnapshot, projectionsSnapshotError, projectionsSnapshotViewport, projectionsSnapshotWaiting, \
+         projectionsSnapshotTheme}) => JSON.stringify([projectionsSnapshot ?? '', projectionsSnapshotError ?? '', \
+         projectionsSnapshotViewport ?? '', projectionsSnapshotWaiting ?? '', projectionsSnapshotTheme ?? '']))\
+         (document.documentElement.dataset)",
         deadline,
     )?;
     let value: Value = text
         .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or(json!(["", "", "", ""]));
+        .unwrap_or(json!(["", "", "", "", ""]));
     let field = |index: usize| value[index].as_str().unwrap_or_default().to_owned();
     Ok(readiness::Mark {
         state: field(0),
         error: field(1),
         viewport: field(2),
         waiting: field(3),
+        theme: field(4),
     })
 }
 
@@ -484,15 +473,9 @@ fn open(options: &Capture, browsers: &browser::Pool) -> Result<(Browser, Page)> 
         Some(session),
         deadline,
     )?;
-    // Best effort: older browsers may lack some of these; the page applies the theme itself.
+    themes::emulate_media(&mut browser, session, options.theme, deadline);
+    // Best effort: older browsers may lack some of these.
     for (method, params) in [
-        (
-            "Emulation.setEmulatedMedia",
-            json!({"media": "screen", "features": [
-                {"name": "prefers-color-scheme", "value": options.theme.name()},
-                {"name": "prefers-reduced-motion", "value": "reduce"},
-            ]}),
-        ),
         ("Emulation.setTimezoneOverride", json!({"timezoneId": "UTC"})),
         ("Emulation.setLocaleOverride", json!({"locale": "en-US"})),
         ("Emulation.setScrollbarsHidden", json!({"hidden": true})),
@@ -554,7 +537,10 @@ fn capture_hugging(browser: &mut Browser, session: &str, options: &mut Capture) 
         Ok((png, settled, notice))
     };
     // Out of time after the page was ready (capturing it, or settling its frames), it is out of time all the same.
-    stages().map_err(|error| late::past(error, options, deadline))
+    let captured = stages().map_err(|error| late::past(error, options, deadline))?;
+    // In its other themes too, before anything measures the page or opens it again, each in a time of its own.
+    themes::captured(browser, session, options, &captured.0)?;
+    Ok(captured)
 }
 
 /// A string-valued expression evaluated in the page.
@@ -572,7 +558,7 @@ fn evaluate_string(browser: &mut Browser, session: &str, expression: &str, deadl
 /// `readiness::readiness`), failing when it reports a failure, or with `readiness::Unready` when the deadline passes.
 fn wait_ready(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<()> {
     let mut last = readiness::Mark::default();
-    let unready = |last: &readiness::Mark| readiness::unready(last, options.width, options.height, options.timeout);
+    let unready = |last: &readiness::Mark| readiness::unready(last, options.width, options.height, options.theme, options.timeout);
     loop {
         if Instant::now() >= deadline {
             return Err(unready(&last).into());
@@ -583,7 +569,7 @@ fn wait_ready(browser: &mut Browser, session: &str, options: &Capture, deadline:
             Err(_) if Instant::now() >= deadline => return Err(unready(&last).into()),
             Err(error) => return Err(error),
         };
-        match readiness::readiness(&last, options.width, options.height) {
+        match readiness::readiness(&last, options.width, options.height, options.theme) {
             readiness::Readiness::Ready => return Ok(()),
             readiness::Readiness::Failed(message) => return Err(readiness::PageFailed(message).into()),
             readiness::Readiness::Waiting => pause(&options.cancel, READING_INTERVAL)?,
@@ -618,7 +604,12 @@ fn stable_capture(browser: &mut Browser, session: &str, options: &Capture, deadl
         let shot = browser.call("Page.captureScreenshot", parameters, Some(session), deadline)?;
         let png = browser::base64_decode(shot["data"].as_str().context("No screenshot data")?)?;
         ensure!(png.starts_with(b"\x89PNG\r\n\x1a\n"), "The browser returned no PNG");
-        match readiness::readiness(&page_state(browser, session, deadline)?, options.width, options.height) {
+        match readiness::readiness(
+            &page_state(browser, session, deadline)?,
+            options.width,
+            options.height,
+            options.theme,
+        ) {
             readiness::Readiness::Failed(message) => return Err(readiness::PageFailed(message).into()),
             readiness::Readiness::Waiting if options.snapshot => {
                 // Captures from before it lapsed don't count, nor do the attempts they took; `deadline` still bounds it.

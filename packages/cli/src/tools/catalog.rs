@@ -44,7 +44,7 @@ pub fn catalog() -> Vec<Tool> {
         Tool {
             name: "list_projections",
             title: "List projections",
-            description: "List the projections this repository defines (in .github/projections or .projections): each one's ID, title, extractor, renderer and comparator, whether it runs repository code (and so needs trust), and definition files that are invalid, with their errors. Call it first to learn the projection IDs the other tools take. Runs nothing.",
+            description: "List the projections this repository defines (in .github/projections or .projections): each one's ID, title, extractor, renderer and comparator, whether it runs repository code (and so needs trust), and definition files that are invalid, with their errors; then the built-in projections that apply here but aren't adopted (explore describes them). Call it first to learn the projection IDs the other tools take. Runs nothing.",
             input_schema: object(
                 json!({"ref": revision("The revision whose definitions to list: a branch, tag or commit; default working-tree (the files on disk)")}),
                 &[],

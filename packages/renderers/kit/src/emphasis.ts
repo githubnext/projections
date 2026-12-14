@@ -143,6 +143,20 @@ const edgeColors: Record<ChangeClassification, string> = {
   unchanged: 'var(--edge)',
 }
 
+/** `base` blended toward a change's color by `emphasis` (0 to 1), as a relationship's line and its label are drawn. */
+function towardChange(base: string, change: ChangeClassification, emphasis: number): string {
+  const strength = Math.round(emphasis * 100)
+  return `color-mix(in srgb, ${base} ${100 - strength}%, ${edgeColors[change]} ${strength}%)`
+}
+
+/**
+ * Text paint for a change, blended from `base` (muted text) toward its change color by emphasis, as `edgePaint` blends
+ * its relationship's line: an edge label is as highlighted as the arrow it names, and muted without emphasis.
+ */
+export function changeTextFill(change: ChangeClassification, emphasis: number, base = 'var(--muted)'): string {
+  return isDrawn(emphasis) ? towardChange(base, change, emphasis) : base
+}
+
 /**
  * Explicit stroke paint for a relationship, blended toward its change color by
  * emphasis. `weight` is the line's weight relative to the host's border width
@@ -156,9 +170,8 @@ export function edgePaint(
   base = 'var(--edge)',
 ): {stroke: string; strokeWidth: string} {
   if (!isDrawn(emphasis)) return {stroke: base, strokeWidth: `calc(var(--stroke) * ${weight})`}
-  const strength = Math.round(emphasis * 100)
   return {
-    stroke: `color-mix(in srgb, ${base} ${100 - strength}%, ${edgeColors[classifyChange(change)]} ${strength}%)`,
+    stroke: towardChange(base, classifyChange(change), emphasis),
     strokeWidth: `calc(var(--stroke) * ${weight} + (var(--stroke-strong) - var(--stroke)) * ${Math.round(emphasis * 1000) / 1000})`,
   }
 }

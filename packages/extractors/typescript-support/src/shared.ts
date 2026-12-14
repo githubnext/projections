@@ -5,6 +5,7 @@ import type {ExtractorRequest, Entity, Relationship, Extraction, Json, DomainSch
 import type {Toolchain} from './toolchain.js'
 import type {WorkerExtractorId} from './ids.js'
 
+/** Invocation inputs and installed compiler tools shared by TypeScript extractor helpers. */
 export interface ExtractorContext {
   /** The extractor this helper runs, from its invocation: the definition may name it through a command. */
   extractor: WorkerExtractorId
@@ -95,6 +96,7 @@ export async function readJson(context: ExtractorContext, relative: string): Pro
   }
 }
 
+/** Create a protocol extraction from its schema, entities, relationships, and optional metadata. */
 export function extraction(
   schema: DomainSchema,
   entities: Entity[],

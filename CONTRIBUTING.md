@@ -268,9 +268,9 @@ To run everything on a pull request, add the `ci:full` label, then push or
 re-run the workflow so the plan sees it (**Run workflow** runs everything too).
 
 `ci-ok`, the single required check, passes when `changes` succeeds and every
-other job passes or is skipped by the plan. A merge group in the
-[merge queue](docs/maintainers/ci-plan.md#the-merge-queue) runs the `queue` jobs
-alone, a fast subset; `dollarlint` and `release-fragments` run on every change.
+other job passes or is skipped by the plan; `dollarlint` and `release-fragments`
+run on every change. Pull requests merge into `main` directly, with no merge
+queue, once their checks pass, and `main` then runs everything.
 
 ### Schemas for data files
 

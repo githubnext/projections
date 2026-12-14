@@ -31,20 +31,21 @@ bar handles the change counts (see
 [Presentation helpers and components](renderer-kit-components.md#presentation-helpers-and-components)).
 For modified cards, `changedFields(row)` supplies the field-level changes drawn
 inline. A modified relationship's changes (a dependency's version requirement, a
-call's weight) are drawn on the card it points to, after the card's own, each
-led by the card it comes from in the field's declared phrase, if any
-(`checkout requires 2.3.1 → 2.4.0`, else `← checkout version`): by default every
-changed data field (`relationshipLines`), or `changedRelationshipFields(row)`. A
-relationship change the card's detail already shows (a dependency's resolved
-version) isn't repeated there, and a relationship whose ends changed is drawn as
-its old and new routes instead. Diff cards show their data in full
-(`diffCardText`): kind lines, names, versions, and values wrap with `wrapText`
-and the card expands to hold them. Lines break only between words: after a space
-or one of `, . _ / - :`, or before a capital that starts a word inside a
-camelCase name or a `(`, `[` or `<` that opens an argument list, index or
-generic, never inside a word. Only a word longer than a whole line is cut with
-an ellipsis, and the card's tooltip has it whole. If a value exceeds six lines,
-the card notes that the full value is in the detail panel.
+call's weight) are drawn on the card it points to, each led by the card it comes
+from in the field's declared phrase (`checkout requires 2.3.1 → 2.4.0`), else by
+its name, and its kind where more than one joins the two cards
+(`← webfrontend (waits for) conditional`): every changed data field
+(`relationshipLines`), or `changedRelationshipFields(row)`. A change the card's
+detail already shows isn't repeated, and a relationship whose ends changed is
+drawn as its old and new routes. Diff cards show their data in full
+(`diffCardText`), wrapped with `wrapText`, the card expanding to hold it. Lines
+break only between words: after a space or one of `, . _ / - :`, or before a
+capital inside a camelCase name or a `(`, `[` or `<` that opens an argument
+list, index or generic. Only a word longer than a line is cut with an ellipsis,
+whole in the card's tooltip; past six lines, the card says the full value is in
+the detail panel.
+
+**Edge labels**: see [Renderer kit: edge labels](renderer-kit-edge-labels.md).
 
 Several props tailor how cards look and behave:
 

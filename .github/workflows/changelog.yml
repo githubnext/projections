@@ -1,17 +1,15 @@
 name: Changelog
 # Every pull request adds a changelog fragment (changelog.d/README.md) or carries the `no changelog` label. It reads
 # the pull request's files and labels through the API, so it needs no checkout and finishes in seconds. It runs again
-# when a label is added or removed, so adding the label is enough to pass. In the merge queue it passes at once: each
-# queued pull request passed it to be queued, and a merge group's commit adds nothing of its own.
+# when a label is added or removed, so adding the label is enough to pass.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
-  merge_group:
 permissions: {}
-# A pull request's newer event cancels its older run; each merge group has a group of its own and is never cancelled.
+# A pull request's newer event cancels its older run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 jobs:
   fragment:
     runs-on: ubuntu-24.04
@@ -19,10 +17,7 @@ jobs:
     permissions:
       pull-requests: read
     steps:
-      - if: github.event_name == 'merge_group'
-        run: echo "A merge group, whose pull requests each passed this check before they were queued."
-      - if: github.event_name == 'pull_request'
-        shell: bash
+      - shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}

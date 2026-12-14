@@ -560,7 +560,7 @@ pub(super) fn fit<T>(
     first: T,
     mut capture: impl FnMut(&mut Browser, &str, &mut Capture) -> Result<T>,
 ) -> Result<(T, Vec<String>)> {
-    let deadline = Instant::now() + options.timeout;
+    let mut deadline = Instant::now() + options.timeout;
     let (mut captured, mut drawn) = (first, None);
     // The content measured on the largest page, once for every widening.
     let mut widest = None;
@@ -581,9 +581,12 @@ pub(super) fn fit<T>(
             return Ok((captured, warning.or(drawn).into_iter().collect()));
         }
         // Resizing past the deadline runs out of time as capturing does (`late::past`), and keeps the narrower image too.
+        let lent = options.lent;
         let wider = hugging::resize(browser, session, options, deadline)
             .map_err(|error| late::past(error, options, deadline))
             .and_then(|()| capture(browser, session, options));
+        // Capturing the other themes (`themes::captured`) takes none of the fit's time.
+        deadline += options.lent.saturating_sub(lent);
         captured = match wider {
             Ok(wider) => wider,
             Err(error) => return late::narrower(error, options.cancel.load(Ordering::SeqCst), captured, drawn),

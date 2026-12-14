@@ -389,8 +389,8 @@ renderer's content at the top, followed by its legend and summary bar separated
 by hairlines. The area outside the rounded corners is transparent with a pixel
 of breathing room around the card, so it blends cleanly onto any background,
 including GitHub's light and dark READMEs. Card surfaces, borders, and rules
-follow `--theme`; for a README, render one image per theme and switch between
-them using `<picture>` and `prefers-color-scheme`.
+follow `--theme`; for a README, draw both with `--theme light,dark` and switch
+between them using `<picture>` and `prefers-color-scheme`.
 
 <!-- prettier-ignore -->
 | Option | Default | Meaning |
@@ -399,7 +399,7 @@ them using `<picture>` and `prefers-color-scheme`.
 | `--apng FILE` | | Comparisons only (instead of `--png`): captures the animated playback as the viewer loops it back and forth at 1× speed and writes it to the new animated PNG `FILE`, which loops forever (see animations below). |
 | `--frames DIR` | | Comparisons only (instead of `--png`, and together with `--apng` if you like): captures the same playback as PNG frames in the new directory `DIR`, for other formats or your own encoder (see animations below). |
 | `--fps N` | `12` | Used with `--apng` and `--frames`: sampling rate from 1–60 frames per second. |
-| `--theme light\|dark` | `light` | Host theme passed to the renderer. |
+| `--theme light\|dark` | `light` | Host theme passed to the renderer. `light,dark` draws both, each at `FILE`'s name with the theme before its extension (`files.light.png`, `files.dark.png`): laid out and sized once, the second is the first redrawn in its theme, the same size, rather than drawn from scratch. |
 | `--frame card\|none` | `card` | `card` wraps the renderer's content, legend, and summary bar in a rounded card with transparent corners. `none` outputs the renderer's content edge to edge and opaque for embedding in your own frame. Either way the image is sized as below. |
 | `--matte COLOR` | | Card frame only: fills outside the rounded corners with `#rgb` or `#rrggbb` instead of transparency, for image formats without alpha (see animations below). |
 | `--width N`, `--height N`, `--max-width N`, `--max-height N` | the content's | The image's exact width and height, or the most they are, in CSS pixels (64–4096), including the card's border; one per axis. Content smaller than an exact size sits where its renderer puts it (graphs centred, tables at the top); larger content is scaled down to fit (see sizing below). |

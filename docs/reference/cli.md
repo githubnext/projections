@@ -42,7 +42,7 @@ These apply to every command.
 | [`projections view stop`](#projections-view-stop) | Stop the viewer running for this repository; its open pages say so, and reconnect if one starts at its URL. |
 | [`projections canvas`](#projections-canvas) | Add the viewer to the GitHub Copilot app as a canvas, for this repository. |
 | [`projections canvas install`](#projections-canvas-install) | Write the Projections canvas extension to .github/extensions/projections/extension.mjs. |
-| [`projections list`](#projections-list) | List the projections a revision defines, running nothing. |
+| [`projections list`](#projections-list) | List the projections a revision defines and, for the working tree, the built-in ones that apply, running nothing. |
 | [`projections compare`](#projections-compare) | Compare two revisions, or one revision with the working tree. |
 | [`projections bookmark`](#projections-bookmark) | List or run saved comparisons (.projections-bookmarks.json). |
 | [`projections bookmark list`](#projections-bookmark-list) | List the saved comparisons. |
@@ -316,7 +316,7 @@ projections show [OPTIONS] [REVISION]
 | `--apng <FILE>` | Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, to a new animated PNG FILE that loops forever and shows each frame for its duration; a hold is one frame. Browsers and GitHub play it; a viewer without animated PNG support shows its first frame. |
 | `--frames <DIR>` | Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, as PNG frames in the new directory DIR with frames.json, which lists each frame's file, progress, direction and duration; a hold is one frame. --apng writes the same playback as one animated PNG. |
 | `--fps <FPS>` | Frames a second that --apng and --frames sample playback at. Default: `12`. |
-| `--theme <THEME>` | One of `light`, `dark`. Default: `light`. |
+| `--theme <THEME>` | The theme to draw in, or both, comma-separated (light,dark): both lays the image out once, in the first, and redraws it in the second at the same size rather than drawing it again from scratch; --png FILE then writes one image for each, the theme before FILE's extension (--png files.png writes files.light.png and files.dark.png). One of `light`, `dark`. Default: `light`. Repeatable. |
 | `--frame <FRAME>` | How the image frames the renderer's content. One of: `card` — One rounded card with a hairline border holding the renderer's content, its legend and the summary bar, transparent outside its corners; the image is the card's border box, sized as --width and --height say; `none` — The renderer's content alone, edge to edge, without the legend or the summary bar, sized as --width and --height say. Default: `card`. |
 | `--matte <COLOR>` | Fill outside the card's rounded corners with this #rgb or #rrggbb COLOR instead of transparency, for formats without alpha such as GIF. |
 | `--width <WIDTH>` | The image's width, exactly, in CSS pixels, including the card's border. Narrower content sits where its renderer puts it; wider content is scaled down to fit, on both axes, with a warning when its text may be too small to read. Default: as wide as the content, up to 4000 CSS and 8192 device pixels; content that fills any width gets 1280. |
@@ -539,7 +539,7 @@ projections canvas install [OPTIONS]
 
 ## `projections list`
 
-List the projections a revision defines, running nothing.
+List the projections a revision defines and, for the working tree, the built-in ones that apply, running nothing.
 
 ```sh
 projections list [OPTIONS]
@@ -577,7 +577,7 @@ projections compare [OPTIONS] <BASE>[..<HEAD>]
 | `--apng <FILE>` | Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, to a new animated PNG FILE that loops forever and shows each frame for its duration; a hold is one frame. Browsers and GitHub play it; a viewer without animated PNG support shows its first frame. |
 | `--frames <DIR>` | Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, as PNG frames in the new directory DIR with frames.json, which lists each frame's file, progress, direction and duration; a hold is one frame. --apng writes the same playback as one animated PNG. |
 | `--fps <FPS>` | Frames a second that --apng and --frames sample playback at. Default: `12`. |
-| `--theme <THEME>` | One of `light`, `dark`. Default: `light`. |
+| `--theme <THEME>` | The theme to draw in, or both, comma-separated (light,dark): both lays the image out once, in the first, and redraws it in the second at the same size rather than drawing it again from scratch; --png FILE then writes one image for each, the theme before FILE's extension (--png files.png writes files.light.png and files.dark.png). One of `light`, `dark`. Default: `light`. Repeatable. |
 | `--frame <FRAME>` | How the image frames the renderer's content. One of: `card` — One rounded card with a hairline border holding the renderer's content, its legend and the summary bar, transparent outside its corners; the image is the card's border box, sized as --width and --height say; `none` — The renderer's content alone, edge to edge, without the legend or the summary bar, sized as --width and --height say. Default: `card`. |
 | `--matte <COLOR>` | Fill outside the card's rounded corners with this #rgb or #rrggbb COLOR instead of transparency, for formats without alpha such as GIF. |
 | `--width <WIDTH>` | The image's width, exactly, in CSS pixels, including the card's border. Narrower content sits where its renderer puts it; wider content is scaled down to fit, on both axes, with a warning when its text may be too small to read. Default: as wide as the content, up to 4000 CSS and 8192 device pixels; content that fills any width gets 1280. |

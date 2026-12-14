@@ -94,11 +94,16 @@ impl RendererBuilds {
         };
         group.prepare(&mut command);
         // The bundle it writes is no longer the one the record says was built, and while it runs, it's writing it.
-        let writer = {
+        let prepared = {
             let _transition = self.transitions.lock().unwrap_or_else(|e| e.into_inner());
-            let writer = self.writer(id, package);
-            self.claim_record(projection, id, package);
-            writer
+            self.prepare_writing(projection, id, package)
+        };
+        let writer = match prepared {
+            Ok(writer) => writer,
+            Err(error) => {
+                self.set(projection, failed(error));
+                return;
+            }
         };
         // Whatever it leaves running in its process group still writes, after it exits or this service does: it names
         // its group before it runs anything, or doesn't run.
@@ -202,7 +207,8 @@ impl RendererBuilds {
         }
         if after == Phase::Building {
             if let Some(package) = self.package(projection, id) {
-                self.claim_record(projection, id, &package);
+                // A watcher's later claim that fails leaves it nothing to publish; its first already superseded others.
+                let _ = self.claim_record(projection, id, &package);
             }
             self.rescan_inputs(projection, id);
         }

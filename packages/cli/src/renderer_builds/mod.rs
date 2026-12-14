@@ -331,22 +331,29 @@ impl RendererBuilds {
     }
 
     /// Claims a renderer package's record for a run that is about to write its bundle: until the run succeeds, the
-    /// bundle isn't current. A record that can't be claimed leaves the run nothing to publish.
-    fn claim_record(&self, projection: &str, id: u64, package: &str) {
+    /// bundle isn't current. A record that can't be claimed leaves the run nothing to publish, and says why.
+    fn claim_record(&self, projection: &str, id: u64, package: &str) -> std::io::Result<()> {
         let Some(records) = &self.records else {
-            return;
+            return Ok(());
         };
-        let claim = record::claim(records, &self.root.join(package), &writer_name(id)).ok();
+        let claim = record::claim(records, &self.root.join(package), &writer_name(id));
         let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(build) = builds.get_mut(projection).filter(|build| build.id == id) {
-            build.claim = claim;
+            build.claim = claim.as_ref().ok().cloned();
         }
+        claim.map(|_| ())
     }
 
-    /// Marks a run's process as writing its package's bundle, until the returned writer is dropped.
-    fn writer(&self, id: u64, package: &str) -> Option<record::Writer> {
-        let records = self.records.as_ref()?;
-        record::writer(records, &self.root.join(package), &writer_name(id)).ok()
+    /// Marks a new run's process as writing its package's bundle, until the returned writer is dropped, and claims
+    /// the package's record for it. Unless both succeed it mustn't start: another build could publish what it writes.
+    fn prepare_writing(&self, projection: &str, id: u64, package: &str) -> Result<Option<record::Writer>, String> {
+        let Some(records) = &self.records else {
+            return Ok(None);
+        };
+        let failed = |error: std::io::Error| format!("Couldn't record that it's building in {}: {error}", records.display());
+        let writer = record::writer(records, &self.root.join(package), &writer_name(id)).map_err(failed)?;
+        self.claim_record(projection, id, package).map_err(failed)?;
+        Ok(Some(writer))
     }
 
     /// Publishes the inputs of a run that built as the renderer's record, if they were scanned completely and the run

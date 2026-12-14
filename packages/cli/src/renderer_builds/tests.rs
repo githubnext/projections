@@ -720,3 +720,32 @@ fn two_services_in_one_process_building_one_package_neither_wait_nor_publish() {
     first.stop_all();
     second.stop_all();
 }
+
+#[cfg(unix)]
+#[test]
+fn a_build_that_can_t_claim_its_record_doesn_t_start() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = tempfile::tempdir().unwrap();
+    let package = root.path().join("r");
+    let records = root.path().join("records");
+    std::fs::create_dir_all(package.join("node_modules")).unwrap();
+    std::fs::create_dir_all(&records).unwrap();
+    std::fs::write(
+        package.join("package.json"),
+        json!({"scripts": {"build": "node -e \"console.log('built in 1ms')\""}}).to_string(),
+    )
+    .unwrap();
+    std::fs::set_permissions(&records, std::fs::Permissions::from_mode(0o500)).unwrap();
+    let unwritable = std::fs::write(records.join("probe"), "").is_err();
+    let builds = builds(root.path(), true);
+    builds.event("map", &json!({"renderer": {"bundle": "r/dist"}}), "saved").unwrap();
+    let state = builds.state("map");
+    std::fs::set_permissions(&records, std::fs::Permissions::from_mode(0o755)).unwrap();
+    // Permissions don't stop a superuser: there's nothing unwritable to test.
+    if unwritable {
+        let state = state.unwrap();
+        assert_eq!((state.phase, state.started), (Phase::Failed, false));
+        assert!(state.error.unwrap().starts_with("Couldn't record that it's building"));
+    }
+    builds.stop_all();
+}

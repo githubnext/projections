@@ -2,6 +2,7 @@ import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {ComparisonModel, FieldLine, StatusPart} from '@githubnext/projections-renderer-kit'
 import {versionOf} from './versions.js'
+import {shortFingerprintLength} from '../constants.js'
 
 /**
  * An installed package's source as workspace-dependencies records it (`data.source`): how it was fetched (`registry`,
@@ -65,6 +66,8 @@ export interface SourceChange {
   before: PackageSource[]
   after: PackageSource[]
   newHost?: string
+  /** A contents change's integrity in each revision. */
+  integrity?: {before: PackageIntegrity; after: PackageIntegrity}
 }
 
 /** Every host a revision's packages came from. */
@@ -108,7 +111,7 @@ export function sourceChange(row: EntityChange<Entity>, baseHosts?: ReadonlySet<
     now = integrityOf(row.after)
   if (!was || !now) return undefined
   if (was.algorithm !== now.algorithm || was.fingerprint === now.fingerprint) return undefined
-  return {change: 'contents', before: [], after: []}
+  return {change: 'contents', before: [], after: [], integrity: {before: was, after: now}}
 }
 
 /** Each kind of source as a card says it. */
@@ -132,6 +135,7 @@ const sourceStatusWords: Readonly<Record<SourceChangeKind | 'newHost', string>> 
 const sourceLineWords = {
   changed: 'Source changed',
   contents: 'Same version, different contents',
+  integrity: 'integrity',
   newHost: 'Host new to this workspace',
 } as const
 
@@ -172,10 +176,18 @@ export function sourceStatus(change: SourceChange): StatusPart {
 /**
  * A source change as lines on its card, first among its changes: `Source changed registry.npmjs.org →
  * npm.example.net` (a line of words, the values as written), and `Host new to this workspace` for a host
- * the base revision never used; or `Same version, different contents`.
+ * the base revision never used; or `Same version, different contents` and the integrity fingerprints, shortened
+ * (`integrity sha512 9956e573 → sha512 05f72bb3`).
  */
 export function sourceLines(change: SourceChange): FieldLine[] {
-  if (change.change === 'contents') return [{key: sourceLineWords.contents, summary: true}]
+  if (change.change === 'contents') {
+    const said: FieldLine = {key: sourceLineWords.contents, summary: true}
+    const {integrity} = change
+    if (!integrity) return [said]
+    // The fingerprints, shortened as a commit is, show what changed: the extraction holds no hash to show.
+    const short = (value: PackageIntegrity) => `${value.algorithm} ${value.fingerprint.slice(0, shortFingerprintLength)}`
+    return [said, {key: sourceLineWords.integrity, before: short(integrity.before), after: short(integrity.after)}]
+  }
   // A package whose copies gained or lost a source keeps the others: the line has only the side that has one.
   const text = (sources: PackageSource[]) => (sources.length ? sources.map(sourceText).join(sourceSeparator) : undefined)
   const moved: FieldLine = {key: sourceLineWords.changed, prose: true, before: text(change.before), after: text(change.after)}

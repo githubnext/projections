@@ -306,8 +306,8 @@ test('a package from another source says so first, on its card and in its status
   // Other contents at the same version, under a changed direct dependency, still drawn on its own.
   const ms = card('ms')
   await expect(ms.locator('.pk-status-part')).toHaveText(['Contents changed'])
-  await expect(ms.locator('.node-field-key')).toHaveText(['Same version, different contents'])
-  // The extraction's raw source and integrity are never listed.
+  await expect(ms.locator('.node-field-key')).toHaveText(['Same version, different contents', 'integrity'])
+  // The extraction's raw source and integrity are never listed as fields.
   for (const name of ['@acme/ui-kit', 'clsx', 'debug', 'ms']) await expect(card(name)).not.toContainText('fingerprint')
 })
 

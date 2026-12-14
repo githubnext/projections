@@ -1279,7 +1279,11 @@ test('a package now from another host or kind of source, or with other contents 
     before: 'registry.npmjs.org',
     after: 'Git · ssh://github.com',
   })
-  assert.deepEqual(packageFields(row('package:ms'), base), [{key: 'Same version, different contents', summary: true}])
+  const fingerprint = (side, id) => `sha512 ${model.entities.find(item => item.id === id)[side].data.integrity.fingerprint.slice(0, 8)}`
+  assert.deepEqual(packageFields(row('package:ms'), base), [
+    {key: 'Same version, different contents', summary: true},
+    {key: 'integrity', before: fingerprint('before', 'package:ms'), after: fingerprint('after', 'package:ms')},
+  ])
   // A host the base revision used isn't new.
   assert.equal(sourceChange(row('package:clsx'), new Set(['https://npm.example.net']))?.newHost, undefined)
   assert.deepEqual(sourceStatus(change('package:ms')), {status: 'modified', glyph: '!', icon: 'warning', label: 'Contents changed'})

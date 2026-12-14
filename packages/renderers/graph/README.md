@@ -269,15 +269,16 @@ the structure that explains a change and summarizes the rest:
   fetched from another host (`Source changed` and the line
   `Source changed registry.npmjs.org → npm.example.net`), another kind of source
   (`registry.npmjs.org → Git · ssh://github.com`), or the same version from the
-  same source with another integrity hash (`Contents changed` and
-  `Same version, different contents`). A host no package of the base revision
-  came from is `New source host`, with the line `Host new to this workspace`.
-  The status part has the warning icon and comes before a version change's
-  (`New source host · Patch upgrade`); the extraction's raw `source` and
-  `integrity` values are never listed. Such a package is never transitive churn,
-  so it is always drawn, and the summary bar counts these first:
-  `packages from a new host`, `sources changed` and
-  `packages with new contents at the same version`. An extraction without
+  same source with another integrity hash (`Contents changed`,
+  `Same version, different contents` and the two fingerprints, shortened as a
+  commit is: `integrity sha512 9956e573 → sha512 05f72bb3`). A host no package
+  of the base revision came from is `New source host`, with the line
+  `Host new to this workspace`. The status part has the warning icon and comes
+  before a version change's (`New source host · Patch upgrade`); the
+  extraction's raw `source` and `integrity` values are never listed as fields.
+  Such a package is never transitive churn, so it is always drawn, and the
+  summary bar counts these first: `packages from a new host`, `sources changed`
+  and `packages with new contents at the same version`. An extraction without
   sources (one from before they were recorded, or another extractor's, such as
   Cargo's `source` text, which is listed as a field like any other) shows none.
 - **Declared ranges:** a package with no resolved version in either revision (no

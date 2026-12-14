@@ -79,8 +79,14 @@ tables:
         production: [packages/schemas, packages/renderers/sdk, packages/renderers/kit]
         development: [packages/engine/js, packages/comparators/runtime/js]
       # @githubnext/projections-sdk bundles the renderer-facing packages into one published package.
+      # It also publishes the built-in extractors' libraries, on the TypeScript helper's loader and facts.
       - key: packages/sdk
-        development: [packages/schemas, packages/renderers/sdk, packages/renderers/kit, packages/renderers/testing]
+        development:
+          - packages/schemas
+          - packages/renderers/sdk
+          - packages/renderers/kit
+          - packages/renderers/testing
+          - packages/extractors/typescript-support
       - {key: 'examples/renderers/*', production: [packages/sdk]}
       - key: packages/host/core
         production: [packages/schemas, packages/machine, packages/renderers/sdk]

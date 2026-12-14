@@ -42,7 +42,7 @@ These apply to every command.
 | [`projections view stop`](#projections-view-stop) | Stop the viewer running for this repository; its open pages say so, and reconnect if one starts at its URL. |
 | [`projections canvas`](#projections-canvas) | Add the viewer to the GitHub Copilot app as a canvas, for this repository. |
 | [`projections canvas install`](#projections-canvas-install) | Write the Projections canvas extension to .github/extensions/projections/extension.mjs. |
-| [`projections list`](#projections-list) | List the projections a revision defines, running nothing. |
+| [`projections list`](#projections-list) | List the projections a revision defines and, for the working tree, the built-in ones that apply, running nothing. |
 | [`projections compare`](#projections-compare) | Compare two revisions, or one revision with the working tree. |
 | [`projections bookmark`](#projections-bookmark) | List or run saved comparisons (.projections-bookmarks.json). |
 | [`projections bookmark list`](#projections-bookmark-list) | List the saved comparisons. |
@@ -308,13 +308,14 @@ projections show [OPTIONS] [REVISION]
 | `--definition-revision <REVISION>` | Apply the definition and component code from this revision, so extractions of several revisions compare. |
 | `--sarif <FILE>` | With --all, also write the structural verification of every projection with rules to a new FILE as SARIF 2.1.0, as projections enforce --sarif does. |
 | `--from <FILE>` | Present a saved extraction or comparison document instead of running extractors; with -p, an extractor's raw output, which the working tree's definition of that projection normalizes, digests and validates. |
-| `--projections <DIR>` | With --from and --png, --frames or --html, a folder laid out as .github/projections that holds the saved document's custom renderer as a built bundle (index.html and renderer.json). Default: the repository's renderer at the document's revision, else in the working tree, else a projections folder beside the document's documents/ folder. |
+| `--projections <DIR>` | With --from and --png, --apng, --frames or --html, a folder laid out as .github/projections that holds the saved document's custom renderer as a built bundle (index.html and renderer.json). Default: the repository's renderer at the document's revision, else in the working tree, else a projections folder beside the document's documents/ folder. |
 | `--json` | Print the JSON document instead of text. |
 | `--output <FILE>` | Write the JSON document to a new FILE instead of printing it. |
 | `--png <FILE>` | Also draw it with its real renderer in a headless browser, to a new PNG FILE. |
 | `--html <FILE>` | Also write it to a new self-contained HTML FILE that presents it with its real renderer, interactively, from file:// with no server or network. The image options don't apply to it. |
-| `--frames <DIR>` | Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, as PNG frames in the new directory DIR with frames.json, which lists each frame's file, progress, direction and duration; a hold is one frame. |
-| `--fps <FPS>` | Frames a second that --frames samples playback at. Default: `12`. |
+| `--apng <FILE>` | Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, to a new animated PNG FILE that loops forever and shows each frame for its duration; a hold is one frame. Browsers and GitHub play it; a viewer without animated PNG support shows its first frame. |
+| `--frames <DIR>` | Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, as PNG frames in the new directory DIR with frames.json, which lists each frame's file, progress, direction and duration; a hold is one frame. --apng writes the same playback as one animated PNG. |
+| `--fps <FPS>` | Frames a second that --apng and --frames sample playback at. Default: `12`. |
 | `--theme <THEME>` | One of `light`, `dark`. Default: `light`. |
 | `--frame <FRAME>` | How the image frames the renderer's content. One of: `card` — One rounded card with a hairline border holding the renderer's content, its legend and the summary bar, transparent outside its corners; the image is as tall as the card, which hugs the content up to --height (without it, as tall as the content needs, up to 4096 CSS and 8192 device pixels); see --width for its width; `none` — The renderer's content alone, edge to edge, without the legend or the summary bar. Default: `card`. |
 | `--matte <COLOR>` | Fill outside the card's rounded corners with this #rgb or #rrggbb COLOR instead of transparency, for formats without alpha such as GIF. |
@@ -534,7 +535,7 @@ projections canvas install [OPTIONS]
 
 ## `projections list`
 
-List the projections a revision defines, running nothing.
+List the projections a revision defines and, for the working tree, the built-in ones that apply, running nothing.
 
 ```sh
 projections list [OPTIONS]
@@ -569,8 +570,9 @@ projections compare [OPTIONS] <BASE>[..<HEAD>]
 | `--output <FILE>` | Write the JSON document to a new FILE instead of printing it. |
 | `--png <FILE>` | Also draw it with its real renderer in a headless browser, to a new PNG FILE. |
 | `--html <FILE>` | Also write it to a new self-contained HTML FILE that presents it with its real renderer, interactively, from file:// with no server or network. The image options don't apply to it. |
-| `--frames <DIR>` | Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, as PNG frames in the new directory DIR with frames.json, which lists each frame's file, progress, direction and duration; a hold is one frame. |
-| `--fps <FPS>` | Frames a second that --frames samples playback at. Default: `12`. |
+| `--apng <FILE>` | Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, to a new animated PNG FILE that loops forever and shows each frame for its duration; a hold is one frame. Browsers and GitHub play it; a viewer without animated PNG support shows its first frame. |
+| `--frames <DIR>` | Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, as PNG frames in the new directory DIR with frames.json, which lists each frame's file, progress, direction and duration; a hold is one frame. --apng writes the same playback as one animated PNG. |
+| `--fps <FPS>` | Frames a second that --apng and --frames sample playback at. Default: `12`. |
 | `--theme <THEME>` | One of `light`, `dark`. Default: `light`. |
 | `--frame <FRAME>` | How the image frames the renderer's content. One of: `card` — One rounded card with a hairline border holding the renderer's content, its legend and the summary bar, transparent outside its corners; the image is as tall as the card, which hugs the content up to --height (without it, as tall as the content needs, up to 4096 CSS and 8192 device pixels); see --width for its width; `none` — The renderer's content alone, edge to edge, without the legend or the summary bar. Default: `card`. |
 | `--matte <COLOR>` | Fill outside the card's rounded corners with this #rgb or #rrggbb COLOR instead of transparency, for formats without alpha such as GIF. |

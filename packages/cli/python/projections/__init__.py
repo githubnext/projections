@@ -296,7 +296,8 @@ def _by_bytes(name):
 def _with_subject(document):
     if _subject["missing"]:
         given = document.get("missingInputs")
-        if given is None or isinstance(given, list):
+        # A missingInputs that isn't a list of strings is left as given, for Projections to report.
+        if given is None or (isinstance(given, list) and all(isinstance(item, str) for item in given)):
             document["missingInputs"] = sorted(set(given or []) | _subject["missing"], key=_by_bytes)
     if _subject["checked"] and "presence" not in document:
         if not _subject["found"] and (document["entities"] or document["relationships"]):

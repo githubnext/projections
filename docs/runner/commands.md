@@ -395,11 +395,12 @@ them using `<picture>` and `prefers-color-scheme`.
 <!-- prettier-ignore -->
 | Option | Default | Meaning |
 |---|---|---|
-| `--png FILE` | | Path of the PNG to create. Never overwrites an existing file. All other image options require this or `--frames`. |
-| `--frames DIR` | | Comparisons only (instead of `--png`): captures the animated playback as the viewer loops it back and forth at 1× speed, writing PNG frames into the new directory `DIR` (see animations below). |
-| `--fps N` | `12` | Used with `--frames`: sampling rate from 1–60 frames per second. |
+| `--png FILE` | | Path of the PNG to create. Never overwrites an existing file. All other image options require this, `--apng` or `--frames`. |
+| `--apng FILE` | | Comparisons only (instead of `--png`): captures the animated playback as the viewer loops it back and forth at 1× speed and writes it to the new animated PNG `FILE`, which loops forever (see animations below). |
+| `--frames DIR` | | Comparisons only (instead of `--png`, and together with `--apng` if you like): captures the same playback as PNG frames in the new directory `DIR`, for other formats or your own encoder (see animations below). |
+| `--fps N` | `12` | Used with `--apng` and `--frames`: sampling rate from 1–60 frames per second. |
 | `--theme light\|dark` | `light` | Host theme passed to the renderer. |
-| `--frame card\|none` | `card` | `card` wraps the renderer's content, legend, and summary bar in a rounded card with transparent corners, shrinking vertically to hug the content up to `--height` (`--frames` keeps every frame at the full viewport size). `none` outputs the renderer's content edge to edge and opaque for embedding in your own frame. |
+| `--frame card\|none` | `card` | `card` wraps the renderer's content, legend, and summary bar in a rounded card with transparent corners, shrinking vertically to hug the content up to `--height` (`--apng` and `--frames` keep every frame at the full viewport size). `none` outputs the renderer's content edge to edge and opaque for embedding in your own frame. |
 | `--matte COLOR` | | Card frame only: fills outside the rounded corners with `#rgb` or `#rrggbb` instead of transparency, for image formats without alpha (see animations below). |
 | `--width N`, `--height N` | fitted, `800` | Viewport dimensions in CSS pixels (64–4096). Without `--width`, a card fits content that 1280 would cut off (see below). A given `--width` is kept, with a warning if it cuts the content off. The card hugs the content's height: without `--height` it grows to fit (up to 4096 CSS pixels), with a note or warning if it still doesn't; `--height` caps it. |
 | `--scale N` | `1` | Device pixels per CSS pixel (0.5–4); use `2` for high-density displays. |
@@ -413,41 +414,41 @@ them using `<picture>` and `prefers-color-scheme`.
 renderer would cut its content off. Then it is drawn again as wide as the
 content, up to 4000 CSS (8192 device) pixels, and wider content is scaled down
 to fit. Below 60% of its size (body text under 8 pixels), a warning suggests
-`--entity` or `--focus`. `--frames` keeps 1280; `--entity` frames its item in
-1280 by `--height` once the renderer says it drew it, and warns of an ID it
-draws nothing of.
+`--entity` or `--focus`. `--apng` and `--frames` keep 1280; `--entity` frames
+its item in 1280 by `--height` once the renderer says it drew it, and warns of
+an ID it draws nothing of.
 
 On `show`, `--from FILE` renders a saved extraction or comparison without
 running any extractor; `--definition`, `--trust`, and the container options
 behave as usual. `projections check --png FILE` renders a projection the same
 way, at a fixed 1280 × 800.
 
-**Animations.** Passing `--frames DIR` captures an animated comparison exactly
-as the viewer loops it at 1× speed: forward from base to head, a hold, backward
-to base, and a hold—preserving direction-specific motion, pacing, and per-step
-holds. It writes `000.png`, `001.png`, and so on, alongside `frames.json`
-listing each frame's `file`, `progress`, `direction`, and `durationMs`. Each
-hold is emitted as a single frame with its full duration, starting at the base
-hold so looping the sequence matches the viewer; both endpoints omit change
-highlighting. You can assemble the frames into an animated PNG with ffmpeg—APNG
-preserves full color and alpha transparency so the rounded card sits cleanly on
-any background, and `.png` animations play natively in browsers and on GitHub:
+**Animations.** `--apng FILE` captures an animated comparison exactly as the
+viewer loops it at 1× speed (forward from base to head, a hold, backward, and a
+hold, with direction-specific motion, pacing, and per-step holds) as one looping
+animated PNG: each hold is one frame with its full duration, starting at the
+base hold, and both endpoints omit change highlighting. It keeps full color and
+alpha, so the rounded card sits cleanly on any background, and plays in browsers
+and on GitHub; other viewers show its first frame. Repeated frames join, and
+later frames hold only the region that changed.
 
 ```sh
-projections compare main..HEAD -p files --output change.json
-projections show --from change.json --theme dark --scale 2 --frames frames --fps 12.5
-# Each frame with its duration; ffmpeg's concat format needs the last file listed again to keep its duration.
-node -e 'const {frames} = require("./frames/frames.json")
-for (const f of frames) console.log(`file frames/${f.file}\nduration ${f.durationMs / 1000}`)
-console.log(`file frames/${frames.at(-1).file}`)' > list.txt
-ffmpeg -f concat -i list.txt -vf format=rgba -fps_mode vfr -plays 0 -f apng change-dark.png
+projections compare main..HEAD -p files --theme dark --scale 2 --apng change-dark.png
 ```
 
-Because GIF only supports binary transparency (which causes fringing on rounded
-corners), pass `--matte` matching the target background (for example `#ffffff`,
-or `#0d1117` for GitHub's default dark theme), keep theme and matte paired, and
-encode with a palette:
-`-vf 'split[a][b];[a]palettegen=reserve_transparent=0[p];[b][p]paletteuse=dither=none' -loop 0 change-dark.gif`.
+`--frames DIR` writes the same playback (with `--apng`, from one capture) as
+`000.png`, `001.png`, … and `frames.json` (each frame's `file`, `progress`,
+`direction`, and `durationMs`). ffmpeg is optional, for other formats. GIF's
+binary transparency fringes rounded corners, so give it a `--matte` matching the
+page and theme (`#0d1117` for GitHub's dark theme) and a palette:
+
+```sh
+projections compare main..HEAD -p files --theme dark --matte '#0d1117' --frames frames
+node -e 'const {frames} = require("./frames/frames.json") // the last file again keeps its duration
+for (const f of frames) console.log(`file frames/${f.file}\nduration ${f.durationMs / 1000}`)
+console.log(`file frames/${frames.at(-1).file}`)' > list.txt
+ffmpeg -f concat -i list.txt -vf 'split[a][b];[a]palettegen=reserve_transparent=0[p];[b][p]paletteuse=dither=none' -loop 0 change-dark.gif
+```
 
 `--scale` applies inside the renderer's frame as well, so `--scale 2` produces
 crisp text for high-density displays.

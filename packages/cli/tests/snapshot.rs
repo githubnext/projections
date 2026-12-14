@@ -385,6 +385,7 @@ fn frames_record_the_playback_loop_back_and_forth() {
     let (repo, base, head) = repository();
     let output = tempfile::tempdir().unwrap();
     let directory = output.path().join("loop");
+    let animation = output.path().join("loop.png");
     let range = format!("{base}..{head}");
     succeeded(&cli(
         repo.path(),
@@ -402,6 +403,8 @@ fn frames_record_the_playback_loop_back_and_forth() {
             "4",
             "--frames",
             &directory.to_string_lossy(),
+            "--apng",
+            &animation.to_string_lossy(),
         ],
     ));
     let manifest: serde_json::Value = serde_json::from_slice(&fs::read(directory.join("frames.json")).unwrap()).unwrap();
@@ -426,6 +429,38 @@ fn frames_record_the_playback_loop_back_and_forth() {
             (320, 240)
         );
     }
+    // The same playback as one animated PNG: it loops forever, opens on the first frame, and takes as long as the
+    // frames do (to the millisecond), with frames that look alike joined.
+    let animated = fs::read(&animation).unwrap();
+    let mut reader = png::Decoder::new(animated.as_slice()).read_info().unwrap();
+    let control = reader.info().animation_control.expect("an animated PNG");
+    assert_eq!(control.num_plays, 0);
+    assert!(control.num_frames >= 2 && control.num_frames as usize <= frames.len());
+    let mut buffer = vec![0; reader.output_buffer_size()];
+    let mut total_ms = 0.0;
+    for index in 0..control.num_frames {
+        reader.next_frame(&mut buffer).unwrap();
+        let frame = reader.info().frame_control.unwrap();
+        if index == 0 {
+            assert_eq!((frame.width, frame.height), (320, 240));
+        }
+        total_ms += f64::from(frame.delay_num) * 1000.0 / f64::from(frame.delay_den);
+    }
+    let recorded_ms: f64 = frames.iter().map(|frame| frame["durationMs"].as_f64().unwrap()).sum();
+    assert!((total_ms - recorded_ms).abs() <= 1.0, "{total_ms} ms against {recorded_ms} ms");
+    let first = fs::read(directory.join(frames[0]["file"].as_str().unwrap())).unwrap();
+    let (_, _, channels, expected) = pixels(&first);
+    let (_, _, apng_channels, shown) = pixels(&animated);
+    let rgba = |bytes: Vec<u8>, channels: usize| -> Vec<u8> {
+        bytes
+            .chunks_exact(channels)
+            .flat_map(|pixel| [pixel[0], pixel[1], pixel[2], pixel.get(3).copied().unwrap_or(255)])
+            .collect()
+    };
+    assert!(
+        rgba(shown, apng_channels) == rgba(expected, channels),
+        "the animated PNG opens on the first frame"
+    );
     // Only an animated comparison has playback.
     let still = cli(
         repo.path(),

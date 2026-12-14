@@ -65,7 +65,7 @@ impl Views {
         // A viewer this process started that was asked to stop (`projections view stop`, or one started with
         // --trust replacing it) is gone: another may answer for the repository now.
         if let Some(viewer) = local.take_if(|viewer| viewer.closing()) {
-            registry::remove(&root, viewer.url());
+            registry::remove(&root, viewer.url(), std::process::id());
             viewer.close().await;
         }
         if let Some(viewer) = local.as_ref() {
@@ -158,7 +158,7 @@ impl Views {
     /// Stops the viewer this process started.
     pub async fn close(&self) {
         if let Some(viewer) = self.local.lock().await.take() {
-            registry::remove(self.service.repository(), viewer.url());
+            registry::remove(self.service.repository(), viewer.url(), std::process::id());
             viewer.close().await;
         }
     }

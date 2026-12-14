@@ -1,6 +1,7 @@
 //! The projection folder layout (`.github/projections/<id>/projection.json`),
-//! the deprecated flat layout it replaces, `projections migrate`, and what an
-//! earlier CLI says of a repository that uses a newer layout or format.
+//! the deprecated flat layout it replaces, `projections migrate`, what
+//! `projections list` finds with and without definitions, and what an earlier
+//! CLI says of a repository that uses a newer layout or format.
 
 use serde_json::Value;
 use std::{
@@ -424,4 +425,99 @@ fn a_newer_format_without_this_format_s_id_still_counts_as_defined() {
     );
     assert!(!said.contains("defines no projections"), "{said}");
     assert!(said.contains("newer format"), "{said}");
+}
+
+const WORKFLOW: &str = "name: CI\non: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n";
+
+fn built_in_ids(list: &Value) -> Vec<&str> {
+    list["builtIns"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["id"].as_str().unwrap())
+        .collect()
+}
+
+#[test]
+fn list_shows_the_built_ins_that_apply_without_any_definition() {
+    let repo = repository();
+    let root = repo.path();
+    write(root, ".github/workflows/ci.yml", WORKFLOW);
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let (list, _) = listed(root);
+    assert_eq!(list["defaults"], true);
+    assert_eq!(ids(&list), Vec::<&str>::new());
+    assert_eq!(built_in_ids(&list), ["github-actions-jobs-ci"]);
+    assert_eq!(list["builtIns"][0]["extractor"], "github-actions-jobs");
+    let (text, _) = succeed(cli(root, &["list"]));
+    assert!(text.starts_with("This repository defines no projections yet.\n"), "{text}");
+    assert!(
+        text.contains(
+            "Built-in projections that apply here and aren't defined yet (show one in the viewer with projections view show -p <id>"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains("  github-actions-jobs-ci: GitHub Actions jobs: ci.yml (built-in extractor github-actions-jobs; renderer github-actions; found `.github/workflows/ci.yml`)"),
+        "{text}"
+    );
+}
+
+#[test]
+fn list_marks_what_is_defined_and_leaves_out_built_ins_already_defined() {
+    let repo = repository();
+    let root = repo.path();
+    write(root, ".github/workflows/ci.yml", WORKFLOW);
+    write(root, ".github/projections/files/projection.json", &definition("files"));
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let (list, _) = listed(root);
+    assert_eq!(list["defaults"], false);
+    assert_eq!(ids(&list), ["files"]);
+    assert_eq!(list["projections"][0]["source"], "defined");
+    assert_eq!(built_in_ids(&list), ["github-actions-jobs-ci"]);
+    let (text, _) = succeed(cli(root, &["list"]));
+    assert!(text.contains("  files: files (renderer file-packing)\n"), "{text}");
+    assert!(text.contains("(draw one with projections show -p <id> --png FILE;"), "{text}");
+    // Explore reads only the working tree, so another revision lists no built-ins.
+    let output = cli(root, &["list", "--revision", "HEAD", "--json"]);
+    let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert!(document.get("builtIns").is_none(), "{document}");
+    // A definition with a built-in's ID is that projection, so the built-in isn't listed again.
+    write(
+        root,
+        ".github/projections/github-actions-jobs-ci/projection.json",
+        &definition("github-actions-jobs-ci"),
+    );
+    let (list, _) = listed(root);
+    assert_eq!(ids(&list), ["files", "github-actions-jobs-ci"]);
+    assert_eq!(built_in_ids(&list), Vec::<&str>::new());
+}
+
+#[test]
+fn list_marks_built_in_defaults_at_any_revision_and_leaves_out_built_ins_defined_invalidly() {
+    let repo = repository();
+    let root = repo.path();
+    write(root, "package.json", r#"{"name": "app", "version": "1.0.0"}"#);
+    write(root, ".github/workflows/ci.yml", WORKFLOW);
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    // A commit without definition files lists the built-in default, at any revision.
+    let output = cli(root, &["list", "--revision", "HEAD", "--json"]);
+    let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(ids(&document), ["workspace-dependencies"]);
+    assert_eq!(document["projections"][0]["source"], "default");
+    let (text, _) = succeed(cli(root, &["list"]));
+    assert!(text.contains("(renderer dependencies; built-in default)"), "{text}");
+    assert!(!text.contains("No built-in projection applies"), "{text}");
+    // An invalid definition of a built-in's ID is that projection, so the built-in isn't offered beside it.
+    write(
+        root,
+        ".github/projections/github-actions-jobs-ci/projection.json",
+        r#"{"id": "github-actions-jobs-ci"}"#,
+    );
+    let (list, _) = listed(root);
+    assert_eq!(list["invalid"][0]["id"], "github-actions-jobs-ci");
+    assert_eq!(built_in_ids(&list), ["workspace-dependencies"]);
 }

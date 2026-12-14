@@ -3,8 +3,9 @@
 //! last one did when it is free. The token isn't: every viewer that starts has a new one, so a link stops working when
 //! its viewer stops. A page reloaded, restored or opened from a bookmark sends the token before any script of the
 //! viewer's can check who answers, so whoever took the freed port meanwhile (another user on the machine) would catch
-//! a reused one. The one exception is a viewer started with `--trust` replacing a running one in place, at its port
-//! while that viewer still holds it: it keeps that viewer's token, so the pages open on it carry on. It lives beside
+//! a reused one. The one exception is a viewer started with `--trust` replacing a running one in place: that viewer
+//! hands it its listening socket ([`super::handover`]), so the port is never free, and it keeps that viewer's token, so
+//! the pages open on it carry on. It lives beside
 //! the record in the per-user cache (`views/<key>.address.json`, owner-only in an owner-only directory), never in the
 //! repository. `projections view stop --rotate` forgets it.
 
@@ -36,16 +37,6 @@ impl Address {
             port: u16::try_from(value["port"].as_u64()?).ok()?,
             token,
         })
-    }
-}
-
-/// The token a viewer that starts on `port` serves: the token of the viewer it replaces in place (`replacing`, one
-/// started with `--trust` replacing one without, at that viewer's port), whose pages are open on it; else a new one.
-/// Never one a stopped viewer served: a page reopened at its link would hand it to whoever took the freed port.
-pub fn token_for(replacing: Option<(u16, &str)>, port: u16) -> String {
-    match replacing.filter(|(at, _)| *at == port && port != 0) {
-        Some((_, token)) => token.to_owned(),
-        None => new_token(),
     }
 }
 
@@ -213,25 +204,6 @@ mod tests {
         let mut earlier = address.json();
         earlier["issued"] = json!(1_800_000_000);
         assert_eq!(Address::parse(&earlier), Some(address));
-    }
-
-    #[test]
-    fn a_token_is_reused_only_by_a_viewer_replacing_a_running_one_in_place() {
-        let running = new_token();
-        // A viewer started with --trust replacing a running one at its port keeps its token: its pages are open.
-        assert_eq!(token_for(Some((4100, &running)), 4100), running);
-        // Any other start (after an idle exit, a stop, a crash, or fresh) has a new one, at the kept port too; so does a
-        // replacement at another port, or at any free one.
-        for (replacing, port) in [
-            (None, 4100),
-            (Some((4100, running.as_str())), 4300),
-            (Some((0, running.as_str())), 0),
-        ] {
-            let fresh = token_for(replacing, port);
-            assert!(valid_token(&fresh));
-            assert_ne!(fresh, running, "{replacing:?} at {port}");
-        }
-        assert_ne!(token_for(None, 4100), token_for(None, 4100));
     }
 
     #[test]

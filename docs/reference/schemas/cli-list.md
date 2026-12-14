@@ -15,6 +15,7 @@ definitions into [`packages/schemas/schemas/cli/list/v0.json`](../../../packages
 | `projections` | array of object | Yes |  |
 | `invalid` | array of [`invalidDefinition`](#invaliddefinition) | Yes |  |
 | `defaults` | boolean | Yes | Whether the projections are the built-in defaults, because the working tree defines none of its own. |
+| `builtIns` | array of [`candidate`](cli-explore.md#candidate) |  | For the working tree, the built-in projections that apply to the repository but aren't among `projections`, as `projections explore --list` proposes them: none is defined, and adopting one (`projections adopt <id>`) writes its definition. |
 
 No other properties are allowed.
 

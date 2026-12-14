@@ -5,6 +5,11 @@
 import {AsyncLocalStorage} from 'node:async_hooks'
 import {quoted} from './messages.ts'
 
+/** Whether `value` is an array of strings, as `missingInputs` is: anything else is left for the runner to report. */
+function isStrings(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every(item => typeof item === 'string')
+}
+
 /** UTF-8 byte order, as the Rust SDK and Python sort paths. */
 export function byBytes(a: string, b: string): number {
   return Buffer.compare(Buffer.from(a), Buffer.from(b))
@@ -69,16 +74,17 @@ export function globExpression(pattern: string): RegExp {
 }
 
 /**
- * `document` with what the extractor found of its subject: the anchors it lacks added to `missingInputs`, and, when it
- * checked any and `document` doesn't report `presence` itself, `presence`: `absent` when none exists, else `present`.
- * Fails when none exists but `document` has items: an absent subject has none.
+ * `document` with what the extractor found of its subject: the anchors it lacks added to `missingInputs` (their union
+ * with those it gives, in byte order), and, when it checked any and `document` doesn't report `presence` itself,
+ * `presence`: `absent` when none exists, else `present`. A `missingInputs` that isn't an array of strings is left as
+ * given, for the runner to report. Fails when none exists but `document` has items: an absent subject has none.
  */
 export function withSubject(document: Record<string, unknown>): Record<string, unknown> {
   const subject = currentSubject()
   if (subject.missing.size) {
     const given = document.missingInputs
-    if (given === undefined || Array.isArray(given)) {
-      document.missingInputs = [...new Set([...((given as string[] | undefined) ?? []), ...subject.missing])].toSorted(byBytes)
+    if (given === undefined || isStrings(given)) {
+      document.missingInputs = [...new Set([...(given ?? []), ...subject.missing])].toSorted(byBytes)
     }
   }
   if (subject.checked && document.presence === undefined) {

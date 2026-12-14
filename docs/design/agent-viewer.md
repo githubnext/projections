@@ -137,8 +137,15 @@ replaced.
 in-flight requests two seconds before closing them so open long-polls never hang
 shutdown. Running `projections view --trust` (or
 `projections view show --trust`) replaces an untrusted viewer in place at the
-same port and token when free, so open pages — including the Copilot canvas —
-reconnect seamlessly.
+same port and token, so open pages — including the Copilot canvas — reconnect
+seamlessly. Before the new viewer starts anything else (so no process it starts
+can inherit the socket), the running one hands it its listening socket
+(`TOKEN/control/handover`: over a Unix socket in an owner-only directory on
+macOS and Linux, duplicated for the new process on Windows) and keeps serving on
+it. Once the new viewer is ready, it stops the old one and serves on the socket,
+so the port is never free for another process to take and catch the token. A
+viewer hands its socket to one replacement at a time. If the handover fails, the
+old viewer is stopped and the new one starts at its port with a new token.
 
 ### 2. The server owns the view state
 
@@ -403,7 +410,8 @@ lets `projections view` rebuild on save too: the service runs `watch` (or falls
 back to `build` per save), parses its output for build status, and retains logs.
 Views notify it when a projection opens (`opened`), when renderer sources are
 saved (`saved` from VS Code) or may have changed (`changed` from the viewer's
-working-tree watch, rebuilding only when the source fingerprint moves), and when
+working-tree watch, rebuilding only when a scan of the renderer's sources
+differs; a scan that can't see every source never counts as unchanged), and when
 a projection closes (`closed`, stopping the watcher). VS Code consumes the same
 service via `rendererBuilds` notifications, streaming output to a background
 task terminal so Problems and the Renderer row behave identically. In the
@@ -582,7 +590,8 @@ window would just duplicate it with fewer capabilities.
 - Loopback-only binding, constant-time token checks on every path, and strict
   `Host` validation. The port is kept per project with owner-only permissions;
   every viewer that starts has a new token, so a link ends with its viewer (a
-  `--trust` viewer replacing a running one in place keeps its token), and
+  `--trust` viewer replacing a running one in place keeps its token: the running
+  one hands over its listening socket, so the port is never free), and
   `projections view stop --rotate` also forgets the port. The bare port explains
   how to obtain the link and never leaks or redirects to it.
 - Driving the viewer (`TOKEN/control/…`) also takes its control key, a per-run

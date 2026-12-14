@@ -17,17 +17,19 @@ const helperCases = "../../../schemas/fixtures/extractor-helpers.json"
 
 // Cases about values Go's types rule out, which an extractor written in Go can't give.
 var notApplicable = map[string]string{
-	"items-that-are-a-string":        "Extraction.Entities is a slice",
-	"items-that-are-a-number":        "Extraction.Relationships is a slice",
-	"items-that-are-null":            "a nil slice is no items",
-	"a-listed-item-that-is-an-array": "an item is a struct",
-	"a-listed-item-that-is-null":     "an item is a struct",
-	"a-keyed-item-that-is-a-string":  "an item is a struct",
-	"a-keyed-item-with-another-id":   "items are listed, not keyed",
-	"a-listed-item-without-an-id":    "an ID's zero value is the empty one",
-	"an-id-that-is-a-number":         "ID is a string",
-	"an-entity-without-a-label":      "Label is a string, and an empty label is allowed",
-	"a-field-an-extraction-has-not":  "Extraction is a struct",
+	"items-that-are-a-string":                                         "Extraction.Entities is a slice",
+	"items-that-are-a-number":                                         "Extraction.Relationships is a slice",
+	"items-that-are-null":                                             "a nil slice is no items",
+	"a-listed-item-that-is-an-array":                                  "an item is a struct",
+	"a-listed-item-that-is-null":                                      "an item is a struct",
+	"a-keyed-item-that-is-a-string":                                   "an item is a struct",
+	"a-keyed-item-with-another-id":                                    "items are listed, not keyed",
+	"a-listed-item-without-an-id":                                     "an ID's zero value is the empty one",
+	"an-id-that-is-a-number":                                          "ID is a string",
+	"an-entity-without-a-label":                                       "Label is a string, and an empty label is allowed",
+	"a-field-an-extraction-has-not":                                   "Extraction is a struct",
+	"missing-inputs-that-are-not-an-array-are-left-for-the-runner":    "MissingInputs is a []string",
+	"missing-inputs-that-are-not-all-strings-are-left-for-the-runner": "MissingInputs is a []string",
 }
 
 type helperCase struct {

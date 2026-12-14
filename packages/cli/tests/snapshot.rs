@@ -1730,7 +1730,10 @@ const SLOW_REDRAW: &str = "(() => { let last = innerHeight; addEventListener('re
 /// as a busy machine does a sandboxed frame's rendering: until then, its `resize` listeners and resize observers hear
 /// nothing and the frame shows only what it drew at its old size, above a blank stage, while the page around it stays
 /// responsive. Unlike `SLOW_REDRAW`, nothing is blocked. The page lays a reopened card's frame out short for a moment
-/// before it grows it again, so the renderer has drawn at the short height when its frame grows.
+/// before it grows it again, so the renderer has drawn at the short height when its frame grows. As in a browser, a
+/// late resize reaches only the listeners still added and the observers still observing its target when it arrives:
+/// one delivered to an observer disconnected meanwhile, by a component that has unmounted, would measure a detached
+/// element and hold the renderer's paint acknowledgement with nothing left to release it.
 const LATE_RESIZE: &str = "(() => { let seen = innerHeight, until = 0, late = false; \
      const root = document.documentElement; \
      const defer = run => { const now = performance.now(); \
@@ -1739,14 +1742,23 @@ const LATE_RESIZE: &str = "(() => { let seen = innerHeight, until = 0, late = fa
          setTimeout(() => { root.style.clipPath = '' }, 3000) } \
        const deliver = () => { seen = innerHeight; run() }; \
        if (until > now) setTimeout(deliver, until - now); else deliver() }; \
-     const wrapped = new WeakMap(); \
+     const wrapped = new WeakMap(), added = new WeakSet(); \
      const add = window.addEventListener.bind(window), remove = window.removeEventListener.bind(window); \
      window.addEventListener = (type, listener, options) => { \
        if (type !== 'resize' || typeof listener !== 'function') return add(type, listener, options); \
-       const deferred = event => defer(() => listener.call(window, event)); wrapped.set(listener, deferred); add(type, deferred, options) }; \
-     window.removeEventListener = (type, listener, options) => remove(type, wrapped.get(listener) ?? listener, options); \
+       const deferred = event => defer(() => { if (added.has(deferred)) listener.call(window, event) }); \
+       added.add(deferred); wrapped.set(listener, deferred); add(type, deferred, options) }; \
+     window.removeEventListener = (type, listener, options) => { \
+       const deferred = type === 'resize' ? wrapped.get(listener) : undefined; \
+       if (deferred) added.delete(deferred); remove(type, deferred ?? listener, options) }; \
      const Observer = window.ResizeObserver; \
-     window.ResizeObserver = class extends Observer { constructor(callback) { super((entries, self) => defer(() => callback(entries, self))) } } })();";
+     window.ResizeObserver = class extends Observer { \
+       constructor(callback) { super((entries, self) => defer(() => { \
+         const observed = entries.filter(entry => self.targets.has(entry.target)); \
+         if (observed.length) callback(observed, self) })); this.targets = new Set() } \
+       observe(target, options) { this.targets.add(target); super.observe(target, options) } \
+       unobserve(target) { this.targets.delete(target); super.unobserve(target) } \
+       disconnect() { this.targets.clear(); super.disconnect() } } })();";
 
 /// `compare --png` of a no-change comparison of a 40-step chain, taller than the tallest snapshot, drawn by the
 /// built-in graph renderer with `scripts` run before it, and `options` added: the image's width, height and pixels,

@@ -4503,9 +4503,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
-    },
-    "no-nested-ternary": {
-      "count": 3
     }
   },
   "tools/storybook/browser/rings.spec.ts": {
@@ -4545,9 +4542,6 @@
     },
     "constants/no-bare-numbers": {
       "count": 5
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "tools/storybook/harness/host/embed.tsx": {
@@ -4564,9 +4558,6 @@
     },
     "constants/no-bare-numbers": {
       "count": 4
-    },
-    "no-nested-ternary": {
-      "count": 2
     }
   },
   "tools/storybook/harness/host/fit-plan.tsx": {
@@ -4577,9 +4568,6 @@
   "tools/storybook/harness/host/fixtures.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "no-nested-ternary": {
-      "count": 3
     }
   },
   "tools/storybook/harness/host/params.ts": {
@@ -4651,9 +4639,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "tools/storybook/stories/core/stage.stories.tsx": {
@@ -4664,11 +4649,6 @@
   "tools/storybook/stories/default/building-blocks.stories.tsx": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 9
-    }
-  },
-  "tools/storybook/stories/default/components.stories.tsx": {
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "tools/storybook/stories/default/view.stories.tsx": {

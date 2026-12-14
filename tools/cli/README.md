@@ -94,6 +94,23 @@ npm run --silent tools -- --mcp          # or run the MCP server over stdio your
 With `projections-tools` linked, `projections-tools skills add` and
 `projections-tools mcp add` register it under that name instead.
 
+## Contributor preflight
+
+Before pushing, run `npm run tools -- check --fast`. It reports the base commit
+and checks the committed diff for a changelog fragment. For a change users won't
+notice, use the `no changelog` label on the PR. The hosted check reads that
+label. If typed checks are waiting for build output, preflight lists the build
+and recheck commands without running a build.
+
+On a fork, fetch the intended upstream base and use
+`npm run tools -- check --fast --since "$(git merge-base HEAD upstream/main)"`
+so upstream changes don't count as your own. To inspect CI selection for the
+same comparison, run `npm run tools -- ci explain --base upstream/main`. For
+renderer changes, run a focused regression with
+`npm run tools -- test <workspace> --browser chromium-desktop --filter <name>`.
+If you changed CI selection, run
+`npm run tools -- test tools/cli --filter ci-plan`.
+
 ## Changing it
 
 Commands are defined in [src/cli.ts](src/cli.ts) with

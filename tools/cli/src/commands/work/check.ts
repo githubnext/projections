@@ -1,5 +1,8 @@
 // `check`: the repository's gates, for everything or for what a change touches.
+import {z} from 'incur'
 import {TOOLS, gates, runGate, type GateContext, type GateResult} from '../../lib/gates.ts'
+import {hasPullRequestFragment} from '../../lib/changelog.ts'
+import {changedFiles, type Base} from '../../lib/git.ts'
 import {changeSet, split, UsageError} from './change-set.ts'
 import {
   checkNextCommands,
@@ -9,6 +12,15 @@ import {
   oneDecimalPlace,
   suggestedTestCommands,
 } from '../../constants.ts'
+
+export const preflightSchema = z
+  .object({
+    base: z.object({ref: z.string(), commit: z.string(), reason: z.string()}).nullable(),
+    committedFiles: z.number(),
+    warnings: z.array(z.string()),
+    waiting: z.array(z.object({gate: z.string(), workspace: z.string(), build: z.string(), recheck: z.string()})),
+  })
+  .optional()
 
 export interface CheckOptions {
   affected?: boolean | undefined
@@ -23,7 +35,7 @@ export async function checkReport(root: string, options: CheckOptions, progress?
   const only = split(options.only)
   const unknown = only.filter(name => !gates.some(gate => gate.name === name))
   if (unknown.length) throw new UsageError(`Unknown gate ${unknown.join(', ')}`, `Gates: ${gates.map(gate => gate.name).join(', ')}`)
-  const fast = Boolean(options.fast)
+  const fast = options.fast === true
   const scoped = fast || options.affected === true || options.since !== undefined
   const set = changeSet(root, options.since)
   const context: GateContext = {
@@ -76,6 +88,7 @@ export async function checkReport(root: string, options: CheckOptions, progress?
     scope: scoped
       ? `${fast ? 'fast: changed, ' : ''}affected since ${set.base?.ref ?? 'HEAD'} (${set.changes.length} files)`
       : 'everything',
+    ...(fast ? {preflight: preflightReport(root, set.base, results)} : {}),
     gates: results.map(result => ({
       gate: result.gate,
       status: result.status,
@@ -95,4 +108,24 @@ export async function checkReport(root: string, options: CheckOptions, progress?
     })),
     next: [...new Set(next)].slice(0, checkNextCommands),
   }
+}
+
+function preflightReport(root: string, base: Base | undefined, results: readonly GateResult[]) {
+  const changes = base ? changedFiles(root, base, 'HEAD') : []
+  const warnings: string[] = []
+  if (!base) warnings.push('No comparison base found. Pass --since with the pull request merge-base commit.')
+  if (changes.length && !hasPullRequestFragment(changes)) {
+    warnings.push(
+      'The committed diff has no changelog fragment. Commit one or use the “no changelog” label on GitHub if users will not notice this change.',
+    )
+  }
+  const waiting = results.flatMap(result =>
+    (result.waitingFor ?? []).map(workspace => ({
+      gate: result.gate,
+      workspace,
+      build: `${TOOLS} build ${workspace}`,
+      recheck: `${TOOLS} check --fast --only ${result.gate}${base ? ` --since ${base.commit}` : ''}`,
+    })),
+  )
+  return {base: base ?? null, committedFiles: changes.length, warnings, waiting}
 }

@@ -70,15 +70,17 @@ const statuses: Record<string, string> = {
   '?': 'untracked',
 }
 
-/** Files under the workspace root changed since `base` (committed, staged, unstaged and untracked), relative to it. */
-export function changedFiles(root: string, base: Base | undefined): Change[] {
+/** Files under the workspace root changed since `base`, relative to it. Use `HEAD` to include only committed changes. */
+export function changedFiles(root: string, base: Base | undefined, through?: 'HEAD'): Change[] {
   const changes = new Map<string, string>()
-  const diff = git(root, ['diff', '--relative', '--name-status', '--no-renames', base?.commit ?? 'HEAD', '--', '.']) ?? ''
+  const diff =
+    git(root, ['diff', '--relative', '--name-status', '--no-renames', base?.commit ?? 'HEAD', ...(through ? [through] : []), '--', '.']) ??
+    ''
   for (const line of diff.split('\n')) {
     const [status, path] = line.split('\t')
     if (status && path) changes.set(path, statuses[status.charAt(0)] ?? status)
   }
-  const untracked = git(root, ['ls-files', '--others', '--exclude-standard', '--', '.']) ?? ''
+  const untracked = through ? '' : (git(root, ['ls-files', '--others', '--exclude-standard', '--', '.']) ?? '')
   for (const path of untracked.split('\n')) if (path) changes.set(path, 'untracked')
   return [...changes].map(([path, status]) => ({path, status})).toSorted((a, b) => a.path.localeCompare(b.path))
 }

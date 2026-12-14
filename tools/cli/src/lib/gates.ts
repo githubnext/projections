@@ -29,7 +29,7 @@ export interface GateContext {
 }
 
 /** Commands to run (`note` says what they leave out), a reason to skip, or a check done in process. */
-export type Plan = {commands: Command[]; note?: string} | {skip: string} | {internal: () => Problem[]}
+export type Plan = ({commands: Command[]; note?: string} | {skip: string} | {internal: () => Problem[]}) & {waitingFor?: string[]}
 
 export interface Gate {
   name: string
@@ -432,6 +432,7 @@ export interface GateResult {
   gate: string
   status: 'pass' | 'fail' | 'skip'
   durationMs?: number
+  waitingFor?: string[]
   commands?: string[]
   reason?: string
   problems?: Problem[]
@@ -460,7 +461,9 @@ export async function runGate(
   options: {limit?: number; progress?: (line: string) => void} = {},
 ): Promise<GateResult> {
   const plan = gate.plan(context)
-  if ('skip' in plan) return {gate: gate.name, status: 'skip', reason: plan.skip}
+  const {waitingFor} = plan
+  const waiting = waitingFor && waitingFor.length > 0 ? {waitingFor} : {}
+  if ('skip' in plan) return {gate: gate.name, status: 'skip', reason: plan.skip, ...waiting}
   const started = Date.now()
   if ('internal' in plan) {
     const problems = plan.internal()
@@ -489,8 +492,16 @@ export async function runGate(
         ...(problems.length ? {} : {tail: tail(ran.output)}),
         ...(gate.fix ? {fix: gate.fix} : {}),
         ...(plan.note ? {reason: plan.note} : {}),
+        ...waiting,
       }
     }
   }
-  return {gate: gate.name, status: 'pass', durationMs: Date.now() - started, commands, ...(plan.note ? {reason: plan.note} : {})}
+  return {
+    gate: gate.name,
+    status: 'pass',
+    durationMs: Date.now() - started,
+    commands,
+    ...(plan.note ? {reason: plan.note} : {}),
+    ...waiting,
+  }
 }

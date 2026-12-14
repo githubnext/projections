@@ -379,6 +379,17 @@ test('the comment shows each changed projection, theme-aware, with its changes, 
   const linked = comparisonComment(index, {artifactUrl: 'https://artifact'})
   assert.match(linked, /The images are in the \[comparison artifact\]\(https:\/\/artifact\)\./u)
   assert.doesNotMatch(linked, /<picture>/u)
+  // With the viewers' artifact, the comment links the viewers the index lists; without it, the comment is as it was.
+  const viewer = {path: 'teams.html', sha256: sha('f').slice(0, 32).repeat(2)}
+  const viewers = checkIndex({
+    ...index,
+    projections: index.projections.map(projection => ({...projection, html: projection.id === 'teams' ? viewer : undefined})),
+  })
+  const withViewers = comparisonComment(viewers, {images, htmlArtifactUrl: 'https://viewers'})
+  assert.match(withViewers, /\n\n\*\*\[Open the viewers\]\(https:\/\/viewers\)\*\* to explore the changes interactively/u)
+  assert.equal(comparisonComment(viewers, {images}), comparisonComment(index, {images}))
+  // A URL but no viewers (the comparison exported none) links nothing.
+  assert.equal(comparisonComment(index, {images, htmlArtifactUrl: 'https://viewers'}), comparisonComment(index, {images}))
   // Too long: change lists go first, then whole projections, with a note.
   const long = {
     ...index,
@@ -892,6 +903,11 @@ test('end to end: compare joins a pull request run with its base run and draws w
   // Without published images, it links the artifact.
   assert.equal((await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_IMAGES: ''})).status, 0)
   assert.match(api.state.comments[0].body, /The images are in the \[comparison artifact\]/u)
+  assert.doesNotMatch(api.state.comments[0].body, /Open the viewers/u)
+  // With the viewers' artifact (html-artifact-url), it links the viewers too.
+  const viewersUrl = 'https://github.com/octo-org/delivery/actions/runs/300/artifacts/10'
+  assert.equal((await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_HTML_ARTIFACT_URL: viewersUrl})).status, 0)
+  assert.ok(api.state.comments[0].body.includes(`**[Open the viewers](${viewersUrl})**`), api.state.comments[0].body)
   // A comparison naming another pull request at the same head is refused before anything is written.
   const otherPull = path.join(directory, 'other-pull')
   cpSync(rendered.outputs.directory, otherPull, {recursive: true})

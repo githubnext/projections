@@ -7,7 +7,7 @@ This file guides you, a coding agent, to install the Projections CLI on this mac
 ## Your task
 
 1. Check whether it is already installed: `projections --version`. If it prints a version, you are done.
-2. Download and verify the release asset for this platform as described below. Never skip verification. If `gh` fails with HTTP 403, follow “When `gh` gets a 403” to download and verify without a token.
+2. Download the release asset for this platform, its `.sha256` and its `.sigstore.json` bundle with `curl` and no token, and verify it as described below: the checksum, then `gh attestation verify --bundle` with the exact signer, the tag and the repository ID. Never skip verification, and never use the GitHub API to download or verify it.
 3. Put it on the PATH as `projections`, in a directory in the person’s home directory unless they ask otherwise.
 4. Verify: `projections --version` prints a version.
 
@@ -24,7 +24,8 @@ Install the Projections CLI by following https://github.com/githubnext/projectio
 
 ## Download and verify
 
-Grab the executable for your platform—along with its `.sha256` file—from
+Each release has the executable for each platform, its `.sha256` file and its
+attestation bundle, `<asset>.sigstore.json`, on
 [GitHub releases](https://github.com/githubnext/projections/releases):
 
 | Platform                               | Asset                              |
@@ -36,53 +37,58 @@ Grab the executable for your platform—along with its `.sha256` file—from
 | Windows x64                            | `gh-projections-windows-amd64.exe` |
 | Windows arm64                          | `gh-projections-windows-arm64.exe` |
 
+Download all three from the release with `curl`, without a token, and verify the
+executable before running it. Never skip the verification. The bundle is the
+release's GitHub artifact attestation, which ties every asset to the approved
+release job that built it; the `.sha256` file comes from the same release, so on
+its own it only catches a corrupted download. Pick a release tag, or resolve the
+latest release from where its page redirects:
+
 ```sh
-gh release download --repo githubnext/projections --pattern 'gh-projections-darwin-arm64*'
+asset=gh-projections-darwin-arm64   # your platform's asset, from the table above
+repo=https://github.com/githubnext/projections
+tag=$(curl -fsS -o /dev/null -w '%{redirect_url}' "$repo/releases/latest")
+tag=${tag##*/}                      # or an exact release tag, such as v0.6.1
+for file in "$asset" "$asset.sha256" "$asset.sigstore.json"; do
+  curl -fsSL -o "$file" "$repo/releases/download/$tag/$file"
+done
+shasum -a 256 --check "$asset.sha256"   # Linux: sha256sum --check
+gh attestation verify "$asset" --hostname github.com --repo githubnext/projections \
+  --bundle "$asset.sigstore.json" --source-ref "refs/tags/$tag" \
+  --cert-identity "$repo/.github/workflows/release-approval.yml@refs/tags/$tag" \
+  --format json > verified.json
+jq -e 'length > 0 and all(.[]; .verificationResult.signature.certificate.sourceRepositoryIdentifier == "1457238537")' verified.json
 ```
 
-Verify the download before running it. Every release asset includes a GitHub
-artifact attestation tying it back to the exact workflow run and commit that
-built it, plus a `.sha256` file with its digest:
+Stop if any of these fails. `gh attestation verify` accepts only an attestation
+by the approved release job (`release-approval.yml`) at that tag, and `jq`
+checks that it was made in githubnext/projections's repository, ID 1457238537,
+which no renamed repository or one that took its name has. With `--bundle`, `gh`
+calls no GitHub API and needs no sign-in: it only fetches Sigstore's trust
+roots. The `latest` redirect picks the version, so name an exact tag where it
+matters which release you get.
 
-```sh
-gh attestation verify gh-projections-darwin-arm64 --repo githubnext/projections
-shasum -a 256 --check gh-projections-darwin-arm64.sha256      # Linux: sha256sum --check
-```
-
-On Windows (PowerShell), verify the attestation with `gh attestation verify` and
-then compare the file hash against its `.sha256` file:
+On Windows (PowerShell), the same steps:
 
 ```powershell
-gh attestation verify gh-projections-windows-amd64.exe --repo githubnext/projections
-(Get-FileHash gh-projections-windows-amd64.exe).Hash.ToLower()
-Get-Content gh-projections-windows-amd64.exe.sha256
+$asset = 'gh-projections-windows-amd64.exe'
+$repo = 'https://github.com/githubnext/projections'
+$tag = (curl.exe -fsS -o NUL -w '%{redirect_url}' "$repo/releases/latest").Split('/')[-1]
+foreach ($file in $asset, "$asset.sha256", "$asset.sigstore.json") {
+  curl.exe -fsSL -o $file "$repo/releases/download/$tag/$file"
+}
+(Get-FileHash $asset).Hash.ToLower()   # must match the digest in the .sha256 file
+Get-Content "$asset.sha256"
+$verified = gh attestation verify $asset --hostname github.com --repo githubnext/projections `
+  --bundle "$asset.sigstore.json" --source-ref "refs/tags/$tag" `
+  --cert-identity "$repo/.github/workflows/release-approval.yml@refs/tags/$tag" `
+  --format json | ConvertFrom-Json
+if (-not $verified -or ($verified.verificationResult.signature.certificate.sourceRepositoryIdentifier -ne '1457238537')) {
+  throw "$asset isn't verified"
+}
 ```
 
-### When `gh` gets a 403
-
-`gh release download` and `gh attestation verify` call the GitHub API with your
-`gh` token. If that token can't access githubnext (for example, because it isn't
-authorized for the organization's SAML single sign-on), both fail with HTTP 403
-even though the repository is public. Signing in again with an authorized token
-fixes this. Otherwise, download the release without a token, fetch its
-attestation bundle from the public API, and verify it offline:
-
-```sh
-asset=gh-projections-darwin-arm64
-base=https://github.com/githubnext/projections/releases/latest/download
-curl -fsSL -O "$base/$asset" -O "$base/$asset.sha256"
-shasum -a 256 --check "$asset.sha256"      # Linux: sha256sum --check
-digest=$(shasum -a 256 "$asset" | cut -d' ' -f1)
-curl -fsSL "https://api.github.com/repos/githubnext/projections/attestations/sha256:$digest" \
-  | jq -c '.attestations[].bundle' > "$asset.jsonl"
-gh attestation verify "$asset" --repo githubnext/projections --bundle "$asset.jsonl"
-```
-
-Don't send a token with these `curl` requests, since one without access gets the
-same 403. With `--bundle`, `gh attestation verify` skips the GitHub API and only
-fetches Sigstore's trust roots. On Windows, run these commands in Git Bash. The
-checksum alone doesn't replace the attestation: the `.sha256` file comes from
-the same release as the executable, so it only catches a corrupted download.
+These steps apply from v0.6.1, the first release with attestation bundles.
 
 Next, install the binary on your PATH as `projections`:
 
@@ -92,9 +98,8 @@ projections --version
 ```
 
 On Windows, rename the executable to `projections.exe` and place it in a folder
-on your `Path`. Downloading through `gh release download` also avoids the
-quarantine (macOS) and internet-origin (Windows) flags that browsers attach to
-downloaded binaries.
+on your `Path`. Downloading with `curl` also avoids the quarantine (macOS) and
+internet-origin (Windows) flags that browsers attach to downloaded binaries.
 
 Each release also includes installer scripts (`projections-cli-installer.sh` and
 `projections-cli-installer.ps1`) that fetch the platform archive
@@ -103,9 +108,10 @@ Each release also includes installer scripts (`projections-cli-installer.sh` and
 install `projections` into `$PROJECTIONS_INSTALL_DIR` (defaulting to
 `~/.projections/bin`) while adding it to PATH. They don't install an updater.
 While the scripts themselves don't have `.sha256` files, they are attested like
-every other asset—verify them with `gh attestation verify` and read them before
-running. The gh-named executables listed above are identical to the ones inside
-the archives.
+every other asset: every `<asset>.sigstore.json` is the same bundle, covering
+the whole release, so verify a script with `gh attestation verify` against the
+executable's bundle, as above, and read it before running. The gh-named
+executables listed above are identical to the ones inside the archives.
 
 ## The VS Code extension
 
@@ -124,13 +130,22 @@ Studio Marketplace yet.
 | Windows x64          | `projections-vscode-<version>-win32-x64.vsix`    |
 | Windows arm64        | `projections-vscode-<version>-win32-arm64.vsix`  |
 
-Download, verify, and install it the same way as the CLI:
+Download, verify, and install it the same way as the CLI. A `.vsix` has no
+bundle of its own: every `<asset>.sigstore.json` is the same bundle, covering
+the whole release, so verify it against the executable's:
 
 ```sh
-gh release download --repo githubnext/projections --pattern 'projections-vscode-*-darwin-arm64.vsix*'
-gh attestation verify projections-vscode-*-darwin-arm64.vsix --repo githubnext/projections
-shasum -a 256 --check projections-vscode-*-darwin-arm64.vsix.sha256
-code --install-extension projections-vscode-*-darwin-arm64.vsix   # or code-insiders
+vsix=projections-vscode-${tag#v}-darwin-arm64.vsix   # $repo and $tag as above
+for file in "$vsix" "$vsix.sha256" gh-projections-darwin-arm64.sigstore.json; do
+  curl -fsSL -o "$file" "$repo/releases/download/$tag/$file"
+done
+shasum -a 256 --check "$vsix.sha256"
+gh attestation verify "$vsix" --hostname github.com --repo githubnext/projections \
+  --bundle gh-projections-darwin-arm64.sigstore.json --source-ref "refs/tags/$tag" \
+  --cert-identity "$repo/.github/workflows/release-approval.yml@refs/tags/$tag" \
+  --format json > verified.json
+jq -e 'length > 0 and all(.[]; .verificationResult.signature.certificate.sourceRepositoryIdentifier == "1457238537")' verified.json
+code --install-extension "$vsix"   # or code-insiders
 ```
 
 You can also install the `.vsix` via **Extensions: Install from VSIX…** in the

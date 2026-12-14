@@ -89,7 +89,7 @@ export async function agents() {
       'This file guides you, a coding agent, to install the Projections CLI on this machine for the person you are helping.',
       [
         'Check whether it is already installed: `projections --version`. If it prints a version, you are done.',
-        'Download and verify the release asset for this platform as described below. Never skip verification. If `gh` fails with HTTP 403, follow “When `gh` gets a 403” to download and verify without a token.',
+        'Download the release asset for this platform, its `.sha256` and its `.sigstore.json` bundle with `curl` and no token, and verify it as described below: the checksum, then `gh attestation verify --bundle` with the exact signer, the tag and the repository ID. Never skip verification, and never use the GitHub API to download or verify it.',
         'Put it on the PATH as `projections`, in a directory in the person’s home directory unless they ask otherwise.',
         'Verify: `projections --version` prints a version.',
       ],

@@ -1,0 +1,47 @@
+// The opening reveal page's script (opening-reveal.spec.ts bundles it): a list of rows in a scroll container that opens
+// on one of them (`useOpeningReveal`), in a frame that starts short, as a hugging card's frame is before its renderer
+// asks for its height, and grows when the test says (`globalThis.openingReveal.grow`).
+import {createElement as h, useRef} from 'react'
+import {flushSync} from 'react-dom'
+import {createRoot} from 'react-dom/client'
+import {useOpeningReveal} from '../src/react/shell/focus.js'
+
+/** What the page shows: how many rows, each `row` px tall, opened on the row `focus` names, in a frame `short` px tall. */
+export interface RevealPage {
+  rows: number
+  row: number
+  focus: number
+  short: number
+}
+
+declare global {
+  var openingReveal: {show: (page: RevealPage) => void; grow: (height: number) => void}
+}
+
+function List({page}: {page: RevealPage}) {
+  const root = useRef<HTMLDivElement>(null)
+  const ids = new Set([`row:${page.focus}`])
+  useOpeningReveal(root, ids, page)
+  const rows = Array.from({length: page.rows}, (_, index) =>
+    h(
+      'div',
+      {key: index, 'data-entity-id': `row:${index}`, style: {height: page.row, boxSizing: 'border-box', borderBottom: '1px solid'}},
+      `Row ${index}`,
+    ),
+  )
+  return h('div', {ref: root, id: 'list', style: {height: '100%', overflowY: 'auto'}}, rows)
+}
+
+const frame = document.getElementById('frame')
+const container = document.getElementById('root')
+if (!frame || !container) throw new Error('The page has no #frame and #root')
+const root = createRoot(container)
+globalThis.openingReveal = {
+  show(page) {
+    frame.style.height = `${page.short}px`
+    flushSync(() => root.render(h(List, {page})))
+  },
+  grow(height) {
+    frame.style.height = `${height}px`
+  },
+}

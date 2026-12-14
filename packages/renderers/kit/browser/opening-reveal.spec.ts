@@ -1,0 +1,80 @@
+import {expect, test, type Page} from '@playwright/test'
+import {build} from 'vite'
+import {fileURLToPath} from 'node:url'
+import type {RevealPage} from './opening-reveal-page.js'
+
+/**
+ * A list opens on what it was asked to focus (`useOpeningReveal`) at the height its frame settles to, not the height it
+ * had as it loaded: a frame that starts short (a hugging card's, before its renderer asks for its height) hides a row
+ * its final height shows, and the scroll made for it, clamped as the frame grew, left the list opened at its end, now
+ * and then, in `--png` images of the API renderer's diff.
+ */
+const kit = fileURLToPath(new URL('../', import.meta.url))
+
+let built: Promise<string> | undefined
+/** The page: `opening-reveal-page.ts` bundled, in a frame box `#frame` the list fills. */
+function revealPage() {
+  built ??= (async () => {
+    const output = await build({
+      root: kit,
+      configFile: false,
+      logLevel: 'warn',
+      define: {'process.env.NODE_ENV': '"production"'},
+      build: {
+        write: false,
+        minify: true,
+        lib: {entry: 'browser/opening-reveal-page.ts', formats: ['iife'], name: 'openingRevealPage', fileName: () => 'reveal.js'},
+      },
+    })
+    const chunks = (Array.isArray(output) ? output : [output]).flatMap(result => ('output' in result ? result.output : []))
+    const script = chunks.flatMap(chunk => (chunk.type === 'chunk' ? [chunk.code] : [])).join('\n')
+    return `<!doctype html><html><body style="margin:0"><div id="frame" style="display:flex;flex-direction:column"><div id="root" style="flex:1;min-height:0"></div></div><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`
+  })()
+  return built
+}
+
+/** The list's scroll offset once the page has painted a few frames: the reveal waits for one. */
+async function settledTop(page: Page): Promise<number> {
+  return page.evaluate(async () => {
+    for (let frame = 0; frame < 4; frame++) {
+      await new Promise(resolve => {
+        requestAnimationFrame(resolve)
+      })
+    }
+    return document.getElementById('list')?.scrollTop ?? Number.NaN
+  })
+}
+
+/** Ten rows 40 px tall, 400 px in all, in a frame that starts `short` px tall and grows to 360, which cuts 40 px off. */
+const list = (focus: number, short = 24): RevealPage => ({rows: 10, row: 40, focus, short})
+const grown = 360
+
+test.beforeEach(async ({page}) => {
+  await page.setContent(await revealPage())
+})
+
+test('a list opened on a row its short loading frame hides opens at its top once its frame shows the row', async ({page}) => {
+  await page.evaluate(shown => globalThis.openingReveal.show(shown), list(1))
+  expect(await settledTop(page), 'the short frame scrolls to the row').toBeGreaterThan(0)
+  await page.evaluate(height => globalThis.openingReveal.grow(height), grown)
+  expect(await settledTop(page), 'the grown frame shows the row from the top').toBe(0)
+})
+
+test('a list opened on a row out of view at its final height opens on it, a fifth of the way down', async ({page}) => {
+  await page.evaluate(shown => globalThis.openingReveal.show(shown), list(9))
+  await page.evaluate(height => globalThis.openingReveal.grow(height), grown)
+  const top = await settledTop(page)
+  // Row 9 starts at 360; a fifth of the way down a 360 px view is 72 px, as far as the 40 px the list scrolls.
+  expect(top).toBe(40)
+})
+
+test('a list the person has scrolled is left where they put it as its frame grows', async ({page}) => {
+  await page.evaluate(shown => globalThis.openingReveal.show(shown), list(1))
+  await settledTop(page)
+  await page.locator('#list').dispatchEvent('wheel')
+  await page.locator('#list').evaluate(scroller => {
+    scroller.scrollTop = 10
+  })
+  await page.evaluate(height => globalThis.openingReveal.grow(height), grown)
+  expect(await settledTop(page)).toBe(10)
+})

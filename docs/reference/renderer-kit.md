@@ -5726,7 +5726,8 @@ svgStatusWidth(parts: Array<StatusPart>, change?: { renamed?: boolean | undefine
 
 The width an SVG status line (`SvgChangeStatus`) takes with its words estimated rather than measured: per part an
 icon, a gap and the word, parts a gap apart, then the volatile marker. A card reserves it so its status always
-fits; `textScale` is the theme's extra-small type size over the default 12.
+fits; `textScale` is the theme's extra-small type size over the default 12. Explanations fit the available footer
+instead of widening every card and rewrapping unrelated subtitles at neutral endpoints.
 
 ### `systemCategories`
 

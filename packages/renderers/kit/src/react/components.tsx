@@ -350,7 +350,7 @@ export function SvgChangeStatus({
       className="pk-svg-status"
       opacity={Math.min(1, emphasis)}
       aria-hidden={!isAnnounced(emphasis)}
-      {...(band ? surfaceMark('band') : {})}
+      {...surfaceMark(band ? 'band' : 'status')}
     >
       {cut && <title>{parts.map(part => part.label).join(', ')}</title>}
       {words.map((text, index) => {

@@ -47,7 +47,8 @@ import {showsNoChanges} from '../../scope.js'
 import type {ComparisonModel} from '../../model.js'
 import {partOwners} from '../../scope-filter.js'
 import {ScopeKeptContext, useScopeContextReport, useScopeView} from './scope.js'
-import {useFocusProbe, useHostFilter, useOpeningReveal} from './focus.js'
+import {useFocusProbe, useHostFilter} from './focus.js'
+import {useOpeningReveal} from './opening-reveal.js'
 import {useSelection} from './selection.js'
 import {useSummaryReport} from './summary.js'
 import {useDetailsReport} from './details.js'
@@ -193,7 +194,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
     () => (focus?.id !== undefined && resolved ? focusContainers(resolved, focus.id) : undefined),
     [resolved, focus],
   )
-  useOpeningReveal(root, focused, resolved, containers)
+  useOpeningReveal(root, focused, resolved, containers, client)
   const reportDrawn = useDrawnReport(client, init, useFocusProbe(root, focus?.id, containers))
 
   const presence = useMemo(

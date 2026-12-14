@@ -860,3 +860,6 @@ export const focusedEntityLimit = 40
  * a stroke or a ring, not a card cut short.
  */
 export const shownCardSlackPx = 4
+
+/** How far down (and across) its scroll container a list opened on a focused row puts it: a fifth, so the rows before it give it context. */
+export const openingRevealDepth = 0.2

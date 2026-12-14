@@ -78,3 +78,26 @@ test('a list the person has scrolled is left where they put it as its frame grow
   await page.evaluate(height => globalThis.openingReveal.grow(height), grown)
   expect(await settledTop(page)).toBe(10)
 })
+
+test('a list grown past its focused row, then shrunk before it is placed again, opens on the row', async ({page}) => {
+  await page.evaluate(shown => globalThis.openingReveal.show(shown), list(9))
+  await settledTop(page)
+  // Grown so every row shows, which clamps the scroll to nothing, then shrunk again before the next placement.
+  await page.evaluate(() => {
+    globalThis.openingReveal.grow(600)
+    document.getElementById('list')?.getBoundingClientRect()
+    globalThis.openingReveal.grow(360)
+  })
+  expect(await settledTop(page)).toBe(40)
+})
+
+test('a list its host has scrolled to mirror another pane is left where the host put it as its frame grows', async ({page}) => {
+  await page.evaluate(shown => globalThis.openingReveal.show(shown), list(1))
+  await settledTop(page)
+  await page.evaluate(() => {
+    document.getElementById('list')?.scrollTo({top: 30})
+    globalThis.openingReveal.send({type: 'scroll', x: 0, y: 30, key: 'list'})
+  })
+  await page.evaluate(height => globalThis.openingReveal.grow(height), grown)
+  expect(await settledTop(page)).toBe(30)
+})

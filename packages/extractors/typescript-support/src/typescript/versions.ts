@@ -11,7 +11,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const versionParts = (text: string): (number | undefined)[] | undefined =>
   /^v?(\d+)(?:\.(\d+|[x*]))?(?:\.(\d+|[x*]))?$/u
     .exec(text)
-    ?.slice(1, 4)
+    ?.slice(1)
     .map(part => (part && /\d/u.test(part) ? Number(part) : undefined))
 
 type Parts = (number | undefined)[]

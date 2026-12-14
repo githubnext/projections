@@ -3,7 +3,7 @@
 //! switches its theme in place (`switch`, the snapshot page's `snapshotThemeEvent`): its renderers are sent the new
 //! theme as an environment, not a new document, so they keep their layout and only repaint, and the page marks itself
 //! ready again in the new theme (`readiness::Mark::theme`), at the size it has. A renderer frame that marks the theme it
-//! applied (the SDK's `applyEnvironment`, `data-color-mode` on its root) is waited for until it has applied the new one
+//! has handled (the SDK's `data-handled-color-mode` on its root) is waited for until it has handled the new one
 //! (`applied`), before its frames are settled and captured as any capture's are.
 //!
 //! Fitting a card can capture it more than once before it knows which capture is the image, and measures the page and
@@ -108,16 +108,17 @@ fn ready_in(browser: &mut Browser, session: &str, options: &Capture, deadline: I
     applied(browser, session, options.theme, deadline)
 }
 
-/// The script that waits until a renderer frame shows `theme`'s mark (`data-color-mode` on its root, which the SDK's
-/// `applyEnvironment` sets as it applies an environment), or has none.
+/// The script that waits until a renderer frame shows `theme`'s mark (`data-handled-color-mode` on its root, which the
+/// SDK sets once the renderer's handlers have handled an environment), or has none: a renderer built with an SDK from
+/// before it isn't waited for.
 fn applying(theme: Theme) -> String {
     format!(
         "new Promise(resolve => {{ \
            const root = document.documentElement; \
-           const shown = () => !root.dataset.colorMode || root.dataset.colorMode === '{}'; \
+           const shown = () => !root.dataset.handledColorMode || root.dataset.handledColorMode === '{}'; \
            if (shown()) return resolve(true); \
            const observer = new MutationObserver(() => {{ if (shown()) {{ observer.disconnect(); resolve(true); }} }}); \
-           observer.observe(root, {{attributes: true, attributeFilter: ['data-color-mode']}}); \
+           observer.observe(root, {{attributes: true, attributeFilter: ['data-handled-color-mode']}}); \
          }})",
         theme.name()
     )
@@ -168,8 +169,8 @@ fn capture_others(browser: &mut Browser, session: &str, options: &mut Capture) -
         }
         let deadline = Instant::now() + options.timeout;
         switch(browser, session, options.theme, deadline)?;
-        // Ready again, or out of time as it would be without the other themes: whatever reads it next says so.
-        let _ = ready_in(browser, session, options, deadline);
+        // Ready again in the first, or the capture fails as one out of time does: nothing measures a page in another theme.
+        ready_in(browser, session, options, deadline).map_err(|error| late::past(error, options, deadline))?;
         Ok(others)
     };
     let others = captured();

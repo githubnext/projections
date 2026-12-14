@@ -569,7 +569,7 @@ projections compare [OPTIONS] <BASE>[..<HEAD>]
 | `--definition-revision <REVISION>` | Apply this revision's definition and component code to both instead, for example working-tree to try uncommitted projection code on real history. |
 | `--before-extraction <FILE>` | Compare two saved extractions instead of running extractors. With -p ID, either may also be extractor output (or a saved extraction edited by hand), made a document with the working tree's definition of ID. |
 | `--after-extraction <FILE>` | The saved extraction to compare with --before-extraction. |
-| `--comparator <FILE>` | The custom comparator file the saved extractions' definition names [default with -p: the working tree's]. |
+| `--comparator <FILE>` | The custom comparator file the saved extractions' definition names [default with -p: the working tree's]; for a definition with the default comparator, a comparator file to apply in its place. |
 | `--json` | Print the JSON document instead of text. |
 | `--output <FILE>` | Write the JSON document to a new FILE instead of printing it. |
 | `--png <FILE>` | Also draw it with its real renderer in a headless browser, to a new PNG FILE. |

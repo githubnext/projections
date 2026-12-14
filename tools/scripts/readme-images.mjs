@@ -13,7 +13,7 @@
 // CI, because drawing them needs a browser.
 import {spawnSync} from 'node:child_process'
 import {existsSync} from 'node:fs'
-import {cp, mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises'
+import {cp, mkdir, mkdtemp, readFile, rename, rm, writeFile} from 'node:fs/promises'
 import {homedir, tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {parseArgs} from 'node:util'
@@ -263,7 +263,10 @@ async function commitExample(item, directory) {
   return directory
 }
 
-/** The `show` options that draw a saved document in one theme at the image's size. */
+/** The themes each image is drawn in. */
+const themes = ['light', 'dark']
+
+/** The `show` options that draw a saved document in `theme` (one, or both comma-separated) at the image's size. */
 function imageOptions(document, theme, image) {
   const args = ['show', '--from', document, '--theme', theme]
   args.push('--width', `${image.width}`, '--height', `${image.height}`, '--scale', `${image.scale}`)
@@ -272,9 +275,13 @@ function imageOptions(document, theme, image) {
   return args
 }
 
-/** Writes the PNG at `file` from a saved document, in one theme. */
-function draw(document, file, theme, image, extra = []) {
-  run(binary, [...imageOptions(document, theme, image), '--png', file, ...extra])
+/**
+ * Writes `<name>-<theme>.png` in `out` from a saved document, in every theme from one layout: the CLI lays the image out
+ * once and redraws it in the second theme, writing `--png <name>.png` as `<name>.<theme>.png`, here in `scratch`.
+ */
+async function draw(document, name, image, scratch, extra = []) {
+  run(binary, [...imageOptions(document, themes.join(','), image), '--png', join(scratch, `${name}.png`), ...extra])
+  for (const theme of themes) await rename(join(scratch, `${name}.${theme}.png`), join(out, `${name}-${theme}.png`))
 }
 
 /** An animation's frame rate: 12.5 frames a second, whole centiseconds a frame like the holds. */
@@ -350,17 +357,15 @@ try {
     ]
     if (item.revision) run(binary, ['show', item.revision, ...common])
     else run(binary, ['compare', `${before}..${after}`, ...common])
-    for (const theme of ['light', 'dark']) {
-      const file = join(out, `${item.name}-${theme}.png`)
-      await rm(file, {force: true})
-      draw(document, file, theme, item.image, item.side ? ['--side', item.side] : [])
-      console.log(`Wrote docs/images/readme/${item.name}-${theme}.png`)
-      if (item.animated) {
-        // `.png`, which GitHub serves as an image and browsers play as APNG.
-        const animation = join(out, `${item.name}-animated-${theme}.png`)
-        await animate(document, animation, theme, item, scratch)
-        console.log(`Wrote docs/images/readme/${item.name}-animated-${theme}.png`)
-      }
+    for (const theme of themes) await rm(join(out, `${item.name}-${theme}.png`), {force: true})
+    await draw(document, item.name, item.image, scratch, item.side ? ['--side', item.side] : [])
+    for (const theme of themes) console.log(`Wrote docs/images/readme/${item.name}-${theme}.png`)
+    // An animation records one theme a run.
+    for (const theme of item.animated ? themes : []) {
+      // `.png`, which GitHub serves as an image and browsers play as APNG.
+      const animation = join(out, `${item.name}-animated-${theme}.png`)
+      await animate(document, animation, theme, item, scratch)
+      console.log(`Wrote docs/images/readme/${item.name}-animated-${theme}.png`)
     }
   }
 } finally {

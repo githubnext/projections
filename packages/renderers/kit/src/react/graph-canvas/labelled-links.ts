@@ -3,6 +3,7 @@
 import {declaredKindLabels, edgeLabels, type EdgeLabel, type LabelledEdge} from '../../graph-canvas/edge-labels.js'
 import {
   canvasTextMeasure,
+  canvasTextScale,
   endpointHidden,
   placeEdgeLabels,
   type LabelBox,
@@ -166,6 +167,7 @@ export function labelLinks(links: readonly DrawnLink[], context: LabelContext): 
     cards: [...shown.filter(node => !node.group).map(cardBox), ...context.blocks.map(centredBox)],
     outlines: shown.filter(node => node.group).map(centredBox),
     measure: canvasTextMeasure(),
+    scale: canvasTextScale(),
     ...(context.hidden ? {hidden: context.hidden} : {}),
     ...(context.frame ? {frame: context.frame} : {}),
   }

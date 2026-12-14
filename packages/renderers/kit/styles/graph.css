@@ -574,7 +574,14 @@
 .pk-edge-label-modified {
   fill: var(--amber);
 }
+.pk-edge-label-renamed {
+  fill: var(--violet);
+}
 .pk-edge-label-note {
+  /* One line whatever it says, so its band keeps one height as the count changes. */
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   padding: var(--projections-space-1) var(--projections-space-3);
   color: var(--muted);
   font-size: var(--projections-font-size-xs);

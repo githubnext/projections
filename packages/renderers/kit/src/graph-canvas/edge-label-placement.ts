@@ -56,11 +56,25 @@ export function canvasTextMeasure(): TextMeasure {
   return measure
 }
 
-/** A pill's size for its text: whole units, so its box's edges land on whole pixels at 1×. */
-export function pillSize(label: Pick<EdgeLabel, 'parts'>, measure: TextMeasure = estimate): {width: number; height: number} {
+/**
+ * How much larger than `edgeLabelMetrics.fontSize` the theme's extra-small text is, which the pill's height and its
+ * text's baseline grow by; 1 outside a browser, or for a size that isn't in pixels.
+ */
+export function canvasTextScale(): number {
+  if (typeof document === 'undefined') return 1
+  const size = getComputedStyle(document.documentElement).getPropertyValue('--projections-font-size-xs').trim()
+  const pixels = size.endsWith('px') ? Number.parseFloat(size) : Number.NaN
+  return Number.isFinite(pixels) && pixels > 0 ? pixels / edgeLabelMetrics.fontSize : 1
+}
+
+/**
+ * A pill's size for its text: whole units, so its box's edges land on whole pixels at 1×. Its height grows with the
+ * text's size (`scale`, `canvasTextScale`), so the glyphs stay inside the box collisions are checked against.
+ */
+export function pillSize(label: Pick<EdgeLabel, 'parts'>, measure: TextMeasure = estimate, scale = 1): {width: number; height: number} {
   const {inset, height} = edgeLabelMetrics
   const text = label.parts.reduce((width, part) => width + measure(part.text), 0)
-  return {width: Math.ceil(text + inset * 2), height}
+  return {width: Math.ceil(text + inset * 2), height: Math.ceil(height * scale)}
 }
 
 /** Whether two boxes come within `gap` of each other. */
@@ -98,6 +112,8 @@ export interface EdgeLabelObstacles {
   frame?: LabelBox
   /** Measures the pill's text (`canvasTextMeasure`); the kit's estimate by default. */
   measure?: TextMeasure
+  /** How much larger than `edgeLabelMetrics.fontSize` the pill's text is (`canvasTextScale`); 1 by default. */
+  scale?: number
   /**
    * Labels, by key, left out throughout a transition (`endpointHidden`), so a label doesn't appear and vanish as room
    * opens and closes while cards reflow.
@@ -137,7 +153,7 @@ export function placeEdgeLabels(
       continue
     }
     const own = new Set(request.label.members)
-    const size = pillSize(request.label, measure)
+    const size = pillSize(request.label, measure, obstacles.scale)
     const pill = centres(request.route, size)
       .map(centre => ({
         centre,

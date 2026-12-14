@@ -11,7 +11,7 @@ import {useFraming, useGraphZoom} from './framing.js'
 import {focusArea, type FocusArea} from '../../graph-canvas/focus.js'
 import {boundariesHoldingChanges} from '../../graph-canvas/holds-changes.js'
 import {EntityCard} from './entity-card.js'
-import {GraphFooter, noStrip, type StripRoom} from './graph-footer.js'
+import {GraphFooter, noStrip, useFocusBackOnClose, type StripRoom} from './graph-footer.js'
 import {EdgeOrigins} from './edge-origins.js'
 import {Arrowheads, drawnLinks, GraphLink, linkRecedes, RaisedLink, raisedLinks} from './graph-link.js'
 import {GroupNode} from './group-node.js'
@@ -23,7 +23,7 @@ import {shownIn, useOpenedView} from './opened-view.js'
 import {useSelectable} from '../shell/frame.js'
 import {useDrawnPart} from '../drawn-report.js'
 import {changedEnds, drawnSize} from '../../drawn.js'
-import {ambiguousPairs} from '../../graph-canvas/relationship-fields.js'
+import {labelledPairs} from '../../graph-canvas/relationship-fields.js'
 import {labelLinks, transitionHidden} from './labelled-links.js'
 import {EdgeLabelLayer, EdgeLabelNote} from './edge-labels.js'
 /** The footer's selection strip: none where nothing is selectable, else reserved where a focus can fill it, else as needed. */
@@ -128,8 +128,9 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   // A block's tray holds only the cards drawn, so a view opened on one item draws none round cards it leaves out.
   const drawnById = new Map(inView.nodes.map(node => [node.id, node] as const))
   const blockOf = new Map(frame.blocks.flatMap(block => block.members.map(id => [id, block] as const)))
-  // Edge labels (`kindsAmbiguous`): each pair two kinds of relationship join is drawn as one route, with one label.
-  const labelled = useMemo(() => ambiguousPairs(props.model), [props.model])
+  // Edge labels (`kindsAmbiguous`): each pair two kinds of relationship join is drawn as one route, with one label, where
+  // a declared vocabulary names every kind; whether any pair is labelled holds for the whole comparison.
+  const labelled = useMemo(() => labelledPairs(props.model), [props.model])
   // In a comparison, each kind's words take their change hue as strongly as their own relationships are highlighted:
   // in their step as it plays, none at the ends (where arrows are neutral) or with highlighting off.
   const frameBox = {x: bounds.minX, y: bounds.minY, width: bounds.width, height: bounds.height}
@@ -154,6 +155,7 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
     else onSelect(edge.id)
   }
   const picked = picking === null ? undefined : membersOf.get(picking)
+  useFocusBackOnClose(scroller, picking)
   const linkByKey = new Map(links.map(link => [link.edge.key, link] as const))
   // Each placed pill's box, by the arrow that carries it, which takes the pointer over the pill too.
   const pills = new Map(labels.placed.map(({label, box}) => [label.key, box] as const))

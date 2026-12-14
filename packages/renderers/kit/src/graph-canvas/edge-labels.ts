@@ -28,7 +28,7 @@ export function declaredKindLabels(model: {
 }
 
 /** A stretch of a label's text in one tone: muted, or, in a comparison, its relationship's change hue. */
-export type EdgeLabelTone = 'muted' | 'added' | 'removed' | 'modified'
+export type EdgeLabelTone = 'muted' | 'added' | 'removed' | 'modified' | 'renamed'
 
 /** A run of a label's text: one kind's label, or the separator between two. */
 export interface EdgeLabelPart {
@@ -61,7 +61,7 @@ export interface LabelledEdge {
 
 /** What `edgeLabels` knows of the drawing. */
 export interface EdgeLabelContext {
-  /** Whether the diff is drawn: only then does a kind's label take its relationship's change hue. */
+  /** Whether a comparison is drawn: only then does a kind's label take its relationship's change hue. */
   comparing: boolean
   /** How many kinds join two cards one way, as drawn. */
   kindsBetween: (fromId: string, toId: string) => number
@@ -84,6 +84,7 @@ const changeTones: ReadonlyMap<string, EdgeLabelTone> = new Map([
   ['added', 'added'],
   ['removed', 'removed'],
   ['modified', 'modified'],
+  ['renamed', 'renamed'],
 ])
 
 /** A label's text as one string, as its tooltip and its width read it. */

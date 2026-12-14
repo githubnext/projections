@@ -43,6 +43,8 @@ export function GraphFooter(props: {
   const blankUnfocused = strip === 'reserved' && shared.length === 0
   const element = useRef<HTMLDivElement>(null)
   useStripRoom(element, drawn, blankUnfocused, onRoom)
+  const choices = useRef<HTMLUListElement>(null)
+  useFocusOnOpen(choices, picked !== undefined)
   const text = useRef<HTMLSpanElement>(null)
   const truncated = useTruncated(text, caption)
   return (
@@ -78,7 +80,7 @@ export function GraphFooter(props: {
       )}
       {picked && (
         <div className="shared-routes picked-routes">
-          <ul className="shared-routes-list" aria-label="Relationships drawn as one arrow">
+          <ul ref={choices} className="shared-routes-list" aria-label="Relationships drawn as one arrow">
             {picked.map(member => (
               <li key={member.id}>
                 <button
@@ -97,6 +99,28 @@ export function GraphFooter(props: {
       )}
     </div>
   )
+}
+
+/** Moves focus to the first choice in `list` when it opens, so a keyboard reaches the choices at once. */
+function useFocusOnOpen(list: RefObject<HTMLUListElement | null>, open: boolean): void {
+  useLayoutEffect(() => {
+    if (open) list.current?.querySelector<HTMLButtonElement>('button')?.focus({preventScroll: true})
+  }, [list, open])
+}
+
+/**
+ * Returns focus to the arrow whose relationships were listed (`picking`, its drawn key) once the list closes, whether
+ * one was chosen or the arrow was activated again, so a keyboard keeps its place in the drawing.
+ */
+export function useFocusBackOnClose(scroller: RefObject<HTMLElement | null>, picking: string | null): void {
+  const listed = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    const closed = listed.current
+    listed.current = picking
+    if (picking !== null || closed === null) return
+    const arrow = scroller.current?.querySelector<SVGElement>(`.graph-link[data-edge-key="${CSS.escape(closed)}"] .edge-hit`)
+    arrow?.focus({preventScroll: true})
+  }, [scroller, picking])
 }
 
 /** The room the footer strip takes at the stage's foot, CSS px. */

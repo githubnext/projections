@@ -1994,7 +1994,7 @@ What `edgeLabels` knows of the drawing.
 
 | Member | Signature | Description |
 |---|---|---|
-| `comparing` | `comparing: boolean` | Whether the diff is drawn: only then does a kind's label take its relationship's change hue. |
+| `comparing` | `comparing: boolean` | Whether a comparison is drawn: only then does a kind's label take its relationship's change hue. |
 | `kindLabel` | `kindLabel: (kind: string) => string \| undefined` | A kind's declared label (`declaredKindLabels`). |
 | `kindsBetween` | `kindsBetween: (fromId: string, toId: string) => number` | How many kinds join two cards one way, as drawn. |
 
@@ -2014,6 +2014,7 @@ What a label must keep clear of (`placeEdgeLabels`).
 | `lines` | `lines: ReadonlyMap<string, Spline>` | Every drawn relationship's route, by key: a label covers no line but its own. |
 | `measure` | `measure?: TextMeasure` | Measures the pill's text (`canvasTextMeasure`); the kit's estimate by default. |
 | `outlines` | `outlines?: Array<LabelBox>` | Boundaries' outlines: a label lies wholly inside or wholly outside each, never across its outline. |
+| `scale` | `scale?: number` | How much larger than `edgeLabelMetrics.fontSize` the pill's text is (`canvasTextScale`); 1 by default. |
 
 ### `EdgeLabelPart`
 
@@ -2059,7 +2060,7 @@ unchanged reference never looks removed beside a removed wait. A pair a kind of 
 ### `EdgeLabelTone`
 
 ```ts
-type EdgeLabelTone = "added" | "modified" | "muted" | "removed"
+type EdgeLabelTone = "added" | "modified" | "muted" | "removed" | "renamed"
 ```
 
 A stretch of a label's text in one tone: muted, or, in a comparison, its relationship's change hue.
@@ -4130,10 +4131,11 @@ about 4 to their stems. Measured from rendered pixels with the renderer testing 
 ### `pillSize`
 
 ```ts
-pillSize(label: Pick<EdgeLabel, "parts">, measure?: TextMeasure): { height: number; width: number }
+pillSize(label: Pick<EdgeLabel, "parts">, measure?: TextMeasure, scale?: number): { height: number; width: number }
 ```
 
-A pill's size for its text: whole units, so its box's edges land on whole pixels at 1×.
+A pill's size for its text: whole units, so its box's edges land on whole pixels at 1×. Its height grows with the
+text's size (`scale`, `canvasTextScale`), so the glyphs stay inside the box collisions are checked against.
 
 ### `placeBadges`
 

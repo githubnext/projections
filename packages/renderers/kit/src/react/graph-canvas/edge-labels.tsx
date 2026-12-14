@@ -47,7 +47,7 @@ export function EdgeLabelLayer({
           <text
             className="pk-edge-label-text"
             x={box.x + box.width / 2}
-            y={box.y + box.height / 2 + edgeLabelMetrics.baseline}
+            y={box.y + box.height / 2 + (edgeLabelMetrics.baseline * box.height) / edgeLabelMetrics.height}
             textAnchor="middle"
           >
             {keyed(label.parts, part => part.text).map(([key, part]) => (
@@ -102,7 +102,12 @@ export function EdgeLabelNote({hidden, reserved}: {hidden: readonly EdgeLabel[];
     )
   }
   return (
-    <div className="pk-edge-label-note" role="note" data-edge-labels-hidden={hidden.map(label => label.key).join(' ')}>
+    <div
+      className="pk-edge-label-note"
+      role="note"
+      title={noRoomNote(count)}
+      data-edge-labels-hidden={hidden.map(label => label.key).join(' ')}
+    >
       {noRoomNote(count)}
     </div>
   )

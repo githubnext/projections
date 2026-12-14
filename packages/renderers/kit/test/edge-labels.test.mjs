@@ -1,6 +1,15 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {declaredKindLabels, edgeLabels, kindsAmbiguous, labelText, lineSpline, placeEdgeLabels, straightRuns} from '../dist/index.js'
+import {
+  declaredKindLabels,
+  edgeLabels,
+  kindsAmbiguous,
+  labelText,
+  lineSpline,
+  pillSize,
+  placeEdgeLabels,
+  straightRuns,
+} from '../dist/index.js'
 
 // Two cards joined by two kinds (an Aspire front end that references and waits for its API), and a third relationship.
 const edges = [
@@ -35,7 +44,7 @@ test('an ambiguous pair that changed alike is one route with one label naming ea
     ['modified', 'muted', 'modified'],
     'the kinds in their change hue, the separator muted',
   )
-  // Outside the diff every kind is muted: animated, the arrows' emphasis says what changed.
+  // Outside a comparison (one extraction) every kind is muted.
   assert.ok(edgeLabels(alike, {...context, comparing: false}).labels[0].parts.every(part => part.tone === 'muted'))
 })
 
@@ -257,5 +266,35 @@ test("a pill recedes with its arrow outside a focus, and an animated drawing kee
   assert.match(reserved, /class="pk-edge-label-note graph-notice-reserved" aria-hidden="true"/u)
   assert.equal(renderToStaticMarkup(createElement(EdgeLabelNote, {hidden: [], reserved: false})), '')
   const said = renderToStaticMarkup(createElement(EdgeLabelNote, {hidden: [{key: 'a'}], reserved: true}))
-  assert.match(said, /role="note" data-edge-labels-hidden="a">1 edge label had no room/u)
+  assert.match(
+    said,
+    /role="note" title="1 edge label had no room: hover an edge for its kinds\." data-edge-labels-hidden="a">1 edge label had no room/u,
+  )
+})
+
+test("a renamed pair's words take the rename's hue, and a pill grows with its text's size", () => {
+  const renamed = edges.filter(edge => edge.key !== 'd').map(edge => ({...edge, change: 'renamed', emphasis: 1}))
+  assert.deepEqual(
+    edgeLabels(renamed, context).labels[0].parts.map(part => part.tone),
+    ['renamed', 'muted', 'renamed'],
+  )
+  const named = {parts: [{text: 'references', tone: 'muted', emphasis: 0}]}
+  const measure = text => text.length * 6
+  assert.equal(pillSize(named, measure).height, 18)
+  // Text twice the size: a pill twice as tall, so its glyphs stay inside the box collisions are checked against.
+  assert.equal(pillSize(named, measure, 2).height, 36)
+  assert.equal(pillSize(named, measure, 2).width, pillSize(named, measure).width)
+})
+
+test('only a pair whose kinds a declared vocabulary all names is labelled, so only then does a drawing reserve its note', async () => {
+  const {labelledPairs} = await import('../dist/graph-canvas/relationship-fields.js')
+  const rows = new Map(['web', 'api'].map(id => [id, id]))
+  const relationship = kind => ({id: `${kind}:web->api`, kind, from: 'web', to: 'api'})
+  const row = kind => ({id: `${kind}:web->api`, status: 'unchanged', before: relationship(kind), after: relationship(kind)})
+  const model = kinds => ({relationships: kinds.map(row), entityRow: {before: rows, after: rows}})
+  assert.equal(labelledPairs({...model(['references', 'waits-for']), ...aspire}), true)
+  // No vocabulary names them, a kind it doesn't name, or only one kind: none.
+  assert.equal(labelledPairs(model(['references', 'waits-for'])), false)
+  assert.equal(labelledPairs({...model(['references', 'calls']), ...aspire}), false)
+  assert.equal(labelledPairs({...model(['references']), ...aspire}), false)
 })

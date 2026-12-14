@@ -721,8 +721,10 @@ export const ambiguousKinds = 2
 export const edgeLabelMetrics = {
   /** Advance of a character of the pill's text, where it can't be measured (outside a browser). */
   advance: 6.6,
-  /** The pill's height: one line of text and its padding. */
+  /** The pill's height: one line of text and its padding, at `fontSize`; it grows with the theme's text size. */
   height: 18,
+  /** The text size, px, the pill's height and baseline are set for: the theme's extra-small size by default. */
+  fontSize: 12,
   /** Space between the pill's sides and its text. */
   inset: 6,
   /** Space a pill keeps from every card and from every other pill. */

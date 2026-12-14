@@ -12,7 +12,15 @@ import {declaredKindLabels, kindsAmbiguous} from './edge-labels.js'
  */
 export function kindsBetween(model: Pick<ComparisonModel, 'relationships' | 'entityRow'>): Map<string, number> {
   const most = new Map<string, number>()
-  for (const side of ['before', 'after'] as const) {
+  for (const kinds of pairKinds(model)) {
+    for (const [pair, found] of kinds) most.set(pair, Math.max(most.get(pair) ?? 0, found.size))
+  }
+  return most
+}
+
+/** The kinds of relationship joining each pair of rows one way, in each revision (Before, then After). */
+function pairKinds(model: Pick<ComparisonModel, 'relationships' | 'entityRow'>): Map<string, Set<string>>[] {
+  return (['before', 'after'] as const).map(side => {
     const rows = model.entityRow[side]
     const kinds = new Map<string, Set<string>>()
     for (const row of model.relationships) {
@@ -21,14 +29,21 @@ export function kindsBetween(model: Pick<ComparisonModel, 'relationships' | 'ent
       const pair = JSON.stringify([rows.get(relationship.from) ?? relationship.from, rows.get(relationship.to) ?? relationship.to])
       kinds.set(pair, (kinds.get(pair) ?? new Set()).add(relationship.kind))
     }
-    for (const [pair, found] of kinds) most.set(pair, Math.max(most.get(pair) ?? 0, found.size))
-  }
-  return most
+    return kinds
+  })
 }
 
-/** Whether any two cards are joined by relationships whose kinds the drawing must name (`kindsAmbiguous`). */
-export function ambiguousPairs(model: Pick<ComparisonModel, 'relationships' | 'entityRow'>): boolean {
-  return [...kindsBetween(model).values()].some(kinds => kindsAmbiguous(kinds))
+/**
+ * Whether the canvas labels any pair of cards (`edgeLabels`): one joined, in either revision, by relationships of more
+ * than one kind (`kindsAmbiguous`), every one of which a declared vocabulary names (`declaredKindLabels`).
+ */
+export function labelledPairs(
+  model: Pick<ComparisonModel, 'relationships' | 'entityRow'> & Partial<Pick<ComparisonModel, 'before' | 'after'>>,
+): boolean {
+  const kindLabel = declaredKindLabels(model)
+  return pairKinds(model).some(kinds =>
+    [...kinds.values()].some(found => kindsAmbiguous(found.size) && [...found].every(kind => kindLabel(kind) !== undefined)),
+  )
 }
 
 /**

@@ -114,7 +114,10 @@ test("one arrow labelled for two relationships keeps each one's identity, and of
   expect((await renderer.state()).selection ?? null).toBeNull()
   await clickPill()
   await expect(picker.getByRole('button')).toHaveCount(2)
+  // Opened, the list has the focus on its first choice; chosen, the focus goes back to the arrow.
+  await expect(picker.getByRole('button').first()).toBeFocused()
   await picker.getByRole('button').nth(1).click()
+  await expect(arrow.locator('.edge-hit')).toBeFocused()
   await expect.poll(async () => (await renderer.state()).selection).toBe(ids[1])
   await expect(picker).toHaveCount(0)
   // A filter matching only the relationship the arrow draws under it keeps the arrow, and its pill, at full strength.

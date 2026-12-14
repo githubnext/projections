@@ -50,8 +50,8 @@ export async function main(compose: (options: Options) => Passes<Analysis> = def
     const failure = failureOf(error)
     if (failure.message !== failure.summary) {
       await new Promise<void>((resolve, reject) => {
-        process.stderr.write(`${failure.message}\n`, error => {
-          if (error) reject(error)
+        process.stderr.write(`${failure.message}\n`, writeError => {
+          if (writeError) reject(writeError)
           else resolve()
         })
       })

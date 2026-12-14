@@ -26,7 +26,10 @@ mod sources;
 use std::{
     collections::{HashMap, HashSet, VecDeque},
     path::PathBuf,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU64, Ordering},
+    },
     time::SystemTime,
 };
 
@@ -99,6 +102,9 @@ struct Build {
     lines: VecDeque<(u64, String)>,
     /// Each start of its script counts a run; a view's terminal shows one run.
     run: u64,
+    /// The current run's process, unique in the service (a reopened projection's runs count from 1 again): a callback
+    /// from an earlier process, even one with the same run number, changes nothing.
+    id: u64,
     pid: Option<u32>,
     /// The `build` script runs once per save: a save while it runs runs it again after.
     again: bool,
@@ -122,6 +128,7 @@ impl Build {
             state: BuildState::default(),
             lines: VecDeque::new(),
             run: 0,
+            id: 0,
             pid: None,
             again: false,
             exit: None,
@@ -147,6 +154,8 @@ pub struct RendererBuilds {
     failed: Mutex<HashSet<String>>,
     /// The latest output line's sequence number; bumped on every change.
     sequence: watch::Sender<u64>,
+    /// The processes started, for each run's [`Build::id`].
+    starts: AtomicU64,
 }
 
 impl RendererBuilds {
@@ -165,6 +174,7 @@ impl RendererBuilds {
             builds: Mutex::new(HashMap::new()),
             failed: Mutex::new(HashSet::new()),
             sequence: watch::Sender::new(0),
+            starts: AtomicU64::new(0),
         })
     }
 
@@ -267,19 +277,21 @@ impl RendererBuilds {
     }
 
     /// Whether a renderer package's bundle was built from its sources as `now` scanned them: its last successful
-    /// build's record says so, or, before any build has written one, no source is newer than the bundle. A scan that didn't see everything
+    /// build's record says so and the bundle is still the one it left, or, before any build has written one, no source is
+    /// newer than the bundle. A scan that didn't see everything
     /// never says so.
     fn current(&self, package: &str, now: &Scan) -> bool {
         if !now.complete() {
             return false;
         }
         let directory = self.root.join(package);
-        let bundle = bundle_modified(&directory);
         match self.records.as_deref().and_then(|records| record::read(records, &directory)) {
-            Some(Record::Built(digest)) => bundle.is_some() && digest == now.digest,
+            Some(Record::Built { sources, bundle }) => {
+                sources == now.digest && self.bundle_digest(package).is_some_and(|now| now == bundle)
+            }
             // A run started writing the bundle and didn't succeed: whatever the bundle's time, it isn't current.
             Some(Record::Unfinished) => false,
-            None => now.newest <= bundle,
+            None => now.newest <= bundle_modified(&directory),
         }
     }
 
@@ -301,17 +313,17 @@ impl RendererBuilds {
             Coverage::Incomplete => format!("they have more than {} files and folders", self.scan_limit),
             Coverage::Failed(error) => error.clone(),
         };
-        let run = {
+        let id = {
             let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
             let Some(build) = builds.get_mut(projection).filter(|build| build.run > 0 && !build.unknown_told) else {
                 return;
             };
             build.unknown_told = true;
-            build.run
+            build.id
         };
         self.note(
             projection,
-            run,
+            id,
             &format!(
                 "Can't tell whether the renderer's sources changed ({reason}): open the projection again or save a source in VS Code to rebuild, or declare narrower renderer.sources."
             ),
@@ -320,20 +332,20 @@ impl RendererBuilds {
 
     /// Claims a renderer package's record for a run that is about to write its bundle: until the run succeeds, the
     /// bundle isn't current. A record that can't be claimed leaves the run nothing to publish.
-    fn claim_record(&self, projection: &str, run: u64, package: &str) {
+    fn claim_record(&self, projection: &str, id: u64, package: &str) {
         let Some(records) = &self.records else {
             return;
         };
         let claim = record::claim(records, &self.root.join(package)).ok();
         let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(build) = builds.get_mut(projection).filter(|build| build.run == run) {
+        if let Some(build) = builds.get_mut(projection).filter(|build| build.id == id) {
             build.claim = claim;
         }
     }
 
     /// Publishes the inputs of a run that built as the renderer's record, if they were scanned completely and the run
     /// still owns the record.
-    fn save_record(&self, projection: &str, run: u64) {
+    fn save_record(&self, projection: &str, id: u64) {
         let Some(records) = &self.records else {
             return;
         };
@@ -341,32 +353,45 @@ impl RendererBuilds {
             let builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
             builds
                 .get(projection)
-                .filter(|build| build.run == run)
+                .filter(|build| build.id == id)
                 .and_then(|build| Some((build.inputs.clone()?, build.state.package.clone()?, build.claim.clone()?)))
         };
-        if let Some((inputs, package, claim)) = saved.filter(|(inputs, ..)| inputs.complete()) {
+        let Some((inputs, package, claim)) = saved.filter(|(inputs, ..)| inputs.complete()) else {
+            return;
+        };
+        if let Some(bundle) = self.bundle_digest(&package) {
             // A record that can't be saved stays unfinished: the next view builds again.
-            let _ = record::publish(records, &self.root.join(package), &claim, &inputs.digest);
+            let _ = record::publish(records, &self.root.join(&package), &claim, &inputs.digest, &bundle);
         }
     }
 
+    /// The digest of a complete scan of a renderer package's bundle, the `dist` directory beside its sources.
+    fn bundle_digest(&self, package: &str) -> Option<String> {
+        let bundle = if package == "." {
+            "dist".to_owned()
+        } else {
+            format!("{package}/dist")
+        };
+        Some(self.scan(&[bundle])).filter(Scan::complete).map(|scan| scan.digest)
+    }
+
     /// The renderer package a run builds.
-    fn package(&self, projection: &str, run: u64) -> Option<String> {
+    fn package(&self, projection: &str, id: u64) -> Option<String> {
         let builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
         builds
             .get(projection)
-            .filter(|build| build.run == run)
+            .filter(|build| build.id == id)
             .and_then(|build| build.state.package.clone())
     }
 
     /// A watcher started building again: what it reads now is what it builds from. A one-shot build keeps the sources
     /// it started with, whatever stages its output reports.
-    fn rescan_inputs(&self, projection: &str, run: u64) {
+    fn rescan_inputs(&self, projection: &str, id: u64) {
         let paths = {
             let builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
             builds
                 .get(projection)
-                .filter(|build| build.run == run)
+                .filter(|build| build.id == id)
                 .map(|build| build.paths.clone())
         };
         let Some(paths) = paths else {
@@ -374,7 +399,7 @@ impl RendererBuilds {
         };
         let inputs = self.scan(&paths);
         let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(build) = builds.get_mut(projection).filter(|build| build.run == run) {
+        if let Some(build) = builds.get_mut(projection).filter(|build| build.id == id) {
             build.inputs = Some(inputs);
         }
     }

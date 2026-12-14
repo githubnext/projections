@@ -458,14 +458,11 @@ fn a_successful_build_s_sources_decide_whether_opening_again_builds() {
     std::fs::create_dir_all(package.join("src")).unwrap();
     std::fs::write(package.join("src/a.ts"), "x").unwrap();
     std::fs::write(package.join("src/b.ts"), "x").unwrap();
-    let script = "node -e \"require('fs').mkdirSync('dist', {recursive: true}); require('fs').writeFileSync('dist/index.html', 'built'); console.log('built in 5ms')\"";
+    // It leaves a bundle older than its sources, as a checkout or a build that copies times might.
+    let script = "node -e \"const fs = require('fs'); fs.mkdirSync('dist', {recursive: true}); fs.writeFileSync('dist/index.html', 'built'); fs.utimesSync('dist/index.html', 0, 0); console.log('built in 5ms')\"";
     std::fs::write(package.join("package.json"), json!({"scripts": {"build": script}}).to_string()).unwrap();
     let first = builds(root.path(), true);
     let definition = json!({"renderer": {"bundle": "r/dist"}});
-    let bundle_at = |time: SystemTime| {
-        let bundle = std::fs::File::options().write(true).open(package.join("dist/index.html")).unwrap();
-        bundle.set_modified(time).unwrap();
-    };
     first.event("map", &definition, "opened").unwrap();
     let built = wait_for(&first, |build| build["exit"].is_number());
     assert_eq!(built["phase"], "built", "{built}");
@@ -474,21 +471,26 @@ fn a_successful_build_s_sources_decide_whether_opening_again_builds() {
     assert_eq!(first.snapshot(0)["builds"][0]["run"], 1);
     // Shown again with a bundle older than its sources, but built from them as they are: it doesn't build.
     first.stop("map");
-    bundle_at(SystemTime::UNIX_EPOCH);
     first.event("map", &definition, "opened").unwrap();
     assert_eq!(first.state("map"), None);
-    // Shown again after a rename that keeps every time, with a bundle newer than everything: it builds.
+    // Shown again after a rename that keeps every time: it builds.
     first.stop("map");
     std::fs::rename(package.join("src/b.ts"), package.join("src/c.ts")).unwrap();
-    bundle_at(SystemTime::now() + std::time::Duration::from_secs(3600));
     first.event("map", &definition, "opened").unwrap();
     let rebuilt = wait_for(&first, |build| build["exit"].is_number());
     assert_eq!(rebuilt["phase"], "built", "{rebuilt}");
-    // And a service that starts afresh reads the same record.
+    // A service that starts afresh reads the same record.
     first.stop_all();
-    let later = builds(root.path(), true);
+    let later = builds(root.path(), false);
     later.event("map", &definition, "opened").unwrap();
     assert_eq!(later.state("map"), None);
+    // But not for a bundle something else wrote since, whatever its time.
+    later.stop("map");
+    std::fs::write(package.join("dist/index.html"), "another build's").unwrap();
+    let bundle = std::fs::File::options().write(true).open(package.join("dist/index.html")).unwrap();
+    bundle.set_modified(SystemTime::UNIX_EPOCH).unwrap();
+    later.event("map", &definition, "opened").unwrap();
+    assert_eq!(later.state("map").map(|state| state.phase), Some(Phase::Untrusted));
 }
 
 #[test]
@@ -512,7 +514,11 @@ fn a_one_shot_build_s_record_is_the_sources_it_started_with_saved_only_once_it_s
     first.event("map", &definition, "saved").unwrap();
     let built = wait_for(&first, |build| build["exit"].is_number());
     assert_eq!(built["phase"], "built", "{built}");
-    assert_eq!(saved(), Some(Record::Built(started.digest)));
+    assert!(
+        matches!(saved(), Some(Record::Built { sources, .. }) if sources == started.digest),
+        "{:?}",
+        saved()
+    );
     // A success line, then a failure: the record is unfinished, not the last one.
     script("node -e \"console.log('built in 1ms'); process.exit(1)\"");
     first.event("map", &definition, "saved").unwrap();
@@ -534,9 +540,42 @@ fn only_the_run_that_last_claimed_a_record_publishes_it() {
     let (records, package) = (root.path().join("records"), root.path().join("r"));
     let older = record::claim(&records, &package).unwrap();
     let newer = record::claim(&records, &package).unwrap();
-    assert!(!record::publish(&records, &package, &older, "old").unwrap());
+    assert!(!record::publish(&records, &package, &older, "old", "old bundle").unwrap());
     assert_eq!(record::read(&records, &package), Some(Record::Unfinished));
-    assert!(record::publish(&records, &package, &newer, "new").unwrap());
-    assert_eq!(record::read(&records, &package), Some(Record::Built("new".into())));
+    assert!(record::publish(&records, &package, &newer, "new", "new bundle").unwrap());
+    assert_eq!(
+        record::read(&records, &package),
+        Some(Record::Built {
+            sources: "new".into(),
+            bundle: "new bundle".into()
+        })
+    );
     assert_eq!(record::read(&records, &root.path().join("other")), None);
+}
+
+#[test]
+fn a_stopped_run_s_end_changes_nothing_for_the_run_that_replaced_it() {
+    let root = tempfile::tempdir().unwrap();
+    let package = root.path().join("r");
+    std::fs::create_dir_all(package.join("node_modules")).unwrap();
+    std::fs::write(
+        package.join("package.json"),
+        json!({"scripts": {"build": "node -e \"setTimeout(() => {}, 5000)\""}}).to_string(),
+    )
+    .unwrap();
+    let builds = builds(root.path(), true);
+    let definition = json!({"renderer": {"bundle": "r/dist"}});
+    builds.event("map", &definition, "saved").unwrap();
+    wait_for(&builds, |build| build["running"] == true);
+    // Stopped and shown again: the new build is run 1 too, and the stopped one ends after it starts.
+    builds.stop("map");
+    builds.event("map", &definition, "saved").unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(1000));
+    let build = builds.snapshot(0)["builds"][0].clone();
+    assert_eq!(
+        (build["run"].as_u64(), build["running"].as_bool(), build["exit"].is_null()),
+        (Some(1), Some(true), true),
+        "{build}"
+    );
+    builds.stop_all();
 }

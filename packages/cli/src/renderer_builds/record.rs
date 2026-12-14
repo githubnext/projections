@@ -2,8 +2,10 @@
 //! again, in this service or a later one, knows whether its bundle was built from the sources as they are.
 //!
 //! A run that starts writing a bundle first claims the package's record: the record becomes unfinished, owned by that
-//! run. Only the run that still owns it publishes the digest of the sources it built from, once it succeeds, so a
-//! failed, interrupted or superseded run leaves it unfinished, and a bundle with an unfinished record is never current.
+//! run. Only the run that still owns it publishes the digest of the sources it built from, and of the bundle as it
+//! left it, once it succeeds, so a failed, interrupted or superseded run leaves it unfinished, and a bundle with an
+//! unfinished record is never current. Nor is a bundle that differs from the one published: whatever wrote it since
+//! (a build whose claim couldn't be saved, another service's older build), it isn't what those sources built.
 //! Claims and publications for one package are serialized by a lock file, across services too. A record names the
 //! renderer package's absolute path and is written atomically; anything unreadable or in another format is no record.
 
@@ -22,8 +24,8 @@ use super::constants::{RECORD_NAME_LENGTH, RECORD_VERSION};
 /// A package's saved record.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Record {
-    /// Its last run that wrote the bundle built it from sources with this digest.
-    Built(String),
+    /// Its last run that wrote the bundle built it from sources with this digest, leaving a bundle with that one.
+    Built { sources: String, bundle: String },
     /// A run started writing its bundle and hasn't succeeded (yet).
     Unfinished,
 }
@@ -60,9 +62,12 @@ fn locked<T>(directory: &Path, package: &Path, change: impl FnOnce(&Path) -> std
 /// The package's record, if it has one.
 pub(super) fn read(directory: &Path, package: &Path) -> Option<Record> {
     let record = load(&file(directory, package), package)?;
-    match record["digest"].as_str() {
-        Some(digest) => Some(Record::Built(digest.to_owned())),
-        None => Some(Record::Unfinished),
+    match (record["sources"].as_str(), record["bundle"].as_str()) {
+        (Some(sources), Some(bundle)) => Some(Record::Built {
+            sources: sources.to_owned(),
+            bundle: bundle.to_owned(),
+        }),
+        _ => Some(Record::Unfinished),
     }
 }
 
@@ -81,14 +86,15 @@ pub(super) fn claim(directory: &Path, package: &Path) -> std::io::Result<String>
     Ok(owner)
 }
 
-/// Saves the digest of the sources a run built from, if the run's claim still owns the record: a later run's claim
-/// supersedes it. Says whether it saved.
-pub(super) fn publish(directory: &Path, package: &Path, owner: &str, digest: &str) -> std::io::Result<bool> {
+/// Saves the digests of the sources a run built from and the bundle it left, if the run's claim still owns the record:
+/// a later run's claim supersedes it. Says whether it saved.
+pub(super) fn publish(directory: &Path, package: &Path, owner: &str, sources: &str, bundle: &str) -> std::io::Result<bool> {
     locked(directory, package, |path| {
         if load(path, package).is_none_or(|record| record["owner"] != owner) {
             return Ok(false);
         }
-        let record = json!({"version": RECORD_VERSION, "package": package.to_string_lossy(), "owner": owner, "digest": digest});
+        let record =
+            json!({"version": RECORD_VERSION, "package": package.to_string_lossy(), "owner": owner, "sources": sources, "bundle": bundle});
         store(path, &record).map(|()| true)
     })
 }

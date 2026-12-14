@@ -8,7 +8,7 @@ use std::{
 
 use serde_json::Value;
 
-use super::{Build, BuildState, MAX_LINE, MAX_LINES, Phase, RendererBuilds, build_script, read_build_line, renderer_sources};
+use super::{Build, BuildState, MAX_LINE, MAX_LINES, Ordering, Phase, RendererBuilds, build_script, read_build_line, renderer_sources};
 
 impl RendererBuilds {
     /// Starts the renderer's watch (or build) script, or says why it can't.
@@ -23,7 +23,8 @@ impl RendererBuilds {
         };
         let paths = renderer_sources(definition);
         let sources = self.scan(&paths);
-        let run = {
+        let id = self.starts.fetch_add(1, Ordering::Relaxed) + 1;
+        {
             let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
             let build = builds
                 .entry(projection.to_owned())
@@ -33,6 +34,7 @@ impl RendererBuilds {
             build.paths = paths;
             build.unknown_told = false;
             build.run += 1;
+            build.id = id;
             build.exit = None;
             build.again = false;
             build.state = BuildState {
@@ -41,8 +43,7 @@ impl RendererBuilds {
                 package: Some(package.to_owned()),
                 ..BuildState::default()
             };
-            build.run
-        };
+        }
         let failed = |error: String| BuildState {
             phase: Phase::Failed,
             error: Some(error),
@@ -88,7 +89,7 @@ impl RendererBuilds {
             command.process_group(0);
         }
         // The bundle it writes is no longer the one the record says was built.
-        self.claim_record(projection, run, package);
+        self.claim_record(projection, id, package);
         let mut child = match command.spawn() {
             Ok(child) => child,
             Err(error) => {
@@ -103,7 +104,7 @@ impl RendererBuilds {
                 build.state.started = true;
             }
         }
-        self.line(projection, run, &format!("> npm run {script}"));
+        self.line(projection, id, &format!("> npm run {script}"));
         let readers: Vec<Box<dyn Read + Send>> = [
             child.stdout.take().map(|out| Box::new(out) as Box<dyn Read + Send>),
             child.stderr.take().map(|err| Box::new(err) as Box<dyn Read + Send>),
@@ -117,7 +118,7 @@ impl RendererBuilds {
                 let (builds, projection) = (self.clone(), projection.to_owned());
                 std::thread::spawn(move || {
                     for line in BufReader::new(reader).lines().map_while(Result::ok) {
-                        builds.line(&projection, run, &line);
+                        builds.line(&projection, id, &line);
                     }
                 })
             })
@@ -128,7 +129,7 @@ impl RendererBuilds {
             for thread in threads {
                 let _ = thread.join();
             }
-            builds.ended(&projection, run, code, &definition, &package);
+            builds.ended(&projection, id, code, &definition, &package);
         });
         self.bump();
     }
@@ -136,21 +137,21 @@ impl RendererBuilds {
     /// One line of a run's output: kept, and read for the build's state. A watcher that starts building again is
     /// building from its sources as they are now, and one that built saves what it built from; a one-shot build saves
     /// its record only once it exits successfully (`ended`), since a stage's success line isn't the build's.
-    fn line(&self, projection: &str, run: u64, line: &str) {
-        self.keep(projection, run, line, true);
+    fn line(&self, projection: &str, id: u64, line: &str) {
+        self.keep(projection, id, line, true);
     }
 
     /// A line of the service's own in a run's output: kept, but not read as the build's.
-    pub(super) fn note(&self, projection: &str, run: u64, line: &str) {
-        self.keep(projection, run, line, false);
+    pub(super) fn note(&self, projection: &str, id: u64, line: &str) {
+        self.keep(projection, id, line, false);
     }
 
-    fn keep(&self, projection: &str, run: u64, line: &str, read: bool) {
+    fn keep(&self, projection: &str, id: u64, line: &str, read: bool) {
         let line: String = line.chars().take(MAX_LINE).collect();
         let sequence = self.bump();
         let (before, after, watch) = {
             let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
-            let Some(build) = builds.get_mut(projection).filter(|build| build.run == run) else {
+            let Some(build) = builds.get_mut(projection).filter(|build| build.id == id) else {
                 return;
             };
             let before = build.state.phase;
@@ -167,20 +168,32 @@ impl RendererBuilds {
             return;
         }
         if after == Phase::Building {
-            if let Some(package) = self.package(projection, run) {
-                self.claim_record(projection, run, &package);
+            if let Some(package) = self.package(projection, id) {
+                self.claim_record(projection, id, &package);
             }
-            self.rescan_inputs(projection, run);
+            self.rescan_inputs(projection, id);
         }
         if after == Phase::Built {
-            self.save_record(projection, run);
+            self.save_record(projection, id);
         }
     }
 
-    fn ended(self: &Arc<Self>, projection: &str, run: u64, code: Option<i32>, definition: &Value, package: &str) {
-        let (again, saved) = {
+    fn ended(self: &Arc<Self>, projection: &str, id: u64, code: Option<i32>, definition: &Value, package: &str) {
+        // A one-shot build that exited successfully (it didn't report a failure) built its bundle from the sources it
+        // started with: its record is published before its exit shows, so whoever sees the exit sees the record.
+        let saved = code == Some(0) && {
+            let builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
+            builds
+                .get(projection)
+                .filter(|build| build.id == id)
+                .is_some_and(|build| build.state.phase != Phase::Failed && build.state.script.as_deref() != Some("watch"))
+        };
+        if saved {
+            self.save_record(projection, id);
+        }
+        let again = {
             let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
-            let Some(build) = builds.get_mut(projection).filter(|build| build.run == run) else {
+            let Some(build) = builds.get_mut(projection).filter(|build| build.id == id) else {
                 return;
             };
             build.pid = None;
@@ -201,13 +214,8 @@ impl RendererBuilds {
                 }
                 _ => {}
             }
-            // A one-shot build that exited successfully built its bundle from the sources it started with.
-            let saved = code == Some(0) && build.state.phase == Phase::Built && build.state.script.as_deref() != Some("watch");
-            (std::mem::take(&mut build.again), saved)
+            std::mem::take(&mut build.again)
         };
-        if saved {
-            self.save_record(projection, run);
-        }
         self.bump();
         if again {
             self.start(projection, definition, package);

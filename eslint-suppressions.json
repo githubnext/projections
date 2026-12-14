@@ -256,10 +256,7 @@
       "count": 1
     },
     "constants/no-bare-numbers": {
-      "count": 9
-    },
-    "no-nested-ternary": {
-      "count": 2
+      "count": 4
     }
   },
   "packages/extractors/typescript-support/test/collectors-typescript.test.ts": {

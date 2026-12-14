@@ -1,9 +1,10 @@
 import {rendererFragment, rendererSandbox} from '@githubnext/projections-renderer-sdk/protocol'
 import type {RendererFrameOptions} from './types.js'
+import {nonceBytes} from '../constants.js'
 
 /** A fresh channel nonce: 24 random bytes, base64url without padding. */
 export function nonce(view: Window): string {
-  const bytes = new Uint8Array(24)
+  const bytes = new Uint8Array(nonceBytes)
   view.crypto.getRandomValues(bytes)
   let binary = ''
   for (const byte of bytes) binary += String.fromCharCode(byte)

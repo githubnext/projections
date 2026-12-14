@@ -24,6 +24,7 @@ import {rendererLoadCheck} from './frame/documents.js'
 import {loadChecked, startUrl} from './frame/checked.js'
 import type {RendererFrameEvent, RendererFrameOptions, RendererFrameStatus} from './frame/types.js'
 import type {RendererDocuments} from './registry.js'
+import {progressAcknowledgementMs} from './constants.js'
 
 /** The renderer's messages the frame only passes on, as events. */
 const passedOn = [
@@ -110,7 +111,7 @@ export class RendererFrame {
     this.builtinDocuments = options.builtinDocuments
     this.heights = new HeightRequests(this.view)
     this.channel = nonce(this.view)
-    this.flow = new ProgressFlow(this.view, options.acknowledgementTimeoutMs ?? 1000, progress =>
+    this.flow = new ProgressFlow(this.view, options.acknowledgementTimeoutMs ?? progressAcknowledgementMs, progress =>
       this.send({type: 'progress', ...progress}),
     )
     this.url = frameUrl(options, this.view, this.channel)

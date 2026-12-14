@@ -1,5 +1,14 @@
 import type {ProjectionController} from './types.js'
-import {stepDurationMs, minimumDurationMs} from '../constants.js'
+import {
+  arrowKeyStep,
+  keyProgressPrecision,
+  maximumDurationMs,
+  maximumPacedDurationMs,
+  minimumDurationMs,
+  minimumTravelMs,
+  pageKeyStep,
+  stepDurationMs,
+} from '../constants.js'
 export {stepDurationMs, minimumDurationMs} from '../constants.js'
 
 /**
@@ -12,7 +21,7 @@ export {stepDurationMs, minimumDurationMs} from '../constants.js'
  */
 export function defaultDuration(steps: number, stepMs?: number): number {
   return Math.min(
-    stepMs !== undefined && stepMs !== 0 ? 60_000 : 20_000,
+    stepMs !== undefined && stepMs !== 0 ? maximumPacedDurationMs : maximumDurationMs,
     Math.max(minimumDurationMs, Math.max(0, steps) * (stepMs ?? stepDurationMs)),
   )
 }
@@ -34,7 +43,7 @@ export function playbackDuration({
   paceStepMs?: number | undefined
   steps: number
 }): number {
-  return Math.max(100, durationMs ?? presentationDurationMs ?? defaultDuration(steps, paceStepMs))
+  return Math.max(minimumTravelMs, durationMs ?? presentationDurationMs ?? defaultDuration(steps, paceStepMs))
 }
 
 /**
@@ -48,19 +57,19 @@ export function progressForKey(
   key: string,
   controller: Pick<ProjectionController, 'position' | 'nextStep' | 'previousStep'>,
 ): number | undefined {
-  const clamp = (value: number) => Math.round(Math.max(0, Math.min(1, value)) * 1e6) / 1e6
+  const clamp = (value: number) => Math.round(Math.max(0, Math.min(1, value)) * keyProgressPrecision) / keyProgressPrecision
   const at = controller.position
   switch (key) {
     case 'ArrowRight':
     case 'ArrowUp':
-      return clamp(at + 0.01)
+      return clamp(at + arrowKeyStep)
     case 'ArrowLeft':
     case 'ArrowDown':
-      return clamp(at - 0.01)
+      return clamp(at - arrowKeyStep)
     case 'PageUp':
-      return controller.nextStep ?? clamp(at + 0.1)
+      return controller.nextStep ?? clamp(at + pageKeyStep)
     case 'PageDown':
-      return controller.previousStep ?? clamp(at - 0.1)
+      return controller.previousStep ?? clamp(at - pageKeyStep)
     case 'Home':
       return 0
     case 'End':

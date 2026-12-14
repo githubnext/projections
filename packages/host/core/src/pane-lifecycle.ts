@@ -13,6 +13,7 @@ import type {
 } from '@githubnext/projections-renderer-sdk/protocol'
 import type {PaneState} from './pane.js'
 import {paintsUndrawn} from './drawn-contract.js'
+import {keptRendererErrors} from './constants.js'
 
 /** What a pane knows of its renderer, in every state. */
 export type PaneReports = Omit<PaneState, 'status' | 'message'>
@@ -144,7 +145,7 @@ const reports = {
   details: (state: Reporting, event: RendererDetails) =>
     reporting(state, {...state.reports, details: {id: event.id, sections: event.sections}}),
   error: (state: Reporting, event: {message: string}) =>
-    reporting(state, {...state.reports, rendererErrors: [...state.reports.rendererErrors, event.message].slice(-5)}),
+    reporting(state, {...state.reports, rendererErrors: [...state.reports.rendererErrors, event.message].slice(-keptRendererErrors)}),
   rejected: (state: Reporting) => reporting(state, {...state.reports, rejected: state.reports.rejected + 1}),
 }
 

@@ -16,6 +16,7 @@ import {createSelectionReport} from './selection.js'
 import {notifySetting, requestedSettings, type Settings} from './settings-store.js'
 import type {StageHandlers} from './stage-binding.js'
 import type {PaneKey, ProjectionOptions} from './types.js'
+import {progressEpsilon} from '../constants.js'
 
 /** The phases of a projection, for an adapter that runs them when its framework shows a read. */
 export interface ProjectionPhases {
@@ -214,7 +215,7 @@ export function projectionPhases(initial: ProjectionOptions, frames?: FrameSched
         view.still &&
         options.position === undefined &&
         options.progress === undefined &&
-        Math.abs(timing.toProgress(timing.position) - kept.progress) > 1e-9
+        Math.abs(timing.toProgress(timing.position) - kept.progress) > progressEpsilon
       ) {
         setSettings(previous => ({...previous, position: timing.toPosition(kept.progress)}))
       }

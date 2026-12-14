@@ -11,7 +11,7 @@ import {Badge} from './components/badge.js'
 import {Button} from './components/button.js'
 import {Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow} from './components/table.js'
 import {cn} from './lib/utils.js'
-import {viewListPageSize} from '../constants.js'
+import {progressEpsilon, viewListPageSize} from '../constants.js'
 
 /** The props of the built-in views, `TableView` and `TextView`: the rows to show, the selection and annotations. */
 export interface BuiltInViewProps {
@@ -267,7 +267,7 @@ export function TextView({subject, rows, progress, selectedId, onSelect, annotat
   const listed = new Set(rows.map(row => row.id))
   const byId = new Map(rows.map(row => [row.id, row]))
   const total = comparison.steps.length
-  const current = total ? Math.min(total - 1, Math.floor(progress * total - 1e-9)) : -1
+  const current = total ? Math.min(total - 1, Math.floor(progress * total - progressEpsilon)) : -1
   return (
     <div className="ph-text-view pj:flex pj:min-w-0 pj:max-w-[80ch] pj:flex-col pj:gap-3 pj:text-sm pj:leading-relaxed" data-view="text">
       <p>{comparisonLead(subject, rows)}</p>

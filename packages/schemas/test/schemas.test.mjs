@@ -402,7 +402,7 @@ test("a definition's graph metrics are structured options, without relaxing scal
   assert.equal(accepts({other: [lines]}), false)
   for (const metrics of [
     [],
-    new Array(5).fill(lines),
+    Array.from({length: 5}, () => lines),
     [{...lines, unit: ' '}],
     [{...lines, field: '/data/a/b'}],
     [{...lines, icon: '<svg>'}],

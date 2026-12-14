@@ -103,9 +103,48 @@ const isMethodCall = (node, names, args) =>
   node.arguments.length === args.length &&
   args.every((value, index) => isLiteral(node.arguments[index], value))
 
+/** Methods that only return a string, whatever they are called on. */
+const stringMethods = new Set([
+  'trim',
+  'trimStart',
+  'trimEnd',
+  'toLowerCase',
+  'toLocaleLowerCase',
+  'replace',
+  'replaceAll',
+  'padStart',
+  'padEnd',
+  'normalize',
+  'repeat',
+  'join',
+  'toString',
+])
+
 /**
- * Whether `node` holds a string: by its type where the linter has a TypeScript program for the file, else anything but
- * an array literal (a file without types, such as a script).
+ * Whether an untyped expression evidently holds a string: a string or template literal, `String(…)`, a string method's
+ * result, or a variable whose one definition is one of those. Anything else (an array, a value of unknown kind) isn't
+ * taken for one.
+ */
+const isEvidentString = (node, context, seen = new Set()) => {
+  if (!node || seen.has(node)) return false
+  seen.add(node)
+  if (node.type === 'Literal') return typeof node.value === 'string'
+  if (node.type === 'TemplateLiteral') return true
+  if (node.type === 'CallExpression') {
+    const callee = unchained(node.callee)
+    if (callee?.type === 'Identifier') return callee.name === 'String'
+    return callee?.type === 'MemberExpression' && !callee.computed && stringMethods.has(callee.property.name)
+  }
+  if (node.type !== 'Identifier') return false
+  const variable = context.sourceCode.getScope(node).references.find(reference => reference.identifier === node)?.resolved
+  const [definition, ...others] = variable?.defs ?? []
+  if (others.length || definition?.node.type !== 'VariableDeclarator' || definition.node.id !== definition.name) return false
+  return isEvidentString(definition.node.init, context, seen)
+}
+
+/**
+ * Whether `node` holds a string: by its type where the linter has a TypeScript program for the file, else only on
+ * evidence (`isEvidentString`), so a file without types never takes an array's element for a character.
  */
 const isString = (node, context) => {
   const services = context.sourceCode.parserServices
@@ -115,7 +154,7 @@ const isString = (node, context) => {
     const parts = type.isUnion() ? type.types : [type]
     return parts.every(part => (part.flags & ts.TypeFlags.StringLike) !== 0 || (part.flags & ts.TypeFlags.Nullable) !== 0)
   }
-  return node.type !== 'ArrayExpression'
+  return isEvidentString(node, context)
 }
 
 /**

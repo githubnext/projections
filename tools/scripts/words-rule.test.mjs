@@ -53,16 +53,25 @@ tester.run('words/no-derived-casing', wordsPlugin.rules['no-derived-casing'], {
     'const shout = text.replace(/^.*$/u, value => value.toUpperCase())',
     // An array's first element, and a replacer that raises something other than its match, are whole values.
     "const first = ['hello', 'world'][0].toUpperCase()",
+    // Without types, an element of an array or of a value of unknown kind isn't taken for a character.
+    "const words = ['hello']; const first = words[0].toUpperCase()",
+    "const words = ['hello']; const first = words.at(0)?.toUpperCase()",
+    'const first = labels[0].toUpperCase()',
     "const quoted = text.replace(/^./u, '.toUpperCase(')",
     'const keyed = text.replace(/^./u, () => key.toUpperCase())',
   ],
   invalid: [
     {code: 'const label = `${words.charAt(0).toUpperCase()}${words.slice(1)}`', errors: [{messageId: 'raised'}]},
-    {code: "const label = `${status[0]?.toUpperCase() ?? ''}${status.slice(1)}`", errors: [{messageId: 'raised'}]},
-    {code: 'const label = text.at(0).toLocaleUpperCase() + text.slice(1)', errors: [{messageId: 'raised'}]},
+    // Without types, a string evident from its definition: a string method's result, `String(…)`, a literal.
+    {
+      code: "const status = name.trim(); const label = `${status[0]?.toUpperCase() ?? ''}${status.slice(1)}`",
+      errors: [{messageId: 'raised'}],
+    },
+    {code: 'const text = String(value); const label = text.at(0).toLocaleUpperCase() + text.slice(1)', errors: [{messageId: 'raised'}]},
+    {code: "const label = 'word'[0].toUpperCase()", errors: [{messageId: 'raised'}]},
     {code: 'const label = text.slice(0, 1).toUpperCase() + text.slice(1)', errors: [{messageId: 'raised'}]},
     // Through a non-null assertion, in TypeScript.
-    {code: 'const label = `${words[0]!.toUpperCase()}${words.slice(1)}`', errors: [{messageId: 'raised'}]},
+    {code: 'const words = `${name}`; const label = `${words[0]!.toUpperCase()}${words.slice(1)}`', errors: [{messageId: 'raised'}]},
     {code: 'const label = text.replace(/^./u, letter => letter.toUpperCase())', errors: [{messageId: 'raised'}]},
     {code: 'const label = text.replaceAll(/\\b\\w/gu, letter => letter.toUpperCase())', errors: [{messageId: 'raised'}]},
   ],

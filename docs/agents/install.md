@@ -52,21 +52,22 @@ tag=${tag##*/}                      # or an exact release tag, such as v0.6.1
 for file in "$asset" "$asset.sha256" "$asset.sigstore.json"; do
   curl -fsSL -o "$file" "$repo/releases/download/$tag/$file"
 done
-shasum -a 256 --check "$asset.sha256"   # Linux: sha256sum --check
-gh attestation verify "$asset" --hostname github.com --repo githubnext/projections \
-  --bundle "$asset.sigstore.json" --source-ref "refs/tags/$tag" \
-  --cert-identity "$repo/.github/workflows/release-approval.yml@refs/tags/$tag" \
-  --format json > verified.json
-jq -e 'length > 0 and all(.[]; .verificationResult.signature.certificate.sourceRepositoryIdentifier == "1457238537")' verified.json
+shasum -a 256 --check "$asset.sha256" &&   # Linux: sha256sum --check
+  gh attestation verify "$asset" --hostname github.com --repo githubnext/projections \
+    --bundle "$asset.sigstore.json" --source-ref "refs/tags/$tag" \
+    --cert-identity "$repo/.github/workflows/release-approval.yml@refs/tags/$tag" \
+    --format json > verified.json &&
+  jq -e 'length > 0 and all(.[]; .verificationResult.signature.certificate.sourceRepositoryIdentifier == "1457238537")' verified.json &&
+  echo "$asset is verified"
 ```
 
-Stop if any of these fails. `gh attestation verify` accepts only an attestation
-by the approved release job (`release-approval.yml`) at that tag, and `jq`
-checks that it was made in githubnext/projections's repository, ID 1457238537,
-which no renamed repository or one that took its name has. With `--bundle`, `gh`
-calls no GitHub API and needs no sign-in: it only fetches Sigstore's trust
-roots. The `latest` redirect picks the version, so name an exact tag where it
-matters which release you get.
+Stop unless it prints that the asset is verified. `gh attestation verify`
+accepts only an attestation by the approved release job (`release-approval.yml`)
+at that tag, and `jq` checks that it was made in githubnext/projections's
+repository, ID 1457238537, which no renamed repository or one that took its name
+has. With `--bundle`, `gh` calls no GitHub API and needs no sign-in: it only
+fetches Sigstore's trust roots. The `latest` redirect picks the version, so name
+an exact tag where it matters which release you get.
 
 On Windows (PowerShell), the same steps:
 
@@ -139,13 +140,13 @@ vsix=projections-vscode-${tag#v}-darwin-arm64.vsix   # $repo and $tag as above
 for file in "$vsix" "$vsix.sha256" gh-projections-darwin-arm64.sigstore.json; do
   curl -fsSL -o "$file" "$repo/releases/download/$tag/$file"
 done
-shasum -a 256 --check "$vsix.sha256"
-gh attestation verify "$vsix" --hostname github.com --repo githubnext/projections \
-  --bundle gh-projections-darwin-arm64.sigstore.json --source-ref "refs/tags/$tag" \
-  --cert-identity "$repo/.github/workflows/release-approval.yml@refs/tags/$tag" \
-  --format json > verified.json
-jq -e 'length > 0 and all(.[]; .verificationResult.signature.certificate.sourceRepositoryIdentifier == "1457238537")' verified.json
-code --install-extension "$vsix"   # or code-insiders
+shasum -a 256 --check "$vsix.sha256" &&
+  gh attestation verify "$vsix" --hostname github.com --repo githubnext/projections \
+    --bundle gh-projections-darwin-arm64.sigstore.json --source-ref "refs/tags/$tag" \
+    --cert-identity "$repo/.github/workflows/release-approval.yml@refs/tags/$tag" \
+    --format json > verified.json &&
+  jq -e 'length > 0 and all(.[]; .verificationResult.signature.certificate.sourceRepositoryIdentifier == "1457238537")' verified.json &&
+  code --install-extension "$vsix"   # or code-insiders
 ```
 
 You can also install the `.vsix` via **Extensions: Install from VSIX…** in the

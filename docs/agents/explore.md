@@ -62,14 +62,14 @@ tag=${tag##*/}
 for file in "$asset" "$asset.sha256" "$asset.sigstore.json"; do
   curl -fsSL -o "$file" "$repo/releases/download/$tag/$file"
 done
-shasum -a 256 --check "$asset.sha256"
-gh attestation verify "$asset" --hostname github.com --repo githubnext/projections \
-  --bundle "$asset.sigstore.json" --source-ref "refs/tags/$tag" \
-  --cert-identity "$repo/.github/workflows/release-approval.yml@refs/tags/$tag" \
-  --format json > verified.json
-jq -e 'length > 0 and all(.[]; .verificationResult.signature.certificate.sourceRepositoryIdentifier == "1457238537")' verified.json
-install -m 755 "$asset" ~/.local/bin/projections
-projections --version
+shasum -a 256 --check "$asset.sha256" &&
+  gh attestation verify "$asset" --hostname github.com --repo githubnext/projections \
+    --bundle "$asset.sigstore.json" --source-ref "refs/tags/$tag" \
+    --cert-identity "$repo/.github/workflows/release-approval.yml@refs/tags/$tag" \
+    --format json > verified.json &&
+  jq -e 'length > 0 and all(.[]; .verificationResult.signature.certificate.sourceRepositoryIdentifier == "1457238537")' verified.json &&
+  install -m 755 "$asset" ~/.local/bin/projections &&
+  projections --version
 ```
 
 See [Install the CLI](https://github.com/githubnext/projections/blob/main/docs/setup/install.md) for every platform's asset, installer scripts,

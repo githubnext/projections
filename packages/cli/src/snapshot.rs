@@ -45,6 +45,7 @@ mod recording;
 mod reuse;
 mod scrolled;
 mod settings;
+mod size;
 mod subjects;
 mod width;
 
@@ -53,6 +54,7 @@ pub use page::{PageRequest, page};
 pub use recording::{PlaybackFrame, Recording, record};
 
 pub use settings::{Focus, FocusOn, Frame, MAX_PIXELS, Mode, Theme, matte, validate_settings};
+pub use size::{Extent, Size};
 pub use width::{NARROWEST, READABLE};
 
 /// What to render and how.
@@ -83,19 +85,11 @@ pub struct Request {
     pub frame: Frame,
     /// A card frame's corners in this colour (see `matte`) instead of transparent.
     pub matte: Option<String>,
-    /// The viewport, in CSS pixels.
-    pub width: u32,
-    pub height: u32,
-    /// Lets a card frame whose content asks for more than `width` widen to it, the image at most the widest snapshot
-    /// and the content scaled down beyond that (see `width`); otherwise `width` is the image's, and a warning says when
-    /// it cuts the content off.
-    pub fit_width: bool,
+    /// The image's size on each axis, CSS px: exact, capped or hugging its content (see `size`). A card or bare frame
+    /// hugs and is drawn smaller to fit; `Frame::Page` is captured at its size as given, which must be exact.
+    pub size: Size,
     /// Device pixels per CSS pixel.
     pub scale: f64,
-    /// Lets a card frame whose content asks for more than `height`, or runs into its top or bottom, grow to it, at most
-    /// the tallest snapshot (`hugging::tallest`, `height::lengthen`); otherwise `height` is the most the image is, and a
-    /// notice or warning says when it cuts the content off.
-    pub grow: bool,
     pub browser: PathBuf,
     pub transport: Transport,
     pub sandbox: browser::Sandbox,
@@ -130,7 +124,7 @@ pub fn paint_timeout(document: &Value) -> Duration {
 
 /// Rejects settings that can't apply to the document, before any work.
 pub fn validate(request: &Request) -> Result<()> {
-    validate_settings(request.width, request.height, request.scale, request.progress, request.timeout)?;
+    validate_settings(request.size, request.scale, request.progress, request.timeout)?;
     if let Some(color) = &request.matte {
         matte(color)?;
         ensure!(request.frame == Frame::Card, "--matte fills the corners of --frame card");
@@ -215,15 +209,15 @@ fn query(name: &str, value: &str) -> String {
     format!("&{name}={encoded}")
 }
 
-/// Renders the document and returns the PNG. A card frame hugs the renderer's content: the image is as tall as the
-/// card, at most the viewport, which grows to the content first when the request lets it (`grow`).
+/// Renders the document and returns the PNG. A card or bare frame is as large as its size asks (`size`): hugging the
+/// renderer's content, or exactly a size, its content drawn smaller when it is larger than that.
 pub async fn render(request: Request) -> Result<Snapshot> {
     render_with(request, &browser::Pool::single_use()).await
 }
 
 /// Renders as [`render`] does, in a browser from `browsers`, which keeps it for the next render.
 pub async fn render_with(request: Request, browsers: &browser::Pool) -> Result<Snapshot> {
-    let hug = request.frame == Frame::Card;
+    let hug = request.frame != Frame::Page;
     let mut prepared = prepare(request).await?;
     let host = prepared.host;
     let mut notices = std::mem::take(&mut prepared.notices);
@@ -339,14 +333,18 @@ async fn prepare(request: Request) -> Result<Prepared> {
         sandbox: request.sandbox,
         theme: request.theme,
         transparent: request.frame == Frame::Card && request.matte.is_none(),
-        width: request.width,
-        height: request.height,
+        width: request.size.first()[0],
+        height: request.size.first()[1],
         scale: request.scale,
         zoom: 1.0,
         projection: hugging::projection(&request.document),
         hug: false,
-        grow: request.grow,
-        fit_width: request.fit_width,
+        size: request.size,
+        widened: None,
+        image: None,
+        bound: None,
+        fills: false,
+        grow_limit: None,
         focusable: hugging::unfocused(&request.focus),
         entity: request.focus.entity.clone(),
         framed: false,
@@ -382,12 +380,24 @@ struct Capture {
     zoom: f64,
     /// The projection, as warnings name it.
     projection: String,
-    /// Crops the capture to the card frame's height (the page's `hug`); `--frames` keeps every frame the viewport's size.
+    /// Sizes the image to its content as `size` asks (the page's `hug`): the page fitted to the content (`size::fit`),
+    /// widened when the content is cut off (`width::fit`), and the capture cropped to the image.
     hug: bool,
-    /// Grows a hugging card's page to the height its content asks for (see `hugging::open`).
-    grow: bool,
-    /// Widens a hugging card's page to the width its content asks for (see `width::fit`).
-    fit_width: bool,
+    /// The image's size on each axis (see `size`).
+    size: Size,
+    /// The page width, CSS px, a capture that cut the content off widened the page to (`width::widen`).
+    widened: Option<u32>,
+    /// The image's size, CSS px, once the page is fitted to it (`size::fit`): the capture's clip is this at `zoom`'s
+    /// inverse. None for a capture of the whole page.
+    image: Option<[u32; 2]>,
+    /// The axis, and its limit, that drew the content smaller (`zoom` below 1), once the page is fitted.
+    bound: Option<(size::Axis, u32)>,
+    /// Whether the content fills even the largest page, so its renderer fits it there, smaller than its own size by more
+    /// than the zoom says (`width::widen`).
+    fills: bool,
+    /// The most the page grows to its content's height, CSS px, when less than the tallest page: content whose height
+    /// follows its width, at an exact width, is fitted to the box by its renderer, not drawn smaller (`size::fit`).
+    grow_limit: Option<u32>,
     /// Whether the request asks for no `--focus` or `--fit` (see `hugging::unfocused`): a card the tallest snapshot cuts
     /// off may then suggest `--focus changes`, and one cut at its top or bottom is captured taller (`height`) unless the
     /// image is `framed` on an item.
@@ -530,7 +540,8 @@ fn capture_card(browser: &mut Browser, session: &str, options: &mut Capture) -> 
 fn capture_hugging(browser: &mut Browser, session: &str, options: &mut Capture) -> Result<(Vec<u8>, bool, Option<String>)> {
     let deadline = Instant::now() + options.timeout;
     let mut stages = || -> Result<(Vec<u8>, bool, Option<String>)> {
-        let cropped = hugging::open(browser, session, options, deadline)?;
+        let opened = hugging::open(browser, session, options, deadline)?;
+        let cropped = size::fit(browser, session, options, opened, deadline)?;
         let (png, settled) = stable_capture(browser, session, options, deadline)?;
         let notice = cropped
             .map(|cropped| hugging::notice(browser, session, options, &cropped, deadline))

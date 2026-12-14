@@ -866,6 +866,36 @@ test('the snapshot page presents the served document chrome-free and marks when 
   await expect(html).toHaveAttribute('data-projections-snapshot-error', /progress/u)
 })
 
+test("a hugging snapshot marks its content's own width and wraps its summary bar rather than hide figures", async ({page, app}) => {
+  const snapshot = (query: string) => app.reviewUrl.replace('/#', `/?view=snapshot&${query}#`)
+  const html = page.locator('html')
+  const bar = page.getByRole('group', {name: 'Summary'})
+  const stage = page.locator('#snapshot [data-requested-height]')
+  // Narrower than the summary bar's two figures on one line.
+  await page.setViewportSize({width: 120, height: 800})
+  await page.goto(snapshot('mode=diff&hug=1'))
+  await expect(html).toHaveAttribute('data-projections-snapshot', 'ready')
+  // The graph renderer reports its content's own width, and the page the width the bar takes on one line, wider than
+  // the page.
+  await expect(stage).toHaveAttribute('data-natural-width', /^\d+$/u)
+  await expect(stage).toHaveAttribute('data-summary-width', /^\d+$/u)
+  expect(Number(await stage.getAttribute('data-summary-width'))).toBeGreaterThan(120)
+  // Every figure shows, on more than one line, and none hides behind "…", which an image can't open.
+  await expect(bar).toHaveAttribute('data-wrap', '')
+  await expect(bar.locator('.ph-summary-more')).toHaveCount(0)
+  const figures = bar.locator('.ph-summary-figures > [data-summary-figure]')
+  await expect(figures).toHaveCount(await bar.locator('[data-summary-measure] [data-summary-figure]').count())
+  expect((await bar.boundingBox())?.height ?? 0).toBeGreaterThan(40)
+  // Without hugging, the bar keeps one line and moves what doesn't fit into "…".
+  await page.goto(snapshot('mode=diff'))
+  await expect(html).toHaveAttribute('data-projections-snapshot', 'ready')
+  await expect(bar.locator('.ph-summary-more')).toHaveCount(1)
+  // --frame none hugs as a card does: a bare box the capture crops to.
+  await page.goto(snapshot('frame=none&hug=1'))
+  await expect(html).toHaveAttribute('data-projections-snapshot', 'ready')
+  await expect(page.locator('#snapshot[data-frame="none"] [data-snapshot-box] [data-requested-height]')).toHaveCount(1)
+})
+
 test('a renderer that never becomes ready is reported and the built-in views remain usable', async ({page, app}) => {
   await page.route('**/renderers/graph/index.html', route =>
     route.fulfill({status: 200, contentType: 'text/html', body: '<!doctype html><title>Silent</title>'}),

@@ -478,6 +478,74 @@ fn frames_record_the_playback_loop_back_and_forth() {
     assert!(String::from_utf8_lossy(&still.stderr).contains("--frames"));
 }
 
+/// An animation sized to its content is one size for every frame, covering the largest of them, so its card never
+/// moves: a pipeline that grows from three stages to six records every frame as wide as the six-stage image, wider
+/// than the three-stage one.
+#[test]
+fn an_animation_that_hugs_is_one_size_that_covers_every_frame() {
+    let Some(browser) = prerequisites("snapshot frames that hug") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    fs::write(
+        definition_file(repo.path().join(".projections/stages/projection.json")),
+        serde_json::to_vec(&json!({"id": "stages", "title": "Stages", "renderer": "graph-horizontal",
+            "extractor": {"command": ["node", "-e", "0"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let output = tempfile::tempdir().unwrap();
+    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
+    for (name, count) in [("before.json", 3), ("after.json", 6)] {
+        let entities: Vec<_> = (0..count)
+            .map(|index| json!({"id": format!("s{index}"), "kind": "job", "label": format!("stage-{index:02}")}))
+            .collect();
+        let relationships: Vec<_> = (1..count)
+            .map(|index| json!({"id": format!("s{}->s{index}", index - 1), "kind": "needs", "from": format!("s{}", index - 1), "to": format!("s{index}")}))
+            .collect();
+        let extraction = json!({"protocolVersion": 0, "schema": "dag/v0", "entities": entities, "relationships": relationships});
+        fs::write(file(name), serde_json::to_vec(&extraction).unwrap()).unwrap();
+    }
+    let (before_file, after_file) = (file("before.json"), file("after.json"));
+    let compare = |extra: &[&str]| {
+        let args = [
+            &[
+                "compare",
+                "--before-extraction",
+                &before_file,
+                "--after-extraction",
+                &after_file,
+                "-p",
+                "stages",
+            ][..],
+            extra,
+        ];
+        succeeded(&cli(repo.path(), &browser, &args.concat()));
+    };
+    let side = |name: &str| {
+        compare(&["--side", name, "--png", &file(&format!("{name}.png"))]);
+        dimensions(&fs::read(file(&format!("{name}.png"))).unwrap())
+    };
+    let before = side("before");
+    compare(&["--progress", "1", "--png", &file("after.png")]);
+    let after = dimensions(&fs::read(file("after.png")).unwrap());
+    assert!(after.0 > before.0, "six stages are wider than three: {before:?}, {after:?}");
+    compare(&["--fps", "4", "--frames", &file("loop")]);
+    let manifest: serde_json::Value = serde_json::from_slice(&fs::read(output.path().join("loop/frames.json")).unwrap()).unwrap();
+    let sizes: Vec<_> = manifest["frames"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|frame| dimensions(&fs::read(output.path().join("loop").join(frame["file"].as_str().unwrap())).unwrap()))
+        .collect();
+    assert!(sizes.windows(2).all(|pair| pair[0] == pair[1]), "every frame one size: {sizes:?}");
+    assert!(
+        sizes[0].0.abs_diff(after.0) <= 2 && sizes[0].1 >= after.1,
+        "as large as the largest frame: {:?}, the after end {after:?}",
+        sizes[0]
+    );
+}
+
 #[test]
 fn comparisons_render_at_a_progress_and_side_by_side() {
     let Some(browser) = prerequisites("snapshot comparisons") else {
@@ -582,9 +650,10 @@ fn a_saved_document_renders_without_running_extractors_and_failures_are_reported
     assert!(!missing.exists());
 }
 
-/// A card whose content is taller than the viewport grows to fit it without `--height`, up to the tallest image,
-/// which says it cuts the content off, suggesting `--focus changes` only where it opens on something else; with
-/// `--height`, the image keeps that height.
+/// A card whose content is taller than the viewport grows to fit it without `--height`, and content taller than the
+/// tallest image is drawn smaller to fit it; past the tallest page a snapshot lays out it is cut off, and the image says
+/// so, suggesting `--focus changes` only where it opens on something else. `--height` is the image's height, and
+/// `--max-height` the most it is.
 #[test]
 fn a_tall_card_grows_to_its_content_unless_the_height_is_given() {
     let Some(browser) = prerequisites("snapshot of tall content") else {
@@ -608,7 +677,7 @@ fn a_tall_card_grows_to_its_content_unless_the_height_is_given() {
         let _ = fs::remove_file(&png);
         let args = [
             &["compare", "--before-extraction", &before, "--after-extraction", &after, "-p", "api"][..],
-            &["--width", "640", "--png", &png],
+            &["--max-width", "640", "--png", &png],
             extra,
         ];
         let drawn = cli(repo.path(), &browser, &args.concat());
@@ -629,40 +698,51 @@ fn a_tall_card_grows_to_its_content_unless_the_height_is_given() {
     // Side by side grows to what both panes need in their arrangement, with nothing cut off.
     let (paired, notes) = draw(12, &["--mode", "side-by-side"]);
     assert!(paired > 800 && !notes.contains("note:"), "{paired} px: {notes}");
+    // An exact height is the image's, a capped one the most it is: content taller than either is drawn smaller to fit.
     let (kept, notes) = draw(30, &["--height", "400"]);
     assert!(kept == 400 && !notes.contains("note:"), "{kept} px: {notes}");
-    let (tallest, notes) = draw(100, &[]);
+    let (capped, notes) = draw(30, &["--max-height", "400"]);
+    assert!(capped == 400 && !notes.contains("note:"), "{capped} px: {notes}");
+    let (short, notes) = draw(2, &["--max-height", "800"]);
     assert!(
-        tallest == 4096 && notes.contains("more than the tallest snapshot"),
-        "{tallest} px: {notes}"
+        short < 400 && !notes.contains("note:"),
+        "a short card hugs its content under the cap: {short} px: {notes}"
     );
+    // Taller than the tallest image: drawn smaller to fit it, never cut off.
+    let (tallest, notes) = draw(60, &[]);
+    assert!(tallest <= 4096 && !notes.contains("note:"), "{tallest} px: {notes}");
+    // Taller than even the tallest page a snapshot lays out: cut off there, and said so.
+    // What the notice says, not the warning that the content is drawn small, which names both ways to narrow it.
+    let noted = |notes: &str| notes.lines().filter(|line| line.contains("note:")).collect::<Vec<_>>().join("\n");
+    let (_, notes) = draw(300, &[]);
+    assert!(notes.contains("more than the tallest page a snapshot lays out"), "{notes}");
     // A diff opens on its changes already, so `--focus changes` would draw the same image.
     assert!(
-        notes.contains("--entity ID opens on less of it") && !notes.contains("--focus"),
+        noted(&notes).contains("--entity ID opens on less of it") && !noted(&notes).contains("--focus"),
         "{notes}"
     );
-    let (_, notes) = draw(100, &["--mode", "side-by-side"]);
+    let (_, notes) = draw(300, &["--mode", "side-by-side"]);
     assert!(notes.contains("--focus changes or --entity ID opens on less of it"), "{notes}");
     // Opened on one item, the image keeps the viewport's height, framed on that item, and says nothing of the rest.
-    let (framed, notes) = draw(100, &["--mode", "side-by-side", "--entity", "function:f50"]);
+    let (framed, notes) = draw(300, &["--mode", "side-by-side", "--entity", "function:f150"]);
     assert!(
-        framed <= 800 && !notes.contains("note:") && !notes.contains("--entity"),
+        framed <= 800 && noted(&notes).is_empty() && !notes.contains("--entity"),
         "{framed} px: {notes}"
     );
     // Asked for already, it isn't suggested again, nor with `--fit`, which opens on the changes too.
     for focused in [&["--focus", "changes"][..], &["--fit"]] {
-        let (_, notes) = draw(100, &[&["--mode", "side-by-side"][..], focused].concat());
+        let (_, notes) = draw(300, &[&["--mode", "side-by-side"][..], focused].concat());
         assert!(
-            notes.contains("more than the tallest snapshot") && !notes.contains("--focus"),
+            notes.contains("more than the tallest page a snapshot lays out") && !noted(&notes).contains("--focus"),
             "{focused:?}: {notes}"
         );
     }
 }
 
-/// Without `--width`, a card whose content its renderer cuts off at 1280 px is drawn again as wide as the content, and
-/// content wider than the widest image is scaled down to fit it, with a warning that names the projection, and content
-/// wider than the widest page fitted to it by its renderer; content that fits stays 1280 px wide. With `--width`, the
-/// image keeps that width and warns when it cuts the content off.
+/// Without `--width`, a card is as wide as the content its renderer reports it takes at its own size, and drawn again
+/// as wide as content its renderer still cuts off; content wider than the widest image is scaled down to fit it, with
+/// a warning that names the projection, and content wider than the widest page fitted to it by its renderer. With
+/// `--width`, the image keeps that width, and with `--max-width` hugs the content up to it, wider content scaled down.
 #[test]
 fn a_wide_card_widens_to_its_content_unless_the_width_is_given() {
     let Some(browser) = prerequisites("snapshot of wide content") else {
@@ -710,28 +790,41 @@ fn a_wide_card_widens_to_its_content_unless_the_width_is_given() {
             String::from_utf8_lossy(&drawn.stderr).into_owned(),
         )
     };
-    // Fitted to 1280 px a little smaller than its own size, nothing cut off: as before.
+    // As wide as the content at its own size, which the graph renderer reports: narrower or wider than 1280 px.
+    let (short, notes) = draw(3, &[]);
+    assert!(short < 1000 && !notes.contains("warning:"), "{short} px: {notes}");
     let (fitting, notes) = draw(8, &[]);
-    assert!(fitting == 1280 && !notes.contains("warning:"), "{fitting} px: {notes}");
-    // Opened at its smallest readable text and cut off at 1280 px: drawn again whole, at its own size.
+    assert!(
+        (1280..1600).contains(&fitting) && !notes.contains("warning:"),
+        "{fitting} px: {notes}"
+    );
     let (widened, notes) = draw(14, &[]);
     assert!(
         (1600..4000).contains(&widened) && !notes.contains("warning:"),
         "{widened} px: {notes}"
     );
-    let (kept, notes) = draw(14, &["--width", "1280"]);
+    // An exact width is the image's, and a capped one the most it is: wider content is drawn smaller to fit, not cut off.
+    for sized in [&["--width", "1280"][..], &["--max-width", "1280"]] {
+        let (kept, notes) = draw(14, sized);
+        assert!(kept == 1280 && !notes.contains("cuts off"), "{sized:?}: {kept} px: {notes}");
+    }
+    let (capped, notes) = draw(3, &["--max-width", "1280"]);
     assert!(
-        kept == 1280 && notes.contains("warning: The image cuts off part of the Stages projection (stages)"),
-        "{kept} px: {notes}"
+        capped == short && !notes.contains("warning:"),
+        "under its cap, it hugs: {capped} px: {notes}"
+    );
+    let (exact, notes) = draw(3, &["--width", "1280"]);
+    assert!(
+        exact == 1280 && !notes.contains("warning:"),
+        "an exact width is kept: {exact} px: {notes}"
     );
     // Opened on a stage, it is framed on it and says nothing of the rest. An ID that names nothing (a typo) frames
-    // nothing: the image keeps the warning it gives without one, and says the ID names nothing it draws.
+    // nothing, and the image says the ID names nothing it draws.
     let (_, notes) = draw(14, &["--width", "1280", "--entity", "s7"]);
     assert!(!notes.contains("warning:"), "{notes}");
     let (_, notes) = draw(14, &["--width", "1280", "--entity", "does-not-exist"]);
     assert!(
-        notes.contains("warning: The image cuts off part of the Stages projection (stages)")
-            && notes.contains("warning: --entity does-not-exist names nothing the Stages projection (stages) draws"),
+        notes.contains("warning: --entity does-not-exist names nothing the Stages projection (stages) draws"),
         "{notes}"
     );
     // Wider than the widest image: scaled down to fit it, too small to read.
@@ -745,7 +838,7 @@ fn a_wide_card_widens_to_its_content_unless_the_width_is_given() {
     // Wider than the widest page even at its smallest readable text: its renderer is asked to fit it to that page.
     let (fitted, notes) = draw(200, &[]);
     assert!(
-        fitted == 4000 && notes.contains("at 49% of its size or less to fit 4000 px of width"),
+        fitted == 4000 && notes.contains("% of its size or less to fit 4000 px of width"),
         "{fitted} px: {notes}"
     );
     // Opened on one stage of it, the image is framed on that stage and its neighbours at a readable size, the rest
@@ -779,10 +872,10 @@ fn a_wide_card_widens_to_its_content_unless_the_width_is_given() {
 }
 
 /// A data table wider than its card scrolls sideways inside the renderer's frame, which a static image can't scroll: at a
-/// given `--width` too narrow for it, the warning names the columns the image hides; at the width the image fits, the
-/// table fits and nothing is said.
+/// given `--width` too narrow for it, the image draws the whole table smaller to fit, and says when that may be too
+/// small to read; without one, the table fills the default width and nothing is said.
 #[test]
-fn a_table_that_scrolls_sideways_is_named_when_the_width_hides_its_columns() {
+fn a_table_that_scrolls_sideways_is_drawn_smaller_to_fit_a_narrow_width() {
     let Some(browser) = prerequisites("snapshot of a scrolling table") else {
         return;
     };
@@ -825,9 +918,9 @@ fn a_table_that_scrolls_sideways_is_named_when_the_width_hides_its_columns() {
     let (narrow, notes) = draw(&["--width", "390"]);
     assert!(
         narrow == 390
-            && notes.contains("warning: The image cuts off part of the Languages projection (languages)")
-            && notes.contains("a table in it scrolls sideways, hiding its ")
-            && notes.contains("All lines"),
+            && !notes.contains("cuts off")
+            && notes.contains("warning: The image draws the Languages projection (languages) at")
+            && notes.contains("to fit 390 px of width"),
         "{narrow} px: {notes}"
     );
     let (fitted, notes) = draw(&[]);
@@ -1101,7 +1194,7 @@ fn jobs_projection(repo: &Path) {
 /// Without `--width`, a workflow a little wider than 1280 px at its renderer's smallest readable text whichever way it
 /// runs, which opens on it there and cuts off its last job at the right (or, opening a diff on the change at its end,
 /// its trigger at the left), is drawn again wide enough for every card, in one revision, a diff and side by side; with
-/// `--width`, the image keeps it and says it cuts the content off.
+/// `--width`, the image keeps it and draws every card smaller to fit.
 #[test]
 fn a_workflow_wider_than_the_image_widens_to_show_every_job() {
     let Some(browser) = prerequisites("snapshot of a wide workflow") else {
@@ -1144,16 +1237,16 @@ fn a_workflow_wider_than_the_image_widens_to_show_every_job() {
         assert!(width > 1280 && !notes.contains("warning:"), "{args:?}: {width} px: {notes}");
         every_card_whole(&png, count, &format!("{args:?} at {width} px"));
     }
-    let (kept, _, notes) = draw(&["show", "--from", &after, "-p", "jobs", "--width", "1280"]);
-    assert!(
-        kept == 1280 && notes.contains("warning: The image cuts off part of the Jobs projection (jobs)"),
-        "{kept} px: {notes}"
-    );
+    // At an exact width, every card is still whole, drawn smaller to fit.
+    let (kept, png, notes) = draw(&["show", "--from", &after, "-p", "jobs", "--width", "1280"]);
+    assert!(kept == 1280 && !notes.contains("cuts off"), "{kept} px: {notes}");
+    every_card_whole(&png, 9, "at --width 1280");
 }
 
-/// Either side of the borderline: a workflow that fits 1280 px stays that wide, every card whole, and one that reaches
-/// past it by about 1% at its renderer's smallest readable text (within the 2% the check once allowed, and widened or
-/// not from run to run as its measures raced the renderer) is widened to the same width every time, every card whole.
+/// Either side of what was the borderline: a workflow that fit 1280 px at its renderer's smallest readable text, and one
+/// that reached past it by about 1% (within the 2% the check once allowed, and widened or not from run to run as its
+/// measures raced the renderer), are each as wide as the content at its own size, the same width every time, every card
+/// whole.
 #[test]
 fn a_workflow_on_the_borderline_of_the_image_width_is_never_cut() {
     let Some(browser) = prerequisites("snapshot of a borderline workflow") else {
@@ -1175,9 +1268,9 @@ fn a_workflow_on_the_borderline_of_the_image_width_is_never_cut() {
         every_card_whole(&png, 9, &format!("a runner {runner} characters long"));
         dimensions(&png).0
     };
-    assert_eq!(draw(46), 1280);
+    let narrower = draw(46);
     let widened = draw(55);
-    assert!(widened > 1280, "{widened} px");
+    assert!(widened > narrower, "{narrower} px, then {widened} px");
     assert_eq!(draw(55), widened);
 }
 
@@ -1185,7 +1278,7 @@ fn a_workflow_on_the_borderline_of_the_image_width_is_never_cut() {
 /// second column, wider than 1280 px at its renderer's smallest readable text and taller than its frame there. Without
 /// `--width`, the image widens to show every card whole, with no warning, measuring the content's own width on a page
 /// as tall as its renderer asks for (a shorter one draws it smaller, so it measured narrower, and the image cut it off
-/// while warning that it needed as many pixels as it had). With `--width`, the warning says how much more it needs.
+/// while warning that it needed as many pixels as it had). With `--width`, every card is drawn smaller to fit it.
 #[test]
 fn a_workflow_taller_than_its_frame_widens_to_its_own_width() {
     let Some(browser) = prerequisites("snapshot of a tall, wide workflow") else {
@@ -1227,19 +1320,14 @@ fn a_workflow_taller_than_its_frame_widens_to_its_own_width() {
         drawn.len() >= 10 && drawn.iter().all(|([left, right, ..], _)| *left > 8 && *right + 8 < width),
         "{width} px: every card clear of the edges expected, found {drawn:?}"
     );
+    // At an exact width narrower than the content, every card is still clear of the edges, drawn smaller to fit.
     let (png, notes) = draw(&["--width", "1400"]);
-    let cut = cards(&png);
+    let scaled = cards(&png);
+    assert!(dimensions(&png).0 == 1400 && !notes.contains("cuts off"), "{notes}");
     assert!(
-        cut.iter().any(|([_, right, ..], _)| *right + 8 >= 1400),
-        "the 1400 px image cuts a card off: {cut:?}"
+        scaled.iter().all(|([left, right, ..], _)| *left > 8 && *right + 8 < 1400),
+        "every card clear of the 1400 px image's edges expected, found {scaled:?}"
     );
-    let needed: f64 = notes
-        .split("needs about ")
-        .nth(1)
-        .and_then(|rest| rest.split(' ').next())
-        .and_then(|number| number.parse().ok())
-        .unwrap_or_else(|| panic!("no width needed: {notes}"));
-    assert!(needed > 1400.0 && notes.contains("more than the 1400 px it is given"), "{notes}");
 }
 
 /// The `deps` projection, drawn by the dependencies renderer, in `repo`, and in `output` a long path of 16 workspace
@@ -1420,8 +1508,8 @@ fn cards_whole_down(png: &[u8]) -> Vec<([u32; 4], bool)> {
 /// A NuGet diff that opens on its upgraded packages at the end of chains of project references, wider than the image
 /// at its smallest readable text: with `--width`, the renderer asks for the height its content takes fitted to that
 /// width but draws the changes larger, which cut the cards below them off at the frame's foot. The image keeps the width
-/// it is given and says so, and grows to the content's height there, every card whole from top to bottom; with
-/// `--height` too, it keeps that height and says it cuts the content's top or bottom off.
+/// it is given, the content drawn smaller to fit it, and grows to the content's height there, every card whole from top
+/// to bottom; with `--height` too, it keeps that height, the content drawn smaller still, never cut off.
 #[test]
 fn a_diff_drawn_taller_than_its_renderer_asks_grows_to_show_its_top_and_bottom() {
     let Some(browser) = prerequisites("snapshot of a diff drawn taller than it asks") else {
@@ -1449,20 +1537,23 @@ fn a_diff_drawn_taller_than_its_renderer_asks_grows_to_show_its_top_and_bottom()
         succeeded(&drawn);
         (fs::read(&png).unwrap(), String::from_utf8_lossy(&drawn.stderr).into_owned())
     };
-    let (png, notes) = draw("grown.png", &["--width", "1280"]);
-    let (width, height) = dimensions(&png);
-    assert!(
-        notes.contains("more than the 1280 px it is given") && !notes.contains("top or bottom"),
-        "{width}x{height} px: {notes}"
-    );
-    let cards = cards_whole_down(&png);
-    assert!(
-        cards.len() > 12 && cards.iter().all(|(_, whole)| *whole),
-        "{width}x{height} px: every card whole from top to bottom expected, found {cards:?}"
-    );
-    let (png, notes) = draw("kept.png", &["--width", "1280", "--height", "900"]);
-    assert!(dimensions(&png).1 <= 900, "{:?}", dimensions(&png));
-    assert!(notes.contains("cuts off the top or bottom"), "{notes}");
+    for (name, size) in [
+        ("grown.png", &["--width", "1280"][..]),
+        ("kept.png", &["--width", "1280", "--height", "900"]),
+    ] {
+        let (png, notes) = draw(name, size);
+        let (width, height) = dimensions(&png);
+        assert!(
+            width == 1280 && !notes.contains("cuts off"),
+            "{size:?}: {width}x{height} px: {notes}"
+        );
+        assert!(name == "grown.png" || height == 900, "an exact height is kept: {height} px");
+        let cards = cards_whole_down(&png);
+        assert!(
+            cards.len() > 12 && cards.iter().all(|(_, whole)| *whole),
+            "{size:?}: {width}x{height} px: every card whole from top to bottom expected, found {cards:?}"
+        );
+    }
 }
 
 /// A two-card cycle, shown and compared with the graph that lacks its back edge: the back edge runs along a row below
@@ -1698,9 +1789,14 @@ fn a_capture_out_of_time_saves_what_the_renderer_had_drawn() {
             && notes.contains("compared.png is not a complete capture: the renderer did not finish painting in time"),
         "{notes}"
     );
-    // The chain's first cards, as the renderer drew them before its frame grew.
+    // The chain's first cards, as the renderer drew them before its frame grew: the page grew to the chain's height, more
+    // than the tallest image, and is drawn smaller to fit it.
+    assert!(height <= 4096, "{width}x{height}: {notes}");
     let drawn = drawn_share(width, height, channels, &data);
-    assert!(drawn > 0.1, "{drawn:.2} of a {width}x{height} image's rows draw something: {notes}");
+    assert!(
+        drawn > 0.05,
+        "{drawn:.2} of a {width}x{height} image's rows draw something: {notes}"
+    );
 }
 
 /// A package added at the end of a long path of workspace members: the Changes scope shows the whole path, wider than
@@ -2158,11 +2254,8 @@ async fn the_port_and_pipe_transports_render_the_same_image() {
         theme: snapshot::Theme::Light,
         frame: snapshot::Frame::Card,
         matte: None,
-        width: 400,
-        height: 300,
+        size: snapshot::Size::exact(400, 300),
         scale: 1.0,
-        grow: false,
-        fit_width: false,
         browser: browser.clone(),
         transport,
         sandbox: browser::Sandbox::On,
@@ -2202,11 +2295,8 @@ async fn renders_sharing_a_browser_match_a_fresh_one() {
         theme,
         frame: snapshot::Frame::Card,
         matte: None,
-        width: 400,
-        height: 300,
+        size: snapshot::Size::exact(400, 300),
         scale: 1.0,
-        grow: false,
-        fit_width: false,
         browser: browser.clone(),
         transport: Transport::default(),
         sandbox: browser::Sandbox::On,
@@ -2241,6 +2331,25 @@ fn arguments_are_checked_before_any_work() {
     };
     assert!(run(&["show", "-p", "files", "--png", "x.png", "--progress", "2"]).contains("between 0 and 1"));
     assert!(run(&["show", "-p", "files", "--png", "x.png", "--width", "10"]).contains("--width"));
+    assert!(run(&["show", "-p", "files", "--png", "x.png", "--max-height", "5000"]).contains("--max-height"));
+    // An axis is sized exactly or capped, never both.
+    for axis in ["width", "height"] {
+        let both = run(&[
+            "show",
+            "-p",
+            "files",
+            "--png",
+            "x.png",
+            &format!("--{axis}"),
+            "600",
+            &format!("--max-{axis}"),
+            "800",
+        ]);
+        assert!(
+            both.contains(&format!("--{axis} sets the image's {axis} and --max-{axis} caps it")),
+            "{both}"
+        );
+    }
     assert!(run(&["show", "HEAD", "-p", "files", "--mode", "diff", "--png", "x.png"]).contains("apply to comparisons"));
     assert!(
         run(&["show", "HEAD", "-p", "files", "--focus", "changes", "--png", "x.png"]).contains("--focus changes applies to comparisons")
@@ -2261,10 +2370,10 @@ fn arguments_are_checked_before_any_work() {
         ])
         .contains("--browser")
     );
-    let settings = snapshot::validate_settings(400, 300, 2.0, None, Duration::from_secs(5));
+    let settings = snapshot::validate_settings(snapshot::Size::exact(400, 300), 2.0, None, Duration::from_secs(5));
     assert!(settings.is_ok());
     assert!(
-        snapshot::validate_settings(4096, 300, 4.0, None, Duration::from_secs(5))
+        snapshot::validate_settings(snapshot::Size::exact(4096, 300), 4.0, None, Duration::from_secs(5))
             .unwrap_err()
             .to_string()
             .contains("pixels on a side")

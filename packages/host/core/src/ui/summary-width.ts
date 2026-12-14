@@ -1,0 +1,30 @@
+// The width a summary bar takes with every figure on one line, for a box that hugs its content (a snapshot's card).
+
+/** A computed length, CSS px: 0 when unset. */
+const px = (value: string | undefined) => Number.parseFloat(value ?? '') || 0
+
+/** The summed widths, CSS px, of `elements`, each with `gap` after it. */
+const widths = (elements: Iterable<HTMLElement>, gap = 0) =>
+  [...elements].reduce((sum, element) => sum + element.getBoundingClientRect().width + gap, 0)
+
+/**
+ * The width, CSS px, the summary bar `bar` (a `SummaryBar`'s `[data-summary-bar]`) takes with every figure on one line,
+ * nothing behind its "…", as it lays its figures out (see `useSummaryFit`): the figures at their full widths (from its
+ * measuring row) and the presence lead whole, centred between the lead spacer and the trail, which keeps the room its
+ * fixed content takes free at the start too, plus the bar's padding and borders. A box that hugs its content gives
+ * the bar at least this; a narrower one wraps it (`SummaryBar`'s `wrap`) or moves figures into the "…".
+ */
+export function summaryBarWidth(bar: HTMLElement): number {
+  const style = bar.ownerDocument.defaultView?.getComputedStyle(bar)
+  const gap = px(style?.columnGap)
+  const figures = widths(bar.querySelectorAll<HTMLElement>('[data-summary-measure] [data-summary-figure]'))
+  const presence = bar.querySelector<HTMLElement>('[data-summary-presence]')
+  const lead = presence ? presence.scrollWidth : 0
+  const trail = bar.querySelector<HTMLElement>('[data-summary-trail]')
+  const trailStyle = trail ? bar.ownerDocument.defaultView?.getComputedStyle(trail) : undefined
+  const fixed = trail ? widths(trail.querySelectorAll<HTMLElement>('[data-summary-fixed]'), gap) : 0
+  const end = fixed > 0 ? fixed + px(trailStyle?.paddingLeft) + px(trailStyle?.paddingRight) : 0
+  const sides = px(style?.paddingLeft) + px(style?.paddingRight) + px(style?.borderLeftWidth) + px(style?.borderRightWidth)
+  // The lead spacer, the figures and the trail sit in a row, two gaps apart.
+  return Math.ceil(figures + lead + 2 * gap + 2 * end + sides)
+}

@@ -2,11 +2,10 @@
 //! but can draw it larger than that: a diff that opens on its changes at its smallest readable text, while the height
 //! it asked for fits the whole content at its width's fit, cuts the rest off at the frame's top and bottom. The page
 //! is grown to the height the renderer asks for (`hugging::open`) and as wide as the content (`width::fit`); then content
-//! running into a frame's top or bottom edge (`width::measure`) is cut off there. Without `--height`
-//! (`Capture::grow`), the page is opened again with its stage as tall as the tallest page lets it be (`tall`), where
+//! running into a frame's top or bottom edge (`width::measure`) is cut off there. The page is opened again with its stage as tall as the tallest page lets it be (`tall`), where
 //! the renderer draws the content whole, at the scale it opened at; the content's drawn height there, with room around
-//! it, is the stage's height (`TALL`) the card is captured at. A warning says when content is still cut off: past the
-//! tallest snapshot, or at the height asked for.
+//! it, is the stage's height (`TALL`) the card is captured at, which an image less tall than that draws smaller to fit
+//! (`size::fit`). A warning says when content is still cut off: past the tallest page.
 
 use std::{
     sync::atomic::Ordering,
@@ -139,13 +138,14 @@ fn lengthen(browser: &mut Browser, session: &str, options: &mut Capture) -> Resu
     if !cut(browser, session, options, deadline)? {
         return Ok(Lengthened::default());
     }
-    if !options.grow {
+    // An exact box its renderer fits the content to (`Capture::grow_limit`) can't grow to it.
+    if options.grow_limit.is_some() && matches!(options.size.height, super::Extent::Exact(_)) {
         return Ok(Lengthened {
             warning: Some(format!(
                 "The image cuts off the top or bottom of {}, which may hide changed items: its content needs more than \
-                 the {} px of height it is given; without --height the image grows to fit it, and {NARROW}",
+                 the {} px of height it has at this width; {NARROW}",
                 options.projection,
-                (f64::from(options.height) * options.zoom).round()
+                options.image.map_or(options.height, |[_, height]| height)
             )),
             ..Lengthened::default()
         });
@@ -155,7 +155,10 @@ fn lengthen(browser: &mut Browser, session: &str, options: &mut Capture) -> Resu
     };
     // The stage as tall as the tallest page lets it be, opened afresh there: its renderer draws all of the content's
     // height at the scale it opens at.
-    let most = hugging::tallest_page(options);
+    let most = options
+        .grow_limit
+        .unwrap_or_else(|| hugging::tallest_page(options))
+        .min(hugging::tallest_page(options));
     let url = untall(&options.url);
     options.height = most;
     hugging::resize(browser, session, options, deadline)?;
@@ -191,7 +194,7 @@ fn lengthen(browser: &mut Browser, session: &str, options: &mut Capture) -> Resu
                 "The image cuts off the top or bottom of {}, which may hide changed items: its content {} the image can \
                  give it; {NARROW}",
                 options.projection,
-                width::needs((needed + chrome) * options.zoom, hugging::tallest(options.scale), "height")
+                width::needs(needed + chrome, most, "height")
             )),
             ..again
         });

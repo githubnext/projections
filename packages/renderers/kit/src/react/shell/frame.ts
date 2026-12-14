@@ -188,6 +188,21 @@ export function useContentAspect(ratio: number | undefined): void {
   }, [report, ratio])
 }
 
+export const ContentWidth = createContext<(px: number | undefined) => void>(noop)
+
+/**
+ * Reports the frame width, CSS px, that draws the content a renderer fits to its stage whole at its own size, with the
+ * room around it, over the whole transition, so a host that sizes its box to the content (an image that hugs it) can
+ * give the frame that width. `useFitScale` reports it; call this from a renderer that fits content another way, and
+ * not from one whose content fills whatever width it is given. Nothing is reported while `px` is undefined.
+ */
+export function useContentWidth(px: number | undefined): void {
+  const report = use(ContentWidth)
+  useEffect(() => {
+    if (px !== undefined && Number.isFinite(px) && px > 0) report(px)
+  }, [report, px])
+}
+
 /**
  * Holds the shell's `rendered` acknowledgement while `ready` is false, for a
  * component that paints asynchronously (for example after a layout). The host

@@ -105,6 +105,11 @@ scrolling synchronized between them.
   content across the whole transition, 0.01–100) so hosts can stack wide
   side-by-side panes vertically; the kit's `useFitScale` sends this
   automatically.
+- `width` optionally reports `px`, the frame width that draws the content whole
+  at its own size with the room around it, across the whole transition, so a
+  host that sizes its box to the content (an image that hugs it) can give the
+  frame that width; the kit's `useFitScale` sends this automatically. Renderers
+  whose content fills whatever width they are given omit it.
 - `steps` reports `ends` (increasing progress values in 0..1 where playback can
   hold) and optional `slots` (total step slots including reading time,
   `timelineSlots`) so the host can compute default playback pacing.

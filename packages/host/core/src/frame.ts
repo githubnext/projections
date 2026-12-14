@@ -28,6 +28,7 @@ import type {RendererDocuments} from './registry.js'
 /** The renderer's messages the frame only passes on, as events. */
 const passedOn = [
   'aspect',
+  'width',
   'steps',
   'open',
   'hover',

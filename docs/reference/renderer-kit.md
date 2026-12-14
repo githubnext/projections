@@ -7610,6 +7610,17 @@ Reports the shape (width / height) of the content a renderer fits to its stage, 
 host can arrange held panes (side by side or stacked) for the larger fitted scale. `useFitScale` reports it; call
 this from a renderer that fits content another way. Nothing is reported while `ratio` is undefined.
 
+### `useContentWidth`
+
+```ts
+useContentWidth(px: number | undefined): void
+```
+
+Reports the frame width, CSS px, that draws the content a renderer fits to its stage whole at its own size, with the
+room around it, over the whole transition, so a host that sizes its box to the content (an image that hugs it) can
+give the frame that width. `useFitScale` reports it; call this from a renderer that fits content another way, and
+not from one whose content fills whatever width it is given. Nothing is reported while `px` is undefined.
+
 ### `useControlActions`
 
 ```ts

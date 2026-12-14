@@ -433,7 +433,10 @@ fn screenshots_default_to_what_the_viewer_shows() {
     let (input, _) = with_view_defaults("screenshot", json!({"theme": "light"}), Some(&shown())).unwrap();
     assert_eq!(input["theme"], "light", "given values win");
     assert_eq!(input["progress"], 0.5);
-    assert_eq!((input["width"].as_u64(), input["height"].as_u64()), (Some(2560), Some(600)));
+    assert_eq!((input["width"].as_u64(), input["maxHeight"].as_u64()), (Some(2560), Some(600)));
+    // A request that sizes an axis itself, either way, keeps the view's size off that axis.
+    let (sized, _) = with_view_defaults("screenshot", json!({"maxWidth": 900, "height": 500}), Some(&shown())).unwrap();
+    assert!(sized.get("width").is_none() && sized.get("maxHeight").is_none(), "{sized}");
     assert!(input.get("mode").is_none(), "swipe has no image of its own");
     validate(
         &catalog().into_iter().find(|tool| tool.name == "screenshot").unwrap().input_schema,

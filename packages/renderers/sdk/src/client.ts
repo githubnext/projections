@@ -128,6 +128,13 @@ export interface RendererClient {
    */
   aspect: (ratio: number) => void
   /**
+   * Reports the frame width, CSS px, at which the content is drawn whole at its own size, with the room kept around it,
+   * over the whole transition, so a host that sizes its box to the content (an image that hugs it) can give the frame
+   * that width. Omit it when the content fills whatever width it is given. Rounded up to a whole pixel and clamped to
+   * 1–`rendererLimits.maxWidth`; a host drops a width that isn't a number.
+   */
+  width: (px: number) => void
+  /**
    * Declares progress values at which the host may hold during playback, and optionally how many step slots the
    * presentation spans (`timelineSlots`), for the host's default pace.
    */
@@ -299,6 +306,7 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
           Math.max(rendererLimits.aspect.min, Math.round(ratio * aspectPrecision) / aspectPrecision),
         ),
       }),
+    width: px => post({type: 'width', px: Math.min(rendererLimits.maxWidth, Math.max(1, Math.ceil(px)))}),
     steps: (ends, slots) =>
       post({
         type: 'steps',

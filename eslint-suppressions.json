@@ -1485,9 +1485,6 @@
   "packages/host/inspector/src/snapshot/frames.tsx": {
     "constants/no-bare-numbers": {
       "count": 2
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/host/inspector/src/snapshot/marker.ts": {

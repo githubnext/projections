@@ -106,12 +106,18 @@ pub enum ViewCommand {
         /// [default: the page's]
         #[arg(long, value_enum)]
         theme: Option<Theme>,
-        /// Viewport width in CSS pixels [default: the page's, else 1280]
+        /// The image's width in CSS pixels, exactly, wider content scaled down to fit; with --page, the viewport's [default: the page's, else as wide as the content]
         #[arg(long)]
         width: Option<u32>,
-        /// Viewport height in CSS pixels, the most the image is: it is as tall as its card, which hugs the content [default: the page's, else 800]
+        /// The most the image's width is, in CSS pixels: it hugs the content up to this
+        #[arg(long, value_name = "WIDTH", conflicts_with = "page")]
+        max_width: Option<u32>,
+        /// The image's height in CSS pixels, exactly, the card filling it and taller content scaled down to fit; with --page, the viewport's [default: with --page, the page's; else as tall as the content, up to --max-height]
         #[arg(long)]
         height: Option<u32>,
+        /// The most the image's height is, in CSS pixels: it hugs the content up to this [default: the page's, unless --height is given]
+        #[arg(long, value_name = "HEIGHT", conflicts_with = "page")]
+        max_height: Option<u32>,
         /// Open the image on a comparison's changes or on everything [default: the renderer's choice]
         #[arg(long, value_enum, value_name = "WHAT")]
         focus: Option<FocusOn>,
@@ -300,7 +306,9 @@ async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
             progress,
             theme,
             width,
+            max_width,
             height,
+            max_height,
             focus,
             entity,
             fit,
@@ -354,7 +362,9 @@ async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
             for (key, value) in [
                 ("progress", progress.map(|value| json!(value))),
                 ("width", width.map(|value| json!(value))),
+                ("maxWidth", max_width.map(|value| json!(value))),
                 ("height", height.map(|value| json!(value))),
+                ("maxHeight", max_height.map(|value| json!(value))),
             ] {
                 if let Some(value) = value {
                     input[key] = value;

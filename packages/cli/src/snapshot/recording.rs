@@ -5,7 +5,10 @@ use std::time::Instant;
 use anyhow::{Context, Result, ensure};
 use serde_json::Value;
 
-use super::{Browser, Capture, Mode, Request, UNSETTLED, evaluate_string, navigate, open, prepare, query, shoot, wait_ready};
+use super::{
+    Browser, Capture, Frame, Mode, Request, UNSETTLED, evaluate_string, hugging, navigate, open, prepare, query, raster, shoot, size,
+    wait_ready,
+};
 
 /// One frame of recorded playback (`record`): its image, the progress and direction it shows, and how long.
 pub struct PlaybackFrame {
@@ -26,7 +29,8 @@ pub struct Recording {
 /// hold at the before end: one turn forward and one backward, each sampled every `frame_ms` by the page from the
 /// host's own playback timeline (the renderer's step ends for that direction, its pace and the holds). Consecutive
 /// frames that show the same progress are one, and the endpoints' half-holds join, so a looped image holds at each
-/// end as the viewer does.
+/// end as the viewer does. Every frame is one size, the request's (`size`): a hugging axis covers what every frame of
+/// the playback needs, so the card never moves (`sized`).
 pub async fn record(request: Request, frame_ms: f64) -> Result<Recording> {
     ensure!(
         request.document["format"] == "projections.comparison",
@@ -40,6 +44,7 @@ pub async fn record(request: Request, frame_ms: f64) -> Result<Recording> {
         frame_ms.is_finite() && (1.0..=1000.0).contains(&frame_ms),
         "--fps must be between 1 and 1000"
     );
+    let hug = request.frame != Frame::Page;
     let mut prepared = prepare(Request {
         mode: Some(Mode::Animated),
         ..request
@@ -47,11 +52,11 @@ pub async fn record(request: Request, frame_ms: f64) -> Result<Recording> {
     .await?;
     let host = prepared.host;
     let mut notices = std::mem::take(&mut prepared.notices);
-    let options = prepared.capture;
+    let mut options = prepared.capture;
     let recorded = tokio::task::spawn_blocking(move || {
         let browsers = crate::browser::Pool::single_use();
         let (mut browser, page) = open(&options, &browsers)?;
-        let frames = record_frames(&mut browser, &page.session, &options, frame_ms);
+        let frames = record_frames(&mut browser, &page.session, &mut options, frame_ms, hug);
         browsers.give(browser, page)?;
         frames
     })
@@ -64,8 +69,14 @@ pub async fn record(request: Request, frame_ms: f64) -> Result<Recording> {
     Ok(Recording { frames, notices })
 }
 
-/// The frames of one loop (see `record`) and whether every capture settled.
-fn record_frames(browser: &mut Browser, session: &str, options: &Capture, frame_ms: f64) -> Result<(Vec<PlaybackFrame>, bool)> {
+/// The frames of one loop (see `record`) and whether every capture settled, all one size (`sized`) when `hug`.
+fn record_frames(
+    browser: &mut Browser,
+    session: &str,
+    options: &mut Capture,
+    frame_ms: f64,
+    hug: bool,
+) -> Result<(Vec<PlaybackFrame>, bool)> {
     let name = |direction: i8| if direction == 1 { "forward" } else { "backward" };
     // (progress, direction, duration) for the whole loop, from each direction's turn.
     let mut plan: Vec<(f64, i8, f64)> = Vec::new();
@@ -98,17 +109,49 @@ fn record_frames(browser: &mut Browser, session: &str, options: &Capture, frame_
         }
     }
     let plan = join_frames(plan);
+    let base = options.url.clone();
+    // The first frame's size, hugging it (`sized`); every frame is drawn at it and measured, and all drawn once more at
+    // the size that covers them all when one needs more, so the card never moves.
+    let mut needs = match plan.first() {
+        Some(&(progress, direction, _)) if hug => Some(first_needs(browser, session, options, progress, direction)?),
+        _ => None,
+    };
+    let mut again = true;
+    loop {
+        if let Some(needs) = needs {
+            sized(browser, session, options, &base, needs)?;
+        }
+        let (frames, settled, needed) = draw_frames(browser, session, options, &plan, needs.is_some())?;
+        match (needs, needed) {
+            (Some(had), Some(needed)) if again && (needed[0] > had[0] + 1.0 || needed[1] > had[1] + 1.0) => {
+                needs = Some([had[0].max(needed[0]), had[1].max(needed[1])]);
+                again = false;
+            }
+            _ => return Ok((frames, settled)),
+        }
+    }
+}
+
+/// The frames of `plan` drawn on the page `options` sets, whether every capture settled, and when `measure`, what the
+/// content needs across all of them (`size::content`, as the page fills the box).
+#[allow(clippy::type_complexity)]
+fn draw_frames(
+    browser: &mut Browser,
+    session: &str,
+    options: &Capture,
+    plan: &[(f64, i8, f64)],
+    measure: bool,
+) -> Result<(Vec<PlaybackFrame>, bool, Option<[f64; 2]>)> {
     let mut frames = Vec::with_capacity(plan.len());
     let mut settled = true;
-    for (progress, direction, duration_ms) in plan {
-        let url = format!(
-            "{}{}{}",
-            options.url,
-            query("progress", &progress.to_string()),
-            query("direction", name(direction))
-        );
-        let (png, stable) = shoot(browser, session, &url, options)?;
+    let mut needs: Option<[f64; 2]> = None;
+    for &(progress, direction, duration_ms) in plan {
+        let (png, stable) = shoot(browser, session, &at(&options.url, progress, direction), options)?;
         settled &= stable;
+        if measure {
+            let content = size::content(browser, session, options, true, Instant::now() + options.timeout)?;
+            needs = Some(needs.map_or(content, |needs| [needs[0].max(content[0]), needs[1].max(content[1])]));
+        }
         frames.push(PlaybackFrame {
             png,
             progress,
@@ -116,7 +159,41 @@ fn record_frames(browser: &mut Browser, session: &str, options: &Capture, frame_
             duration_ms,
         });
     }
-    Ok((frames, settled))
+    Ok((frames, settled, needs))
+}
+
+/// The page URL showing `progress` played in `direction` (1 forward, -1 backward).
+fn at(url: &str, progress: f64, direction: i8) -> String {
+    let name = if direction == 1 { "forward" } else { "backward" };
+    format!("{url}{}{}", query("progress", &progress.to_string()), query("direction", name))
+}
+
+/// What the frame at `progress` played in `direction` needs, opened hugging its content (`hugging::open`) and measured
+/// (`size::content`): where an animation's size starts.
+fn first_needs(browser: &mut Browser, session: &str, options: &mut Capture, progress: f64, direction: i8) -> Result<[f64; 2]> {
+    let base = options.url.clone();
+    hugging::hug(options, true);
+    options.url = at(&options.url, progress, direction);
+    let deadline = Instant::now() + options.timeout;
+    let opened = hugging::open(browser, session, options, deadline);
+    options.url = base;
+    opened?;
+    size::content(browser, session, options, false, deadline)
+}
+
+/// The page every frame of an animation is drawn on, the shared size decision of `--frames` (and any animation drawn
+/// from them): the image laid out (`size::layout`) for what its content `needs` across the frames, so a hugging axis is
+/// one size that covers every frame, and the box filling it (`fill=1`) at the layout's page and zoom.
+fn sized(browser: &mut Browser, session: &str, options: &mut Capture, base: &str, needs: [f64; 2]) -> Result<()> {
+    let laid = size::layout(options.size, options.size.limits(options.scale), needs);
+    let largest = raster::largest_page(options.scale);
+    options.url = size::with_room(&format!("{base}&hug=1&fill=1"), laid.zoom);
+    options.hug = false;
+    options.zoom = laid.zoom;
+    options.image = Some(laid.image);
+    options.bound = laid.bound;
+    (options.width, options.height) = (laid.page[0].min(largest), laid.page[1].min(largest));
+    hugging::resize(browser, session, options, Instant::now() + options.timeout)
 }
 
 /// Joins consecutive frames that show the same thing (an endpoint looks the same in either direction), including the

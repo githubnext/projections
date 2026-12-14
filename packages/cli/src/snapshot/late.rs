@@ -7,17 +7,19 @@ use std::{
 
 use anyhow::{Context, Result, anyhow, ensure};
 
-use super::{Browser, Capture, browser, hugging, page_state, readiness};
+use super::{Browser, Capture, browser, hugging, page_state, readiness, size};
 
 /// How long capturing a page as it stands may take, once its time to paint has run out.
 const AS_IT_STANDS: Duration = Duration::from_secs(30);
 
 /// The page captured as it stands, without waiting for it to be ready or for its frames to settle (`paint::settle`,
 /// which a renderer still busy laying out never answers): what its renderers had drawn, as the compositor shows it,
-/// cropped to its card as a ready one is (`hugging::capture_parameters`). A page that reported a failure meanwhile
+/// cropped to its card as a ready one is (`hugging::capture_parameters`), and no larger than the image may be
+/// (`size::as_it_stands`). A page that reported a failure meanwhile
 /// fails it, as a ready one's capture does.
-pub(super) fn as_it_stands(browser: &mut Browser, session: &str, options: &Capture) -> Result<Vec<u8>> {
+pub(super) fn as_it_stands(browser: &mut Browser, session: &str, options: &mut Capture) -> Result<Vec<u8>> {
     let deadline = Instant::now() + AS_IT_STANDS;
+    size::as_it_stands(browser, session, options, deadline)?;
     let parameters = hugging::capture_parameters(browser, session, options, deadline)?;
     let shot = browser.call("Page.captureScreenshot", parameters, Some(session), deadline)?;
     let png = browser::base64_decode(shot["data"].as_str().context("No screenshot data")?)?;
@@ -33,7 +35,7 @@ pub(super) fn as_it_stands(browser: &mut Browser, session: &str, options: &Captu
 /// A card capture that failed with `error`: when it ran out of time (`readiness::Unready`), the page as it stands
 /// (`as_it_stands`) and the warning saying so, rather than nothing; otherwise, when it was cancelled, or when even that
 /// can't be captured, the error, and nothing is saved.
-pub(super) fn instead(browser: &mut Browser, session: &str, options: &Capture, error: anyhow::Error) -> Result<(Vec<u8>, String)> {
+pub(super) fn instead(browser: &mut Browser, session: &str, options: &mut Capture, error: anyhow::Error) -> Result<(Vec<u8>, String)> {
     let unready = error
         .downcast_ref::<readiness::Unready>()
         .filter(|_| !options.cancel.load(Ordering::SeqCst));

@@ -41,9 +41,9 @@ pub enum ImageMode {
 
 #[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum ImageFrame {
-    /// One rounded card with a hairline border holding the renderer's content, its legend and the summary bar, transparent outside its corners; the image is as tall as the card, which hugs the content up to --height (without it, as tall as the content needs, up to 4096 CSS and 8192 device pixels); see --width for its width
+    /// One rounded card with a hairline border holding the renderer's content, its legend and the summary bar, transparent outside its corners; the image is the card's border box, sized as --width and --height say
     Card,
-    /// The renderer's content alone, edge to edge, without the legend or the summary bar
+    /// The renderer's content alone, edge to edge, without the legend or the summary bar, sized as --width and --height say
     None,
 }
 
@@ -56,14 +56,13 @@ pub enum FocusOn {
 }
 
 impl Png {
-    /// The viewport width: `--width`, else the narrowest a fitted snapshot is.
-    fn width(&self) -> u32 {
-        self.width.unwrap_or(snapshot::NARROWEST)
-    }
-
-    /// The viewport height: `--height`, else 800.
-    fn height(&self) -> u32 {
-        self.height.unwrap_or(800)
+    /// The image's size: each axis exact (`--width`, `--height`), capped (`--max-width`, `--max-height`) or hugging its
+    /// content; an error when an axis is given both ways.
+    fn size(&self) -> Result<snapshot::Size> {
+        Ok(snapshot::Size {
+            width: snapshot::Extent::given(self.width, self.max_width, "width")?,
+            height: snapshot::Extent::given(self.height, self.max_height, "height")?,
+        })
     }
 
     /// Whether it writes anything with the document's renderer: an image, frames, an animation or a page.
@@ -119,12 +118,18 @@ pub struct Png {
     /// Fill outside the card's rounded corners with this #rgb or #rrggbb COLOR instead of transparency, for formats without alpha such as GIF
     #[arg(long, value_name = "COLOR", value_parser = snapshot::matte, requires = "image")]
     pub matte: Option<String>,
-    /// Viewport width in CSS pixels [default: 1280; with --frame card, content 1280 cuts off is drawn as wide as it is, up to 4000 CSS and 8192 device pixels, wider content scaled down to fit, with a warning when its text may be too small to read]; a given width is kept, with a warning when it cuts the content off
+    /// The image's width, exactly, in CSS pixels, including the card's border. Narrower content sits where its renderer puts it; wider content is scaled down to fit, on both axes, with a warning when its text may be too small to read [default: as wide as the content, up to 4000 CSS and 8192 device pixels; content that fills any width gets 1280]
     #[arg(long, requires = "image")]
     pub width: Option<u32>,
-    /// Viewport height in CSS pixels [default: 800]; with --frame card, the most the image is: --png crops it to the card, which hugs the renderer's content. Without it, a card grows to fit content that is taller, or that its renderer cuts off at its top or bottom, up to 4096 CSS and 8192 device pixels; with it, a warning says when that is cut off
+    /// The most the image's width is, in CSS pixels: it hugs the content up to this, scaling wider content down to fit. The summary bar wraps rather than hide counts
+    #[arg(long, value_name = "WIDTH", requires = "image")]
+    pub max_width: Option<u32>,
+    /// The image's height, exactly, in CSS pixels, including the card's border: the card fills it. Taller content is scaled down to fit, the same on both axes [default: as tall as the content, up to 4096 CSS and 8192 device pixels]
     #[arg(long, requires = "image")]
     pub height: Option<u32>,
+    /// The most the image's height is, in CSS pixels: it hugs the content up to this, scaling taller content down to fit
+    #[arg(long, value_name = "HEIGHT", requires = "image")]
+    pub max_height: Option<u32>,
     /// Device pixels per CSS pixel; 2 for high-density displays
     #[arg(long, default_value_t = 1.0, requires = "image")]
     pub scale: f64,
@@ -273,11 +278,8 @@ pub(super) async fn draw_with(
             ImageFrame::None => snapshot::Frame::None,
         },
         matte: png.matte.clone(),
-        width: png.width(),
-        height: png.height(),
+        size: png.size()?,
         scale: png.scale,
-        grow: png.height.is_none(),
-        fit_width: png.width.is_none() && png.frame == ImageFrame::Card,
         browser: browser::find(png.browser.as_deref())?,
         transport: browser::Transport::default(),
         sandbox: browser::Sandbox::chosen(png.browser_no_sandbox),
@@ -372,13 +374,7 @@ async fn write_apng(path: PathBuf, frames: Vec<snapshot::PlaybackFrame>) -> Resu
 
 /// Fails when the image options are out of range or don't apply.
 fn check_drawing(png: &Png, comparison: bool) -> Result<()> {
-    snapshot::validate_settings(
-        png.width(),
-        png.height(),
-        png.scale,
-        png.progress,
-        Duration::from_secs(png.timeout.unwrap_or(60)),
-    )?;
+    snapshot::validate_settings(png.size()?, png.scale, png.progress, Duration::from_secs(png.timeout.unwrap_or(60)))?;
     ensure!(
         comparison || (png.mode.is_none() && png.progress.is_none() && png.side.is_none() && !png.plays()),
         "--mode, --progress, --side, --frames and --apng apply to comparisons"
@@ -420,6 +416,7 @@ pub(super) fn ready_to_draw(png: &Png, comparison: Option<bool>) -> Result<()> {
     if images.is_empty() {
         return Ok(());
     }
+    png.size()?;
     ensure!(
         png.frames.is_none() || png.frames != png.apng,
         "--frames and --apng need different paths"

@@ -81,6 +81,11 @@ const parsers: Record<string, (message: Fields) => RendererMessage | undefined> 
     if (message.ratio < rendererLimits.aspect.min || message.ratio > rendererLimits.aspect.max) return undefined
     return {type: 'aspect', ratio: message.ratio}
   },
+  width(message) {
+    if (!keys(message, [...envelopeKeys, 'px']) || !finite(message.px) || message.px <= 0) return undefined
+    if (message.px > rendererLimits.maxWidth) return undefined
+    return {type: 'width', px: message.px}
+  },
   steps,
   open,
   error(message) {

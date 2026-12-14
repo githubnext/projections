@@ -402,6 +402,13 @@ export type RendererMessage =
    */
   | {type: 'aspect'; ratio: number}
   /**
+   * The frame width, CSS px, at which the renderer draws its content whole at its own size, with the room it keeps
+   * around it (the union of every frame of the transition, so it doesn't change while scrubbing). A host that sizes
+   * its box to the content, such as an image that hugs it (`projections show --png`), gives the frame this width.
+   * Optional; renderers whose content fills whatever width they are given omit it. At most `rendererLimits.maxWidth`.
+   */
+  | {type: 'width'; px: number}
+  /**
    * Progress values where the host may hold during playback, and optionally how many step slots the presentation
    * spans (`slots`, see `timelineSlots`): more than the steps when some take extra time, such as reading what a step
    * removes, so the host's default pace scales with it rather than speeding up the motion.

@@ -273,16 +273,20 @@ function PresenceLead({change, text, separated}: {change: string; text: string; 
  * tolerance sits at its end as the same kind of toggle, and so does the count of items whose generated values were
  * regenerated from the same inputs ("N regenerated"), after what the Changes scope hides ("57 unchanged tables hidden ·
  * Show all") and, with a verification, the structural rule violations (`VerificationFigure`). Figures that don't fit
- * move into a "…" popover.
+ * move into a "…" popover, unless the bar wraps (`wrap`): then every figure shows, on as many lines as it takes, as a
+ * static image needs, which can't open the popover. `summaryBarWidth` says how wide it is with every figure on one line.
  */
 export function SummaryBar({
   projection: p,
   className,
   room,
   anchor,
+  wrap = false,
 }: {
   projection: ProjectionController
   className?: string
+  /** Shows every figure, wrapping onto more lines rather than moving figures into the "…" popover. */
+  wrap?: boolean
   /** The element whose width the bar may take, when the bar is as wide as its content (`StageFoot`). */
   room?: RefObject<HTMLElement | null>
   /** What the "…" popover opens against (`StageFoot`'s whole foot), instead of above the "…" and the legend's band. */
@@ -295,12 +299,13 @@ export function SummaryBar({
   const sentence = figuresSentence(figures, p.comparing, undefined, p.presence)
   const lead = presenceLabel(p.presence)
   const rules = verificationFitKey(p)
-  const shown = useSummaryFit(
+  const fitted = useSummaryFit(
     bar,
     figures.length,
     `${sentence}|${within}|${regenerated}|${rules}|${p.comparing}|${p.scope === 'changes' ? (scopeHiddenShort(p.scopeHidden) ?? '') : ''}`,
     room,
   )
+  const shown = wrap ? figures.length : fitted
   const hidden = figures.slice(shown)
   // Without a foot to open against, the popover opens above the "…" and the legend's band (`bandAnchor`), read when placed.
   const band = useRef({getBoundingClientRect: () => bandAnchor(bar.current)})
@@ -314,7 +319,10 @@ export function SummaryBar({
       className={cn(
         'ph-summary-bar pj:relative pj:flex pj:h-[calc(1.75rem_+_1px)] pj:min-w-0 pj:shrink-0 pj:items-center pj:gap-1 pj:overflow-hidden pj:border-t pj:border-divider pj:bg-surface-header pj:[--pj-summary-surface:var(--pj-surface-header)] pj:px-[calc((1.75rem_-_1cap)/2_-_0.25rem_-_0.1em)] pj:text-xs pj:text-muted-foreground',
         className,
+        // Wrapping, the fixed content at the end takes a line of its own when the figures leave it no room.
+        wrap && 'pj:h-auto pj:min-h-[calc(1.75rem_+_1px)] pj:flex-wrap pj:py-0.5',
       )}
+      data-wrap={wrap ? '' : undefined}
     >
       {/* Every figure once more, unseen and clipped to the bar, for measuring what fits (useSummaryFit). */}
       <div
@@ -333,9 +341,21 @@ export function SummaryBar({
           way first where the end needs more room. */}
       <span aria-hidden="true" className="ph-summary-lead pj:min-w-0 pj:flex-1" />
       {/* Tight, the figures' "…" keeps its room, unless the presence lead is here to give way instead. */}
-      <span className={cn('ph-summary-centre pj:flex pj:min-w-0 pj:items-center pj:gap-1', !lead && 'pj:in-data-tight:shrink-0')}>
+      <span
+        className={cn(
+          'ph-summary-centre pj:flex pj:min-w-0 pj:items-center pj:gap-1',
+          !lead && !wrap && 'pj:in-data-tight:shrink-0',
+          wrap && 'pj:flex-wrap pj:justify-center',
+        )}
+      >
         {lead && <PresenceLead change={p.presence.change} text={lead} separated={figures.length > 0} />}
-        <ul className="ph-summary-figures pj:flex pj:min-w-0 pj:items-center pj:overflow-x-clip" aria-label={sentence}>
+        <ul
+          className={cn(
+            'ph-summary-figures pj:flex pj:min-w-0 pj:items-center pj:overflow-x-clip',
+            wrap && 'pj:flex-wrap pj:justify-center pj:overflow-x-visible',
+          )}
+          aria-label={sentence}
+        >
           {figures.slice(0, shown).map((figure, index) => (
             <Figure key={figure.key} projection={p} figure={figure} first={index === 0} />
           ))}
@@ -374,7 +394,9 @@ export function SummaryBar({
       <span
         data-summary-trail=""
         className={cn(
-          'ph-summary-trail pj:flex pj:flex-1 pj:items-center pj:justify-end pj:gap-1 pj:whitespace-nowrap pj:has-[*]:ps-2 pj:in-data-tight:min-w-0',
+          'ph-summary-trail pj:flex pj:flex-1 pj:items-center pj:justify-end pj:gap-1 pj:whitespace-nowrap pj:has-[*]:ps-2',
+          // Tight, its words give way to the "…"; wrapping, there is none, and it keeps them whole.
+          !wrap && 'pj:in-data-tight:min-w-0',
           // As wide as its content (in the stage's foot), the bar keeps as much after its end as the lead's gap before
           // the figures, so it sits evenly around them.
           room && 'pj:has-[*]:pe-1',

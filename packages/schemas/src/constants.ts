@@ -161,6 +161,12 @@ export const maxKindNounLength = 64
 export const maxKinds = 64
 /** The longest kind a definition's `presentation.kinds` names, in characters. */
 export const maxKindLength = 256
+/** The most data fields one kind's presentation presents (`presentation.kinds.<kind>.fields`). */
+export const maxKindFields = 16
+/** The longest data field name a kind's `fields` names, in characters. */
+export const maxKindFieldLength = 64
+/** The longest phrase a kind's field presentation gives it (`presentation.kinds.<kind>.fields.<field>.phrase`), in characters. */
+export const maxFieldPhraseLength = 64
 /** The shortest playback `presentation.durationMs` may set, in milliseconds: half a second. */
 export const minDurationMs = 500
 /** The longest playback `presentation.durationMs` may set, in milliseconds: two minutes. */

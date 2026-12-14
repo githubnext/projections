@@ -6,6 +6,9 @@ use serde_json::{Value, json};
 
 pub use projections_extractor_sdk::{Program, Trust};
 
+mod phrases;
+pub use phrases::{FIELD_PHRASES, FieldPhrase, field_phrases};
+
 /// Each built-in extractor's candidacy rules, by extractor: what it accepts and how it selects its inputs, for callers
 /// that propose definitions without running it (`projections explore`). They are the extractor's own rules, exposed by
 /// its crate, so a caller calls them rather than restating them and can't drift from the extractor.

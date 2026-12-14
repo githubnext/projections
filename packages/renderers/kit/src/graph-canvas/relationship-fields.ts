@@ -32,18 +32,32 @@ export function ambiguousPairs(model: Pick<ComparisonModel, 'relationships' | 'e
 }
 
 /**
+ * A relationship's data field named by a line's key (`relationshipLines`): the key, or `label` and `kind` after `data.`
+ * (a data field named like the relationship's own label or kind, `data.kind`); `undefined` for its own label and kind,
+ * which aren't data fields. Any other key is a data field's name as written, `data.version` included.
+ */
+function dataField(key: string): string | undefined {
+  if (key === 'data.label' || key === 'data.kind') return key.slice('data.'.length)
+  return key === 'label' || key === 'kind' ? undefined : key
+}
+
+/**
  * Each card's lines for the modified relationships into it, by the card's row: what changed in each relationship
- * (`relationshipLines`, or `pick`'s lines), its key led by the card it comes from (`← checkout version`) and marked as
- * the relationship's (`FieldLine.of`). Where the edge label rule names the kinds joining two cards (`kindsAmbiguous`:
- * an Aspire resource that both references and waits for another), the key names the kind too, by its declared label
+ * (`relationshipLines`, or `pick`'s lines), marked as the relationship's (`FieldLine.of`) and led by the card it comes
+ * from. A field whose relationship kind declares a phrase for it (`phrase`, the definition's
+ * `presentation.kinds.<kind>.fields.<field>.phrase`) reads as that card, the phrase and the change on one line
+ * (`@acme/web requires ^5.1.0 → ^5.2.0`, `FieldLine.phrase`); any other keeps its name after the card it comes from
+ * (`← checkout version`). Where the edge label rule names the kinds joining two cards (`kindsAmbiguous`: an Aspire
+ * resource that both references and waits for another), that name also says the kind, by its declared label
  * (`declaredKindLabels`), else its identifier as written (`← webfrontend (waits for) conditional`), so their lines
- * tell them apart; a card one kind joins needs no kind. A
- * relationship whose ends moved to other rows is drawn as its old and new routes instead (an end renamed within its row
- * hasn't moved), and one into a card the model doesn't draw has none.
+ * tell them apart; a card one kind joins needs no kind. A relationship whose ends moved to other rows is drawn as its
+ * old and new routes instead (an end renamed within its row hasn't moved), and one into a card the model doesn't draw
+ * has none.
  */
 export function relationshipFieldLines(
   model: Pick<ComparisonModel, 'entities' | 'relationships' | 'entityRow'> & Partial<Pick<ComparisonModel, 'before' | 'after'>>,
   pick: (row: EntityChange<Relationship>) => readonly FieldLine[] | undefined = relationshipLines,
+  phrase: (kind: string, field: string) => string | undefined = () => undefined,
 ): Map<string, FieldLine[]> {
   const rows = new Map<string, EntityChange<Entity>>(model.entities.map(row => [row.id, row]))
   const lines = new Map<string, FieldLine[]>()
@@ -63,7 +77,14 @@ export function relationshipFieldLines(
     const named = kindsAmbiguous(kinds.get(JSON.stringify([source ?? after.from, target])) ?? 0)
     const lead = named ? `← ${from} (${kindLabel(after.kind) ?? after.kind})` : `← ${from}`
     const own = lines.get(target) ?? []
-    for (const line of found) own.push({...line, key: `${lead} ${line.key}`, of: [row.id]})
+    for (const line of found) {
+      const field = dataField(line.key)
+      const declared = field === undefined ? undefined : phrase(after.kind, field)
+      // A declared phrase is its kind's own words, so it needs no kind to tell it apart (`lead`).
+      own.push(
+        declared === undefined ? {...line, key: `${lead} ${line.key}`, of: [row.id]} : {...line, key: from, phrase: declared, of: [row.id]},
+      )
+    }
     lines.set(target, own)
   }
   return lines

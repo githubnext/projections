@@ -243,3 +243,21 @@ export const hashShownLength = 12
 
 /** Most characters of a renderer's alert a stage's arrival diagnostics quote (`frameState`). */
 export const alertLength = 160
+
+// measure/dashes.ts
+
+/** The least alpha a stroke shows with: fainter, it draws nothing a reader sees, in a dash's gaps or anywhere. */
+export const strokeShownAlpha = 0.01
+/**
+ * How much more than the opacity around them a dashed edge and a stroke under it may be drawn with together, before
+ * the stroke counts as showing in the dashes' gaps rather than fading out as they fade in (`dashUnderlays`).
+ */
+export const dashCrossfadeSlack = 0.01
+/** How many points along each outline `dashUnderlays` compares two strokes' geometry at. */
+export const outlineSamples = 64
+/** The share of a stroke's outline that must run within a dashed edge's reach for it to show along that edge's gaps. */
+export const outlineShare = 0.9
+/** CSS px two outlines' matching points may lie apart and still be one outline drawn twice, its dashes in one place. */
+export const outlineCoincidence = 0.01
+/** The least alpha a fill hides what is under it with: a dashed shape filled this opaque covers a stroke inside it. */
+export const opaqueFillAlpha = 0.99

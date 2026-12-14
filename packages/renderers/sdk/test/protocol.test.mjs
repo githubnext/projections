@@ -222,11 +222,24 @@ test('parseHostMessage validates structure and envelope', () => {
     hidden: {color: 'teal'},
     odd: {color: '#ff0000'},
     blank: {noun: {singular: ' ', plural: 'x'}},
+    // A field's phrase passes as declared; a blank or overlong one, or a field without one, is dropped.
+    dependencies: {fields: {version: {phrase: 'requires'}, resolved: {}, range: {phrase: ' '}, pin: {phrase: '𝑥'.repeat(65)}}},
+    'depends-on': {fields: {version: {phrase: '𝑥'.repeat(64)}}},
+    // Parsed from JSON, as a host's message is: a field named `__proto__` is an own field like any other.
+    proto: JSON.parse('{"fields": {"__proto__": {"phrase": "requires"}}}'),
   }
   assert.deepEqual(parseHostMessage(envelope({...init, projection: {...init.projection, kinds}}), channel).projection, {
     ...init.projection,
-    kinds: {secret: kinds.secret, hidden: kinds.hidden},
+    kinds: {
+      secret: kinds.secret,
+      hidden: kinds.hidden,
+      dependencies: {fields: {version: {phrase: 'requires'}}},
+      'depends-on': kinds['depends-on'],
+      proto: {fields: JSON.parse('{"__proto__": {"phrase": "requires"}}')},
+    },
   })
+  const proto = parseHostMessage(envelope({...init, projection: {...init.projection, kinds}}), channel).projection.kinds.proto.fields
+  assert.ok(Object.hasOwn(proto, '__proto__'))
   assert.deepEqual(
     parseHostMessage(envelope({...init, projection: {...init.projection, kinds: 'red'}}), channel).projection,
     init.projection,
@@ -1474,6 +1487,37 @@ test("a renderer's rendered carries its frame's size only to a host that reads i
   manual.rendered(1)
   assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 320}})
   manual.dispose()
+})
+
+test("a frame that runs no animation frames still acknowledges its renderer's paint at its new size", () => {
+  const fake = fakeWindow()
+  const resizes = new Set()
+  const view = {
+    ...fake.view,
+    innerWidth: 1280,
+    innerHeight: 480,
+    // The browser throttles the frame (hidden, offscreen or occluded): its animation frames never run.
+    requestAnimationFrame: () => 0,
+    cancelAnimationFrame: noop,
+    addEventListener: (type, listener) => (type === 'resize' ? resizes.add(listener) : fake.view.addEventListener(type, listener)),
+    removeEventListener: (type, listener) => (type === 'resize' ? resizes.delete(listener) : fake.view.removeEventListener(type, listener)),
+  }
+  const init = {type: 'init', mode: 'extraction', extraction, projection: {id: 'p', title: 'P', renderer: 'graph'}, ...environment}
+  const client = connectRenderer({}, {capabilities: {changeHighlighting: 'none'}, window: view})
+  const rendered = () => parseRendererMessage(fake.posted.at(-1).data, channel)
+  fake.deliver(envelope({...init, paintSize: true}))
+  client.rendered(1)
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 480}})
+  // The host grows the frame; the renderer's paint is acknowledged before the resize counts as painted.
+  view.innerWidth = 1276
+  view.innerHeight = 767
+  for (const listener of resizes) listener()
+  client.rendered(1)
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 480}})
+  // The paint fallback acknowledges it again at the size the frame was resized to, as a renderer's own does.
+  fake.expire()
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1276, height: 767}})
+  client.dispose()
 })
 
 test("a renderer that holds its acknowledgement is acknowledged for after a resize only while it doesn't, for its latest document", () => {

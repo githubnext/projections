@@ -136,3 +136,90 @@ fn a_new_extraction_records_its_built_ins_default_noun_unless_the_definition_dec
             .is_none()
     );
 }
+
+#[test]
+fn a_new_extraction_records_its_built_ins_field_phrases_where_the_definition_declares_none() {
+    let recorded = |extractor: &str, presentation: Value| {
+        let mut definition = json!({"id": "x", "extractor": extractor, "renderer": "dependencies"});
+        if !presentation.is_null() {
+            definition["presentation"] = presentation;
+        }
+        let definition = validate_definition(&definition).unwrap();
+        assert_eq!(validate_definition(&definition).unwrap(), definition);
+        crate::artifact::recorded_definition(&definition)["presentation"]["kinds"].clone()
+    };
+    let requires = json!({"version": {"phrase": "requires"}});
+    let npm = recorded("workspace-dependencies", Value::Null);
+    for kind in ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"] {
+        assert_eq!(npm[kind], json!({"fields": requires}), "{kind}");
+    }
+    assert_eq!(
+        recorded("go-dependencies", Value::Null),
+        json!({"depends-on": {"fields": requires}})
+    );
+    assert_eq!(
+        recorded("composer-dependencies", Value::Null)["replaces"],
+        json!({"fields": {"version": {"phrase": "replaces"}}})
+    );
+    // The definition's own phrase wins, and its other settings for the kind and field stay beside the default.
+    let own = recorded(
+        "workspace-dependencies",
+        json!({"kinds": {
+            "dependencies": {"color": "blue", "fields": {"version": {"phrase": "wants"}}},
+            "devDependencies": {"color": "teal", "fields": {"resolved": {}}},
+        }}),
+    );
+    assert_eq!(
+        own["dependencies"],
+        json!({"color": "blue", "fields": {"version": {"phrase": "wants"}}})
+    );
+    assert_eq!(
+        own["devDependencies"],
+        json!({"color": "teal", "fields": {"resolved": {}, "version": {"phrase": "requires"}}})
+    );
+    // Dependencies that carry no requirement have none.
+    for extractor in [
+        "cargo-dependencies",
+        "nuget-dependencies",
+        "swift-package-dependencies",
+        "repository-map",
+    ] {
+        assert_eq!(recorded(extractor, Value::Null), Value::Null, "{extractor}");
+    }
+    // A definition that presents as many kinds as it may gets no more.
+    let full: serde_json::Map<String, Value> = (0..64).map(|index| (format!("kind{index}"), json!({"color": "blue"}))).collect();
+    let kinds = recorded("go-dependencies", json!({"kinds": full}));
+    assert_eq!(kinds.as_object().unwrap().len(), 64);
+    assert!(kinds.get("depends-on").is_none());
+}
+
+#[test]
+fn a_kinds_field_phrases_are_validated() {
+    let presenting = |fields: Value| {
+        validate_definition(&json!({
+            "id": "x", "extractor": "repository-map", "renderer": "graph",
+            "presentation": {"kinds": {"depends-on": {"fields": fields}}},
+        }))
+    };
+    let accepted = presenting(json!({"version": {"phrase": "requires"}})).unwrap();
+    assert_eq!(
+        accepted["presentation"]["kinds"]["depends-on"]["fields"],
+        json!({"version": {"phrase": "requires"}})
+    );
+    for (fields, message) in [
+        (json!({"version": {"phrase": " "}}), "phrase must be text of 1 to 64 characters"),
+        (
+            json!({"version": {"phrase": "x".repeat(65)}}),
+            "phrase must be text of 1 to 64 characters",
+        ),
+        (json!({"version": {"noun": "range"}}), "noun"),
+        (json!({"": {"phrase": "requires"}}), "invalid field"),
+        (
+            Value::Object((0..17).map(|index| (format!("f{index}"), json!({"phrase": "requires"}))).collect()),
+            "at most 16 fields",
+        ),
+    ] {
+        let error = presenting(fields.clone()).unwrap_err();
+        assert!(format!("{error:#}").contains(message), "{fields}: {error:#}");
+    }
+}

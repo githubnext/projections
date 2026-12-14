@@ -28,6 +28,13 @@ export function useKindNoun(): (kind: string) => SummaryNoun | undefined {
 export const DefinedKindNouns = createContext<(kind: string) => SummaryNoun | undefined>(() => undefined)
 
 /**
+ * The phrases the definition declares for its kinds' data fields (`presentation.kinds.<kind>.fields.<field>.phrase`,
+ * `declaredFieldPhrase`): `undefined` for a field it declares none for, and outside a kit renderer. The graph canvas
+ * reads a relationship's changed field with it on the card the relationship points to (`relationshipFieldLines`).
+ */
+export const DefinedFieldPhrases = createContext<(kind: string, field: string) => string | undefined>(() => undefined)
+
+/**
  * A kind's word on a card's kind line and a boundary's heading, in this order: the definition's declared singular
  * (`presentation.kinds.<kind>.noun.singular`), exactly as declared; else the renderer's own word (`builtIn`, such as
  * the graph renderers' `kindLabels`); else `undefined`, and the kind line shows the kind as written

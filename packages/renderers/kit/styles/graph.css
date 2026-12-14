@@ -348,8 +348,9 @@
 /*
  * The footer strip floats over the stage's foot, above what the host overlays there (`stage-inset-bottom`): the stage
  * runs under both to the frame's bottom edge, and the drawing scrolls under them, keeping its last row clear of them
- * (`LaidOutGraph` pads its foot by the strip's reach, see `useGraphPadding`). Only its controls and a truncated caption take the pointer; elsewhere it falls
- * through to the drawing.
+ * (`LaidOutGraph` pads its foot by the strip's reach, see `useGraphPadding`; while the strip is blank, the drawing is
+ * centred across its band). Only its controls and a truncated caption take the pointer; elsewhere it falls through to
+ * the drawing.
  */
 .graph-footer {
   position: absolute;

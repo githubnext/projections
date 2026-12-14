@@ -4,6 +4,7 @@ import {classifyChange, mixedChange} from '../../emphasis.js'
 import type {TransitionNode} from '../../graph-transition.js'
 import {SvgChangeStatus} from '../components.js'
 import {displayed, groupHeading} from './cards.js'
+import {plainBorderProps} from './card-change.js'
 import {CardIcon} from './card-icon.js'
 import {cardIconRoom, hasIcon} from '../../card-icons.js'
 import type {Drawing} from './drawing.js'
@@ -44,6 +45,7 @@ export function GroupNode({node, drawing, holdsChanges = false}: {node: Transiti
         height={node.height}
         rx="8"
         style={{fill: 'none', strokeDasharray: '1.5 3', strokeLinecap: 'round'}}
+        {...plainBorderProps(classifyChange(node), emphasis)}
       />
       {isDrawn(emphasis) && (
         <rect

@@ -28,8 +28,8 @@ export function GraphFooter(props: {
   sharedOpen: boolean
   setSharedOpen: (open: boolean | ((open: boolean) => boolean)) => void
   onSelect: (id: string) => void
-  /** Told how far the strip reaches up from the stage's bottom edge, CSS px, whenever it changes; 0 while it isn't drawn. */
-  onRoom: (room: number) => void
+  /** Told the room the strip takes at the stage's foot (`StripRoom`) whenever it changes. */
+  onRoom: (room: StripRoom) => void
   /** The relationships of the arrow being inspected, when it draws more than one (an edge label's, `DrawnLink.members`). */
   picked?: readonly {id: string; name: string}[] | undefined
   /** Closes the list of `picked` relationships, once one is chosen. */
@@ -38,8 +38,11 @@ export function GraphFooter(props: {
   const {caption, strip, shared, nodeById, sharedOpen, setSharedOpen, onSelect, onRoom, picked, onPicked} = props
   const speaks = caption !== '' || shared.length > 0 || picked !== undefined
   const drawn = strip === 'reserved' || (strip === 'needed' && speaks)
+  // A reserved strip with nothing to offer (no shared dependencies, no arrow's relationships) is blank until something
+  // is focused.
+  const blankUnfocused = strip === 'reserved' && shared.length === 0 && picked === undefined
   const element = useRef<HTMLDivElement>(null)
-  useStripRoom(element, drawn, onRoom)
+  useStripRoom(element, drawn, blankUnfocused, onRoom)
   const text = useRef<HTMLSpanElement>(null)
   const truncated = useTruncated(text, caption)
   return (
@@ -96,28 +99,57 @@ export function GraphFooter(props: {
   )
 }
 
+/** The room the footer strip takes at the stage's foot, CSS px. */
+export interface StripRoom {
+  /** How far the strip reaches up from the stage's bottom edge; 0 while it isn't drawn. */
+  reach: number
+  /**
+   * The strip's own height where it is blank until something is focused (reserved, with no shared dependencies to
+   * offer), so that until then the stage shows through it; else 0. `useGraphPadding` centres the unfocused drawing
+   * across it.
+   */
+  blank: number
+}
+
+/** No footer strip. */
+export const noStrip: StripRoom = {reach: 0, blank: 0}
+
 /**
  * Measures how far the strip (`element`) reaches up from the bottom edge of the stage it floats over (its parent) while
- * it is `drawn`, and tells `onRoom`; 0 while it isn't drawn. It is measured again whenever the strip, the stage (which a
- * notice under it shortens) or the frame resizes, and when the host's `stage-inset-bottom`, which places it, changes.
+ * it is `drawn`, and its height where it is blank until something is focused (`blankUnfocused`), and tells `onRoom`;
+ * `noStrip` while it isn't drawn. It is measured again whenever the strip, the stage (which a notice under it shortens)
+ * or the frame resizes, and when the host's `stage-inset-bottom`, which places it, changes.
  */
-function useStripRoom(element: RefObject<HTMLDivElement | null>, drawn: boolean, onRoom: (room: number) => void): void {
+function useStripRoom(
+  element: RefObject<HTMLDivElement | null>,
+  drawn: boolean,
+  blankUnfocused: boolean,
+  onRoom: (room: StripRoom) => void,
+): void {
   const insetBottom = useStageInsetBottom()
   useLayoutEffect(() => {
     const strip = element.current
     const stage = strip?.parentElement
     if (!drawn || !strip || !stage) {
-      onRoom(0)
+      onRoom(noStrip)
       return undefined
     }
-    const measure = () => onRoom(Math.max(0, Math.ceil(stage.getBoundingClientRect().bottom - strip.getBoundingClientRect().top)))
+    let last = noStrip
+    const measure = () => {
+      const box = strip.getBoundingClientRect()
+      const reach = Math.max(0, Math.ceil(stage.getBoundingClientRect().bottom - box.top))
+      const blank = blankUnfocused ? Math.min(reach, Math.round(box.height)) : 0
+      if (reach === last.reach && blank === last.blank) return
+      last = {reach, blank}
+      onRoom(last)
+    }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(strip)
     observer.observe(stage)
     observer.observe(strip.ownerDocument.documentElement)
     return () => observer.disconnect()
-  }, [element, drawn, onRoom, insetBottom])
+  }, [element, drawn, blankUnfocused, onRoom, insetBottom])
 }
 
 /**

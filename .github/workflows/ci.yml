@@ -275,7 +275,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.browser != '[]'
     name: browser (${{ matrix.name }})
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:

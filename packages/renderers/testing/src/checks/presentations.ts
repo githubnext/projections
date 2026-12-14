@@ -35,6 +35,7 @@ const readOnly: ReadonlySet<ProbeCall> = new Set<ProbeCall>([
   'headerCounts',
   'accents',
   'dashes',
+  'dashUnderlays',
   'frames',
   'insets',
   'labels',

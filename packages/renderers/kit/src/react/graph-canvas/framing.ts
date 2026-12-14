@@ -10,6 +10,7 @@ import {useFrameSizing, useStageCover, useStageInset, useStageInsetBottom, useSt
 import {useOpeningFloor, useStageZoom} from '../zoom.js'
 import type {LaidOutGraphProps} from './drawing.js'
 import type {FocusArea} from '../../graph-canvas/focus.js'
+import {noStrip, type StripRoom} from './graph-footer.js'
 import {cutCardMargin, graphPadding, layoutEpsilon, pixelTolerance, strokeRoom} from '../../constants.js'
 
 /**
@@ -18,21 +19,39 @@ import {cutCardMargin, graphPadding, layoutEpsilon, pixelTolerance, strokeRoom} 
  * `useFraming`), so they line up with the host's column; and above it the host's `stage-inset-top`, where it sends
  * one, so the graph opens below what the host overlays on the frame's top. A host that says exactly what it overlays
  * (`stage-cover`) leaves the top to `useCoveredPadding`, which moves it down only where the fitted graph would reach.
- * Below it, at least `strip` (how far the footer strip floating over the stage's foot reaches up from the stage's
- * bottom edge, see `GraphFooter`) and `graphPadding` above that, so the drawing keeps clear of the strip as it is fitted,
- * opened, focused and scrolled to its end.
+ * Below it, at least the footer strip's reach (`strip`: how far the strip floating over the stage's foot reaches up
+ * from the stage's bottom edge, see `GraphFooter`) and `graphPadding` above that, so the drawing keeps clear of the
+ * strip as it is fitted, opened, focused and scrolled to its end. A strip that is blank until something is focused
+ * shows the stage through it, so its band is balanced across the drawing (`stripPadding`).
  */
-export function useGraphPadding(strip = 0): GraphPadding {
+export function useGraphPadding(strip: StripRoom = noStrip): GraphPadding {
   const x = useStageInset() ?? graphPadding
   const insetTop = useStageInsetTop()
   const insetBottom = useStageInsetBottom()
   // A host that says exactly what it overlays (`stage-cover`) leaves both ends to `useCoveredPadding`; one that gives
   // only bands keeps clear of them.
   const covered = Boolean(useStageCover())
-  const top = covered ? graphPadding : (insetTop ?? graphPadding)
+  const own = covered ? graphPadding : (insetTop ?? graphPadding)
   const band = covered ? graphPadding : Math.max(graphPadding, insetBottom ?? 0)
-  const y = strip > 0 ? Math.max(band, strip + graphPadding) : band
+  const {top, y} = stripPadding(own, band, strip)
   return useMemo(() => ({x, y, top}), [x, y, top])
+}
+
+/**
+ * The padding above (`top`) and below (`y`) a fitted graph, CSS px, from the space it keeps above it and below it
+ * without a footer strip, and the strip (`StripRoom`): below, at least the strip's reach and `graphPadding` above it.
+ * A strip that is blank until something is focused takes its height of the stage's foot all the same, so that focusing
+ * never refits or moves the drawing, but the stage shows through it: half its height moves from below the drawing to
+ * above it, as much as keeps the drawing clear of the strip once it shows, and what that leaves short is added above as
+ * well. Unfocused, the gap above the highest card then equals the gap from the lowest card to the strip's bottom edge,
+ * the stage's visible foot, as it does to the strip's top edge without one.
+ */
+export function stripPadding(top: number, below: number, strip: StripRoom): {top: number; y: number} {
+  if (strip.reach <= 0) return {top, y: below}
+  const y = Math.max(below, strip.reach + graphPadding)
+  if (strip.blank <= 0) return {top, y}
+  const shift = Math.max(0, Math.min(Math.floor(strip.blank / 2), y - strip.reach))
+  return {top: top + strip.blank - shift, y: y - shift}
 }
 
 /** The space around a fitted graph, CSS px: across, below, and above it (`useGraphPadding`). */
@@ -101,8 +120,8 @@ export function useFraming(transition: GraphTransition, diff: boolean) {
  * without an area fits everything whatever the floor. Zoom
  * enlarges it. All of it comes from the framing (every layout the transition passes through), so the scale only
  * changes with the frame, never while scrubbing. `hold` keeps a drawn scale across a new layout (see
- * `StageZoomOptions.hold`). `strip` is the room the footer strip takes at the stage's foot (`useGraphPadding`). Also
- * reads the theme's border widths.
+ * `StageZoomOptions.hold`). `strip` is the room the footer strip takes at the stage's foot (`StripRoom`, see
+ * `useGraphPadding`). Also reads the theme's border widths.
  */
 export function useGraphZoom(
   scroller: RefObject<HTMLDivElement | null>,
@@ -113,7 +132,7 @@ export function useGraphZoom(
   orientation: 'vertical' | 'horizontal' = 'vertical',
   drawn: readonly ContentBox[] = [],
   hold?: HeldScale,
-  strip = 0,
+  strip: StripRoom = noStrip,
 ) {
   const {area, request} = focus
   const floor = useOpeningFloor(scroller, framing)
@@ -158,8 +177,8 @@ export function useGraphZoom(
   const insetTop = useStageInsetTop()
   const insetBottom = useStageInsetBottom()
   const bands = useMemo(
-    () => ({top: covered ? (insetTop ?? 0) : 0, bottom: Math.max(covered ? (insetBottom ?? 0) : 0, strip)}),
-    [covered, insetTop, insetBottom, strip],
+    () => ({top: covered ? (insetTop ?? 0) : 0, bottom: Math.max(covered ? (insetBottom ?? 0) : 0, strip.reach)}),
+    [covered, insetTop, insetBottom, strip.reach],
   )
   const opening = useMemo(
     () =>

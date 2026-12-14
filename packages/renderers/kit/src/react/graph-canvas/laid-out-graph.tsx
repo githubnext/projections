@@ -11,7 +11,7 @@ import {useFraming, useGraphZoom} from './framing.js'
 import {focusArea, type FocusArea} from '../../graph-canvas/focus.js'
 import {boundariesHoldingChanges} from '../../graph-canvas/holds-changes.js'
 import {EntityCard} from './entity-card.js'
-import {GraphFooter} from './graph-footer.js'
+import {GraphFooter, noStrip, type StripRoom} from './graph-footer.js'
 import {EdgeOrigins} from './edge-origins.js'
 import {Arrowheads, drawnLinks, GraphLink, linkRecedes, RaisedLink, raisedLinks} from './graph-link.js'
 import {GroupNode} from './group-node.js'
@@ -41,8 +41,8 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   const target = useMemo(() => (diff ? transition.diff : transition(progress)), [diff, transition, progress])
   const {framing, bounds, flush} = useFraming(transition, diff)
   const scroller = useRef<HTMLDivElement>(null)
-  // How far the footer strip, floating over the stage's foot, reaches up from the stage's bottom edge (`GraphFooter`).
-  const [strip, setStrip] = useState(0)
+  // The room the footer strip, floating over the stage's foot, takes there (`GraphFooter`).
+  const [strip, setStrip] = useState<StripRoom>(noStrip)
   // What was drawn last, as of the last render: a new view moves from it.
   const [drawnLast, setDrawnLast] = useState<Drawn>()
   // The synthetic relationships under the pointer and under keyboard focus, by key: the SDK rings only entities.
@@ -172,11 +172,12 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
           {...(request?.id === undefined ? {} : {[opensFocusAttribute]: ''})}
           role="region"
           aria-label="Scrollable graph"
+          aria-busy={props.busy ? 'true' : undefined}
           tabIndex={0}
           ref={scroller}
           data-zoom={zoom}
           // What reveals a card (the SDK's `revealAlong`) keeps it clear of the strip floating over the stage's foot.
-          style={{'--pk-fit-top': `${top}px`, '--pk-fit-bottom': `${bottom}px`, scrollPaddingBottom: `${strip}px`} as CSSProperties}
+          style={{'--pk-fit-top': `${top}px`, '--pk-fit-bottom': `${bottom}px`, scrollPaddingBottom: `${strip.reach}px`} as CSSProperties}
         >
           {!nodes.length ? (
             <div className="empty-state" role="status">

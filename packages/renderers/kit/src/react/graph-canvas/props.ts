@@ -133,9 +133,10 @@ export interface GraphCanvasProps extends RendererProps {
   changedFields?: ((row: EntityChange<Entity>) => readonly FieldLine[] | undefined) | undefined
   /**
    * Diff mode's field changes of a modified relationship (a dependency's version range, a call's weight), drawn on the
-   * card it points to after that card's own, each led by the card it comes from (`← checkout version`), and by its
-   * kind when relationships of more than one kind join the two cards (`← web (waits for) conditional`): by default
-   * every data field that changed (`relationshipLines`). A relationship whose ends changed is drawn as its old and new
+   * card it points to after that card's own, each led by the card it comes from: in the phrase the definition declares
+   * for the field (`presentation.kinds.<kind>.fields.<field>.phrase`, `@acme/web requires ^5.1.0 → ^5.2.0`), else by
+   * the field's name (`← checkout version`), and by its kind when relationships of more than one kind join the two
+   * cards (`← web (waits for) conditional`). By default every data field that changed (`relationshipLines`). A relationship whose ends changed is drawn as its old and new
    * routes instead. `false` draws none, for a renderer that shows them another way.
    */
   changedRelationshipFields?: ((row: EntityChange<Relationship>) => readonly FieldLine[] | undefined) | false | undefined

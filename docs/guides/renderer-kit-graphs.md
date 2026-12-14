@@ -30,19 +30,20 @@ the union layout places it and carries its change mark, while the host's summary
 bar handles the change counts (see
 [Presentation helpers and components](renderer-kit-components.md#presentation-helpers-and-components)).
 For modified cards, `changedFields(row)` supplies the field-level changes drawn
-inline. A modified relationship's changes (a dependency's version requirement)
-are drawn on the card it points to, each led by the card it comes from, and by
-its kind where more than one kind joins the two
-(`← webfrontend (waits for) conditional`): every data field that changed
-(`relationshipLines`), or what `changedRelationshipFields(row)` returns (`false`
-draws none). A change the card's detail already shows isn't repeated, and a
-relationship whose ends changed is drawn as its old and new routes. Diff cards
-show their data in full (`diffCardText`), wrapped with `wrapText`, the card
-expanding to hold it. Lines break only between words: after a space or one of
-`, . _ / - :`, or before a capital inside a camelCase name or a `(`, `[` or `<`
-that opens an argument list, index or generic. Only a word longer than a line is
-cut with an ellipsis, whole in the card's tooltip; past six lines, the card says
-the full value is in the detail panel.
+inline. A modified relationship's changes (a dependency's version requirement, a
+call's weight) are drawn on the card it points to, each led by the card it comes
+from in the field's declared phrase (`checkout requires 2.3.1 → 2.4.0`), else by
+its name, and its kind where more than one joins the two cards
+(`← webfrontend (waits for) conditional`): every changed data field
+(`relationshipLines`), or `changedRelationshipFields(row)`. A change the card's
+detail already shows isn't repeated, and a relationship whose ends changed is
+drawn as its old and new routes. Diff cards show their data in full
+(`diffCardText`), wrapped with `wrapText`, the card expanding to hold it. Lines
+break only between words: after a space or one of `, . _ / - :`, or before a
+capital inside a camelCase name or a `(`, `[` or `<` that opens an argument
+list, index or generic. Only a word longer than a line is cut with an ellipsis,
+whole in the card's tooltip; past six lines, the card says the full value is in
+the detail panel.
 
 **Edge labels**: see [Renderer kit: edge labels](renderer-kit-edge-labels.md).
 
@@ -114,10 +115,10 @@ the host's bands leave; its edges then move off cards they would cut, but never
 so far that a changed card it showed leaves the view.
 
 **Changing scope.** Switching between Changes and All moves the cards from one
-layout to the other (`viewChangeMs`), the card in view both scopes draw kept in
-place at the scale drawn. A fold's members open out of its card and fold back
-into it; a relationship only one scope draws stays on its cards and fades with
-them. Reduced motion draws the new layout at once, that card kept in place.
+layout to the other, slowing to a stop as they land (`viewChangeMix`; at once
+with reduced motion), the card in view both scopes draw kept in place at the
+scale drawn. A fold's members open out of its card and fold back into it; a
+relationship only one scope draws stays on its cards and fades with them.
 
 Hubs widen automatically to provide a separate port for each incoming
 relationship (`fanInWidths`). Routes from a sibling block are counted once

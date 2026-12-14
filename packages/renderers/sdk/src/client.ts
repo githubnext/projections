@@ -28,7 +28,7 @@ import {dispatch, echoedGeneration, replayed, resumeSession, type RendererHandle
 import {documentRequests} from './client/documents.js'
 import {fittingDetails} from './client/details.js'
 import {fittingIds} from './client/scope.js'
-import {afterFrames, paintAcknowledgements, resizesAcknowledged} from './client/painted-size.js'
+import {paintAcknowledgements, resizesAcknowledged} from './client/painted-size.js'
 import {bundledFontsTimeoutMs, aspectPrecision, paintFallbackMs, reportPrecision} from './constants.js'
 
 export type {RendererHandlers} from './client/host-messages.js'
@@ -257,7 +257,7 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
     post,
     latestInit: () => messages.get('init'),
     again: resizesAcknowledged(options.acknowledgeResizes),
-    schedule: callback => afterFrames(callback, view),
+    schedule: callback => afterPaint(callback, view),
   })
   const client: RendererClient = {
     channel,

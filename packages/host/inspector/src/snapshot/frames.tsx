@@ -1,7 +1,7 @@
 // How the snapshot page frames the stage, the legend and the summary bar (`SnapshotSettings.frame`).
 
 import {useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode} from 'react'
-import {ProjectionLegend, ProjectionStage, twoPaneMode, type ProjectionController} from '@githubnext/projections-host'
+import {keptPaneSelector, ProjectionLegend, ProjectionStage, twoPaneMode, type ProjectionController} from '@githubnext/projections-host'
 import {ScopedRoot} from '@githubnext/projections-host/ui/components'
 import {SummaryBar} from '@githubnext/projections-host/ui'
 import type {SnapshotSettings} from './settings.js'
@@ -153,6 +153,10 @@ export function SnapshotFrame({projection, settings, comparing, failure, labels}
   )
 }
 
+/** The stage's shown frame hosts: not the before pane it keeps, hidden, while one frame shows. */
+const shownFrameHosts = (box: HTMLElement) =>
+  [...box.querySelectorAll<HTMLElement>('.ph-frame-host')].filter(frame => !frame.closest(keptPaneSelector))
+
 /**
  * The height a stage of two panes asks for (`pairedHeight`), measured from the page as it lays out: its own box and its
  * panes' frames, again whenever either resizes. Undefined unless `enabled`.
@@ -165,9 +169,7 @@ function usePairedHeight(stage: {current: HTMLDivElement | null}, projection: Pr
     const box = stage.current
     if (!enabled || !box) return undefined
     const measure = () => {
-      const [first, second, ...more] = [...box.querySelectorAll<HTMLElement>('.ph-frame-host')].map(
-        frame => frame.getBoundingClientRect().height,
-      )
+      const [first, second, ...more] = shownFrameHosts(box).map(frame => frame.getBoundingClientRect().height)
       const next =
         first !== undefined && second !== undefined && !more.length
           ? pairedHeight({
@@ -207,7 +209,7 @@ function useRequestedWidth(
     const box = stage.current
     if (!enabled || !box) return undefined
     const measure = () => {
-      const frames = [...box.querySelectorAll<HTMLElement>('.ph-frame-host')].map(frame => frame.getBoundingClientRect())
+      const frames = shownFrameHosts(box).map(frame => frame.getBoundingClientRect())
       const [first, second] = frames
       const next =
         frames.length === reports.length

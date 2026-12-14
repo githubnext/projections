@@ -33,6 +33,11 @@ export interface RendererPayloads {
   endpoints: Record<Side, ProgressPayload>
   environment: RendererEnvironment
   init: InitPayload
+  /**
+   * The init side by side and swipe send their panes: `init` itself in every mode but diff, where it is the one a kept
+   * before pane holds while diff shows, so it is up to date, and needn't start over, when one of them shows again.
+   */
+  pairedInit: InitPayload
 }
 
 /**
@@ -68,37 +73,39 @@ export function createRendererPayloads(): Selector<[RendererPayloadsInput], Rend
     // Theme and motion changes reach renderers as environment messages, not a new init: the init takes the environment
     // of the call that makes it, and isn't remade when only the environment changes.
     let environment: {theme: RendererTheme; reducedMotion: boolean; selectable?: false}
-    const initOf = memo(
-      (
-        subject: ProjectionOptions['subject'],
-        id: string,
-        title: string,
-        declared: string | undefined,
-        name: string | undefined,
-        diff: boolean,
-        kinds: Kinds,
-        noun: Noun,
-        focus: RendererFocus | undefined,
-      ): InitPayload => {
-        const base = {
-          projection: {id, title, renderer: declared ?? name ?? '', ...(kinds ? {kinds} : {}), ...(noun ? {noun} : {})},
-          ...(focus ? {focus} : {}),
-          ...environment,
-          locale: locale(),
-        }
-        return subject.mode === 'extraction'
-          ? {...base, mode: 'extraction', extraction: subject.extraction}
-          : {
-              ...base,
-              mode: 'comparison',
-              before: subject.before,
-              after: subject.after,
-              comparison: subject.comparison,
-              ...(subject.review ? {review: subject.review} : {}),
-              ...(diff ? {comparisonMode: 'diff' as const} : {}),
-            }
-      },
-    )
+    const initOf = (
+      subject: ProjectionOptions['subject'],
+      id: string,
+      title: string,
+      declared: string | undefined,
+      name: string | undefined,
+      kinds: Kinds,
+      noun: Noun,
+      focus: RendererFocus | undefined,
+      diff: boolean,
+    ): InitPayload => {
+      const base = {
+        projection: {id, title, renderer: declared ?? name ?? '', ...(kinds ? {kinds} : {}), ...(noun ? {noun} : {})},
+        ...(focus ? {focus} : {}),
+        ...environment,
+        locale: locale(),
+      }
+      return subject.mode === 'extraction'
+        ? {...base, mode: 'extraction', extraction: subject.extraction}
+        : {
+            ...base,
+            mode: 'comparison',
+            before: subject.before,
+            after: subject.after,
+            comparison: subject.comparison,
+            ...(subject.review ? {review: subject.review} : {}),
+            ...(diff ? {comparisonMode: 'diff' as const} : {}),
+          }
+    }
+    // One memo for each, so switching between diff and another mode keeps both inits: a pane sent one of them again
+    // isn't sent a new one.
+    const pairedInitOf = memo(initOf)
+    const diffInitOf = memo(initOf)
     const resultOf = memo(
       (
         progressPayload: ProgressPayload,
@@ -106,7 +113,8 @@ export function createRendererPayloads(): Selector<[RendererPayloadsInput], Rend
         endpoints: Record<Side, ProgressPayload>,
         rendererEnvironment: RendererEnvironment,
         init: InitPayload,
-      ): RendererPayloads => ({progressPayload, diffProgress, endpoints, environment: rendererEnvironment, init}),
+        pairedInit: InitPayload,
+      ): RendererPayloads => ({progressPayload, diffProgress, endpoints, environment: rendererEnvironment, init, pairedInit}),
     )
     // A static diff gets no scrubbing progress. Turning highlighting off reaches it as one progress at 1 with no emphasis;
     // once that was sent, turning it back on sends full emphasis again.
@@ -119,22 +127,24 @@ export function createRendererPayloads(): Selector<[RendererPayloadsInput], Rend
       diffHighlightingChanged.write(touched)
       const selectable = options.selectable !== false
       environment = {theme, reducedMotion, ...(selectable ? {} : {selectable: false as const})}
+      const document = [
+        subject,
+        projection.id,
+        projection.title,
+        projection.renderer,
+        renderer?.name,
+        kindsOf(options.presentation?.kinds),
+        nounOf(options.presentation?.noun),
+        focusOf(options.focus),
+      ] as const
+      const pairedInit = pairedInitOf(...document, false)
       return resultOf(
         progressOf(progress, comparing, highlighting, direction),
         diffProgressOf(touched, endpointHighlighting),
         endpointsOf(endpointHighlighting),
         environmentOf(theme, reducedMotion, selectable),
-        initOf(
-          subject,
-          projection.id,
-          projection.title,
-          projection.renderer,
-          renderer?.name,
-          mode === 'diff',
-          kindsOf(options.presentation?.kinds),
-          nounOf(options.presentation?.noun),
-          focusOf(options.focus),
-        ),
+        mode === 'diff' ? diffInitOf(...document, true) : pairedInit,
+        pairedInit,
       )
     }
   })

@@ -1,5 +1,5 @@
 import {useLayoutEffect, useState, type RefObject} from 'react'
-import type {Side} from '../modes.js'
+import {keptPaneSelector, type Side} from '../modes.js'
 
 /**
  * What the stage overlays on each frame (its utility area: side by side's and swipe's chips, animated's playback
@@ -79,7 +79,9 @@ export function useFrameCovers(
       const top = element.getBoundingClientRect().top
       // A sticky cover is measured where it rests, at the stage's top: once stuck, it moves over the content as the
       // page scrolls, which a renderer needn't keep clear of.
+      // A kept pane isn't shown (`keptPaneSelector`): what is in it covers nothing, and its frame keeps its cover.
       const covering = [...element.querySelectorAll<HTMLElement>(coverSelector)]
+        .filter(cover => !cover.closest(keptPaneSelector))
         .map(cover => {
           const rect = cover.getBoundingClientRect()
           const sticky = cover.closest<HTMLElement>('[data-stage-sticky]')
@@ -108,8 +110,12 @@ export function useFrameCovers(
           ...insets(rects, box.height / down),
         }
       }
-      const next = {before: of('before'), after: of('after')}
-      setCovers(previous => (sameCovers(previous, next) ? previous : next))
+      const kept = (side: Side) => Boolean(frames.current[side]?.iframe.closest(keptPaneSelector))
+      const measured = {before: of('before'), after: of('after')}
+      setCovers(previous => {
+        const next = {before: kept('before') ? previous.before : measured.before, after: kept('after') ? previous.after : measured.after}
+        return sameCovers(previous, next) ? previous : next
+      })
     }
     measure()
     const observer = new ResizeObserver(measure)

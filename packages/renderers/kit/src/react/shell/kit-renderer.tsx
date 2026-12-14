@@ -7,9 +7,10 @@ import {NoChanges} from '../no-changes.js'
 import {RendererBoundary} from '../components.js'
 import {LegendContext} from '../legend-context.js'
 import {DrawnContext, useDrawnReport} from '../drawn-report.js'
-import {DefinedKindNouns, KindNouns, TouchedRows} from '../kind-nouns.js'
+import {DefinedFieldPhrases, DefinedKindNouns, KindNouns, TouchedRows} from '../kind-nouns.js'
 import {isChanged} from '../../emphasis.js'
 import {declaredKindNoun, refinedNouns} from '../../summary.js'
+import {declaredFieldPhrase} from '../../field-phrases.js'
 import {useDocumentModel, useTimeline} from './document.js'
 import {
   ContentAspect,
@@ -129,6 +130,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   const nouns = useCallback((kind: string) => declaredKindNoun(kind, definitionKinds, documentNouns), [definitionKinds, documentNouns])
   // The definition's own words, apart from the renderer's: a card's kind line says them first (`useKindLabel`).
   const definedNouns = useCallback((kind: string) => declaredKindNoun(kind, definitionKinds), [definitionKinds])
+  const definedPhrases = useCallback((kind: string, field: string) => declaredFieldPhrase(kind, field, definitionKinds), [definitionKinds])
   // The entity rows each changed relationship starts or ends at, so a card grid keeps their cards out of its bands.
   const touched = useMemo(() => {
     const rows = new Set<string>()
@@ -247,45 +249,47 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
                         <LegendContext value={reportLegend}>
                           <KindNouns value={nouns}>
                             <DefinedKindNouns value={definedNouns}>
-                              <TouchedRows value={touched}>
-                                <Renderer
-                                  init={init}
-                                  model={document!.model as ComparisonModel}
-                                  comparing={comparing}
-                                  diff={diff}
-                                  comparisonMode={init.mode === 'comparison' ? init.comparisonMode : undefined}
-                                  pane={pane}
-                                  focusRequest={focus}
-                                  scope={scope}
-                                  filtered={filter !== undefined}
-                                  presence={presence}
-                                  progress={position.progress}
-                                  highlighting={highlighting}
-                                  emphasis={emphasis}
-                                  sign={sign}
-                                  direction={position.direction}
-                                  schedule={schedule}
-                                  rendererName={init.projection.renderer}
-                                  selectedId={selected}
-                                  hoveredId={renderer.hovered}
-                                  onSelect={onSelect}
-                                  onOpen={onOpen}
-                                  reportSteps={reportSteps}
-                                  controls={controls}
-                                  declareControls={declareControls}
-                                  setControl={setControl}
-                                  onAction={onAction}
-                                  reportLegend={reportLegend}
-                                  declareNouns={declareNouns}
-                                  options={renderer.options}
-                                  viewport={renderer.viewport}
-                                  reducedMotion={renderer.environment?.reducedMotion ?? init.reducedMotion}
-                                  locale={renderer.environment?.locale ?? init.locale}
-                                  colorMode={renderer.environment?.theme.colorMode ?? init.theme.colorMode}
-                                  environment={environment!}
-                                  requestDocument={requestDocument}
-                                />
-                              </TouchedRows>
+                              <DefinedFieldPhrases value={definedPhrases}>
+                                <TouchedRows value={touched}>
+                                  <Renderer
+                                    init={init}
+                                    model={document!.model as ComparisonModel}
+                                    comparing={comparing}
+                                    diff={diff}
+                                    comparisonMode={init.mode === 'comparison' ? init.comparisonMode : undefined}
+                                    pane={pane}
+                                    focusRequest={focus}
+                                    scope={scope}
+                                    filtered={filter !== undefined}
+                                    presence={presence}
+                                    progress={position.progress}
+                                    highlighting={highlighting}
+                                    emphasis={emphasis}
+                                    sign={sign}
+                                    direction={position.direction}
+                                    schedule={schedule}
+                                    rendererName={init.projection.renderer}
+                                    selectedId={selected}
+                                    hoveredId={renderer.hovered}
+                                    onSelect={onSelect}
+                                    onOpen={onOpen}
+                                    reportSteps={reportSteps}
+                                    controls={controls}
+                                    declareControls={declareControls}
+                                    setControl={setControl}
+                                    onAction={onAction}
+                                    reportLegend={reportLegend}
+                                    declareNouns={declareNouns}
+                                    options={renderer.options}
+                                    viewport={renderer.viewport}
+                                    reducedMotion={renderer.environment?.reducedMotion ?? init.reducedMotion}
+                                    locale={renderer.environment?.locale ?? init.locale}
+                                    colorMode={renderer.environment?.theme.colorMode ?? init.theme.colorMode}
+                                    environment={environment!}
+                                    requestDocument={requestDocument}
+                                  />
+                                </TouchedRows>
+                              </DefinedFieldPhrases>
                             </DefinedKindNouns>
                           </KindNouns>
                         </LegendContext>

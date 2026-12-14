@@ -32,7 +32,14 @@ if (process.env.INPUT_BUILD_FROM_SOURCE === 'true') {
   // The rules interpreter, which enforces structural rules, is embedded too.
   run(process.execPath, ['packages/comparators/rules/scripts/build.mjs'], {cwd: root})
   run('cargo', ['build', '--locked', '--release', '-p', 'projections-cli'], {cwd: root})
-  copyFileSync(path.join(root, 'target', 'release', windows ? 'projections.exe' : 'projections'), installed)
+  // Where Cargo built it: `target/`, unless CARGO_TARGET_DIR or the Cargo configuration moves it.
+  const metadata = run('cargo', ['metadata', '--locked', '--format-version', '1', '--no-deps'], {
+    cwd: root,
+    stdio: ['ignore', 'pipe', 'inherit'],
+    encoding: 'utf8',
+  })
+  const targetDirectory = JSON.parse(metadata.stdout).target_directory
+  copyFileSync(path.join(targetDirectory, 'release', windows ? 'projections.exe' : 'projections'), installed)
 } else {
   const repository = process.env.INPUT_CLI_REPOSITORY || 'githubnext/projections'
   if (!/^[A-Za-z0-9-]+\/[\w.-]+$/u.test(repository)) throw new Error(`cli-repository must be owner/name, not ${repository}`)

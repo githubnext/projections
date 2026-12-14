@@ -111,11 +111,22 @@ impl Scan {
 
 /// Scans the given repository-relative paths, visiting at most `limit` entries.
 pub(super) fn scan(root: &Path, paths: &[String], limit: usize) -> Scan {
+    walk(root, paths, limit, false)
+}
+
+/// Scans a bundle: its files' contents rather than their sizes and times, since what it shows is what matters, and a
+/// rewrite can keep both.
+pub(super) fn bundle_scan(root: &Path, paths: &[String], limit: usize) -> Scan {
+    walk(root, paths, limit, true)
+}
+
+fn walk(root: &Path, paths: &[String], limit: usize, contents: bool) -> Scan {
     let mut walk = Walk {
         hasher: Sha256::new(),
         newest: None,
         left: limit,
         coverage: Coverage::Complete,
+        contents,
     };
     for path in paths {
         walk.hasher.update(b"root\0");
@@ -149,6 +160,8 @@ struct Walk {
     newest: Option<SystemTime>,
     left: usize,
     coverage: Coverage,
+    /// Hash each file's contents, not its size and time.
+    contents: bool,
 }
 
 impl Walk {
@@ -184,8 +197,16 @@ impl Walk {
         if metadata.is_file() {
             let modified = metadata.modified().ok();
             self.hasher.update(b"file\0");
-            self.hasher.update(metadata.len().to_le_bytes());
-            self.hasher.update(nanoseconds(modified).to_le_bytes());
+            if self.contents {
+                let mut contents = Sha256::new();
+                match std::fs::File::open(path).and_then(|mut file| std::io::copy(&mut file, &mut contents)) {
+                    Ok(_) => self.hasher.update(contents.finalize()),
+                    Err(error) => self.fail(relative, &error),
+                }
+            } else {
+                self.hasher.update(metadata.len().to_le_bytes());
+                self.hasher.update(nanoseconds(modified).to_le_bytes());
+            }
             if modified > self.newest {
                 self.newest = modified;
             }

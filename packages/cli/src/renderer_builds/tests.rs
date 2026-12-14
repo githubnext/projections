@@ -484,9 +484,9 @@ fn a_successful_build_s_sources_decide_whether_opening_again_builds() {
     let later = builds(root.path(), false);
     later.event("map", &definition, "opened").unwrap();
     assert_eq!(later.state("map"), None);
-    // But not for a bundle something else wrote since, whatever its time.
+    // But not for a bundle something else wrote since, whatever its size and time.
     later.stop("map");
-    std::fs::write(package.join("dist/index.html"), "another build's").unwrap();
+    std::fs::write(package.join("dist/index.html"), "stale").unwrap();
     let bundle = std::fs::File::options().write(true).open(package.join("dist/index.html")).unwrap();
     bundle.set_modified(SystemTime::UNIX_EPOCH).unwrap();
     later.event("map", &definition, "opened").unwrap();

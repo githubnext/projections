@@ -27,7 +27,7 @@ use std::{
     collections::{HashMap, HashSet, VecDeque},
     path::PathBuf,
     sync::{
-        Arc, Mutex,
+        Arc, LazyLock, Mutex,
         atomic::{AtomicU64, Ordering},
     },
     time::SystemTime,
@@ -40,7 +40,7 @@ use constants::{MAX_LINE, MAX_LINES, MAX_SCANNED_ENTRIES, RECORDS_DIRECTORY};
 pub use output::read_build_line;
 use record::Record;
 use run::kill;
-use sources::{Coverage, Difference, Scan, scan};
+use sources::{Coverage, Difference, Scan, bundle_scan, scan};
 pub use sources::{build_script, renderer_package, renderer_sources};
 
 /// A build's state: `untrusted` (nothing runs), then building, built or failed.
@@ -371,8 +371,8 @@ impl RendererBuilds {
         }
     }
 
-    /// The digest of a complete scan of a renderer package's bundle, the `dist` directory beside its sources, if it
-    /// has its entry point: an empty or missing `dist` is no renderer to show.
+    /// The digest of a complete scan of a renderer package's bundle's contents, the `dist` directory beside its sources,
+    /// if it has its entry point: an empty or missing `dist` is no renderer to show.
     fn bundle_digest(&self, package: &str) -> Option<String> {
         bundle_modified(&self.root.join(package))?;
         let bundle = if package == "." {
@@ -380,7 +380,9 @@ impl RendererBuilds {
         } else {
             format!("{package}/dist")
         };
-        Some(self.scan(&[bundle])).filter(Scan::complete).map(|scan| scan.digest)
+        Some(bundle_scan(&self.root, &[bundle], self.scan_limit))
+            .filter(Scan::complete)
+            .map(|scan| scan.digest)
     }
 
     /// The renderer package a run builds.
@@ -523,9 +525,11 @@ fn next_id() -> u64 {
     STARTS.fetch_add(1, Ordering::Relaxed) + 1
 }
 
-/// A run's process among its package's writers, across services: this process and the run's id.
+/// A run's process among its package's writers, across services: this process (a random token, so a later process
+/// with the same id never takes over a file whose build may still run) and the run's id.
 fn writer_name(id: u64) -> String {
-    format!("{}-{id}", std::process::id())
+    static PROCESS: LazyLock<String> = LazyLock::new(|| uuid::Uuid::new_v4().simple().to_string());
+    format!("{}-{id}", *PROCESS)
 }
 
 /// When a renderer package's bundle was last written, if it has one.

@@ -166,12 +166,27 @@ function analysisOf(container: Container, include: Include): Analysis {
 
 /**
  * Load the application the options name (its code runs, so the run must be trusted), compose its container in NestJS
- * preview mode with the repository's own `@nestjs/core`, and read it. Analyses take turns: don't start one from a pass.
+ * preview mode with the repository's own `@nestjs/core`, read it, and give `use` the analysis while the application is
+ * still loaded: its sources compile as Node loads them, the working directory is the project's and what it prints goes
+ * to stderr, so passes `use` runs (`run(analysis, passes)`) may call the application's code, such as a `forwardRef()`
+ * callback, as the built-in's do. Analyses take turns: don't start one from a pass.
  */
-export async function analyze(context: ExtractorContext, options?: Options): Promise<Analysis> {
+export async function withAnalysis<T>(
+  context: ExtractorContext,
+  options: Options | undefined,
+  use: (analysis: Analysis) => T | Promise<T>,
+): Promise<T> {
   // Loading runs the application's code, so an untrusted run stops before anything else, its inputs included.
   requireTrust(context)
   const chosen = options ?? nestOptions(context)
   const include = chosen.include ?? 'application'
-  return inTurn(() => withContainer(configured(context, chosen), container => analysisOf(container, include)))
+  return inTurn(() => withContainer(configured(context, chosen), container => use(analysisOf(container, include))))
+}
+
+/**
+ * The analysis alone, for passes run later: the application's classes and metadata stay readable, but its working
+ * directory and quiet stdout are gone, so `withAnalysis` (or `extract`) is the way to run passes that call its code.
+ */
+export function analyze(context: ExtractorContext, options?: Options): Promise<Analysis> {
+  return withAnalysis(context, options, analysis => analysis)
 }

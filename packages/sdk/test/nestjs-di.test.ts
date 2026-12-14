@@ -68,7 +68,12 @@ test('the shop convention adds its queues and keeps every item of the built-in',
   })
   assert.deepEqual(
     builtIn.entities.filter(item => item.kind === 'service').map(item => item.id),
-    ['service:OrdersModule:class:OrdersService', 'service:OrdersModule:class:OrdersWorker', 'service:OrdersModule:class:RefundsWorker'],
+    [
+      'service:OrdersModule:class:OrdersService',
+      'service:OrdersModule:class:OrdersWorker',
+      'service:OrdersModule:class:RefundsWorker',
+      'service:OrdersModule:string:SHOP_NAME',
+    ],
   )
   assert.ok(builtIn.relationships.some(item => item.kind === 'dependsOn'))
   assert.deepEqual(added, [
@@ -108,6 +113,20 @@ test('loading the application needs a trusted run, checked before its inputs', a
   await assert.rejects(analyze(context(false, {include: 'some'})), /pass --trust/u)
   await assert.rejects(extract(context(false, {include: 'some'})), /pass --trust/u)
   await assert.rejects(extract(context(true, {include: 'some'})), /inputs\.include must be "application" or "all"/u)
+})
+
+test("extract runs the passes while the application is loaded, in the project's directory", async () => {
+  const seen: string[] = []
+  await extract(context(), options =>
+    defaults(options).after(PASS_MODULES, {
+      name: 'directory',
+      run() {
+        seen.push(process.cwd())
+      },
+    }),
+  )
+  assert.deepEqual(seen, [realpathSync(fixture)])
+  assert.notEqual(process.cwd(), realpathSync(fixture))
 })
 
 test('analyze reads the root module its options name', async () => {

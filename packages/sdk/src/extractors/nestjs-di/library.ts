@@ -32,7 +32,7 @@ export type {
   Toolchain,
   Wrapper,
 } from '@githubnext/projections-typescript-support/nestjs'
-export {analyze, nestOptions} from './analysis.ts'
+export {analyze, nestOptions, withAnalysis} from './analysis.ts'
 export type {Analysis, Include, Kept, Options} from './analysis.ts'
 export {
   applicationModule,

@@ -124,7 +124,10 @@ without forking or patching the built-in.
   IDs and Nest's wrapper), the injections Nest resolved (`analysis.links`), what
   the extraction keeps (`analysis.kept`) and each token's ID
   (`analysis.tokens`). The application stays loaded, so a pass reads the
-  metadata your decorators set on a class with `getMetadata(key, class)`.
+  metadata your decorators set on a class with `getMetadata(key, class)`. `main`
+  and `extract` run the passes before the application's environment is put back
+  (`withAnalysis`): its working directory is current and what it prints goes to
+  stderr.
 - **Passes.** `defaults(options)` is `modules` (`PASS_MODULES`), then
   `registrations` (`PASS_REGISTRATIONS`), then `dependencies`
   (`PASS_DEPENDENCIES`). Put a pass of your own before or after one of them, or
@@ -148,7 +151,9 @@ const queues: NestPass = {
   name: 'queues',
   run(flow) {
     for (const registration of flow.analysis.kept.registrations) {
-      const name = getMetadata('shop:queue', registration.wrapper.metatype)
+      const worker = registration.wrapper.metatype
+      // A value provider (`useValue`) has no class to read.
+      const name = typeof worker === 'function' ? getMetadata('shop:queue', worker) : undefined
       if (typeof name !== 'string') continue
       flow.graph.draw({id: `queue:${name}`, kind: 'queue', label: name, data: {name}})
       flow.graph.connect({kind: 'consumes', from: registration.service, to: `queue:${name}`})

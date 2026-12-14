@@ -25,7 +25,10 @@ export const queues: NestPass = {
   name: 'queues',
   run(flow) {
     for (const registration of flow.analysis.kept.registrations) {
-      const name = getMetadata(QUEUE, registration.wrapper.metatype)
+      // A value provider (`useValue`) has no class to read.
+      const worker = registration.wrapper.metatype
+      if (typeof worker !== 'function') continue
+      const name = getMetadata(QUEUE, worker)
       if (typeof name !== 'string') continue
       const queue = `queue:${name}`
       flow.graph.draw<QueueData>({id: queue, kind: 'queue', label: name, data: {name}})

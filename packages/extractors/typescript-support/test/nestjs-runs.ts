@@ -65,6 +65,8 @@ export const nestRuns: readonly NestRun[] = [
     inputs: {module: 'src/root.module.ts#RootModule', include: 'all'},
     trusted: true,
   },
+  // A class registered as a controller and a provider of one module: the controller's registration is the one drawn.
+  {name: 'nestjs-dual-role', overlays: ['dual-role'], inputs: {}, trusted: true},
   {name: 'nestjs-untrusted', overlays: [], inputs: {}, trusted: false},
   {name: 'nestjs-invalid-include', overlays: [], inputs: {include: 'some'}, trusted: true},
   {name: 'nestjs-invalid-module', overlays: [], inputs: {module: 'src/app.module.ts'}, trusted: true},

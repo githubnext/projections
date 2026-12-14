@@ -5,10 +5,11 @@ import {
   type Extraction,
   type ExtractorContext,
   type Json,
+  type Registration,
   type Relationship,
 } from '@githubnext/projections-typescript-support/nestjs'
 import {Flow, Passes, type Pass} from '../../decomposition.ts'
-import {analyze, nestOptions, type Analysis, type Options} from './analysis.ts'
+import {nestOptions, withAnalysis, type Analysis, type Options} from './analysis.ts'
 import {depend, drawModule, register, RESERVED, type NestFlow} from './registry.ts'
 
 /** A named step of nestjs-di's composition. */
@@ -36,8 +37,18 @@ const modules: NestPass = {
 const registrations: NestPass = {
   name: PASS_REGISTRATIONS,
   run(flow: NestFlow) {
-    for (const registration of flow.analysis.kept.registrations) register(flow, registration)
+    for (const registration of drawnRegistrations(flow.analysis)) register(flow, registration)
   },
+}
+
+/**
+ * The kept registrations, one for each registration ID: the last. A class a module lists as a controller and a provider
+ * is two registrations with one ID, and the controller's, which Nest registers after its providers, is the one drawn.
+ */
+function drawnRegistrations(analysis: Analysis): Iterable<Registration> {
+  const byId = new Map<string, Registration>()
+  for (const registration of analysis.kept.registrations) byId.set(registration.registration, registration)
+  return byId.values()
 }
 
 const dependencies: NestPass = {
@@ -84,10 +95,13 @@ export async function run(analysis: Analysis, passes: Passes<Analysis>): Promise
   return extraction(SCHEMA, entities, relationships, {...metadataOf(analysis), ...flow.metadata})
 }
 
-/** Analyze and run: `compose` gets the definition's options and returns the composition, the default one unless given. */
+/**
+ * Analyze and run while the application is loaded, as the built-in does: `compose` gets the definition's options and
+ * returns the composition, the default one unless given.
+ */
 export async function extract(context: ExtractorContext, compose: (options: Options) => Passes<Analysis> = defaults): Promise<Extraction> {
   // Loading runs the application's code, so an untrusted run stops before anything else, its inputs included.
   requireTrust(context)
   const options = nestOptions(context)
-  return run(await analyze(context, options), compose(options))
+  return withAnalysis(context, options, analysis => run(analysis, compose(options)))
 }

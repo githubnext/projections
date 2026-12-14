@@ -1,16 +1,17 @@
 // The compare command's first step (compare/action.yml): given a pull request's Projections run (run-id; on a
 // workflow_run event, the run that triggered it), it finds that run's artifact (the merge commit's extractions) and
 // the artifact of the base branch's push run of the commit the merge commit merges into, downloads both, checks they
-// are what those runs should have uploaded, and installs the CLI to compare them with: the newer of the releases that
+// are what those runs should have uploaded, reads the custom comparator files the base's projections compare with
+// from the repository at the base commit, and installs the CLI to compare them with: the newer of the releases that
 // produced them. It extracts nothing, fetches no commit and runs nothing from the pull request; its token reads
-// Actions artifacts and the pull request. render.mjs, which gets no token, finds everything it needs in one
-// directory (plan.json, head/, base/ and the CLI).
+// Actions artifacts, the pull request and those files. render.mjs, which gets no token, finds everything it needs in
+// one directory (plan.json, head/, base/, comparators/ and the CLI).
 import {spawnSync} from 'node:child_process'
 import {appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {gitHub} from '../github.mjs'
-import {commitSha} from '../lib.mjs'
+import {GitHubError, gitHub} from '../github.mjs'
+import {commitSha, sha256} from '../lib.mjs'
 import {associatedPullRequests, runPullRequest} from '../run-pull-request.mjs'
 import {unzip, writeFiles} from '../zip.mjs'
 import {
@@ -19,11 +20,16 @@ import {
   baseRunPages,
   baseRuns,
   cliCandidates,
+  comparatorFile,
+  comparatorPath,
+  comparatorsDirectory,
   manifestProblem,
   maxArtifactBytes,
+  maxComparatorBytes,
   mergeParents,
   planFile,
   producerTag,
+  savedDocumentPath,
   shown,
   skippedSummary,
 } from './lib.mjs'
@@ -171,6 +177,57 @@ function missingReason() {
 const missing = baseManifest ? undefined : missingReason()
 if (!baseManifest) rmSync(path.join(inputs, 'base'), {recursive: true, force: true})
 
+/**
+ * A comparator file, read from the repository at the base commit: its copy in comparators/, named by its SHA-256, or
+ * why it couldn't be read, which the comment shows in place of the projection's comparison.
+ */
+async function readComparator(file) {
+  const repositoryPath = comparatorPath(file)
+  if (!repositoryPath) {
+    return {file, problem: `its comparator file ${file} isn't a path from the repository's root, where the comparison reads it`}
+  }
+  let bytes
+  try {
+    const route = `/contents/${repositoryPath.split('/').map(encodeURIComponent).join('/')}?ref=${base}`
+    bytes = await client.download(route, maxComparatorBytes, {accept: 'application/vnd.github.raw+json'})
+  } catch (error) {
+    if (!(error instanceof GitHubError) || error.status >= 500) throw error
+    const why = error.status === 404 ? `isn't in the base commit ${base.slice(0, 7)}` : `couldn't be read (GitHub returned ${error.status})`
+    return {file, problem: `its comparator file ${repositoryPath} ${why}`}
+  }
+  const digest = sha256(bytes)
+  const copy = `${comparatorsDirectory}/${digest}.yaml`
+  mkdirSync(path.join(inputs, comparatorsDirectory), {recursive: true})
+  writeFileSync(path.join(inputs, ...copy.split('/')), bytes)
+  return {file, path: copy, sha256: digest}
+}
+
+/**
+ * The custom comparators the base's projections compare with, each read once from the repository at the base commit,
+ * never from an artifact: a pull request's run writes its own. The base's judge both sides, as the CLI's do by default;
+ * a pull request that changes one redefines its projection, which is then shown alone.
+ */
+async function baseComparators(manifest) {
+  const files = new Map()
+  for (const entry of manifest.projections ?? []) {
+    if (entry?.status !== 'extracted' || typeof entry.path !== 'string' || !savedDocumentPath.test(entry.path)) continue
+    let document
+    try {
+      const bytes = readFileSync(path.join(inputs, 'base', ...entry.path.split('/')))
+      // render.mjs refuses a document that doesn't match its manifest.
+      if (sha256(bytes) !== entry.sha256) continue
+      document = JSON.parse(bytes.toString('utf8'))
+    } catch {
+      // render.mjs reports a document that isn't there or isn't JSON.
+      continue
+    }
+    const file = comparatorFile(document)
+    if (file !== undefined && !files.has(file)) files.set(file, await readComparator(file))
+  }
+  return [...files.values()]
+}
+const comparators = baseManifest ? await baseComparators(baseManifest) : []
+
 // The CLI that compares them: the newer of the two releases, else the other, else the latest.
 const windows = process.platform === 'win32'
 const cliDirectory = path.join(inputs, 'cli')
@@ -229,6 +286,7 @@ const plan = {
   },
   cli: used,
   notes,
+  comparators,
 }
 writeFileSync(path.join(inputs, planFile), `${JSON.stringify(plan, null, 2)}\n`)
 console.log(

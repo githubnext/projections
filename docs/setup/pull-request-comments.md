@@ -72,10 +72,16 @@ again before then, the comment says the comparison is out of date: push to the
 pull request or re-run its workflow to compare it with the current base. A pull
 request that changes a projection's definition can't be compared from saved
 extractions, so the comment shows its head alone. A projection with a custom
-comparator is listed as not compared: CI's artifacts don't carry its
-comparator's rules yet, and Projections never compares it with the wrong ones.
-Custom renderers aren't in the artifacts either, so each projection is drawn
-with the built-in renderer for its schema. Because `workflow_run` runs the
+comparator is compared with its comparator file as the base commit has it, read
+from the repository through GitHub's API (`contents: read`), never from an
+artifact, which a pull request's run writes; the sandboxed rules interpreter
+runs it, as it does everywhere. So the base's comparator judges the pull
+request, which can't rewrite its own verdict: one that edits the comparator file
+changes the projection's definition, and is shown alone. The path is read from
+the repository's root, so a projection in a nested project (`working-directory`)
+is listed as not compared, saying its comparator file isn't in the base commit.
+Custom renderers, which are code, aren't in the artifacts, so each projection is
+drawn with the built-in renderer for its schema. Because `workflow_run` runs the
 default branch's workflow with the base repository's token, and nothing checks
 out or extracts the pull request, pull requests from forks get the comment too.
 

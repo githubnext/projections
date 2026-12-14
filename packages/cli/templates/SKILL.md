@@ -65,9 +65,9 @@ and run that one. When it's missing, install the released CLI by following
 https://github.com/githubnext/projections/blob/main/docs/agents/install.md.
 The VS Code extension's tools run the CLI the extension bundles, so they need
 neither. Never build Projections from source to set up, view or check
-projections, even in a clone of the Projections repository: a source build is
-only for testing changes to Projections itself, and takes many minutes where
-the installed CLI takes seconds.
+projections: a source build takes many minutes where the installed CLI takes
+seconds. Only when you're working on Projections itself, in its own repository,
+does its `AGENTS.md` say when a source build is needed.
 
 **Use the Projections tools when you have them; otherwise the CLI.** In VS
 Code's agent the Projections extension offers them (`#projections_compare`
@@ -162,10 +162,15 @@ separate inspector to start.
   the absolute path `command -v projections` prints. A projection that runs
   repository code needs `"--trust"` in `runtimeArgs`, which lets every later
   launch of this entry run the repository's code as it is then: add it only
-  once the person has agreed, after you've said what it runs, and take it out
-  when you're done unless they want it kept. Only one viewer runs per
-  checkout, so if one already runs (from `projections view show` or the MCP
-  server), stop it with `projections view stop` first. Start it with
+  once the person has agreed, after you've said what it runs. When you're
+  done, stop the viewer (`projections view stop`), since the running one stays
+  trusted, and take the flag out unless they want it kept. Each project has one
+  viewer, so if one already runs (from `projections view show` or the MCP
+  server), stop it with `projections view stop` first. In a nested project
+  (its `.github/projections` below the repository's root), put
+  `"-C", "<project directory>"` first in `runtimeArgs` and pass the same `-C`
+  to `projections view stop` and `view show`, so they reach that project's
+  viewer. Start it with
   `preview_start`, then navigate the Preview tab to the full link that
   `projections view show --theme claude …` prints for it, path, token and
   `?theme=` included: the bare port only shows a page asking for its full

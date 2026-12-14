@@ -20,9 +20,28 @@ use std::path::Path;
 use std::sync::LazyLock;
 
 use super::Listing;
+use super::policies::{Match, Policy, Scan, configuration};
+use super::steps::Toolchain;
 
 const EXTRACTOR: &str = "django-schema";
 const MIGRATIONS: &str = "django-migrations";
+
+/// Each proposed only for a project that uses Django, with the settings it can name.
+pub(super) const POLICIES: &[Policy] = &[
+    Policy::template(MIGRATIONS).applies(uses).prepare(prepared),
+    Policy::template(EXTRACTOR)
+        .applies(uses)
+        .prepare(prepared)
+        .toolchain(Toolchain::Python),
+];
+
+fn uses(scan: &Scan, _: &[Match]) -> bool {
+    !excluded(scan.id, scan.root, scan.listing.files)
+}
+
+fn prepared(definition: &mut Value, scan: &Scan, _: &[Match], _: Option<&Value>) -> Option<Vec<Value>> {
+    configuration(prepare(definition, scan.id, scan.root, scan.listing))
+}
 
 /// Manifest bytes read at most, for the word `django`.
 const MAX_MANIFEST: u64 = 1024 * 1024;

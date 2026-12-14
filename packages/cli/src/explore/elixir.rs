@@ -5,8 +5,20 @@
 //! declare a schema, and names those files as its relevance hints
 //! ([`relevance`]).
 
+use super::policies::Policy;
 use serde_json::{Value, json};
 use std::path::Path;
+
+/// Each proposed only where a source defines what it reads; `ecto-schema` names those sources its relevance.
+pub(super) const POLICIES: &[Policy] = &[
+    Policy::template("ecto-schema")
+        .detect(|scan, matched| sources(scan.id, scan.root, matched))
+        .prepare(|definition, scan, matched, _| {
+            relevance(definition, scan.id, matched);
+            None
+        }),
+    Policy::template("phoenix-routes").detect(|scan, matched| sources(scan.id, scan.root, matched)),
+];
 
 /// Writes an `ecto-schema` proposal's relevance hints: the files of `matched` that declare a schema (see [`sources`]),
 /// with its migrations, rather than its built-in default, every `.ex` file under a `lib` directory, which in an Elixir
@@ -41,7 +53,7 @@ pub(super) fn sources<'a>(extractor: &str, root: &Path, matched: Vec<(&'a str, &
     let project = crate::project::directory(root);
     matched
         .into_iter()
-        .filter(|(_, file)| super::tetragon::read(&project.join(file)).is_some_and(|text| holds(&text)))
+        .filter(|(_, file)| super::files::read(&project.join(file)).is_some_and(|text| holds(&text)))
         .collect()
 }
 

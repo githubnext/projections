@@ -1,9 +1,19 @@
 //! Effect candidates require a declared dependency, not simply a TypeScript project.
 
+use super::policies::Policy;
+use super::steps::Toolchain;
 use serde_json::{Value, json};
 use std::path::Path;
 
 const EXTRACTOR: &str = "effect-di";
+
+/// Proposed for a project that depends on Effect, with its configuration.
+pub(super) const POLICIES: &[Policy] = &[Policy::template(EXTRACTOR)
+    .detect(|scan, matched| manifests(scan.id, scan.root, matched))
+    .prepare(|definition, scan, matched, adopted| {
+        prepare(definition, scan.id, scan.root, scan.listing.files, matched, scan.committed, adopted)
+    })
+    .toolchain(Toolchain::Node)];
 const EFFECT: &str = "effect";
 
 /// Bytes of a `package.json` read at most: discovery reads every one in the repository, and a larger one is skipped.

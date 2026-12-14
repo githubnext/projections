@@ -16,6 +16,8 @@
 use serde_json::{Value, json};
 use std::path::Path;
 
+use super::policies::{Match, Outcome, Policy, Scan};
+use super::steps::Toolchain;
 use super::{candidate, slug};
 use modfile::{Requirements, module_path, tagged};
 use packages::Packages;
@@ -31,6 +33,33 @@ pub(super) const EXTRACTOR: &str = "go-public-api";
 
 /// The extractors that read one Go module, named by `inputs.module`.
 pub(super) const EXTRACTORS: [&str; 2] = [EXTRACTOR, "go-dependencies"];
+
+/// Each proposed per module ([`candidates`], [`flows::candidates`]), or for the root module alone.
+pub(super) const POLICIES: &[Policy] = &[
+    Policy::template(EXTRACTOR).propose(modules).toolchain(Toolchain::Go),
+    Policy::template(flows::EXTRACTOR)
+        .propose(|scan, matched| {
+            let found = flows::candidates(scan.root, scan.descriptor, &matched, scan.listing.subjects, scan.authored);
+            Outcome::or_template(found, matched)
+        })
+        .toolchain(Toolchain::Go),
+    Policy::template(EXTRACTORS[1]).propose(modules).toolchain(Toolchain::Go),
+];
+
+/// One proposal per module explore selects, or the template's for the root module.
+fn modules<'a>(scan: &Scan<'a>, matched: Vec<Match<'a>>) -> Outcome<'a> {
+    match candidates(
+        scan.root,
+        scan.descriptor,
+        &matched,
+        scan.listing.subjects,
+        scan.authored,
+        scan.runner,
+    ) {
+        Some(found) => Outcome::of(found),
+        None => Outcome::Template(root_only(scan.id, &matched)),
+    }
+}
 
 /// The proposals for the detected `go.mod` files `matched` (pattern, file) of the project at `root`, whose `files`
 /// hold its Go sources; `tags` lists the repository's tags, read only when the root has a `go.mod`.

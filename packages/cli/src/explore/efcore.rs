@@ -7,10 +7,18 @@ use std::path::Path;
 
 mod connection;
 
+use super::policies::Policy;
+use super::steps::Toolchain;
 use connection::Code;
 pub(super) use connection::{Connection, Read, SecretsId, Source};
 
 const EXTRACTOR: &str = "efcore-schema";
+
+/// Proposed for each project's contexts ([`super::dotnet::candidates`]).
+pub(super) const POLICIES: &[Policy] = &[Policy::template(EXTRACTOR)
+    .detect(|scan, matched| contexts(scan.id, scan.root, matched))
+    .propose(super::dotnet::projects)
+    .toolchain(Toolchain::DotNet)];
 
 /// The files of `matched` that declare a context class when `extractor` is
 /// `efcore-schema`, else `matched` unchanged.
@@ -22,7 +30,7 @@ pub(super) fn contexts<'a>(extractor: &str, root: &Path, matched: Vec<(&'a str, 
     let class = declaration();
     matched
         .into_iter()
-        .filter(|(_, file)| super::tetragon::read(&project.join(file)).is_some_and(|text| declares_context(&class, &text)))
+        .filter(|(_, file)| super::files::read(&project.join(file)).is_some_and(|text| declares_context(&class, &text)))
         .collect()
 }
 

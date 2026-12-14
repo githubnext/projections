@@ -8,6 +8,7 @@
 
 use serde_json::{Value, json};
 
+use super::policies::{Match, Outcome, Policy, Scan};
 use super::{candidate, slug};
 
 /// Nested projects proposed at most, per extractor.
@@ -19,6 +20,16 @@ const EXTRACTORS: [(&str, &[&str], &str, bool); 2] = [
     ("bundler-dependencies", &["Gemfile.lock", "gems.locked"], "lockfile", true),
     ("mix-dependencies", &["mix.lock"], "root", false),
 ];
+
+/// Each proposed per nested lockfile, or the template's for the root's.
+pub(super) const POLICIES: &[Policy] = &[
+    Policy::template(EXTRACTORS[0].0).propose(lockfiles),
+    Policy::template(EXTRACTORS[1].0).propose(lockfiles),
+];
+
+fn lockfiles<'a>(scan: &Scan<'a>, matched: Vec<Match<'a>>) -> Outcome<'a> {
+    Outcome::or_template(candidates(scan.descriptor, &matched, scan.authored), matched)
+}
 
 /// The proposals from the detected files `matched` (pattern, file); `None` for another extractor, or when the root
 /// has the lockfile, which the extractor's own proposal reads.

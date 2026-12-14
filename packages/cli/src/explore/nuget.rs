@@ -3,12 +3,19 @@
 //! variable (`Version="$(RELEASE_VERSION)"`), or the .NET SDK imported only when a property is set. Each is skipped
 //! with a limitation; the need says so, naming the property, never guessing its value.
 
+use super::policies::{Policy, configuration};
+use super::steps::Toolchain;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::LazyLock;
 
 const EXTRACTOR: &str = "nuget-dependencies";
+
+/// Proposed with the configuration a restore needs.
+pub(super) const POLICIES: &[Policy] = &[Policy::template(EXTRACTOR)
+    .prepare(|definition, scan, _, _| configuration(prepare(definition, scan.id, scan.root, scan.listing.every)))
+    .toolchain(Toolchain::DotNet)];
 
 /// The project files the extractor restores.
 const PROJECTS: [&str; 3] = [".csproj", ".fsproj", ".vbproj"];

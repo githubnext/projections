@@ -7,6 +7,17 @@ use std::ffi::OsStr;
 use std::io::Read;
 use std::path::{Component, Path};
 
+/// Bytes of a file read at most where its start is enough: a YAML document's top-level keys, or a source's
+/// declarations. Every discovery that reads a file's start shares it (Tetragon policies, Go, C# and Elixir sources,
+/// Spring settings, Bicep templates), so changing it changes what each of them sees.
+const MAX_START: u64 = 256 * 1024;
+
+/// The start of the regular file at `path`, at most [`MAX_START`] bytes, never following a symbolic link: a FIFO or
+/// device in the checkout would block discovery.
+pub(super) fn read(path: &Path) -> Option<String> {
+    start(path, MAX_START)
+}
+
 /// The start of the regular file at `path`, at most `max` bytes, never following a symbolic link at its last
 /// component: for text matched line by line, where a prefix is enough.
 pub(super) fn start(path: &Path, max: u64) -> Option<String> {

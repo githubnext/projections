@@ -10,11 +10,31 @@
 use serde_json::{Value, json};
 use std::path::Path;
 
+use super::policies::{Outcome, Policy};
+use super::steps::Toolchain;
 use super::{candidate, slug};
 
 mod docs_rs;
 
 pub(super) const EXTRACTOR: &str = "rust-public-api";
+
+/// `rust-public-api` proposed per library crate ([`candidates`]), or documented as docs.rs does; `cargo-dependencies`
+/// reading the outermost workspace.
+pub(super) const POLICIES: &[Policy] = &[
+    Policy::template(EXTRACTOR)
+        .propose(|scan, matched| Outcome::or_template(candidates(scan.root, scan.descriptor, scan.listing.files, scan.authored), matched))
+        .prepare(|definition, scan, _, _| {
+            document_as_docs_rs(definition, scan.id, scan.root);
+            None
+        })
+        .toolchain(Toolchain::Rust),
+    Policy::template("cargo-dependencies")
+        .prepare(|definition, scan, _, _| {
+            locate_workspace(definition, scan.id, scan.root, scan.listing.files);
+            None
+        })
+        .toolchain(Toolchain::Rust),
+];
 
 /// Library crates proposed at most: a safety cap for a very large workspace, whose list would otherwise run to hundreds.
 /// Far above most workspaces (ripgrep has 9 library crates), since the sweep, not this cap, bounds what is extracted.

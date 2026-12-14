@@ -195,7 +195,8 @@ export async function fakeGitHub(repository, {onRequest} = {}) {
       const file = state.files.get(url.searchParams.get('ref')).get(match[1].split('/').map(decodeURIComponent).join('/'))
       if (file === undefined) return reply(404)
       response.writeHead(200, {'content-type': 'application/vnd.github.raw'})
-      return response.end(file)
+      response.end(file)
+      return onRequest?.()
     }
     if (request.method === 'GET' && (match = /^\/contents\/(.+)$/u.exec(route))) {
       const blob = trees.get(gitCommits.get(url.searchParams.get('ref'))?.tree)?.get(match[1].split('/').map(decodeURIComponent).join('/'))

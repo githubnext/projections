@@ -78,12 +78,13 @@ artifact, which a pull request's run writes; the sandboxed rules interpreter
 runs it, as it does everywhere. So the base's comparator judges the pull
 request, which can't rewrite its own verdict: one that edits the comparator file
 changes the projection's definition, and is shown alone. The path is read from
-the repository's root, so a projection in a nested project (`working-directory`)
-is listed as not compared, saying its comparator file isn't in the base commit.
-Custom renderers, which are code, aren't in the artifacts, so each projection is
-drawn with the built-in renderer for its schema. Because `workflow_run` runs the
-default branch's workflow with the base repository's token, and nothing checks
-out or extracts the pull request, pull requests from forks get the comment too.
+the repository's root, so the comment says a projection in a nested project
+(`working-directory`) couldn't be compared: its comparator file isn't in the
+base commit. Custom renderers, which are code, aren't in the artifacts, so each
+projection is drawn with the built-in renderer for its schema. Because
+`workflow_run` runs the default branch's workflow with the base repository's
+token, and nothing checks out or extracts the pull request, pull requests from
+forks get the comment too.
 
 **Interactive viewers.** With `html: true` (an input of the workflow and of the
 compare command), compare also exports each projection the pull request changes

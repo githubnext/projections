@@ -1418,6 +1418,10 @@ fn canvas_install_writes_the_copilot_extension_once() {
 /// `GET /api/definitions` decides each custom renderer's trust from its definition alone, so the Git processes it
 /// runs don't grow with the custom renderers it lists (#928). It used to compare each bundle with the one at the merge
 /// base with the default branch, dozens of Git processes per definition.
+///
+/// The server's working-tree watcher runs Git of its own every half second, which a slow machine's reads overlap, so
+/// the test parks the watcher first: armed with nothing in flight, the Git wrapper holds the first Git that starts,
+/// which can only be background work, until the read is counted.
 #[test]
 #[cfg(unix)]
 fn listing_definitions_runs_no_git_per_custom_renderer() {
@@ -1460,10 +1464,18 @@ fn listing_definitions_runs_no_git_per_custom_renderer() {
         git(&repo, &["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"]);
         let tools = root.join("tools");
         let log = root.join("git.log");
+        let (armed, parked, released) = (root.join("armed"), root.join("parked"), root.join("released"));
         fs::create_dir_all(&tools).unwrap();
         test_support::write_executable(
             &tools.join("git"),
-            &format!("#!/bin/sh\necho >> '{}'\nexec '{}' \"$@\"\n", log.display(), real.display()),
+            &format!(
+                "#!/bin/sh\necho >> '{log}'\nif [ -e '{armed}' ] && mkdir '{parked}' 2>/dev/null; then\n  while [ ! -e '{released}' ]; do sleep 0.05; done\nfi\nexec '{real}' \"$@\"\n",
+                log = log.display(),
+                armed = armed.display(),
+                parked = parked.display(),
+                released = released.display(),
+                real = real.display(),
+            ),
         );
         let path = std::env::join_paths(std::iter::once(tools).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap()))).unwrap();
         let mut child = Command::new(env!("CARGO_BIN_EXE_projections"))
@@ -1477,7 +1489,15 @@ fn listing_definitions_runs_no_git_per_custom_renderer() {
             .stderr(std::process::Stdio::null())
             .spawn()
             .unwrap();
+        // Lets the watcher go even when an assertion fails, so the backend can exit.
+        struct Release(std::path::PathBuf);
+        impl Drop for Release {
+            fn drop(&mut self) {
+                let _ = fs::write(&self.0, "");
+            }
+        }
         let mut input = child.stdin.take().unwrap();
+        let release = Release(released);
         let mut output = BufReader::new(child.stdout.take().unwrap());
         let mut call = |id: u64, method: &str, params: Value| -> Value {
             writeln!(input, "{}", json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params})).unwrap();
@@ -1493,24 +1513,30 @@ fn listing_definitions_runs_no_git_per_custom_renderer() {
         };
         let logged = || fs::read_to_string(&log).map_or(0, |text| text.lines().count());
         call(1, "initialize", json!({}));
-        // Startup may still be running Git of its own: the fewest of a few reads is the request's own.
-        let fewest = (2..5)
-            .map(|id| {
-                let before = logged();
-                let response = call(id, "request", json!({"method": "GET", "path": "/api/definitions?ref=working-tree"}));
-                assert_eq!(response["status"], 200, "{response}");
-                let policies = response["body"]["policies"].as_array().unwrap();
-                assert_eq!(policies.len(), renderers, "{response}");
-                assert!(policies.iter().all(|policy| policy["rendererRequiresTrust"] == true), "{response}");
-                logged() - before
-            })
-            .min()
-            .unwrap();
+        let mut list = |id: u64| {
+            let response = call(id, "request", json!({"method": "GET", "path": "/api/definitions?ref=working-tree"}));
+            assert_eq!(response["status"], 200, "{response}");
+            let policies = response["body"]["policies"].as_array().unwrap();
+            assert_eq!(policies.len(), renderers, "{response}");
+            assert!(policies.iter().all(|policy| policy["rendererRequiresTrust"] == true), "{response}");
+        };
+        // Whatever the first read starts once, before the watcher is parked.
+        list(2);
+        fs::write(&armed, "").unwrap();
+        let deadline = std::time::Instant::now() + Duration::from_secs(60);
+        while !parked.exists() {
+            assert!(std::time::Instant::now() < deadline, "the working-tree watcher never ran Git");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let before = logged();
+        list(3);
+        let listed = logged() - before;
+        drop(release);
         drop(input);
         child.wait().unwrap();
         let _ = fs::remove_dir_all(&root);
-        fewest
+        listed
     };
     let (one, six) = (git_processes(1), git_processes(6));
-    assert!(six <= one + 2, "{one} Git processes listing one custom renderer, {six} listing six");
+    assert_eq!(six, one, "{one} Git processes listing one custom renderer, {six} listing six");
 }

@@ -103,7 +103,9 @@ reason:
 
 - **Gem-provided helpers**, such as `devise_for :users`, an `authenticate`
   block, or any method outside Rails' built-in routing DSL. The call itself is
-  recorded, but its routes and block contents aren't expanded.
+  recorded, but its routes and block contents aren't expanded, unless you teach
+  the extractor the helper (see
+  [Extending it with your conventions](#extending-it-with-your-conventions)).
 - **Dynamically computed routes**, including interpolated paths, variables,
   loops (`%w[about terms].each`), and other arbitrary Ruby.
 - **Routes inside mounted engines**. A mount appears as a single entity at its
@@ -127,6 +129,18 @@ constraint preserved in the signature—so a development-only route displays
 | `routes`      | Routes file or files; otherwise discovers each application's config/routes.rb.               |
 
 <!-- end generated: inputs -->
+
+## Extending it with your conventions
+
+The built-in is composable: it is composed from the public
+[`rails-routing`](../../../packages/extractors/rails-routing/README.md) library.
+When your routes use helpers of your own or a gem's, such as `api_version 2 do`
+for a versioned scope or `health_check` for a route every service has, teach the
+extractor each one as a method of its routing DSL: say which Rails routing it
+stands for, or which scope its block opens. You write this in a small typed
+program, run as a custom extractor, without forking the built-in; it keeps every
+route the built-in draws, under the same IDs. See
+[Extending](../../../packages/extractors/rails-routes/README.md#extending).
 
 ## What a comparison shows
 

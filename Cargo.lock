@@ -1928,6 +1928,17 @@ version = "0.6.0"
 dependencies = [
  "anyhow",
  "projections-engine",
+ "projections-extractor-rails-routing",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-rails-routing"
+version = "0.6.0"
+dependencies = [
+ "anyhow",
  "projections-extractor-ruby-support",
  "projections-extractor-sdk",
  "regex",

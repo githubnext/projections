@@ -1,0 +1,98 @@
+//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's routing helpers composed on top of
+//! the built-in's default composition, through the public library alone, without changing the built-in. Its helpers
+//! are the example the README's "Extending" section shows.
+
+use projections_extractor_rails_routing::{Method, Options, PASS_EVALUATE, Pass, Passes, defaults, extract};
+use projections_extractor_sdk::testing;
+use serde_json::{Value, json};
+use std::fs;
+
+const ROUTES: &str = r#"Rails.application.routes.draw do
+  resources :products, only: %i[index show]
+  api_version 2 do
+    resources :orders, only: %i[index create]
+  end
+  health_check
+  namespace :admin do
+    resources :users, only: :index
+  end
+end
+"#;
+
+/// The team's helpers: `api_version N do … end` scopes its routes under `vN` (path, controller module and name), and
+/// `health_check` draws the health route every service has.
+fn helpers() -> Pass {
+    Pass::new("helpers", |routing| {
+        routing.dsl.define(
+            "api_version",
+            Method::new(|mapper, expr, call, _| {
+                let version = call.positional().next().map(|v| v.text.clone()).unwrap_or_default();
+                let body = call.block.as_ref().map_or(&[][..], |block| &block.body[..]);
+                let options = Options::from_ruby(&format!("path: \"v{version}\", module: \"v{version}\", as: \"v{version}\""))?;
+                mapper.scope_block(expr, &options, None, body)
+            }),
+        );
+        routing.dsl.define(
+            "health_check",
+            Method::new(|mapper, expr, _, _| mapper.expand(expr, r#"get "/up", to: "rails/health#show", as: :rails_health_check"#)),
+        );
+        Ok(())
+    })
+}
+
+/// The convention on top of the built-in.
+fn compose() -> Passes {
+    defaults().before(PASS_EVALUATE, [helpers()])
+}
+
+/// The entities `passes` draw of an application whose routes file is `ROUTES`, by ID.
+fn entities(passes: Passes) -> serde_json::Map<String, Value> {
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir_all(root.path().join("config")).unwrap();
+    fs::write(root.path().join("config/routes.rb"), ROUTES).unwrap();
+    let cx = testing::trusted(root.path(), json!({"id": "routes", "extractor": "rails-routes", "inputs": {}}));
+    let extraction = testing::extract(&cx, |cx| extract(cx, passes)).unwrap();
+    extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entity| (entity["id"].as_str().unwrap().to_owned(), entity.clone()))
+        .collect()
+}
+
+#[test]
+fn a_teams_routing_helpers_compose_on_the_default() {
+    let built_in = entities(defaults());
+    let extended = entities(compose());
+
+    // The built-in can't know the helpers, so it lists them as unresolved.
+    let unresolved: Vec<&String> = built_in.keys().filter(|id| id.starts_with("unresolved:")).collect();
+    assert_eq!(unresolved.len(), 2, "{unresolved:?}");
+    assert!(!extended.keys().any(|id| id.starts_with("unresolved:")), "{:?}", extended.keys());
+
+    // The versioned scope's routes, with its path, controller module and name.
+    let index = &extended["route:/v2/orders GET"]["data"];
+    assert_eq!(index["controller"], "v2/orders");
+    assert_eq!(index["name"], "v2_orders");
+    assert!(extended.contains_key("route:/v2/orders POST"));
+    // The health route, its evidence the helper's call.
+    let health = &extended["route:/up GET"];
+    assert_eq!(health["data"]["signature"], "rails/health#show as rails_health_check");
+    assert_eq!(health["evidence"][0]["location"]["line"], 6);
+
+    // Everything else the built-in draws is there, as the built-in draws it.
+    for (id, entity) in built_in.iter().filter(|(id, _)| !id.starts_with("unresolved:")) {
+        assert_eq!(extended.get(id), Some(entity), "{id}");
+    }
+}
+
+#[test]
+fn a_composition_naming_a_pass_it_lacks_fails() {
+    let root = tempfile::tempdir().unwrap();
+    let cx = testing::trusted(root.path(), json!({"id": "routes", "extractor": "rails-routes", "inputs": {}}));
+    let error = extract(&cx, defaults().after("routes", [helpers()])).unwrap_err().to_string();
+    assert!(
+        error.contains("a pass after `routes`") && error.contains("files, evaluate, entities"),
+        "{error}"
+    );
+}

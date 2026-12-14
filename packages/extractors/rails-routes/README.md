@@ -28,6 +28,11 @@ name, and any constraints, defaults and conditions.
 - `inputs.inflections`: the initializer whose inflections singularize resource
   names; default `config/initializers/inflections.rb` beside `config/routes.rb`.
 
+The built-in is composable: it is the default composition of the public
+[`rails-routing`](../rails-routing/README.md) library's passes, and this crate
+only describes it. A team's own routing helpers are methods it adds to the
+library's routing DSL in a small custom extractor; see [Extending](#extending).
+
 ## How routes are read
 
 Projections evaluates the routing DSL itself, with
@@ -68,7 +73,8 @@ guessed:
 
 - Methods that aren't part of Rails' routing DSL, such as `devise_for` or a
   gem's `authenticate` block, are `unresolved` entities: their routes aren't
-  expanded, and routes inside their blocks aren't either.
+  expanded, and routes inside their blocks aren't either. Your own helpers, and
+  a gem's, can be taught to it; see [Extending](#extending).
 - Routes built from computed values (an interpolated path, a variable, a splat)
   or in loops (`%w[a b].each`), and any other Ruby, are `unresolved`, with the
   source text and a reason.
@@ -125,11 +131,57 @@ Each item's evidence names its routes file and line. Metadata records the
 applications, whether each is API-only, the number unresolved and the
 extraction's limitations.
 
+## Extending
+
+A routing helper of your own, such as `api_version 2 do … end` for a versioned
+scope or `health_check` for the route every service has, is listed as
+unresolved: the reader can't know what it draws. Teach it the helper instead, as
+a method of the routing DSL defined by a pass of your own before `evaluate`. The
+extension is a custom extractor: a small Rust program that runs the library's
+`main` with the default composition and your pass. It draws every route the
+built-in draws, under the same IDs, plus your helpers' routes:
+
+```rust
+use projections_extractor_rails_routing::{Method, PASS_EVALUATE, Pass, defaults};
+
+fn main() -> std::process::ExitCode {
+    let helpers = Pass::new("helpers", |routing| {
+        // `health_check` stands for one line of Rails routing.
+        routing.dsl.define(
+            "health_check",
+            Method::new(|mapper, expr, _, _| mapper.expand(expr, r#"get "/up", to: "rails/health#show""#)),
+        );
+        Ok(())
+    });
+    projections_extractor_rails_routing::main(defaults().before(PASS_EVALUATE, [helpers]))
+}
+```
+
+```json
+{
+  "id": "routes",
+  "extractor": {
+    "command": ["cargo", "run", "--quiet", "--manifest-path", "tools/routes/Cargo.toml"],
+    "sources": ["tools/routes"]
+  },
+  "renderer": "api"
+}
+```
+
+The [`rails-routing` README](../rails-routing/README.md) describes the core (the
+`Mapper`, the `Dsl` and the utilities a method uses: `expand`, `scope_block`,
+`constraints_block`), the passes, and the complete example its extension
+conformance test runs.
+
 ## Tests
 
 ```sh
 cargo test -p projections-extractor-rails-routes
 ```
+
+`tests/output.rs` pins the extraction (or failure) and the diagnostics the
+built-in writes for each fixture and input in `tests/fixtures/goldens`, byte for
+byte; `PROJECTIONS_UPDATE_GOLDEN=1` rewrites them.
 
 To regenerate the expected route tables, install ActionPack and run
 `ruby tests/fixtures/oracle.rb tests/fixtures/<app>/config/routes.rb` for each

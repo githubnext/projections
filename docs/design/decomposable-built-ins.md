@@ -259,7 +259,7 @@ the `graph` renderer's architecture layout without forking it.
 | `nestjs-di`                  | Rust runner + Node (`typescript-support`)  | container loader, registration model → modules, registrations, dependencies                                   | done   |
 | `bundler-dependencies`       | Rust (`ruby-support`)                      | `Gemfile.lock`/gemspec readers → graph, sources                                                               | M      |
 | `rails-schema`               | Rust (`ruby-support`)                      | Ruby reader, SQL reader, schema model → tables, columns, relations                                            | L      |
-| `rails-routes`               | Rust (`ruby-support`)                      | Ruby reader, mapper/resource/scope model → routes, controllers                                                | L      |
+| `rails-routes`               | Rust (`ruby-support`)                      | Ruby reader, mapper/resource/scope model, routing DSL → files, evaluate, entities                             | done   |
 | `mix-dependencies`           | Rust (`elixir-support`)                    | term/manifest readers → apps, dependencies                                                                    | M      |
 | `phoenix-routes`             | Rust (`elixir-support`)                    | Elixir reader, router model → scopes, pipelines, routes                                                       | M      |
 | `ecto-schema`                | Rust (`elixir-support`)                    | Elixir reader, schema and migration model → schemas, migrations                                               | L      |
@@ -331,7 +331,9 @@ core instead of each inventing one.
    public Rust crates, followed by `rails-routes`, `rails-schema` and
    `bundler-dependencies`, then `phoenix-routes`, `ecto-schema` and
    `mix-dependencies`. Routes come first because conventions matter most there
-   (house route helpers and scopes).
+   (house route helpers and scopes). `rails-routes` was first: its library is
+   the `rails-routing` crate, whose routing DSL a team adds its helpers to, on
+   `ruby-support`'s reader, which it re-exports.
 5. **Large renderers.** `graph` (architecture and dependency layouts), `api`,
    `database`, `dependency-injection` and `github-actions` move their models and
    passes into SDK exports.

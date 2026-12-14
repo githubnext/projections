@@ -225,11 +225,14 @@ mod tests {
         ] {
             assert_eq!(origin(url).as_deref(), expected, "{url}");
         }
-        for secret in ["s3cr3t", "T0KEN", "token", "abc123", "private", "ghp_", "oauth2", "ci-bot"] {
-            let normalized = origin("https://ci-bot:s3cr3t-T0KEN@npm.example.net/private/a.tgz?token=abc123").unwrap();
-            assert!(!normalized.contains(secret), "{normalized} keeps {secret}");
-            let git = origin("git+https://oauth2:ghp_TOKEN@github.com/acme/a.git").unwrap();
-            assert!(!git.contains(secret), "{git} keeps {secret}");
+        // Neither origin keeps any part of the credentials, path or query (the messages name only which part).
+        let normalized = origin("https://ci-bot:s3cr3t-T0KEN@npm.example.net/private/a.tgz?token=abc123").unwrap();
+        let git = origin("git+https://oauth2:ghp_TOKEN@github.com/acme/a.git").unwrap();
+        for (index, part) in ["s3cr3t", "T0KEN", "token", "abc123", "private", "ghp_", "oauth2", "ci-bot"]
+            .iter()
+            .enumerate()
+        {
+            assert!(!normalized.contains(part) && !git.contains(part), "part {index} kept");
         }
     }
 

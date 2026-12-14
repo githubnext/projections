@@ -1266,8 +1266,8 @@ fn assert_source_changes(manager: &str, (base, head, comparison): (Value, Value,
     // Neither the lockfile's hashes, tarball paths nor any token reach the extraction (a Git range the manifest
     // declares is the declaration's own).
     let text = head.to_string();
-    for secret in ["SECRET", "Private==", "Republished", "/-/", ".tgz", "git+ssh"] {
-        assert!(!text.contains(secret), "{manager} keeps {secret}");
+    for (index, part) in ["SECRET", "Private==", "Republished", "/-/", ".tgz", "git+ssh"].iter().enumerate() {
+        assert!(!text.contains(part), "{manager} keeps part {index}");
     }
 }
 

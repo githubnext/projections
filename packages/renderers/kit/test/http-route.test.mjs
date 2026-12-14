@@ -38,8 +38,9 @@ test('a tint colors writes and deletes as categories, and leaves reads neutral',
   for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
     assert.match(pill(method), /^<span class="pk-http-verb" data-method="\w+" data-tint="" data-projections-category="">/u)
   }
-  for (const method of ['GET', 'HEAD', 'OPTIONS', 'TRACE', 'CONNECT'])
+  for (const method of ['GET', 'HEAD', 'OPTIONS', 'TRACE', 'CONNECT']) {
     assert.doesNotMatch(pill(method), /data-tint|data-projections-category/u)
+  }
   // Untinted, the default, nothing is colored.
   assert.doesNotMatch(html(createElement(HttpMethod, {method: 'DELETE'})), /data-tint/u)
 })

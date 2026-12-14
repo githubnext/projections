@@ -546,6 +546,12 @@ pub fn jpa_discovers(path: &str) -> bool {
     projections_extractor_jpa_schema::discovers(path)
 }
 
+/// Whether a configuration key is a host setting, which `dotnet-di`'s `inputs.appConfiguration` refuses: explore
+/// proposes no placeholder for one.
+pub fn dotnet_di_host_setting(key: &str) -> bool {
+    projections_extractor_dotnet_di::host_setting(key)
+}
+
 /// Whether Go source registers a model with xorm or GORM, read as `go-orm-schema` reads registrations: explore
 /// proposes that extractor only where a file does.
 pub fn registers_go_orm_models(source: &str) -> bool {

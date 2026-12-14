@@ -20,6 +20,8 @@ import {fillStyle, frameElement, frameUrl, nonce, observeFrameSize, observeViewp
 import {environmentOf, keptEnvironment, outgoing, selectableChange, unselectable} from './frame/environment.js'
 import {FrameLifecycle} from './frame/lifecycle.js'
 import {OpenedDocument} from './frame/opened.js'
+import {rendererLoadCheck} from './frame/documents.js'
+import {loadChecked, startUrl} from './frame/checked.js'
 import type {RendererFrameEvent, RendererFrameOptions, RendererFrameStatus} from './frame/types.js'
 import type {RendererDocuments} from './registry.js'
 
@@ -112,7 +114,8 @@ export class RendererFrame {
     )
     this.url = frameUrl(options, this.view, this.channel)
     this.opened = new OpenedDocument(options.documents)
-    const iframe = frameElement(options, this.opened.first ? undefined : this.url, this.fill)
+    const check = rendererLoadCheck()
+    const iframe = frameElement(options, startUrl(this.url, this.opened.first, check), this.fill)
     this.iframe = iframe
     this.gate = new MessageGate(this.view, iframe, this.channel)
     const readyTimeoutMs = options.readyTimeoutMs ?? rendererLimits.readyTimeoutMs
@@ -121,6 +124,7 @@ export class RendererFrame {
     this.view.addEventListener('message', this.received)
     options.container.append(iframe)
     if (this.opened.first) this.open()
+    loadChecked(iframe, this.url, this.lifecycle, check, this.opened.first)
     this.resize = observeViewport(iframe, this.view, viewport => this.send({type: 'viewport', ...viewport}))
     this.sized = observeFrameSize(iframe, size => this.onEvent({type: 'resized', size}))
   }

@@ -211,8 +211,14 @@ export const focusMargin = 24
 
 // graph-canvas/view-change.ts
 
-/** How long the cards take to move to the new view, ms, slowing to a stop as they land (`viewChangeMix`). */
-export const viewChangeMs = 420
+/** The shortest a view change takes, ms: a card's short hop (see `viewChangeDuration`). */
+export const viewChangeShortestMs = 400
+/** The longest a view change takes, ms: the whole graph rearranging (see `viewChangeDuration`). */
+export const viewChangeLongestMs = 1000
+/** A view change's duration before its travel, ms (see `viewChangeDuration`). */
+export const viewChangeBaseMs = 300
+/** How much longer a view change takes per square root of its farthest card's travel in CSS px, ms. */
+export const viewChangeMsPerRootPx = 10
 /** The least mix a view change's frame draws: its first frame is already under way, never exactly at its start. */
 export const firstFrameMix = 1e-6
 /** Where in a view change (0 to 1) a card only the old view draws has faded out, where it was. */
@@ -521,6 +527,23 @@ export const relabelRise = 8
 /** Fewest characters a kind line keeps beside its detail (see `kindText`), and of a note shown: with less room, the note is left to the tooltip. */
 export const minimumKind = 6
 export const minimumNote = 4
+
+// version-roll.ts
+
+/**
+ * A changed version's roll on a card (`versionRollFrame`): each part that changed rolls like an odometer, its old
+ * digits rising out as they fade and its new ones rising in from below, while the room it takes opens or closes.
+ */
+export const versionRoll = {
+  /** How far a digit travels as it rolls out above, or in from below, its baseline, in card units. */
+  rise: 10,
+  /** The share of the card's step one part's roll takes: two thirds of the first cut's 0.8, a roll 1.5 times as fast. */
+  span: 0.8 / 1.5,
+  /** How much later each changed part starts rolling than the one before it, as a share of the card's step. */
+  stagger: 0.08,
+  /** A glyph's position and opacity are rounded to multiples of one over this, so a frame's markup is the same however it was reached. */
+  rounding: 10_000,
+} as const
 
 // react/graph-canvas/edge-origins.tsx
 

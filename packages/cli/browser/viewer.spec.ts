@@ -11,6 +11,7 @@ import {join} from 'node:path'
 import {createInterface} from 'node:readline'
 import {checked, cliPath, required} from './support.js'
 import {isCurrentView, isViewerState} from './viewer-state.js'
+import {controlHeaders} from './viewer-control.js'
 
 const noop = () => undefined
 
@@ -58,7 +59,8 @@ test.beforeAll(async () => {
   long = git('commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', subject).toString().trim()
   viewer = spawn(cli, ['view', '--trust', '-p', 'packages', '--choice', 'last-commit'], {
     cwd: repository,
-    env: {...process.env, PROJECTIONS_CACHE_DIR: cache},
+    // The app preview the framing test plays may frame the page; other pages that aren't on loopback may not.
+    env: {...process.env, PROJECTIONS_CACHE_DIR: cache, PROJECTIONS_VIEW_FRAME_ANCESTORS: 'http://preview.invalid'},
     stdio: ['ignore', 'pipe', 'inherit'],
   })
   url = await new Promise<string>((resolve, reject) => {
@@ -81,10 +83,12 @@ test.afterAll(async () => {
   for (const directory of [repository, cache]) rmSync(directory, {recursive: true, force: true, maxRetries: 10, retryDelay: 200})
 })
 
+/** A request to the viewer as the CLI makes it: with its control key, which only its control endpoints need. */
 function request(path: string, body?: unknown) {
   return fetch(new URL(path, url), {
     method: body === undefined ? 'GET' : 'POST',
-    ...(body === undefined ? {} : {headers: {'content-type': 'application/json'}, body: JSON.stringify(body)}),
+    headers: {...controlHeaders(cache), ...(body === undefined ? {} : {'content-type': 'application/json'})},
+    ...(body === undefined ? {} : {body: JSON.stringify(body)}),
   })
 }
 async function control(path: string, body?: unknown) {
@@ -134,6 +138,35 @@ test('a page framed by a document that is not a secure context still counts as o
     await expect(page.frameLocator('iframe').locator('.pi-viewer-header')).toContainText('Package map', {timeout: 30_000})
     expect(await required(page.frames()[1], 'The framed viewer').evaluate(() => isSecureContext)).toBe(false)
     await expect.poll(async () => (await state('framed')).pages, {timeout: 15_000}).toBe(1)
+
+    // A page that PROJECTIONS_VIEW_FRAME_ANCESTORS doesn't name can't frame it, though it has the link.
+    const elsewhere = await browser.newPage()
+    await elsewhere.route('http://elsewhere.invalid/', route =>
+      route.fulfill({contentType: 'text/html', body: `<iframe src="${url}?viewer=elsewhere"></iframe>`}),
+    )
+    const refused = elsewhere.waitForEvent('console', message => message.text().includes('frame-ancestors'))
+    await elsewhere.goto('http://elsewhere.invalid/')
+    await refused
+    await expect(elsewhere.frameLocator('iframe').locator('.pi-viewer-header')).toHaveCount(0)
+
+    // Nor can it drive the viewer: a request with a key needs a CORS preflight, which the viewer never grants, and a
+    // report it can send without one (text/plain) is refused.
+    const driven = await elsewhere.evaluate(async base => {
+      try {
+        await fetch(new URL('control/stop', base), {method: 'POST', headers: {authorization: 'Bearer guess'}})
+        return 'answered'
+      } catch {
+        return 'refused'
+      }
+    }, url)
+    expect(driven).toBe('refused')
+    await elsewhere.evaluate(async base => {
+      const body = JSON.stringify({viewer: 'elsewhere', page: 'p-elsewhere', generation: 0, selection: 'package:a'})
+      await fetch(new URL('view/report', base), {method: 'POST', mode: 'no-cors', headers: {'content-type': 'text/plain'}, body})
+    }, url)
+    const after = await state('elsewhere')
+    expect(after.pages).toBe(0)
+    expect(after.views).toEqual([])
   } finally {
     await browser.close()
   }
@@ -356,6 +389,26 @@ test("where a browser blocks renderer frames from loading the viewer's URLs, the
       }
     }),
   ).toBe('refused')
+})
+
+test("once the server at the viewer's address stops proving it holds the token, the page sends it nothing more", async ({page}) => {
+  await openCanvas(page)
+  const token = new URL(url).pathname.split('/').find(part => part !== '') ?? ''
+  // Another process now answers at the port: it can't give the token's proof.
+  let asked = 0
+  await page.route(/\/proof\?/u, route => {
+    asked++
+    return route.fulfill({status: 200, contentType: 'text/plain', body: 'not a proof'})
+  })
+  const sent: string[] = []
+  page.on('request', outgoing => {
+    if (outgoing.url().includes(token)) sent.push(outgoing.url())
+  })
+  // The agent shows another view: the page would fetch it, and load renderer frames, from the token's URLs.
+  expect((await control('control/show', {projection: 'packages', choice: 'now'})).status).toBe(200)
+  // The page keeps asking for the proof, and sends nothing with the token meanwhile.
+  await expect.poll(() => asked, {timeout: 30_000}).toBeGreaterThanOrEqual(3)
+  expect(sent).toEqual([])
 })
 
 test('at a canvas width, the header text is whole and centred', async ({page}) => {

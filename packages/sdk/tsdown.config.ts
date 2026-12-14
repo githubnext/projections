@@ -43,6 +43,8 @@ export default defineConfig([
       workbench: 'src/workbench.ts',
       schemas: 'src/schemas.ts',
       extractor: 'src/extractor.ts',
+      decomposition: 'src/decomposition.ts',
+      'decomposition-testing': 'src/decomposition-testing.ts',
     },
     outDir: 'dist',
     clean: true,

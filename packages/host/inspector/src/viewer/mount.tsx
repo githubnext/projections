@@ -12,6 +12,9 @@ import {createActor} from '@githubnext/projections-machine'
 import type {InspectorHandle} from '../control.js'
 import {mountInspector, type MountedInspector} from '../mount.js'
 import type {InspectorHost} from '../host.js'
+import {serverProves} from './proof.js'
+import {guardPage, unprovenMessage} from './proven-fetch.js'
+import {notProven} from './constants/proof.js'
 import {InspectorRequestError, requestErrorMessage, type InspectorTransport} from '../transport.js'
 import {apply} from './apply.js'
 import {viewerConnection, type Answer} from './lifecycle.js'
@@ -38,12 +41,18 @@ const sleep = (ms: number, signal: AbortSignal) =>
     )
   })
 
-/** The transport to the viewer's server: plain `fetch` under its base. */
-function fetchTransport(base: URL, at: (path: string) => URL): InspectorTransport {
+/**
+ * The transport to the viewer's server: the page's own `fetch` (`native`) under its base, each request sent only once
+ * the server at the base's origin proves it holds the token the base carries (`serverProves`), since another process
+ * may have taken the port since the page last heard from the viewer. A host relaying the page's requests
+ * (`transport`) knows its server.
+ */
+function fetchTransport(base: URL, at: (path: string) => URL, native: typeof fetch): InspectorTransport {
   return {
     origin: base.origin,
     async request({method, path, body, signal, responseType}) {
-      const response = await fetch(at(path), {
+      if (!(await serverProves(base, signal, native))) throw new InspectorRequestError(unprovenMessage, notProven)
+      const response = await native(at(path), {
         method,
         cache: 'no-store',
         ...(signal ? {signal} : {}),
@@ -84,9 +93,13 @@ function reportBody(
 
 /** Mounts the viewer into `element`, served by `projections view` (or relayed to it by the host's `transport`). */
 export function mountViewer(element: HTMLElement, options: MountViewerOptions = {}): MountedViewer {
+  const launch = new URLSearchParams(location.search).get('launch')
   const base = new URL(options.base ?? new URL('./', document.baseURI))
   const at = (path: string) => new URL(path.replace(/^\//u, ''), base)
-  const transport = options.transport ?? fetchTransport(base, at)
+  // Served by the viewer: every request to its origin waits for the server's proof, the renderer loads included.
+  const native = globalThis.fetch.bind(globalThis)
+  const unguard = options.transport ? noop : guardPage(base, native)
+  const transport = options.transport ?? fetchTransport(base, at, native)
   const themed = viewerTheme(options.host?.theme)
   const host: InspectorHost = {...options.host, theme: themed.theme}
   const page = pageId()
@@ -165,6 +178,8 @@ export function mountViewer(element: HTMLElement, options: MountViewerOptions = 
         const query = new URLSearchParams({
           ...(capture ? {} : {page}),
           ...named,
+          // The launch page that opened this page, which the viewer removes once the page arrives (it holds the token).
+          ...(launch ? {launch} : {}),
           ...(since === undefined ? {} : {since: String(since)}),
           ...(build === undefined ? {} : {build: String(build)}),
         })
@@ -296,6 +311,7 @@ export function mountViewer(element: HTMLElement, options: MountViewerOptions = 
       waiting.remove()
       mounted?.unmount()
       stopDocuments()
+      unguard()
     },
   }
 }

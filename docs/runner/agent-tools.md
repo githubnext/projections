@@ -175,12 +175,20 @@ tokenized URL (`http://127.0.0.1:PORT/TOKEN/`). Requests missing the random
 token or arriving with a non-loopback `Host` header are refused; hitting the
 bare port (or an invalid token) returns a brief page explaining that the full
 link is required and how to fetch it (`projections view current`) without ever
-revealing the link. The token and port are stored per project in the user cache
-so restarts reuse the same URL. Passing `--port N` to `projections view` or
-`projections view show` selects the port when starting a server and fails if a
-viewer is already running on a different port. Running
-`projections view stop --rotate` discards the saved link so the next server
-generates a fresh token and invalidates old URLs.
+revealing the link. The port is stored per project in the user cache, so a
+viewer that restarts listens at the same port; its token is new each time, so a
+link stops working when its viewer stops (a viewer started with `--trust` that
+replaces a running one in place keeps that one's token). The link only shows the
+viewer: its control endpoints, which the view subcommands and `projections mcp`
+use, also need a per-run control key that only the viewer's record in the user
+cache holds. The page may be framed only by itself and by pages on loopback; an
+app that frames it from another origin or scheme lists those CSP sources in
+`PROJECTIONS_VIEW_FRAME_ANCESTORS` (separated by spaces; `*` admits web pages
+but not custom schemes, which must be named) where it starts the viewer. Passing
+`--port N` to `projections view` or `projections view show` selects the port
+when starting a server and fails if a viewer is already running on a different
+port. Running `projections view stop --rotate` discards the saved link so the
+next server generates a fresh token and invalidates old URLs.
 
 In `projections mcp`, calling `open_projection` starts a viewer inside the MCP
 server process if one isn't already running. A per-repository record in the user
@@ -273,6 +281,13 @@ renderer frames—the viewer opens renderer documents directly inside the same
 sandboxed frame there (see
 [renderer frames in the agent viewer](../design/agent-viewer.md#renderer-frames-a-browser-wont-load)).
 
+In T3 Code's in-app browser, open the viewer with
+`projections view show --theme t3code` and navigate the browser to the full URL
+it prints, `?theme=` included. T3 Code tells the page whether it shows light or
+dark, so the page follows the app's appearance as it changes; the seed gives it
+the default theme's colors in each. Don't ask which T3 Code theme the user
+picked: `t3code` is the same for all of them.
+
 To wire Projections into any MCP-compatible agent, register `projections mcp` as
 a stdio server running in the repository (or with `-C DIR`):
 
@@ -318,12 +333,13 @@ it does for the Copilot app.
   lines like graph links still enforce 3:1 contrast.
 - Pass a seed to `projections view --theme SEED` or
   `projections view show --theme SEED` as a built-in name (`claude` for Claude
-  Code's Preview pane, `chatgpt` for the ChatGPT and Codex apps' browser panes),
-  inline JSON, or a path to a JSON file. The CLI validates the seed (failing
-  with details if invalid) and appends it to the printed and opened URL as
-  `?theme=` holding the percent-encoded compact JSON. With `projections mcp`,
-  append `?theme=` to the URL returned by `open_projection` using
-  `encodeURIComponent(JSON.stringify(seed))` (making sure `#` becomes `%23`).
+  Code's Preview pane, `chatgpt` for the ChatGPT and Codex apps' browser panes,
+  `t3code` for T3 Code's in-app browser), inline JSON, or a path to a JSON file.
+  The CLI validates the seed (failing with details if invalid) and appends it to
+  the printed and opened URL as `?theme=` holding the percent-encoded compact
+  JSON. With `projections mcp`, append `?theme=` to the URL returned by
+  `open_projection` using `encodeURIComponent(JSON.stringify(seed))` (making
+  sure `#` becomes `%23`).
 - The seed lives strictly in that URL, not in the viewer process: opening the
   same viewer from another link (such as the Copilot app canvas or another
   browser) keeps its own theme. Reloads and reconnects preserve it. If a page
@@ -335,12 +351,14 @@ it does for the Copilot app.
 
 Because a theme seed describes the host app rather than the repository or
 machine (which may run several apps, including the Copilot app), Projections
-does not persist a default seed. Its two built-in seeds cover both light and
+does not persist a default seed. Its three built-in seeds cover both light and
 dark modes: `claude` matches Claude Code's Preview pane to the Claude app's
-adjacent Files and Terminal panes, and `chatgpt` matches the ChatGPT and Codex
-desktop apps' surfaces, text, hairline rules, and selection blue. For another
-app, the agent can read colors from the app's CSS or source, sample a screenshot
-for surface, text, and rule colors, or ask the user, then store the seed in that
+adjacent Files and Terminal panes, `chatgpt` matches the ChatGPT and Codex
+desktop apps' surfaces, text, hairline rules, and selection blue, and `t3code`
+matches T3 Code's default theme: the canvas its chat and in-app browser share,
+its text, muted text and pane rules, and its primary blue. For another app, the
+agent can read colors from the app's CSS or source, sample a screenshot for
+surface, text, and rule colors, or ask the user, then store the seed in that
 app's custom instructions or `AGENTS.md` and pass it whenever opening the
 viewer. In the Copilot app and VS Code, leave the seed out since they theme the
 viewer natively. For example, in a harness's instructions:

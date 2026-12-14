@@ -303,4 +303,4 @@ request.
 | `tools/scripts/check-machines/baseline.json` | `npm run check:machines`        | `node tools/scripts/check-machines.mjs --update` |
 | `.silent-failures.yaml`                      | `npm run check:silent-failures` | lowering or removing the entry by hand           |
 | The variances in `.considered.yaml`          | `npm run check:considered`      | `node tools/scripts/considered.mjs lower`        |
-| The `pending` built-ins in `.built-ins.yaml` | `npm run check:built-ins`       | removing a built-in once it is decomposed        |
+| The `pending` built-ins in `.built-ins/`     | `npm run check:built-ins`       | removing a built-in once it is decomposed        |

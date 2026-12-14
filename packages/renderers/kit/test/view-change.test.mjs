@@ -1,6 +1,14 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {followRoute, morphFrames, openingPresence, viewChangeMix, viewChangeMs} from '../dist/graph-canvas/view-change.js'
+import {
+  farthestTravel,
+  followRoute,
+  morphFrames,
+  openingPresence,
+  viewChangeDuration,
+  viewChangeMix,
+} from '../dist/graph-canvas/view-change.js'
+import {viewChangeLongestMs, viewChangeShortestMs} from '../dist/constants.js'
 import {clampZoom, heldZoom, stepZoom} from '../dist/zoom.js'
 import {foldsOf, keptCard} from '../dist/react/graph-canvas/moving-view.js'
 
@@ -99,13 +107,13 @@ test('no card moves, resizes or fades in a step more than its whole change sprea
 })
 
 test('drawn frame by frame, a card slows to a stop where it lands rather than arriving at full speed', () => {
-  // At 60 frames a second: the frames of the change, up to the one at its end.
-  const frameMs = 1000 / 60
-  const frames = Math.ceil(viewChangeMs / frameMs)
-  // A card both views draw, 1,000 units apart.
+  // A card both views draw, 1,000 units apart, drawn at 60 frames a second up to the change's end.
   const from = frame([card('moved', 0, 0)]),
     to = frame([card('moved', 0, 1000)])
-  const at = index => morphFrames(from, to, viewChangeMix(Math.min(viewChangeMs, index * frameMs))).nodes[0]
+  const duration = viewChangeDuration(farthestTravel(from, to, new Map(), 1))
+  const frameMs = 1000 / 60
+  const frames = Math.ceil(duration / frameMs)
+  const at = index => morphFrames(from, to, viewChangeMix(Math.min(duration, index * frameMs), duration)).nodes[0]
   // How far the card moves in each frame.
   const steps = Array.from({length: frames}, (_, index) => {
     const was = at(index),
@@ -121,8 +129,32 @@ test('drawn frame by frame, a card slows to a stop where it lands rather than ar
   // Its last frame barely moves it: no jump onto the new layout.
   assert.ok(steps.at(-1) < fastest / 20, `the last frame moves ${steps.at(-1)} units, the fastest ${fastest}`)
   assert.ok(steps.at(-1) < 1, `the last frame moves ${steps.at(-1)} units`)
-  assert.equal(viewChangeMix(viewChangeMs), 1)
-  assert.ok(viewChangeMix(0) > 0, 'the first frame is under way')
+  assert.equal(viewChangeMix(duration, duration), 1)
+  assert.ok(viewChangeMix(0, duration) > 0, 'the first frame is under way')
+})
+
+test('a view change takes longer the farther its farthest card travels, from a brisk hop to a capped rearrangement', () => {
+  // A short hop takes the shortest; a whole large graph rearranging (thousands of px) close to the longest, never more.
+  assert.equal(viewChangeDuration(0), viewChangeShortestMs)
+  assert.equal(viewChangeDuration(100), viewChangeShortestMs)
+  const whole = viewChangeDuration(3765)
+  assert.ok(whole > 0.85 * viewChangeLongestMs && whole <= viewChangeLongestMs, `a 3,765 px move takes ${whole} ms`)
+  assert.equal(viewChangeDuration(1e6), viewChangeLongestMs)
+  // Never shorter for a farther move, and each extra pixel adds less than the one before it.
+  const distances = Array.from({length: 200}, (_, index) => index * 25)
+  for (const [index, travel] of distances.entries()) {
+    if (index) assert.ok(viewChangeDuration(travel) >= viewChangeDuration(distances[index - 1]), `shorter at ${travel} px`)
+  }
+  assert.ok(viewChangeDuration(1000) - viewChangeDuration(500) > viewChangeDuration(2500) - viewChangeDuration(2000))
+})
+
+test('the farthest travel counts cards opening out of a fold and folding into it, at the scale drawn, both ways', () => {
+  // Opening the fold, `one` moves 1,000 units out of the fold's card; folding it, 1,000 units back into it.
+  assert.equal(farthestTravel(changes, all, folds, 1), 1000)
+  assert.equal(farthestTravel(all, changes, folds, 1), 1000)
+  assert.equal(farthestTravel(changes, all, folds, 0.5), 500)
+  // A card only one view draws, with no fold, fades where it is: it travels nowhere.
+  assert.equal(farthestTravel(frame([changed]), frame([changed, card('new', 900, 900)]), new Map(), 1), 0)
 })
 
 test('a relationship only one view draws stays on its cards while they move, and fades with the card it brings', () => {

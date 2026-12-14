@@ -192,7 +192,7 @@ pub struct ViewShow {
     #[arg(long, value_name = "NAME")]
     pub viewer: Option<String>,
     /// Color the page as the app that shows it, for a harness whose surfaces the default theme doesn't match: a theme
-    /// seed: a built-in one's name (`claude`, Claude Code's Preview pane; `chatgpt`, the ChatGPT and Codex apps), inline JSON or a JSON file,
+    /// seed: a built-in one's name (`claude`, Claude Code's Preview pane; `chatgpt`, the ChatGPT and Codex apps; `t3code`, T3 Code's in-app browser), inline JSON or a JSON file,
     /// `{"light": {"background": …, "border": …}, "dark": {…}}`. It goes in the printed link (`?theme=`), so only a
     /// page opened from that link takes it [default: the page's own theme]
     #[arg(long, value_name = "SEED")]
@@ -264,12 +264,16 @@ fn named(viewer: &Option<String>) -> Value {
 /// `view show|current|screenshot|refresh`: calls the tool on the running viewer and prints its result.
 async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
     if let ViewCommand::Stop { rotate } = command {
-        match running_viewer(root).await {
+        match running_viewer(root).await? {
             Some(record) => {
                 stop_viewer(root, &record).await?;
                 println!("Stopped the viewer at {}", record.url);
             }
             None => println!("No viewer is running for this repository."),
+        }
+        // Its launch pages hold the token being forgotten.
+        if rotate && let Some(kept) = address::read(root) {
+            crate::view::launch::forget_cached(&kept.token);
         }
         if rotate && address::forget(root) {
             println!("Forgot its link: the next viewer has a new one, and earlier links no longer work.");
@@ -359,21 +363,22 @@ async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
             ("screenshot", input, *json, None)
         }
     };
-    let running = running_viewer(root).await;
+    let running = running_viewer(root).await?;
     if let (Some(record), Some((_, port))) = (&running, start) {
         same_port(record, port)?;
     }
-    let url = match (running, start) {
+    let record = match (running, start) {
         // Asked for trust, a viewer running without it is replaced at its URL (its port, which `same_port` checked).
         (Some(record), Some((true, _))) if !record.trust => start_viewer(root, true, None).await?,
-        (Some(record), _) => record.url,
+        (Some(record), _) => record,
         (None, Some((trust, port))) => start_viewer(root, trust, port).await?,
         (None, None) => bail!(
             "No viewer is running for this repository: start one with projections view, or show a projection with projections view show"
         ),
     };
+    let url = record.url.clone();
     let response = client::request(
-        &url,
+        record.endpoint(),
         "POST",
         &format!("control/tool/{name}"),
         Some(&input),
@@ -449,12 +454,13 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
     // Asked for trust, a viewer running without it is replaced, at its URL when that is free, so its open pages
     // (a browser tab, the Copilot app's canvas) reconnect to the new one.
     let mut replacing = None;
-    let running = running_viewer(&root).await;
+    let running = running_viewer(&root).await?;
     if let Some(record) = &running {
         same_port(record, args.port)?;
     }
     match running {
         Some(record) if args.trust && !record.trust => {
+            // The port is briefly unbound during replacement; see #1040.
             stop_viewer(&root, &record).await?;
             eprintln!("Replacing the viewer running without trust.");
             replacing = record.address();
@@ -462,7 +468,7 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
         Some(record) => {
             let mut url = record.url.clone();
             if asked {
-                let response = client::request(&record.url, "POST", "control/show", Some(&input), Duration::from_secs(120)).await?;
+                let response = client::request(record.endpoint(), "POST", "control/show", Some(&input), Duration::from_secs(120)).await?;
                 let answer = response.json()?;
                 ensure!(
                     response.status == 200,
@@ -518,6 +524,7 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
         &root,
         &registry::Record {
             url: url.clone(),
+            control: Some(viewer.control_key().to_owned()),
             pid: std::process::id(),
             trust: args.trust,
         },

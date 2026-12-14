@@ -12,10 +12,12 @@ caches, queues and outside services where the flow leaves the module. Read with
 only) and the project's own Go toolchain; the application never runs. Drawn with
 the [architecture](../../renderers/graph/README.md) presentation.
 
-The built-in is decomposable: it is `requestflows.Main(requestflows.Default)`
+The built-in is composable: it is composed from the Go SDK's `requestflows`
+components, `requestflows.Main(requestflows.Default)`
 ([`cmd/go-request-flows`](../sdk-go/cmd/go-request-flows/main.go)), and this
-crate only starts that program with the project's Go. A team adds its own
-conventions as passes on top (see [Extending](#extending)).
+crate only starts that program with the project's Go. A team assembles those
+components with its own conventions in a small typed program, without forking
+the built-in (see [Extending](#extending)).
 
 ```json
 {

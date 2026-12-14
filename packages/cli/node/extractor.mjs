@@ -2,6 +2,7 @@
 // `@githubnext/projections-sdk/extractor` as one module, which the runner gives custom extractors run with `node`.
 import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
+import {AsyncLocalStorage} from 'node:async_hooks'
 import {lstatSync, readFileSync, readdirSync, writeSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {join, sep} from 'node:path'
@@ -26,11 +27,14 @@ function described(value) {
 function byBytes(a, b) {
   return Buffer.compare(Buffer.from(a), Buffer.from(b))
 }
-const subject = {
+const freshSubject = () => ({
   checked: false,
   found: false,
   missing: /* @__PURE__ */ new Set(),
-}
+})
+const defaultSubject = freshSubject()
+const subjects = new AsyncLocalStorage()
+const currentSubject = () => subjects.getStore() ?? defaultSubject
 /**
  * An anchor as the extraction names it: without a leading `./` or a trailing `/`; `""` for the project itself, which
  * only a path anchor (`glob: false`) may name.
@@ -54,6 +58,7 @@ function anchorName(anchor, {glob = false} = {}) {
 }
 /** Records that the anchor `name` of the subject exists, or doesn't. */
 function recordAnchor(name, exists) {
+  const subject = currentSubject()
   subject.checked = true
   subject.found ||= exists
   if (!exists) subject.missing.add(name)
@@ -81,6 +86,7 @@ function globExpression(pattern) {
  * Fails when none exists but `document` has items: an absent subject has none.
  */
 function withSubject(document) {
+  const subject = currentSubject()
   if (subject.missing.size) {
     const given = document.missingInputs
     if (given === void 0 || Array.isArray(given))
@@ -222,6 +228,19 @@ function listed$1(items, field) {
   const id = item => item.id
   return list.toSorted((left, right) => (id(left) < id(right) ? -1 : id(left) > id(right) ? 1 : 0))
 }
+/** Sort and check IDs without applying process-wide subject state. @internal */
+function sortedItems(entities, relationships) {
+  const sorted = {
+    entities: listed$1(entities, 'entities'),
+    relationships: listed$1(relationships, 'relationships'),
+  }
+  const seen = /* @__PURE__ */ new Set()
+  for (const item of [...sorted.entities, ...sorted.relationships]) {
+    if (seen.has(item.id)) throw new RangeError(`Two items have the id ${quoted(item.id)}; entities and relationships share one set of IDs`)
+    seen.add(item.id)
+  }
+  return sorted
+}
 /**
  * The extraction `result()` writes, without writing it: `protocolVersion` and `schema` (default `graph/v0`) filled
  * in, and entities and relationships, given as lists or keyed by ID, in order of ID. Checks each item's basic shape
@@ -237,13 +256,7 @@ function extraction(fields = {}) {
   const document = {
     protocolVersion: 0,
     schema,
-    entities: listed$1(entities, 'entities'),
-    relationships: listed$1(relationships, 'relationships'),
-  }
-  const seen = /* @__PURE__ */ new Set()
-  for (const item of [...document.entities, ...document.relationships]) {
-    if (seen.has(item.id)) throw new RangeError(`Two items have the id ${quoted(item.id)}; entities and relationships share one set of IDs`)
-    seen.add(item.id)
+    ...sortedItems(entities, relationships),
   }
   for (const [name, value] of Object.entries(optional)) {
     if (!optionalFields.has(name))

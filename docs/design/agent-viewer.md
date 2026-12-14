@@ -25,28 +25,67 @@ carries it. The listener binds loopback only and rejects any request whose
 `Host` isn't a loopback address (`127.0.0.1`, `localhost`, or `[::1]` on this
 port) with 403, blocking DNS rebinding.
 
-**Stable URLs across restarts.** People bookmark the link, app panes keep it
-open, and browser tabs reconnect to it, so a viewer restarted after an idle
-timeout, `view stop`, or a reboot should come back at the same address. We store
-the token and port per project in the per-user cache next to the state record
+**A stable port; a new token every start.** We store the port and token per
+project in the per-user cache next to the state record
 (`views/<key>.address.json`, mode `0600` in a `0700` directory, read only if it
-is a regular file owned by the current user and unreadable by others) — never
-inside the repository. On startup, the viewer reuses the saved token and port
-(falling back to any free port if the old one is busy, and saving that new
-port). Passing `--port N` to `projections view` or `projections view show` pins
-that port: it either binds there or fails loudly if the port is occupied, never
-silently picking another. If a viewer is already running, requesting a different
-`--port` is refused until you stop it, because each project has one viewer and
-one URL its open pages expect. Running `projections view stop --rotate` (or
-deleting the file) discards the saved address so the next viewer starts with a
-fresh token and port, invalidating all prior links — handy if you ever paste a
-screenshot or log containing the URL.
+is a regular file owned by the current user and unreadable by others), never
+inside the repository. On startup, the viewer reuses the saved port (falling
+back to any free port if the old one is busy, and saving that new port), and
+makes a new token. So a link stops working when its viewer stops, after an idle
+timeout, `view stop`, a crash or a reboot: open pages show that the viewer
+stopped, and the person opens the new link (`projections view current`). A token
+can't safely outlive its viewer. A page that is reloaded, restored after its tab
+was discarded, or opened from a bookmark or history sends the token in its very
+first request, before any of the viewer's script can check who answers, so
+another user on the machine who bound the freed port would catch it. The one
+exception is a viewer started with `--trust` that replaces a running one in
+place: at that viewer's port, while it still holds the port, it keeps the
+running viewer's token, so the pages open on it carry on. Passing `--port N` to
+`projections view` or `projections view show` pins that port: it either binds
+there or fails loudly if the port is occupied, never silently picking another.
+If a viewer is already running, requesting a different `--port` is refused until
+you stop it, because each project has one viewer and one URL its open pages
+expect. Running `projections view stop --rotate` (or deleting the file) also
+discards the saved port.
 
-Persisting the token across restarts doesn't weaken the security boundary. It
-already lived in an owner-only file while a viewer ran, guarding against other
-local users and against web pages that can hit loopback without reading
-responses (no CORS, plus the `Host` check). The only thing that changes is how
-long a leaked link stays valid, which `--rotate` lets you cut short.
+A page's own requests, and the CLI's, still check the server first: before
+sending the token, they ask for a proof (`GET /proof?challenge=C`, the one
+request the viewer answers without its token), HMAC-SHA256 of a fresh 128-bit
+challenge keyed by the token, and send the token only once that proof checks
+out. This covers the page's polls, its renderer catalog and documents, and its
+renderer frames' loads, and the CLI's probes of a recorded viewer. A process
+that takes the port while the viewer is stopped can't make the proof, so none of
+those requests ever reach it.
+
+**The link shows the viewer; only the control key drives it.** The agents'
+control endpoints (`TOKEN/control/…`: showing a projection, the tools, refresh,
+stop) also need the viewer's control key, sent as `Authorization: Bearer KEY`.
+It is a second 256-bit secret, new every time a viewer starts and never part of
+any URL; only the state record (below) holds it, and the CLI processes that
+drive the viewer (`projections view …` and `projections mcp`) read it from
+there. A page, an embedder, or a browser's history holding the link can show the
+viewer and do what the page does (report the person's selection, switch the
+projection from the title) but can't drive it. A web page on another origin
+can't send the header at all without a CORS preflight, which the viewer never
+grants. Without the key, `control/state` answers only `{pid}`, so an earlier
+version's CLI, which probes it to tell a running viewer from a stale record,
+doesn't remove the record (and with it the key) of one that still runs. The
+page's own `POST`s (`view/report`, `view/choose`, extraction jobs) must say they
+are JSON (`Content-Type: application/json`), as the page's requests do: a web
+page elsewhere can send `text/plain` or a form to loopback without a preflight,
+but not JSON. `current_view` quotes what the page reported between a heading
+that calls it data from the page, not instructions, and a closing line, each
+reported line prefixed with `> ` and broken at every line end it holds, since
+anything holding the link can report as a page does and no reported text can end
+the quote.
+
+`projections view show --open` doesn't put the link on any process's command
+line, where other users can read it (`/proc` on Linux, `ps` elsewhere): it
+writes an owner-only page in the per-user cache (`views/<digest>.open.html`)
+that sends the browser on to the link without a referrer, and opens that file
+instead. The page holds the token, so the viewer removes its launch pages once a
+page connects, and when it stops; `view stop --rotate` removes those of the
+token it forgets.
 
 **The bare port explains itself and leaks nothing.** Any request whose path
 doesn't start with the token (the bare port, a typo, or a pre-rotation link)
@@ -67,18 +106,32 @@ comparator, starting/cancelling extraction jobs, and long-polling changes — an
 never forwards writes (`/api/definition`, adopt, prepare, sweeps, or comparator
 test runs).
 
-The page uses the Inspector's CSP (`INSPECTOR_CSP`) minus `frame-ancestors` so
-the Copilot app can embed it in a canvas. Allowing framing grants no extra
-power: the page has no write endpoints, and any embedder must already possess
-the token.
+The page uses the Inspector's CSP (`INSPECTOR_CSP`), except that it may be
+framed by the page itself and by pages on loopback
+(`frame-ancestors 'self' http://127.0.0.1:* http://localhost:*`, such as an
+agent harness's preview on `localhost`). Apps that show the page in a web view
+of their own (a browser tab, the Copilot app's canvas, a desktop host's web
+view) don't frame it and need nothing more. An app that frames it in a document
+of its own on another origin or scheme names that in
+`PROJECTIONS_VIEW_FRAME_ANCESTORS` (CSP sources separated by spaces, such as
+`vscode-webview:` or `https://preview.example`) in the environment of the
+processes that start the viewer; a value that isn't a list of sources is refused
+at start. As in any CSP, `*` admits every web page (`http:`, `https:` and the
+like) but no custom scheme, which must be named, and a bare scheme such as
+`https:` admits every page with that scheme. So a web page elsewhere that
+learned the link can't show the viewer inside its own, to dress it up or steer
+the person's clicks.
 
 A per-repository **state file** in the per-user cache
 (`views/<digest of the repository root>.json`, mode `0600`, never in the repo)
-tracks the active server's URL, token, PID, and whether `--trust` is enabled so
-subcommands and `projections mcp` can find it. Because a stale record can
-survive a crash or reboot, we only trust it if the PID is alive and
-`control/state` at that URL confirms the same PID; otherwise it is cleaned up
-and replaced.
+tracks the active server's URL, token, control key, PID, and whether `--trust`
+is enabled (and is read only if it is a regular file owned by the current user
+and unreadable by others, like the address file) so subcommands and
+`projections mcp` can find it. Because a stale record can survive a crash or
+reboot, we only trust it if the PID is alive as the current user (a process of
+another user's isn't ours) and `control/state` at that URL names that same PID
+(a server that names none isn't the viewer); otherwise it is cleaned up and
+replaced.
 
 `projections view stop` shuts down the running viewer via `control/stop`, giving
 in-flight requests two seconds before closing them so open long-polls never hang
@@ -250,13 +303,14 @@ the canvas adapter; both host core's `parseThemeSeed` (accepting only colors
 lives purely in the URL — never in server state or on disk — so another window
 on the same viewer keeps its own theme. Per page, a seed overrides the app
 theme, which overrides the default, and any omitted mode falls back to the
-page's own. Two presets ship built in: `--theme chatgpt` (ChatGPT and Codex
-desktop apps) and `--theme claude` (Claude Code's Preview pane), tuned in both
+page's own. Three presets ship built in: `--theme chatgpt` (ChatGPT and Codex
+desktop apps), `--theme claude` (Claude Code's Preview pane), tuned in both
 light and dark modes to match neighboring panes (Files, Terminal) in surface,
 rules, text, and link blue (with the 6 px pane backdrop belonging to the app's
-chrome). Like the Copilot canvas, seeds apply their `border` verbatim on rules
-and card edges even below 3:1, while semantic connectors hold 3:1 via
-`color-connector`. See
+chrome), and `--theme t3code` (T3 Code's in-app browser), sampled from T3 Code's
+default theme in both modes. Like the Copilot canvas, seeds apply their `border`
+verbatim on rules and card edges even below 3:1, while semantic connectors hold
+3:1 via `color-connector`. See
 [the agent tools docs](../runner/agent-tools.md#a-theme-seed-for-another-apps-browser-pane)
 for the seed format and how agents discover their host app's colors.
 
@@ -317,8 +371,8 @@ for write approval itself.
 **CLI equivalents for agents without MCP:** `projections view show …`,
 `projections view current [--json]`, `projections view screenshot --out FILE`,
 and `projections view refresh` (all accepting `--viewer NAME`). They call the
-running server's token-protected control endpoints (`TOKEN/control/tool/NAME`),
-returning the exact same text and JSON as the MCP tools.
+running server's control endpoints (`TOKEN/control/tool/NAME`, with its control
+key), returning the exact same text and JSON as the MCP tools.
 
 `projections view screenshot --page` is the one CLI-only option: it captures the
 full viewer page — header, toolbar, and summary bar around the stage — instead
@@ -526,10 +580,15 @@ window would just duplicate it with fewer capabilities.
 ## Security
 
 - Loopback-only binding, constant-time token checks on every path, and strict
-  `Host` validation. The token is stored per project with owner-only permissions
-  so URLs survive restarts, and `projections view stop --rotate` invalidates old
-  links. The bare port explains how to obtain the link and never leaks or
-  redirects to it.
+  `Host` validation. The port is kept per project with owner-only permissions;
+  every viewer that starts has a new token, so a link ends with its viewer (a
+  `--trust` viewer replacing a running one in place keeps its token), and
+  `projections view stop --rotate` also forgets the port. The bare port explains
+  how to obtain the link and never leaks or redirects to it.
+- Driving the viewer (`TOKEN/control/…`) also takes its control key, a per-run
+  secret only its owner-only state record holds, sent in a header and never in a
+  URL. The page may be framed only by itself, by pages on loopback, and by the
+  sources `PROJECTIONS_VIEW_FRAME_ANCESTORS` adds.
 - Strictly read-only: no write routes are exposed and the page has no editing
   UI. The only state change a page can request beyond interaction reports is
   switching to another working-tree projection (`view/choose`), which grants

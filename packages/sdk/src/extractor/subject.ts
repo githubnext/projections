@@ -2,6 +2,7 @@
 // `request.subjectExists()` and `request.subjectMatches()` record each anchor they check, and `extraction()` reports
 // the result as `presence` and `missingInputs`. The Python module and the Rust SDK (`Context::subject_exists`) do the
 // same, and packages/schemas/fixtures/extractor-helpers.json holds the helpers to it.
+import {AsyncLocalStorage} from 'node:async_hooks'
 import {quoted} from './messages.ts'
 
 /** UTF-8 byte order, as the Rust SDK and Python sort paths. */
@@ -9,7 +10,15 @@ export function byBytes(a: string, b: string): number {
   return Buffer.compare(Buffer.from(a), Buffer.from(b))
 }
 
-const subject = {checked: false, found: false, missing: new Set<string>()}
+const freshSubject = () => ({checked: false, found: false, missing: new Set<string>()})
+const defaultSubject = freshSubject()
+const subjects = new AsyncLocalStorage<ReturnType<typeof freshSubject>>()
+const currentSubject = () => subjects.getStore() ?? defaultSubject
+
+/** Run an extraction with subject observations isolated across asynchronous callbacks. @internal */
+export function withFreshSubject<T>(callback: () => T): T {
+  return subjects.run(freshSubject(), callback)
+}
 
 /**
  * An anchor as the extraction names it: without a leading `./` or a trailing `/`; `""` for the project itself, which
@@ -35,6 +44,7 @@ export function anchorName(anchor: unknown, {glob = false} = {}): string {
 
 /** Records that the anchor `name` of the subject exists, or doesn't. */
 export function recordAnchor(name: string, exists: boolean): void {
+  const subject = currentSubject()
   subject.checked = true
   subject.found ||= exists
   if (!exists) subject.missing.add(name)
@@ -64,6 +74,7 @@ export function globExpression(pattern: string): RegExp {
  * Fails when none exists but `document` has items: an absent subject has none.
  */
 export function withSubject(document: Record<string, unknown>): Record<string, unknown> {
+  const subject = currentSubject()
   if (subject.missing.size) {
     const given = document.missingInputs
     if (given === undefined || Array.isArray(given)) {

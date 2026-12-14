@@ -78,6 +78,7 @@ fn native_dotnet_host_and_design_time_conventions() {
         "MinimalHost/MinimalHost.csproj",
         "TelemetryHost/TelemetryHost.csproj",
         "RoslynHost/RoslynHost.csproj",
+        "ConfiguredHost/ConfiguredHost.csproj",
         "EfCore6Host/EfCore6Host.csproj",
         "EfCore5Host/EfCore5Host.csproj",
     ];
@@ -97,6 +98,10 @@ fn native_dotnet_host_and_design_time_conventions() {
         }
     }
     let host = runner.clone().with_variables(values.clone());
+    // A granted variable named in another case than the key, as Linux keeps it: IdentityUrl's, which no URI parses.
+    let mut cased = values.clone();
+    cased.insert("ASPNETCORE_IDENTITYURL".to_owned(), "granted, not a URI".to_owned());
+    let granted = runner.clone().with_variables(cased);
     // Telemetry runs the helper on the oldest installed runtime it supports (CI's .NET 8), so the packages that
     // TelemetryHost carries are newer than the runtime's copies whichever later runtimes are installed.
     values.insert("DOTNET_ROLL_FORWARD".to_owned(), "Major".to_owned());
@@ -222,6 +227,28 @@ fn native_dotnet_host_and_design_time_conventions() {
         assert_eq!(column["data"]["databaseType"], column["data"]["type"], "{column}");
     }
     never_started("MinimalHost");
+
+    // An application that requires configuration just to build its host: without it, its own error says so; with
+    // inputs.appConfiguration, the placeholder is its lowest-priority configuration, so appsettings.json's Mode wins.
+    let configured = "ConfiguredHost/ConfiguredHost.csproj";
+    let error = collect("dotnet-di", configured, json!({})).unwrap_err();
+    assert!(format!("{error:#}").contains("IdentityUrl is required"), "{error:#}");
+    let placeholders = json!({"appConfiguration": {"IdentityUrl": "http://localhost", "Mode": "placeholder"}});
+    let registered = services(&collect("dotnet-di", configured, placeholders).unwrap());
+    for service in ["ConfiguredHost.IdentityEndpoint", "ConfiguredHost.IConfiguredMode"] {
+        assert!(registered.contains(service), "{service} in {registered:?}");
+    }
+    assert!(!registered.contains("ConfiguredHost.IPlaceholderMode"), "{registered:?}");
+    // A granted variable wins over the placeholder whatever its case: the host reads the granted value, which here
+    // fails the application's own parse, rather than the placeholder, which would build.
+    let d = definition(
+        "dotnet-di",
+        json!({"project": configured, "dotnet": dotnet, "appConfiguration": {"IdentityUrl": "http://localhost"}}),
+        json!({"timeoutMs":300000,"network":false,"environment":["HOME","TMPDIR","NUGET_PACKAGES","DOTNET_ROOT","DOTNET_ROLL_FORWARD","ASPNETCORE_IDENTITYURL"]}),
+    );
+    let error = extractors::collect(root, &d, &granted).unwrap_err();
+    assert!(format!("{error:#}").contains("URI"), "{error:#}");
+    never_started("ConfiguredHost");
 
     // OpenTelemetry 1.21 brings System.Diagnostics.DiagnosticSource 11, newer than the runtime's: the application's
     // own copy loads, as it does when the application runs, and its host events still stop it.

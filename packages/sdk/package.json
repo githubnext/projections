@@ -60,6 +60,14 @@
       "types": "./dist/extractor.d.ts",
       "import": "./dist/extractor.js"
     },
+    "./decomposition": {
+      "types": "./dist/decomposition.d.ts",
+      "import": "./dist/decomposition.js"
+    },
+    "./decomposition/testing": {
+      "types": "./dist/decomposition-testing.d.ts",
+      "import": "./dist/decomposition-testing.js"
+    },
     "./package.json": "./package.json"
   },
   "imports": {

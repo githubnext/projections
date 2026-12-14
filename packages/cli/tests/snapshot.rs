@@ -1680,16 +1680,16 @@ fn slow_graph_comparison(scripts: &[&str], options: &[&str]) -> (u32, u32, usize
     let notes = String::from_utf8_lossy(&drawn.stderr).into_owned();
     let summary = String::from_utf8_lossy(&drawn.stdout);
     assert!(summary.contains("No changes"), "{summary}{notes}");
-    // Keeps the image for a person to look at, as a pull request showing the fix does.
-    if let Ok(kept) = std::env::var("PROJECTIONS_TEST_KEEP_PNG") {
-        fs::copy(&png, kept).unwrap();
-    }
     // With both themes, the first theme's image.
     let first = if Path::new(&png).exists() {
         png
     } else {
         file("compared.light.png")
     };
+    // Keeps the image for a person to look at, as a pull request showing the fix does.
+    if let Ok(kept) = std::env::var("PROJECTIONS_TEST_KEEP_PNG") {
+        fs::copy(&first, kept).unwrap();
+    }
     let (width, height, channels, data) = pixels(&fs::read(&first).unwrap());
     (width, height, channels, data, notes, drawn.status)
 }

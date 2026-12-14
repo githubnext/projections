@@ -82,7 +82,8 @@ export function comparisonSessionDefaults(
   const initial = options.initialMode ?? presentation?.mode
   const modes = offeredModes(features)
   const limited = features?.modes !== undefined && features.modes !== false
-  const mode = initial && modes.includes(initial) ? initial : limited ? modes[0] : undefined
+  const fallback = limited ? modes[0] : undefined
+  const mode = initial && modes.includes(initial) ? initial : fallback
   return {
     ...(mode ? {mode} : {}),
     swipePosition: defaultSwipePosition,

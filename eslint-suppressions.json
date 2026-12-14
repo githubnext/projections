@@ -281,9 +281,6 @@
     "@typescript-eslint/no-non-null-assertion": {
       "count": 8
     },
-    "no-nested-ternary": {
-      "count": 1
-    },
     "no-restricted-properties": {
       "count": 1
     }
@@ -402,9 +399,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/host/core/src/color.ts": {
@@ -422,14 +416,6 @@
   },
   "packages/host/core/src/comparison-session.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "packages/host/core/src/copilot-canvas-theme.ts": {
-    "no-nested-ternary": {
       "count": 1
     }
   },
@@ -449,11 +435,6 @@
   "packages/host/core/src/detail-card/placement.ts": {
     "constants/no-bare-numbers": {
       "count": 9
-    }
-  },
-  "packages/host/core/src/details.ts": {
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/host/core/src/details/change.ts": {
@@ -491,9 +472,6 @@
   "packages/host/core/src/fit-plan/choose.ts": {
     "constants/no-bare-numbers": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/host/core/src/fit-plan/fit-width.ts": {
@@ -512,29 +490,14 @@
       "count": 1
     }
   },
-  "packages/host/core/src/fit-plan/lifecycle.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
   "packages/host/core/src/frame.ts": {
     "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
-  "packages/host/core/src/fullscreen.ts": {
-    "no-nested-ternary": {
       "count": 1
     }
   },
   "packages/host/core/src/loading.tsx": {
     "constants/no-bare-numbers": {
       "count": 4
-    }
-  },
-  "packages/host/core/src/model.ts": {
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/host/core/src/modes.ts": {
@@ -548,9 +511,6 @@
     },
     "constants/no-bare-numbers": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/host/core/src/pane-lifecycle.ts": {
@@ -561,32 +521,16 @@
   "packages/host/core/src/pane.tsx": {
     "constants/no-bare-numbers": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/host/core/src/playback.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/host/core/src/projection/derive.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
-    }
-  },
-  "packages/host/core/src/projection/environment.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "packages/host/core/src/projection/filtering.ts": {
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/host/core/src/projection/interaction.ts": {
@@ -602,14 +546,6 @@
   "packages/host/core/src/projection/paint.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
-  "packages/host/core/src/projection/payloads.ts": {
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/host/core/src/projection/playback-controller.ts": {
@@ -617,22 +553,9 @@
       "count": 1
     }
   },
-  "packages/host/core/src/projection/playback-lifecycle.ts": {
-    "no-nested-ternary": {
-      "count": 3
-    }
-  },
-  "packages/host/core/src/projection/playback-position.ts": {
-    "no-nested-ternary": {
-      "count": 3
-    }
-  },
   "packages/host/core/src/projection/renderer-state.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 3
     }
   },
   "packages/host/core/src/projection/selection.ts": {
@@ -673,11 +596,6 @@
       "count": 2
     }
   },
-  "packages/host/core/src/settings.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
   "packages/host/core/src/settings/renderer-options.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -694,9 +612,6 @@
     },
     "constants/no-bare-numbers": {
       "count": 3
-    },
-    "no-nested-ternary": {
-      "count": 3
     }
   },
   "packages/host/core/src/stage/cover.ts": {
@@ -707,11 +622,6 @@
   "packages/host/core/src/stage/labels.tsx": {
     "constants/no-bare-numbers": {
       "count": 8
-    }
-  },
-  "packages/host/core/src/stage/layout.ts": {
-    "no-nested-ternary": {
-      "count": 5
     }
   },
   "packages/host/core/src/stage/legend.tsx": {
@@ -727,9 +637,6 @@
   "packages/host/core/src/stage/swipe-handle.tsx": {
     "constants/no-bare-numbers": {
       "count": 14
-    },
-    "no-nested-ternary": {
-      "count": 3
     }
   },
   "packages/host/core/src/stage/whole-pixels.ts": {
@@ -745,9 +652,6 @@
   "packages/host/core/src/targets/annotations.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "no-nested-ternary": {
-      "count": 3
     }
   },
   "packages/host/core/src/targets/digest.ts": {
@@ -791,32 +695,11 @@
   "packages/host/core/src/ui/controls.tsx": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "packages/host/core/src/ui/detail-card.tsx": {
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/host/core/src/ui/detail-card/generated.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
-  "packages/host/core/src/ui/detail-card/sections.tsx": {
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
-  "packages/host/core/src/ui/lib/color-mode.ts": {
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/host/core/src/ui/lib/tokens.ts": {
@@ -832,9 +715,6 @@
   "packages/host/core/src/ui/playback.tsx": {
     "constants/no-bare-numbers": {
       "count": 5
-    },
-    "no-nested-ternary": {
-      "count": 2
     }
   },
   "packages/host/core/src/ui/scope-switch.tsx": {
@@ -850,9 +730,6 @@
   "packages/host/core/src/ui/summary-bar.tsx": {
     "constants/no-bare-numbers": {
       "count": 3
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/host/core/src/ui/toolbar-layout.ts": {
@@ -876,9 +753,6 @@
   "packages/host/core/src/ui/verification.tsx": {
     "constants/no-bare-numbers": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/host/core/src/ui/view-controls.tsx": {
@@ -886,9 +760,6 @@
       "count": 2
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 2
-    },
-    "no-nested-ternary": {
       "count": 2
     }
   },
@@ -905,11 +776,6 @@
   "packages/host/core/src/ui/view/options.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    }
-  },
-  "packages/host/core/src/ui/view/pane-status.tsx": {
-    "no-nested-ternary": {
-      "count": 3
     }
   },
   "packages/host/core/src/ui/view/stage-foot.tsx": {
@@ -936,9 +802,6 @@
   "packages/host/core/src/view-model.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 2
     }
   },
   "packages/host/inspector/browser/explore.spec.ts": {

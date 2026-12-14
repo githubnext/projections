@@ -249,7 +249,7 @@ function ScopeHiddenFigure({projection: p}: {projection: ProjectionController}) 
  * rather than `7 jobs +7`. It always stays in the bar (`data-summary-fixed`), never in the "…" popover.
  */
 function PresenceLead({change, text, separated}: {change: string; text: string; separated: boolean}) {
-  const tone = change === 'added' ? deltaTone.added : change === 'removed' ? deltaTone.removed : undefined
+  const tone = change === 'added' || change === 'removed' ? deltaTone[change] : undefined
   return (
     // Narrower than its words, it cuts them with an ellipsis (its tooltip says them whole), so it never pushes the bar
     // wider than its room; it clips only across, as `ScopeHiddenFigure` does, keeping `ph-cap`'s descenders.

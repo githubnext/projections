@@ -27,7 +27,11 @@ export function paintState(
   const shown = keys.map(key => panes[key])
   if (shown.some(pane => pane.status === 'failed')) return 'failed'
   if (shown.some(pane => pane.status === 'loading')) return 'loading'
-  const expected = (key: PaneKey) => (key === 'before' ? 0 : key === 'after' ? 1 : comparing && mode === 'animated' ? progress : undefined)
+  const expected = (key: PaneKey) => {
+    if (key === 'before') return 0
+    if (key === 'after') return 1
+    return comparing && mode === 'animated' ? progress : undefined
+  }
   const painted = keys.every((key, index) => {
     const pane = shown[index]!
     const rendered = init && pane.renderedInit && pane.renderedInit !== init ? undefined : pane.rendered

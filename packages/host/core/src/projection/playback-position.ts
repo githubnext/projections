@@ -64,16 +64,7 @@ export function createPlaybackPosition({memo}: Memos) {
     const stepsKey = stepEnds.join(',')
     const timeline = timelineOf(holds, stepsKey, baseDurationMs)
     const {toProgress, toPosition} = convertersOf(timeline)
-    const position = !comparing
-      ? 1
-      : options.position !== undefined
-        ? unit(options.position)
-        : // A controlled progress keeps the slider where it is while that position still shows it, for example across a hold.
-          options.progress !== undefined
-          ? Math.abs(toProgress(internalPosition) - unit(options.progress)) < progressEpsilon
-            ? internalPosition
-            : toPosition(unit(options.progress))
-          : unit(internalPosition)
+    const position = sliderPosition(comparing, options, internalPosition, {toProgress, toPosition})
     const navigation = stopsOf(stepsKey, timeline, mode)
     return {
       stepEnds,
@@ -92,3 +83,20 @@ export function createPlaybackPosition({memo}: Memos) {
 }
 
 export type PlaybackPosition = ReturnType<ReturnType<typeof createPlaybackPosition>>
+
+/**
+ * Where the slider is: at the end without a comparison; at a controlled position; for a controlled progress, where it
+ * is while that position still shows it (for example across a hold), else where that progress is; else where it is.
+ */
+function sliderPosition(
+  comparing: boolean,
+  controlled: {position?: number | undefined; progress?: number | undefined},
+  internal: number,
+  {toProgress, toPosition}: {toProgress: (position: number) => number; toPosition: (progress: number) => number},
+): number {
+  if (!comparing) return 1
+  if (controlled.position !== undefined) return unit(controlled.position)
+  if (controlled.progress === undefined) return unit(internal)
+  const progress = unit(controlled.progress)
+  return Math.abs(toProgress(internal) - progress) < progressEpsilon ? internal : toPosition(progress)
+}

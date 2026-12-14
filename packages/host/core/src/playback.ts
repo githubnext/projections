@@ -62,7 +62,8 @@ export function atStop(progress: number, plan: Pick<PlaybackPlan, 'stops' | 'loo
  */
 export function startPlayback(progress: number, direction: 1 | -1, plan: PlaybackPlan): PlaybackState {
   const endpoint = progress <= playbackStopEpsilon || progress >= 1 - playbackStopEpsilon
-  const hold = !atStop(progress, plan) ? 0 : endpoint ? plan.endpointHoldMs : plan.stepHoldMs
+  const stopHold = endpoint ? plan.endpointHoldMs : plan.stepHoldMs
+  const hold = atStop(progress, plan) ? stopHold : 0
   return {progress, direction, holdMs: hold / 2}
 }
 

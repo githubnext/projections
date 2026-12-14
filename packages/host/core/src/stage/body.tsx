@@ -4,7 +4,17 @@ import {RendererPane, type PaneState} from '../pane.js'
 import type {ProjectionController} from '../projection.js'
 import {paneArrangement, paneGeometry, shapedArrangement, useSize, type PaneArrangement} from './arrangement.js'
 import {PaneBand, PaneChip} from './labels.js'
-import {accent, columnGapOf, stackedGapsOf, paneBleed, stageLayout, type PaneEdge, type PaneLabels} from './layout.js'
+import {
+  accent,
+  columnGapOf,
+  connectorAxis,
+  stackedGapsOf,
+  paneBleed,
+  stageBodyClass,
+  stageLayout,
+  type PaneEdge,
+  type PaneLabels,
+} from './layout.js'
 import {bothPanesLoading, DefaultStatus, StageStatus} from './status.js'
 import {coverTokens, useFrameCovers, type FrameCover} from './cover.js'
 import {UtilityArea} from './utility.js'
@@ -139,12 +149,11 @@ export function StageBody({
       main: afterTheme === theme ? stage.environment : {...stage.environment, theme: afterTheme},
     }
   }, [stage.environment, covers])
-  const paneStatus = (pane: PaneState, side: Side | 'main') =>
-    renderStatus === null ? null : renderStatus ? (
-      renderStatus(pane, side)
-    ) : (
-      <DefaultStatus pane={pane} title={renderer.title} reducedMotion={projection.reducedMotion} />
-    )
+  const paneStatus = (pane: PaneState, side: Side | 'main') => {
+    if (renderStatus === null) return null
+    if (renderStatus) return renderStatus(pane, side)
+    return <DefaultStatus pane={pane} title={renderer.title} reducedMotion={projection.reducedMotion} />
+  }
   // While both panes load, one status says so, centred on the stage (`StageStatus`), not one centred in each pane.
   const bothLoading = bothPanesLoading(projection.panes, twoPanes)
   const status = bothLoading ? () => null : paneStatus
@@ -239,12 +248,12 @@ export function StageBody({
   return (
     <div
       ref={container}
-      className={`ph-stage-body ${mode === 'swipe' ? 'ph-swipe' : mode === 'side-by-side' ? 'ph-panes' : 'ph-single-stage'}`}
+      className={`ph-stage-body ${stageBodyClass(mode)}`}
       {...(mode === 'side-by-side'
         ? {
             'data-stacked': stacked || undefined,
             'data-content-aspect': aspect,
-            'data-connector': connector ? (connector.vertical ? 'vertical' : 'horizontal') : 'none',
+            'data-connector': connectorAxis(connector),
           }
         : {})}
       style={bodyStyle}

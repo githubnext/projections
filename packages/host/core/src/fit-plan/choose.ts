@@ -34,7 +34,10 @@ export interface FitChoice<T> {
 export function chooseFitPlan<T>(choice: FitChoice<T>): number {
   const {plans, width, settled, need: needOf, ceiling, hysteresis = toolbarHysteresis, allowed} = choice
   const from = plans[settled]
-  const spare = (to: T) => (typeof hysteresis === 'number' ? hysteresis : from === undefined ? 0 : hysteresis(from, to))
+  const spare = (to: T) => {
+    if (typeof hysteresis === 'number') return hysteresis
+    return from === undefined ? 0 : hysteresis(from, to)
+  }
   for (const keep of allowed ? [allowed, undefined] : [undefined]) {
     for (const [index, plan] of plans.entries()) {
       if (keep && !keep(plan)) continue

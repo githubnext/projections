@@ -154,7 +154,7 @@ export function RendererControl({
           <span className="pj:flex pj:items-center pj:gap-2">
             <Range
               id={field}
-              className={compact ? 'pj:w-20' : stack ? 'pj:w-32' : 'pj:w-28'}
+              className={numberFieldWidth(compact, stack)}
               min={control.min}
               max={control.max}
               step={control.step}
@@ -236,4 +236,10 @@ export function RendererControls({
       )}
     </div>
   )
+}
+
+/** A number field's width: narrow in a compact toolbar, wide in a stacked one, else between. */
+function numberFieldWidth(compact: boolean | undefined, stack: boolean | undefined): string {
+  if (compact) return 'pj:w-20'
+  return stack ? 'pj:w-32' : 'pj:w-28'
 }

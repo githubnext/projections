@@ -1540,3 +1540,103 @@ fn listing_definitions_runs_no_git_per_custom_renderer() {
     let (one, six) = (git_processes(1), git_processes(6));
     assert_eq!(six, one, "{one} Git processes listing one custom renderer, {six} listing six");
 }
+
+/// An idle backend's working-tree watcher runs one Git process a poll, `git status`: where the default branch is
+/// comes from Git again only once the refs change, not every half second.
+#[test]
+#[cfg(unix)]
+fn an_idle_working_tree_poll_runs_only_git_status() {
+    use std::io::{BufRead, BufReader, Write};
+    let real = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+        .map(|directory| directory.join("git"))
+        .find(|file| file.is_file())
+        .unwrap()
+        .canonicalize()
+        .unwrap();
+    let root = std::env::current_dir()
+        .unwrap()
+        .join("target")
+        .join(format!("idle-git-test-{}", Uuid::new_v4()));
+    let repo = root.join("repo");
+    assets(&root.join("assets"));
+    fs::create_dir_all(&repo).unwrap();
+    fs::write(repo.join("README.md"), "# Idle\n").unwrap();
+    git(&repo, &["init", "--quiet", "--initial-branch=main"]);
+    git(&repo, &["add", "."]);
+    git(&repo, &["commit", "--quiet", "-m", "Start"]);
+    git(&repo, &["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    git(&repo, &["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"]);
+    // Refs written long ago, as a repository's usually are: just-written ones are read again until they are older.
+    fn backdate(path: &Path) {
+        fs::File::open(path)
+            .unwrap()
+            .set_modified(std::time::SystemTime::now() - Duration::from_secs(3600))
+            .unwrap();
+        for entry in fs::read_dir(path).unwrap().flatten() {
+            if entry.file_type().unwrap().is_dir() {
+                backdate(&entry.path());
+            }
+        }
+    }
+    backdate(&repo.join(".git/refs"));
+    let tools = root.join("tools");
+    let log = root.join("git.log");
+    fs::create_dir_all(&tools).unwrap();
+    test_support::write_executable(
+        &tools.join("git"),
+        &format!("#!/bin/sh\necho \"$*\" >> '{}'\nexec '{}' \"$@\"\n", log.display(), real.display()),
+    );
+    let path = std::env::join_paths(std::iter::once(tools).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap()))).unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_projections"))
+        .args(["serve", "--stdio", "-C"])
+        .arg(&repo)
+        .env("PATH", path)
+        .env("PROJECTIONS_CACHE_DIR", root.join("cache"))
+        .env("PROJECTIONS_INSPECTOR_ASSETS", root.join("assets"))
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut input = child.stdin.take().unwrap();
+    let mut output = BufReader::new(child.stdout.take().unwrap());
+    writeln!(
+        input,
+        "{}",
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+    )
+    .unwrap();
+    input.flush().unwrap();
+    loop {
+        let mut line = String::new();
+        assert!(output.read_line(&mut line).unwrap() > 0, "the backend exited");
+        if serde_json::from_str::<Value>(&line).unwrap()["id"] == 1 {
+            break;
+        }
+    }
+    // Startup fingerprints the working tree once, and then each poll does: the first is startup's, the rest polls'.
+    let status = |line: &&str| line.split(' ').any(|word| word == "status");
+    let deadline = std::time::Instant::now() + Duration::from_secs(60);
+    let logged = loop {
+        let logged = fs::read_to_string(&log).unwrap_or_default();
+        if logged.lines().filter(status).count() >= 6 {
+            break logged;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the working-tree watcher stopped polling:\n{logged}"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    drop(input);
+    child.wait().unwrap();
+    let _ = fs::remove_dir_all(&root);
+    // From the third poll on, nothing of startup's can still be running.
+    let third = logged.lines().enumerate().filter(|(_, line)| status(line)).nth(3).unwrap().0;
+    let idle: Vec<&str> = logged.lines().skip(third).collect();
+    assert!(
+        idle.iter().all(status),
+        "idle polls ran more Git than git status:\n{}",
+        idle.join("\n")
+    );
+}

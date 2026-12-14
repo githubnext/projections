@@ -79,7 +79,11 @@ pub(super) fn changes_since(current: &WorkspaceChanges, since: u64) -> Value {
 }
 
 /// Polls the working tree and records which projection parts changed.
-pub(super) async fn watch_workspace(state: Weak<ServiceState>, mut previous: crate::workspace::State) {
+pub(super) async fn watch_workspace(
+    state: Weak<ServiceState>,
+    mut previous: crate::workspace::State,
+    default_branch: Arc<crate::workspace::DefaultBranch>,
+) {
     loop {
         sleep(WORKSPACE_POLL).await;
         let Some(state) = state.upgrade() else {
@@ -93,15 +97,16 @@ pub(super) async fn watch_workspace(state: Weak<ServiceState>, mut previous: cra
         };
         let root = state.repo.clone();
         let unchanged = previous.clone();
+        let default_branch = default_branch.clone();
         // A change is reported once the files are quiet, so a save that truncates
         // and then writes, or writes in chunks, is one change, read whole.
         let Ok(current) = tokio::task::spawn_blocking(move || {
             let runner = Runner::new(root.clone(), false);
-            let current = crate::workspace::state(&runner, &root);
+            let current = crate::workspace::state(&runner, &root, &default_branch);
             if current == unchanged {
                 return current;
             }
-            crate::workspace::settle(|| crate::workspace::state(&runner, &root), current)
+            crate::workspace::settle(|| crate::workspace::state(&runner, &root, &default_branch), current)
         })
         .await
         else {

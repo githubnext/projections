@@ -13,6 +13,9 @@
 //! Editors don't save atomically: many truncate and then write, some in chunks.
 //! A change is reported, and a run reads the files, only once they have been
 //! quiet for [`QUIET`], so neither sees a half-written file.
+//!
+//! Where the default branch is comes from Git, but only once the refs could
+//! have moved it ([`DefaultBranch`]), so an idle poll runs one Git process.
 
 use crate::{dev_server, fixtures, runtime::Runner};
 use serde_json::Value;
@@ -20,6 +23,7 @@ use std::{
     collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
+    sync::{Mutex, OnceLock, PoisonError},
     time::{Duration, Instant, SystemTime},
 };
 
@@ -33,6 +37,10 @@ pub const QUIET: Duration = Duration::from_millis(120);
 /// continuously is read as it is.
 pub const SETTLE_LIMIT: Duration = Duration::from_secs(2);
 const SETTLE_STEP: Duration = Duration::from_millis(30);
+/// A ref store entry modified this recently may change again within the same
+/// modification time, so the default branch isn't taken from the cache then
+/// (as Git treats racily clean index entries).
+const RACY: Duration = Duration::from_secs(2);
 
 /// A change to report: `definitions`, `working-tree` (what extractors examine),
 /// or `extractor:<id>`, `renderer:<id>`, `comparator:<id>`, `rules:<id>` (its
@@ -130,7 +138,7 @@ pub fn authored(root: &Path) -> bool {
 }
 
 /// Fingerprints the working tree of the checkout at `root`.
-pub fn state(runner: &Runner, root: &Path) -> State {
+pub fn state(runner: &Runner, root: &Path, default_branch: &DefaultBranch) -> State {
     let mut state = State::new();
     let (paths, definitions) = definitions(root);
     state.insert("definitions".into(), fixtures::fingerprint(&paths));
@@ -199,13 +207,76 @@ pub fn state(runner: &Runner, root: &Path) -> State {
     state.insert("working-tree".into(), fingerprint);
     // Where the default branch is: Branch changes is named and counted from it, and it moves (a fetch, a commit in
     // another worktree) with nothing here changing. Its own kind, since a working-tree result isn't out of date then.
-    let tip = crate::history::default_branch(runner, root).and_then(|branch| runner.resolve(root, &branch).ok());
-    let tip = tip
-        .unwrap_or_default()
-        .bytes()
-        .fold(0u64, |hash, byte| hash.wrapping_mul(31).wrapping_add(u64::from(byte)));
-    state.insert("default-branch".into(), vec![Some((tip, None, 0))]);
+    state.insert("default-branch".into(), vec![Some((default_branch.tip(runner, root), None, 0))]);
     state
+}
+
+/// Where the default branch is, read with Git again only once the refs could have moved it. Git updates a ref by
+/// writing a lock file and renaming it into place, so any ref update, a new ref that a name could now resolve to
+/// included, changes the modification time of a directory under `refs`, of `packed-refs` or of the reftable stack.
+#[derive(Default)]
+pub struct DefaultBranch {
+    /// The repository's Git common directory, which holds its refs; `None` when Git can't name it.
+    common: OnceLock<Option<PathBuf>>,
+    /// The ref store's signature when the tip was read, and the tip's hash.
+    cached: Mutex<Option<(Signature, u64)>>,
+}
+
+/// Each ref store directory and file, with its modification time and size, or `None` when it doesn't exist.
+type Signature = BTreeMap<PathBuf, Option<(SystemTime, u64)>>;
+
+impl DefaultBranch {
+    /// A hash of the default branch's commit, as [`crate::history::default_branch`] names it.
+    fn tip(&self, runner: &Runner, root: &Path) -> u64 {
+        let common = self.common.get_or_init(|| runner.common_directory().ok());
+        // Read before Git is, so a ref that moves in between is read again next time.
+        let signature = common.as_deref().and_then(signature);
+        let mut cached = self.cached.lock().unwrap_or_else(PoisonError::into_inner);
+        if let (Some(signature), Some((known, tip))) = (&signature, cached.as_ref())
+            && signature == known
+        {
+            return *tip;
+        }
+        let tip = crate::history::default_branch(runner, root)
+            .and_then(|branch| runner.resolve(root, &branch).ok())
+            .unwrap_or_default()
+            .bytes()
+            .fold(0u64, |hash, byte| hash.wrapping_mul(31).wrapping_add(u64::from(byte)));
+        *cached = signature.map(|signature| (signature, tip));
+        tip
+    }
+}
+
+/// The ref store of the Git common directory `common`: `packed-refs`, and every directory under `refs` and
+/// `reftable`. `None` when an entry was modified within [`RACY`] (or its time can't be read), so it can't be trusted.
+fn signature(common: &Path) -> Option<Signature> {
+    let now = SystemTime::now();
+    let mut signature = Signature::new();
+    let mut pending = vec![common.join("refs"), common.join("reftable")];
+    let mut add = |path: PathBuf| -> Option<bool> {
+        let Ok(metadata) = fs::metadata(&path) else {
+            signature.insert(path, None);
+            return Some(false);
+        };
+        let modified = metadata.modified().ok()?;
+        if now.duration_since(modified).map_or(true, |age| age < RACY) {
+            return None;
+        }
+        signature.insert(path, Some((modified, metadata.len())));
+        Some(metadata.is_dir())
+    };
+    add(common.join("packed-refs"))?;
+    while let Some(directory) = pending.pop() {
+        if !add(directory.clone())? {
+            continue;
+        }
+        for entry in fs::read_dir(&directory).ok()?.flatten() {
+            if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                pending.push(entry.path());
+            }
+        }
+    }
+    Some(signature)
 }
 
 /// Samples until the sample is unchanged for [`QUIET`], or [`SETTLE_LIMIT`]
@@ -339,10 +410,67 @@ mod tests {
         git(&["commit", "--quiet", "-m", "Start"]);
         git(&["checkout", "--quiet", "-b", "feature"]);
         let runner = Runner::new(root.to_path_buf(), false);
-        let before = state(&runner, root);
+        let default_branch = DefaultBranch::default();
+        let before = state(&runner, root, &default_branch);
+        // Refs this fresh may still change unseen, so they aren't cached yet.
+        assert!(default_branch.cached.lock().unwrap().is_none());
         // main moves on, as a commit in another worktree moves it: nothing in this one changes.
+        let advance = || {
+            let advanced = git(&["commit-tree", "-m", "Advance", "-p", "main", "main^{tree}"]);
+            git(&["update-ref", "refs/heads/main", &advanced]);
+        };
+        advance();
+        assert_eq!(changes(&before, &state(&runner, root, &default_branch)), ["default-branch"]);
+        // Once the refs are older, the default branch comes from the cache, until a ref moves: the move is read at once
+        // while it is recent, and from the changed signature after.
+        backdate(&root.join(".git/refs"), 1);
+        let before = state(&runner, root, &default_branch);
+        assert!(default_branch.cached.lock().unwrap().is_some());
+        assert!(changes(&before, &state(&runner, root, &default_branch)).is_empty());
+        advance();
+        backdate(&root.join(".git/refs"), 2);
+        assert_eq!(changes(&before, &state(&runner, root, &default_branch)), ["default-branch"]);
+        // A fetch that rewrites packed refs moves it too.
+        git(&["pack-refs", "--all", "--prune"]);
+        backdate(&root.join(".git/refs"), 3);
+        backdate(&root.join(".git/packed-refs"), 3);
+        let before = state(&runner, root, &default_branch);
+        assert!(default_branch.cached.lock().unwrap().is_some());
+        let main = git(&["rev-parse", "main"]);
         let advanced = git(&["commit-tree", "-m", "Advance", "-p", "main", "main^{tree}"]);
-        git(&["update-ref", "refs/heads/main", &advanced]);
-        assert_eq!(changes(&before, &state(&runner, root)), ["default-branch"]);
+        let packed = fs::read_to_string(root.join(".git/packed-refs")).unwrap();
+        fs::write(root.join(".git/packed-refs.lock"), packed.replace(&main, &advanced)).unwrap();
+        fs::rename(root.join(".git/packed-refs.lock"), root.join(".git/packed-refs")).unwrap();
+        backdate(&root.join(".git/packed-refs"), 4);
+        assert_eq!(changes(&before, &state(&runner, root, &default_branch)), ["default-branch"]);
+    }
+
+    /// `path`, a file or a directory, opened to set its times.
+    fn open_attributes(path: &Path) -> fs::File {
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            // FILE_WRITE_ATTRIBUTES, and FILE_FLAG_BACKUP_SEMANTICS, without which Windows opens no directory.
+            fs::OpenOptions::new()
+                .access_mode(0x100)
+                .custom_flags(0x0200_0000)
+                .open(path)
+                .unwrap()
+        }
+        #[cfg(not(windows))]
+        fs::File::open(path).unwrap()
+    }
+
+    /// Sets the modification time of `path`, and of every directory under it, `hours` back.
+    fn backdate(path: &Path, hours: u64) {
+        let then = SystemTime::now() - Duration::from_secs(hours * 3600);
+        open_attributes(path).set_modified(then).unwrap();
+        if path.is_dir() {
+            for entry in fs::read_dir(path).unwrap().flatten() {
+                if entry.file_type().unwrap().is_dir() {
+                    backdate(&entry.path(), hours);
+                }
+            }
+        }
     }
 }

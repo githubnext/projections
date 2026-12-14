@@ -11,6 +11,7 @@ import type {RevisionPair} from '../../projections/pairs.js'
 import type {TabSummary} from '../../projections/rows.js'
 import type {ControlRequest, TabPairLabels} from '../../protocol.js'
 import type {TabStale} from './freshness.js'
+import {pageAnswerMs} from '../../constants.ts'
 
 /** The tab, as its facts read it. */
 export interface FactsTab {
@@ -31,9 +32,9 @@ export interface FactsTab {
 /** What the page presents now, unless VS Code dropped it (a hidden tab) or it doesn't answer in time. */
 async function askPage(tab: FactsTab): Promise<PageView | undefined> {
   return (await Promise.race([
-    tab.control({op: 'currentView'}, 5_000).catch(() => undefined),
+    tab.control({op: 'currentView'}, pageAnswerMs).catch(() => undefined),
     new Promise<undefined>(resolve => {
-      setTimeout(resolve, 5_000)
+      setTimeout(resolve, pageAnswerMs)
     }),
   ])) as PageView | undefined
 }

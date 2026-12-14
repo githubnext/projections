@@ -1,3 +1,4 @@
+import {maxMessagePath} from './constants.ts'
 /** Messages between the extension and its Inspector webview, beside the transport's (`projections.inspector`). */
 
 /** Host capabilities and replies the webview asks the extension for. */
@@ -215,7 +216,7 @@ export const runnerOrigin = 'http://stdio.invalid'
 
 /** A repository-relative path the webview may ask to open: no absolute paths, drive letters or `..` segments. */
 export function relativePath(path: unknown): string | undefined {
-  if (typeof path !== 'string' || !path || path.length > 1024 || path.includes('\0')) return undefined
+  if (typeof path !== 'string' || !path || path.length > maxMessagePath || path.includes('\0')) return undefined
   const normalized = path.replaceAll('\\', '/').replace(/^\.\//u, '')
   if (normalized.startsWith('/') || /^[A-Za-z]:/u.test(normalized) || normalized.split('/').includes('..')) return undefined
   return normalized

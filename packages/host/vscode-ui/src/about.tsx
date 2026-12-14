@@ -5,6 +5,7 @@ import {uiCodicons} from './codicons.js'
 import {rendererLabel} from './features.js'
 import {ToolbarPopover, type PopoverControl} from './toolbar-popover.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
+import {shortDigestLength} from './constants.js'
 
 /** The default for an optional list prop: one array, so a default never changes between renders. */
 const none: readonly never[] = []
@@ -23,7 +24,7 @@ export function ComparatorLine({comparator, className}: {comparator: {id: string
             the custom comparator <code className="phv-code">{comparator.id}</code>
           </>
         )}{' '}
-        (<code className="phv-code">{comparator.digest.slice(0, 19)}…</code>)
+        (<code className="phv-code">{comparator.digest.slice(0, shortDigestLength)}…</code>)
         {comparator.id === 'default' ? '' : ', validated against both extractions'}.
       </span>
     </p>

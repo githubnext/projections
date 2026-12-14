@@ -5,6 +5,7 @@ import {RangeInput} from './controls.js'
 import {ActionButton} from './elements.js'
 import {Menu} from './overlay/menu.js'
 import {uiCodicons} from './codicons.js'
+import {percentScale} from './constants.js'
 
 const noop = () => undefined
 
@@ -78,7 +79,7 @@ export function Playback({
   const [open, setOpen] = useState(false)
   const more = useRef<VscodeToolbarButton>(null)
   if (!p.comparing || (!always && p.mode !== 'animated')) return null
-  const percent = Math.round(p.position * 100)
+  const percent = Math.round(p.position * percentScale)
   const play = playButtonState(p, beforeLabel, afterLabel)
   const steps = p.stepEnds.length > 0
   return (
@@ -130,10 +131,10 @@ export function Playback({
         id={`${id}-progress`}
         label="Transition"
         min={0}
-        max={100}
+        max={percentScale}
         step="any"
-        value={p.position * 100}
-        onChange={next => p.seek(next / 100)}
+        value={p.position * percentScale}
+        onChange={next => p.seek(next / percentScale)}
         onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
           const next = progressForKey(event.key, p)
           if (next === undefined) return

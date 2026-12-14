@@ -8,14 +8,10 @@ import {canonicalTypeText, enumValue, parameterName, propertyKey, textOrder, wit
 import {enumsOf} from './enums.js'
 import {namedConstituents, parametersOf, withoutDefaults} from './aliases.js'
 import type {UntypedModule} from './untyped.js'
+import {EXPANSION_BUDGET, MAX_TYPE_DEPTH} from '../constants.js'
 
 /** What a type's text is being rendered inside: the types and the declared symbols around it, outermost first. */
 export type Trail = ReadonlySet<ts.Type | ts.Symbol>
-
-/** Nested types rendered at most: deeper than this a type is spelled by name, or the checker's own text. */
-const MAX_DEPTH = 24
-/** Characters a declared type that has no public name may expand to; a longer one is spelled by name. */
-export const EXPANSION_BUDGET = 320
 
 /**
  * Renders types, signatures and members as stable declaration text. A type is spelled by name when it is exported,
@@ -129,7 +125,7 @@ export function typeText(
    * adds, unless the annotation writes one, or its type depends on a type parameter, which could be `undefined`.
    */
   const asWritten = (value: ts.Type, at: ts.Node | undefined, seen: Trail): string => {
-    const flat = seen.has(value) || seen.size > MAX_DEPTH ? undefined : withoutOptionality(checker, value, at)
+    const flat = seen.has(value) || seen.size > MAX_TYPE_DEPTH ? undefined : withoutOptionality(checker, value, at)
     if (!flat) return type(value, seen)
     // The constituents as written, named unions whole (see `namedConstituents`).
     const rest = value.isUnion() && flat.length ? writtenConstituents(value).filter(item => !(item.flags & ts.TypeFlags.Undefined)) : flat
@@ -295,13 +291,13 @@ export function typeText(
   /**
    * A type's text. `seen` holds the types and declared symbols being rendered around it: a type or declaration that
    * recurs, as a generic's instantiations do (`Observable<Observable<T>>`), is spelled by name instead of expanded,
-   * and so is any type more than {@link MAX_DEPTH} types deep.
+   * and so is any type more than {@link MAX_TYPE_DEPTH} types deep.
    */
   function type(value: ts.Type, seen: Trail = new Set(), expand?: ts.Symbol): string {
     // What the checker gives an unresolved name or module: never published as if it were `any`.
     if (unresolvedType(value)) unresolvedHere()
     const next = new Set(seen).add(value)
-    if (seen.has(value) || seen.size > MAX_DEPTH) return cut(value, next)
+    if (seen.has(value) || seen.size > MAX_TYPE_DEPTH) return cut(value, next)
     const unique = value.flags & ts.TypeFlags.UniqueESSymbol ? symbolOf(value) : undefined
     if (unique) return `typeof ${uniqueSymbolName(unique)}`
     // An alias names a union, intersection, tuple or array as well as an object: its name is what the declaration says.

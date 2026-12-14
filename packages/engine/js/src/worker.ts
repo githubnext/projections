@@ -33,6 +33,12 @@ interface Pending {
   timer: ReturnType<typeof setTimeout>
 }
 
+/** How the Worker loads a module: from the module itself when given, else from its URL as a string, else its packaged default. */
+function moduleSource<M>(source: {module?: M; url?: URL | string} | undefined): {module: M} | {url: string} | Record<string, never> {
+  if (source?.module !== undefined) return {module: source.module}
+  return source?.url === undefined ? {} : {url: String(source.url)}
+}
+
 /**
  * Creates the engine in a module Worker, so semantic work and comparisons run off the calling thread; encoding requests
  * and decoding results still happen on it. Resolves once the Worker has loaded both modules. Requests queue in order,
@@ -147,13 +153,8 @@ export async function createWorkerEngine(options: WorkerEngineOptions = {}): Pro
     const comparator = options.comparator
     worker.postMessage({
       type: 'init',
-      options: wasm?.module === undefined ? (wasm?.url === undefined ? {} : {url: String(wasm.url)}) : {module: wasm.module},
-      comparator:
-        comparator?.module === undefined
-          ? comparator?.url === undefined
-            ? {}
-            : {url: String(comparator.url)}
-          : {module: comparator.module},
+      options: moduleSource(wasm),
+      comparator: moduleSource(comparator),
     })
   } catch (cause) {
     stop(new EngineTransportError('Cannot initialize engine worker', {cause}))

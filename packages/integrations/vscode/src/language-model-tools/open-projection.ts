@@ -9,6 +9,7 @@ import {pairLabel, type RevisionPair} from '../projections/pairs.js'
 import type {Sidebar} from '../sidebar.js'
 import {sleep, toolFolder} from './folders.js'
 import type {ToolInput} from './types.js'
+import {modePollMs, modeWaitMs, tabOpenPollMs, tabOpenWaitMs} from '../constants.ts'
 
 const text = (value: unknown) => (typeof value === 'string' ? value : undefined)
 
@@ -35,35 +36,35 @@ function requested(input: ToolInput, model: FolderModel): {chosen?: {id: string}
 
 /** The projection's tab, once it has opened. */
 async function openedTab(id: string, folder: vscode.WorkspaceFolder): Promise<ProjectionTab> {
-  const deadline = Date.now() + 20_000
+  const deadline = Date.now() + tabOpenWaitMs
   let tab: ProjectionTab | undefined
   while (!(tab = [...ProjectionTab.tabs].toReversed().find(item => item.projection === id && item.folder === folder))) {
     if (Date.now() > deadline) throw new Error(`The ${id} tab didn't open`)
-    await sleep(100)
+    await sleep(tabOpenPollMs)
   }
   return tab
 }
 
 /** Sets a mode once the comparison is shown and its renderer's modes are known; whether it could. */
 async function setMode(tab: Pick<ProjectionTab, 'control'>, mode: string): Promise<boolean> {
-  for (const end = Date.now() + 15_000; Date.now() < end;) {
+  for (const end = Date.now() + modeWaitMs; Date.now() < end;) {
     const page = (await tab.control({op: 'currentView'}).catch(() => undefined)) as PageView | undefined
     if (page?.modes?.includes(mode)) {
       await tab.control({op: 'view', action: 'setMode', value: mode}).catch(() => undefined)
       return true
     }
     if (page?.status === 'ok' && page.modes && !page.modes.includes(mode)) return false
-    await sleep(250)
+    await sleep(modePollMs)
   }
   return false
 }
 
 /** Selects an entity once the comparison, which loads after the tab, shows it; whether it could. */
 async function selectEntity(tab: Pick<ProjectionTab, 'control'>, entity: string): Promise<boolean> {
-  for (const end = Date.now() + 15_000; Date.now() < end;) {
+  for (const end = Date.now() + modeWaitMs; Date.now() < end;) {
     const selected = Boolean(await tab.control({op: 'selectEntity', entity}).catch(() => false))
     if (selected) return true
-    await sleep(250)
+    await sleep(modePollMs)
   }
   return false
 }

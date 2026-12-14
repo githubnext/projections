@@ -11,6 +11,7 @@ import {
   type FileResult,
   type ListedFile,
 } from './wire.ts'
+import {refusedRunQuoted} from '../constants.ts'
 
 /** `GET /api/comparator-tests`' body: its files, dropping malformed entries. */
 export function parseListing(body: unknown): ListedFile[] {
@@ -100,5 +101,5 @@ export function parseResults(body: unknown): FileResult[] {
 export function refusalMessage(status: number, body: unknown): string {
   const found = diagnostics(record(body)?.diagnostics).map(item => item.message)
   if (found.length) return found.join('\n')
-  return typeof body === 'string' && body ? `${body.slice(0, 1024)} (${status})` : `The backend refused the run (${status})`
+  return typeof body === 'string' && body ? `${body.slice(0, refusedRunQuoted)} (${status})` : `The backend refused the run (${status})`
 }

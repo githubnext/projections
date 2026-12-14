@@ -3,6 +3,7 @@
 // keep theirs.
 import {samePair, type RevisionPair} from '../../projections/pairs.js'
 import type {TabRestore} from '../../protocol.js'
+import {keepLimit} from '../../constants.ts'
 
 type Results = NonNullable<TabRestore['results']>
 
@@ -13,7 +14,6 @@ export interface Kept {
 
 /** The tabs' kept results, least recently kept first. */
 const keeping: KeptResults[] = []
-const keepLimit = 8
 
 /** One tab's kept results. */
 export class KeptResults {

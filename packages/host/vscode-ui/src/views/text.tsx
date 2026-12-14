@@ -4,6 +4,7 @@ import {VscBadge} from '../elements.js'
 import type {VscodeBuiltInViewProps} from './props.js'
 import {ChangeLabel, Marker, SelectButton, changeHue} from './row-parts.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
+import {textStepEpsilon} from '../constants.js'
 
 /** The host's built-in text view: a plain-language outline in reading order, in VS Code's type. */
 export function VscodeTextView({
@@ -77,7 +78,7 @@ export function VscodeTextView({
   const listed = new Set(rows.map(row => row.id))
   const byId = new Map(rows.map(row => [row.id, row]))
   const total = comparison.steps.length
-  const current = total ? Math.min(total - 1, Math.floor(progress * total - 1e-9)) : -1
+  const current = total ? Math.min(total - 1, Math.floor(progress * total - textStepEpsilon)) : -1
   return (
     <div className="ph-text-view phv-text-view" data-view="text">
       <p className="phv-lead">{comparisonLead(subject, rows)}</p>

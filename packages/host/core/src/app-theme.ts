@@ -11,7 +11,25 @@ import {
   type ThemeTokenName,
 } from '@githubnext/projections-renderer-sdk/protocol'
 import {composite, contrast, ensureContrast, formatColor, mix, parseColor, withAlpha, type Rgba} from './color.js'
-import {raisedStep, headerStep, insetStep} from './constants.js'
+import {
+  accentMutedAlpha,
+  borderMix,
+  channelMax,
+  chartColors,
+  edgeContrast,
+  fillFade,
+  fillFadeTries,
+  headerStep,
+  highlightAlpha,
+  insetStep,
+  mutedBorderAlpha,
+  raisedStep,
+  subtleMix,
+  surfaceStepIncrement,
+  surfaceStepLimit,
+  textContrast,
+  whiteCardContrast,
+} from './constants.js'
 
 /**
  * An app's theme, as CSS values: colors as sRGB (`#rrggbb(aa)`, `rgb()`, `rgba()`), families as plain font lists. A
@@ -40,7 +58,7 @@ export interface AppThemeColors {
 export type AppThemeRules = 'contrast' | 'app'
 
 const black: Rgba = {r: 0, g: 0, b: 0, a: 1}
-const white: Rgba = {r: 255, g: 255, b: 255, a: 1}
+const white: Rgba = {r: channelMax, g: channelMax, b: channelMax, a: 1}
 const opaque = (color: Rgba): Rgba => ({...color, a: 1})
 
 /**
@@ -74,28 +92,35 @@ export function appThemeTokens(
   const app = color(colors.background)
   if (!app) return {}
   const bg = opaque(composite(app, dark ? black : white))
-  const fg = ensureContrast(color(colors.text) ?? fallback('color-fg'), [bg], 4.5, extreme, bg)
+  const fg = ensureContrast(color(colors.text) ?? fallback('color-fg'), [bg], textContrast, extreme, bg)
   const canvas = bg
   // Cards lie one visible step above the stage: lighter in dark mode; in light mode white on a tinted stage (as the
   // app's own boxes are), or a step toward the text on a white one.
   const room = contrast(white, canvas)
-  const raised = dark || room >= raisedStep ? step(canvas, white, raisedStep) : room >= 1.04 ? white : step(canvas, fg, raisedStep)
+  const raised =
+    dark || room >= raisedStep ? step(canvas, white, raisedStep) : room >= whiteCardContrast ? white : step(canvas, fg, raisedStep)
   const header = step(raised, fg, headerStep)
   const inset = step(canvas, dark ? black : fg, insetStep)
   const surfaces = [canvas, raised, header, inset]
-  const text = ensureContrast(fg, surfaces, 4.5, extreme, bg)
-  const muted = ensureContrast(color(colors.muted) ?? fallback('color-fg-muted'), surfaces, 4.5, text, bg)
-  const subtle = ensureContrast(mix(muted, bg, 0.75), surfaces, 3, text, bg)
+  const text = ensureContrast(fg, surfaces, textContrast, extreme, bg)
+  const muted = ensureContrast(color(colors.muted) ?? fallback('color-fg-muted'), surfaces, textContrast, text, bg)
+  const subtle = ensureContrast(mix(muted, bg, subtleMix), surfaces, edgeContrast, text, bg)
   const rule = color(colors.border)
-  const border = rule ? opaque(composite(rule, bg)) : mix(text, bg, 0.15)
-  const edge = ensureContrast(border, surfaces, 3, text, bg)
-  const accent = ensureContrast(color(colors.accent) ?? color(colors.focus) ?? fallback('color-accent'), [canvas, raised], 4.5, extreme, bg)
-  const focus = ensureContrast(color(colors.focus) ?? accent, [canvas, raised], 3, text, bg)
+  const border = rule ? opaque(composite(rule, bg)) : mix(text, bg, borderMix)
+  const edge = ensureContrast(border, surfaces, edgeContrast, text, bg)
+  const accent = ensureContrast(
+    color(colors.accent) ?? color(colors.focus) ?? fallback('color-accent'),
+    [canvas, raised],
+    textContrast,
+    extreme,
+    bg,
+  )
+  const focus = ensureContrast(color(colors.focus) ?? accent, [canvas, raised], edgeContrast, text, bg)
   /** A fill behind plain `color-fg` text: as translucent as needed for that text to keep 4.5:1. */
   const fill = (value: Rgba) => {
     let candidate = value
-    for (let tries = 0; tries < 20 && contrast(text, composite(candidate, raised)) < 4.5; tries++) {
-      candidate = withAlpha(candidate, candidate.a * 0.8)
+    for (let tries = 0; tries < fillFadeTries && contrast(text, composite(candidate, raised)) < textContrast; tries++) {
+      candidate = withAlpha(candidate, candidate.a * fillFade)
     }
     return candidate
   }
@@ -119,28 +144,28 @@ export function appThemeTokens(
   set('color-divider', own ? border : edge)
   if (own) (tokens as Record<string, string>)['color-connector'] = formatColor(edge)
   set('color-border', border)
-  set('color-border-muted', withAlpha(border, 0.7))
+  set('color-border-muted', withAlpha(border, mutedBorderAlpha))
   set('color-border-emphasis', edge)
   set('color-accent', accent)
   set('color-accent-emphasis', accent)
-  set('color-accent-muted', fill(withAlpha(accent, 0.15)))
+  set('color-accent-muted', fill(withAlpha(accent, accentMutedAlpha)))
   set('color-focus', focus)
-  set('color-highlight', fill(withAlpha(accent, dark ? 0.3 : 0.2)))
+  set('color-highlight', fill(withAlpha(accent, dark ? highlightAlpha.dark : highlightAlpha.light)))
   // The token set's change colors and palette, moved only where the app's surfaces would break their contrast.
   const keep = (name: ThemeTokenName, value: Rgba) => {
     if (formatColor(value) !== formatColor(fallback(name))) set(name, value)
   }
   for (const hue of ['added', 'removed', 'modified', 'moved'] as const) {
-    const base = ensureContrast(fallback(`color-${hue}`), [canvas, raised], 4.5, extreme, bg)
+    const base = ensureContrast(fallback(`color-${hue}`), [canvas, raised], textContrast, extreme, bg)
     keep(`color-${hue}`, base)
-    keep(`color-${hue}-emphasis`, ensureContrast(fallback(`color-${hue}-emphasis`), [canvas, raised], 4.5, extreme, bg))
-    keep(`color-${hue}-border`, ensureContrast(fallback(`color-${hue}-border`), [canvas, raised], 3, extreme, bg))
+    keep(`color-${hue}-emphasis`, ensureContrast(fallback(`color-${hue}-emphasis`), [canvas, raised], textContrast, extreme, bg))
+    keep(`color-${hue}-border`, ensureContrast(fallback(`color-${hue}-border`), [canvas, raised], edgeContrast, extreme, bg))
     keep(`color-${hue}-muted`, fill(fallback(`color-${hue}-muted`)))
     keep(`color-${hue}-highlight`, fill(fallback(`color-${hue}-highlight`)))
   }
-  for (let index = 1; index <= 16; index++) {
+  for (let index = 1; index <= chartColors; index++) {
     const name = `chart-${index}` as ThemeTokenName
-    keep(name, ensureContrast(fallback(name), [bg], 3, extreme, bg))
+    keep(name, ensureContrast(fallback(name), [bg], edgeContrast, extreme, bg))
   }
   const sans = fontList(colors.sans)
   const mono = fontList(colors.mono)
@@ -214,21 +239,21 @@ export function srgb(doc: Document, value: string): string | undefined {
   context.fillStyle = value
   context.fillRect(0, 0, 1, 1)
   const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data
-  return formatColor({r: r!, g: g!, b: b!, a: a! / 255})
+  return formatColor({r: r!, g: g!, b: b!, a: a! / channelMax})
 }
 
 /** `from` moved toward `toward` just far enough to differ by `ratio`, or as far as a quarter of the way. */
 function step(from: Rgba, toward: Rgba, ratio: number): Rgba {
-  for (let amount = 0.01; amount <= 0.25; amount += 0.01) {
+  for (let amount = surfaceStepIncrement; amount <= surfaceStepLimit; amount += surfaceStepIncrement) {
     const candidate = mix(toward, from, amount)
     if (contrast(candidate, from) >= ratio) return candidate
   }
-  return mix(toward, from, 0.25)
+  return mix(toward, from, surfaceStepLimit)
 }
 
 /** Text on emphasis fills (the accent, the change colors): the stage's color, else whichever extreme reads better. */
 function onEmphasis(bg: Rgba, accent: Rgba): Rgba {
-  if (contrast(bg, accent) >= 4.5) return bg
+  if (contrast(bg, accent) >= textContrast) return bg
   return contrast(white, accent) >= contrast(black, accent) ? white : black
 }
 

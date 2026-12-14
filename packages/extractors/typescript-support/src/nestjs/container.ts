@@ -9,11 +9,12 @@ import {sourcePath, type ExtractorContext} from '../shared.js'
 import {composeApplication, type Container} from './application.js'
 import {installModuleHooks, MODULE_HOOKS} from './hooks.js'
 import {compilerOptions, installLoader, moduleFormat, quietly} from './loader.js'
-import {MINIMUM_NEST, nearest, optionalString, slash} from './model.js'
+import {nearest, optionalString, slash} from './model.js'
 import {rootModule} from './root.js'
+import {DECIMAL, MINIMUM_NEST} from '../constants.js'
 
 function version(value: string): [number, number] {
-  const [major, minor] = value.split('.').map(part => Number.parseInt(part, 10))
+  const [major, minor] = value.split('.').map(part => Number.parseInt(part, DECIMAL))
   return [major ?? 0, minor ?? 0]
 }
 

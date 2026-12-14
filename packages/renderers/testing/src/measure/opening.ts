@@ -1,6 +1,7 @@
 // How a zoomable canvas opens: fitted, or at the readable text floor.
 import type {OpeningCanvas, OpeningMeasurement} from '../types.js'
 import {visuallyHidden, effectiveOpacity, visible, describe} from './paint.js'
+import {openingListed} from '../constants.js'
 
 /**
  * The zoomable canvases the renderer draws (scroll containers marked `data-zoom`), as they are now: for each, whether
@@ -52,7 +53,7 @@ export function opening(root: Element = document.body, relationships: readonly s
         entities: drawn.length,
         area,
         content: content ? (content.map(round) as OpeningCanvas['content']) : null,
-        outside: outside.slice(0, 5),
+        outside: outside.slice(0, openingListed),
         changes,
         scrolls: element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1,
         smallestText: smallestText(element),
@@ -129,7 +130,7 @@ function cutAtStart(drawn: Element[], area: OpeningCanvas['area'], relationships
         (down && rect.left < area[0] - 1 && rect.right > area[0] + 1) || (across && rect.top < area[1] - 1 && rect.bottom > area[1] + 1)
       )
     })
-    .slice(0, 5)
+    .slice(0, openingListed)
     .map(({entity, rect}) => `${describe(entity)} at [${[rect.left, rect.top, rect.right, rect.bottom].map(Math.round).join(', ')}]`)
 }
 

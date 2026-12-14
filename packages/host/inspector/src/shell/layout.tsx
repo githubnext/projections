@@ -122,7 +122,7 @@ export function Splitter({
   const [dragging, setDragging] = useState(false)
   const vertical = orientation === 'vertical'
   // Growing with the pointer: right for a card before the handle, left for one after it, up for a bottom panel.
-  const sign = vertical ? (edge === 'after' ? 1 : -1) : -1
+  const sign = vertical && edge === 'after' ? 1 : -1
   const move = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!start.current) return
     const delta = (vertical ? event.clientX : event.clientY) - start.current.pointer
@@ -207,6 +207,14 @@ export function Sidebar({
   )
 }
 
+/** How far an arrow key moves along the panel's tabs, wrapping at either end. */
+const tabSteps: Record<'ArrowRight' | 'ArrowLeft', number> = {ArrowRight: 1, ArrowLeft: -1}
+
+/** Whether a key moves along the panel's tabs. */
+function isTabKey(key: string): key is keyof typeof tabSteps {
+  return Object.hasOwn(tabSteps, key)
+}
+
 /** The bottom panel card: its resize handle, its tabs (arrow keys move between them) and the active tab's content. */
 export function BottomPanel({
   tabs,
@@ -255,12 +263,8 @@ export function BottomPanel({
               onClick={() => onTab(tab.id)}
               onKeyDown={event => {
                 const index = tabs.indexOf(tab)
-                const next =
-                  event.key === 'ArrowRight'
-                    ? tabs[(index + 1) % tabs.length]
-                    : event.key === 'ArrowLeft'
-                      ? tabs[(index - 1 + tabs.length) % tabs.length]
-                      : undefined
+                const step = isTabKey(event.key) ? tabSteps[event.key] : undefined
+                const next = step === undefined ? undefined : tabs[(index + step + tabs.length) % tabs.length]
                 if (next) {
                   event.preventDefault()
                   onTab(next.id)

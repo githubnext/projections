@@ -5,8 +5,15 @@ import {RangeInput} from './controls.js'
 import {ActionButton} from './elements.js'
 import {Menu} from './overlay/menu.js'
 import {uiCodicons} from './codicons.js'
+import {percentScale} from './constants.js'
 
 const noop = () => undefined
+
+/** Where playback is, as the slider reads it out: at the before side, at the after side, or in transition. */
+function positionText(position: number, beforeLabel: string, afterLabel: string): string {
+  if (position === 0) return beforeLabel
+  return position === 1 ? afterLabel : 'transition'
+}
 
 /**
  * The one play button's name, codicon and icon name (`data-icon`), by `playButton`: "Pause" while playing, else "Play
@@ -78,7 +85,7 @@ export function Playback({
   const [open, setOpen] = useState(false)
   const more = useRef<VscodeToolbarButton>(null)
   if (!p.comparing || (!always && p.mode !== 'animated')) return null
-  const percent = Math.round(p.position * 100)
+  const percent = Math.round(p.position * percentScale)
   const play = playButtonState(p, beforeLabel, afterLabel)
   const steps = p.stepEnds.length > 0
   return (
@@ -130,17 +137,17 @@ export function Playback({
         id={`${id}-progress`}
         label="Transition"
         min={0}
-        max={100}
+        max={percentScale}
         step="any"
-        value={p.position * 100}
-        onChange={next => p.seek(next / 100)}
+        value={p.position * percentScale}
+        onChange={next => p.seek(next / percentScale)}
         onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
           const next = progressForKey(event.key, p)
           if (next === undefined) return
           event.preventDefault()
           p.seek(next)
         }}
-        valueText={`${percent} percent, ${p.position === 0 ? beforeLabel : p.position === 1 ? afterLabel : 'transition'}`}
+        valueText={`${percent} percent, ${positionText(p.position, beforeLabel, afterLabel)}`}
         className="phv-progress"
         title={`${beforeLabel} → ${afterLabel}`}
       />

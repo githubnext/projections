@@ -186,7 +186,8 @@
 .graph-link.receded,
 .graph-link-raised.receded,
 .graph-edge-origin.receded,
-.graph-edge-origin-ring.receded {
+.graph-edge-origin-ring.receded,
+.pk-edge-label.receded {
   filter: opacity(0.28);
 }
 .node-label {
@@ -339,6 +340,9 @@
   fill: none;
   cursor: pointer;
 }
+.edge-hit-pill {
+  cursor: pointer;
+}
 .edge-hit:focus-visible {
   outline: none;
 }
@@ -408,6 +412,11 @@
   border: var(--projections-border-width) solid var(--border-strong);
   border-radius: var(--projections-radius-lg);
   box-shadow: var(--projections-shadow-lg);
+}
+/* The relationships of an edge label's arrow open from the footer's right edge, where the list is anchored. */
+.picked-routes .shared-routes-list {
+  right: 0;
+  left: auto;
 }
 .shared-routes-list button {
   width: 100%;
@@ -521,4 +530,59 @@
 .graph-node:is(:focus-visible, :has(:focus-visible), [data-projections-ring-hover], [data-projections-ring-selected]) .node-accent-rim,
 :where(:root:not([data-selectable='false'])) .graph-node:hover .node-accent-rim {
   visibility: hidden;
+}
+
+/*
+ * Edge labels (`EdgeLabelLayer`): a pill on the stage's color, so the line breaks around it, its text muted, or in its
+ * relationship's change hue on that neutral backing (change hues never stack on another strong color).
+ */
+/*
+ * A relationship an edge label's arrow draws (`data-merged-into`) lies on the arrow with the arrow's own route and
+ * paint, transparent, so the arrow is painted once; ringed (hovered, selected or focused), its line and head show, over
+ * the arrow. Transparent rather than hidden, it paints as it does where its pair isn't merged.
+ */
+:is(.graph-link, .graph-link-raised, .graph-link-head)[data-merged-into]:not(
+    [data-projections-ring-hover],
+    [data-projections-ring-selected],
+    [data-projections-ring-focus]
+  )
+  :is(.graph-edge, .graph-arrowhead) {
+  stroke-opacity: 0;
+  fill-opacity: 0;
+}
+.pk-edge-labels {
+  /* Decoration over the lines: the pointer reaches the relationship under a label. */
+  pointer-events: none;
+}
+.pk-edge-label-back {
+  fill: var(--graph-bg);
+}
+.pk-edge-label-text {
+  font-size: var(--projections-font-size-xs);
+  font-family: var(--projections-font-family);
+  pointer-events: none;
+}
+.pk-edge-label-muted {
+  fill: var(--muted);
+}
+.pk-edge-label-added {
+  fill: var(--green);
+}
+.pk-edge-label-removed {
+  fill: var(--red);
+}
+.pk-edge-label-modified {
+  fill: var(--amber);
+}
+.pk-edge-label-renamed {
+  fill: var(--violet);
+}
+.pk-edge-label-note {
+  /* One line whatever it says, so its band keeps one height as the count changes. */
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: var(--projections-space-1) var(--projections-space-3);
+  color: var(--muted);
+  font-size: var(--projections-font-size-xs);
 }

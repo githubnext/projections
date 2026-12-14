@@ -5,12 +5,7 @@ import {InspectorRequestError} from '../transport.js'
 import type {InspectorApi} from '../client/api.js'
 import type {SweepCell} from '../types.js'
 import {cellHref, cellSummary} from './stats.js'
-
-/**
- * Requests for one thumbnail, when they time out: the runner finishes a render that
- * outlasts a request (a first one starts a cold browser) and keeps it for the next.
- */
-const THUMBNAIL_ATTEMPTS = 3
+import {httpRequestTimeout, thumbnailAttempts} from '../constants.js'
 
 /** Renders thumbnails one at a time, visible cells first, so a sweep never runs a browser per cell. */
 export class ThumbnailQueue {
@@ -39,7 +34,7 @@ export class ThumbnailQueue {
       try {
         return await this.#api.sweepThumbnail(cell)
       } catch (error) {
-        if (attempt >= THUMBNAIL_ATTEMPTS || !(error instanceof InspectorRequestError && error.status === 408)) throw error
+        if (attempt >= thumbnailAttempts || !(error instanceof InspectorRequestError && error.status === httpRequestTimeout)) throw error
       }
     }
   }
@@ -85,7 +80,8 @@ export function ChangedCell({cell, label, queue}: {cell: SweepCell; label: strin
           aria-label={`${label}: ${cellSummary(cell)}. Open in the Inspector`}
         >
           <span className="pi-sweep-thumbnail" aria-hidden="true">
-            {state.url ? <img src={state.url} alt="" /> : state.failed ? null : <LoaderCircle className="pj:size-4 pj:animate-spin" />}
+            {state.url && <img src={state.url} alt="" />}
+            {!state.url && !state.failed && <LoaderCircle className="pj:size-4 pj:animate-spin" />}
           </span>
           <span>{cellSummary(cell)}</span>
         </a>

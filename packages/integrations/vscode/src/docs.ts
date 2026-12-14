@@ -34,6 +34,13 @@ export function bundledDocsPage(uri: vscode.Uri): string | undefined {
   return uri.path.startsWith(prefix) ? docsPage(uri.path.slice(prefix.length)) : undefined
 }
 
+/** The page Open Documentation on GitHub was given: a page, a bundled docs file's page, or a Definition row's docs. */
+function docsTarget(target: unknown): unknown {
+  if (typeof target === 'string') return target
+  if (target instanceof vscode.Uri) return bundledDocsPage(target)
+  return (target as {node?: {docs?: unknown}} | undefined)?.node?.docs
+}
+
 export class BundledDocs implements vscode.Disposable {
   private indexRead: Promise<DocsIndex | undefined> | undefined
   /** The pages opened, for tests. */
@@ -89,12 +96,7 @@ export class BundledDocs implements vscode.Disposable {
 
   /** Open Documentation on GitHub: a page (or a Definition row's), on GitHub. The one way the docs leave VS Code. */
   async openOnGitHub(target: unknown) {
-    const page =
-      typeof target === 'string'
-        ? target
-        : target instanceof vscode.Uri
-          ? bundledDocsPage(target)
-          : (target as {node?: {docs?: unknown}} | undefined)?.node?.docs
+    const page = docsTarget(target)
     const url = typeof page === 'string' ? docsOnGitHub(await this.index(), page) : undefined
     if (url) await openExternal(vscode.Uri.parse(url))
   }

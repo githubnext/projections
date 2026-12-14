@@ -46,6 +46,12 @@ function pathWarnings(binDir: string, path: string, host: Host): {warnings: stri
   return {warnings: [], next: []}
 }
 
+/** A link's outcome: only planned on a dry run; else unchanged when the link was already this one, or linked. */
+function linkOutcome(dryRun: boolean | undefined, unchanged: boolean): 'planned' | 'unchanged' | 'linked' {
+  if (dryRun) return 'planned'
+  return unchanged ? 'unchanged' : 'linked'
+}
+
 export function linkReport(root: string, options: LinkOptions, host: Host = currentHost()) {
   const checkout = canonical(root)
   const {binDir, path} = linkPath(options, host)
@@ -68,7 +74,7 @@ export function linkReport(root: string, options: LinkOptions, host: Host = curr
   const onPath = pathWarnings(binDir, path, host)
   warnings.push(...onPath.warnings)
   return {
-    status: options.dryRun ? ('planned' as const) : unchanged ? ('unchanged' as const) : ('linked' as const),
+    status: linkOutcome(options.dryRun, unchanged),
     path,
     checkout,
     node: {path: node.path, version: node.version},

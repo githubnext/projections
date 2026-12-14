@@ -1,6 +1,7 @@
 import {InspectorRequestError, type InspectorChangeChannel, type InspectorTransport} from './contract.js'
 import {requestErrorMessage} from './errors.js'
 import {isApiPath, transportTag, type TransportMessage, type TransportReply} from './messages.js'
+import {badPathQuoted, httpSuccess} from '../constants.js'
 
 /** Why `signal` aborted: its reason, else an AbortError. */
 const abortReason = (signal: AbortSignal | undefined): unknown => signal?.reason ?? new DOMException('Aborted', 'AbortError')
@@ -34,7 +35,7 @@ export function createMessageTransport({
     if (!request) return
     pending.delete(reply.id)
     if (reply.type === 'response' && typeof reply.status === 'number') {
-      if (reply.status >= 200 && reply.status < 300) {
+      if (reply.status >= httpSuccess.from && reply.status < httpSuccess.below) {
         if (!request.blob) request.resolve(reply.body)
         else {
           const {type, base64} = (reply.body ?? {}) as {type?: unknown; base64?: unknown}
@@ -75,7 +76,7 @@ export function createMessageTransport({
   return {
     origin: origin ?? (globalThis.location as Location | undefined)?.origin ?? 'null',
     request({method, path, body, signal, responseType}) {
-      if (!isApiPath(path)) return Promise.reject(new Error(`Not an Inspector API path: ${String(path).slice(0, 200)}`))
+      if (!isApiPath(path)) return Promise.reject(new Error(`Not an Inspector API path: ${String(path).slice(0, badPathQuoted)}`))
       return send(
         id => ({
           tag: transportTag,

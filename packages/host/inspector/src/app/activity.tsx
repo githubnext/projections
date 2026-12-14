@@ -6,6 +6,7 @@ import type {Artifact} from './artifacts.js'
 import {changeReason} from './definitions.js'
 import type {Marks} from './pairs.js'
 import {refName, type RowState} from './revisions.js'
+import {replayStartSlackMs} from '../constants.js'
 
 /** The title bar's status line: what it says (`message`, as text in `plain`), and when and why it last happened. */
 export interface Activity {
@@ -118,10 +119,11 @@ export function inspectorActivity({
   const definitionNote = live ? '' : ` · definition from ${definitionRevision}`
   const done = Math.max(...sides.map(item => finishedAt(item.ref) ?? 0)) || undefined
   const started = Math.max(...sides.map(item => projectionRows[item.ref]?.started ?? 0))
-  const reason = replay && replay.at <= started + 50 ? changeReason(replay, projection, definition, policy.scenarios) : undefined
+  const reason =
+    replay && replay.at <= started + replayStartSlackMs ? changeReason(replay, projection, definition, policy.scenarios) : undefined
   const later = replay && replay.at > (done ?? 0) ? changeReason(replay, projection, definition, policy.scenarios) : undefined
   const why = reason ?? later
-  const at = reason ? done : later ? replay!.at : done
+  const at = !reason && later ? replay!.at : done
   const verb = why ? 'replayed' : 'extracted'
   return {
     kind: 'pair',

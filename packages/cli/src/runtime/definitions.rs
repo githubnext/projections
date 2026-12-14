@@ -58,6 +58,8 @@ impl Runner {
             let checked = parsed
                 .as_ref()
                 .map_err(|error| anyhow!("{error:#}"))
+                // A newer Projections' definition says so, rather than failing on what this one doesn't know.
+                .and_then(|value| crate::newer::readable_definition(&file.path, value))
                 .and_then(|value| match package_file(&path, value) {
                     Some(what) => bail!(
                         "This looks like {what}, not a projection definition: every .json file directly in a definition directory is a definition. Move it, with the extractor's code it belongs to, into a subfolder such as {relative}/<projection>/"
@@ -115,6 +117,16 @@ impl Runner {
                 }
             }
         }
+        // A later layout's definitions are listed as ones this CLI can't read, so a repository that uses a newer
+        // Projections says to upgrade rather than defining nothing. One with the same ID in a layout this CLI reads
+        // (a flat file, another definition directory) doesn't stand in for it: the projection is defined by neither.
+        let newer = crate::newer::layout_definitions(&revision.files);
+        definitions.retain(|id, _| !crate::newer::defines(&newer, id));
+        invalid.extend(
+            newer
+                .into_iter()
+                .map(|(path, folder, message)| invalid_definition(&path, "", Some(folder), &anyhow!(message))),
+        );
         layout::warn_flat(&self.repo, &flat);
         // A trial never stands in for a definition file, valid or not (see `require_definition_file_valid`).
         for trial in self.trials.iter() {
@@ -129,6 +141,7 @@ impl Runner {
         Ok(if definitions.is_empty() && !invalid.is_empty() {
             (Vec::new(), invalid)
         } else if definitions.is_empty() {
+            crate::newer::warn_unrecognized(&self.repo, &revision.files);
             // The workspace-dependencies default fails without a root package.json,
             // so it only applies to revisions that have one.
             let manifest = revision.is_regular(&crate::project::path("package.json"));
@@ -160,12 +173,18 @@ impl Runner {
     pub fn list(&self, reference: &str) -> Result<Value> {
         let revision = self.capture_paths(reference, Some(&definition_paths()))?;
         let (definitions, invalid) = self.scan(&revision)?;
+        // Without a definition file (or a trial) in the revision, what it lists are the built-in defaults.
+        let defined = !self.trials.is_empty()
+            || definition_directories()
+                .iter()
+                .any(|directory| !layout::definition_files(directory, &revision.files).is_empty());
+        let source = if defined { "defined" } else { "default" };
         let projections = definitions
             .into_iter()
             .map(|definition| {
                 let mut item = json!({"id": definition["id"],
                     "title": definition.get("title").unwrap_or(&definition["id"]),
-                    "renderer": definition["renderer"]});
+                    "renderer": definition["renderer"], "source": source});
                 for (key, value) in Self::policy(&definition).as_object().context("Invalid policy")? {
                     item[key] = value.clone();
                 }

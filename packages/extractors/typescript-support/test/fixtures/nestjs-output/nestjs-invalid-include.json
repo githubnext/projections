@@ -1,0 +1,9 @@
+{
+  "status": 1,
+  "stdout": {
+    "protocolVersion": 0,
+    "failure": {
+      "summary": "inputs.include must be \"application\" or \"all\""
+    }
+  }
+}

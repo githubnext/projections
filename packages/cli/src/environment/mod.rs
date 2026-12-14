@@ -9,7 +9,7 @@
 //! use the network. Nothing runs in the user's working tree unless asked
 //! (`projections prepare`), as with tests.
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
@@ -130,6 +130,9 @@ pub fn parse(path: &str, text: &str) -> Result<Environment> {
 
 /// Validates an environment document.
 pub fn validate(path: &str, value: &Value) -> Result<Environment> {
+    if let Some(newer) = crate::newer::newer_environment(path, value) {
+        bail!("{newer}");
+    }
     only(
         value,
         &["$schema", "format", "version", "prepare", "toolchain", "workspace", "devcontainer"],

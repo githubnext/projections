@@ -3,6 +3,7 @@ import {createRequire} from 'node:module'
 import path from 'node:path'
 import type * as TypeScript from 'typescript'
 import {withoutBom} from './json/parse.js'
+import {DECIMAL, NATIVE_TYPESCRIPT_MAJOR, NEWEST_TYPESCRIPT_API_MAJOR, OLDEST_TYPESCRIPT_MAJOR} from './constants.js'
 
 /**
  * The examined repository's own Node packages. Revisions are materialized without
@@ -82,7 +83,7 @@ export function resolvePackage(toolchain: Toolchain, start: string, name: string
   return undefined
 }
 
-const major = (version: string): number => Number.parseInt(version, 10)
+const major = (version: string): number => Number.parseInt(version, DECIMAL)
 
 /** TypeScript releases whose JavaScript compiler API the TypeScript extractors use. */
 export const SUPPORTED_TYPESCRIPT = '5.x or 6.x'
@@ -130,10 +131,10 @@ export function loadTypeScript(
   const where = path.relative(toolchain.checkout, start) || '.'
   const installed = resolvePackage(toolchain, start, 'typescript')
   const compatible = (resolved: ResolvedPackage | undefined): resolved is ResolvedPackage =>
-    resolved !== undefined && major(resolved.version) >= 5 && major(resolved.version) <= 6
+    resolved !== undefined && major(resolved.version) >= OLDEST_TYPESCRIPT_MAJOR && major(resolved.version) <= NEWEST_TYPESCRIPT_API_MAJOR
   let selected = compatible(installed) ? installed : undefined
   // TypeScript 7 (a `typescript` 7 or only the native compiler's own package) takes the TypeScript 6 API beside it.
-  if (!selected && (!installed || major(installed.version) >= 7)) {
+  if (!selected && (!installed || major(installed.version) >= NATIVE_TYPESCRIPT_MAJOR)) {
     const api = resolvePackage(toolchain, start, TYPESCRIPT_6_API)
     if (compatible(api)) selected = api
     else if (installed) {

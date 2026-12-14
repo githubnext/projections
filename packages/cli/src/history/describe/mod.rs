@@ -124,6 +124,14 @@ fn count(runner: &Runner, root: &std::path::Path, before: &str, after: &str) -> 
         .and_then(|text| text.trim().parse().ok())
 }
 
+/// How many committed changes separate the displayed pair, using HEAD for a working-tree After.
+fn pair_commits(facts: &Facts, pair: &Pair) -> Option<u64> {
+    pair.before.as_deref().filter(|before| *before != WORKING_TREE).and_then(|before| {
+        let after = if pair.after == WORKING_TREE { "HEAD" } else { pair.after.as_str() };
+        count(facts.runner, &facts.root, before, after)
+    })
+}
+
 /// The choice asked for and the pair it shows, or the host's opening choice when none was asked for (or the one asked
 /// for doesn't apply here: then also why).
 fn chosen(request: &Request, facts: &Facts) -> (Choice, Pair, bool, Option<(String, String)>) {
@@ -201,14 +209,14 @@ fn definition(request: &Request, facts: &Facts) -> Value {
 /// One choice as a list (a picker, a side bar) shows it: cheap, with refs not named by Git.
 fn listed(choice: &Choice, facts: &Facts, selected: &str) -> Value {
     let pair = choices::resolve(choice, facts);
-    let detail = names::detail(choice, facts, pair.as_ref(), None);
+    let detail = names::detail(choice, facts, pair.as_ref(), None, facts.ahead);
     json!({
         "id": choice.id,
         "name": names::name(choice, facts, pair.as_ref()),
         "detail": detail,
         "icon": names::icon(choice),
         "meaning": names::meaning(choice, facts),
-        "fact": names::fact(choice, facts, pair.as_ref()),
+        "fact": names::fact(choice, facts, pair.as_ref(), facts.ahead),
         "available": pair.is_some(),
         "reason": choices::unavailable(choice, facts),
         "pair": pair.map(|pair| json!({"before": pair.before, "after": pair.after})),
@@ -236,7 +244,8 @@ pub fn describe_with(request: &Request, facts: &Facts) -> Value {
     let after = sides::side(facts, &pair.after);
     let names = Some((before.as_ref().map(|side| side.name.as_str()), after.name.as_str()));
     let name = names::name(&choice, facts, Some(&pair));
-    let detail = names::detail(&choice, facts, Some(&pair), names);
+    let commits = pair_commits(facts, &pair);
+    let detail = names::detail(&choice, facts, Some(&pair), names, commits);
     let full = if detail.is_empty() {
         name.clone()
     } else {
@@ -247,10 +256,6 @@ pub fn describe_with(request: &Request, facts: &Facts) -> Value {
         .chain(request.pinned.then(|| "Pinned to this tab".to_owned()))
         .collect::<Vec<_>>()
         .join("\n");
-    let commits = pair.before.as_deref().filter(|before| *before != WORKING_TREE).and_then(|before| {
-        let after = if pair.after == WORKING_TREE { "HEAD" } else { pair.after.as_str() };
-        count(facts.runner, &facts.root, before, after)
-    });
     let base = facts.state.default_branch.as_deref();
     let text = match request.verbosity {
         Verbosity::Compact => name.clone(),
@@ -265,8 +270,8 @@ pub fn describe_with(request: &Request, facts: &Facts) -> Value {
             "icon": names::icon(&choice),
             "title": title,
             "meaning": names::meaning(&choice, facts),
-            "fact": names::fact(&choice, facts, Some(&pair)),
-            "size": names::size(&choice, facts, Some(&pair)),
+            "fact": names::fact(&choice, facts, Some(&pair), commits),
+            "size": names::size(&choice, facts, Some(&pair), commits),
             "pairTitle": choice.title,
             "automatic": automatic,
         },

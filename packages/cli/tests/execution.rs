@@ -2330,10 +2330,11 @@ fn rebuilt_build_outputs_change_the_working_identity_and_the_watched_state() {
     let (repository, _) = with_build_outputs();
     // A built-in needs no trust to say whether its result is current.
     let runner = Runner::new(repository.path().into(), false);
+    let default_branch = projections_cli::workspace::DefaultBranch::default();
     let observe = || {
         (
             runner.working_identity("outputs").unwrap(),
-            projections_cli::workspace::state(&runner, repository.path())["working-tree"].clone(),
+            projections_cli::workspace::state(&runner, repository.path(), &default_branch)["working-tree"].clone(),
         )
     };
     let (identity, mut state) = observe();

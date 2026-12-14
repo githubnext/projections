@@ -1,0 +1,317 @@
+{
+  "status": 0,
+  "stdout": {
+    "protocolVersion": 0,
+    "schema": "architecture/v0",
+    "entities": [
+      {
+        "id": "implementation:app.ts:bridge:app.ts:deferred:1:1",
+        "kind": "implementation",
+        "label": "bridge",
+        "data": {
+          "factory": "bridge"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 4,
+              "column": 16
+            }
+          }
+        ]
+      },
+      {
+        "id": "implementation:app.ts:bridge:app.ts:internal:1:1",
+        "kind": "implementation",
+        "label": "bridge",
+        "data": {
+          "factory": "bridge"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 4,
+              "column": 16
+            }
+          }
+        ]
+      },
+      {
+        "id": "implementation:app.ts:bridge:app.ts:isolated:1:1",
+        "kind": "implementation",
+        "label": "bridge",
+        "data": {
+          "factory": "bridge"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 4,
+              "column": 16
+            }
+          }
+        ]
+      },
+      {
+        "id": "implementation:app.ts:bridge:app.ts:named:1:1",
+        "kind": "implementation",
+        "label": "bridge",
+        "data": {
+          "factory": "bridge"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 4,
+              "column": 16
+            }
+          }
+        ]
+      },
+      {
+        "id": "implementation:app.ts:bridge:app.ts:startup:1:1",
+        "kind": "implementation",
+        "label": "bridge",
+        "data": {
+          "factory": "bridge"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 4,
+              "column": 16
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:fixture%2FBridge",
+        "kind": "service",
+        "label": "__type",
+        "data": {
+          "type": "__type",
+          "token": "fixture/Bridge",
+          "tokenKind": "effect-tag"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 3,
+              "column": 32
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:fixture%2FBridge:registration:app.ts:deferred:1:1",
+        "kind": "registration",
+        "label": "deferred",
+        "data": {
+          "lifetime": "scoped",
+          "scope": "memoized per run",
+          "module": "app.ts",
+          "ordinal": 1,
+          "registrationKind": "factory",
+          "implementation": "bridge",
+          "resourceScope": "Layer.effect scoped"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 9,
+              "column": 35
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:fixture%2FBridge:registration:app.ts:internal:1:1",
+        "kind": "registration",
+        "label": "internal",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "memoized Layer",
+          "module": "app.ts",
+          "ordinal": 1,
+          "registrationKind": "factory",
+          "implementation": "bridge",
+          "resourceScope": "Layer.effect scoped"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 17,
+              "column": 28
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:fixture%2FBridge:registration:app.ts:isolated:1:1",
+        "kind": "registration",
+        "label": "isolated",
+        "data": {
+          "lifetime": "transient",
+          "scope": "Effect.provide local",
+          "module": "app.ts",
+          "ordinal": 1,
+          "registrationKind": "factory",
+          "implementation": "bridge",
+          "resourceScope": "Layer.effect scoped"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 21,
+              "column": 43
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:fixture%2FBridge:registration:app.ts:named:1:1",
+        "kind": "registration",
+        "label": "named",
+        "data": {
+          "lifetime": "scoped",
+          "scope": "memoized per run",
+          "module": "app.ts",
+          "ordinal": 1,
+          "registrationKind": "factory",
+          "implementation": "bridge",
+          "resourceScope": "Layer.effect scoped"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 13,
+              "column": 25
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:fixture%2FBridge:registration:app.ts:startup:1:1",
+        "kind": "registration",
+        "label": "startup",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "memoized Layer",
+          "module": "app.ts",
+          "ordinal": 1,
+          "registrationKind": "factory",
+          "implementation": "bridge",
+          "resourceScope": "Layer.effect scoped"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 10,
+              "column": 42
+            }
+          }
+        ]
+      }
+    ],
+    "relationships": [
+      {
+        "id": "service:fixture%2FBridge:registration:app.ts:deferred:1:1:binds",
+        "kind": "registration",
+        "from": "service:fixture%2FBridge",
+        "to": "service:fixture%2FBridge:registration:app.ts:deferred:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:fixture%2FBridge:registration:app.ts:deferred:1:1:implements",
+        "kind": "implements",
+        "from": "service:fixture%2FBridge:registration:app.ts:deferred:1:1",
+        "to": "implementation:app.ts:bridge:app.ts:deferred:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:fixture%2FBridge:registration:app.ts:internal:1:1:binds",
+        "kind": "registration",
+        "from": "service:fixture%2FBridge",
+        "to": "service:fixture%2FBridge:registration:app.ts:internal:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:fixture%2FBridge:registration:app.ts:internal:1:1:implements",
+        "kind": "implements",
+        "from": "service:fixture%2FBridge:registration:app.ts:internal:1:1",
+        "to": "implementation:app.ts:bridge:app.ts:internal:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:fixture%2FBridge:registration:app.ts:isolated:1:1:binds",
+        "kind": "registration",
+        "from": "service:fixture%2FBridge",
+        "to": "service:fixture%2FBridge:registration:app.ts:isolated:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:fixture%2FBridge:registration:app.ts:isolated:1:1:implements",
+        "kind": "implements",
+        "from": "service:fixture%2FBridge:registration:app.ts:isolated:1:1",
+        "to": "implementation:app.ts:bridge:app.ts:isolated:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:fixture%2FBridge:registration:app.ts:named:1:1:binds",
+        "kind": "registration",
+        "from": "service:fixture%2FBridge",
+        "to": "service:fixture%2FBridge:registration:app.ts:named:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:fixture%2FBridge:registration:app.ts:named:1:1:implements",
+        "kind": "implements",
+        "from": "service:fixture%2FBridge:registration:app.ts:named:1:1",
+        "to": "implementation:app.ts:bridge:app.ts:named:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:fixture%2FBridge:registration:app.ts:startup:1:1:binds",
+        "kind": "registration",
+        "from": "service:fixture%2FBridge",
+        "to": "service:fixture%2FBridge:registration:app.ts:startup:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:fixture%2FBridge:registration:app.ts:startup:1:1:implements",
+        "kind": "implements",
+        "from": "service:fixture%2FBridge:registration:app.ts:startup:1:1",
+        "to": "implementation:app.ts:bridge:app.ts:startup:1:1",
+        "confidence": "derived"
+      }
+    ],
+    "metadata": {
+      "ecosystem": "effect"
+    },
+    "vocabularies": [
+      "dependency-injection/v0"
+    ]
+  }
+}

@@ -13,6 +13,7 @@ import type {
 } from '@githubnext/projections-renderer-sdk/protocol'
 import type {PaneState} from './pane.js'
 import {paintsUndrawn} from './drawn-contract.js'
+import {keptRendererErrors} from './constants.js'
 
 /** What a pane knows of its renderer, in every state. */
 export type PaneReports = Omit<PaneState, 'status' | 'message'>
@@ -36,6 +37,7 @@ export type PaneLifecycleEvent =
   | {readonly type: 'controls'; readonly controls: RendererControl[]}
   | {readonly type: 'steps'; readonly ends: number[]; readonly slots?: number | undefined}
   | {readonly type: 'aspect'; readonly ratio: number}
+  | {readonly type: 'width'; readonly px: number}
   | {readonly type: 'height'; readonly px: number}
   | ({readonly type: 'legend'} & RendererLegend)
   | {readonly type: 'summary'; readonly items: SummaryItem[]}
@@ -111,6 +113,8 @@ const reports = {
   },
   aspect: (state: Reporting, event: {ratio: number}) =>
     state.reports.aspect === event.ratio ? state : reporting(state, {...state.reports, aspect: event.ratio}),
+  width: (state: Reporting, event: {px: number}) =>
+    state.reports.width === event.px ? state : reporting(state, {...state.reports, width: event.px}),
   height: (state: Reporting, event: {px: number}) =>
     state.reports.height === event.px ? state : reporting(state, {...state.reports, height: event.px}),
   legend: (state: Reporting, event: {type: 'legend'} & RendererLegend) => {
@@ -141,7 +145,7 @@ const reports = {
   details: (state: Reporting, event: RendererDetails) =>
     reporting(state, {...state.reports, details: {id: event.id, sections: event.sections}}),
   error: (state: Reporting, event: {message: string}) =>
-    reporting(state, {...state.reports, rendererErrors: [...state.reports.rendererErrors, event.message].slice(-5)}),
+    reporting(state, {...state.reports, rendererErrors: [...state.reports.rendererErrors, event.message].slice(-keptRendererErrors)}),
   rejected: (state: Reporting) => reporting(state, {...state.reports, rejected: state.reports.rejected + 1}),
 }
 
@@ -201,6 +205,7 @@ export const paneLifecycle = defineMachine<PaneLifecycleState, PaneLifecycleEven
         controls: ignore,
         steps: ignore,
         aspect: ignore,
+        width: ignore,
         height: ignore,
         legend: ignore,
         summary: ignore,

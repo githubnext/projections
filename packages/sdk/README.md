@@ -40,15 +40,19 @@ npm test             # builds, then runs the renderer checks on every scenario
 | `@githubnext/projections-sdk/extractor` | For extractors (Node; Projections provides it to those it runs with `node`): `request`, with accessors such as `root` and `inputs`; `result` writes the extraction, items sorted; for [generated values](../../docs/design/generated-values.md), `basis`, `basisDigest` and `generations` |
 | `@githubnext/projections-sdk/decomposition` | Typed passes, flow, entries and graph primitives for extractor libraries |
 | `@githubnext/projections-sdk/decomposition/testing` | Conformance checks for additive extractor extensions (Node, test time) |
+| `@githubnext/projections-sdk/extractors/effect-di` | The `effect-di` built-in's library: its analysis, passes, default composition and `main`, to compose a convention of your own on top (Node; [Extending](../extractors/effect-di/README.md#extending)) |
+| `@githubnext/projections-sdk/extractors/nestjs-di` | The `nestjs-di` built-in's library: its analysis of the container Nest composes, passes, default composition and `main`, to compose a convention of your own on top (Node; [Extending](../extractors/nestjs-di/README.md#extending)) |
 
 React and react-dom are optional peer dependencies, for `/kit/react` and
 `/renderer/react`: a renderer without React installs the package with Vite alone
 and uses `/kit`, `/kit/base.css` and `/renderer`. Vite is a peer of `/vite`, and
 Playwright (`@playwright/test`) an optional peer that only `/testing` loads.
-`/testing` and the `projections-renderer-workbench` command (the fixtures
-workbench in a browser: the scenarios in every comparison mode, the renderer
-checks, live reload and hot updates from `npm run dev`) run the `projections`
-CLI: put it on `PATH` or set `PROJECTIONS_CLI`.
+`typescript` is an optional peer for the types of `/extractors/*`, which run the
+examined project's own compiler. `/testing` and the
+`projections-renderer-workbench` command (the fixtures workbench in a browser:
+the scenarios in every comparison mode, the renderer checks, live reload and hot
+updates from `npm run dev`) run the `projections` CLI: put it on `PATH` or set
+`PROJECTIONS_CLI`.
 
 The package is released with the CLI and has the same version. Install the
 version that matches your `projections --version`. It isn't on npm yet: each
@@ -71,10 +75,14 @@ and the
 
 ## Composing extractor libraries
 
-The decomposition primitives let a library expose typed facts and named passes.
-No TypeScript built-in has been decomposed yet; a future library supplies its
-own analysis, default passes, reserved namespaces and runner. A convention adds
-its own entries before the library's reach pass:
+Composable extractor primitives let a library expose typed facts and named
+passes. Each library supplies its own analysis, default passes, reserved
+namespaces and runner. `/extractors/effect-di` and `/extractors/nestjs-di` are
+two; each one's Extending section
+([effect-di](../extractors/effect-di/README.md#extending),
+[nestjs-di](../extractors/nestjs-di/README.md#extending)) shows a convention
+composed on top of it. A convention adds its own entries before the library's
+reach pass:
 
 ```ts
 import {Passes, type Pass} from '@githubnext/projections-sdk/decomposition'

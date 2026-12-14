@@ -7,10 +7,19 @@
 //! The proposal reads only its AppHosts' projects ([`scope`]), so a sweep samples the changes that touch them rather
 //! than every change of the repository.
 
+use super::policies::Policy;
 use serde_json::{Value, json};
 use std::path::Path;
 
 const EXTRACTOR: &str = "aspire-app-model";
+
+/// Proposed for the repository's AppHosts, scoped to what they read.
+pub(super) const POLICIES: &[Policy] = &[Policy::template(EXTRACTOR)
+    .detect(|scan, matched| app_hosts(scan.id, scan.root, matched))
+    .prepare(|definition, scan, matched, _| {
+        scope(definition, scan.id, scan.root, scan.listing.files, matched);
+        None
+    })];
 
 /// The files of `matched` that declare an AppHost when `extractor` is
 /// `aspire-app-model`, else `matched` unchanged.
@@ -22,7 +31,7 @@ pub(super) fn app_hosts<'a>(extractor: &str, root: &Path, matched: Vec<(&'a str,
     matched
         .into_iter()
         .filter(|(_, file)| {
-            super::tetragon::read(&project.join(file)).is_some_and(|text| projections_extractor_catalog::declares_aspire_app_host(&text))
+            super::files::read(&project.join(file)).is_some_and(|text| projections_extractor_catalog::declares_aspire_app_host(&text))
         })
         .collect()
 }
@@ -37,7 +46,7 @@ pub(super) fn scope(definition: &mut Value, extractor: &str, root: &Path, files:
     let project = crate::project::directory(root);
     let app_hosts: Vec<&str> = matched.iter().map(|(_, file)| file.as_str()).collect();
     if let Some(paths) =
-        projections_extractor_catalog::aspire_app_host_scope(&app_hosts, files, |file| super::tetragon::read(&project.join(file)))
+        projections_extractor_catalog::aspire_app_host_scope(&app_hosts, files, |file| super::files::read(&project.join(file)))
     {
         definition["execution"]["scope"] = json!(paths);
     }

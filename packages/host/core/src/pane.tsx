@@ -90,6 +90,11 @@ export interface PaneState {
   /** The shape (width / height) of the content the renderer fits to its stage, if it reports one. */
   aspect?: number
   /**
+   * The frame width, CSS px, that draws the renderer's content whole at its own size, if it reports one (its `width`):
+   * a host that sizes its box to the content, such as a hugging snapshot card, gives the frame this width.
+   */
+  width?: number
+  /**
    * The height, CSS px, the renderer last asked its frame for: its content's height, or while it fills its frame the
    * height it prefers. A host that sizes the frame itself can use it to fit its own box to the content.
    */
@@ -211,6 +216,7 @@ export function RendererPane(props: RendererPaneProps) {
         case 'failed':
         case 'steps':
         case 'aspect':
+        case 'width':
         case 'height':
         case 'legend':
         case 'summary':
@@ -353,8 +359,14 @@ export function RendererPane(props: RendererPaneProps) {
             : {display: 'contents'}
         }
       >
-        {props.status?.(state, props.label?.startsWith('before') ? 'before' : props.label?.startsWith('after') ? 'after' : 'main')}
+        {props.status?.(state, labelSide(props.label))}
       </div>
     </div>
   )
+}
+
+/** The side a pane's label names: before, after, or else the one main pane. */
+function labelSide(label: string | undefined): 'before' | 'after' | 'main' {
+  if (label?.startsWith('before')) return 'before'
+  return label?.startsWith('after') ? 'after' : 'main'
 }

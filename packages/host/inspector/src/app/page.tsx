@@ -304,58 +304,81 @@ export function EmptyState({
   ownDefinition: Definition | undefined
   failedSides: readonly {side: string; ref: string}[]
 }) {
-  return busy ? (
-    <Loading
-      className="pi-empty"
-      label={viewer ? 'Extracting…' : active ? `Extracting ${refName(active.ref)}…` : 'Extractor is running…'}
-      description={
-        viewer ? undefined : (
-          <span className="pj:flex pj:flex-col pj:items-center pj:gap-2">
-            {/* A bare view (an editor tab) has no panel. */}
-            {!bare && 'Raw output and diagnostics appear in the panel as the job completes.'}
-            <Button type="button" size="sm" variant="outline" className="pj:h-7" onClick={() => void cancel()}>
-              <Square />
-              Cancel
-            </Button>
-          </span>
-        )
-      }
-    />
-  ) : api && projection && needsTrust && !authorized && showing === 'live' && viewer ? (
-    <PlainMessage text="This projection runs code from the repository, so the viewer needs trust to show it. Ask the agent to review the projection's code and restart the viewer with trust; this page reconnects on its own." />
-  ) : api && projection && needsTrust && !authorized && showing === 'live' ? (
-    <TrustPrompt
-      command={runCommand}
-      renderer={usesOwnRenderer && rendererPolicy.rendererRequiresTrust ? partPath(ownDefinition, 'renderer') : undefined}
-    />
-  ) : bare && (projection || openedProjection) && !failedSides.length ? (
+  if (busy) {
+    return (
+      <Loading
+        className="pi-empty"
+        label={extractingLabel(viewer, active)}
+        description={
+          viewer ? undefined : (
+            <span className="pj:flex pj:flex-col pj:items-center pj:gap-2">
+              {/* A bare view (an editor tab) has no panel. */}
+              {!bare && 'Raw output and diagnostics appear in the panel as the job completes.'}
+              <Button type="button" size="sm" variant="outline" className="pj:h-7" onClick={() => void cancel()}>
+                <Square />
+                Cancel
+              </Button>
+            </span>
+          )
+        }
+      />
+    )
+  }
+  const untrusted = api !== undefined && projection !== '' && needsTrust && !authorized && showing === 'live'
+  if (untrusted && viewer) {
+    return (
+      <PlainMessage text="This projection runs code from the repository, so the viewer needs trust to show it. Ask the agent to review the projection's code and restart the viewer with trust; this page reconnects on its own." />
+    )
+  }
+  if (untrusted) {
+    return (
+      <TrustPrompt
+        command={runCommand}
+        renderer={usesOwnRenderer && rendererPolicy.rendererRequiresTrust ? partPath(ownDefinition, 'renderer') : undefined}
+      />
+    )
+  }
+  if (bare && (projection || openedProjection) && !failedSides.length) {
     // A bare view (an editor tab) opened for a projection is loading until its first result: its host knows what
     // it opens, so the workbench's empty state (and its title bar and Explorer copy) never shows there.
-    <Loading className="pi-empty" label="Loading…" />
-  ) : viewer && failedSides.length ? null : viewer && !projection ? (
-    <PlainMessage text="Waiting for the agent…" />
-  ) : bare ? (
-    <div className="pi-empty pj:m-auto pj:flex pj:max-w-md pj:flex-col pj:items-center pj:gap-2 pj:p-6 pj:text-center">
-      <p className="pj:text-xs pj:text-muted-foreground">
-        {failedSides.length ? 'Fix the extractor and save: both sides are extracted again.' : 'Nothing to show yet.'}
-      </p>
-    </div>
-  ) : (
+    return <Loading className="pi-empty" label="Loading…" />
+  }
+  if (viewer && failedSides.length) return null
+  if (viewer && !projection) return <PlainMessage text="Waiting for the agent…" />
+  if (bare) {
+    return (
+      <div className="pi-empty pj:m-auto pj:flex pj:max-w-md pj:flex-col pj:items-center pj:gap-2 pj:p-6 pj:text-center">
+        <p className="pj:text-xs pj:text-muted-foreground">
+          {failedSides.length ? 'Fix the extractor and save: both sides are extracted again.' : 'Nothing to show yet.'}
+        </p>
+      </div>
+    )
+  }
+  return (
     <div className="pi-empty pj:m-auto pj:flex pj:max-w-md pj:flex-col pj:items-center pj:gap-2 pj:p-6 pj:text-center">
       <Inbox aria-hidden="true" className="pj:h-6 pj:w-6 pj:text-muted-foreground" />
       <h2 className="pj:text-sm pj:font-semibold">No extraction loaded</h2>
       <p className="pj:text-xs pj:text-muted-foreground">
-        {failedSides.length ? (
-          'Fix the extractor and save: both sides are extracted again.'
-        ) : api ? (
-          <>
-            Choose a projection in the title bar and a Before → After pair in the Explorer. Press{' '}
-            <kbd className="pj:rounded-sm pj:border pj:px-1 pj:font-mono">{shortcutLabel('k')}</kbd> for commands.
-          </>
-        ) : (
-          'Open a saved artifact to begin.'
-        )}
+        <EmptyHint failed={failedSides.length > 0} connected={api !== undefined} />
       </p>
     </div>
+  )
+}
+
+/** What the loading state says while a job runs: plainly for a viewer, else which ref extracts when it is known. */
+function extractingLabel(viewer: boolean, active: {ref: string} | undefined): string {
+  if (viewer) return 'Extracting…'
+  return active ? `Extracting ${refName(active.ref)}…` : 'Extractor is running…'
+}
+
+/** What the empty workbench suggests: fixing the extractor after a failure, else choosing a pair, or offline opening an artifact. */
+function EmptyHint({failed, connected}: {failed: boolean; connected: boolean}) {
+  if (failed) return 'Fix the extractor and save: both sides are extracted again.'
+  if (!connected) return 'Open a saved artifact to begin.'
+  return (
+    <>
+      Choose a projection in the title bar and a Before → After pair in the Explorer. Press{' '}
+      <kbd className="pj:rounded-sm pj:border pj:px-1 pj:font-mono">{shortcutLabel('k')}</kbd> for commands.
+    </>
   )
 }

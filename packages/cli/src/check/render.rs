@@ -151,11 +151,12 @@ impl Checker<'_> {
                 theme: snapshot::Theme::Light,
                 frame: snapshot::Frame::Card,
                 matte: None,
-                width: 1280,
-                height: 800,
+                // 1280 px wide, as tall as the content up to 800 px.
+                size: snapshot::Size {
+                    width: snapshot::Extent::Exact(1280),
+                    height: snapshot::Extent::Max(800),
+                },
                 scale: 1.0,
-                fit_width: false,
-                grow: false,
                 browser: executable.to_path_buf(),
                 transport: browser::Transport::default(),
                 sandbox: self.options.sandbox,

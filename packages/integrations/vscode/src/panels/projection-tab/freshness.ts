@@ -8,6 +8,7 @@ import type {TabSummary} from '../../projections/rows.js'
 import {changedFiles, scopedTree} from '../../cli-facts.js'
 import {observation, relevantFiles, staleness, type ResultStamp, type Staleness} from '../../staleness.js'
 import {stampTree} from '../../staleness/notices.js'
+import {ageRefreshMs, rememberedJobs} from '../../constants.ts'
 
 /** Whether the shown result is out of date, and how many working-tree files changed since it. */
 export type TabStale = Staleness & {files?: number | undefined}
@@ -128,7 +129,7 @@ export class Freshness {
     this.refreshing = false
     // An observation's age is shown as it grows.
     clearInterval(this.ageTimer)
-    if (observation(stamp)) this.ageTimer = setInterval(() => this.host.aged(), 60_000)
+    if (observation(stamp)) this.ageTimer = setInterval(() => this.host.aged(), ageRefreshMs)
     this.evaluated = ''
     this.set(undefined)
     await this.identify(stamp)
@@ -148,7 +149,7 @@ export class Freshness {
       if (job && !known) this.jobStarts.set(job, fresh)
       return known ?? fresh
     })
-    for (const job of [...this.jobStarts.keys()].slice(0, Math.max(0, this.jobStarts.size - 64))) this.jobStarts.delete(job)
+    for (const job of [...this.jobStarts.keys()].slice(0, Math.max(0, this.jobStarts.size - rememberedJobs))) this.jobStarts.delete(job)
     return starts.reduce((earliest, item) => (item.generation < earliest.generation ? item : earliest))
   }
 

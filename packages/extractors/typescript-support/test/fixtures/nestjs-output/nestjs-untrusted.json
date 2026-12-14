@@ -1,0 +1,9 @@
+{
+  "status": 1,
+  "stdout": {
+    "protocolVersion": 0,
+    "failure": {
+      "summary": "nestjs-di loads the application's modules and runs their decorators and module factories; review it and pass --trust."
+    }
+  }
+}

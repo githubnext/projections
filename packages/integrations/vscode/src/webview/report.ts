@@ -7,6 +7,7 @@ import {shownAs, type View} from './page-view.js'
 import {appliedSwitch, keep, saved, tabState} from './tab-state.js'
 import {shownChoice} from './tab-pair.js'
 import {reducedMotion} from './theme.js'
+import {reportMs} from '../constants.ts'
 
 type Summary = ReturnType<InspectorHandle['summary']>
 
@@ -94,5 +95,5 @@ export function reportTab(current: () => InspectorHandle | null) {
     reported = text
     keepResults(handle, summary)
     post({tag: hostTag, op: 'summary', summary: JSON.parse(text)})
-  }, 500)
+  }, reportMs)
 }

@@ -91,7 +91,7 @@ pub(super) fn frames(browser: &mut Browser, session: &str, deadline: Instant) ->
 /// Whether the renderer's frame `target` is on the page's viewport: whether the box of its `<iframe>` in the page whose
 /// session is `session` overlaps the viewport with some width and height (`shows_on`). `None` when the page can't say,
 /// as for a frame nested in another renderer's, whose `<iframe>` is in that renderer's document.
-fn on_viewport(browser: &mut Browser, session: &str, target: &str, deadline: Instant) -> Option<bool> {
+pub(super) fn on_viewport(browser: &mut Browser, session: &str, target: &str, deadline: Instant) -> Option<bool> {
     let owner = browser
         .call("DOM.getFrameOwner", json!({"frameId": target}), Some(session), deadline)
         .ok()?;

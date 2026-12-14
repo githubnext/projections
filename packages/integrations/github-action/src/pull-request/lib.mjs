@@ -2,10 +2,12 @@
 // whether the pull request changed each projection (comment.mjs writes the comment command's comment). It compares
 // saved extractions only: CI runs project their own commits, and nothing here extracts or checks out the pull
 // request. No dependencies; Node 20 or later.
+import {builtinComparators} from '../builtin-comparators.generated.mjs'
 import {pageSize} from '../github.mjs'
 import {artifactManifest, commitSha, markdownText} from '../lib.mjs'
+import {compareTags} from '../release.mjs'
 
-export {artifactManifest}
+export {artifactManifest, compareTags}
 /** The comparison's index, beside its images in the artifact the compare command uploads. */
 export const comparisonIndex = 'comparison.json'
 /** What resolve.mjs hands render.mjs, beside the two artifacts and the CLI. */
@@ -44,40 +46,6 @@ const releaseVersion = /^projections (\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]{1,50})?$
 export function producerTag(manifest) {
   const match = releaseVersion.exec(String(manifest?.producer?.cli ?? '').trim())
   return match ? `v${match.slice(1, 4).join('.')}${match[4] ?? ''}` : undefined
-}
-
-/** Orders two strings by their characters' code points, as semantic versioning orders identifiers. */
-function byCodePoint(a, b) {
-  if (a === b) return 0
-  return a < b ? -1 : 1
-}
-
-/**
- * Orders two prereleases (`rc.2`, `rc.10`) as semantic versioning does: identifier by identifier, numeric ones by
- * value and before alphanumeric ones, which compare by code point; when one runs out first, it comes first.
- */
-function comparePrereleases(a, b) {
-  const [left, right] = [a.split('.'), b.split('.')]
-  for (let index = 0; index < Math.max(left.length, right.length); index++) {
-    if (left[index] === undefined || right[index] === undefined) return left.length - right.length
-    const numeric = [left[index], right[index]].map(identifier => /^\d+$/u.test(identifier))
-    if (numeric[0] !== numeric[1]) return numeric[0] ? -1 : 1
-    const difference = numeric[0] ? Number(left[index]) - Number(right[index]) : byCodePoint(left[index], right[index])
-    if (difference) return difference
-  }
-  return 0
-}
-
-/** Orders release tags oldest first, as semantic versioning does: `v0.4.0-rc.2`, `v0.4.0-rc.10`, `v0.4.0`. */
-export function compareTags(a, b) {
-  const parse = tag => /^v(\d+)\.(\d+)\.(\d+)(?:-(.+))?$/u.exec(tag)
-  const [left, right] = [parse(a), parse(b)]
-  for (const index of [1, 2, 3]) {
-    const difference = Number(left[index]) - Number(right[index])
-    if (difference) return difference
-  }
-  if (left[4] === undefined || right[4] === undefined) return Number(left[4] === undefined) - Number(right[4] === undefined)
-  return comparePrereleases(left[4], right[4])
 }
 
 /**
@@ -189,11 +157,13 @@ export function changeCounts(comparison) {
 
 /**
  * Whether a saved extraction's definition compares with a custom comparator, whose rules the artifacts don't carry:
- * the definition's `comparator` names a file, as the CLI reads it.
+ * the definition's `comparator` names a file, as the CLI reads it. A string that is a built-in comparator's ID
+ * (`"comparator": "api-compatibility"`) names a comparator that ships with the CLI, so it compares here.
  */
 export function customComparator(document) {
   const comparator = document?.provenance?.definition?.comparator
-  return typeof comparator === 'string' || typeof comparator?.file === 'string'
+  if (typeof comparator === 'string') return !builtinComparators.includes(comparator)
+  return typeof comparator?.file === 'string'
 }
 
 /** Whether two saved extractions come from one definition, as the digests they record say. */

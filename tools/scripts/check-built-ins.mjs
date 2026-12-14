@@ -6,7 +6,8 @@
 //   (b) its entry (the built-in's own code) uses only that public API: no first-party import, crate or module beyond
 //       its library, the public SDKs and its declared runtime, and nothing declared beside it in its package;
 //   (c) a conformance test composes a convention of its own on top of the built-in's default composition, through the
-//       library, without changing the built-in;
+//       library, without changing the built-in: a test case uses the composition through the library's import, in code
+//       the test case runs, not only in a comment, a string or an unused helper (check-built-ins/conformance.mjs);
 //   (d) its README has an "Extending" section.
 // Built-ins not yet decomposed are listed under `pending`, a ratchet: an entry is removed once its built-in is
 // declared, a stale entry fails, and an entry can never be added (it must be in the base revision's list, or, before

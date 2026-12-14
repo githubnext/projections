@@ -15,7 +15,9 @@ KB, never raw documents—alongside the same facts in `structuredContent`.
 
 - `list_projections` lists the projections a revision defines—including each
   one's extractor, renderer, comparator, and whether it runs repository
-  code—plus any invalid definition files and their errors. Runs nothing.
+  code—plus any invalid definition files and their errors. For the working tree,
+  it then names the built-in projections that apply but aren't adopted
+  (`builtIns`). Runs nothing.
 - `compare` runs one projection's comparison between two revisions (defaulting
   to the suggested pair, just like the editor, or the active projection tab in
   VS Code). It returns the steps, each change's label and summary, status
@@ -272,13 +274,25 @@ asking for the full link):
 }
 ```
 
-Include `--trust` in `runtimeArgs` only when the projection runs repository
-code, and keep `autoPort: false` so Claude does not reassign the server to a
-different port that the viewer wouldn't follow. Whether to commit or ignore
-`.claude/launch.json` is up to the repository. Because the Preview pane blocks
-requests from sandboxed frames to loopback addresses—including the viewer's
-renderer frames—the viewer opens renderer documents directly inside the same
-sandboxed frame there (see
+In an existing `.claude/launch.json`, add or replace only the
+`projections-viewer` configuration and keep the others. Keep that configuration
+as it is but for the adjustments below that apply: when 47470 is taken, another
+free port in both `runtimeArgs` and `port`. Keep `autoPort: false` so Claude
+does not reassign the server to a different port that the viewer wouldn't
+follow, and keep `runtimeExecutable` the installed `projections` (its absolute
+path, from `command -v projections`, if the app's `PATH` lacks it) rather than a
+shell wrapper or a binary built from source. Add `--trust` to `runtimeArgs` only
+when the projection runs repository code and the user has agreed: it lets every
+later launch of the entry run the checkout's code as it is then, so when the
+session ends, stop the viewer (`projections view stop`) and take the flag out
+unless the user wants it kept. A project has one viewer, so stop one that
+`projections view show` or `projections mcp` started (`projections view stop`)
+before `preview_start`. For a nested project, start `runtimeArgs` with
+`"-C", "<project directory>"` and pass the same `-C` to `projections view stop`
+and `projections view show`. Whether to commit or ignore `.claude/launch.json`
+is up to the repository. Because the Preview pane blocks requests from sandboxed
+frames to loopback addresses—including the viewer's renderer frames—the viewer
+opens renderer documents directly inside the same sandboxed frame there (see
 [renderer frames in the agent viewer](../design/agent-viewer.md#renderer-frames-a-browser-wont-load)).
 
 In T3 Code's in-app browser, open the viewer with

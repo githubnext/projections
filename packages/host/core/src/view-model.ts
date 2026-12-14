@@ -90,13 +90,17 @@ export function offeredViews(projection: Pick<ProjectionController, 'renderer'>,
 export const shownView = (views: readonly ViewKind[], chosen: ViewKind | undefined): ViewKind =>
   chosen !== undefined && views.includes(chosen) ? chosen : views[0]!
 
+/** The built-in views, in the order a stopped renderer offers them instead. */
+const builtInViews = ['table', 'text'] as const
+
 /** The built-in view to offer when the renderer fails: the table, else the text view, else none. */
-export const recoveryView = (views: readonly ViewKind[]): 'table' | 'text' | undefined =>
-  views.includes('table') ? 'table' : views.includes('text') ? 'text' : undefined
+export const recoveryView = (views: readonly ViewKind[]): 'table' | 'text' | undefined => builtInViews.find(kind => views.includes(kind))
 
 /** What a view is, for assistive technology and About: the renderer's label, or the built-in view's name. */
-export const viewLabel = (projection: Pick<ProjectionController, 'renderer'>, view: ViewKind): string =>
-  view === 'renderer' && projection.renderer ? rendererLabel(projection) : view === 'table' ? 'Built-in table view' : 'Built-in text view'
+export function viewLabel(projection: Pick<ProjectionController, 'renderer'>, view: ViewKind): string {
+  if (view === 'renderer' && projection.renderer) return rendererLabel(projection)
+  return view === 'table' ? 'Built-in table view' : 'Built-in text view'
+}
 
 /** The options of `viewControls`: the host's features, the view shown, and the defaults a host may change. */
 export interface ViewControlsOptions {

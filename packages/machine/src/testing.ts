@@ -10,6 +10,7 @@ import {
   type MachineEvent,
   type MachineState,
 } from './machine.js'
+import {exploreDepth, exploreLimit} from './constants.js'
 
 /** One step of a path: the event sent, the state it led to, and what the transition asked for. */
 export interface ExploreStep<S, E, F> {
@@ -88,8 +89,14 @@ export class ExplorationError extends Error {
   }
 }
 
+/** Orders two strings by their UTF-16 code units: below, above or equal. */
+function byCodeUnits(a: string, b: string): number {
+  if (a < b) return -1
+  return a > b ? 1 : 0
+}
+
 const sortedEntries = (entries: [unknown, unknown][]) =>
-  entries.map(([key, value]) => [stableKey(key), value] as const).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  entries.map(([key, value]) => [stableKey(key), value] as const).toSorted(([a], [b]) => byCodeUnits(a, b))
 
 /** A stable JSON of `value`: object keys sorted, Maps and Sets as sorted entries, functions as their names. */
 export function stableKey(value: unknown): string {
@@ -98,7 +105,7 @@ export function stableKey(value: unknown): string {
     if (item instanceof Set) return {'@set': [...item].map(stableKey).toSorted()}
     if (typeof item === 'function') return `@function ${item.name}`
     if (typeof item === 'object' && item !== null && !Array.isArray(item)) {
-      return Object.fromEntries(Object.entries(item).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      return Object.fromEntries(Object.entries(item).toSorted(([a], [b]) => byCodeUnits(a, b)))
     }
     return item
   })
@@ -113,7 +120,7 @@ export function explore<S extends MachineState, E extends MachineEvent, F extend
   machine: Machine<S, E, F, A>,
   options: NoInfer<ExploreOptions<S, E, F>>,
 ): Exploration<S> {
-  const {depth = 12, limit = 20_000, timers = true, invariants = {}, transitions = {}} = options
+  const {depth = exploreDepth, limit = exploreLimit, timers = true, invariants = {}, transitions = {}} = options
   const key = options.key ?? stableKey
   const starts = (Array.isArray(options.from) ? options.from : [options.from]) as readonly S[]
   // A timer fires once while states keep listing its key, as in an actor: the walk tracks the keys that fired.

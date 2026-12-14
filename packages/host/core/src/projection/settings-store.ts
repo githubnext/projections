@@ -5,8 +5,9 @@ import {endpointHoldMs, stepHoldMs, timelinePosition, type PlaybackTimeline} fro
 import type {SummaryFilter} from '../summary.js'
 import type {ProjectionOptions} from './types.js'
 import {defaultDuration} from './timing.js'
+import {defaultSwipePosition, minimumTravelMs, speedLimits} from '../constants.js'
 
-export const speedRange = (speed: number) => (Number.isFinite(speed) ? Math.min(10, Math.max(0.1, speed)) : 1)
+export const speedRange = (speed: number) => (Number.isFinite(speed) ? Math.min(speedLimits.max, Math.max(speedLimits.min, speed)) : 1)
 
 export const unit = (value: number) => Math.max(0, Math.min(1, value))
 
@@ -19,7 +20,7 @@ function initialTimeline(options: ProjectionOptions): PlaybackTimeline | undefin
   const steps = options.subject.mode === 'comparison' ? options.subject.comparison.steps.length : 0
   return {
     stops: [],
-    travelMs: Math.max(100, options.durationMs ?? options.presentation?.durationMs ?? defaultDuration(steps)),
+    travelMs: Math.max(minimumTravelMs, options.durationMs ?? options.presentation?.durationMs ?? defaultDuration(steps)),
     stepHoldMs,
     endpointHoldMs,
   }
@@ -39,7 +40,7 @@ export function initialSettings(options: ProjectionOptions) {
     holds: options.initialHolds ?? 'timeline',
     speed: speedRange(options.initialSpeed ?? 1),
     mode: options.initialMode ?? presentation?.mode,
-    swipePosition: unit(options.initialSwipePosition ?? 0.5),
+    swipePosition: unit(options.initialSwipePosition ?? defaultSwipePosition),
     highlighting: options.initialHighlighting ?? presentation?.highlighting ?? 'animated',
     // A comparison opens on its changes and their context unless the definition opts out.
     changesOnly: options.initialChangesOnly ?? presentation?.changesOnly ?? true,

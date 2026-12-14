@@ -16,6 +16,13 @@ const themeOf = (): 'light' | 'dark' => {
 /** A run this extension hasn't heard of from the backend yet: none, or one it is starting. */
 const idle = (status: Sweep['status']): Sweep => ({id: '', status, error: null, changes: [], projections: [], cells: []})
 
+/** A run over the recent commits' state: none yet, running, failed or cancelled, else done. */
+function runStatus(sweep: Sweep | undefined): RecentState['status'] {
+  if (!sweep) return 'none'
+  if (sweep.status === 'running') return 'running'
+  return sweep.status === 'failed' || sweep.status === 'cancelled' ? sweep.status : 'done'
+}
+
 /** Each folder's run over the recent commits (`/api/sweep`), the thumbnails of what they change and those hidden. */
 export class RecentCommits {
   private readonly recent = new Map<string, Recent>()
@@ -52,13 +59,7 @@ export class RecentCommits {
     const reported = sweep?.projections ?? []
     const ready = reported.length > 0 ? reported.filter(row => row.status === 'ready').length : model.projections.length
     return {
-      status: !sweep
-        ? 'none'
-        : sweep.status === 'running'
-          ? 'running'
-          : sweep.status === 'failed' || sweep.status === 'cancelled'
-            ? sweep.status
-            : 'done',
+      status: runStatus(sweep),
       changes: sweep
         ? recentChanges({
             changes: sweep.changes,

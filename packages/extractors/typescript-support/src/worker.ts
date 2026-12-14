@@ -4,18 +4,15 @@ import {parseJson} from './json/parse.js'
 import {validateDefinition} from './json/definition.js'
 import type {ExtractorRequest} from './types.js'
 import {collectBuiltin} from './catalog.js'
-import {HELPER_OPTIONS_START} from './constants.js'
+import {DECIMAL, HELPER_OPTIONS_START, MAX_REQUEST_BYTES, MINIMUM_NODE} from './constants.js'
 import {onlyOption} from './options.js'
 import {workerIds} from './ids.js'
 import {record} from './shared.js'
 import {failureOf} from './report.js'
 import {revisionFiles} from './listing.js'
 
-/** The oldest Node.js release the helper supports: the oldest Node.js release still maintained upstream. */
-export const MINIMUM_NODE = 20
-
 async function main(): Promise<void> {
-  const major = Number.parseInt(process.versions.node, 10)
+  const major = Number.parseInt(process.versions.node, DECIMAL)
   if (!(major >= MINIMUM_NODE)) {
     throw new Error(
       `The Projections TypeScript helper requires Node.js ${MINIMUM_NODE} or newer; \`node\` on PATH is ${process.version}. Use the Node.js version the project's own build uses.`,
@@ -26,7 +23,7 @@ async function main(): Promise<void> {
   for await (const chunk of process.stdin) {
     const bytes = Buffer.from(chunk as Uint8Array)
     length += bytes.length
-    if (length > 2 * 1024 * 1024) throw new Error('Extractor request exceeds 2 MiB')
+    if (length > MAX_REQUEST_BYTES) throw new Error('Extractor request exceeds 2 MiB')
     chunks.push(bytes)
   }
   const input = record(parseJson(Buffer.concat(chunks).toString('utf8')), 'Extractor request')

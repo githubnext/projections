@@ -12,7 +12,7 @@ use clap::{Args, Subcommand, ValueEnum};
 use serde_json::{Value, json};
 
 use super::serve::repository_options;
-use super::view_process::{open_browser, running_viewer, same_port, start_viewer, stop_viewer};
+use super::view_process::{open_browser, running_viewer, same_port, start_viewer, stop_replaced, stop_viewer, take_socket};
 use super::{FocusOn, ImageMode, Sources, Theme};
 use crate::{
     assets, help_text,
@@ -106,12 +106,18 @@ pub enum ViewCommand {
         /// [default: the page's]
         #[arg(long, value_enum)]
         theme: Option<Theme>,
-        /// Viewport width in CSS pixels [default: the page's, else 1280]
+        /// The image's width in CSS pixels, exactly, wider content scaled down to fit; with --page, the viewport's [default: the page's, else as wide as the content]
         #[arg(long)]
         width: Option<u32>,
-        /// Viewport height in CSS pixels, the most the image is: it is as tall as its card, which hugs the content [default: the page's, else 800]
+        /// The most the image's width is, in CSS pixels: it hugs the content up to this
+        #[arg(long, value_name = "WIDTH", conflicts_with = "page")]
+        max_width: Option<u32>,
+        /// The image's height in CSS pixels, exactly, the card filling it and taller content scaled down to fit; with --page, the viewport's [default: with --page, the page's; else as tall as the content, up to --max-height]
         #[arg(long)]
         height: Option<u32>,
+        /// The most the image's height is, in CSS pixels: it hugs the content up to this [default: the page's, unless --height is given]
+        #[arg(long, value_name = "HEIGHT", conflicts_with = "page")]
+        max_height: Option<u32>,
         /// Open the image on a comparison's changes or on everything [default: the renderer's choice]
         #[arg(long, value_enum, value_name = "WHAT")]
         focus: Option<FocusOn>,
@@ -300,7 +306,9 @@ async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
             progress,
             theme,
             width,
+            max_width,
             height,
+            max_height,
             focus,
             entity,
             fit,
@@ -354,7 +362,9 @@ async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
             for (key, value) in [
                 ("progress", progress.map(|value| json!(value))),
                 ("width", width.map(|value| json!(value))),
+                ("maxWidth", max_width.map(|value| json!(value))),
                 ("height", height.map(|value| json!(value))),
+                ("maxHeight", max_height.map(|value| json!(value))),
             ] {
                 if let Some(value) = value {
                     input[key] = value;
@@ -451,20 +461,16 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
         seed.as_deref()
             .map_or_else(|| url.to_owned(), |seed| crate::view::theme::link(url, seed))
     };
-    // Asked for trust, a viewer running without it is replaced, at its URL when that is free, so its open pages
-    // (a browser tab, the Copilot app's canvas) reconnect to the new one.
-    let mut replacing = None;
+    // Asked for trust, a viewer running without it is replaced at its URL: it hands over its listening socket
+    // (`take_socket`) and serves on until this one is ready (`stop_replaced`), so its open pages (a browser tab, the
+    // Copilot app's canvas) reconnect to the new one, and no other process can take its port meanwhile.
+    let mut replace = None;
     let running = running_viewer(&root).await?;
     if let Some(record) = &running {
         same_port(record, args.port)?;
     }
     match running {
-        Some(record) if args.trust && !record.trust => {
-            // The port is briefly unbound during replacement; see #1040.
-            stop_viewer(&root, &record).await?;
-            eprintln!("Replacing the viewer running without trust.");
-            replacing = record.address();
-        }
+        Some(record) if args.trust && !record.trust => replace = Some(record),
         Some(record) => {
             let mut url = record.url.clone();
             if asked {
@@ -488,6 +494,7 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
         }
         None => {}
     }
+    let replaced = take_socket(replace).await?;
     let signals = crate::signals::Shutdown::new().context("Failed to register shutdown signals")?;
     let client_assets = assets::inspector_assets()?;
     let options = match repository {
@@ -501,6 +508,7 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
         }
     };
     let service = Arc::new(service::Service::new(options).await?);
+    let replacing = stop_replaced(&root, replaced).await?;
     // At the project's kept address, so a restarted viewer has the URL the last one had.
     let mut viewer = crate::view::start_kept(
         service.clone(),
@@ -545,7 +553,7 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
         result = signals.wait() => if let Err(error) = result { eprintln!("projections: {error:#}") },
         () = viewer.stopped() => {}
     }
-    registry::remove(&root, &url);
+    registry::remove(&root, &url, std::process::id());
     viewer.close().await;
     service.close().await;
     Ok(())

@@ -7,9 +7,8 @@ import {missingModules, type MissingModule} from './missing.js'
 import type {SourceFiles} from './files.js'
 import type {Hosts} from './hosts.js'
 import {ExtractorFailure, type Diagnostic} from '../report.js'
-
-/** No inputs were found in config file. */
-const NO_INPUTS = 18003
+import {MAX_DIAGNOSTICS_LISTED, MAX_RESOLUTION_PASSES, MAX_TOLERATED_ERRORS_LISTED, TS_NO_INPUTS} from '../constants.js'
+import {textOrder} from './printing.js'
 
 /** Where a diagnostic is, relative to `root`, when it names a file: its path and line (from 1). */
 function where(root: string, diagnostic: ts.Diagnostic): {path: string; line: number} | undefined {
@@ -32,7 +31,7 @@ export function located(root: string, diagnostic: ts.Diagnostic): Diagnostic {
 
 function diagnosticText(root: string, diagnostics: readonly ts.Diagnostic[]): string {
   return diagnostics
-    .slice(0, 20)
+    .slice(0, MAX_DIAGNOSTICS_LISTED)
     .map(diagnostic => {
       const place = where(root, diagnostic)
       const location = place ? `${place.path}:${place.line}: ` : ''
@@ -81,7 +80,7 @@ function configurations(
     }
     const parsed = ts.parseJsonConfigFileContent(loaded.config, hosts.configHost, path.dirname(file), {noEmit: true}, file)
     // Entry points are the roots when given, so a configuration without inputs of its own is fine.
-    diagnostics.push(...parsed.errors.filter(error => !(entryFiles.length && error.code === NO_INPUTS)))
+    diagnostics.push(...parsed.errors.filter(error => !(entryFiles.length && error.code === TS_NO_INPUTS)))
     const references = parsed.projectReferences ?? []
     for (const reference of references) {
       if (!within(ts.resolveProjectReferencePath(reference))) {
@@ -151,7 +150,7 @@ export async function buildPrograms(
   let programs: ts.Program[] = []
   let diagnostics: ts.Diagnostic[] = []
   let settled = false
-  for (let iteration = 0; iteration < 64; iteration++) {
+  for (let iteration = 0; iteration < MAX_RESOLUTION_PASSES; iteration++) {
     files.clearRequests()
     diagnostics = []
     const all = configurations(files, hosts, configs, entryFiles, diagnostics, owners, adopt).filter(
@@ -200,13 +199,13 @@ function placedUnresolved(root: string, items: readonly Unresolved[]): Unresolve
   }
   return items
     .map(item => ({...item, file: item.file && place(item.file)}))
-    .toSorted((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)))
+    .toSorted((a, b) => textOrder(a.file, b.file) || a.line - b.line || textOrder(a.name, b.name))
 }
 
 /** Where an unresolved type is written: `Missing` (src/index.d.ts:3), relative to the repository. */
 function unresolvedText(root: string, items: readonly Unresolved[]): string {
   return placedUnresolved(root, items)
-    .slice(0, 20)
+    .slice(0, MAX_DIAGNOSTICS_LISTED)
     .map(item => `${code(item.name)}${item.file ? ` (${escape(item.file)}:${item.line})` : ''}`)
     .join(', ')
 }
@@ -280,5 +279,5 @@ export function toleratedWarning(root: string, errors: readonly ts.Diagnostic[])
 
 /** Errors outside the public API's declarations, as a limitation of the extraction: how many, and the first few. */
 export function toleratedErrors(root: string, errors: readonly ts.Diagnostic[]): string {
-  return `TypeScript reported ${errors.length} ${errors.length === 1 ? 'error' : 'errors'} outside the public API's declarations, which don't reach its types:\n${diagnosticText(root, errors.slice(0, 5))}`
+  return `TypeScript reported ${errors.length} ${errors.length === 1 ? 'error' : 'errors'} outside the public API's declarations, which don't reach its types:\n${diagnosticText(root, errors.slice(0, MAX_TOLERATED_ERRORS_LISTED))}`
 }

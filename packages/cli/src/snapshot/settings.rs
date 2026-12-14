@@ -4,6 +4,8 @@ use std::time::Duration;
 
 use anyhow::{Result, ensure};
 
+use super::size::Size;
+
 /// The largest snapshot edge, in device pixels.
 pub const MAX_PIXELS: f64 = 8192.0;
 
@@ -116,19 +118,12 @@ impl FocusOn {
 }
 
 /// Rejects view settings that are out of range, before any work.
-pub fn validate_settings(width: u32, height: u32, scale: f64, progress: Option<f64>, timeout: Duration) -> Result<()> {
-    ensure!(
-        (64..=4096).contains(&width) && (64..=4096).contains(&height),
-        "--width and --height must be 64-4096 CSS pixels"
-    );
+pub fn validate_settings(size: Size, scale: f64, progress: Option<f64>, timeout: Duration) -> Result<()> {
     ensure!(
         scale.is_finite() && (0.5..=4.0).contains(&scale),
         "--scale must be between 0.5 and 4"
     );
-    ensure!(
-        f64::from(width.max(height)) * scale <= MAX_PIXELS,
-        "The snapshot would exceed {MAX_PIXELS} pixels on a side; reduce --scale, --width or --height"
-    );
+    size.validate(scale)?;
     ensure!((1..=600).contains(&timeout.as_secs()), "--timeout must be 1-600 seconds");
     if let Some(progress) = progress {
         ensure!(

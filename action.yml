@@ -15,15 +15,22 @@ inputs:
     default: 'false'
   version:
     description: >-
-      CLI release to install: a release tag such as v0.1.0, a major version such as v0 (its newest stable release), or
-      latest. Defaults to the action's own version tag (for @v0, v0's newest stable release), else latest.
+      CLI release to install: a release tag such as v0.7.0, a major version such as v0 (only from an Action at that tag,
+      where it's the Action's own release), or latest. Defaults to the Action's own version tag (for @v0, the release v0
+      points to), else latest. latest trusts github.com's releases/latest redirect to choose the release, never older
+      than the Action's own; pin an exact tag where a rollback to an older signed release matters.
     default: ''
-  cli-repository:
-    description: Repository whose releases publish the CLI
-    default: githubnext/projections
   build-from-source:
     description: Build the CLI from the action's source instead of installing a release (needs Rust; for testing unreleased versions)
     default: 'false'
+  cli-path:
+    description: >-
+      Path of a Projections CLI an earlier step installed, to use instead of installing one: on GitHub Enterprise Server
+      that syncs actions with actions-sync (which copies no release assets), or a runner that can't reach github.com's
+      release assets or Sigstore. The Action neither downloads nor verifies it, and says so in the log, so verify it in
+      that step (gh attestation verify --bundle with the release's <asset>.sigstore.json). Empty installs a verified
+      release.
+    default: ''
   working-directory:
     description: The checkout to examine
     default: '.'
@@ -121,7 +128,10 @@ inputs:
       Code Security). Skipped from pull requests from forks, whose token can't upload; they annotate as usual.
     default: 'false'
   token:
-    description: Token for downloading and verifying the CLI release and for the comment
+    description: >-
+      Token for the SARIF upload, the comment and snapshot commits, on the job's own host. Installing the CLI uses no
+      token on any host: the public release and its attestation bundle are downloaded from github.com and verified
+      without one.
     default: ${{ github.token }}
 outputs:
   directory:
@@ -177,15 +187,18 @@ runs:
         INPUT_ARTIFACT_NAME: ${{ inputs.artifact-name }}
         INPUT_COMMENT: ${{ inputs.comment }}
       run: node "$GITHUB_ACTION_PATH/packages/integrations/github-action/src/deprecations.mjs"
+    # No token: the install downloads and verifies the public release without one, on every host.
     - id: install
       shell: bash
       env:
-        GH_TOKEN: ${{ inputs.token }}
         INPUT_VERSION: ${{ inputs.version }}
-        INPUT_CLI_REPOSITORY: ${{ inputs.cli-repository }}
+        # The checkout, so no tool the install runs comes from it.
+        INPUT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
         INPUT_BUILD_FROM_SOURCE: ${{ inputs.build-from-source }}
-        # The runner leaves GITHUB_ACTION_REF empty in a composite action's run steps; the expression has the ref.
+        INPUT_CLI_PATH: ${{ inputs.cli-path }}
+        # The runner leaves GITHUB_ACTION_REF empty in a composite action's run steps; the expressions have them.
         ACTION_REF: ${{ github.action_ref }}
+        ACTION_REPOSITORY: ${{ github.action_repository }}
       run: node "$GITHUB_ACTION_PATH/packages/integrations/github-action/src/install.mjs"
     - id: collect
       shell: bash

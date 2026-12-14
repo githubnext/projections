@@ -2,6 +2,7 @@ import {useLayoutEffect, useRef, useState} from 'react'
 import type {Highlighting, PresentationDefaults} from './projection/types.js'
 import type {ComparisonMode} from './modes.js'
 import {offeredModes, type ProjectionFeatures} from './view-model.js'
+import {defaultSwipePosition} from './constants.js'
 
 /**
  * The options of `useComparisonSession`: the definition's defaults, the features (for the modes offered), and each
@@ -81,10 +82,11 @@ export function comparisonSessionDefaults(
   const initial = options.initialMode ?? presentation?.mode
   const modes = offeredModes(features)
   const limited = features?.modes !== undefined && features.modes !== false
-  const mode = initial && modes.includes(initial) ? initial : limited ? modes[0] : undefined
+  const fallback = limited ? modes[0] : undefined
+  const mode = initial && modes.includes(initial) ? initial : fallback
   return {
     ...(mode ? {mode} : {}),
-    swipePosition: 0.5,
+    swipePosition: defaultSwipePosition,
     highlighting: presentation?.highlighting ?? 'animated',
     changesOnly: options.initialChangesOnly ?? presentation?.changesOnly ?? true,
     search: '',

@@ -6,6 +6,7 @@ import {cn} from './lib/utils.js'
 import {rendererLabel} from '../view-model.js'
 import {ToolbarPopover} from './toolbar-popover.js'
 import {keyed, reviewSentence} from '@githubnext/projections-renderer-sdk/presentation'
+import {shortDigestDigits} from '../constants.js'
 
 /** The default for an optional list prop: one array, so a default never changes between renders. */
 const none: readonly never[] = []
@@ -38,7 +39,7 @@ export function ComparatorLine({comparator, className}: {comparator: {id: string
             the custom comparator <code className="pj:font-mono">{comparator.id}</code>
           </>
         )}{' '}
-        (<code className="pj:break-all pj:font-mono">{comparator.digest.slice(0, 19)}…</code>)
+        (<code className="pj:break-all pj:font-mono">{comparator.digest.slice(0, 'sha256:'.length + shortDigestDigits)}…</code>)
         {comparator.id === 'default' ? '' : ', validated against both extractions'}.
       </span>
     </p>

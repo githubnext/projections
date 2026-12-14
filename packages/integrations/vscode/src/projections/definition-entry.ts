@@ -1,3 +1,4 @@
+import {keyColonLookahead} from '../constants.ts'
 /**
  * Where a definition file's top-level `key` is: from its opening quote to the end of its value (offsets), or, when the
  * file has no such key, where one would go (after the last top-level value, `insert`). Strings and nesting are
@@ -19,7 +20,7 @@ export function definitionEntry(text: string, key: string): {start: number; end:
     if (char === '"') {
       const end = stringEnd(index)
       // A top-level key: a string at depth 1 followed by a colon.
-      if (depth === 1 && /^\s*:/u.test(text.slice(end, end + 32)) && !found) {
+      if (depth === 1 && /^\s*:/u.test(text.slice(end, end + keyColonLookahead)) && !found) {
         if (JSON.parse(text.slice(index, end)) === key) found = {start: index}
       } else if (depth === 1) lastValueEnd = end
       index = end - 1

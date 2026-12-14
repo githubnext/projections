@@ -108,6 +108,7 @@ impl Fixture {
             service.clone(),
             ViewerOptions {
                 port: 0,
+                listener: None,
                 idle: None,
                 definition_revision: definition_revision.map(str::to_owned),
                 token: None,
@@ -416,6 +417,55 @@ async fn the_viewer_proves_it_holds_its_token_without_giving_it() {
         403
     );
     fixture.close().await;
+}
+
+#[tokio::test]
+async fn a_viewer_hands_its_listening_socket_to_the_one_replacing_it() {
+    let Fixture { root, viewer, service, .. } = Fixture::new().await;
+    let url = viewer.url().to_owned();
+    let record = registry::Record {
+        url: url.clone(),
+        control: Some(viewer.control_key().to_owned()),
+        pid: std::process::id(),
+        trust: false,
+    };
+    let (port, token) = record.address().unwrap();
+    let limit = Duration::from_secs(10);
+    // Only with the control key.
+    let refused = client::request(client::Endpoint::page(&url), "POST", "control/handover", Some(&json!({})), limit)
+        .await
+        .unwrap();
+    assert_eq!(refused.status, 403);
+    let handover = projections_cli::view::handover::take(&record).await.unwrap();
+    assert_eq!(handover.token, token);
+    assert_eq!(handover.listener.local_addr().unwrap().port(), port);
+    // Only once, so two replacements never serve one URL.
+    let again = projections_cli::view::handover::take(&record).await.unwrap_err();
+    assert!(again.is::<projections_cli::view::handover::HandedOver>(), "{again:#}");
+    // It serves until it is stopped; stopped, its port stays bound by the socket it handed over.
+    assert!(client::proves(&url, &token, limit).await);
+    viewer.close().await;
+    assert!(std::net::TcpListener::bind(("127.0.0.1", port)).is_err(), "the port is never free");
+    let replacement = Viewer::start(
+        service.clone(),
+        ViewerOptions {
+            port: 0,
+            listener: Some(handover.listener),
+            idle: None,
+            definition_revision: None,
+            token: Some(handover.token),
+            frame_ancestors: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(replacement.url(), url, "the replacement serves at the same URL");
+    assert!(client::proves(&url, &token, limit).await);
+    // Once the replacement stops too, the port is free (a process another test starts meanwhile may hold a copy for a
+    // moment, until it runs its program).
+    replacement.close().await;
+    wait_for("the port to be free", || std::net::TcpListener::bind(("127.0.0.1", port)).ok());
+    service.close().await;
+    let _ = fs::remove_dir_all(&root);
 }
 
 #[tokio::test]
@@ -915,12 +965,41 @@ fn a_stale_record_is_replaced_and_a_viewer_stops_or_is_replaced_with_trust() {
         String::from_utf8_lossy(&again.stderr)
     );
 
-    // Asked for trust, the untrusted viewer is replaced at its URL, so its open pages reconnect, and load afresh.
+    // A replacement that fails as it starts leaves the viewer as it was, and doesn't keep the next from replacing it.
+    let failed = projections(&["view", "--trust"])
+        .env("PROJECTIONS_INSPECTOR_ASSETS", root.join("missing"))
+        .output()
+        .unwrap();
+    assert!(!failed.status.success());
+
+    // Asked for trust, the untrusted viewer is replaced at its URL, so its open pages reconnect, and load afresh. It
+    // hands over its listening socket, so its port is never free for another process to take meanwhile.
     let untrusted = instance(&url);
+    let port = url
+        .trim_start_matches("http://127.0.0.1:")
+        .split('/')
+        .next()
+        .unwrap()
+        .parse::<u16>()
+        .unwrap();
+    let replaced = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let squatter = std::thread::spawn({
+        let replaced = replaced.clone();
+        move || {
+            let mut free = 0;
+            while !replaced.load(std::sync::atomic::Ordering::SeqCst) {
+                free += usize::from(std::net::TcpListener::bind(("127.0.0.1", port)).is_ok());
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            free
+        }
+    });
     let mut trusting = projections(&["view", "--trust"]).spawn().unwrap();
     exits(&mut first);
-    let (replaced, _, trusted) = wait_for("the trusted viewer", || record().filter(|(_, pid, _)| *pid == trusting.id()));
-    assert_eq!((replaced.as_str(), trusted), (url.as_str(), true));
+    let (replacement, _, trusted) = wait_for("the trusted viewer", || record().filter(|(_, pid, _)| *pid == trusting.id()));
+    replaced.store(true, std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(squatter.join().unwrap(), 0, "the port was free during the replacement");
+    assert_eq!((replacement.as_str(), trusted), (url.as_str(), true));
     assert_ne!(instance(&url), untrusted);
 
     let stopped = projections(&["view", "stop"]).output().unwrap();
@@ -930,6 +1009,128 @@ fn a_stale_record_is_replaced_and_a_viewer_stops_or_is_replaced_with_trust() {
     assert!(record().is_none(), "a stopped viewer's record is removed");
     let none = projections(&["view", "stop"]).output().unwrap();
     assert!(String::from_utf8_lossy(&none.stdout).contains("No viewer is running"));
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_viewer_that_cant_hand_over_its_port_is_replaced_with_a_new_token() {
+    use projections_cli::view::address;
+    let root = std::env::current_dir()
+        .unwrap()
+        .join("target")
+        .join(format!("view-fallback-test-{}", Uuid::new_v4()));
+    let repo = root.join("repo");
+    assets(&root.join("assets"));
+    fs::create_dir_all(repo.join(".github/projections")).unwrap();
+    fs::write(repo.join("package.json"), r#"{"name": "root", "private": true}"#).unwrap();
+    fs::write(
+        repo.join(".github/projections/packages.json"),
+        r#"{"id": "packages", "title": "Package map", "extractor": "workspace-dependencies", "renderer": "dependencies"}"#,
+    )
+    .unwrap();
+    git(&repo, &["init", "--quiet", "--initial-branch=main"]);
+    git(&repo, &["add", "."]);
+    git(&repo, &["commit", "--quiet", "-m", "Start"]);
+    let top = projections_extractor_sdk::canonical(&repo).unwrap();
+    let cache = root.join("cache");
+
+    // A viewer an earlier version started, without trust: it proves its token, names its process and stops when asked,
+    // but can't hand over its socket.
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let listener = runtime.block_on(tokio::net::TcpListener::bind("127.0.0.1:0")).unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let token = address::new_token();
+    let url = format!("http://127.0.0.1:{port}/{token}/");
+    let stop = Arc::new(tokio::sync::Notify::new());
+    let earlier = {
+        let (token, asked) = (token.clone(), stop.clone());
+        let answer = move |request: axum::extract::Request| {
+            let (token, stop) = (token.clone(), asked.clone());
+            async move {
+                let path = request.uri().path().to_owned();
+                let query = request.uri().query().unwrap_or_default().to_owned();
+                let challenge = query.strip_prefix("challenge=").unwrap_or_default();
+                match path.strip_prefix(&format!("/{token}")) {
+                    _ if path == "/proof" => (200, address::proof(&token, challenge).unwrap_or_default()),
+                    Some("/control/state") => (200, json!({"pid": std::process::id()}).to_string()),
+                    Some("/control/stop") => {
+                        stop.notify_one();
+                        (200, json!({"stopped": true}).to_string())
+                    }
+                    _ => (404, "Not found".to_owned()),
+                }
+            }
+        };
+        let router = axum::Router::new().fallback(move |request| async move {
+            let (status, body) = answer(request).await;
+            (axum::http::StatusCode::from_u16(status).unwrap(), body)
+        });
+        runtime.spawn(async move {
+            axum::serve(listener, router)
+                .with_graceful_shutdown(async move { stop.notified().await })
+                .await
+        })
+    };
+    let private = |file: &Path, value: Value| {
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, value.to_string()).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(file, fs::Permissions::from_mode(0o600)).unwrap();
+        }
+    };
+    let record_file = registry::path_in(&cache, &top, "");
+    private(
+        &record_file,
+        registry::Record {
+            url: url.clone(),
+            control: Some(address::new_token()),
+            pid: std::process::id(),
+            trust: false,
+        }
+        .json(),
+    );
+    private(
+        &address::path_in(&cache, &top, ""),
+        json!({"format": "projections.viewer-address", "version": 1, "port": port, "token": token}),
+    );
+
+    // Asked for trust, it is stopped and replaced at its port, the kept one; but the port was free meanwhile, so the
+    // replacement has a new token, and the old link stops working.
+    let mut trusting = Command::new(env!("CARGO_BIN_EXE_projections"))
+        .arg("-C")
+        .arg(&repo)
+        .args(["view", "--trust"])
+        .env("PROJECTIONS_CACHE_DIR", &cache)
+        .env("PROJECTIONS_INSPECTOR_ASSETS", root.join("assets"))
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let replacement = wait_for("the trusted viewer", || {
+        let record: Value = serde_json::from_slice(&fs::read(&record_file).ok()?).ok()?;
+        (record["pid"].as_u64() == Some(u64::from(trusting.id()))).then(|| record["url"].as_str().unwrap().to_owned())
+    });
+    assert!(runtime.block_on(earlier).unwrap().is_ok(), "the earlier viewer was stopped");
+    let (replaced_port, replaced_token) = registry::Record {
+        url: replacement,
+        control: None,
+        pid: 0,
+        trust: false,
+    }
+    .address()
+    .unwrap();
+    assert_eq!(replaced_port, port, "at the kept port");
+    assert_ne!(replaced_token, token, "with a new token");
+    let _ = trusting.kill();
+    let output = trusting.wait_with_output().unwrap();
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("didn't hand over its port, so the new one has a new link"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -1000,6 +1201,9 @@ fn a_restarted_viewer_keeps_its_port_with_a_new_token_and_ports_are_never_silent
     {
         use std::os::unix::fs::PermissionsExt;
         assert_eq!(fs::metadata(&kept).unwrap().permissions().mode() & 0o777, 0o600);
+        // So is the lock its record is written under: another user holding it would block every viewer.
+        let lock = registry::path_in(&cache, &top, "").with_extension("lock");
+        assert_eq!(fs::metadata(&lock).unwrap().permissions().mode() & 0o777, 0o600);
     }
     // Asked for another port while it runs on its own: refused, saying what to do.
     let other = free_port();
@@ -1214,6 +1418,10 @@ fn canvas_install_writes_the_copilot_extension_once() {
 /// `GET /api/definitions` decides each custom renderer's trust from its definition alone, so the Git processes it
 /// runs don't grow with the custom renderers it lists (#928). It used to compare each bundle with the one at the merge
 /// base with the default branch, dozens of Git processes per definition.
+///
+/// The server's working-tree watcher runs Git of its own every half second, which a slow machine's reads overlap, so
+/// the test parks the watcher first: armed with nothing in flight, the Git wrapper holds the first Git that starts,
+/// which can only be background work, until the read is counted.
 #[test]
 #[cfg(unix)]
 fn listing_definitions_runs_no_git_per_custom_renderer() {
@@ -1256,10 +1464,18 @@ fn listing_definitions_runs_no_git_per_custom_renderer() {
         git(&repo, &["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"]);
         let tools = root.join("tools");
         let log = root.join("git.log");
+        let (armed, parked, released) = (root.join("armed"), root.join("parked"), root.join("released"));
         fs::create_dir_all(&tools).unwrap();
         test_support::write_executable(
             &tools.join("git"),
-            &format!("#!/bin/sh\necho >> '{}'\nexec '{}' \"$@\"\n", log.display(), real.display()),
+            &format!(
+                "#!/bin/sh\necho >> '{log}'\nif [ -e '{armed}' ] && mkdir '{parked}' 2>/dev/null; then\n  while [ ! -e '{released}' ]; do sleep 0.05; done\nfi\nexec '{real}' \"$@\"\n",
+                log = log.display(),
+                armed = armed.display(),
+                parked = parked.display(),
+                released = released.display(),
+                real = real.display(),
+            ),
         );
         let path = std::env::join_paths(std::iter::once(tools).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap()))).unwrap();
         let mut child = Command::new(env!("CARGO_BIN_EXE_projections"))
@@ -1273,7 +1489,15 @@ fn listing_definitions_runs_no_git_per_custom_renderer() {
             .stderr(std::process::Stdio::null())
             .spawn()
             .unwrap();
+        // Lets the watcher go even when an assertion fails, so the backend can exit.
+        struct Release(std::path::PathBuf);
+        impl Drop for Release {
+            fn drop(&mut self) {
+                let _ = fs::write(&self.0, "");
+            }
+        }
         let mut input = child.stdin.take().unwrap();
+        let release = Release(released);
         let mut output = BufReader::new(child.stdout.take().unwrap());
         let mut call = |id: u64, method: &str, params: Value| -> Value {
             writeln!(input, "{}", json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params})).unwrap();
@@ -1289,24 +1513,134 @@ fn listing_definitions_runs_no_git_per_custom_renderer() {
         };
         let logged = || fs::read_to_string(&log).map_or(0, |text| text.lines().count());
         call(1, "initialize", json!({}));
-        // Startup may still be running Git of its own: the fewest of a few reads is the request's own.
-        let fewest = (2..5)
-            .map(|id| {
-                let before = logged();
-                let response = call(id, "request", json!({"method": "GET", "path": "/api/definitions?ref=working-tree"}));
-                assert_eq!(response["status"], 200, "{response}");
-                let policies = response["body"]["policies"].as_array().unwrap();
-                assert_eq!(policies.len(), renderers, "{response}");
-                assert!(policies.iter().all(|policy| policy["rendererRequiresTrust"] == true), "{response}");
-                logged() - before
-            })
-            .min()
-            .unwrap();
+        let mut list = |id: u64| {
+            let response = call(id, "request", json!({"method": "GET", "path": "/api/definitions?ref=working-tree"}));
+            assert_eq!(response["status"], 200, "{response}");
+            let policies = response["body"]["policies"].as_array().unwrap();
+            assert_eq!(policies.len(), renderers, "{response}");
+            assert!(policies.iter().all(|policy| policy["rendererRequiresTrust"] == true), "{response}");
+        };
+        // Whatever the first read starts once, before the watcher is parked.
+        list(2);
+        fs::write(&armed, "").unwrap();
+        let deadline = std::time::Instant::now() + Duration::from_secs(60);
+        while !parked.exists() {
+            assert!(std::time::Instant::now() < deadline, "the working-tree watcher never ran Git");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let before = logged();
+        list(3);
+        let listed = logged() - before;
+        drop(release);
         drop(input);
         child.wait().unwrap();
         let _ = fs::remove_dir_all(&root);
-        fewest
+        listed
     };
     let (one, six) = (git_processes(1), git_processes(6));
-    assert!(six <= one + 2, "{one} Git processes listing one custom renderer, {six} listing six");
+    assert_eq!(six, one, "{one} Git processes listing one custom renderer, {six} listing six");
+}
+
+/// An idle backend's working-tree watcher runs one Git process a poll, `git status`: where the default branch is
+/// comes from Git again only once the refs change, not every half second.
+#[test]
+#[cfg(unix)]
+fn an_idle_working_tree_poll_runs_only_git_status() {
+    use std::io::{BufRead, BufReader, Write};
+    let real = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+        .map(|directory| directory.join("git"))
+        .find(|file| file.is_file())
+        .unwrap()
+        .canonicalize()
+        .unwrap();
+    let root = std::env::current_dir()
+        .unwrap()
+        .join("target")
+        .join(format!("idle-git-test-{}", Uuid::new_v4()));
+    let repo = root.join("repo");
+    assets(&root.join("assets"));
+    fs::create_dir_all(&repo).unwrap();
+    fs::write(repo.join("README.md"), "# Idle\n").unwrap();
+    git(&repo, &["init", "--quiet", "--initial-branch=main"]);
+    git(&repo, &["add", "."]);
+    git(&repo, &["commit", "--quiet", "-m", "Start"]);
+    git(&repo, &["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    git(&repo, &["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"]);
+    // Refs written long ago, as a repository's usually are: just-written ones are read again until they are older.
+    fn backdate(path: &Path) {
+        fs::File::open(path)
+            .unwrap()
+            .set_modified(std::time::SystemTime::now() - Duration::from_secs(3600))
+            .unwrap();
+        for entry in fs::read_dir(path).unwrap().flatten() {
+            if entry.file_type().unwrap().is_dir() {
+                backdate(&entry.path());
+            }
+        }
+    }
+    backdate(&repo.join(".git/refs"));
+    let tools = root.join("tools");
+    let log = root.join("git.log");
+    fs::create_dir_all(&tools).unwrap();
+    test_support::write_executable(
+        &tools.join("git"),
+        &format!("#!/bin/sh\necho \"$*\" >> '{}'\nexec '{}' \"$@\"\n", log.display(), real.display()),
+    );
+    let path = std::env::join_paths(std::iter::once(tools).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap()))).unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_projections"))
+        .args(["serve", "--stdio", "-C"])
+        .arg(&repo)
+        .env("PATH", path)
+        .env("PROJECTIONS_CACHE_DIR", root.join("cache"))
+        .env("PROJECTIONS_INSPECTOR_ASSETS", root.join("assets"))
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut input = child.stdin.take().unwrap();
+    let mut output = BufReader::new(child.stdout.take().unwrap());
+    writeln!(
+        input,
+        "{}",
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+    )
+    .unwrap();
+    input.flush().unwrap();
+    loop {
+        let mut line = String::new();
+        assert!(output.read_line(&mut line).unwrap() > 0, "the backend exited");
+        if serde_json::from_str::<Value>(&line).unwrap()["id"] == 1 {
+            break;
+        }
+    }
+    // Startup fingerprints the working tree once, and then each poll does: the first is startup's, the rest polls'.
+    let status = |line: &&str| line.split(' ').any(|word| word == "status");
+    let deadline = std::time::Instant::now() + Duration::from_secs(60);
+    let logged = loop {
+        // No Git has run yet when there is no log.
+        let logged = match fs::read_to_string(&log) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+            read => read.unwrap(),
+        };
+        if logged.lines().filter(status).count() >= 6 {
+            break logged;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the working-tree watcher stopped polling:\n{logged}"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    drop(input);
+    child.wait().unwrap();
+    let _ = fs::remove_dir_all(&root);
+    // From the third poll on, nothing of startup's can still be running.
+    let third = logged.lines().enumerate().filter(|(_, line)| status(line)).nth(3).unwrap().0;
+    let idle: Vec<&str> = logged.lines().skip(third).collect();
+    assert!(
+        idle.iter().all(status),
+        "idle polls ran more Git than git status:\n{}",
+        idle.join("\n")
+    );
 }

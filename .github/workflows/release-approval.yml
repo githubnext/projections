@@ -159,9 +159,64 @@ jobs:
         run: |
           rm -f artifacts/*-dist-manifest.json
           ls -l artifacts
-      - uses: actions/attest@v4.2.2
+      - id: attest
+        uses: actions/attest@v4.2.2
         with:
           subject-path: artifacts/*
+      # The one bundle covering every asset, attached beside each CLI executable as <asset>.sigstore.json, so an install
+      # without a token (the Action on GitHub Enterprise Cloud, *.ghe.com) verifies it from release downloads, with no
+      # GitHub API request: gh attestation verify <asset> --repo <repository> --bundle <asset>.sigstore.json. Sigstore
+      # signs the bundle, so it needs no checksum of its own. Prereleases run this job too (publish-prereleases), so
+      # every release after v0.4.0 attaches one.
+      - name: Attach the attestation bundle beside each CLI executable
+        shell: bash
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          mkdir bundles
+          # The Action's policy (install.mjs): exactly the approved job at this tag, in this repository's ID. The Action
+          # pins githubnext/projections's ID (projectionsRepositoryId in release.mjs), checked against the real one here.
+          repository_id=$GITHUB_REPOSITORY_ID
+          if [ "$GITHUB_REPOSITORY" = githubnext/projections ] && [ "$repository_id" != 1457238537 ]; then
+            echo "::error::The Action pins githubnext/projections's repository ID 1457238537, but it is $repository_id"
+            exit 1
+          fi
+          signer="https://github.com/$GITHUB_REPOSITORY/.github/workflows/release-approval.yml@$GITHUB_REF"
+          for asset in artifacts/gh-projections-*; do
+            case "$asset" in *.sha256 | *.sigstore.json) continue ;; esac
+            name=$(basename "$asset")
+            cp "$BUNDLE" "bundles/$name.sigstore.json"
+            # Verified as the Action verifies it without a token, before it's attached: gh's policy, then every verified
+            # certificate's exact identity, which doesn't rely on gh's --signer-workflow (a prefix match up to gh 2.101.0).
+            env -u GH_TOKEN -u GITHUB_TOKEN GH_CONFIG_DIR="$(mktemp -d)" gh attestation verify "$asset" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release-approval.yml" --source-ref "$GITHUB_REF" \
+              --bundle "bundles/$name.sigstore.json" --format json > verified.json
+            jq -e --arg signer "$signer" --arg ref "$GITHUB_REF" --arg id "$repository_id" \
+              'length > 0 and all(.[]; .verificationResult.signature.certificate
+                | .issuer == "https://token.actions.githubusercontent.com" and .subjectAlternativeName == $signer
+                  and .sourceRepositoryRef == $ref and (.sourceRepositoryIdentifier | tostring) == $id)' \
+              verified.json > /dev/null || {
+              echo "::error::$name's attestation isn't $signer in repository ID $repository_id: $(jq -c '[.[].verificationResult.signature.certificate | {subjectAlternativeName, sourceRepositoryRef, sourceRepositoryIdentifier}]' verified.json)"
+              exit 1
+            }
+          done
+          # Every executable the Action installs (releaseAsset in release.mjs) has its bundle: it installs no other way.
+          for name in gh-projections-linux-amd64 gh-projections-linux-arm64 gh-projections-darwin-amd64 \
+            gh-projections-darwin-arm64 gh-projections-windows-amd64.exe gh-projections-windows-arm64.exe; do
+            if [ ! -f "bundles/$name.sigstore.json" ]; then
+              echo "::error::No $name to attach an attestation bundle to, so the Action couldn't install this release there"
+              exit 1
+            fi
+          done
+          ls -l bundles
+      # announce attaches every artifacts-* artifact to the release.
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: artifacts-attestation-bundles
+          path: bundles/*.sigstore.json
+          if-no-files-found: error
   draft:
     name: Draft the release
     needs: approve

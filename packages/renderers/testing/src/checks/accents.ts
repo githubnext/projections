@@ -3,6 +3,7 @@ import type {ComparisonMode} from '@githubnext/projections-renderer-sdk/protocol
 import type {AccentPaint, NestedAccent, StageSubject} from '../types.js'
 import type {CheckDriver} from './catalog.js'
 import {limit, progressModes, type Checks} from './support.js'
+import {accentViews, midProgress, progressQuoteScale} from '../constants.js'
 
 /** Where the check looks: the diff, and the animation after each step (or midway through a progress mode). */
 export async function presentations(
@@ -18,11 +19,11 @@ export async function presentations(
   if (modes.includes('animated')) {
     const {steps} = await driver.load(subject, {progress: 0, comparisonMode: 'animated'})
     const ends = steps.filter(end => end > 0 && end < 1)
-    const at = ends.length ? ends.filter((_, index) => index % Math.ceil(ends.length / 8) === 0) : [0.5]
+    const at = ends.length ? ends.filter((_, index) => index % Math.ceil(ends.length / accentViews) === 0) : [midProgress]
     // The first loads the animation (the diff may have been loaded since), the rest seek through it.
     at.forEach((progress, index) => {
       views.push({
-        where: `At progress ${Math.round(progress * 1000) / 1000}`,
+        where: `At progress ${Math.round(progress * progressQuoteScale) / progressQuoteScale}`,
         load: () =>
           index ? driver.seek(progress, {highlighting: 1}) : driver.load(subject, {progress, comparisonMode: 'animated', highlighting: 1}),
       })
@@ -31,8 +32,8 @@ export async function presentations(
     const progressMode = modes.find(mode => progressModes.includes(mode))
     if (progressMode) {
       views.push({
-        where: 'At progress 0.5',
-        load: () => driver.load(subject, {progress: 0.5, comparisonMode: progressMode, highlighting: 1}),
+        where: `At progress ${midProgress}`,
+        load: () => driver.load(subject, {progress: midProgress, comparisonMode: progressMode, highlighting: 1}),
       })
     }
   }

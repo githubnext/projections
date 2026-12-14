@@ -1,7 +1,7 @@
 //! What each choice is called: its name, detail, icon, meaning and short
 //! fact. Every surface names a choice from here.
 
-use super::branch::{branch_ahead, branch_before, branch_detail};
+use super::branch::{branch_detail, branch_span};
 use super::{
     Facts,
     choices::{Choice, Pair, bookmark, pair_of, suggestion},
@@ -113,11 +113,11 @@ fn single(choice: &Choice) -> bool {
     choice.pair.as_ref().is_some_and(|pair| pair.before.is_none())
 }
 
-/// What a choice adds up to, for a summary of it: what `HEAD` adds on a branch (Branch changes), or how many files are
+/// What a choice adds up to, for a summary of it: what the comparison adds on a branch (Branch changes), or how many files are
 /// uncommitted (Uncommitted changes, when any are); none for the others.
-pub fn size(choice: &Choice, facts: &Facts, pair: Option<&Pair>) -> Option<String> {
+pub fn size(choice: &Choice, facts: &Facts, pair: Option<&Pair>, commits: Option<u64>) -> Option<String> {
     match choice.id.as_str() {
-        "branch" => Some(branch_detail(facts, branch_ahead(facts, pair))),
+        "branch" => Some(branch_detail(facts, pair, commits)),
         "uncommitted" => match changes(facts) {
             0 => None,
             count => Some(format!("{} uncommitted", counted(i64::try_from(count).unwrap_or(i64::MAX), "file"))),
@@ -140,7 +140,7 @@ fn with_your_files(names: &str) -> String {
 /// What a choice adds to its name: its span with real ref names, then its size. `your files as they are now`,
 /// `last commit → your files · 1 file`, `main → your files · 3 commits + 1 uncommitted`, `#12 Fix login · main →
 /// fix-login`, or the revisions a pair compares.
-pub fn detail(choice: &Choice, facts: &Facts, pair: Option<&Pair>, names: Names) -> String {
+pub fn detail(choice: &Choice, facts: &Facts, pair: Option<&Pair>, names: Names, commits: Option<u64>) -> String {
     let id = choice.id.as_str();
     match id {
         "now" => format!("{YOUR_FILES} as they are now"),
@@ -152,11 +152,7 @@ pub fn detail(choice: &Choice, facts: &Facts, pair: Option<&Pair>, names: Names)
             };
             format!("last commit → {YOUR_FILES} · {size}")
         }
-        "branch" => format!(
-            "{} → {YOUR_FILES} · {}",
-            branch_before(facts, pair, names),
-            branch_detail(facts, branch_ahead(facts, pair))
-        ),
+        "branch" => format!("{} · {}", branch_span(facts, pair, names), branch_detail(facts, pair, commits)),
         "last-commit" => "previous commit → last commit".to_owned(),
         _ if id.starts_with("pr:") => {
             let title = choice.title.clone().unwrap_or_else(|| format!("#{}", &id[3..]));
@@ -209,7 +205,7 @@ pub fn meaning(choice: &Choice, facts: &Facts) -> String {
 
 /// A choice's short fact, which fits a narrow side bar: `1 file`, `3 commits`, a short commit, `a1b2c3d → e4f5a6b`,
 /// `unavailable`, or nothing.
-pub fn fact(choice: &Choice, facts: &Facts, pair: Option<&Pair>) -> String {
+pub fn fact(choice: &Choice, facts: &Facts, pair: Option<&Pair>, commits: Option<u64>) -> String {
     let Some(pair) = pair else {
         return "unavailable".to_owned();
     };
@@ -220,9 +216,10 @@ pub fn fact(choice: &Choice, facts: &Facts, pair: Option<&Pair>) -> String {
     let id = choice.id.as_str();
     match id {
         "uncommitted" => files(),
-        "branch" => match branch_ahead(facts, Some(pair)).filter(|ahead| *ahead > 0) {
+        "branch" => match commits.filter(|ahead| *ahead > 0) {
             Some(ahead) => counted(i64::try_from(ahead).unwrap_or(i64::MAX), "commit"),
-            None => files(),
+            None if pair.after == WORKING_TREE => files(),
+            None => String::new(),
         },
         "last-commit" => facts.state.head.as_deref().map(fact_ref).unwrap_or_default(),
         _ if id.starts_with("bookmark:") => match (&pair.before, pair.after.as_str()) {

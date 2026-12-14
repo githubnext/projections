@@ -31,15 +31,10 @@ function showPair(page: ViewerPage, state: ViewerState, projection: string, hand
 
 /** The mode and selection apply to the pair as shown: extracted, compared, and the renderer's modes known. */
 function shows(view: View | null, state: ViewerState, summary: InspectorSummary): view is View {
-  const pair = summary.pair
   return Boolean(
     view &&
     summary.status === 'ok' &&
-    (state.document
-      ? true
-      : state.scenario
-        ? summary.scenario === state.scenario
-        : (pair.before ?? null) === (state.before ?? null) && pair.after === (state.after ?? 'working-tree')) &&
+    isRequested(state, summary) &&
     (!state.before || (summary.comparison?.compared && view.comparing && view.modesKnown)),
   )
 }
@@ -82,4 +77,12 @@ export function apply(page: ViewerPage) {
   const echo = echoes(page, state)
   if (!applied.mode) applyMode(applied, state, view, echo)
   if (!applied.selection) applySelection(applied, state, handle, view, echo)
+}
+
+/** Whether the summary is of what the viewer asked for: a saved document always, a scenario by name, else the pair. */
+function isRequested(state: ViewerState, summary: InspectorSummary): boolean {
+  if (state.document) return true
+  if (state.scenario) return summary.scenario === state.scenario
+  const pair = summary.pair
+  return (pair.before ?? null) === (state.before ?? null) && pair.after === (state.after ?? 'working-tree')
 }

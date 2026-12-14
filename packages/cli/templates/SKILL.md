@@ -59,6 +59,16 @@ comparator only when the order of changes needs explaining.
 
 `projections help authoring` prints this guide for the installed CLI.
 
+**Use the installed CLI.** Before you run `projections` yourself (a command,
+the viewer or an MCP server), check for it on `PATH` (`projections --version`)
+and run that one. When it's missing, install the released CLI by following
+https://github.com/githubnext/projections/blob/main/docs/agents/install.md.
+The VS Code extension's tools run the CLI the extension bundles, so they need
+neither. Never build Projections from source to set up, view or check
+projections: a source build takes many minutes where the installed CLI takes
+seconds. Only when you're working on Projections itself, in its own repository,
+does its `AGENTS.md` say when a source build is needed.
+
 **Use the Projections tools when you have them; otherwise the CLI.** In VS
 Code's agent the Projections extension offers them (`#projections_compare`
 and the others), and any MCP client (GitHub Copilot CLI, Claude Code, Codex)
@@ -71,6 +81,17 @@ MCP the preview returns a `confirm` token: show the person the preview, and
 call again with the token only when they agree. `open_projection`,
 `current_view`, `screenshot` and `refresh` are the view tools ([Show the
 person](#show-the-person)).
+
+**A repository without `.github/projections/` still has projections to
+look at.** Before saying there are none, run `projections list` (or the
+`list_projections` tool): it lists the projections the repository defines and,
+after them, the built-in ones that apply to it but aren't defined yet (in
+`--json`, `projections` holds the defined ones, `source: defined`, or while
+there are none any built-in default, `source: default`; `builtIns` holds the
+rest). While the repository defines none, the viewer shows any of
+them as is (`projections view show -p <id>`), and otherwise
+`projections show -p <id> --png FILE` draws one; `projections adopt <id>`
+keeps one.
 
 Without the tools you work headless: every step below is a `projections`
 command that prints text or JSON, and `projections view show`, `current`,
@@ -125,12 +146,44 @@ separate inspector to start.
   `projections` canvas, whose input is `open_projection`'s. It shows the same
   viewer in the app's theme, which a page in a browser tab doesn't get.
 - **In Claude Code's Preview pane** (the Claude app), `preview_start` takes
-  only a server named in `.claude/launch.json`, not a URL. Add one entry that
-  runs the viewer in the foreground on a fixed port, in Claude's colors
-  (`--theme claude`; add `--trust` only if the projection runs repository
-  code), keeping any other entries:
-  `{"version": "0.0.1", "configurations": [{"name": "projections-viewer", "runtimeExecutable": "projections", "runtimeArgs": ["view", "--port", "47470", "--theme", "claude"], "port": 47470, "autoPort": false}]}`
-  (any free port; `autoPort: false` keeps Claude from moving it). Start it with
+  only a server named in `.claude/launch.json`, not a URL. Write this file, or
+  if one exists, add or replace only its `projections-viewer` configuration,
+  keeping the others:
+
+  ```json
+  {
+    "version": "0.0.1",
+    "configurations": [
+      {
+        "name": "projections-viewer",
+        "runtimeExecutable": "projections",
+        "runtimeArgs": ["view", "--port", "47470", "--theme", "claude"],
+        "port": 47470,
+        "autoPort": false
+      }
+    ]
+  }
+  ```
+
+  Keep the configuration as it is but for the adjustments below that apply.
+  If 47470 is taken, pick another free port and put it in both `runtimeArgs`
+  and `port`. Never drop `"autoPort": false`: without it
+  Claude may move the server to another port, which the viewer doesn't follow,
+  and the pane shows nothing. Keep `runtimeExecutable` the installed
+  `projections` itself, not a shell (`bash -c`), a version manager or a
+  source-built binary; if the app can't find `projections` on its `PATH`, use
+  the absolute path `command -v projections` prints. A projection that runs
+  repository code needs `"--trust"` in `runtimeArgs`, which lets every later
+  launch of this entry run the repository's code as it is then: add it only
+  once the person has agreed, after you've said what it runs. When you're
+  done, stop the viewer (`projections view stop`), since the running one stays
+  trusted, and take the flag out unless they want it kept. Each project has one
+  viewer, so if one already runs (from `projections view show` or the MCP
+  server), stop it with `projections view stop` first. In a nested project
+  (its `.github/projections` below the repository's root), put
+  `"-C", "<project directory>"` first in `runtimeArgs` and pass the same `-C`
+  to `projections view stop` and `view show`, so they reach that project's
+  viewer. Start it with
   `preview_start`, then navigate the Preview tab to the full link that
   `projections view show --theme claude …` prints for it, path, token and
   `?theme=` included: the bare port only shows a page asking for its full

@@ -1,6 +1,7 @@
 // The four checks of one decomposed built-in (see ../check-built-ins.mjs): a public library, an entry that uses only
 // public API, an extension conformance test and an Extending section in its README.
-import {goImports, goPackage, scriptImports} from './sources.mjs'
+import {goImports, goPackage, rustSource, scriptImports} from './sources.mjs'
+import {conformanceEvidence} from './conformance.mjs'
 import {entryProblems} from './entry.mjs'
 import {extendingHeading, goImportPath, libraryKind, libraryProblems, registryFile} from './library.mjs'
 
@@ -12,13 +13,12 @@ export function conformanceProblems(repo, declaration) {
   const source = repo.read(file)
   if (source === undefined) return [`${file} doesn't exist: add a test that composes a convention of its own on top of the built-in`]
   const problems = []
-  const test =
-    (file.endsWith('_test.go') && /^func (?:Test|Example)\w*\(/mu.test(source)) ||
-    /\.(?:test|spec)\.[cm]?[jt]sx?$/u.test(file) ||
-    (file.endsWith('.rs') && /#\[test\]/u.test(source))
-  if (!test) problems.push(`${file} is not a test`)
-  if (!source.includes(declaration.composition)) {
-    problems.push(`${file} never uses ${declaration.composition}, the built-in's default composition, to compose on top of it`)
+  const evidence = conformanceEvidence(repo, file, source, declaration)
+  if (!evidence.test) problems.push(`${file} is not a test: it declares no test case`)
+  else if (!evidence.uses) {
+    problems.push(
+      `${file} has no test case that uses ${declaration.composition}, the built-in's default composition, through its library to compose on top of it: a mention in a comment, a string or code no test case runs is not one`,
+    )
   }
   const usesLibrary = declaration.library.some(library => {
     const kind = libraryKind(repo, library)
@@ -28,7 +28,8 @@ export function conformanceProblems(repo, declaration) {
     if (kind === 'rust') {
       const name = /^name\s*=\s*"([^"]+)"/mu.exec(repo.read(`${library}/Cargo.toml`) ?? '')?.[1] ?? ''
       const external = /(?:^|\/)tests\/[^/]+\.rs$/u.test(file) && !file.startsWith(`${library}/src/`)
-      return external && new RegExp(`\\b${name.replaceAll('-', '_')}::`, 'u').test(source)
+      // Named by path (`crate::`) or a `use` (`use crate as alias;`), in code rather than a comment.
+      return external && new RegExp(`\\b${name.replaceAll('-', '_')}\\b`, 'u').test(rustSource(source))
     }
     return scriptImports(source).includes(library)
   })

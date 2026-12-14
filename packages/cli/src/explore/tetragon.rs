@@ -2,12 +2,13 @@
 //! every YAML file, so a candidate keeps only the files with a
 //! `TracingPolicy` or `TracingPolicyNamespaced` document, wherever they live.
 
+use super::policies::Policy;
 use std::path::Path;
 
 const EXTRACTOR: &str = "tetragon-policies";
 
-/// Bytes of each YAML file read at most, for a policy's `kind` and `apiVersion`.
-const MAX_READ: u64 = 256 * 1024;
+/// Proposed only for the YAML files that hold a policy.
+pub(super) const POLICIES: &[Policy] = &[Policy::template(EXTRACTOR).detect(|scan, matched| policies(scan.id, scan.root, matched))];
 
 /// The files of `matched` that hold a policy when `extractor` is
 /// `tetragon-policies`, else `matched` unchanged.
@@ -18,7 +19,7 @@ pub(super) fn policies<'a>(extractor: &str, root: &Path, matched: Vec<(&'a str, 
     let project = crate::project::directory(root);
     matched
         .into_iter()
-        .filter(|(_, file)| read(&project.join(file)).is_some_and(|text| holds_policy(&text)))
+        .filter(|(_, file)| super::files::read(&project.join(file)).is_some_and(|text| holds_policy(&text)))
         .collect()
 }
 
@@ -32,12 +33,6 @@ pub(super) fn holds_policy(text: &str) -> bool {
     separator
         .split(text)
         .any(|document| kind.is_match(document) && api.is_match(document))
-}
-
-/// The start of a regular file, never following a symbolic link: a FIFO or
-/// device in the checkout would block discovery.
-pub(super) fn read(path: &Path) -> Option<String> {
-    super::files::start(path, MAX_READ)
 }
 
 #[cfg(test)]

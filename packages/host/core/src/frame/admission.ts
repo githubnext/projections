@@ -1,4 +1,5 @@
 import {parseRendererMessage, rendererLimits, type RendererMessage} from '@githubnext/projections-renderer-sdk/protocol'
+import {floodSeconds, heightWindowMs, loopSpan, msPerSecond, recentHeights} from '../constants.js'
 
 /** A message's size as JSON, `Infinity` when it can't be serialized. */
 function size(value: unknown): number {
@@ -24,7 +25,7 @@ class MessageRate {
   allow(): boolean {
     const now = this.view.performance.now()
     const rate = rendererLimits.messagesPerSecond
-    this.tokens = Math.min(rate, this.tokens + ((now - this.refilled) * rate) / 1000)
+    this.tokens = Math.min(rate, this.tokens + ((now - this.refilled) * rate) / msPerSecond)
     this.refilled = now
     if (this.tokens < 1) return false
     this.tokens--
@@ -72,7 +73,7 @@ export class MessageGate {
     if (!this.rate.allow()) {
       this.dropped++
       if (this.dropped === 1) return {type: 'rejected', reason: 'rate-limited'}
-      if (this.dropped > rendererLimits.messagesPerSecond * 10) {
+      if (this.dropped > rendererLimits.messagesPerSecond * floodSeconds) {
         return {type: 'failed', message: 'The renderer sent too many messages and was stopped'}
       }
       return {type: 'dropped'}
@@ -110,10 +111,10 @@ export class HeightRequests {
   settle(px: number): number {
     const requested = Math.min(rendererLimits.maxHeight, Math.max(rendererLimits.minHeight, Math.ceil(px)))
     const now = this.view.performance.now()
-    this.heights = [...this.heights.filter(entry => now - entry.at < 1000), {px: requested, at: now}].slice(-8)
+    this.heights = [...this.heights.filter(entry => now - entry.at < heightWindowMs), {px: requested, at: now}].slice(-recentHeights)
     // A height that returns to one requested moments ago (A, B, A) is a feedback loop, for example a page
     // scrollbar that appears when the frame grows and narrows it so it shrinks again. Settle on the largest.
-    const earlier = this.heights.slice(0, -2)
+    const earlier = this.heights.slice(0, -loopSpan)
     return earlier.some(entry => entry.px === requested) ? Math.max(...this.heights.map(entry => entry.px)) : requested
   }
 }

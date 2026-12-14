@@ -1,0 +1,9 @@
+{
+  "status": 1,
+  "stdout": {
+    "protocolVersion": 0,
+    "failure": {
+      "summary": "inputs.module must be \"<file>#<exported module class>\", for example \"src/app.module.ts#AppModule\""
+    }
+  }
+}

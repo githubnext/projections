@@ -419,9 +419,9 @@ tall tab). These hooks let spatial renderers handle both cleanly:
   sends `stage-max-height` (`px` or `vh` from `viewport`), `useStageHeightCap()`
   and `contentHeightCap` cap the requested height so taller content fits the
   capped stage or opens at the floor and pans. It also reports `aspect` to the
-  host via `useContentAspect` (which custom-fitted renderers can call directly)
-  so side-by-side mode can stack wide content vertically.
-  `fitScale(size, stage, options)` exposes the pure math.
+  host via `useContentAspect` so side-by-side mode can stack wide content, and
+  `width` via `useContentWidth` so a hugging image can be as wide as the
+  content. `fitScale(size, stage, options)` exposes the pure math.
 - `useStageInset()` reads the host's `stage-inset` token in CSS px (or undefined
   when absent) so renderer content aligns with the host's page column. Kit stage
   padding (`--pk-stage-padding`, used by `ContentView` and `pk-stage`) defaults

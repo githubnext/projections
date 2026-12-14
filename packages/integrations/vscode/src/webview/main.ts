@@ -16,6 +16,7 @@ import {listenForPair, revisionLabels} from './tab-pair.js'
 import {restore, tabState} from './tab-state.js'
 import {vscodeTheme} from './theme.js'
 import {PanelProjectionView, TabProjectionView} from './views.js'
+import {inspectorWaitMs, pagePollMs} from '../constants.ts'
 
 // The part icons at codicon weight, as the side bar's Definition tree draws them: the Inspector's Parts section draws
 // `--projections-icon-<part>`.
@@ -58,10 +59,10 @@ async function main() {
   let current: InspectorHandle | null = null
   // Commands for the Inspector wait until it is shown and the runner's definitions have loaded.
   const handle = async (loaded: boolean) => {
-    for (let waited = 0; waited < 30_000; waited += 100) {
+    for (let waited = 0; waited < inspectorWaitMs; waited += pagePollMs) {
       if (current && (!loaded || current.summary().projection)) return current
       await new Promise(resolve => {
-        setTimeout(resolve, 100)
+        setTimeout(resolve, pagePollMs)
       })
     }
     throw new Error('The Inspector is not shown')

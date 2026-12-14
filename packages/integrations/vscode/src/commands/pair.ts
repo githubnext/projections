@@ -27,7 +27,8 @@ export function pairCommands(services: Services, viewingView: ViewingView): vsco
       const alone = value === undefined && isChoice(argument)
       const folder = await folderFrom(alone ? undefined : argument)
       if (!folder) return
-      const choice = alone ? argument : typeof value === 'string' ? {id: value} : value
+      const given = typeof value === 'string' ? {id: value} : value
+      const choice = alone ? argument : given
       if (!isChoice(choice)) throw new Error(`Projections: ${JSON.stringify(value)} isn't a choice`)
       const model = sidebar.model(folder)
       await model.load()

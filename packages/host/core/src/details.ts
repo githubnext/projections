@@ -4,6 +4,7 @@ import {rowConnections, type DetailConnection} from './details/connections.js'
 import {rowEvidence, type DetailEvidence} from './details/evidence.js'
 import {changedFields, itemFields, variedFields, type FieldChange, type VariedField} from './details/fields.js'
 import {generatedFields, type GeneratedField} from './details/generated.js'
+import {rowDetailLimits} from './constants.js'
 
 /** What a detail card shows for a row: what changed, where in the code, and how it connects. */
 export interface RowDetails {
@@ -47,17 +48,17 @@ export interface RowDetailsLimits {
  * subject's rows (`subjectRows`), to find connections.
  */
 export function rowDetails(subject: ViewSubject, row: Row, rows: readonly Row[], limits: RowDetailsLimits = {}): RowDetails {
-  const maxFields = limits.fields ?? 12
-  const maxEvidence = limits.evidence ?? 6
+  const maxFields = limits.fields ?? rowDetailLimits.fields
+  const maxEvidence = limits.evidence ?? rowDetailLimits.evidence
   const items = rowItems(subject, row)
   const comparing = subject.mode === 'comparison'
   const variedPaths = new Set((row.varied ?? []).map(entry => entry.path))
   const {generated, hidden} = generatedFields(subject, row, items)
   const fields = (
-    comparing ? changedFields(items.before[0], items.after[0], row) : items.after[0] ? itemFields(items.after[0], 'after') : []
+    comparing ? changedFields(items.before[0], items.after[0], row) : items.after.slice(0, 1).flatMap(item => itemFields(item, 'after'))
   ).filter(field => !(field.path && (variedPaths.has(`/data${field.path}`) || hidden.has(`/data${field.path}`))))
   const evidence = rowEvidence(items)
-  const {connections, more} = rowConnections(row, rows, limits.connections ?? 6)
+  const {connections, more} = rowConnections(row, rows, limits.connections ?? rowDetailLimits.connections)
   return {
     parts: changeParts(row),
     tags: changeTags(subject, row.id),

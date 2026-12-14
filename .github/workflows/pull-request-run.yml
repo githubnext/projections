@@ -105,3 +105,4 @@ jobs:
           artifact-name: projections-comparison-${{ inputs.run-id }}
           images: ${{ needs.publish.outputs.images }}
           artifact-url: ${{ needs.compare.outputs.artifact-url }}
+          html-artifact-url: ${{ needs.compare.outputs.html-artifact-url }}

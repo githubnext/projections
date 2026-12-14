@@ -236,22 +236,7 @@ export function useComparisonPair(options: ComparisonPairOptions): ComparisonPai
     () => (document ? compatibleRenderers(document, renderers, resolution.renderer) : []),
     [document, renderers, resolution.renderer],
   )
-  const settled = useMemo<ViewSubject | undefined>(
-    () =>
-      outcome.status === 'single'
-        ? {mode: 'extraction', extraction: outcome.document.extraction}
-        : outcome.status === 'compared'
-          ? {
-              mode: 'comparison',
-              before: outcome.before.extraction,
-              after: outcome.after.extraction,
-              comparison: outcome.result.comparison,
-              review: outcome.result.review,
-              ...(outcome.result.attribution ? {attribution: outcome.result.attribution} : {}),
-            }
-          : undefined,
-    [outcome],
-  )
+  const settled = useMemo<ViewSubject | undefined>(() => settledSubject(outcome), [outcome])
   const [shown, setShown] = useState<{outcome: PairOutcome; subject: ViewSubject | undefined; labels: {before?: string; after?: string}}>()
   if (shown?.outcome !== outcome && outcome.status !== 'computing') {
     setShown({
@@ -287,5 +272,19 @@ export function useComparisonPair(options: ComparisonPairOptions): ComparisonPai
       setAfterKey(before.key)
     },
     retry: () => setAttempt(value => value + 1),
+  }
+}
+
+/** What a settled pair presents: one extraction, or the comparison of two; nothing while it computes or after it failed. */
+function settledSubject(outcome: PairOutcome): ViewSubject | undefined {
+  if (outcome.status === 'single') return {mode: 'extraction', extraction: outcome.document.extraction}
+  if (outcome.status !== 'compared') return undefined
+  return {
+    mode: 'comparison',
+    before: outcome.before.extraction,
+    after: outcome.after.extraction,
+    comparison: outcome.result.comparison,
+    review: outcome.result.review,
+    ...(outcome.result.attribution ? {attribution: outcome.result.attribution} : {}),
   }
 }

@@ -1,0 +1,13 @@
+{
+  "status": 1,
+  "stdout": {
+    "protocolVersion": 0,
+    "failure": {
+      "summary": "effect-di reads Effect 3 and 4; this project resolves effect 2.4.19",
+      "first": {
+        "message": "effect-di reads Effect 3 and 4; this project resolves effect 2.4.19",
+        "path": "node_modules/effect/package.json"
+      }
+    }
+  }
+}

@@ -65,3 +65,35 @@ export function requestedWidth({
   }
   return Math.max(0, Math.round(current + (columns ? 2 : 1) * short))
 }
+
+/** One pane as `naturalWidth` reads it: the frame width its renderer's content takes at its own size, and its frame's. */
+export interface PaneNaturalWidth {
+  /** The frame width, CSS px, the renderer reports its content takes whole at its own size (its `width`). */
+  natural: number | undefined
+  /** The frame's width, CSS px. */
+  actual: number
+}
+
+/**
+ * The page width at which every pane's frame is as wide as its renderer's content at its own size: the page's
+ * `current` width plus what the pane lacking most still lacks (less what it has to spare), twice over when the panes
+ * sit left and right (`columns`). A hugging image is as wide as this. Undefined unless every pane reports its width: a
+ * renderer whose content fills whatever width it is given has no width of its own.
+ */
+export function naturalWidth({
+  current,
+  panes,
+  columns,
+}: {
+  current: number
+  panes: readonly PaneNaturalWidth[]
+  columns: boolean
+}): number | undefined {
+  if (!panes.length) return undefined
+  let lack = -Infinity
+  for (const {natural, actual} of panes) {
+    if (natural === undefined || !(natural > 0)) return undefined
+    lack = Math.max(lack, Math.min(rendererLimits.maxWidth, natural) - actual)
+  }
+  return Math.max(1, Math.ceil(current + (columns ? 2 : 1) * lack))
+}

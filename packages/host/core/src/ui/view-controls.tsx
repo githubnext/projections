@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import {comparisonModes, type ComparisonMode} from '../modes.js'
-import {zoomControlGroup} from '../settings.js'
+import {viewName, zoomControlGroup} from '../settings.js'
 import type {ProjectionController} from '../projection.js'
 import {RendererControl} from './controls.js'
 import {Button} from './components/button.js'
@@ -107,7 +107,8 @@ export function ModeSwitch({
   compact?: boolean
   menu?: boolean
 }) {
-  const shape = form ?? (menu ? 'menu' : compact ? 'icons' : 'labels')
+  const fitted = compact ? 'icons' : 'labels'
+  const shape = form ?? (menu ? 'menu' : fitted)
   const [open, setOpen] = useState(false)
   const arrowing = useRef(false)
   const options = p.availableModes
@@ -184,9 +185,6 @@ export function ZoomControls({projection: p}: {projection: ProjectionController}
 }
 
 export const viewIcons = {renderer: Network, table: Table2, text: FileText}
-
-const viewName = (kind: ViewKind, rendererTitle: string | undefined) =>
-  kind === 'renderer' ? (rendererTitle ?? 'Renderer') : kind === 'table' ? 'Table' : 'Text'
 
 /** What `SettingsMenu`'s "Show as" group offers: the shown view, the views to choose among, and how to choose one. */
 export interface ShowAsOptions {

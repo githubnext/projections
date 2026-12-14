@@ -8,6 +8,7 @@ import {loadRendererCatalog, mountInspector, relayRendererFrames, rendererDocume
 import {InspectorRequestError, type InspectorTransport} from '../transport.js'
 import {addBundledFonts} from '../fonts.js'
 import {readExport, unpackExport, type ExportData} from './data.js'
+import {httpNotFound} from '../constants.js'
 
 /** The origin the page's transport names. It is never fetched: `.invalid` never resolves, and nothing here fetches. */
 const origin = 'https://projections.invalid'
@@ -26,7 +27,7 @@ export function exportTransport(data: ExportData): InspectorTransport {
       if (route === '/api/renderers') {
         return Promise.resolve({renderers: [], ...(data.custom === undefined ? {} : {customRendererBase: '/custom-renderers/'})})
       }
-      return Promise.reject(new InspectorRequestError(`${route} is not part of an exported page`, 404))
+      return Promise.reject(new InspectorRequestError(`${route} is not part of an exported page`, httpNotFound))
     },
   }
 }
@@ -39,7 +40,7 @@ export function exportAssets(data: ExportData, nonce: string): InspectorAssets {
     if (url.href === `${origin}/renderers/index.json`) {
       return Promise.resolve(new Response(JSON.stringify(data.renderers.catalog), {headers: {'content-type': 'application/json'}}))
     }
-    return Promise.resolve(new Response('Not part of an exported page', {status: 404}))
+    return Promise.resolve(new Response('Not part of an exported page', {status: httpNotFound}))
   }
   return {
     engine: {

@@ -28,7 +28,10 @@ import {figureButton} from './summary-button.js'
 const subheading = 'pj:text-xs pj:font-semibold pj:text-muted-foreground'
 
 /** A violation's standing in words, so it never rests on its muted colour alone. */
-const standing = (violation: RuleViolation) => (violation.excepted ? 'Excepted' : violation.level === 'advisory' ? 'Advisory' : 'Required')
+function standing(violation: RuleViolation): string {
+  if (violation.excepted) return 'Excepted'
+  return violation.level === 'advisory' ? 'Advisory' : 'Required'
+}
 
 /** Showing a violation's items from a list of violations (`ViolationList`): which they are, and what showing one does. */
 export interface ViolationShowing {

@@ -379,6 +379,17 @@ test('the comment shows each changed projection, theme-aware, with its changes, 
   const linked = comparisonComment(index, {artifactUrl: 'https://artifact'})
   assert.match(linked, /The images are in the \[comparison artifact\]\(https:\/\/artifact\)\./u)
   assert.doesNotMatch(linked, /<picture>/u)
+  // With the viewers' artifact, the comment links the viewers the index lists; without it, the comment is as it was.
+  const viewer = {path: 'teams.html', sha256: sha('f').slice(0, 32).repeat(2)}
+  const viewers = checkIndex({
+    ...index,
+    projections: index.projections.map(projection => ({...projection, html: projection.id === 'teams' ? viewer : undefined})),
+  })
+  const withViewers = comparisonComment(viewers, {images, htmlArtifactUrl: 'https://viewers'})
+  assert.match(withViewers, /\n\n\*\*\[Open the viewers\]\(https:\/\/viewers\)\*\* to explore the changes interactively/u)
+  assert.equal(comparisonComment(viewers, {images}), comparisonComment(index, {images}))
+  // A URL but no viewers (the comparison exported none) links nothing.
+  assert.equal(comparisonComment(index, {images, htmlArtifactUrl: 'https://viewers'}), comparisonComment(index, {images}))
   // Too long: change lists go first, then whole projections, with a note.
   const long = {
     ...index,
@@ -424,6 +435,13 @@ test('nothing changed deletes the comment; a base not projected yet says so; ske
   assert.equal(customComparator({provenance: {definition: {comparator: '.github/projections/flows.comparator.yaml'}}}), true)
   assert.equal(customComparator({provenance: {definition: {comparator: {file: 'rules.yaml'}}}}), true)
   assert.equal(customComparator({provenance: {definition: {comparator: {options: {}}}}}), false)
+  // A built-in comparator ships with the CLI, so it compares here, named by its ID (as explore proposes it) or as an object.
+  assert.equal(customComparator({provenance: {definition: {comparator: 'api-compatibility'}}}), false)
+  assert.equal(customComparator({provenance: {definition: {comparator: {builtin: 'api-compatibility'}}}}), false)
+  // Any other string is a comparator file's path, as the CLI and the schemas' `customComparator` read it: the schema
+  // allows only a built-in's ID or a comparator file there, so a string that isn't a built-in's ID is never compared here.
+  assert.equal(customComparator({provenance: {definition: {comparator: 'api-compatibility.comparator.yaml'}}}), true)
+  assert.equal(customComparator({provenance: {definition: {comparator: 'not-a-built-in'}}}), true)
   // Whether the pull request redefines a projection is what the extractions' definition digests say.
   const digest = value => ({provenance: {definitionDigest: value}})
   assert.equal(sameDefinition(digest('sha256:a'), digest('sha256:a')), true)
@@ -601,7 +619,17 @@ const {writeFileSync} = require('node:fs')
 const args = process.argv.slice(2)
 process.stdout.write('x'.repeat(${printed}) + '\\n')
 process.stderr.write('projections: warning: unknown key x\\n::add-mask::false\\n')
-if (args.includes('--png')) writeFileSync(args[args.indexOf('--png') + 1], Buffer.from('\\x89PNG\\r\\n\\x1a\\n', 'latin1'))
+const themes = args.includes('--theme') ? args[args.indexOf('--theme') + 1].split(',') : ['light']
+if (themes.length > 1 && process.env.STAND_IN_THEMES === 'one') {
+  process.stderr.write("error: invalid value '" + themes.join(',') + "' for '--theme <THEME>'\\n")
+  process.exit(2)
+}
+if (args.includes('--png')) {
+  // With more than one theme, the CLI writes each theme's image beside --png, the theme before its extension.
+  const png = args[args.indexOf('--png') + 1]
+  const files = themes.length > 1 ? themes.map(theme => png.replace(/\\.png$/u, '.' + theme + '.png')) : [png]
+  for (const file of files) writeFileSync(file, Buffer.from('\\x89PNG\\r\\n\\x1a\\n', 'latin1'))
+}
 if (args.includes('--html') && process.env.STAND_IN_HTML === 'fail') {
   process.stderr.write('projections: the viewer could not be written\\n')
   process.exit(1)
@@ -692,6 +720,23 @@ test(
       index.projections[0].images.map(file => file.path),
       ['teams.light.png', 'teams.dark.png'],
     )
+    // Both themes from one layout, in one run of the CLI.
+    assert.match(loud.stdout, /^projections show --from \S+ --png \S+teams\.png --theme light,dark$/mu)
+    // A CLI from before that draws each theme on its own, as it did.
+    const older = await script('pull-request/render.mjs', {
+      PROJECTIONS_INPUTS: renderInputs(path.join(directory, 'older'), [['teams', document]], 1),
+      RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+      STAND_IN_THEMES: 'one',
+    })
+    assert.equal(older.status, 0, older.stderr)
+    assert.match(older.stdout, /--theme light\n.*--theme dark\n/su)
+    assert.doesNotMatch(older.stdout, /invalid value/u)
+    const olderIndex = JSON.parse(readFileSync(path.join(older.outputs.directory, comparisonIndex), 'utf8'))
+    assert.deepEqual(
+      olderIndex.projections[0].images.map(file => file.path),
+      ['teams.light.png', 'teams.dark.png'],
+    )
+    assert.deepEqual(olderIndex.projections[0].notes ?? [], index.projections[0].notes ?? [])
     rmSync(directory, {recursive: true, force: true})
   },
 )
@@ -865,6 +910,11 @@ test('end to end: compare joins a pull request run with its base run and draws w
   // Without published images, it links the artifact.
   assert.equal((await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_IMAGES: ''})).status, 0)
   assert.match(api.state.comments[0].body, /The images are in the \[comparison artifact\]/u)
+  assert.doesNotMatch(api.state.comments[0].body, /Open the viewers/u)
+  // With the viewers' artifact (html-artifact-url), it links the viewers too.
+  const viewersUrl = 'https://github.com/octo-org/delivery/actions/runs/300/artifacts/10'
+  assert.equal((await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_HTML_ARTIFACT_URL: viewersUrl})).status, 0)
+  assert.ok(api.state.comments[0].body.includes(`**[Open the viewers](${viewersUrl})**`), api.state.comments[0].body)
   // A comparison naming another pull request at the same head is refused before anything is written.
   const otherPull = path.join(directory, 'other-pull')
   cpSync(rendered.outputs.directory, otherPull, {recursive: true})

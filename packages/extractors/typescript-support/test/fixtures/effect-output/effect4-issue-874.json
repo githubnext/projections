@@ -1,0 +1,174 @@
+{
+  "status": 0,
+  "stdout": {
+    "protocolVersion": 0,
+    "schema": "architecture/v0",
+    "entities": [
+      {
+        "id": "implementation:app.ts:Layer.effect:app.ts:console.log:1:1",
+        "kind": "implementation",
+        "label": "Layer.effect",
+        "data": {
+          "factory": "Layer.effect"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 12,
+              "column": 16
+            }
+          }
+        ]
+      },
+      {
+        "id": "implementation:app.ts:database:app.ts:console.log:1:1",
+        "kind": "implementation",
+        "label": "database",
+        "data": {
+          "factory": "database"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 11,
+              "column": 18
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:fixture%2FDatabase",
+        "kind": "service",
+        "label": "Database",
+        "data": {
+          "type": "Database",
+          "token": "fixture/Database",
+          "tokenKind": "effect-tag"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 3,
+              "column": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:fixture%2FDatabase:registration:app.ts:console.log:1:1",
+        "kind": "registration",
+        "label": "console.log",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "memoized Layer",
+          "module": "app.ts",
+          "ordinal": 1,
+          "registrationKind": "factory",
+          "implementation": "database"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 18,
+              "column": 37
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:fixture%2FOrders",
+        "kind": "service",
+        "label": "Orders",
+        "data": {
+          "type": "Orders",
+          "token": "fixture/Orders",
+          "tokenKind": "effect-tag"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 4,
+              "column": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:fixture%2FOrders:registration:app.ts:console.log:1:1",
+        "kind": "registration",
+        "label": "console.log",
+        "data": {
+          "lifetime": "singleton",
+          "scope": "memoized Layer",
+          "module": "app.ts",
+          "ordinal": 1,
+          "registrationKind": "factory",
+          "implementation": "Layer.effect"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 18,
+              "column": 37
+            }
+          }
+        ]
+      }
+    ],
+    "relationships": [
+      {
+        "id": "implementation:app.ts:Layer.effect:app.ts:console.log:1:1:dependsOn:service:fixture%2FDatabase",
+        "kind": "dependsOn",
+        "from": "implementation:app.ts:Layer.effect:app.ts:console.log:1:1",
+        "to": "service:fixture%2FDatabase",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:fixture%2FDatabase:registration:app.ts:console.log:1:1:binds",
+        "kind": "registration",
+        "from": "service:fixture%2FDatabase",
+        "to": "service:fixture%2FDatabase:registration:app.ts:console.log:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:fixture%2FDatabase:registration:app.ts:console.log:1:1:implements",
+        "kind": "implements",
+        "from": "service:fixture%2FDatabase:registration:app.ts:console.log:1:1",
+        "to": "implementation:app.ts:database:app.ts:console.log:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:fixture%2FOrders:registration:app.ts:console.log:1:1:binds",
+        "kind": "registration",
+        "from": "service:fixture%2FOrders",
+        "to": "service:fixture%2FOrders:registration:app.ts:console.log:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:fixture%2FOrders:registration:app.ts:console.log:1:1:implements",
+        "kind": "implements",
+        "from": "service:fixture%2FOrders:registration:app.ts:console.log:1:1",
+        "to": "implementation:app.ts:Layer.effect:app.ts:console.log:1:1",
+        "confidence": "derived"
+      }
+    ],
+    "metadata": {
+      "ecosystem": "effect"
+    },
+    "vocabularies": [
+      "dependency-injection/v0"
+    ]
+  }
+}

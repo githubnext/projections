@@ -83,10 +83,11 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
     } else {
         crate::snapshot::Theme::Light
     };
-    let (width, height) = (
-        input["width"].as_u64().unwrap_or(1280) as u32,
-        input["height"].as_u64().unwrap_or(800) as u32,
-    );
+    let px = |key: &str| input[key].as_u64().map(|px| px as u32);
+    let size = crate::snapshot::Size {
+        width: crate::snapshot::Extent::given(px("width"), px("maxWidth"), "width")?,
+        height: crate::snapshot::Extent::given(px("height"), px("maxHeight"), "height")?,
+    };
     // Only an animated frame has a progress; the other modes draw both ends.
     let progress = before
         .as_ref()
@@ -128,11 +129,8 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
             theme,
             frame: crate::snapshot::Frame::Card,
             matte: None,
-            width,
-            height,
+            size,
             scale: 1.0,
-            fit_width: false,
-            grow: false,
             browser: crate::browser::find(None)?,
             transport: Default::default(),
             sandbox: crate::browser::Sandbox::from_environment(),
@@ -158,6 +156,8 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
     } else {
         "the image follows"
     };
+    // The image's size, CSS px (it is drawn at one device pixel per CSS pixel): its PNG's header says.
+    let (width, height) = png_size(&rendered.png).unwrap_or_default();
     let mut text = format!(
         "Rendered {projection} on {pair} ({presented}, {}, {width}×{height}): {follows}.\n",
         theme.name()
@@ -238,4 +238,13 @@ async fn scenario_document(service: &Service, projection: &str, scenario: &str) 
     };
     let comparison = crate::artifact::compare_extractions_with(&found["before"], &found["after"], rules.as_deref())?;
     Ok((comparison, true))
+}
+
+/// A PNG's width and height, from its header.
+fn png_size(png: &[u8]) -> Option<(u32, u32)> {
+    let header = png.get(16..24)?;
+    Some((
+        u32::from_be_bytes(header[..4].try_into().ok()?),
+        u32::from_be_bytes(header[4..].try_into().ok()?),
+    ))
 }

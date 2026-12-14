@@ -3,9 +3,8 @@ import type {ViewSubject} from '@githubnext/projections-host'
 import type {InspectorDefinitionList, InspectorJob} from '../types.js'
 import type {InspectorAppProps, InspectorOpenedOn} from './props.js'
 import {workingTree, type RowState} from './revisions.js'
+import {maxExtracted} from '../constants.js'
 
-/** How many extractions are kept to present again (`extracted`), across projections, revisions and definitions. */
-const maxExtracted = 24
 export const extractedKey = (id: string, definition: string, ref: string) => JSON.stringify([id, definition, ref])
 
 /** The rows a host restored (`initialResults`) for the projection it opened on. */

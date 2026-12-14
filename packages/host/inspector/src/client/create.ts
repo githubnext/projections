@@ -20,10 +20,11 @@ import {
   parseThumbnail,
   parseWrite,
 } from './responses.js'
+import {httpNotFound, maxRevisionsLimit} from '../constants.js'
 
 /** Whether the runner doesn't serve an endpoint (an older runner, or another mode). */
 function notFound(error: unknown): boolean {
-  return error instanceof InspectorRequestError && error.status === 404
+  return error instanceof InspectorRequestError && error.status === httpNotFound
 }
 
 /**
@@ -56,8 +57,8 @@ export function createInspectorClient({transport}: {transport: InspectorTranspor
       return value
     },
     async revisions(signal, limit) {
-      if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 100)) {
-        throw new RangeError('limit must be an integer from 1 to 100')
+      if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > maxRevisionsLimit)) {
+        throw new RangeError(`limit must be an integer from 1 to ${maxRevisionsLimit}`)
       }
       const value = await request(`/api/revisions${limit === undefined ? '' : `?limit=${limit}`}`, signal)
       assertRevisionList(value)

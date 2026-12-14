@@ -61,8 +61,9 @@ tables:
       # Its tests evaluate first-party rules files and check what they produce with the Engine.
       - {key: packages/comparators/runtime/js, development: [packages/engine/js]}
       - {key: packages/renderers/sdk, production: [packages/schemas]}
+      # The kit runs a list's opening view as a state machine (its react/shell/opening-lifecycle.ts).
       - key: packages/renderers/kit
-        production: [packages/schemas, packages/renderers/sdk]
+        production: [packages/schemas, packages/machine, packages/renderers/sdk]
         development: [packages/engine/js]
       # Renderer test tooling: the checks third-party renderers run (published through packages/sdk), and the
       # first-party renderers' browser suites.
@@ -79,8 +80,14 @@ tables:
         production: [packages/schemas, packages/renderers/sdk, packages/renderers/kit]
         development: [packages/engine/js, packages/comparators/runtime/js]
       # @githubnext/projections-sdk bundles the renderer-facing packages into one published package.
+      # It also publishes the built-in extractors' libraries, on the TypeScript helper's loader and facts.
       - key: packages/sdk
-        development: [packages/schemas, packages/renderers/sdk, packages/renderers/kit, packages/renderers/testing]
+        development:
+          - packages/schemas
+          - packages/renderers/sdk
+          - packages/renderers/kit
+          - packages/renderers/testing
+          - packages/extractors/typescript-support
       - {key: 'examples/renderers/*', production: [packages/sdk]}
       - key: packages/host/core
         production: [packages/schemas, packages/machine, packages/renderers/sdk]

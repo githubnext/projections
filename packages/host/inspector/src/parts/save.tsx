@@ -7,6 +7,10 @@ import {lineDiff} from './line-diff.js'
 import {changedParts, type DefinitionWriter} from './model.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {noop} from '../noop.js'
+import {copiedSaveMs} from '../constants.js'
+
+/** A diff line's kind, as its `data-kind` names it. */
+const lineKinds: Record<' ' | '-' | '+', 'added' | 'removed' | 'same'> = {'+': 'added', '-': 'removed', ' ': 'same'}
 
 /**
  * Save to definition: the definition file's exact edit for the overrides, written by the local runner (behind its
@@ -114,7 +118,7 @@ export function SaveToDefinition({
             {keyed(diff, line => `${line.kind}${line.text}`).map(([key, line]) => (
               <div
                 key={key}
-                data-kind={line.kind === '+' ? 'added' : line.kind === '-' ? 'removed' : 'same'}
+                data-kind={lineKinds[line.kind]}
                 className={cn(line.kind === '+' && 'pj:bg-added-muted', line.kind === '-' && 'pj:bg-removed-muted')}
               >
                 {line.kind} {line.text}
@@ -137,7 +141,7 @@ export function SaveToDefinition({
                 onClick={() => void save()}
               >
                 <Save />
-                <span>{status?.kind === 'saving' ? 'Saving…' : preview ? `Save to ${preview.path}` : 'Save'}</span>
+                <span>{saveLabel(status?.kind === 'saving', preview?.path)}</span>
               </Button>
             )}
             <Button
@@ -149,7 +153,7 @@ export function SaveToDefinition({
                 void copyText(host, json)
                   .then(() => setCopied(true))
                   .catch(noop)
-                setTimeout(() => setCopied(false), 2000)
+                setTimeout(() => setCopied(false), copiedSaveMs)
               }}
             >
               <Copy />
@@ -164,4 +168,10 @@ export function SaveToDefinition({
       </Button>
     </div>
   )
+}
+
+/** The Save button's label: saving, else the file it saves to once previewed. */
+function saveLabel(saving: boolean, path: string | undefined): string {
+  if (saving) return 'Saving…'
+  return path === undefined ? 'Save' : `Save to ${path}`
 }

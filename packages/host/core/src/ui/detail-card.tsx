@@ -51,7 +51,7 @@ export function DetailCard({
       style={style}
       aria-labelledby={titleId}
       data-detail-card={row.id}
-      data-placement={placement ? (sheet ? 'sheet' : placement.side) : undefined}
+      data-placement={placement && (sheet ? 'sheet' : placement.side)}
     >
       <header className="ph-detail-card-header pj:sticky pj:top-0 pj:z-1 pj:flex pj:items-start pj:gap-2 pj:border-b pj:border-divider pj:bg-surface-header pj:py-1.5 pj:pr-1.5 pj:pl-3">
         <h3

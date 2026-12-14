@@ -26,6 +26,7 @@ import {pageView} from './page-view.js'
 import {statusText, type MountedViewer, type MountViewerOptions, type ViewerState} from './state.js'
 import {markStatusBar, viewerTheme} from './theme.js'
 import {noop} from '../noop.js'
+import {viewerRefreshMs} from '../constants.js'
 
 /** Waits `ms`, or until `signal` aborts. */
 const sleep = (ms: number, signal: AbortSignal) =>
@@ -300,7 +301,7 @@ export function mountViewer(element: HTMLElement, options: MountViewerOptions = 
     apply(viewer)
     report()
     markStatusBar()
-  }, 400)
+  }, viewerRefreshMs)
   connection.start()
   return {
     unmount() {

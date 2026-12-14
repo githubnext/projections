@@ -5,6 +5,10 @@
   "type": "module",
   "license": "MIT",
   "description": "Builds the self-contained Node helper the native CLI ships for the TypeScript public API extractor",
+  "exports": {
+    "./effect": "./src/effect/index.ts",
+    "./nestjs": "./src/nestjs/index.ts"
+  },
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p test/tsconfig.json",

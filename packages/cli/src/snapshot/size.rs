@@ -245,8 +245,23 @@ pub(super) fn with_room(url: &str, zoom: f64) -> String {
         }
         None => url.to_owned(),
     };
-    let room = (1.0 / zoom).ceil() as u32;
+    let room = room(zoom) as u32;
     if room > 1 { format!("{base}{ROOM}{room}") } else { base }
+}
+
+/// Whether `focus` opens the image on all of the content: no focus at all, or `--focus all` (with `--fit` or not), but not
+/// a comparison's changes, nor `--fit` alone, which opens a comparison on them.
+pub(super) fn whole(focus: &super::Focus) -> bool {
+    match focus.on {
+        Some(super::FocusOn::All) => true,
+        Some(super::FocusOn::Changes) => false,
+        None => !focus.fit,
+    }
+}
+
+/// The room, CSS px, a page captured at `zoom` keeps around the card frame: a whole pixel of the image's.
+pub(super) fn room(zoom: f64) -> f64 {
+    (1.0 / zoom).ceil()
 }
 
 /// How many times `fit` lays the page out again at most: a renderer drawn at another width can ask for another height,
@@ -303,6 +318,8 @@ pub(super) struct Needs {
     /// The page width that shows what its renderers scroll sideways whole, when they do: kept (`Capture::widened`), as
     /// a page that wide no longer scrolls to say so.
     pub widened: Option<u32>,
+    /// Whether it is taller than the largest page, which cuts it off.
+    pub cut: bool,
 }
 
 impl Needs {
@@ -312,6 +329,7 @@ impl Needs {
             size: [self.size[0].max(other.size[0]), self.size[1].max(other.size[1])],
             beyond: self.beyond || other.beyond,
             widened: self.widened.max(other.widened),
+            cut: self.cut || other.cut,
         }
     }
 }
@@ -337,7 +355,7 @@ fn measure(browser: &mut Browser, session: &str, options: &Capture, filled: bool
     let limits = options.size.limits(options.scale);
     // Its renderers' own width, which the image is drawn at unless it opens on part of the content.
     let reported = marked(browser, session, "naturalWidth", deadline)?;
-    let natural = reported.filter(|_| options.focusable && !options.framed);
+    let natural = reported.filter(|_| options.whole && !options.framed);
     // What a renderer whose content fills any width scrolls sideways (a table wider than its frame) is content the
     // image needs room for too. One that reports its own width (a graph) draws what its viewport scrolls to at that.
     let scrolling = match reported {
@@ -368,20 +386,22 @@ fn measure(browser: &mut Browser, session: &str, options: &Capture, filled: bool
         _ if filled => f64::from(options.height) + short,
         Extent::Exact(_) => f64::from(options.height) + short,
         Extent::Max(_) | Extent::Hug => {
-            hugging::box_bottom(browser, session, deadline)?.map_or(f64::from(options.height), |bottom| (bottom + 1.0).ceil())
+            hugging::box_bottom(browser, session, deadline)?
+                .map_or(f64::from(options.height), |bottom| (bottom + room(options.zoom)).ceil())
                 + short.max(0.0)
         }
     };
     // No taller than the largest page either: content taller than that is cut off there, and the image says so
     // (`hugging::fit`).
     let mut content = [width, height.min(largest)];
-    let beyond = own > largest;
+    let (beyond, cut) = (own > largest, height > largest + 1.0);
     if !matches!(options.size.width, Extent::Exact(_)) || natural.is_some() {
         return Ok((
             Needs {
                 size: content,
                 beyond,
                 widened: widths.widened,
+                cut,
             },
             None,
         ));
@@ -393,6 +413,7 @@ fn measure(browser: &mut Browser, session: &str, options: &Capture, filled: bool
             size: content,
             beyond,
             widened: widths.widened,
+            cut,
         },
         Some(most.ceil() as u32),
     ))
@@ -428,7 +449,8 @@ pub(super) fn fit(
         let width = laid.page[0].min(largest);
         let height = match options.size.height {
             Extent::Exact(_) => laid.page[1].min(largest),
-            Extent::Max(_) | Extent::Hug => options.height,
+            // Fitted to the box by its renderer (`Capture::grow_limit`), it lays out within the page the image captures.
+            Extent::Max(_) | Extent::Hug => options.grow_limit.map_or(options.height, |most| options.height.min(most)),
         };
         let url = fitting(options, &laid, needs);
         if (width, height, &url) == (options.width, options.height, &options.url) {
@@ -604,6 +626,16 @@ mod tests {
         );
         // Within the largest page, the content's own zoom stands.
         assert!(!layout(size, size.limits(1.0), [700.0, 100.0], LARGEST).fitted);
+    }
+
+    #[test]
+    fn only_an_image_opened_on_all_of_the_content_takes_its_own_width() {
+        let focus = |on, fit| super::super::Focus { on, entity: None, fit };
+        assert!(whole(&focus(None, false)));
+        assert!(whole(&focus(Some(super::super::FocusOn::All), false)));
+        assert!(whole(&focus(Some(super::super::FocusOn::All), true)));
+        assert!(!whole(&focus(Some(super::super::FocusOn::Changes), false)));
+        assert!(!whole(&focus(None, true)), "--fit alone opens a comparison on its changes");
     }
 
     #[test]

@@ -346,6 +346,7 @@ async fn prepare(request: Request) -> Result<Prepared> {
         fills: false,
         grow_limit: None,
         focusable: hugging::unfocused(&request.focus),
+        whole: size::whole(&request.focus),
         entity: request.focus.entity.clone(),
         framed: false,
         missed: false,
@@ -402,6 +403,9 @@ struct Capture {
     /// off may then suggest `--focus changes`, and one cut at its top or bottom is captured taller (`height`) unless the
     /// image is `framed` on an item.
     focusable: bool,
+    /// Whether the request opens the image on all of the content (no `--focus` or `--fit`, or `--focus all`), whose own
+    /// width a hugging image then takes (`size::measure`).
+    whole: bool,
     /// The item the request opens the image on (`--entity`), when it names one.
     entity: Option<String>,
     /// Whether the renderer opened on that item, as it reported once the page was ready (`hugging::open`, the

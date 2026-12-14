@@ -65,7 +65,10 @@ pub async fn record(request: Request, frame_ms: f64) -> Result<Recording> {
     })
     .await;
     host.close().await;
-    let ((frames, settled), small) = recorded.context("Snapshot capture task failed")??;
+    let ((frames, settled, cut), small) = recorded.context("Snapshot capture task failed")??;
+    if cut {
+        notices.push(CUT.to_owned());
+    }
     if !settled {
         notices.push(UNSETTLED.to_owned());
     }
@@ -76,14 +79,19 @@ pub async fn record(request: Request, frame_ms: f64) -> Result<Recording> {
     })
 }
 
-/// The frames of one loop (see `record`) and whether every capture settled, all one size (`sized`) when `hug`.
+/// What `record` notes when the frames' content is taller than the tallest page a snapshot lays out, which cuts it off.
+const CUT: &str = "The frames cut the renderer's content off: it asks for more height than the tallest page a snapshot lays \
+                   out; --entity ID or --focus changes opens on less of it";
+
+/// The frames of one loop (see `record`), whether every capture settled, and whether they cut the content off at the
+/// tallest page, all one size (`sized`) when `hug`.
 fn record_frames(
     browser: &mut Browser,
     session: &str,
     options: &mut Capture,
     frame_ms: f64,
     hug: bool,
-) -> Result<(Vec<PlaybackFrame>, bool)> {
+) -> Result<(Vec<PlaybackFrame>, bool, bool)> {
     let name = |direction: i8| if direction == 1 { "forward" } else { "backward" };
     // (progress, direction, duration) for the whole loop, from each direction's turn.
     let mut plan: Vec<(f64, i8, f64)> = Vec::new();
@@ -134,7 +142,7 @@ fn record_frames(
                 needs = Some(had.and(needed));
                 again = false;
             }
-            _ => return Ok((frames, settled)),
+            _ => return Ok((frames, settled, needed.or(needs).is_some_and(|needs| needs.cut))),
         }
     }
 }

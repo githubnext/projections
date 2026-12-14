@@ -1,0 +1,1340 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "constraints": [
+          "DOMAINS"
+        ],
+        "path": "/",
+        "scope": null,
+        "signature": "constraints DOMAINS"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 20
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "scope:mixed:/ DOMAINS",
+      "kind": "scope",
+      "label": "/"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "constraints": [
+          "subdomain: \"api\""
+        ],
+        "path": "/",
+        "scope": null,
+        "signature": "constraints subdomain: \"api\""
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 25
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "scope:mixed:/ subdomain",
+      "kind": "scope",
+      "label": "/"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "constraints": [
+          "format: :json"
+        ],
+        "path": "/reports",
+        "scope": "scope:mixed:/ subdomain",
+        "signature": "constraints format: :json"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 27
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "scope:mixed:/reports format",
+      "kind": "scope",
+      "label": "/reports"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "constraints": [
+          "ip: /10\\./"
+        ],
+        "path": "/admin",
+        "scope": "scope:mixed:/ subdomain",
+        "signature": "constraints ip: /10\\./"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 31
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "scope:mixed:/admin",
+      "kind": "scope",
+      "label": "/admin"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "constraints": [
+          "locale: /en|fr/"
+        ],
+        "path": "/:locale",
+        "scope": null,
+        "signature": "constraints locale: /en|fr/"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 46
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "scope:mixed:/:locale",
+      "kind": "scope",
+      "label": "/:locale"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": null,
+        "conditions": [
+          "if Rails.env.development?"
+        ],
+        "constraints": [],
+        "controller": null,
+        "defaults": [],
+        "endpoint": "LetterOpenerWeb::Engine",
+        "name": "letter_opener_web",
+        "path": "/letter_opener",
+        "pattern": "/letter_opener",
+        "scope": null,
+        "signature": "mount LetterOpenerWeb::Engine as letter_opener_web if Rails.env.development?",
+        "verbs": [
+          "ANY"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 13
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "mount:mixed:/letter_opener",
+      "kind": "mount",
+      "label": "/letter_opener"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [
+          "unless ENV[\"NO_HEALTH\"]"
+        ],
+        "constraints": [],
+        "controller": "rails/health",
+        "defaults": [],
+        "endpoint": null,
+        "name": "rails_health_check",
+        "path": "/up",
+        "pattern": "/up(.:format)",
+        "scope": null,
+        "signature": "rails/health#show as rails_health_check unless ENV[\"NO_HEALTH\"]",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 15
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/up GET",
+      "kind": "route",
+      "label": "GET /up"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "admin/audits",
+        "defaults": [],
+        "endpoint": null,
+        "name": "admin_audits",
+        "path": "/admin/audits",
+        "pattern": "/admin/audits(.:format)",
+        "scope": null,
+        "signature": "admin/audits#index as admin_audits",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "mixed/config/routes/admin.rb"
+        }
+      ],
+      "id": "route:mixed:/admin/audits GET",
+      "kind": "route",
+      "label": "GET /admin/audits"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "admin/audits",
+        "defaults": [],
+        "endpoint": null,
+        "name": "admin_audit",
+        "path": "/admin/audits/:id",
+        "pattern": "/admin/audits/:id(.:format)",
+        "scope": null,
+        "signature": "admin/audits#show as admin_audit",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "mixed/config/routes/admin.rb"
+        }
+      ],
+      "id": "route:mixed:/admin/audits/:id GET",
+      "kind": "route",
+      "label": "GET /admin/audits/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [
+          "->(request) { request.format == :json }"
+        ],
+        "controller": "photos",
+        "defaults": [],
+        "endpoint": null,
+        "name": "photos",
+        "path": "/photos",
+        "pattern": "/photos(.:format)",
+        "scope": null,
+        "signature": "photos#index as photos constraints ->(request) { request.format == :json }",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 18
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/photos GET",
+      "kind": "route",
+      "label": "GET /photos"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "home",
+        "defaults": [
+          "protocol: (Rails.application.config.force_ssl ? \"https://\" : \"http://\")"
+        ],
+        "endpoint": null,
+        "name": "root",
+        "path": "/",
+        "pattern": "/",
+        "scope": null,
+        "signature": "home#index as root defaults protocol: (Rails.application.config.force_ssl ? \"https://\" : \"http://\")",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 19
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/ GET",
+      "kind": "route",
+      "label": "GET /"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "d",
+        "defaults": [],
+        "endpoint": null,
+        "name": "d",
+        "path": "/d",
+        "pattern": "/d(.:format)",
+        "scope": "scope:mixed:/ DOMAINS",
+        "signature": "d#show as d",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 21
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/d GET",
+      "kind": "route",
+      "label": "GET /d"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": null,
+        "conditions": [],
+        "constraints": [],
+        "controller": null,
+        "defaults": [],
+        "endpoint": "redirect { |params, _| \"/new/#{params[:rest]}\" }",
+        "name": null,
+        "path": "/old/*rest",
+        "pattern": "/old/*rest(.:format)",
+        "scope": null,
+        "signature": "redirect { |params, _| \"/new/#{params[:rest]}\" }",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 23
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/old/*rest GET",
+      "kind": "route",
+      "label": "GET /old/*rest"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "preview",
+        "conditions": [],
+        "constraints": [
+          "id: /\\d+/"
+        ],
+        "controller": "reports",
+        "defaults": [],
+        "endpoint": null,
+        "name": "preview_report",
+        "path": "/reports/:id/preview",
+        "pattern": "/reports/:id/preview(.:format)",
+        "scope": "scope:mixed:/reports format",
+        "signature": "reports#preview as preview_report constraints id: /\\d+/",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 28
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/reports/:id/preview GET",
+      "kind": "route",
+      "label": "GET /reports/:id/preview"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "reports",
+        "defaults": [],
+        "endpoint": null,
+        "name": "reports",
+        "path": "/reports",
+        "pattern": "/reports(.:format)",
+        "scope": "scope:mixed:/ subdomain",
+        "signature": "reports#index as reports",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 26
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/reports GET",
+      "kind": "route",
+      "label": "GET /reports"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [
+          "id: /\\d+/"
+        ],
+        "controller": "reports",
+        "defaults": [],
+        "endpoint": null,
+        "name": "report",
+        "path": "/reports/:id",
+        "pattern": "/reports/:id(.:format)",
+        "scope": "scope:mixed:/ subdomain",
+        "signature": "reports#show as report constraints id: /\\d+/",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 26
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/reports/:id GET",
+      "kind": "route",
+      "label": "GET /reports/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "admin/users",
+        "defaults": [],
+        "endpoint": null,
+        "name": "admin_users",
+        "path": "/admin/users",
+        "pattern": "/admin/users(.:format)",
+        "scope": "scope:mixed:/admin",
+        "signature": "admin/users#index as admin_users",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 32
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/admin/users GET",
+      "kind": "route",
+      "label": "GET /admin/users"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [
+          "post_id: /\\d+/"
+        ],
+        "controller": "tags",
+        "defaults": [],
+        "endpoint": null,
+        "name": "post_tags",
+        "path": "/posts/:post_id/tags",
+        "pattern": "/posts/:post_id/tags(.:format)",
+        "scope": null,
+        "signature": "tags#index as post_tags constraints post_id: /\\d+/",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 39
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/posts/:post_id/tags GET",
+      "kind": "route",
+      "label": "GET /posts/:post_id/tags"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [
+          "post_id: /\\d+/"
+        ],
+        "controller": "comments",
+        "defaults": [],
+        "endpoint": null,
+        "name": "post_comments",
+        "path": "/posts/:post_id/comments",
+        "pattern": "/posts/:post_id/comments(.:format)",
+        "scope": null,
+        "signature": "comments#index as post_comments constraints post_id: /\\d+/",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 36
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/posts/:post_id/comments GET",
+      "kind": "route",
+      "label": "GET /posts/:post_id/comments"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "create",
+        "conditions": [],
+        "constraints": [
+          "post_id: /\\d+/"
+        ],
+        "controller": "comments",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/posts/:post_id/comments",
+        "pattern": "/posts/:post_id/comments(.:format)",
+        "scope": null,
+        "signature": "comments#create constraints post_id: /\\d+/",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 36
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/posts/:post_id/comments POST",
+      "kind": "route",
+      "label": "POST /posts/:post_id/comments"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "posts",
+        "defaults": [],
+        "endpoint": null,
+        "name": "posts",
+        "path": "/posts",
+        "pattern": "/posts(.:format)",
+        "scope": null,
+        "signature": "posts#index as posts",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 38
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/posts GET",
+      "kind": "route",
+      "label": "GET /posts"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "create",
+        "conditions": [],
+        "constraints": [],
+        "controller": "posts",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/posts",
+        "pattern": "/posts(.:format)",
+        "scope": null,
+        "signature": "posts#create",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 38
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/posts POST",
+      "kind": "route",
+      "label": "POST /posts"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [
+          "id: /\\d+/"
+        ],
+        "controller": "posts",
+        "defaults": [],
+        "endpoint": null,
+        "name": "post",
+        "path": "/posts/:id",
+        "pattern": "/posts/:id(.:format)",
+        "scope": null,
+        "signature": "posts#show as post constraints id: /\\d+/",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 38
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/posts/:id GET",
+      "kind": "route",
+      "label": "GET /posts/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [
+          "id: /\\d+/"
+        ],
+        "controller": "posts",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/posts/:id",
+        "pattern": "/posts/:id(.:format)",
+        "scope": null,
+        "signature": "posts#update constraints id: /\\d+/",
+        "verbs": [
+          "PATCH"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 38
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/posts/:id PATCH",
+      "kind": "route",
+      "label": "PATCH /posts/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [
+          "id: /\\d+/"
+        ],
+        "controller": "posts",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/posts/:id",
+        "pattern": "/posts/:id(.:format)",
+        "scope": null,
+        "signature": "posts#update constraints id: /\\d+/",
+        "verbs": [
+          "PUT"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 38
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/posts/:id PUT",
+      "kind": "route",
+      "label": "PUT /posts/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "destroy",
+        "conditions": [],
+        "constraints": [
+          "id: /\\d+/"
+        ],
+        "controller": "posts",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/posts/:id",
+        "pattern": "/posts/:id(.:format)",
+        "scope": null,
+        "signature": "posts#destroy constraints id: /\\d+/",
+        "verbs": [
+          "DELETE"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 38
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/posts/:id DELETE",
+      "kind": "route",
+      "label": "DELETE /posts/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "help",
+        "conditions": [],
+        "constraints": [],
+        "controller": "pages",
+        "defaults": [],
+        "endpoint": null,
+        "name": "help",
+        "path": "/help",
+        "pattern": "/help(.:format)",
+        "scope": null,
+        "signature": "pages#help as help",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 43
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/help GET",
+      "kind": "route",
+      "label": "GET /help"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "faq",
+        "conditions": [],
+        "constraints": [],
+        "controller": "pages",
+        "defaults": [],
+        "endpoint": null,
+        "name": "questions",
+        "path": "/faq",
+        "pattern": "/faq(.:format)",
+        "scope": null,
+        "signature": "pages#faq as questions",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 44
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/faq GET",
+      "kind": "route",
+      "label": "GET /faq"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [
+          "locale: /en|fr/"
+        ],
+        "controller": "people",
+        "defaults": [],
+        "endpoint": null,
+        "name": "people",
+        "path": "/:locale/people",
+        "pattern": "/:locale/people(.:format)",
+        "scope": null,
+        "signature": "people#index as people constraints locale: /en|fr/",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 47
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/:locale/people GET",
+      "kind": "route",
+      "label": "GET /:locale/people"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "create",
+        "conditions": [],
+        "constraints": [
+          "locale: /en|fr/"
+        ],
+        "controller": "people",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/:locale/people",
+        "pattern": "/:locale/people(.:format)",
+        "scope": null,
+        "signature": "people#create constraints locale: /en|fr/",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 47
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/:locale/people POST",
+      "kind": "route",
+      "label": "POST /:locale/people"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [
+          "locale: /en|fr/"
+        ],
+        "controller": "people",
+        "defaults": [],
+        "endpoint": null,
+        "name": "person",
+        "path": "/:locale/people/:id",
+        "pattern": "/:locale/people/:id(.:format)",
+        "scope": null,
+        "signature": "people#show as person constraints locale: /en|fr/",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 47
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/:locale/people/:id GET",
+      "kind": "route",
+      "label": "GET /:locale/people/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [
+          "locale: /en|fr/"
+        ],
+        "controller": "people",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/:locale/people/:id",
+        "pattern": "/:locale/people/:id(.:format)",
+        "scope": null,
+        "signature": "people#update constraints locale: /en|fr/",
+        "verbs": [
+          "PATCH"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 47
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/:locale/people/:id PATCH",
+      "kind": "route",
+      "label": "PATCH /:locale/people/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [
+          "locale: /en|fr/"
+        ],
+        "controller": "people",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/:locale/people/:id",
+        "pattern": "/:locale/people/:id(.:format)",
+        "scope": null,
+        "signature": "people#update constraints locale: /en|fr/",
+        "verbs": [
+          "PUT"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 47
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/:locale/people/:id PUT",
+      "kind": "route",
+      "label": "PUT /:locale/people/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "destroy",
+        "conditions": [],
+        "constraints": [
+          "locale: /en|fr/"
+        ],
+        "controller": "people",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/:locale/people/:id",
+        "pattern": "/:locale/people/:id(.:format)",
+        "scope": null,
+        "signature": "people#destroy constraints locale: /en|fr/",
+        "verbs": [
+          "DELETE"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 47
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/:locale/people/:id DELETE",
+      "kind": "route",
+      "label": "DELETE /:locale/people/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "photos",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/photos/:id",
+        "pattern": "/photos/:id(.:format)",
+        "scope": null,
+        "signature": "photos#show",
+        "verbs": [
+          "GET",
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 52
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/photos/:id GET|POST",
+      "kind": "route",
+      "label": "GET|POST /photos/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "users",
+        "defaults": [],
+        "endpoint": null,
+        "name": "user",
+        "path": "/~:user",
+        "pattern": "/~:user(.:format)",
+        "scope": null,
+        "signature": "users#show as user",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 53
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/~:user GET",
+      "kind": "route",
+      "label": "GET /~:user"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "legacy",
+        "conditions": [],
+        "constraints": [],
+        "controller": "users",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/~:user",
+        "pattern": "/~:user(.:format)",
+        "scope": null,
+        "signature": "users#legacy",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 54
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "route:mixed:/~:user GET #2",
+      "kind": "route",
+      "label": "GET /~:user"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "`devise_for` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "signature": "`devise_for` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "text": "devise_for :users, controllers: { sessions: \"users/sessions\" }"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 4
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "unresolved:mixed:mixed/config/routes.rb:devise_for :users, controllers: { sessions: \"users/sessions\" }",
+      "kind": "unresolved",
+      "label": "devise_for :users, controllers: { sessions: \"users/sessions\" }"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "`authenticate` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "signature": "`authenticate` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "text": "authenticate :user, ->(user) { user.admin? } do\n    mount Sidekiq::Web => \"/sidekiq\"\n  end"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 5
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "unresolved:mixed:mixed/config/routes.rb:authenticate :user, ->(user) { user.admin? } do",
+      "kind": "unresolved",
+      "label": "authenticate :user, ->(user) { user.admin? } do"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Ruby the routes reader doesn't evaluate",
+        "signature": "Ruby the routes reader doesn't evaluate",
+        "text": "%w[about terms].each do |page|\n    get page, to: \"pages##{page}\"\n  end"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 8
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "unresolved:mixed:mixed/config/routes.rb:%w[about terms].each do |page|",
+      "kind": "unresolved",
+      "label": "%w[about terms].each do |page|"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Its arguments are computed, so its routes aren't known without running the application",
+        "signature": "Its arguments are computed, so its routes aren't known without running the application",
+        "text": "get \"status/#{ENV[\"REGION\"]}\", to: \"status#show\""
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 11
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "unresolved:mixed:mixed/config/routes.rb:get \"status/#{ENV[\"REGION\"]}\", to: \"status#show\"",
+      "kind": "unresolved",
+      "label": "get \"status/#{ENV[\"REGION\"]}\", to: \"status#show\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "config/routes/missing.rb doesn't exist",
+        "signature": "config/routes/missing.rb doesn't exist",
+        "text": "draw :missing"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 16
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "unresolved:mixed:mixed/config/routes.rb:draw :missing",
+      "kind": "unresolved",
+      "label": "draw :missing"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "The routes file it draws isn't named literally",
+        "signature": "The routes file it draws isn't named literally",
+        "text": "draw :admin"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 3
+          },
+          "source": "mixed/config/routes/admin.rb"
+        }
+      ],
+      "id": "unresolved:mixed:mixed/config/routes/admin.rb:draw :admin",
+      "kind": "unresolved",
+      "label": "draw :admin"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Its arguments are computed, so its routes aren't known without running the application",
+        "signature": "Its arguments are computed, so its routes aren't known without running the application",
+        "text": "get \"x\", to: \"x#show\", as: SOME_NAME"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 24
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "unresolved:mixed:mixed/config/routes.rb:get \"x\", to: \"x#show\", as: SOME_NAME",
+      "kind": "unresolved",
+      "label": "get \"x\", to: \"x#show\", as: SOME_NAME"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "No concern named `missing_concern` is declared before it",
+        "signature": "No concern named `missing_concern` is declared before it",
+        "text": "concerns :missing_concern"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 41
+          },
+          "source": "mixed/config/routes.rb"
+        }
+      ],
+      "id": "unresolved:mixed:mixed/config/routes.rb:concerns :missing_concern",
+      "kind": "unresolved",
+      "label": "concerns :missing_concern"
+    }
+  ],
+  "metadata": {
+    "applications": [
+      {
+        "apiOnly": true,
+        "routes": "mixed/config/routes.rb"
+      }
+    ],
+    "authority": "Rails config/routes.rb, evaluated statically by Projections",
+    "framework": "rails",
+    "limitations": [
+      "The routes config/routes.rb declares, read statically: routes a gem adds (devise_for and the like), routes built in loops or from computed values, and engines' own routes are listed as unresolved or as their mount, not expanded.",
+      "Constraint objects and lambdas, and conditions such as `if Rails.env.development?`, are recorded as written, not evaluated: a route under a condition is listed with it.",
+      "Resource names are singularized and pluralized with ActiveSupport's default inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "config.api_only is read from config/application.rb when it is assigned literally.",
+      "Routes are listed by path, not in the order Rails matches them."
+    ],
+    "unresolved": 8
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "api/v0"
+}

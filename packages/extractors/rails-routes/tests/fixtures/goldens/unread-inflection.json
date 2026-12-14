@@ -1,0 +1,274 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "people",
+        "defaults": [],
+        "endpoint": null,
+        "name": "people",
+        "path": "/people",
+        "pattern": "/people(.:format)",
+        "scope": null,
+        "signature": "people#index as people",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/people GET",
+      "kind": "route",
+      "label": "GET /people"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "create",
+        "conditions": [],
+        "constraints": [],
+        "controller": "people",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/people",
+        "pattern": "/people(.:format)",
+        "scope": null,
+        "signature": "people#create",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/people POST",
+      "kind": "route",
+      "label": "POST /people"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "new",
+        "conditions": [],
+        "constraints": [],
+        "controller": "people",
+        "defaults": [],
+        "endpoint": null,
+        "name": "new_person",
+        "path": "/people/new",
+        "pattern": "/people/new(.:format)",
+        "scope": null,
+        "signature": "people#new as new_person",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/people/new GET",
+      "kind": "route",
+      "label": "GET /people/new"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "edit",
+        "conditions": [],
+        "constraints": [],
+        "controller": "people",
+        "defaults": [],
+        "endpoint": null,
+        "name": "edit_person",
+        "path": "/people/:id/edit",
+        "pattern": "/people/:id/edit(.:format)",
+        "scope": null,
+        "signature": "people#edit as edit_person",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/people/:id/edit GET",
+      "kind": "route",
+      "label": "GET /people/:id/edit"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "people",
+        "defaults": [],
+        "endpoint": null,
+        "name": "person",
+        "path": "/people/:id",
+        "pattern": "/people/:id(.:format)",
+        "scope": null,
+        "signature": "people#show as person",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/people/:id GET",
+      "kind": "route",
+      "label": "GET /people/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [],
+        "controller": "people",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/people/:id",
+        "pattern": "/people/:id(.:format)",
+        "scope": null,
+        "signature": "people#update",
+        "verbs": [
+          "PATCH"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/people/:id PATCH",
+      "kind": "route",
+      "label": "PATCH /people/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [],
+        "controller": "people",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/people/:id",
+        "pattern": "/people/:id(.:format)",
+        "scope": null,
+        "signature": "people#update",
+        "verbs": [
+          "PUT"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/people/:id PUT",
+      "kind": "route",
+      "label": "PUT /people/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "destroy",
+        "conditions": [],
+        "constraints": [],
+        "controller": "people",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/people/:id",
+        "pattern": "/people/:id(.:format)",
+        "scope": null,
+        "signature": "people#destroy",
+        "verbs": [
+          "DELETE"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/people/:id DELETE",
+      "kind": "route",
+      "label": "DELETE /people/:id"
+    }
+  ],
+  "metadata": {
+    "applications": [
+      {
+        "apiOnly": false,
+        "routes": "config/routes.rb"
+      }
+    ],
+    "authority": "Rails config/routes.rb, evaluated statically by Projections",
+    "framework": "rails",
+    "limitations": [
+      "The routes config/routes.rb declares, read statically: routes a gem adds (devise_for and the like), routes built in loops or from computed values, and engines' own routes are listed as unresolved or as their mount, not expanded.",
+      "Constraint objects and lambdas, and conditions such as `if Rails.env.development?`, are recorded as written, not evaluated: a route under a condition is listed with it.",
+      "Resource names are singularized and pluralized with ActiveSupport's default inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "config.api_only is read from config/application.rb when it is assigned literally.",
+      "Routes are listed by path, not in the order Rails matches them."
+    ],
+    "unresolved": 0
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "api/v0"
+}

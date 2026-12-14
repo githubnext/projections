@@ -1,0 +1,1 @@
+config/routes.rb has no routes.draw block; it isn't a Rails routes file

@@ -4,6 +4,7 @@ import {fieldLines} from '@githubnext/projections-renderer-kit'
 import {isRootEntity, isTransitiveSummary} from './kinds.js'
 import {declaredRangeKey, shownVersionOf} from './versions.js'
 import {rootChanges} from './project-data.js'
+import {importNamesKey} from './import-names.js'
 import {shortCommitLength} from '../constants.js'
 
 /**
@@ -29,8 +30,9 @@ export function packageFields(row: EntityChange<Entity>) {
   if (isTransitiveSummary(row.id)) return undefined
   const entity = row.after ?? row.before
   if (entity && isRootEntity(entity)) return rootChanges(row)
-  const exclude = shownVersionOf(row.before) === shownVersionOf(row.after) ? ['version', declaredRangeKey] : versionEchoes
-  return fieldLines(row, {exclude}).map(line => ({
+  const echoes = shownVersionOf(row.before) === shownVersionOf(row.after) ? ['version', declaredRangeKey] : versionEchoes
+  // The names dependents import it under are its subtitle (`importNote`), not a field of its own.
+  return fieldLines(row, {exclude: [...echoes, importNamesKey]}).map(line => ({
     ...line,
     before: shortCommit(line.before),
     after: shortCommit(line.after),

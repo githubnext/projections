@@ -195,7 +195,11 @@ what kind of thing it is at a glance: a package box for packages (and their
 summary cards), and the `module` icon for workspace members, projects and
 project references, the repository's own code. A long dotted package name
 (`Microsoft.Extensions.Logging.Abstractions`) wraps after its dots onto up to
-three lines instead of being cut short, so cards stay narrow and names whole.
+three lines instead of being cut short, so cards stay narrow and names whole. A
+package a dependency installs under another name, such as an npm alias
+(`"web-vitals-soft-navs": "npm:web-vitals@6.2.1"`), says so under its name
+(`imported as web-vitals-soft-navs`, or `also imported as …` when other
+dependents use its own name), from the dependency's `data.alias`.
 
 Because lockfiles often resolve hundreds of packages, this presentation surfaces
 what explains a change and summarizes the rest:

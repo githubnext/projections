@@ -61,7 +61,11 @@ is `package:<name>@<line>`), so selecting by name covers every version. Declared
 dependencies (`dependencies`, `devDependencies`, `peerDependencies`, and
 `optionalDependencies`) become typed edges recording both the declared range and
 the resolved version. Because entity IDs exclude versions, an upgrade appears as
-a single modified package rather than a removal and an addition.
+a single modified package rather than a removal and an addition. A dependency
+installed under an alias (`"web-vitals-soft-navs": "npm:web-vitals@6.2.1"`, or a
+pnpm or Bun `workspace:<name>@<range>`) points at the package it installs and
+records its key as `alias`, which the package's card shows:
+`imported as web-vitals-soft-navs`.
 
 ## Options
 

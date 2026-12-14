@@ -272,6 +272,14 @@ the structure that explains a change and summarizes the rest:
   modified with it: its card reads `^1.2 → ^1.3`, it is counted with the
   upgrades and downgrades (or as changed otherwise), and it changes in the first
   step that changes one of its declarations (`src/dependencies/ranges.ts`).
+- **Aliases:** a package a dependency installs under another name (an npm alias,
+  `"web-vitals-soft-navs": "npm:web-vitals@6.2.1"`, or a pnpm or Bun workspace
+  alias), whose dependency records that name as `data.alias`, says it under its
+  name: `imported as web-vitals-soft-navs`, or `also imported as …` when another
+  dependent imports it under its own name. So a package installed both as itself
+  and under an alias doesn't read as one package installed twice. The names are
+  its dependents', from the whole comparison like declared ranges, so a package
+  isn't modified when only they change (`src/dependencies/import-names.ts`).
 - NuGet's `resolved` relationships (target membership of every package) are not
   dependencies and aren't drawn; `direct-dependency` and `depends-on` are.
 - **Indirect requirements:** a relationship from a root with `data.indirect`

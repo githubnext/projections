@@ -20,6 +20,7 @@ import {dependencyView} from '../node_modules/.cache/test/dependencies/model.js'
 import {dependencyContext} from '../node_modules/.cache/test/dependencies/scope.js'
 import {reachNote} from '../node_modules/.cache/test/dependencies/view.js'
 import {packageFields} from '../node_modules/.cache/test/dependencies/package-fields.js'
+import {importNote} from '../node_modules/.cache/test/dependencies/import-names.js'
 import {displayKind, isCompactSummary} from '../node_modules/.cache/test/dependencies/kinds.js'
 import {dependencyFacts, dependencyNouns} from '../node_modules/.cache/test/dependencies/facts.js'
 import {drawnNouns} from '../node_modules/.cache/test/dependencies/drawn-nouns.js'
@@ -657,6 +658,62 @@ test('without a lockfile, a package shows its declared range, and a range update
   const scoped = {...model, relationships: relationships.filter(row => !row.id.includes('"api"'))}
   const scopedView = dependencyView(scoped, scoped.steps, new Set(), 'all', model)
   assert.equal(shownVersionOf(viewRow(scopedView, 'package:ms').after), '^1.2, ^1.3')
+})
+
+test('a package installed under an npm alias says the name it is imported as under its own', async () => {
+  // `"web-vitals": "^6.2.1"` beside `"web-vitals-soft-navs": "npm:web-vitals@6.2.1"`, as workspace-dependencies reads
+  // it: two copies of web-vitals, the alias's key on its dependency.
+  const pkg = (id, version) => ({
+    id,
+    kind: 'external-package',
+    label: 'web-vitals',
+    data: {name: 'web-vitals', version},
+  })
+  const declare = (key, range, to) => ({
+    id: `dependency:[".","dependencies","${key}"]`,
+    kind: 'dependencies',
+    from: 'workspace-root',
+    to,
+    label: range,
+    data: {type: 'dependencies', version: range, ...(key === 'web-vitals' ? {} : {alias: key})},
+  })
+  const extraction = (relationships, copies) => ({
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [
+      {id: 'workspace-root', kind: 'package', label: 'alias-repro', data: {workspaceMember: true, name: 'alias-repro'}},
+      ...copies,
+    ],
+    relationships,
+  })
+  const aliased = pkg('package:web-vitals', '6.2.1'),
+    real = pkg('package:web-vitals@6.2.3', '6.2.3')
+  const both = extraction(
+    [declare('web-vitals', '^6.2.1', real.id), declare('web-vitals-soft-navs', 'npm:web-vitals@6.2.1', aliased.id)],
+    [aliased, real],
+  )
+  const view = dependencyView(extractionModel(both), [], new Set())
+  const note = id => importNote(viewRow(view, id).after)
+  assert.equal(note('package:web-vitals'), 'imported as web-vitals-soft-navs')
+  assert.equal(note('package:web-vitals@6.2.3'), undefined)
+  assert.equal(note('workspace-root'), undefined)
+  // One copy both imports share (pnpm's, or no lockfile's) is also imported under its own name.
+  const shared = extraction(
+    [declare('web-vitals', '^6.2.1', aliased.id), declare('web-vitals-soft-navs', 'npm:web-vitals@6.2.1', aliased.id)],
+    [aliased],
+  )
+  assert.equal(
+    importNote(viewRow(dependencyView(extractionModel(shared), [], new Set()), 'package:web-vitals').after),
+    'also imported as web-vitals-soft-navs',
+  )
+  // Adding the alias changes the dependency, not the package: its card stays unchanged, and lists no field for it.
+  const before = extraction([declare('web-vitals', '^6.2.1', aliased.id)], [aliased])
+  const model = await compare(before, shared)
+  const row = viewRow(dependencyView(model, scheduleSteps(model), new Set()), 'package:web-vitals')
+  assert.equal(row.status, 'unchanged')
+  assert.equal(importNote(row.before), undefined)
+  assert.equal(importNote(row.after), 'also imported as web-vitals-soft-navs')
+  assert.deepEqual(packageFields({...row, status: 'modified'}), [])
 })
 
 /** Relationships drawn through a card other than their own endpoints, at each progress. */

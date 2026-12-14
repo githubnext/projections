@@ -18,6 +18,7 @@ import {foldedFramework} from './fold.js'
 import {namedGroups} from './groups.js'
 import {drawnNouns} from './drawn-nouns.js'
 import {packageFields} from './package-fields.js'
+import {importNote} from './import-names.js'
 import {packageLabelLines, reachNoteNameLimit} from '../constants.js'
 import {graphKindLabel} from '../kind-labels.js'
 export {packageLabelLines} from '../constants.js'
@@ -168,6 +169,7 @@ export function DependencyGraph(props: RendererProps) {
         orientation="horizontal"
         detail={entity => (entity.kind === 'transitive' ? undefined : (shownVersionOf(entity) ?? foldedFramework(entity)))}
         kindLine={kindLine}
+        subtitle={importNote}
         kindLabel={graphKindLabel}
         icon={kindIcon}
         focus={focus}

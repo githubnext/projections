@@ -207,11 +207,16 @@ pub(super) fn fit(
         }
         (options.width, options.height, options.url) = (width, height, url);
         hugging::resize(browser, session, options, deadline)?;
-        if opening == FITTINGS {
-            // Opened again as it is, without growing: the page keeps the size it was laid out at.
+        // The last opening keeps the zoom: an exact height keeps the page it was laid out at, and a hugging one grows to
+        // what its box asks for there, which the capture takes whole up to the image's limit
+        // (`hugging::capture_parameters`).
+        if opening == FITTINGS && matches!(options.size.height, Extent::Exact(_)) {
             navigate(browser, session, &options.url, deadline)?;
             wait_ready(browser, session, options, deadline)?;
             return Ok(cropped);
+        }
+        if opening == FITTINGS {
+            return hugging::open(browser, session, options, deadline);
         }
         cropped = hugging::open(browser, session, options, deadline)?;
     }

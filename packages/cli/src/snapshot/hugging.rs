@@ -271,7 +271,9 @@ pub(super) fn viewport_capture(options: &Capture) -> Value {
 
 /// The screenshot's parameters: the whole viewport (`viewport_capture`), or the image its page was fitted to
 /// (`Capture::image`) at the page's zoom: a hugging box's height from the top, as the page lays it out now (with the
-/// whole image pixel of room below its edge that the page keeps, `size::room`), at most the image's.
+/// whole image pixel of room below its edge that the page keeps, `size::room`), at most the most the image's height may
+/// be at that zoom: a box that grew since its page was fitted (a renderer drawn at another width asking for another
+/// height) is captured whole, not cut at the height it was laid out for.
 pub(super) fn capture_parameters(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<Value> {
     let mut parameters = viewport_capture(options);
     let Some([width, height]) = options.image else {
@@ -282,7 +284,8 @@ pub(super) fn capture_parameters(browser: &mut Browser, session: &str, options: 
         && !matches!(options.size.height, super::Extent::Exact(_))
         && let Some(bottom) = box_bottom(browser, session, deadline)?
     {
-        height = height.min((bottom + super::size::room(options.zoom)).ceil());
+        let most = f64::from(options.size.limits(options.scale)[1]) / options.zoom;
+        height = (bottom + super::size::room(options.zoom)).ceil().min(most);
     }
     let clip = |extent: f64, page: u32| extent.min(f64::from(page)).max(1.0);
     parameters["clip"] = json!({

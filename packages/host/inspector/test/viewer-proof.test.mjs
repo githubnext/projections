@@ -6,7 +6,10 @@ import {createHash, createHmac, randomBytes} from 'node:crypto'
 import {proofOf, serverProves} from '../dist/ui/viewer/proof.js'
 import {hmacSha256, sha256} from '../dist/ui/viewer/sha256.js'
 
-const base = new URL('http://127.0.0.1:4100/ab12/')
+// Not hexadecimal, so the random hex challenge in a proof's question can't contain it by chance: a check that the token
+// is never sent finds it only where it was sent.
+const token = 'token-xyz'
+const base = new URL(`http://127.0.0.1:4100/${token}/`)
 
 test("a proof is the token's HMAC of the challenge, as the viewer makes it", async () => {
   // The same token and challenge as the CLI's `a_proof_is_the_tokens_hmac_of_the_challenge`.
@@ -27,7 +30,7 @@ test('only a server that proves it holds the token passes, and the token is neve
     await serverProves(
       base,
       undefined,
-      server(challenge => proofOf('ab12', challenge)),
+      server(challenge => proofOf(token, challenge)),
     ),
     true,
   )
@@ -44,7 +47,7 @@ test('only a server that proves it holds the token passes, and the token is neve
     await serverProves(
       base,
       undefined,
-      server(challenge => proofOf('ab13', challenge)),
+      server(challenge => proofOf('another-token', challenge)),
     ),
     false,
   )
@@ -52,7 +55,7 @@ test('only a server that proves it holds the token passes, and the token is neve
     await serverProves(
       base,
       undefined,
-      server(() => proofOf('ab12', '0'.repeat(32))),
+      server(() => proofOf(token, '0'.repeat(32))),
     ),
     false,
   )
@@ -64,7 +67,7 @@ test('only a server that proves it holds the token passes, and the token is neve
     false,
   )
   for (const {url, init} of asked) {
-    assert.ok(!url.includes('ab12'), url)
+    assert.ok(!url.includes(token), url)
     assert.equal(new URL(url).pathname, '/proof')
     assert.equal(init.referrerPolicy, 'no-referrer')
   }
@@ -91,15 +94,15 @@ test("a served page's every request to the viewer's origin waits for the proof, 
   const make = proving => {
     const sent = []
     const native = async input => {
-      const url = new URL(String(input instanceof Request ? input.url : input), 'http://127.0.0.1:4100/ab12/')
+      const url = new URL(String(input instanceof Request ? input.url : input), base.href)
       sent.push(url.pathname + url.search)
       if (url.pathname === '/proof') {
         const challenge = url.searchParams.get('challenge')
-        return new Response(proving ? proofOf('ab12', challenge) : 'no', {status: 200})
+        return new Response(proving ? proofOf(token, challenge) : 'no', {status: 200})
       }
       return new Response('ok', {status: 200})
     }
-    const view = {fetch: native, location: {href: 'http://127.0.0.1:4100/ab12/'}}
+    const view = {fetch: native, location: {href: base.href}}
     return {sent, native, view}
   }
   // The viewer: a renderer document under the token is fetched once the server proves it holds it.
@@ -108,7 +111,7 @@ test("a served page's every request to the viewer's origin waits for the proof, 
   assert.equal(await (await viewer.view.fetch('renderers/graph/index.html')).text(), 'ok')
   assert.deepEqual(
     viewer.sent.map(path => path.split('?')[0]),
-    ['/proof', '/ab12/renderers/graph/index.html'],
+    ['/proof', `/${token}/renderers/graph/index.html`],
   )
   // Another origin is not the viewer's: no proof is asked.
   await viewer.view.fetch(new URL('http://localhost:9/x'))
@@ -118,6 +121,6 @@ test("a served page's every request to the viewer's origin waits for the proof, 
   // A process that took the port: nothing with the token is sent, only the proof's question.
   const taken = make(false)
   guardPageFetch(base, taken.native, taken.view)
-  await assert.rejects(taken.view.fetch(new Request('http://127.0.0.1:4100/ab12/renderers/index.json')), {message: unprovenMessage})
-  assert.ok(taken.sent.every(path => path.startsWith('/proof?')) && !taken.sent.some(path => path.includes('ab12')), String(taken.sent))
+  await assert.rejects(taken.view.fetch(new Request(new URL('renderers/index.json', base))), {message: unprovenMessage})
+  assert.ok(taken.sent.every(path => path.startsWith('/proof?')) && !taken.sent.some(path => path.includes(token)), String(taken.sent))
 })

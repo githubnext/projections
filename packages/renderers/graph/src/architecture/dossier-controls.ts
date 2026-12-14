@@ -1,4 +1,4 @@
-// The controls for an architecture's card facts (see `dossierBadges`): each offered when a revision can say it, and off
+// The controls for an architecture's card facts (see `dossierBand`): each offered when a revision can say it, and off
 // until the definition presets it in `presentation.rendererOptions` or a reader turns it on.
 import type {Entity} from '@githubnext/projections-schemas'
 import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'

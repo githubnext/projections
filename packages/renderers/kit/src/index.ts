@@ -45,6 +45,8 @@ export {transitionArrow, transitionOnOneLine, transitionText} from './diff-card/
 export {svgStatusWidth} from './svg-status.js'
 export * from './counts.js'
 export * from './card-icons.js'
+export type {CardMetric, CardMetrics} from './card-metrics.js'
+export * from './graph-canvas/band.js'
 export * from './wrap.js'
 export * from './separator-runs.js'
 export * from './cut.js'

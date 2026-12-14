@@ -728,6 +728,78 @@ test("a card's kind line says the definition's declared singular, else the rende
   await expect(kind('lookup')).toHaveText('Function')
 })
 
+for (const colorMode of ['light', 'dark'] as const) {
+  test(`request flow bands deepen the card's change tint in ${colorMode}`, async ({page}) => {
+    const small = fixture('go-request-flows-before')
+    const large = fixture('go-request-flows-after')
+    for (const [before, after, status] of [
+      [small, large, 'added'],
+      [large, small, 'removed'],
+    ] as const) {
+      const renderer = await openRenderer(page, {
+        renderer: 'architecture',
+        before,
+        after,
+        comparisonMode: 'diff',
+        colorMode,
+        options: {runsIn: true, reaches: true},
+      })
+      const card = renderer.frame.locator('[data-entity-id="func:(*example.com/shop/internal/api.Handler).getOrder"]')
+      await expect(card).toHaveAttribute('data-change', status)
+      const band = card.locator('.node-section-fill')
+      const fill = await band.evaluate(element => getComputedStyle(element).fill)
+      const channels = fill.match(/\d+/gu)?.map(Number) ?? []
+      const [red, green] = channels
+      if (red === undefined || green === undefined) throw new Error(`Unexpected band fill: ${fill}`)
+      expect(status === 'added' ? green : red).toBeGreaterThan(status === 'added' ? red : green)
+      await expect(card.locator('.node-section [data-change]')).toHaveCount(0)
+      if (status === 'removed') {
+        await expect(card.locator('.node-kind').first()).toHaveCSS('text-decoration-line', 'none')
+        await expect(card.locator('.node-label').first()).toHaveCSS('text-decoration-line', 'line-through')
+        const lost = renderer.frame.locator('.node-disc[data-change="removed"]').first()
+        await expect(lost.locator(':scope > circle')).not.toHaveCSS('stroke-dasharray', 'none')
+      }
+    }
+  })
+}
+
+test('request flow header metrics keep the glyph beside its unit and show both values above the band', async ({page}) => {
+  const revision = (lines: number) => {
+    const document = fixture('go-request-flows-after')
+    const entities = document.entities.map(entity =>
+      entity.id.endsWith('.createOrder') ? {...entity, data: {...entity.data, lines, tests: 2}} : entity,
+    )
+    return {...document, entities}
+  }
+  const renderer = await openRenderer(page, {
+    renderer: 'architecture',
+    before: revision(44),
+    after: revision(27),
+    comparisonMode: 'diff',
+    options: {
+      reaches: true,
+      metrics: [
+        {field: '/data/lines', unit: 'lines'},
+        {field: '/data/tests', unit: 'test files', icon: 'flask-conical'},
+      ],
+    },
+  })
+  const card = renderer.frame.locator('[data-entity-id$=".createOrder"]')
+  await expect(card.locator('[data-card-metric="lines"] .pk-svg-was')).toHaveText('44')
+  await expect(card.locator('[data-card-metric="lines"] .pk-svg-now')).toHaveText('27')
+  const metric = card.locator('[data-card-metric="test files"]')
+  await expect(metric).toHaveText('2 test files')
+  const gap = await metric.evaluate(group => {
+    const glyph = group.querySelector('[data-card-icon]')
+    const text = group.querySelector('text')
+    if (!glyph || !text) throw new Error('Missing metric glyph or text')
+    return (text.getBoundingClientRect().left - glyph.getBoundingClientRect().right) / text.getBoundingClientRect().height
+  })
+  expect(gap).toBeGreaterThan(0)
+  expect(gap).toBeLessThan(1)
+  await expect(card.locator('.node-section')).toBeVisible()
+})
+
 test("a request flow's card facts say what runs a component and what it reaches, marking what the change added", async ({page}) => {
   // go-request-flows's goldens: the order handler newly calls a payments client, which calls the payments API.
   const [before, after] = [fixture('go-request-flows-before'), fixture('go-request-flows-after')]
@@ -736,25 +808,33 @@ test("a request flow's card facts say what runs a component and what it reaches,
     .poll(async () => (await plain.state()).controls.map(control => control.id))
     .toEqual(expect.arrayContaining(['source', 'runsIn', 'reaches', 'reachCalls']))
   // Off until asked for; a document without flag checks offers no Flags.
-  await expect(plain.frame.locator('.node-badge.caption')).toHaveCount(0)
+  await expect(plain.frame.locator('.node-section')).toHaveCount(0)
   expect((await plain.state()).controls.map(control => control.id)).not.toContain('flags')
   const options = {runsIn: true, reaches: true, source: true}
   const renderer = await openRenderer(page, {renderer: 'architecture', before, after, comparisonMode: 'diff', options})
   const card = renderer.frame.locator('[data-entity-id="func:(*example.com/shop/internal/api.Handler).createOrder"]')
-  await expect(card.locator('.node-badge.caption')).toHaveText(['Runs in', 'Reaches'])
-  await expect(card.locator('.node-badge').filter({hasText: 'POST /api/orders'})).toHaveCount(1)
-  await expect(card.locator('.node-badge.added')).toHaveText(['api.payments.example'])
+  await expect(card.locator('.node-section')).toContainText('POST /api/orders')
+  await expect(card.locator('.node-disc[data-change="added"]')).toHaveAttribute('aria-label', 'added api.payments.example')
+  await expect(card.locator('.node-disc[data-change="added"] title')).toHaveText('added api.payments.example')
+  await expect(card).toHaveAttribute('aria-label', /Reaches.*added api\.payments\.example/u)
   await expect(card.locator('.node-subtitle')).toHaveText('handlers.go:52')
+  const bottomGap = await card.evaluate(node => {
+    const surface = node.querySelector('.node-surface')
+    const band = node.querySelector('.node-section-fill')
+    if (!surface || !band) throw new Error('Missing card surface or band')
+    return surface.getBoundingClientRect().bottom - band.getBoundingClientRect().bottom
+  })
+  expect(Math.abs(bottomGap)).toBeLessThan(1)
   // Played through, a card no step changes shows each revision's facts at its end of the transition.
   const fact = (progress: number) => async () => {
     const played = await openRenderer(page, {renderer: 'architecture', before, after, progress, options})
     const id = 'func:(*example.com/shop/internal/api.Handler).createOrder'
-    return played.frame.locator(`[data-entity-id="${id}"] .node-badge`).filter({hasText: 'api.payments.example'}).count()
+    return played.frame.locator(`[data-entity-id="${id}"] .node-disc`).filter({hasText: 'api.payments.example'}).count()
   }
   await expect.poll(fact(1)).toBe(1)
   await expect.poll(fact(0)).toBe(0)
-  // No badge is drawn over another.
-  const boxes = await card.locator('.node-badge-text').evaluateAll(texts =>
+  // Discs overlap deliberately; text never does.
+  const boxes = await card.locator('.node-section text').evaluateAll(texts =>
     texts.map(text => {
       const {left, right, top, bottom} = text.getBoundingClientRect()
       return {left, right, top, bottom}
@@ -763,7 +843,7 @@ test("a request flow's card facts say what runs a component and what it reaches,
   for (const [index, box] of boxes.entries()) {
     for (const other of boxes.slice(index + 1)) {
       const apart = box.right <= other.left || other.right <= box.left || box.bottom <= other.top || other.bottom <= box.top
-      expect(apart, 'badges overlap').toBe(true)
+      expect(apart, 'band text overlaps').toBe(true)
     }
   }
 })

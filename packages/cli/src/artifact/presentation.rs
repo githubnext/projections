@@ -5,6 +5,46 @@ use serde_json::{Value, json};
 
 use super::{fields, object, parse, values::safe_positive_integer};
 
+/// Kinds and header metrics share the same vocabulary of bundled card icons.
+fn card_icon(entry: &Value, label: &str) -> Result<()> {
+    if let Some(icon) = entry.get("icon") {
+        ensure!(
+            icon.as_str().is_some_and(|name| {
+                (1..=64).contains(&name.len()) && name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+            }),
+            "{label}.icon must be a card icon name of 1 to 64 characters"
+        );
+    }
+    Ok(())
+}
+
+/// A graph header's structured option, unlike the scalar controls beside it.
+fn header_metrics(metrics: &[Value]) -> Result<()> {
+    ensure!(
+        (1..=4).contains(&metrics.len()),
+        "presentation.rendererOptions.metrics needs 1 to 4 metrics"
+    );
+    for (index, metric) in metrics.iter().enumerate() {
+        let label = format!("presentation.rendererOptions.metrics[{index}]");
+        fields(metric, &["field", "unit", "icon"], &label)?;
+        let pointer = metric["field"].as_str().unwrap_or_default();
+        ensure!(
+            pointer.chars().count() <= 64
+                && pointer.strip_prefix("/data/").is_some_and(|key| {
+                    !key.is_empty() && !key.contains('/') && key.split('~').skip(1).all(|escape| escape.starts_with(['0', '1']))
+                }),
+            "{label}.field must be a top-level /data/ pointer of at most 64 characters"
+        );
+        let unit = metric["unit"].as_str().unwrap_or_default();
+        ensure!(
+            !unit.trim().is_empty() && unit.chars().count() <= 24,
+            "{label}.unit must be 1 to 24 characters"
+        );
+        card_icon(metric, &label)?;
+    }
+    Ok(())
+}
+
 /// A definition's `presentation`: initial viewer settings, which viewers can change.
 pub(crate) fn presentation_defaults(value: &Value) -> Result<Value> {
     fields(
@@ -62,10 +102,16 @@ pub(crate) fn presentation_defaults(value: &Value) -> Result<Value> {
                     && characters.all(|c| c.is_ascii_alphanumeric() || "_.-".contains(c)),
                 "presentation.rendererOptions has an invalid control ID {id:?}"
             );
-            ensure!(
-                option.is_string() || option.is_number() || option.is_boolean(),
-                "presentation.rendererOptions.{id} must be a string, number or boolean"
-            );
+            if id == "metrics"
+                && let Some(metrics) = option.as_array()
+            {
+                header_metrics(metrics)?;
+            } else {
+                ensure!(
+                    option.is_string() || option.is_number() || option.is_boolean(),
+                    "presentation.rendererOptions.{id} must be a string, number or boolean"
+                );
+            }
         }
         result["rendererOptions"] = parse(&serde_json::to_string(options)?)?;
     }
@@ -167,7 +213,8 @@ fn kind_presentation(value: &Value) -> Result<Value> {
             "presentation.kinds has an invalid kind {kind:?}"
         );
         let label = format!("presentation.kinds.{kind}");
-        fields(entry, &["color", "noun", "fields"], &label)?;
+        fields(entry, &["color", "icon", "noun", "fields"], &label)?;
+        card_icon(entry, &label)?;
         if let Some(color) = entry.get("color") {
             ensure!(
                 color.as_str().is_some_and(|color| KIND_COLORS.contains(&color)),

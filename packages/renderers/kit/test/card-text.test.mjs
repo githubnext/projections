@@ -3,6 +3,8 @@ import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {
   cardFooterHeight,
+  cardSection,
+  systemDisc,
   cardHeight,
   cardIconNames,
   cardIconRoom,
@@ -28,6 +30,31 @@ import {
   wrappedLabelRoom,
 } from '../dist/index.js'
 import {compare, entity, extraction, relationship} from './engine.mjs'
+
+test('a card band compares all systems and flags before grouping, wrapping or choosing a name', () => {
+  const before = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight']
+  const after = ['eight', ...before.slice(0, 6), 'nine']
+  const band = names => [
+    {label: 'Reaches', icon: 'arrow-up-right', discs: names.map(name => systemDisc(name, 'database')), empty: 'None'},
+    {label: 'Flags', icon: 'flag', items: names.map(name => ({name})), more: {singular: 'flag', plural: 'flags'}},
+  ]
+  const {lines} = cardSection({before, after}, band, 180, 1, true).after
+  const discs = lines.flatMap(line => line.discs ?? [])
+  assert.equal(discs.length, 9)
+  assert.deepEqual(
+    discs.filter(disc => disc.mark).map(disc => [disc.name, disc.mark]),
+    [
+      ['nine', 'added'],
+      ['seven', 'removed'],
+    ],
+  )
+  assert.deepEqual(
+    lines.filter(line => line.label === 'Flags').map(line => line.whole),
+    ['nine', '+7 more flags'],
+  )
+  assert.ok(lines.filter(line => line.discs).length > 1)
+  assert.ok(cardSection({before}, band, 320, 1, true).after.lines.every(line => !line.mark))
+})
 
 const one = (fields = {}) => ({after: {id: 'a', kind: 'service', label: 'api', ...fields}})
 
@@ -293,6 +320,34 @@ test("a card's kind line makes room for its icon, and only a known icon takes ro
   const card = diffCardText({after: row.after, kind: {text: 'Service'}, icon: true})
   assert.equal(card.lines[0].x, 16 + cardIconRoom)
   assert.equal(diffCardText({after: row.after, kind: {text: 'Service'}}).lines[0].x, 16)
+})
+
+test('header metrics reserve stable slots and show a struck old value, arrow and new value once in the diff', async () => {
+  const {createElement} = await import('react')
+  const {renderToStaticMarkup} = await import('react-dom/server')
+  const {cardLinesLayout} = await import('../dist/react/graph-canvas/card-lines.js')
+  const {HeaderMetrics} = await import('../dist/react/graph-canvas/header-metrics.js')
+  const before = one({data: {lines: 1200, tests: 2}}).after
+  const after = one({data: {lines: 8, tests: 2}}).after
+  const metrics = item => [
+    {value: item.data.lines, unit: 'lines'},
+    {value: item.data.tests, unit: 'tests', icon: 'flask-conical'},
+  ]
+  const row = {before, after}
+  const drawing = {props: {metrics, textScale: 1}, kindOf: () => undefined}
+  const width = graphCardWidth(row, {metrics})
+  assert.equal(width, graphCardWidth({before}, {metrics}))
+  const layout = (local, diff, size) => cardLinesLayout({...row, local, width: size, height: 60}, local ? after : before, drawing, diff)
+  const start = layout(0, false, width)
+  assert.deepEqual(start.metrics, layout(1, false, width).metrics)
+  const card = diffCardText({...row, metrics})
+  assert.ok(card.width > width)
+  const text = layout(1, true, card.width)
+  assert.ok(text.textRight - text.kindLeft >= cardTextWidth('service', 'prose'))
+  const markup = renderToStaticMarkup(createElement(HeaderMetrics, {text, diff: true, local: 1}))
+  assert.match(markup, /data-card-icon="flask-conical"/u)
+  assert.match(markup, /pk-svg-was[^>]*>1200<\/tspan><tspan[^>]*>\s*→\s*<\/tspan><tspan class="pk-svg-now"[^>]*>8<\/tspan> lines/u)
+  assert.match(markup, /text-anchor="end">2 tests/u)
 })
 
 test('the graph renderer docs list exactly the card icons', () => {

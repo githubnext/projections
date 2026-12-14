@@ -3,6 +3,26 @@ import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {cardLabelLines, cardTextMetrics, labelRoom, titleLines} from '../../card-text.js'
 import type {GraphCanvasProps} from './props.js'
+import {cardSection, type CardBand} from '../../graph-canvas/band.js'
+import {bandMetrics} from '../../constants.js'
+
+/** Measure once, then share the placed rows with the drawing. */
+export function cardSections(
+  rows: readonly EntityChange<Entity>[],
+  band: CardBand | undefined,
+  widths: ReadonlyMap<string, number>,
+  scale: number,
+  diff: boolean,
+  locale?: string,
+): Map<string, ReturnType<typeof cardSection>> | undefined {
+  if (!band) return undefined
+  const result = new Map<string, ReturnType<typeof cardSection>>()
+  for (const row of rows) {
+    const section = cardSection(row, band, widths.get(row.id) ?? bandMetrics.width, scale, diff, locale)
+    if (section.height) result.set(row.id, section)
+  }
+  return result
+}
 
 /**
  * How much taller each card grows for its label's wrapped lines (see `GraphCanvasProps.labelLines`, `titleLines` by

@@ -14,6 +14,9 @@ import {ReachView, useReachTable} from './reach-view.js'
 import {boundaryKind} from './reach.js'
 import {graphKindLabel} from '../kind-labels.js'
 import {useDossier, withSource} from './dossier-view.js'
+import {sourceLine} from './dossier-controls.js'
+
+const isSource = (entity: Entity, subtitle: string) => sourceLine(entity) === subtitle
 
 /**
  * Containment is drawn as boundaries, so it is no figure of the summary bar, which counts the components by kind; nor
@@ -150,12 +153,11 @@ export function ArchitectureRenderer(props: RendererProps) {
   const synthetic = useMemo(() => (id: string) => view.synthetic.has(id), [view])
   const compact = useMemo(() => (row: {id: string}) => view.synthetic.has(row.id), [view])
   const prose = useMemo(() => (entity: Entity) => view.synthetic.has(entity.id), [view])
-  const dossier = useDossier(props.scope?.all ?? model, model, props.controls, view.synthetic, noun, locale)
+  const dossier = useDossier(props.scope?.all ?? model, model, props.controls, view.synthetic, noun, locale, props.kindIcons)
   const extraControls = useMemo(() => {
     const controls = [...(reach ? viewControls : []), ...(view.collapsible ? componentsControls : []), ...dossier.controls]
     return controls.length ? controls : undefined
   }, [reach, view.collapsible, dossier.controls])
-  const kindBadges = dossier.badges
   // A component selected elsewhere (the host's table, the other pane) opens the boundary that hides it.
   // Activating a card, or opening the card that hides a component, keeps that card's place on screen.
   const activate = (boundaries: readonly string[]) => {
@@ -259,7 +261,8 @@ export function ArchitectureRenderer(props: RendererProps) {
         kindLine={kindLine}
         kindIcon={kindIcon}
         kindSubtitle={kindSubtitle}
-        kindBadges={kindBadges}
+        band={dossier.band}
+        sourceSubtitle={source ? isSource : undefined}
         leadingFields={aspire ? conditionFields : undefined}
         prose={prose}
         compact={compact}

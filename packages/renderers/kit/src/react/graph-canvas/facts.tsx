@@ -41,7 +41,8 @@ export function CardBadges({node, drawing}: {node: TransitionNode; drawing: Draw
   const grow = props.badgeGrowth?.get(node.id)
   if (grow === undefined || grow === 0 || !props.badges) return null
   const [before, after] = [node.before, node.after].map(side => (side ? (props.badges!(side) ?? []) : []))
-  const top = node.height / 2 - (props.comparing ? cardFooterHeight : 0) - grow - badgeMetrics.gap
+  const top =
+    node.height / 2 - (props.comparing ? cardFooterHeight : 0) - (props.sections?.get(node.id)?.height ?? 0) - grow - badgeMetrics.gap
   const left = -node.width / 2 + cardTextMetrics.inset
   const room = badgeRoom(node.width)
   const group = (

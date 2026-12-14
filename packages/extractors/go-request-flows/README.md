@@ -134,7 +134,9 @@ const tools requestflows.Namespace = "tool"
 // its name says so.
 func classify(_, callee *types.Func) (requestflows.Verdict, requestflows.Boundary) {
 	if strings.HasSuffix(callee.Pkg().Path(), "/internal/storage") {
-		return requestflows.Cross, requestflows.Boundary{System: "Storage", Write: strings.HasPrefix(callee.Name(), "Put")}
+		return requestflows.Cross, requestflows.Boundary{
+			System: "Storage", Write: strings.HasPrefix(callee.Name(), "Put"), Category: "storage",
+		}
 	}
 	return requestflows.Follow, requestflows.Boundary{}
 }
@@ -152,6 +154,11 @@ func main() {
 	})
 }
 ```
+
+`BoundaryReach` adds `data.category` to each outside boundary: `http` for web
+services, `database`, `cache` or `storage` for those stores, and `service`
+otherwise. A classifier can specify its own `Category` and optional `Icon`
+(`data.icon`) without changing the boundary's ID or label.
 
 ```json
 {

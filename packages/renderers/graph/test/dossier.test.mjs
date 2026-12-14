@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {dossierBadges, dossierFacts, flags, reaches, runsIn} from '../node_modules/.cache/test/architecture/dossier.js'
+import {dossierBand, dossierFacts, flags, reaches, runsIn} from '../node_modules/.cache/test/architecture/dossier.js'
 import {dossierGraph} from '../node_modules/.cache/test/architecture/dossier-graph.js'
 import {dossierControls, dossierOptions, sourceLine} from '../node_modules/.cache/test/architecture/dossier-controls.js'
 
@@ -149,27 +149,23 @@ test("a component's flags are those it and its callers within so many calls chec
   assert.deepEqual(flags(graph, 'api.placeOrder', 0), ['flag:checkout_v2'])
 })
 
-test("each card's facts are captioned rows, and only components inside a boundary have them", () => {
+test("a component's band preserves all entries, overrides their icons and describes an empty reach", () => {
   const graph = dossierGraph(flows())
   const options = {runsIn: true, reaches: true, reachCalls: 5, flags: true, flagCalls: 3}
   const noun = kind => (kind === 'background' ? {singular: 'background loop', plural: 'background loops'} : undefined)
-  const text = badges => badges.map(badge => (typeof badge === 'string' ? badge : badge.text))
   const charge = graph.entities.get('orders.charge')
-  assert.deepEqual(text(dossierBadges(graph, charge, options, noun)), [
-    'Runs in',
-    'background:retry',
-    'background loop +1',
-    'Reaches',
-    'Payments',
-    'Flags',
-    'flag:checkout_v2',
+  const [entry, systems, gates] = dossierBand(graph, charge, options, noun, 'en', new Map([['background', 'workflow']]))
+  assert.deepEqual(entry.items, [
+    {name: 'background:retry', note: 'background loop', icon: 'workflow'},
+    {name: 'route:POST /orders', note: 'route', icon: 'route'},
   ])
-  assert.deepEqual(text(dossierBadges(graph, graph.entities.get('orders.save'), {...options, reachCalls: 0}, noun)).slice(3, 5), [
-    'Reaches',
-    'nothing outside within 0 calls',
-  ])
-  assert.deepEqual(dossierBadges(graph, graph.entities.get('route:POST /orders'), options, noun), [])
-  assert.deepEqual(dossierBadges(graph, charge, dossierOptions({}), noun), [])
+  assert.deepEqual(systems.discs, [{name: 'Payments', group: 'Service', icon: 'server'}])
+  assert.deepEqual(gates.items, [{name: 'flag:checkout_v2'}])
+  const empty = dossierBand(graph, graph.entities.get('orders.save'), {...options, reachCalls: 0}, noun)[1]
+  assert.deepEqual(empty.discs, [])
+  assert.equal(empty.empty, 'nothing outside within 0 calls')
+  assert.deepEqual(dossierBand(graph, graph.entities.get('route:POST /orders'), options, noun), [])
+  assert.deepEqual(dossierBand(graph, charge, dossierOptions({}), noun), [])
 })
 
 test('the facts are offered when a revision can say them, off until asked for, and a card can name its source line', () => {

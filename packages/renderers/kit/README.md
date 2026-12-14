@@ -13,6 +13,22 @@ entries. It adds presentation machinery on top of the
 [renderer SDK](../sdk/README.md); renderers built with it are ordinary sandboxed
 bundles. It has no design-system, GitHub or network dependency.
 
+## Graph card sections
+
+`GraphCanvas` accepts `band(entity)` below its body and above the status footer.
+Return each revision's complete `CardBandRow[]`. Match rows by unique label and
+items by name; order identifiers nearest first. A row with `more` prefers a
+changed identifier. A row of `GlyphDisc`s groups by `group`, wraps stacks to the
+card width and names every disc in the card's accessible label. `systemDisc`
+resolves optional category and icon data without accepting markup. For example:
+
+```ts
+const band: CardBand = entity => [
+  {label: 'Owner', icon: 'users', items: [{name: entity.label}]},
+  {label: 'Stores', icon: 'database', discs: [systemDisc('Orders', 'table'), systemDisc('Invoices', 'database')], empty: 'No stores'},
+]
+```
+
 ## Entry points
 
 <!-- prettier-ignore -->

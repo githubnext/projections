@@ -112,10 +112,15 @@ Conventions most teams have are a pass each:
 
   Its output is stable API that views read:
 
-  | Item         | ID                                   | Kind       | Data                                      |
-  | ------------ | ------------------------------------ | ---------- | ----------------------------------------- |
-  | Boundary     | `boundary:<system slug>:call\|write` | `boundary` | `system` (as declared), `write` (boolean) |
-  | Relationship | `reaches:<entry>->boundary:…`        | `reaches`  | `via` and `path`, both volatile           |
+  | Item         | ID                                   | Kind       | Data                                           |
+  | ------------ | ------------------------------------ | ---------- | ---------------------------------------------- |
+  | Boundary     | `boundary:<system slug>:call\|write` | `boundary` | `system`, `write`, `category`, optional `icon` |
+  | Relationship | `reaches:<entry>->boundary:…`        | `reaches`  | `via` and `path`, both volatile                |
+
+  `data.category` is `http` for a `web-service`, the sink kind for `database`,
+  `cache` and `storage`, and `service` otherwise, including `cloud-service`. A
+  classifier can set `Boundary.Category` (default `service`) and `Boundary.Icon`
+  (omitted when empty). Neither changes the boundary ID.
 
   A `reaches` goes from any entry point, whatever its namespace, to a boundary;
   a read is a `call`. Read whether it writes from `data.write`. The built-in

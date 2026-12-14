@@ -1,5 +1,6 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import {cardTextMetrics} from '../card-text.js'
+import type {CardMetrics} from '../card-metrics.js'
 import {changedValueLines} from '../constants.js'
 import type {FieldLine} from '../diff/lines.js'
 import type {StatusPart} from '../emphasis.js'
@@ -83,6 +84,8 @@ export interface DiffCardInput {
   icon?: boolean | undefined
   /** A short identifier at the right of the kind line, per revision (see `GraphCanvasProps.detail`). */
   detail?: ((entity: Entity) => string | undefined) | undefined
+  /** Header metrics, measured including their value transitions (see `GraphCanvasProps.metrics`). */
+  metrics?: CardMetrics | undefined
   /** The label is human language, drawn in sans. */
   prose?: boolean
   /**

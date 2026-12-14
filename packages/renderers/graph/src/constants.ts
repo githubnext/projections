@@ -36,21 +36,12 @@ export const reachRowLimit = 12
 
 // architecture/dossier.ts
 
-/**
- * A component run from more entry points than this is shared: its card counts them and their kinds rather than naming
- * the nearest, which says little of a utility hundreds of flows run.
- */
-export const sharedEntryPoints = 16
 /** How many calls away a card's **Reaches** looks for the outside systems a component reaches, unless the definition says. */
 export const defaultReachCalls = 5
 /** How many calls up a card's **Flags** looks for the flags its callers check, unless the definition says. */
 export const defaultFlagCalls = 3
 /** The most calls either fact can be set to look: past ten, a large service's call graph joins nearly every path. */
 export const factCallLimit = 10
-/** A card names this many flags, then counts the rest (`+3`). */
-export const flagsNamed = 2
-/** A card names this many outside systems, then counts the rest. */
-export const systemsNamed = 6
 
 // dependencies/view.tsx
 

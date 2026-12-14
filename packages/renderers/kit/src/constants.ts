@@ -127,6 +127,20 @@ export const cardTextMetrics = {
  * text longer than the widest card holds is cut short with an ellipsis, and the card's tooltip has it whole.
  */
 export const cardWidthRange = {min: 112, max: 216} as const
+/** A recessed card section: room for a leading icon, rows, and overlapping system discs. */
+export const bandMetrics = {
+  width: 320,
+  leading: 22,
+  top: 8,
+  bottom: 10,
+  row: 20,
+  gap: 7,
+  groupGap: 12,
+  disc: 20,
+  stride: 15,
+  labelGap: 5,
+  glyph: 12,
+} as const
 /**
  * A card's subtitle (see `GraphCanvasProps.subtitle`): human text under the label, `line` apart, its first baseline
  * `gap` under the text above it, on at most `lines` lines.

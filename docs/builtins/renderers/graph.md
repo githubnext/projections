@@ -314,20 +314,20 @@ the canvas:
 
   <!-- card-icons -->
 
-  `activity`, `app-window`, `application`, `binary`, `blocks`, `book-open`,
-  `bot`, `box`, `boxes`, `braces`, `brain`, `bytecode`, `cable`, `chart-bar`,
-  `cloud`, `code`, `code-xml`, `command`, `component`, `container`, `cpu`,
-  `credential`, `database`, `event`, `file`, `file-code`, `file-text`,
-  `flask-conical`, `folder`, `folder-tree`, `gauge`, `git-branch`,
+  `activity`, `app-window`, `application`, `arrow-up-right`, `binary`, `blocks`,
+  `book-open`, `bot`, `box`, `boxes`, `braces`, `brain`, `bytecode`, `cable`,
+  `chart-bar`, `cloud`, `code`, `code-xml`, `command`, `component`, `container`,
+  `cpu`, `credential`, `database`, `event`, `file`, `file-code`, `file-text`,
+  `flag`, `flask-conical`, `folder`, `folder-tree`, `gauge`, `git-branch`,
   `git-compare`, `git-merge`, `git-pull-request`, `globe`, `hammer`,
   `hard-drive`, `host`, `job`, `key-round`, `layers`, `layout-dashboard`,
   `library`, `list-tree`, `lock`, `mail`, `message-square`, `module`, `monitor`,
   `namespace`, `network`, `other`, `package`, `page`, `palette`, `panel-right`,
-  `pickaxe`, `play`, `plug`, `plugin`, `policy`, `process`, `puzzle`, `rocket`,
-  `route`, `scan`, `scan-search`, `schema`, `search`, `server`, `setting`,
-  `settings`, `shapes`, `shield`, `smartphone`, `sparkles`, `square-terminal`,
-  `symbol`, `table`, `terminal`, `test-tube`, `user`, `users`, `webhook`,
-  `workflow`, `workload`, `wrench`, `zap`
+  `pickaxe`, `play`, `plug`, `plugin`, `policy`, `process`, `puzzle`,
+  `refresh-cw`, `rocket`, `route`, `scan`, `scan-search`, `schema`, `search`,
+  `server`, `setting`, `settings`, `shapes`, `shield`, `smartphone`, `sparkles`,
+  `square-terminal`, `symbol`, `table`, `terminal`, `test-tube`, `user`,
+  `users`, `webhook`, `workflow`, `workload`, `wrench`, `zap`
 
   <!-- end card-icons -->
 
@@ -338,10 +338,10 @@ the canvas:
   step; Diff mode displays the After icon and notes the change alongside other
   field updates.
 
-- **Size by** displays a numeric field's value compactly (such as `12K`) on the
-  right of each card's kind line, with the legend explaining what the number
-  represents (`Number on each card: tokens`). Cards keep a uniform width so
-  columns stay aligned, and value changes crossfade during their step.
+- **Size by** shows one compact value (`12K`) beside the kind. The legend names
+  its field. To show units or several numbers, set
+  [`metrics`](../../guides/architecture-card-facts.md#card-header-metrics)
+  instead.
 - **Badges** renders a field's values as compact monospace pills beneath the
   label—one per list item, a single string or number, or the field's name for a
   `true` boolean—expanding the card as rows wrap.
@@ -353,19 +353,20 @@ the canvas:
   (for example, where a component runs).
 
 In **Diff** mode, a modified card only lists `data` changes that aren't already
-shown inline (size, badges, labels, highlights, and tags display their own
-diffs), summarizing nested object changes in one line (`2 more fields changed`)
-with full details in the host's details panel. A list that changed in one or two
-places shows each place by its path (`payload[5].type: string → number`), and a
-value too long for the card shows only the part that changed, with `…` for the
-rest. A modified relationship's changes are listed on the card it points to, led
-by the card it comes from, and by its kind when relationships of more than one
-kind join the same two cards (`← webfrontend (waits for) conditional`), so an
-Aspire resource's reference and wait for another read apart. Relationships carry
-no labels, except where relationships of more than one kind join two cards: they
-are drawn as one arrow labelled with each kind (`references · waits for`), in
-the words the extraction's vocabulary declares, or, where they changed
-differently, as an arrow and a label each.
+shown inline (size, metrics, badges, labels, highlights, and tags display their
+own diffs), summarizing nested object changes in one line
+(`2 more fields changed`) with full details in the host's details panel. A list
+that changed in one or two places shows each place by its path
+(`payload[5].type: string → number`), and a value too long for the card shows
+only the part that changed, with `…` for the rest. A modified relationship's
+changes are listed on the card it points to, led by the card it comes from, and
+by its kind when relationships of more than one kind join the same two cards
+(`← webfrontend (waits for) conditional`), so an Aspire resource's reference and
+wait for another read apart. Relationships carry no labels, except where
+relationships of more than one kind join two cards: they are drawn as one arrow
+labelled with each kind (`references · waits for`), in the words the
+extraction's vocabulary declares, or, where they changed differently, as an
+arrow and a label each.
 
 - **Color by** adds a colored accent stripe along each card's leading edge based
   on its kind or a field value (booleans show the field name or `not <field>`).

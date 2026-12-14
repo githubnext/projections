@@ -13,15 +13,16 @@ import type {DiffCardText} from '../../diff-card/metrics.js'
 import type {FieldLine} from '../../diff/lines.js'
 import {relationshipFieldLines} from '../../graph-canvas/relationship-fields.js'
 import {graphEntityLimit, type GraphCanvasProps} from './props.js'
-import {focusedEntityLimit} from '../../constants.js'
+import {bandMetrics, focusedEntityLimit} from '../../constants.js'
 import {graphCap, type GraphCap} from '../../graph-canvas/cap.js'
 import {LaidOutGraph} from './laid-out-graph.js'
 import {sameItems} from './same-items.js'
 import {expanderMetrics} from './entity-card.js'
 import {badgeCardWidth, badgeGrowth} from '../../graph-canvas/badges.js'
+import type {cardSection} from '../../graph-canvas/band.js'
 import {fanInWidths} from '../../graph-canvas/fan-in.js'
 import {subtitleGrowth} from './subtitle.js'
-import {labelGrowth, totalGrowth} from './card-growth.js'
+import {cardSections, labelGrowth, totalGrowth} from './card-growth.js'
 import {useMassFolds} from './mass-folds.js'
 import {compactCards} from './compact-cards.js'
 import {useNeighbourGroups} from './neighbour-groups.js'
@@ -151,6 +152,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
     props.kindLine,
     props.kindLabel,
     props.detail,
+    props.metrics,
     props.prose,
     props.describeStatus,
     props.synthetic,
@@ -158,7 +160,11 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
   ]
   const [text, setText] = useState({inputs: textInputs, props})
   if (!sameItems(text.inputs, textInputs)) setText({inputs: textInputs, props})
-  const badgeWidth = useMemo(() => badgeCardWidth(model.entities, badges, textScale), [model, badges, textScale])
+  const {band, locale} = props
+  const badgeWidth = useMemo(
+    () => Math.max(band ? bandMetrics.width : 0, badgeCardWidth(model.entities, badges, textScale)),
+    [band, model, badges, textScale],
+  )
   // Compact cards keep their own one-line size in every layout, and leave the other cards' shared width alone.
   const compact = useMemo(() => compactCards(model, text.props, textScale), [model, text, textScale])
   const sized = useMemo(() => model.entities.filter(row => !compact.has(row.id)), [model, compact])
@@ -173,6 +179,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
         kind: kindLine?.(entity) ?? entityKindLine(entity.kind, kindLabel?.(entity.kind)),
         icon: hasIcon(row, icon),
         detail,
+        metrics: text.props.metrics,
         prose: prose?.(entity) ?? false,
         labelLines: text.props.labelLines,
         fields: fields?.get(row.id),
@@ -194,7 +201,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
     if (cards) return new Map([...fanInWidths(model, new Map([...cards].map(([id, card]) => [id, card.width])), orientation), ...own])
     const {kindLine, kindLabel, detail, prose, describeStatus} = text.props
     const status = describeStatus && ((row: EntityChange<Entity>) => describeStatus(statusNode(row)))
-    const rowText = {kindLine, kindLabel, detail, prose, icon, status, comparing, textScale, labelLines}
+    const rowText = {kindLine, kindLabel, detail, metrics: text.props.metrics, prose, icon, status, comparing, textScale, labelLines}
     const width = Math.max(
       badgeWidth,
       cardWidthRange.min,
@@ -208,15 +215,19 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
     [badges, model, widths, textScale],
   )
   const subtitleRows = useMemo(
-    () => (subtitle ? subtitleGrowth(model.entities, subtitle, widths, textScale) : undefined),
-    [subtitle, model, widths, textScale],
+    () => (subtitle ? subtitleGrowth(model.entities, subtitle, widths, textScale, props.sourceSubtitle) : undefined),
+    [subtitle, model, widths, textScale, props.sourceSubtitle],
   )
   // Diff cards lay out their text whole, wrapped labels and all.
   const labelRows = useMemo(
     () => (cards ? undefined : labelGrowth(model.entities, text.props, widths, textScale, row => expanderRoom(text.props, row))),
     [cards, model, text, widths, textScale],
   )
-  const grow = useMemo(() => totalGrowth(badgeRows, labelRows, subtitleRows), [badgeRows, labelRows, subtitleRows])
+  const sections = useMemo(() => cardSections(sized, band, widths, textScale, diff, locale), [sized, band, widths, textScale, diff, locale])
+  const grow = useMemo(
+    () => totalGrowth(badgeRows, labelRows, subtitleRows, sections && new Map([...sections].map(([id, section]) => [id, section.height]))),
+    [badgeRows, labelRows, subtitleRows, sections],
+  )
   // Routes drawn in different colors (`relationshipColor`) never share a port or a trunk.
   const {relationshipColor} = props
   const inputs = useMemo(
@@ -296,6 +307,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
           cards,
           textScale,
           badgeGrowth: badgeRows,
+          sections,
           subtitleGrowth: subtitleRows,
           stale: !ready,
         }
@@ -313,6 +325,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
       cards={shown.cards}
       textScale={shown.textScale}
       badgeGrowth={shown.badgeGrowth}
+      sections={shown.sections}
       subtitleGrowth={shown.subtitleGrowth}
       stale={shown.stale}
       busy={!ready}
@@ -339,6 +352,7 @@ interface Drawn {
   cards: ReadonlyMap<string, DiffCardText> | undefined
   textScale: number
   badgeGrowth: ReadonlyMap<string, number> | undefined
+  sections: ReadonlyMap<string, ReturnType<typeof cardSection>> | undefined
   subtitleGrowth: ReadonlyMap<string, number> | undefined
   /** Whether `transition` was laid out for earlier props than `props` (see `LaidOutGraphProps.stale`). */
   stale: boolean
@@ -356,6 +370,7 @@ const drawnFields = [
   'cards',
   'textScale',
   'badgeGrowth',
+  'sections',
   'subtitleGrowth',
   'stale',
 ] as const satisfies readonly (keyof Drawn)[]

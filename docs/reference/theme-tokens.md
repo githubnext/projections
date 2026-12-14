@@ -119,6 +119,10 @@ them as `--projections-<name>` after `applyEnvironment`.
 | `--projections-color-moved-emphasis` | <span class="docs-swatch" style="background: #7447c8"></span> `#7447c8` | <span class="docs-swatch" style="background: #b298f9"></span> `#b298f9` |
 | `--projections-color-moved-border` | <span class="docs-swatch" style="background: #8a64d4"></span> `#8a64d4` | <span class="docs-swatch" style="background: #8a72d0"></span> `#8a72d0` |
 | `--projections-color-highlight` | <span class="docs-swatch" style="background: #c3ebf8"></span> `#c3ebf8` | <span class="docs-swatch" style="background: #003a48"></span> `#003a48` |
+| `--projections-color-added-inset` | <span class="docs-swatch" style="background: #c9efd0"></span> `#c9efd0` | <span class="docs-swatch" style="background: #51c67220"></span> `#51c67220` |
+| `--projections-color-removed-inset` | <span class="docs-swatch" style="background: #ffd6cf"></span> `#ffd6cf` | <span class="docs-swatch" style="background: #f66d6720"></span> `#f66d6720` |
+| `--projections-color-modified-inset` | <span class="docs-swatch" style="background: #ffdebb"></span> `#ffdebb` | <span class="docs-swatch" style="background: #edb34520"></span> `#edb34520` |
+| `--projections-color-moved-inset` | <span class="docs-swatch" style="background: #e6ddff"></span> `#e6ddff` | <span class="docs-swatch" style="background: #b298f920"></span> `#b298f920` |
 | `--projections-color-added-highlight` | <span class="docs-swatch" style="background: #b2e7bc"></span> `#b2e7bc` | <span class="docs-swatch" style="background: #51c67266"></span> `#51c67266` |
 | `--projections-color-removed-highlight` | <span class="docs-swatch" style="background: #ffc4bb"></span> `#ffc4bb` | <span class="docs-swatch" style="background: #f66d6766"></span> `#f66d6766` |
 | `--projections-color-modified-highlight` | <span class="docs-swatch" style="background: #fbce9f"></span> `#fbce9f` | <span class="docs-swatch" style="background: #edb34566"></span> `#edb34566` |

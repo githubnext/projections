@@ -9,6 +9,7 @@ import {fieldLineWords, type FieldLine} from '../../diff/lines.js'
 import type {KindLineText} from '../../card-text.js'
 import type {GraphCanvasProps} from './props.js'
 import {badgeText} from '../../graph-canvas/badges.js'
+import type {cardSection} from '../../graph-canvas/band.js'
 import type {GraphCap} from '../../graph-canvas/cap.js'
 
 export type LaidOutGraphProps = GraphCanvasProps & {
@@ -21,6 +22,7 @@ export type LaidOutGraphProps = GraphCanvasProps & {
   textScale: number
   /** How much each card grows for its badge rows (see `GraphCanvasProps.badges`). */
   badgeGrowth: ReadonlyMap<string, number> | undefined
+  sections?: ReadonlyMap<string, ReturnType<typeof cardSection>> | undefined
   /** How much each card grows for its subtitle (see `GraphCanvasProps.subtitle`). */
   subtitleGrowth: ReadonlyMap<string, number> | undefined
   /**
@@ -81,6 +83,13 @@ export function drawing(props: LaidOutGraphProps, diff: boolean, inset: number, 
     const facts = [props.subtitle?.(entity), props.accent?.(entity)?.label, ...(props.badges?.(entity) ?? []).map(badgeText)].filter(
       Boolean,
     )
+    const section = props.sections?.get(node.id)
+    const content = !diff && entity === node.before ? section?.before : section?.after
+    for (const line of content?.lines ?? []) {
+      if (line.icon) facts.push(line.label)
+      if (line.discs) facts.push(...line.discs.map(disc => [disc.mark, disc.name].filter(Boolean).join(' ')))
+      else facts.push(line.details ?? [line.mark, line.whole].filter(Boolean).join(' '))
+    }
     const told = facts.length ? `, ${facts.join(', ')}` : ''
     return `${selectable ? 'Inspect ' : ''}${kind ? `${kind} ` : ''}${entity.label}${told}${comparing ? `, ${describe(node)}${was}${changed}` : ''}`
   }

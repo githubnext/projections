@@ -1,10 +1,19 @@
 // What a reviewer asks of a component, read from the architecture's own relationships: the entry points whose flows run
 // it (**Runs in**), the outside systems it reaches within a few calls (**Reaches**) and the feature flags it or its
-// callers check (**Flags**), as captioned rows of badges on its card.
+// callers check (**Flags**), as a recessed section on its card.
 import type {Entity} from '@githubnext/projections-schemas'
-import {compareIds, type CardBadge, type ComparisonModel, type SummaryNoun} from '@githubnext/projections-renderer-kit'
+import {
+  compareIds,
+  entryIcons,
+  isCardIconName,
+  systemDisc,
+  type CardBandRow,
+  type ComparisonModel,
+  type SummaryNoun,
+} from '@githubnext/projections-renderer-kit'
 import type {DossierGraph} from './dossier-graph.js'
-import {flagsNamed, sharedEntryPoints, systemsNamed} from '../constants.js'
+
+const byKind = new Map(Object.entries(entryIcons))
 
 /** Which facts each card shows, and how many calls each looks. */
 export interface DossierOptions {
@@ -87,54 +96,46 @@ export function dossierFacts(graphs: readonly DossierGraph[]): DossierFacts {
 const counted = (count: number, singular: string, plural: string, locale: string | undefined) =>
   `${count.toLocaleString(locale)} ${count === 1 ? singular : plural}`
 
-/** The badges of one component's facts in one revision's graph: none for a component outside every boundary. */
-export function dossierBadges(
+/** Full membership in one revision: the band compares both sets before choosing which names to show. */
+export function dossierBand(
   graph: DossierGraph,
   entity: Entity,
   options: DossierOptions,
   noun: (kind: string) => SummaryNoun | undefined,
   locale?: string,
-): CardBadge[] {
+  icons?: ReadonlyMap<string, string>,
+): CardBandRow[] {
   if (!graph.contained.has(entity.id) || graph.entryKinds.has(entity.kind)) return []
-  const badges: CardBadge[] = []
+  const rows: CardBandRow[] = []
   const word = (kind: string) => noun(kind)?.singular ?? kind
   if (options.runsIn) {
     const entries = runsIn(graph, entity.id)
-    const nearest = entries[0] && graph.entities.get(entries[0].id)
-    if (entries.length > sharedEntryPoints) {
-      const kinds = new Set(entries.map(entry => graph.entities.get(entry.id)?.kind))
-      badges.push(
-        {text: 'Runs in', tone: 'caption'},
-        {
-          text: `${counted(entries.length, 'entry point', 'entry points', locale)} of ${counted(kinds.size, 'kind', 'kinds', locale)}`,
-          prose: true,
-          tone: 'note',
-        },
-      )
-    } else if (nearest) {
-      // One note, kind and count together: nothing follows words whose width is only estimated.
-      const more = entries.length > 1 ? ` +${(entries.length - 1).toLocaleString(locale)}` : ''
-      badges.push({text: 'Runs in', tone: 'caption'}, nearest.label, {text: `${word(nearest.kind)}${more}`, prose: true, tone: 'note'})
-    }
+    const items = entries.map(({id}) => {
+      const entry = graph.entities.get(id)
+      if (!entry) throw new Error(`Missing entry point: ${id}`)
+      const custom = icons?.get(entry.kind)
+      const fallback = byKind.get(entry.kind) ?? 'play'
+      return {name: entry.label, icon: isCardIconName(custom) ? custom : fallback, note: word(entry.kind)}
+    })
+    if (items.length) rows.push({label: 'Runs in', icon: 'play', items})
   }
   if (options.reaches) {
     const systems = reaches(graph, entity.id, options.reachCalls)
-    badges.push({text: 'Reaches', tone: 'caption'})
-    if (!systems.length) {
-      const within = counted(options.reachCalls, 'call', 'calls', locale)
-      badges.push({text: `nothing outside within ${within}`, prose: true, tone: 'note'})
-    }
-    for (const {system} of systems.slice(0, systemsNamed)) badges.push({text: system, prose: true})
-    if (systems.length > systemsNamed) badges.push({text: `+${(systems.length - systemsNamed).toLocaleString(locale)}`, tone: 'note'})
+    const discs = systems.map(({system}) => {
+      const sink = graph.systems.get(system)
+      const kind = sink?.kind === 'web-service' ? 'http' : sink?.kind
+      return systemDisc(system, sink?.data?.category ?? kind, sink?.data?.icon)
+    })
+    const within = counted(options.reachCalls, 'call', 'calls', locale)
+    rows.push({label: 'Reaches', icon: 'arrow-up-right', discs, empty: `nothing outside within ${within}`})
   }
   if (options.flags) {
     const checked = flags(graph, entity.id, options.flagCalls)
-    if (checked.length) badges.push({text: 'Flags', tone: 'caption'}, ...checked.slice(0, flagsNamed))
-    if (checked.length > flagsNamed) {
-      badges.push({text: `+${(checked.length - flagsNamed).toLocaleString(locale)}`, tone: 'note'})
+    if (checked.length) {
+      rows.push({label: 'Flags', icon: 'flag', items: checked.map(name => ({name})), more: {singular: 'flag', plural: 'flags'}})
     }
   }
-  return badges
+  return rows
 }
 
 /**

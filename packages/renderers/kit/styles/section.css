@@ -1,0 +1,57 @@
+/* The band deepens the body's own tint. Containers with changed values stay neutral (nesting.css). */
+.pk .graph-node[data-change='removed']:has(> .node-section, > [data-card-metric]) .node-kind.pk-diff-text {
+  --pk-text-decoration: none;
+  text-decoration: none;
+}
+.node-section-fill {
+  fill: var(--inset);
+}
+.graph-node:has(> .node-emphasis) .node-section-fill.added {
+  fill: var(--projections-color-added-inset);
+}
+.graph-node:has(> .node-emphasis) .node-section-fill.removed {
+  fill: var(--projections-color-removed-inset);
+}
+.graph-node:has(> .node-emphasis) .node-section-fill.modified {
+  fill: var(--projections-color-modified-inset);
+}
+.graph-node:has(> .node-emphasis) .node-section-fill.renamed {
+  fill: var(--projections-color-moved-inset);
+}
+.node-section line {
+  stroke: var(--border);
+  stroke-width: var(--stroke);
+}
+.node-section text {
+  font-size: var(--projections-font-size-xs);
+  fill: var(--text);
+}
+.node-section .node-note {
+  fill: var(--muted);
+}
+.node-section text[data-change] {
+  fill: var(--pk-change-ink);
+}
+.node-section text[data-change='removed'] {
+  text-decoration: line-through;
+}
+.node-disc {
+  color: var(--muted);
+}
+.node-disc > circle {
+  fill: var(--raised);
+  stroke: var(--border-emphasis);
+}
+.node-disc[data-change] {
+  color: var(--pk-change-ink);
+}
+.node-disc[data-change] > circle {
+  fill: var(--pk-region-fill);
+  stroke: var(--pk-region-edge);
+}
+.node-disc[data-change='removed'] > circle {
+  stroke-dasharray: 3 2;
+}
+.node-disc .node-icon {
+  color: inherit;
+}

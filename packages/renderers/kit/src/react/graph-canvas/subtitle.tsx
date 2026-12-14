@@ -2,7 +2,8 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import {type EntityChange, keyed, wrapAttribute} from '@githubnext/projections-renderer-sdk/presentation'
 import type {TransitionNode} from '../../graph-transition.js'
-import {cardTextMetrics, proseLines, subtitleMetrics} from '../../card-text.js'
+import {cardTextMetrics, cutText, proseLines, subtitleMetrics} from '../../card-text.js'
+import type {GraphCanvasProps} from './props.js'
 import type {Drawing} from './drawing.js'
 import {isShown} from '../../policy/emphasis.js'
 import {revisionMix} from './revision-mix.js'
@@ -20,9 +21,11 @@ export function subtitleOf(
   subtitle: (entity: Entity) => string | undefined,
   width: number,
   textScale: number,
+  source?: GraphCanvasProps['sourceSubtitle'],
 ): string[] {
   const text = entity && subtitle(entity)
   if (!text) return []
+  if (source?.(entity, text)) return [cutText(text, Math.floor(subtitleRoom(width) / (cardTextMetrics.monoAdvance * textScale)))]
   const lines = proseLines(text, subtitleRoom(width), textScale)
   return lines.map((line, index) => (index < lines.length - 1 ? `${line} ` : line))
 }
@@ -36,11 +39,12 @@ export function subtitleGrowth(
   subtitle: (entity: Entity) => string | undefined,
   widths: ReadonlyMap<string, number>,
   textScale: number,
+  source?: GraphCanvasProps['sourceSubtitle'],
 ): Map<string, number> {
   const growth = new Map<string, number>()
   for (const row of rows) {
     const width = widths.get(row.id) ?? 0
-    const lines = Math.max(...[row.before, row.after].map(side => subtitleOf(side, subtitle, width, textScale).length))
+    const lines = Math.max(...[row.before, row.after].map(side => subtitleOf(side, subtitle, width, textScale, source).length))
     if (lines) growth.set(row.id, lines * subtitleMetrics.line)
   }
   return growth
@@ -57,10 +61,17 @@ export function CardSubtitle({node, drawing, baseline}: {node: TransitionNode; d
   const growth = props.subtitleGrowth?.get(node.id)
   if (!props.subtitle || growth === undefined || growth === 0) return null
   const left = -node.width / 2 + cardTextMetrics.inset
-  const lines = (entity: Entity | undefined) => subtitleOf(entity, props.subtitle!, node.width, props.textScale)
+  const lines = (entity: Entity | undefined) => subtitleOf(entity, props.subtitle!, node.width, props.textScale, props.sourceSubtitle)
   const block = (entity: Entity | undefined, opacity: number, key: string) =>
     isShown(opacity) ? (
-      <text key={key} className="node-subtitle" opacity={opacity}>
+      <text
+        key={key}
+        className="node-subtitle"
+        opacity={opacity}
+        {...(entity && props.sourceSubtitle?.(entity, props.subtitle?.(entity) ?? '')
+          ? {fontFamily: 'var(--projections-font-family-mono)'}
+          : {})}
+      >
         {keyed(lines(entity), line => line).map(([lineKey, line], index) => (
           <tspan
             key={lineKey}

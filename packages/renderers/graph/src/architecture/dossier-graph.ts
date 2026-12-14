@@ -1,4 +1,4 @@
-// One revision of an architecture indexed for its card facts (see `dossierBadges`): each component's flow steps, the
+// One revision of an architecture indexed for its card facts (see `dossierBand`): each component's flow steps, the
 // kinds of its entry points, the flags each component checks, and the outside systems each reaches itself.
 import type {Entity, Extraction} from '@githubnext/projections-schemas'
 import {boundaryKind, reachKind} from './reach-sources.js'
@@ -21,6 +21,8 @@ export interface DossierGraph {
   gates: ReadonlyMap<string, readonly string[]>
   /** The outside systems each component reaches itself, by name, with the calls it takes (one: it calls them). */
   crossings: ReadonlyMap<string, ReadonlyMap<string, number>>
+  /** Boundary or direct sink supplying a system's display metadata. */
+  systems: ReadonlyMap<string, Entity>
   /** The components drawn inside a boundary (a package, a module): the cards the facts are for. */
   contained: ReadonlySet<string>
 }
@@ -78,6 +80,7 @@ export function dossierGraph(extraction: Extraction): DossierGraph {
     }
   }
   const crossings = new Map<string, Map<string, number>>()
+  const systems = new Map<string, Entity>()
   const packageOf = (id: string) => {
     const parent = container.get(id)
     return parent === undefined ? undefined : packageName(entities.get(parent))
@@ -90,6 +93,7 @@ export function dossierGraph(extraction: Extraction): DossierGraph {
     const system = isRecord(boundary.data) && typeof boundary.data.system === 'string' ? boundary.data.system : boundary.label
     const cards = pathCards(relationship.from, strings(data.path), entities, forward, packageOf)
     if (!cards) continue
+    systems.set(system, boundary)
     for (const [index, id] of cards.entries()) credit(crossings, id, system, cards.length - index)
   }
   // A step to a component outside every boundary that leads nowhere further (a store, an outside service) crosses into it.
@@ -98,7 +102,8 @@ export function dossierGraph(extraction: Extraction): DossierGraph {
       const target = entities.get(to)
       if (!target || contained.has(to) || forward.has(to) || flagged.has(to) || entryKinds.has(target.kind)) continue
       credit(crossings, from, target.label, 1)
+      if (!systems.has(target.label)) systems.set(target.label, target)
     }
   }
-  return {entities, forward, backward, entryKinds, gates, crossings, contained}
+  return {entities, forward, backward, entryKinds, gates, crossings, contained, systems}
 }

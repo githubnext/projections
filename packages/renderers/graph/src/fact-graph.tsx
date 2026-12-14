@@ -1,18 +1,29 @@
 // The graph, DAG and architecture presentations: the staged graph canvas with the card facts a definition asks for.
 import {useEffect, useMemo} from 'react'
 import {GraphCanvas, graphCanvasControls, useLegend, type GraphCanvasProps} from '@githubnext/projections-renderer-kit/react'
-import type {CardBadge, ComparisonModel} from '@githubnext/projections-renderer-kit'
+import type {ComparisonModel} from '@githubnext/projections-renderer-kit'
 import type {RendererControl, SubjectIconName} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {labelsInWords} from './label-font.js'
-import {cardChanges, cardFacts, drawnKinds, factControls, factFields, parallelKinds, pointerField, withRelationships} from './facts.js'
+import {
+  cardChanges,
+  cardFacts,
+  drawnKinds,
+  factControls,
+  factFields,
+  metricFields,
+  parallelKinds,
+  pointerField,
+  shownMetrics,
+  withRelationships,
+} from './facts.js'
 import {graphKindLabel} from './kind-labels.js'
 
 /**
- * A graph whose cards can show a data field's text as a subtitle, the icon a field names before their kind, and its values as badges or labels, be sized by a
- * numeric field and colored by kind or a data field, and whose relationships can be limited to one kind and colored by
- * kind, all described in the host legend (see `factControls`). A modified card lists its changed data fields in the diff.
+ * A graph whose cards can show a subtitle, icon, badges, labels and numeric metrics, and be colored by kind or a data
+ * field. Relationships can be limited to one kind and colored by kind (see `factControls`). A modified card lists
+ * changes the facts don't already show.
  */
 export function FactGraph(
   props: GraphCanvasProps & {
@@ -35,23 +46,23 @@ export function FactGraph(
      * Aspire resource's `condition`, which its card then doesn't repeat as its subtitle).
      */
     leadingFields?: readonly string[] | undefined
-    /**
-     * The badges the presentation gives a card (an architecture's card facts, `dossierBadges`), after those its data
-     * fields give through the card fact controls. Pass a stable function.
-     */
-    kindBadges?: ((entity: Entity) => readonly CardBadge[]) | undefined
   },
 ) {
-  const {document, extraControls, kindIcon, kindSubtitle, leadingFields, kindBadges, ...canvas} = props
+  const {document, extraControls, kindIcon, kindSubtitle, leadingFields, ...canvas} = props
   const {rendererName, declareControls, controls, colorMode} = canvas
   const model = document ?? canvas.model
   const fields = useMemo(() => factFields(model), [model])
+  const metrics = useMemo(() => metricFields(canvas.options.metrics), [canvas.options.metrics])
   const kinds = useMemo(() => drawnKinds(model, rendererName), [model, rendererName])
   // Two cards linked by relationships of different kinds the canvas can't label draw them in their kinds' colors from the start.
   const parallel = useMemo(() => parallelKinds(model, kinds), [model, kinds])
   const declared = useMemo(
-    () => [...graphCanvasControls, ...(extraControls ?? []), ...factControls(fields, kinds, parallel)],
-    [extraControls, fields, kinds, parallel],
+    () => [
+      ...graphCanvasControls,
+      ...(extraControls ?? []),
+      ...factControls(metrics.length ? {...fields, numbers: []} : fields, kinds, parallel),
+    ],
+    [extraControls, fields, kinds, parallel, metrics],
   )
   useEffect(() => declareControls(declared), [declareControls, declared])
   const option = (id: string, fallback = 'none') => String(controls[id] ?? fallback)
@@ -60,7 +71,7 @@ export function FactGraph(
     colorBy = option('colorBy'),
     subtitle = option('subtitle'),
     icon = option('icon'),
-    sizeBy = option('sizeBy'),
+    sizeBy = metrics.length ? 'none' : option('sizeBy'),
     highlights = option('highlights'),
     tags = option('tags')
   const shown = kinds.length > 1 ? option('relationships', 'all') : 'all'
@@ -69,14 +80,27 @@ export function FactGraph(
   const {locale} = canvas
   const facts = useMemo(
     () =>
-      cardFacts(model, {badges, labels, highlights, tags, colorBy, subtitle, icon, sizeBy, kinds: colored ? drawn : [], colorMode, locale}),
-    [model, badges, labels, highlights, tags, colorBy, subtitle, icon, sizeBy, colored, drawn, colorMode, locale],
+      cardFacts(model, {
+        badges,
+        labels,
+        highlights,
+        tags,
+        colorBy,
+        subtitle,
+        icon,
+        sizeBy,
+        metrics,
+        kinds: colored ? drawn : [],
+        colorMode,
+        locale,
+      }),
+    [model, badges, labels, highlights, tags, colorBy, subtitle, icon, sizeBy, metrics, colored, drawn, colorMode, locale],
   )
   // Diff mode: a modified card's changed data fields, except those the card itself marks as changed.
   const changedFields = useMemo(() => {
     const pointers = [sizeBy, badges, labels, highlights, tags].map(pointerField).filter((field): field is string => field !== undefined)
-    return (row: EntityChange<Entity>) => cardChanges(row, pointers, locale, leadingFields)
-  }, [sizeBy, badges, labels, highlights, tags, locale, leadingFields])
+    return (row: EntityChange<Entity>) => cardChanges(row, [...pointers, ...shownMetrics(row, metrics)], locale, leadingFields)
+  }, [sizeBy, badges, labels, highlights, tags, metrics, locale, leadingFields])
   // Only the chosen kind of relationship is drawn; a presentation that derives its model (architecture) limits it first.
   const graph = useMemo(() => withRelationships(canvas.model, shown), [canvas.model, shown])
   useLegend(props.reportLegend, facts.legend)
@@ -99,13 +123,6 @@ export function FactGraph(
     if (!chosen) return kindSubtitle
     return (entity: Entity) => chosen(entity) ?? kindSubtitle(entity)
   }, [facts.subtitle, kindSubtitle])
-  // The data fields' badges, then the presentation's.
-  const cardBadges = useMemo(() => {
-    const chosen = facts.badges
-    if (!kindBadges) return chosen
-    if (!chosen) return kindBadges
-    return (entity: Entity) => [...(chosen(entity) ?? []), ...kindBadges(entity)]
-  }, [facts.badges, kindBadges])
   // A label in words ("Refresh upcoming and missing episodes", a scheduled task's name) is set in sans, as words; one
   // that is code (`TmdbRefreshUpcomingEpisodes`) stays monospace (`labelsInWords`). A presentation's own prose cards (a
   // collapsed boundary's summary) stay sans.
@@ -121,12 +138,13 @@ export function FactGraph(
       kindLabel={graphKindLabel}
       {...canvas}
       model={graph}
-      badges={cardBadges}
+      badges={facts.badges}
       accent={facts.accent}
       subtitle={cardSubtitle}
       icon={cardIcon}
       prose={labelInWords}
       detail={facts.detail ?? canvas.detail}
+      metrics={facts.metrics ?? canvas.metrics}
       relationshipColor={facts.relationshipColor}
     />
   )

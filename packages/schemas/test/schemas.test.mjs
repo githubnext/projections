@@ -394,6 +394,24 @@ test("a definition's kinds present their fields: a phrase of 1 to 64 characters 
   }
 })
 
+test("a definition's graph metrics are structured options, without relaxing scalar controls", () => {
+  const accepts = rendererOptions => validate('definition', {...definition, presentation: {rendererOptions}})
+  const lines = {field: '/data/lines', unit: 'lines'}
+  assert.equal(accepts({metrics: [lines, {field: '/data/test~1count', unit: 'tests', icon: 'flask-conical'}], zoom: 100}), true)
+  assert.equal(accepts({metrics: false}), true)
+  assert.equal(accepts({other: [lines]}), false)
+  for (const metrics of [
+    [],
+    new Array(5).fill(lines),
+    [{...lines, unit: ' '}],
+    [{...lines, field: '/data/a/b'}],
+    [{...lines, icon: '<svg>'}],
+    [{...lines, extra: true}],
+  ]) {
+    assert.equal(accepts({metrics}), false, JSON.stringify(metrics))
+  }
+})
+
 test('scenarios schema accepts inline, path, single-extraction, custom-comparator and bundle-renderer scenarios', () => {
   const scenarios = (...items) => ({format: 'projections.scenarios', version: 0, title: 'Graph', renderer: 'graph', scenarios: items})
   for (const valid of [

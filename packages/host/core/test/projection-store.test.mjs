@@ -183,6 +183,17 @@ test('the definition seeds the controls a renderer declares, once, with notices 
   assert.equal(snapshot().controlValues.zoom, false)
 })
 
+test('graph metrics reach the frame before control declaration and survive changes without becoming controls', () => {
+  const metrics = [{field: '/data/lines', unit: 'lines'}]
+  const {snapshot} = started({presentation: {rendererOptions: {metrics, zoom: true}}})
+  assert.deepEqual(snapshot().stage.options, {metrics})
+  report(snapshot, ready({controls: [{id: 'zoom', type: 'toggle', label: 'Zoom', default: false}]}))
+  assert.deepEqual(snapshot().controlValues, {zoom: true})
+  assert.deepEqual(snapshot().notices, [])
+  snapshot().setControl('zoom', false)
+  assert.deepEqual(snapshot().stage.options, {metrics, zoom: false})
+})
+
 test('an action counts each run, so running it again is news to the renderer', () => {
   const run = []
   const action = {id: 'fit', type: 'action', label: 'Fit'}

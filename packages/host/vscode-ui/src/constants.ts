@@ -40,7 +40,10 @@ export const highContrastText = 7
 export const edgeContrast = 3
 /** Below this contrast with the surface under it, a theme's surface isn't a visible step, and one is mixed in. */
 export const surfaceStepContrast = 1.06
-/** How far a raised surface, and an inset one, is mixed toward the text when the theme draws no visible step. */
+/**
+ * How far a raised surface, and an inset one, is mixed when the theme draws no visible step: a raised one toward the
+ * text, an inset one toward the text in a light theme and toward black in a dark one.
+ */
 export const raisedStepMix = 0.04
 /** How far a header surface is mixed toward the text from the raised surface when the theme draws no visible step. */
 export const headerStepMix = 0.06
@@ -56,10 +59,10 @@ export const mutedBorderAlpha = 0.7
 export const accentMutedAlpha = 0.15
 export const accentHighlightAlpha = 0.25
 /** The opacity of a change hue's muted fill and of its highlight, in other themes and in high contrast ones. */
-export const hueMutedAlpha = {regular: 0.15, highContrast: 0.12}
-export const hueHighlightAlpha = {regular: 0.3, highContrast: 0.2}
+export const hueMutedAlpha = {regular: 0.15, highContrast: 0.12} as const
+export const hueHighlightAlpha = {regular: 0.3, highContrast: 0.2} as const
 /** The opacity of a medium shadow the theme doesn't set, in dark and light themes. */
-export const shadowAlpha = {dark: 0.36, light: 0.16}
+export const shadowAlpha = {dark: 0.36, light: 0.16} as const
 
 // views/table.tsx
 

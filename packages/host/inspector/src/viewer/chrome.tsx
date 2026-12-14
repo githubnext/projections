@@ -82,11 +82,7 @@ export function ViewerHeader({store, end, onChoose}: {store: Store; end?: ReactN
     store.get,
   )
   const shown = choosing ?? state?.projection ?? undefined
-  const title = shown
-    ? choosing
-      ? (projections.find(item => item.id === choosing)?.title ?? choosing)
-      : (state?.title ?? shown)
-    : 'Projections'
+  const title = viewerTitle(shown, choosing, state?.title, projections)
   const line = failed ?? (status || notice)
   const noticed = !failed && !status && Boolean(notice)
   // A surface that already names the revisions (`InspectorHost.revisionsNamed`) isn't told them again.
@@ -290,4 +286,16 @@ function WaitingPage({store}: {store: Store}) {
       )}
     </StartupShell>
   )
+}
+
+/** The viewer's title: with nothing shown, Projections; the projection being chosen, by its title; else the shown one's. */
+function viewerTitle(
+  shown: string | undefined,
+  choosing: string | undefined,
+  shownTitle: string | null | undefined,
+  projections: readonly {id: string; title?: string | undefined}[],
+): string {
+  if (!shown) return 'Projections'
+  if (choosing) return projections.find(item => item.id === choosing)?.title ?? choosing
+  return shownTitle ?? shown
 }

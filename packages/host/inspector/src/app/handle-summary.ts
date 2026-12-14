@@ -84,15 +84,7 @@ export function inspectorSummary(
         ? {...(state.marked.a ? {before: state.marked.a} : {}), ...(state.marked.b ? {after: state.marked.b} : {})}
         : {...(state.before ? {before: state.before} : {}), ...(state.after ? {after: state.after} : {})},
     // While a newly chosen pair extracts, the view still presents the one before: its counts aren't this pair's.
-    status:
-      status === 'running' || state.switching
-        ? 'extracting'
-        : status === 'failed' || status === 'ok' || status === 'trust'
-          ? status
-          : // A saved document extracts nothing: presented, it is shown as an extraction that finished would be.
-            state.showing === 'artifact' && controller
-            ? 'ok'
-            : 'idle',
+    status: presentedStatus(status, state.switching, state.showing === 'artifact' && controller !== null),
     ...(state.running ? {running: state.running} : {}),
     executionAuthorized: Boolean(state.definitions?.executionAuthorized),
     ...(controller && !state.switching
@@ -142,4 +134,14 @@ function summaryItems(controller: ProjectionController): NonNullable<InspectorSu
         ...(context ? {context} : {}),
       }
     })
+}
+
+/**
+ * The status a host reads: extracting while a job runs or a newly chosen pair extracts, else the job's status. A saved
+ * document extracts nothing: presented, it is shown as an extraction that finished would be; else idle.
+ */
+function presentedStatus(status: ProjectionStatus | undefined, switching: boolean, presentedDocument: boolean): InspectorSummary['status'] {
+  if (status === 'running' || switching) return 'extracting'
+  if (status === 'failed' || status === 'ok' || status === 'trust') return status
+  return presentedDocument ? 'ok' : 'idle'
 }

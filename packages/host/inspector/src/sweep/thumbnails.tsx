@@ -80,7 +80,8 @@ export function ChangedCell({cell, label, queue}: {cell: SweepCell; label: strin
           aria-label={`${label}: ${cellSummary(cell)}. Open in the Inspector`}
         >
           <span className="pi-sweep-thumbnail" aria-hidden="true">
-            {state.url ? <img src={state.url} alt="" /> : state.failed ? null : <LoaderCircle className="pj:size-4 pj:animate-spin" />}
+            {state.url && <img src={state.url} alt="" />}
+            {!state.url && !state.failed && <LoaderCircle className="pj:size-4 pj:animate-spin" />}
           </span>
           <span>{cellSummary(cell)}</span>
         </a>

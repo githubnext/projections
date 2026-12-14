@@ -110,8 +110,7 @@ export function SnapshotPage({
     ...(settings.focus ? {focus: settings.focus} : {}),
     ...scope,
     colorMode: settings.theme,
-    // Without a mode, the renderer's own default (diff when it has one), as the Inspector opens; a progress means animated.
-    ...(settings.mode ? {initialMode: settings.mode} : settings.progress !== undefined ? {initialMode: 'animated' as const} : {}),
+    ...initialModeOption(settings),
     progress: settings.progress ?? 1,
     ...(settings.direction ? {direction: settings.direction} : {}),
     playing: false,
@@ -209,4 +208,13 @@ export function SnapshotPage({
     ? {before: sideLabel(snapshot.before, settings.subjects?.before), after: sideLabel(snapshot.after, settings.subjects?.after)}
     : undefined
   return <SnapshotFrame projection={projection} settings={settings} comparing={comparing} failure={failure} labels={labels} />
+}
+
+/**
+ * The mode a snapshot opens in: the one asked for, or animated for a progress; without either, the renderer's own
+ * default (diff when it has one), as the Inspector opens.
+ */
+function initialModeOption(settings: Pick<SnapshotSettings, 'mode' | 'progress'>) {
+  if (settings.mode) return {initialMode: settings.mode}
+  return settings.progress !== undefined ? {initialMode: 'animated' as const} : {}
 }

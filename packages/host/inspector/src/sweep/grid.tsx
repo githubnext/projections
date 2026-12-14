@@ -135,7 +135,7 @@ export function SweepGrid({
               />
             </div>
             <Button type="submit" size="sm" variant={sweep ? 'outline' : 'default'} disabled={running}>
-              {running ? (labels?.running ?? 'Sweeping…') : sweep ? (labels?.again ?? 'Sweep again') : (labels?.run ?? 'Sweep')}
+              {sweepButtonLabel(running, Boolean(sweep), labels)}
             </Button>
           </form>
         </div>
@@ -199,4 +199,10 @@ export function SweepGrid({
       </section>
     </TooltipProvider>
   )
+}
+
+/** The sweep button's label, a host's own if it gives one: sweeping while it runs, again after a sweep, else the first. */
+function sweepButtonLabel(running: boolean, swept: boolean, labels: SweepLabels | undefined): string {
+  if (running) return labels?.running ?? 'Sweeping…'
+  return swept ? (labels?.again ?? 'Sweep again') : (labels?.run ?? 'Sweep')
 }

@@ -128,7 +128,7 @@ export function explorerSections({
       key={row.ref}
       row={row}
       state={projectionRows[row.ref]}
-      mark={showing === 'live' ? (marked.a === row.ref ? 'A' : marked.b === row.ref ? 'B' : undefined) : undefined}
+      mark={showing === 'live' ? markOf(marked, row.ref) : undefined}
       selected={showing === 'live' && (row.ref === before || row.ref === after)}
       onMark={letter => setMark(letter, row.ref, false)}
       onExtract={() => extract([row.ref])}
@@ -171,15 +171,7 @@ export function explorerSections({
                 row={{ref: choice.key, label: choice.label, detail: choice.document.digest.slice(0, shortDigest)}}
                 state={{status: 'done', document: choice.document}}
                 selected={showing === 'artifact' && (choice.key === before || choice.key === after)}
-                mark={
-                  showing === 'artifact'
-                    ? artifactMarks.a === choice.key
-                      ? 'A'
-                      : artifactMarks.b === choice.key
-                        ? 'B'
-                        : undefined
-                    : undefined
-                }
+                mark={showing === 'artifact' ? markOf(artifactMarks, choice.key) : undefined}
                 onMark={letter => setMark(letter, choice.key, true)}
               />
             ))}
@@ -378,4 +370,10 @@ export function explorerSections({
               },
             ]),
       ]
+}
+
+/** The letter a revision is marked with: A for the pair's before, B for its after, else none. */
+function markOf(marks: {a?: string | undefined; b?: string | undefined}, key: string): 'A' | 'B' | undefined {
+  if (marks.a === key) return 'A'
+  return marks.b === key ? 'B' : undefined
 }

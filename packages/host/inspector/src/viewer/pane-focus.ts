@@ -54,8 +54,10 @@ const holding = (place: FocusPlace) =>
   ({
     ...always,
     left: (state: PaneFocus, event: {place: FocusPlace}): PaneFocus => (event.place === place ? elsewhere : state),
-    gone: (state: PaneFocus, event: {place: FocusPlace; lost: boolean; replaced: boolean}): PaneFocus =>
-      event.place !== place ? state : event.lost && event.replaced ? toward(other(place)) : elsewhere,
+    gone: (state: PaneFocus, event: {place: FocusPlace; lost: boolean; replaced: boolean}): PaneFocus => {
+      if (event.place !== place) return state
+      return event.lost && event.replaced ? toward(other(place)) : elsewhere
+    },
     taken: ignore,
     stopped: ignore,
   }) as const

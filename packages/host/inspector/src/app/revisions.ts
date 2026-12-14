@@ -38,7 +38,8 @@ export function choiceLabel(
   const name = namesCommit(ref, revision.commit) ? commit : ref
   const when = age(known?.date, now)
   // Without the commit's subject, a named ref keeps its commit beside it.
-  const detail = known?.title ? `"${known.title}"` : name === commit ? undefined : commit
+  const beside = name === commit ? undefined : commit
+  const detail = known?.title ? `"${known.title}"` : beside
   return formatRevisionLabel({name, detail, when})
 }
 const suppliedPrefix = 'Supplied as extractor output in '
@@ -113,9 +114,11 @@ export interface RowState {
   definition?: string
 }
 
-/** How a ref reads in the Explorer and status line. */
-export const refName = (ref: string) =>
-  ref === workingTree ? 'Working tree' : /^[0-9a-f]{40}$/iu.test(ref) ? ref.slice(0, shortCommit) : ref
+/** How a ref reads in the Explorer and status line: the working tree by name, a full commit hash shortened, else as written. */
+export function refName(ref: string): string {
+  if (ref === workingTree) return 'Working tree'
+  return /^[0-9a-f]{40}$/iu.test(ref) ? ref.slice(0, shortCommit) : ref
+}
 export const symbolic = (ref: string) => ref !== workingTree && !/^[0-9a-f]{40}$/iu.test(ref)
 
 /** The shown pair's extractions as a host reads them: each side's job and the result's identity. */

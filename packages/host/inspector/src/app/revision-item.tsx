@@ -54,18 +54,7 @@ export function RevisionItem({
       className={cn('pi-x-row pj:text-xs', selected ? 'pj:bg-accent' : 'pj:hover:bg-muted/60')}
     >
       <span className="pi-x-icon">
-        {status === 'running' || status === 'queued' ? (
-          <LoaderCircle
-            aria-label={status === 'queued' ? 'Queued' : 'Extracting'}
-            className="pj:h-3.5 pj:w-3.5 pj:animate-spin pj:text-muted-foreground pj:motion-reduce:animate-none"
-          />
-        ) : status === 'done' ? (
-          <CircleCheck aria-label="Extracted" className="pj:h-3.5 pj:w-3.5 pj:text-added" />
-        ) : status === 'failed' ? (
-          <CircleAlert aria-label="Failed" className="pj:h-3.5 pj:w-3.5 pj:text-destructive" />
-        ) : (
-          <GitCommitHorizontal aria-hidden="true" className="pj:h-3.5 pj:w-3.5 pj:text-muted-foreground" />
-        )}
+        <StatusIcon status={status} />
       </span>
       <span className="pj:flex pj:min-w-0 pj:flex-1 pj:flex-col">
         <span className="pi-x-title pj:truncate pj:font-medium" title={row.label}>
@@ -78,19 +67,7 @@ export function RevisionItem({
           )}
           title={state?.error ?? row.detail}
         >
-          {status === 'failed'
-            ? (state?.error ?? 'Extraction failed')
-            : status === 'cancelled'
-              ? 'Cancelled'
-              : status === 'running'
-                ? 'Extracting…'
-                : status === 'queued'
-                  ? 'Queued'
-                  : status === 'done'
-                    ? state?.ms !== undefined && state.ms !== 0
-                      ? `Extracted in ${(state.ms / msPerSecond).toFixed(1)} s`
-                      : (row.detail ?? 'Loaded')
-                    : (row.detail ?? '')}
+          {statusLine(state, row.detail)}
         </span>
       </span>
       {onExtract && (
@@ -109,4 +86,30 @@ export function RevisionItem({
       {markButton('B')}
     </li>
   )
+}
+
+/** A revision's status icon: a spinner while queued or extracting, a check once extracted, an alert if it failed, else a commit. */
+function StatusIcon({status}: {status: RowState['status'] | undefined}) {
+  if (status === 'running' || status === 'queued') {
+    return (
+      <LoaderCircle
+        aria-label={status === 'queued' ? 'Queued' : 'Extracting'}
+        className="pj:h-3.5 pj:w-3.5 pj:animate-spin pj:text-muted-foreground pj:motion-reduce:animate-none"
+      />
+    )
+  }
+  if (status === 'done') return <CircleCheck aria-label="Extracted" className="pj:h-3.5 pj:w-3.5 pj:text-added" />
+  if (status === 'failed') return <CircleAlert aria-label="Failed" className="pj:h-3.5 pj:w-3.5 pj:text-destructive" />
+  return <GitCommitHorizontal aria-hidden="true" className="pj:h-3.5 pj:w-3.5 pj:text-muted-foreground" />
+}
+
+/** A revision's status line: why it failed, cancelled, extracting or queued, how long it took once extracted, else its detail. */
+function statusLine(state: RowState | undefined, detail: string | undefined): string {
+  const status = state?.status
+  if (status === 'failed') return state?.error ?? 'Extraction failed'
+  if (status === 'cancelled') return 'Cancelled'
+  if (status === 'running') return 'Extracting…'
+  if (status === 'queued') return 'Queued'
+  if (status !== 'done') return detail ?? ''
+  return state?.ms !== undefined && state.ms !== 0 ? `Extracted in ${(state.ms / msPerSecond).toFixed(1)} s` : (detail ?? 'Loaded')
 }

@@ -2,6 +2,15 @@ import {rendererProtocolVersion, type ComparisonPair} from '@githubnext/projecti
 import {StatusItem} from '../shell/status-bar.js'
 import {msPerSecond} from '../constants.js'
 
+/** What the status bar says of trust, with a runner: trusted, not needed, or execution off; nothing while it is unknown. */
+const trustLabels: Record<'offline' | 'unknown' | 'not-needed' | 'granted' | 'unauthorized', string> = {
+  granted: 'Trusted',
+  'not-needed': 'No trust needed',
+  unauthorized: 'Execution off',
+  offline: '',
+  unknown: '',
+}
+
 /** The status bar's items: the presented revisions, the comparator, the last extraction's time, the protocol and trust. */
 export function InspectorStatus({
   pair,
@@ -21,6 +30,7 @@ export function InspectorStatus({
   api: boolean
   trustState: 'offline' | 'unknown' | 'not-needed' | 'granted' | 'unauthorized'
 }) {
+  const sole = after ? labelOf(after) : 'No extraction'
   return (
     <>
       <StatusItem data-pair="" title="The presented revisions">
@@ -28,10 +38,8 @@ export function InspectorStatus({
           <>
             <b className="pj:font-semibold">A</b>&nbsp;{labelOf(before)} → <b className="pj:font-semibold">B</b>&nbsp;{labelOf(after)}
           </>
-        ) : after ? (
-          labelOf(after)
         ) : (
-          'No extraction'
+          sole
         )}
       </StatusItem>
       {pair.comparator && (
@@ -46,13 +54,7 @@ export function InspectorStatus({
       <StatusItem title="Renderer frame protocol version">Protocol v{rendererProtocolVersion}</StatusItem>
       {api && (
         <StatusItem className="pi-trust-state" data-trust={trustState}>
-          {trustState === 'granted'
-            ? 'Trusted'
-            : trustState === 'not-needed'
-              ? 'No trust needed'
-              : trustState === 'unauthorized'
-                ? 'Execution off'
-                : ''}
+          {trustLabels[trustState]}
         </StatusItem>
       )}
     </>

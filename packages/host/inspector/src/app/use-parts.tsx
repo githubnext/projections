@@ -97,12 +97,7 @@ export function useParts({
     const comparatorValue = parts.comparator ?? 'own'
     const ownBuiltin = builtinComparator(ownDefinition.comparator)
     const defaultComparator = comparatorValue === 'default' || (comparatorValue === 'own' && !ownRules && !ownBuiltin)
-    const comparisonStatus =
-      pair.outcome.status === 'compared'
-        ? {kind: 'ok', text: 'OK', icon: <CircleCheck className="pj:text-added" />}
-        : pair.outcome.status === 'failed'
-          ? {kind: 'failed', text: 'Failed', icon: <CircleAlert className="pj:text-destructive" />}
-          : undefined
+    const comparisonStatus = comparisonStatusOf(pair.outcome.status)
     return [
       {
         part: 'extractor',
@@ -171,4 +166,10 @@ export function useParts({
     rendererPolicy,
   ])
   return {allDefinitions, ownDefinition, resetParts, writer, partRows}
+}
+
+/** The comparison's status beside the Comparator part: OK once compared, Failed when it failed, else none. */
+function comparisonStatusOf(status: string) {
+  if (status === 'compared') return {kind: 'ok', text: 'OK', icon: <CircleCheck className="pj:text-added" />}
+  return status === 'failed' ? {kind: 'failed', text: 'Failed', icon: <CircleAlert className="pj:text-destructive" />} : undefined
 }

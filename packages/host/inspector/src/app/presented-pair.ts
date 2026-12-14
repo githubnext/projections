@@ -95,8 +95,9 @@ export function presentedSides({
 }): {before: string; after: string | undefined} {
   if (holding) return {before: holding.before, after: holding.after}
   if (live && pending) return {before: '', after: undefined}
-  const liveAfter = has(marked.b) ? marked.b : has(marked.a) ? marked.a : undefined
-  const after = live ? liveAfter : pairMarks.b && has(pairMarks.b) ? pairMarks.b : lastChoice
+  const liveAfter = [marked.b, marked.a].find(key => has(key))
+  const chosenAfter = pairMarks.b && has(pairMarks.b) ? pairMarks.b : lastChoice
+  const after = live ? liveAfter : chosenAfter
   const before = pairMarks.a && pairMarks.a !== after && has(pairMarks.a) && (!live || has(marked.b)) ? pairMarks.a : ''
   return {before, after}
 }

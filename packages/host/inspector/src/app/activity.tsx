@@ -123,7 +123,7 @@ export function inspectorActivity({
     replay && replay.at <= started + replayStartSlackMs ? changeReason(replay, projection, definition, policy.scenarios) : undefined
   const later = replay && replay.at > (done ?? 0) ? changeReason(replay, projection, definition, policy.scenarios) : undefined
   const why = reason ?? later
-  const at = reason ? done : later ? replay!.at : done
+  const at = !reason && later ? replay!.at : done
   const verb = why ? 'replayed' : 'extracted'
   return {
     kind: 'pair',

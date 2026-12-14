@@ -7,6 +7,9 @@ import {placedAttribute} from '../../focus.js'
 import {inputEvents, scrollKeys} from '../scroll-input.js'
 import {aliasesOf} from './focus.js'
 
+/** What ends an opening: the person's scrolling input (`inputEvents`), or a focus moving into the document. */
+const takeovers = [...inputEvents, 'focusin'] as const
+
 /** What a renderer hears from its host: here, whether the host scrolls its view (scroll sync) or reveals a selection. */
 export type HostMessages = Pick<RendererClient, 'subscribe'>
 
@@ -17,8 +20,9 @@ export type HostMessages = Pick<RendererClient, 'subscribe'>
  * the items that hold a focused one, nearest first) is scrolled to instead. Content in a container that places its own
  * view (`placedAttribute`) is left alone.
  *
- * Until the view is moved otherwise (the person scrolls it, as `useScrollAnchor` counts their input, or the host
- * scrolls it to mirror another pane or reveals a selection in it, as `host` says), it is placed again whenever the frame
+ * Until the view is moved otherwise (the person scrolls it, as `useScrollAnchor` counts their input, or moves the focus
+ * in it, or the host scrolls it to mirror another pane or reveals a selection in it, as `host` says), it is placed again
+ * whenever the frame
  * settles to another size: from where the opening found it, for the size it has now. So it depends only on the size it
  * ends at: a frame still short as it loads (a host that sizes it later, or a hugging card before its renderer asks for
  * its height) hides a row its final size shows, and a scroll made for the short frame, clamped as the frame grew, left
@@ -66,12 +70,13 @@ export function useOpeningReveal(
       moved = true
     }
     // The person's input anywhere in the document, which a kit list scrolls (a key on its body included), as
-    // `useScrollAnchor` counts it: a key that scrolls, never another.
+    // `useScrollAnchor` counts it: a key that scrolls, never another. A focus moving in the document counts too: the
+    // person has taken over, and placing the view again would scroll the focused control out of it.
     const document = element.ownerDocument
     const onInput = (event: Event) => {
       if (!(event instanceof KeyboardEvent) || scrollKeys.has(event.key)) stop()
     }
-    for (const type of inputEvents) document.addEventListener(type, onInput, {capture: true, passive: true})
+    for (const type of takeovers) document.addEventListener(type, onInput, {capture: true, passive: true})
     const unsubscribe = host?.subscribe(message => {
       if (message.type === 'scroll' || (message.type === 'select' && message.id !== null)) stop()
     })
@@ -79,7 +84,7 @@ export function useOpeningReveal(
       cancel()
       observer.disconnect()
       view.removeEventListener('resize', placeAgain)
-      for (const type of inputEvents) document.removeEventListener(type, onInput, {capture: true})
+      for (const type of takeovers) document.removeEventListener(type, onInput, {capture: true})
       unsubscribe?.()
     }
   }, [root, wanted, fallback, key, host])

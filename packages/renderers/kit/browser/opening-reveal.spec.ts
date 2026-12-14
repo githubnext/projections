@@ -131,3 +131,21 @@ test('a list already scrolled as it opens ends where it would have, resized stra
   await page.evaluate(height => globalThis.openingReveal.grow(height), grown)
   expect(throughTaller).toBe(await settledTop(page))
 })
+
+test('a control the person tabs to stays in view as the frame grows: focus ends the opening', async ({page}) => {
+  // Opened on row 1 in the 24 px frame; the last row's field is tabbed to, which scrolls it into view.
+  await page.evaluate(shown => globalThis.openingReveal.show(shown), {...list(1), control: 9})
+  await settledTop(page)
+  await page.keyboard.press('Tab')
+  await expect(page.locator('#control')).toBeFocused()
+  await page.evaluate(height => globalThis.openingReveal.grow(height), grown)
+  // Placed again, the list would open at its top, the field below its 360 px; it stays scrolled down to the field instead
+  // (where each engine scrolls a focused field into view differs by a few pixels).
+  expect(await settledTop(page), 'the opening is not placed again').toBeGreaterThan(0)
+  const shown = await page.locator('#control').evaluate(control => {
+    const box = control.getBoundingClientRect()
+    const scroller = control.closest('#list')?.getBoundingClientRect()
+    return scroller !== undefined && box.top >= scroller.top && box.bottom <= scroller.bottom
+  })
+  expect(shown, 'the focused control is in view').toBe(true)
+})

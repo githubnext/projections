@@ -10,7 +10,7 @@ import {useOpeningReveal, type HostMessages} from '../src/react/shell/opening-re
 
 /**
  * What the page shows: how many rows, each `row` px tall, opened on the row `focus` names, in a frame `short` px tall,
- * the list scrolled to `start` px before it opens.
+ * the list scrolled to `start` px before it opens; the row `control` names holds a text field, which every engine tabs to.
  */
 export interface RevealPage {
   rows: number
@@ -18,6 +18,7 @@ export interface RevealPage {
   focus: number
   short: number
   start?: number
+  control?: number
 }
 
 declare global {
@@ -43,6 +44,7 @@ function List({page}: {page: RevealPage}) {
       'div',
       {key: index, 'data-entity-id': `row:${index}`, style: {height: page.row, boxSizing: 'border-box', borderBottom: '1px solid'}},
       `Row ${index}`,
+      index === page.control ? h('input', {id: 'control', 'aria-label': 'Control'}) : null,
     ),
   )
   return h('div', {ref: root, id: 'list', style: {height: '100%', overflowY: 'auto'}}, rows)

@@ -4,6 +4,7 @@ import {appendCanonically, scaledValue, type ScaledMark, type Sink} from './orde
 import {effectiveOpacity, type OpacityCache} from './opacity.js'
 import {normalizeColors} from './colors.js'
 import {stripeReading} from './stripe.js'
+import {paintedAlpha} from '../constants.js'
 
 export {effectiveOpacity, type OpacityCache} from './opacity.js'
 export {canvasContext, colorAlpha, normalizeColors} from './colors.js'
@@ -52,7 +53,11 @@ export function visuallyHidden(element: Element, style: CSSStyleDeclaration): bo
 
 export function visible(element: Element, cache?: OpacityCache): boolean {
   const box = element.getBoundingClientRect()
-  return (box.width > 0 || box.height > 0) && getComputedStyle(element).visibility !== 'hidden' && effectiveOpacity(element, cache) > 0.01
+  return (
+    (box.width > 0 || box.height > 0) &&
+    getComputedStyle(element).visibility !== 'hidden' &&
+    effectiveOpacity(element, cache) > paintedAlpha
+  )
 }
 
 export function describe(element: Element): string {
@@ -147,7 +152,7 @@ function read(
       return
     }
     const opacity = effectiveOpacity(node, cache)
-    if (opacity <= 0.01) return
+    if (opacity <= paintedAlpha) return
     const style = getComputedStyle(node)
     if (visuallyHidden(node, style)) return
     // A collapsed HTML part (a zero-height slot) paints nothing; SVG lines may be zero-height.

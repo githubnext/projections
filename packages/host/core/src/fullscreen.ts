@@ -65,5 +65,11 @@ export function useFullscreen(targetRef: RefObject<HTMLElement | null>, {fallbac
       element.requestFullscreen().catch(() => setFallback(true))
     } else setFallback(true)
   }, [fallback, targetRef])
-  return {active: native || fallback, kind: native ? 'native' : fallback ? 'fallback' : undefined, toggle}
+  return {active: native || fallback, kind: fullscreenKind(native, fallback), toggle}
+}
+
+/** Which fullscreen is on: the browser's own, else the fallback that fills the window; none when neither is. */
+function fullscreenKind(native: boolean, fallback: boolean): 'native' | 'fallback' | undefined {
+  if (native) return 'native'
+  return fallback ? 'fallback' : undefined
 }

@@ -359,8 +359,14 @@ export function RendererPane(props: RendererPaneProps) {
             : {display: 'contents'}
         }
       >
-        {props.status?.(state, props.label?.startsWith('before') ? 'before' : props.label?.startsWith('after') ? 'after' : 'main')}
+        {props.status?.(state, labelSide(props.label))}
       </div>
     </div>
   )
+}
+
+/** The side a pane's label names: before, after, or else the one main pane. */
+function labelSide(label: string | undefined): 'before' | 'after' | 'main' {
+  if (label?.startsWith('before')) return 'before'
+  return label?.startsWith('after') ? 'after' : 'main'
 }

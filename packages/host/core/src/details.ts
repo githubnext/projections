@@ -55,7 +55,7 @@ export function rowDetails(subject: ViewSubject, row: Row, rows: readonly Row[],
   const variedPaths = new Set((row.varied ?? []).map(entry => entry.path))
   const {generated, hidden} = generatedFields(subject, row, items)
   const fields = (
-    comparing ? changedFields(items.before[0], items.after[0], row) : items.after[0] ? itemFields(items.after[0], 'after') : []
+    comparing ? changedFields(items.before[0], items.after[0], row) : items.after.slice(0, 1).flatMap(item => itemFields(item, 'after'))
   ).filter(field => !(field.path && (variedPaths.has(`/data${field.path}`) || hidden.has(`/data${field.path}`))))
   const evidence = rowEvidence(items)
   const {connections, more} = rowConnections(row, rows, limits.connections ?? rowDetailLimits.connections)

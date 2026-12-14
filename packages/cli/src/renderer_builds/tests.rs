@@ -502,22 +502,41 @@ fn a_one_shot_build_s_record_is_the_sources_it_started_with_saved_only_once_it_s
         std::fs::write(package.join("package.json"), json!({"scripts": {"build": script}}).to_string()).unwrap();
     };
     let saved = || record::read(&root.path().join("records"), &package);
-    let builds = builds(root.path(), true);
+    let first = builds(root.path(), true);
     let definition = json!({"renderer": {"bundle": "r/dist"}});
     // Two stages, the second after a source changed under the first: the bundle holds what the first stage read.
     script(
         "node -e \"const fs = require('fs'); fs.mkdirSync('dist', {recursive: true}); fs.writeFileSync('dist/index.html', 'built'); console.log('built in 1ms'); fs.writeFileSync('src/a.ts', 'edited'); console.log('build started...'); console.log('built in 1ms')\"",
     );
-    let started = builds.scan(&renderer_sources(&definition));
-    builds.event("map", &definition, "saved").unwrap();
-    let built = wait_for(&builds, |build| build["exit"].is_number());
+    let started = first.scan(&renderer_sources(&definition));
+    first.event("map", &definition, "saved").unwrap();
+    let built = wait_for(&first, |build| build["exit"].is_number());
     assert_eq!(built["phase"], "built", "{built}");
-    assert_eq!(saved(), Some(started.digest));
-    // A success line, then a failure: no record, not even the last one.
+    assert_eq!(saved(), Some(Record::Built(started.digest)));
+    // A success line, then a failure: the record is unfinished, not the last one.
     script("node -e \"console.log('built in 1ms'); process.exit(1)\"");
-    builds.event("map", &definition, "saved").unwrap();
-    let failed = wait_for(&builds, |build| build["run"] == 2 && build["exit"].is_number());
+    first.event("map", &definition, "saved").unwrap();
+    let failed = wait_for(&first, |build| build["run"] == 2 && build["exit"].is_number());
     assert_eq!(failed["phase"], "failed", "{failed}");
-    assert_eq!(saved(), None);
-    builds.stop_all();
+    assert_eq!(saved(), Some(Record::Unfinished));
+    first.stop_all();
+    // A later service doesn't fall back on the bundle being newer than every source: it builds.
+    let later = builds(root.path(), false);
+    std::fs::create_dir_all(package.join("dist")).unwrap();
+    std::fs::write(package.join("dist/index.html"), "newer").unwrap();
+    later.event("map", &definition, "opened").unwrap();
+    assert_eq!(later.state("map").map(|state| state.phase), Some(Phase::Untrusted));
+}
+
+#[test]
+fn only_the_run_that_last_claimed_a_record_publishes_it() {
+    let root = tempfile::tempdir().unwrap();
+    let (records, package) = (root.path().join("records"), root.path().join("r"));
+    let older = record::claim(&records, &package).unwrap();
+    let newer = record::claim(&records, &package).unwrap();
+    assert!(!record::publish(&records, &package, &older, "old").unwrap());
+    assert_eq!(record::read(&records, &package), Some(Record::Unfinished));
+    assert!(record::publish(&records, &package, &newer, "new").unwrap());
+    assert_eq!(record::read(&records, &package), Some(Record::Built("new".into())));
+    assert_eq!(record::read(&records, &root.path().join("other")), None);
 }

@@ -1,11 +1,17 @@
 //! The inputs of a renderer's last successful build, saved in the per-user cache so a view that shows its projection
-//! again, in this service or a later one, knows whether its bundle was built from the sources as they are. A record
-//! names the renderer package's absolute path and the digest of a complete scan of its sources; it is written
-//! atomically, and anything unreadable or in another format is no record at all.
+//! again, in this service or a later one, knows whether its bundle was built from the sources as they are.
+//!
+//! A run that starts writing a bundle first claims the package's record: the record becomes unfinished, owned by that
+//! run. Only the run that still owns it publishes the digest of the sources it built from, once it succeeds, so a
+//! failed, interrupted or superseded run leaves it unfinished, and a bundle with an unfinished record is never current.
+//! Claims and publications for one package are serialized by a lock file, across services too. A record names the
+//! renderer package's absolute path and is written atomically; anything unreadable or in another format is no record.
 
 use std::{
+    fs::File,
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
+    time::SystemTime,
 };
 
 use serde_json::{Value, json};
@@ -13,31 +19,76 @@ use sha2::{Digest, Sha256};
 
 use super::constants::{RECORD_NAME_LENGTH, RECORD_VERSION};
 
+/// A package's saved record.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Record {
+    /// Its last run that wrote the bundle built it from sources with this digest.
+    Built(String),
+    /// A run started writing its bundle and hasn't succeeded (yet).
+    Unfinished,
+}
+
+/// Distinguishes this process's claims and staging files.
+static SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
 fn file(directory: &Path, package: &Path) -> PathBuf {
     let digest = format!("{:x}", Sha256::digest(package.as_os_str().as_encoded_bytes()));
     directory.join(format!("{}.json", &digest[..RECORD_NAME_LENGTH]))
 }
 
-/// The digest of the sources the package's last successful build read, if one was saved.
-pub(super) fn read(directory: &Path, package: &Path) -> Option<String> {
-    let record: Value = serde_json::from_slice(&std::fs::read(file(directory, package)).ok()?).ok()?;
+fn load(path: &Path, package: &Path) -> Option<Value> {
+    let record: Value = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
     let current = record["version"] == RECORD_VERSION && record["package"] == package.to_string_lossy().as_ref();
-    current.then(|| record["digest"].as_str().map(str::to_owned)).flatten()
+    current.then_some(record)
 }
 
-/// Forgets the package's record, as a build starts writing its bundle.
-pub(super) fn remove(directory: &Path, package: &Path) {
-    let _ = std::fs::remove_file(file(directory, package));
-}
-
-/// Saves the digest of the sources the package's build read.
-pub(super) fn write(directory: &Path, package: &Path, digest: &str) -> std::io::Result<()> {
-    std::fs::create_dir_all(directory)?;
-    let record = json!({"version": RECORD_VERSION, "package": package.to_string_lossy(), "digest": digest});
-    let path = file(directory, package);
-    // Its own staging file, so two writers (two services, or two builds' ends) never write into one.
-    static WRITES: AtomicU64 = AtomicU64::new(0);
-    let staging = path.with_extension(format!("{}-{}.tmp", std::process::id(), WRITES.fetch_add(1, Ordering::Relaxed)));
+fn store(path: &Path, record: &Value) -> std::io::Result<()> {
+    let staging = path.with_extension(format!("{}-{}.tmp", std::process::id(), SEQUENCE.fetch_add(1, Ordering::Relaxed)));
     std::fs::write(&staging, record.to_string())?;
-    std::fs::rename(&staging, &path)
+    std::fs::rename(&staging, path)
+}
+
+/// Runs `change` on the package's record file while holding its lock.
+fn locked<T>(directory: &Path, package: &Path, change: impl FnOnce(&Path) -> std::io::Result<T>) -> std::io::Result<T> {
+    std::fs::create_dir_all(directory)?;
+    let path = file(directory, package);
+    let lock = File::create(path.with_extension("lock"))?;
+    lock.lock()?;
+    change(&path)
+}
+
+/// The package's record, if it has one.
+pub(super) fn read(directory: &Path, package: &Path) -> Option<Record> {
+    let record = load(&file(directory, package), package)?;
+    match record["digest"].as_str() {
+        Some(digest) => Some(Record::Built(digest.to_owned())),
+        None => Some(Record::Unfinished),
+    }
+}
+
+/// Marks the package's record unfinished, owned by a new run: returns the run's claim, for [`publish`].
+pub(super) fn claim(directory: &Path, package: &Path) -> std::io::Result<String> {
+    let nanos = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |since| since.as_nanos());
+    let owner = format!("{}-{nanos}-{}", std::process::id(), SEQUENCE.fetch_add(1, Ordering::Relaxed));
+    locked(directory, package, |path| {
+        store(
+            path,
+            &json!({"version": RECORD_VERSION, "package": package.to_string_lossy(), "owner": owner}),
+        )
+    })?;
+    Ok(owner)
+}
+
+/// Saves the digest of the sources a run built from, if the run's claim still owns the record: a later run's claim
+/// supersedes it. Says whether it saved.
+pub(super) fn publish(directory: &Path, package: &Path, owner: &str, digest: &str) -> std::io::Result<bool> {
+    locked(directory, package, |path| {
+        if load(path, package).is_none_or(|record| record["owner"] != owner) {
+            return Ok(false);
+        }
+        let record = json!({"version": RECORD_VERSION, "package": package.to_string_lossy(), "owner": owner, "digest": digest});
+        store(path, &record).map(|()| true)
+    })
 }

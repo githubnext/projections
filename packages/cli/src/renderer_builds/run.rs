@@ -88,7 +88,7 @@ impl RendererBuilds {
             command.process_group(0);
         }
         // The bundle it writes is no longer the one the record says was built.
-        self.forget_record(package);
+        self.claim_record(projection, run, package);
         let mut child = match command.spawn() {
             Ok(child) => child,
             Err(error) => {
@@ -168,7 +168,7 @@ impl RendererBuilds {
         }
         if after == Phase::Building {
             if let Some(package) = self.package(projection, run) {
-                self.forget_record(&package);
+                self.claim_record(projection, run, &package);
             }
             self.rescan_inputs(projection, run);
         }

@@ -35,6 +35,7 @@ use tokio::sync::watch;
 
 use constants::{MAX_LINE, MAX_LINES, MAX_SCANNED_ENTRIES, RECORDS_DIRECTORY};
 pub use output::read_build_line;
+use record::Record;
 use run::kill;
 use sources::{Coverage, Difference, Scan, scan};
 pub use sources::{build_script, renderer_package, renderer_sources};
@@ -109,6 +110,8 @@ struct Build {
     paths: Vec<String>,
     /// The sources as the current run's build read them: saved as its record once it builds.
     inputs: Option<Scan>,
+    /// The current run's claim on its package's record (`record.rs`), which its success publishes.
+    claim: Option<String>,
     /// The current run said it can't tell whether its sources changed: it says so once.
     unknown_told: bool,
 }
@@ -125,6 +128,7 @@ impl Build {
             sources,
             paths,
             inputs: None,
+            claim: None,
             unknown_told: false,
         }
     }
@@ -263,7 +267,7 @@ impl RendererBuilds {
     }
 
     /// Whether a renderer package's bundle was built from its sources as `now` scanned them: its last successful
-    /// build's record says so, or, without one, no source is newer than the bundle. A scan that didn't see everything
+    /// build's record says so, or, before any build has written one, no source is newer than the bundle. A scan that didn't see everything
     /// never says so.
     fn current(&self, package: &str, now: &Scan) -> bool {
         if !now.complete() {
@@ -272,7 +276,9 @@ impl RendererBuilds {
         let directory = self.root.join(package);
         let bundle = bundle_modified(&directory);
         match self.records.as_deref().and_then(|records| record::read(records, &directory)) {
-            Some(digest) => bundle.is_some() && digest == now.digest,
+            Some(Record::Built(digest)) => bundle.is_some() && digest == now.digest,
+            // A run started writing the bundle and didn't succeed: whatever the bundle's time, it isn't current.
+            Some(Record::Unfinished) => false,
             None => now.newest <= bundle,
         }
     }
@@ -312,14 +318,21 @@ impl RendererBuilds {
         );
     }
 
-    /// Forgets a renderer package's record: a build is writing its bundle, which is no longer what the record built.
-    fn forget_record(&self, package: &str) {
-        if let Some(records) = &self.records {
-            record::remove(records, &self.root.join(package));
+    /// Claims a renderer package's record for a run that is about to write its bundle: until the run succeeds, the
+    /// bundle isn't current. A record that can't be claimed leaves the run nothing to publish.
+    fn claim_record(&self, projection: &str, run: u64, package: &str) {
+        let Some(records) = &self.records else {
+            return;
+        };
+        let claim = record::claim(records, &self.root.join(package)).ok();
+        let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(build) = builds.get_mut(projection).filter(|build| build.run == run) {
+            build.claim = claim;
         }
     }
 
-    /// Saves the inputs of a run that built as the renderer's record, if they were scanned completely.
+    /// Publishes the inputs of a run that built as the renderer's record, if they were scanned completely and the run
+    /// still owns the record.
     fn save_record(&self, projection: &str, run: u64) {
         let Some(records) = &self.records else {
             return;
@@ -329,11 +342,11 @@ impl RendererBuilds {
             builds
                 .get(projection)
                 .filter(|build| build.run == run)
-                .and_then(|build| Some((build.inputs.clone()?, build.state.package.clone()?)))
+                .and_then(|build| Some((build.inputs.clone()?, build.state.package.clone()?, build.claim.clone()?)))
         };
-        if let Some((inputs, package)) = saved.filter(|(inputs, _)| inputs.complete()) {
-            // A record that can't be saved only means the next view builds again.
-            let _ = record::write(records, &self.root.join(package), &inputs.digest);
+        if let Some((inputs, package, claim)) = saved.filter(|(inputs, ..)| inputs.complete()) {
+            // A record that can't be saved stays unfinished: the next view builds again.
+            let _ = record::publish(records, &self.root.join(package), &claim, &inputs.digest);
         }
     }
 

@@ -131,18 +131,18 @@ service tests validate these responses against it
   `lines` (output after sequence `N`, retaining the last 2000 lines). Passing
   `wait` long-polls until new output arrives after `N` or 20 seconds elapse.
 - `POST /api/renderer-builds` takes `{"projection", "event"}` to signal
-  lifecycle events: `opened` (builds unless the last successful build read the
-  sources as they are now, or, before any build has, unless the bundle is newer
-  than every source), `saved` (builds immediately, or queues another `build` if
-  one is already running), `changed` (builds if sources differ from the last
-  build), or `closed` (stops a watcher). Sources are compared by path, size and
-  modification time, scanning at most 10,000 files and folders: `opened` builds
-  when the scan can't see every source (too many, or unreadable), and `changed`
-  then says in the build's output that it can't tell rather than rebuilding on
-  the build's own output. If the renderer package defines a `watch` script, it
-  runs once and rebuilds on save; otherwise `build` runs once per save. Without
-  `--trust`, nothing runs and the phase is `untrusted`. Returns the build states
-  without output lines.
+  lifecycle events: `opened` (builds unless the last build that wrote the bundle
+  succeeded and read the sources as they are now, or, before any build has
+  written it, unless the bundle is newer than every source), `saved` (builds
+  immediately, or queues another `build` if one is already running), `changed`
+  (builds if sources differ from the last build), or `closed` (stops a watcher).
+  Sources are compared by path, size and modification time, scanning at most
+  10,000 files and folders: `opened` builds when the scan can't see every source
+  (too many, or unreadable), and `changed` then says in the build's output that
+  it can't tell rather than rebuilding on the build's own output. If the
+  renderer package defines a `watch` script, it runs once and rebuilds on save;
+  otherwise `build` runs once per save. Without `--trust`, nothing runs and the
+  phase is `untrusted`. Returns the build states without output lines.
 - `GET /api/changes?since=N` (repository mode only) returns
   `{"generation", "changes", "complete"}` immediately if the current generation
   differs from `N`, or waits up to 20 seconds for a change. `changes` reports

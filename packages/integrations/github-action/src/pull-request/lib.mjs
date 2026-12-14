@@ -2,6 +2,7 @@
 // whether the pull request changed each projection (comment.mjs writes the comment command's comment). It compares
 // saved extractions only: CI runs project their own commits, and nothing here extracts or checks out the pull
 // request. No dependencies; Node 20 or later.
+import {builtinComparators} from '../builtin-comparators.generated.mjs'
 import {pageSize} from '../github.mjs'
 import {artifactManifest, commitSha, markdownText} from '../lib.mjs'
 
@@ -189,11 +190,13 @@ export function changeCounts(comparison) {
 
 /**
  * Whether a saved extraction's definition compares with a custom comparator, whose rules the artifacts don't carry:
- * the definition's `comparator` names a file, as the CLI reads it.
+ * the definition's `comparator` names a file, as the CLI reads it. A string that is a built-in comparator's ID
+ * (`"comparator": "api-compatibility"`) names a comparator that ships with the CLI, so it compares here.
  */
 export function customComparator(document) {
   const comparator = document?.provenance?.definition?.comparator
-  return typeof comparator === 'string' || typeof comparator?.file === 'string'
+  if (typeof comparator === 'string') return !builtinComparators.includes(comparator)
+  return typeof comparator?.file === 'string'
 }
 
 /** Whether two saved extractions come from one definition, as the digests they record say. */

@@ -50,15 +50,9 @@ pub(crate) fn declared_files(definition: &Value) -> Vec<String> {
         }));
         files.extend(strings(&extractor["sources"]));
     }
-    let comparator = &definition["comparator"];
-    match comparator {
-        Value::String(file) => files.push(file),
-        Value::Object(_) => {
-            files.extend(comparator["file"].as_str());
-            files.extend(strings(&comparator["sources"]));
-        }
-        _ => {}
-    }
+    // A custom comparator's file, but not a built-in comparator's ID (`"comparator": "api-compatibility"`).
+    files.extend(crate::artifact::custom_comparator(definition));
+    files.extend(strings(&definition["comparator"]["sources"]));
     let renderer = &definition["renderer"];
     if renderer.is_object() {
         files.extend(renderer["bundle"].as_str());
@@ -243,6 +237,14 @@ mod tests {
             ]
         );
         assert!(declared_files(&json!({"extractor": "typescript", "renderer": "graph"})).is_empty());
+        assert!(
+            declared_files(&json!({"comparator": "api-compatibility"})).is_empty(),
+            "a built-in comparator's ID isn't a file"
+        );
+        assert_eq!(
+            declared_files(&json!({"comparator": "tools/api.comparator.yaml"})),
+            ["tools/api.comparator.yaml"]
+        );
         assert!(
             declared_files(&json!({"extractor": {"command": ["tool", "--flag"]}})).is_empty(),
             "a flag isn't a script"

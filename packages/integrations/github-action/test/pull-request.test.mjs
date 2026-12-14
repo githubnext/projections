@@ -424,6 +424,13 @@ test('nothing changed deletes the comment; a base not projected yet says so; ske
   assert.equal(customComparator({provenance: {definition: {comparator: '.github/projections/flows.comparator.yaml'}}}), true)
   assert.equal(customComparator({provenance: {definition: {comparator: {file: 'rules.yaml'}}}}), true)
   assert.equal(customComparator({provenance: {definition: {comparator: {options: {}}}}}), false)
+  // A built-in comparator ships with the CLI, so it compares here, named by its ID (as explore proposes it) or as an object.
+  assert.equal(customComparator({provenance: {definition: {comparator: 'api-compatibility'}}}), false)
+  assert.equal(customComparator({provenance: {definition: {comparator: {builtin: 'api-compatibility'}}}}), false)
+  // Any other string is a comparator file's path, as the CLI and the schemas' `customComparator` read it: the schema
+  // allows only a built-in's ID or a comparator file there, so a string that isn't a built-in's ID is never compared here.
+  assert.equal(customComparator({provenance: {definition: {comparator: 'api-compatibility.comparator.yaml'}}}), true)
+  assert.equal(customComparator({provenance: {definition: {comparator: 'not-a-built-in'}}}), true)
   // Whether the pull request redefines a projection is what the extractions' definition digests say.
   const digest = value => ({provenance: {definitionDigest: value}})
   assert.equal(sameDefinition(digest('sha256:a'), digest('sha256:a')), true)

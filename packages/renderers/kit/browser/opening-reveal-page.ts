@@ -8,12 +8,16 @@ import {createRoot} from 'react-dom/client'
 import type {HostMessage} from '@githubnext/projections-renderer-sdk/protocol'
 import {useOpeningReveal, type HostMessages} from '../src/react/shell/opening-reveal.js'
 
-/** What the page shows: how many rows, each `row` px tall, opened on the row `focus` names, in a frame `short` px tall. */
+/**
+ * What the page shows: how many rows, each `row` px tall, opened on the row `focus` names, in a frame `short` px tall,
+ * the list scrolled to `start` px before it opens.
+ */
 export interface RevealPage {
   rows: number
   row: number
   focus: number
   short: number
+  start?: number
 }
 
 declare global {
@@ -52,6 +56,8 @@ globalThis.openingReveal = {
   show(page) {
     frame.style.height = `${page.short}px`
     flushSync(() => root.render(h(List, {page})))
+    const list = document.getElementById('list')
+    if (list && page.start !== undefined) list.scrollTop = page.start
   },
   grow(height) {
     frame.style.height = `${height}px`

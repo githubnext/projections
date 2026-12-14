@@ -4,7 +4,7 @@ import {useEffect, useMemo, type RefObject} from 'react'
 import {afterPaint, type RendererClient} from '@githubnext/projections-renderer-sdk/client'
 import {openingRevealDepth} from '../../constants.js'
 import {placedAttribute} from '../../focus.js'
-import {inputEvents, scrollKeys} from '../zoom.js'
+import {inputEvents, scrollKeys} from '../scroll-input.js'
 import {aliasesOf} from './focus.js'
 
 /** What a renderer hears from its host: here, whether the host scrolls its view (scroll sync) or reveals a selection. */
@@ -37,12 +37,12 @@ export function useOpeningReveal(
     const element = root.current
     const view = element?.ownerDocument.defaultView
     if (!element || !view || !wanted) return undefined
-    // The containers the last placement scrolled, and where each was before it.
-    let placed: Scrolled[] = []
+    // Each container a placement has looked at, and where it was before the first one, kept for the whole opening.
+    const origins: Origins = new Map()
     let moved = false
     const place = () => {
       if (moved) return
-      for (const {scroller, from} of placed) {
+      for (const [scroller, from] of origins) {
         scroller.scrollTop = from.top
         scroller.scrollLeft = from.left
       }
@@ -52,7 +52,7 @@ export function useOpeningReveal(
       const named = (item: Element) =>
         focused.has(item.getAttribute('data-entity-id') ?? '') || aliasesOf(item).some(alias => focused.has(alias))
       const target = items.find(named) ?? nearestContainer(items, fallback)
-      placed = target ? scrollOpen(target) : []
+      if (target) scrollOpen(target, origins)
     }
     let cancel = afterPaint(place, view)
     const placeAgain = () => {
@@ -85,11 +85,8 @@ export function useOpeningReveal(
   }, [root, wanted, fallback, key, host])
 }
 
-/** A scroll container an opening placement scrolled, and where it was before. */
-interface Scrolled {
-  scroller: Element
-  from: {top: number; left: number}
-}
+/** The scroll containers an opening has looked at, and where each was before it first did. */
+type Origins = Map<Element, {top: number; left: number}>
 
 /**
  * The first drawn item, in `containers`' order (nearest first, newline-separated), that holds what a focus names:
@@ -109,14 +106,13 @@ function nearestContainer(items: readonly Element[], containers: string): Elemen
 }
 
 /**
- * Scrolls each container that hides `target` so it sits a fifth of the way down (and in view across): the containers it
- * scrolled, with where each was and where it put it.
+ * Scrolls each container that hides `target` so it sits a fifth of the way down (and in view across), recording in
+ * `origins` where each container it looks at was, the first time it does.
  */
-function scrollOpen(target: Element): Scrolled[] {
+function scrollOpen(target: Element, origins: Origins): void {
   const document = target.ownerDocument
   const view = document.defaultView
-  const scrolled: Scrolled[] = []
-  if (!view) return scrolled
+  if (!view) return
   for (
     let scroller = scrollerOf(view, target);
     scroller;
@@ -135,16 +131,14 @@ function scrollOpen(target: Element): Scrolled[] {
               height: scroller.clientHeight,
             }
           })()
-    const from = {top: scroller.scrollTop, left: scroller.scrollLeft}
+    if (!origins.has(scroller)) origins.set(scroller, {top: scroller.scrollTop, left: scroller.scrollLeft})
     if (rect.top < port.top || rect.bottom > port.top + port.height) {
       scroller.scrollTop += rect.top - port.top - port.height * openingRevealDepth
     }
     if (rect.left < port.left || rect.right > port.left + port.width) {
       scroller.scrollLeft += rect.left - port.left - port.width * openingRevealDepth
     }
-    if (scroller.scrollTop !== from.top || scroller.scrollLeft !== from.left) scrolled.push({scroller, from})
   }
-  return scrolled
 }
 
 /** The nearest ancestor that scrolls, up to the document's scrolling element. */

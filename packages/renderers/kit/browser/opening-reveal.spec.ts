@@ -115,3 +115,19 @@ test("a key that scrolls, pressed on the page, is the person moving the list; on
   await page.evaluate(() => globalThis.openingReveal.grow(300))
   expect(await settledTop(page), 'PageDown on the body is the person scrolling').toBe(20)
 })
+
+test('a list already scrolled as it opens ends where it would have, resized straight to its height', async ({page}) => {
+  // Scrolled 30 px as it opens, focused on a row the 24 px frame hides; grown so every row shows, then shrunk.
+  const shown = {...list(1), short: 24, start: 30}
+  await page.evaluate(opened => globalThis.openingReveal.show(opened), shown)
+  await settledTop(page)
+  await page.evaluate(() => globalThis.openingReveal.grow(600))
+  await settledTop(page)
+  await page.evaluate(height => globalThis.openingReveal.grow(height), grown)
+  const throughTaller = await settledTop(page)
+  await page.setContent(await revealPage())
+  await page.evaluate(opened => globalThis.openingReveal.show(opened), shown)
+  await settledTop(page)
+  await page.evaluate(height => globalThis.openingReveal.grow(height), grown)
+  expect(throughTaller).toBe(await settledTop(page))
+})

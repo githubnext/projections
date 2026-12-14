@@ -176,7 +176,10 @@ fn fit(browser: &mut Browser, session: &str, options: &mut Capture, growing: boo
         return Ok(None);
     }
     let most = if growing && !options.framed {
-        options.grow_limit.unwrap_or_else(|| tallest_page(options)).max(options.height)
+        options
+            .grow_limit
+            .map_or(tallest_page(options), |most| most.min(tallest_page(options)))
+            .max(options.height)
     } else {
         options.height
     };

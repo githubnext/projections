@@ -9,9 +9,9 @@
 
 use std::time::Instant;
 
-use anyhow::{Result, bail, ensure};
+use anyhow::{Context, Result, bail, ensure};
 
-use super::{Browser, Capture, MAX_PIXELS, evaluate_string, hugging, navigate, raster, wait_ready, width};
+use super::{Browser, Capture, MAX_PIXELS, evaluate_string, hugging, navigate, raster, scrolled, wait_ready, width};
 
 /// The page height, CSS px, a hugging image first opens at, before it grows to its content.
 const FIRST_HEIGHT: u32 = 800;
@@ -207,14 +207,18 @@ pub struct Widths {
     pub natural: Option<f64>,
     /// The page width the summary bar takes on one line (the page's `data-summary-width`).
     pub summary: Option<f64>,
-    /// The page width a capture that cut the content off widened it to (`width::widen`).
+    /// The page width a capture that cut the content off widened it to (`width::widen`), or that shows what a
+    /// renderer scrolls sideways whole (a table wider than its frame, `scrolled::sideways`).
     pub widened: Option<u32>,
+    /// The least page width the summary bar wraps to (the page's `data-summary-least`): its widest figure. A narrower
+    /// image would cut a figure off, so the content is drawn smaller instead.
+    pub least: Option<f64>,
 }
 
 /// The page width an image of `width`, at most `limit` CSS px wide, gives its content: the content's own width when its
 /// renderers report one, else the width given, or `width::NARROWEST` for content that fills whatever width it is given,
 /// as wide as it was widened to when that cut it off, and wide enough for the summary bar on one line up to the limit
-/// (it wraps beyond). An exact width is at least the width given (`layout`).
+/// (it wraps beyond), and for its widest figure past it. An exact width is at least the width given (`layout`).
 pub fn content_width(width: Extent, limit: u32, widths: Widths) -> f64 {
     let first = f64::from(width.px().unwrap_or(width::NARROWEST));
     let own = match width {
@@ -224,7 +228,7 @@ pub fn content_width(width: Extent, limit: u32, widths: Widths) -> f64 {
             .unwrap_or(first)
             .max(widths.summary.unwrap_or(0.0).min(f64::from(limit))),
     };
-    own.max(widths.widened.map_or(0.0, f64::from))
+    own.max(widths.widened.map_or(0.0, f64::from)).max(widths.least.unwrap_or(0.0))
 }
 
 /// The snapshot page's query parameter for the room, CSS px, around the card frame (its `room`).
@@ -260,6 +264,25 @@ fn marked(browser: &mut Browser, session: &str, name: &str, deadline: Instant) -
     Ok(text.parse::<f64>().ok().filter(|px| px.is_finite() && *px > 0.0))
 }
 
+/// The page widths the summary bar takes, CSS px, measured now, once fonts have loaded: every figure on one line, and
+/// its widest figure when it wraps (the page's `projectionsSnapshotSummary`); none without a summary bar.
+fn summary(browser: &mut Browser, session: &str, deadline: Instant) -> Result<(Option<f64>, Option<f64>)> {
+    let result = browser.call(
+        "Runtime.evaluate",
+        serde_json::json!({
+            "expression": "document.fonts.ready.then(() => JSON.stringify(window.projectionsSnapshotSummary?.() ?? null))",
+            "awaitPromise": true,
+            "returnByValue": true,
+        }),
+        Some(session),
+        deadline,
+    )?;
+    let measured: serde_json::Value = serde_json::from_str(result["result"]["value"].as_str().unwrap_or("null"))
+        .context("The snapshot page measured its summary bar wrongly")?;
+    let px = |key: &str| measured[key].as_f64().filter(|px| px.is_finite() && *px > 0.0);
+    Ok((px("width"), px("least")))
+}
+
 /// What the content needs, as the page lays it out now: the page width it is drawn at (`content_width`) and the box's
 /// height, as the box hugs it, or for a box that fills the page (an exact height, or `filled`, as an animation's frames
 /// are drawn), the page's less what the stage has to spare, with what the stage still asks for beyond the page either
@@ -277,6 +300,9 @@ pub(super) struct Needs {
     /// Whether its own width is more than the largest page (`raster::largest_page`): its renderer is then asked to fit
     /// it to that page (`fitting`).
     pub beyond: bool,
+    /// The page width that shows what its renderers scroll sideways whole, when they do: kept (`Capture::widened`), as
+    /// a page that wide no longer scrolls to say so.
+    pub widened: Option<u32>,
 }
 
 impl Needs {
@@ -285,6 +311,7 @@ impl Needs {
         Needs {
             size: [self.size[0].max(other.size[0]), self.size[1].max(other.size[1])],
             beyond: self.beyond || other.beyond,
+            widened: self.widened.max(other.widened),
         }
     }
 }
@@ -308,15 +335,21 @@ pub(super) fn fitting(options: &mut Capture, laid: &Layout, needs: Needs) -> Str
 /// renderer fitting it to the box.
 fn measure(browser: &mut Browser, session: &str, options: &Capture, filled: bool, deadline: Instant) -> Result<(Needs, Option<u32>)> {
     let limits = options.size.limits(options.scale);
-    let natural = if options.focusable && !options.framed {
-        marked(browser, session, "naturalWidth", deadline)?
-    } else {
-        None
+    // Its renderers' own width, which the image is drawn at unless it opens on part of the content.
+    let reported = marked(browser, session, "naturalWidth", deadline)?;
+    let natural = reported.filter(|_| options.focusable && !options.framed);
+    // What a renderer whose content fills any width scrolls sideways (a table wider than its frame) is content the
+    // image needs room for too. One that reports its own width (a graph) draws what its viewport scrolls to at that.
+    let scrolling = match reported {
+        Some(_) => None,
+        None => scrolled::sideways(browser, session, deadline)?.map(|sideways| sideways.whole(options.width).ceil() as u32),
     };
+    let (summary, least) = summary(browser, session, deadline)?;
     let widths = Widths {
         natural,
-        summary: marked(browser, session, "summaryWidth", deadline)?,
-        widened: options.widened,
+        summary,
+        widened: options.widened.max(scrolling),
+        least,
     };
     // No page is wider than the largest (`raster::largest_page`): content wider than that is fitted to it by its
     // renderer, once a capture finds it cut off there (`width::widen`).
@@ -339,14 +372,30 @@ fn measure(browser: &mut Browser, session: &str, options: &Capture, filled: bool
                 + short.max(0.0)
         }
     };
-    let mut content = [width, height];
+    // No taller than the largest page either: content taller than that is cut off there, and the image says so
+    // (`hugging::fit`).
+    let mut content = [width, height.min(largest)];
     let beyond = own > largest;
     if !matches!(options.size.width, Extent::Exact(_)) || natural.is_some() {
-        return Ok((Needs { size: content, beyond }, None));
+        return Ok((
+            Needs {
+                size: content,
+                beyond,
+                widened: widths.widened,
+            },
+            None,
+        ));
     }
     let most = f64::from(limits[1]) / layout(options.size, [limits[0], u32::MAX], content, u32::MAX).zoom;
     content[1] = content[1].min(most);
-    Ok((Needs { size: content, beyond }, Some(most.ceil() as u32)))
+    Ok((
+        Needs {
+            size: content,
+            beyond,
+            widened: widths.widened,
+        },
+        Some(most.ceil() as u32),
+    ))
 }
 
 /// Fits a hugging image's page to its `layout`: as wide as the content needs, or the exact width at the zoom's inverse;
@@ -371,6 +420,7 @@ pub(super) fn fit(
     for opening in 0..=FITTINGS {
         let (needs, most) = measure(browser, session, options, false, deadline)?;
         options.grow_limit = most;
+        options.widened = needs.widened;
         let laid = layout(options.size, limits, needs.size, largest);
         options.zoom = laid.zoom;
         options.image = Some(laid.image);
@@ -419,7 +469,12 @@ pub(super) fn as_it_stands(browser: &mut Browser, session: &str, options: &mut C
 /// The warning for an image that draws its content smaller than its own size by more than `width::READABLE`, or fitted
 /// by its renderer into the largest page (`Capture::fills`): what share, and to fit which side.
 pub(super) fn too_small(options: &Capture) -> Option<String> {
-    let (axis, limit) = options.bound.filter(|_| options.fills || options.zoom < width::READABLE)?;
+    // Fitted by its renderer at no zoom, it is drawn smaller to fit the width all the same.
+    let across = (Axis::Width, options.size.limits(options.scale)[0]);
+    let (axis, limit) = options
+        .bound
+        .or_else(|| options.fills.then_some(across))
+        .filter(|_| options.fills || options.zoom < width::READABLE)?;
     Some(format!(
         "The image draws {} at {}% of its size{} to fit {limit} px of {}, so its text may be too small to read; {}",
         options.projection,
@@ -574,6 +629,7 @@ mod tests {
             natural: Some(612.0),
             summary: Some(700.0),
             widened: None,
+            least: None,
         };
         assert_eq!(
             content_width(Extent::Hug, 4000, natural),
@@ -594,5 +650,13 @@ mod tests {
             ..natural
         };
         assert_eq!(content_width(Extent::Hug, 4000, widened), 2200.0);
+        // A summary figure wider than the cap draws the content smaller rather than cutting the figure off.
+        let figure = Widths {
+            natural: None,
+            least: Some(520.0),
+            ..natural
+        };
+        assert_eq!(content_width(Extent::Max(480), 480, figure), 520.0);
+        assert_eq!(content_width(Extent::Exact(400), 400, figure), 520.0);
     }
 }

@@ -194,6 +194,7 @@ fn first_needs(browser: &mut Browser, session: &str, options: &mut Capture, prog
 fn sized(browser: &mut Browser, session: &str, options: &mut Capture, base: &str, needs: size::Needs) -> Result<()> {
     let largest = raster::largest_page(options.scale);
     let laid = size::layout(options.size, options.size.limits(options.scale), needs.size, largest);
+    options.widened = needs.widened;
     options.url = format!("{base}&hug=1&fill=1");
     options.url = size::fitting(options, &laid, needs);
     options.hug = false;

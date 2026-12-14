@@ -3,7 +3,7 @@
 
 import {useLayoutEffect, useState} from 'react'
 import {keptPaneSelector, twoPaneMode, type ProjectionController} from '@githubnext/projections-host'
-import {summaryBarWidth} from '@githubnext/projections-host/ui'
+import {summaryBarLeast, summaryBarWidth} from '@githubnext/projections-host/ui'
 import {naturalWidth, pairedHeight, requestedWidth} from './hug.js'
 
 /** The stage's shown frame hosts: not the before pane it keeps, hidden, while one frame shows. */
@@ -129,19 +129,45 @@ export function useNaturalWidth(
   return enabled ? width : undefined
 }
 
+/** The page widths a hugging card's summary bar takes (`useSummaryWidth`), CSS px. */
+export interface SummaryWidths {
+  /** Every figure on one line (`summaryBarWidth`). */
+  width: number
+  /** Wrapped, its widest figure (`summaryBarLeast`). */
+  least: number
+}
+
+declare global {
+  /**
+   * The summary bar's page widths (`SummaryWidths`) measured now, which a capture reads once fonts have loaded rather
+   * than the marks a render may not have caught up with (`data-summary-width`, `data-summary-least`).
+   */
+  var projectionsSnapshotSummary: (() => SummaryWidths) | undefined
+}
+
+/** The page widths a summary bar `bar` takes (`useSummaryWidth`), measured now. */
+const summaryWidths = (bar: HTMLElement): SummaryWidths => {
+  const around = document.documentElement.clientWidth - bar.getBoundingClientRect().width
+  return {width: Math.ceil(around + summaryBarWidth(bar)), least: Math.ceil(around + summaryBarLeast(bar))}
+}
+
 /**
- * The page width at which the card's summary bar shows every figure on one line: the window's width less the bar's,
- * plus the bar's width so (`summaryBarWidth`), again whenever the bar or its figures resize, or a face finishes loading.
- * Undefined unless `enabled`.
+ * The page widths at which the card's summary bar shows every figure on one line, and its widest figure once it wraps:
+ * the window's width less the bar's, plus the bar's width so (`summaryBarWidth`, `summaryBarLeast`), again whenever the
+ * bar or its figures resize, or a face finishes loading. Undefined unless `enabled`.
  */
-export function useSummaryWidth(stage: {current: HTMLDivElement | null}, enabled: boolean): number | undefined {
-  const [width, setWidth] = useState<number>()
+export function useSummaryWidth(stage: {current: HTMLDivElement | null}, enabled: boolean): SummaryWidths | undefined {
+  const [widths, setWidths] = useState<SummaryWidths>()
   useLayoutEffect(() => {
     const bar = stage.current?.closest('[data-snapshot-box]')?.querySelector<HTMLElement>('[data-summary-bar]')
     if (!enabled || !bar) return undefined
+    globalThis.projectionsSnapshotSummary = () => summaryWidths(bar)
     const measure = () => {
-      const next = Math.ceil(document.documentElement.clientWidth - bar.getBoundingClientRect().width + summaryBarWidth(bar))
-      setWidth(previous => (previous !== undefined && Math.abs(previous - next) < 1 ? previous : next))
+      const next = summaryWidths(bar)
+      // A pixel's difference is layout rounding, not a new width; keeping the old ones ends the measuring.
+      setWidths(previous =>
+        previous && Math.abs(previous.width - next.width) < 1 && Math.abs(previous.least - next.least) < 1 ? previous : next,
+      )
     }
     const observer = new ResizeObserver(measure)
     observer.observe(bar)
@@ -151,7 +177,8 @@ export function useSummaryWidth(stage: {current: HTMLDivElement | null}, enabled
     return () => {
       observer.disconnect()
       fonts?.removeEventListener('loadingdone', measure)
+      globalThis.projectionsSnapshotSummary = undefined
     }
   }, [stage, enabled])
-  return enabled ? width : undefined
+  return enabled ? widths : undefined
 }

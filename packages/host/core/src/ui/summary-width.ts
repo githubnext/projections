@@ -28,3 +28,17 @@ export function summaryBarWidth(bar: HTMLElement): number {
   // The lead spacer, the figures and the trail sit in a row, two gaps apart.
   return Math.ceil(figures + lead + 2 * gap + 2 * end + sides)
 }
+
+/**
+ * The least width, CSS px, the summary bar `bar` takes when it wraps (`SummaryBar`'s `wrap`): its widest figure, or of
+ * its fixed content at its end, plus the bar's padding and borders. A narrower box would cut that figure off.
+ */
+export function summaryBarLeast(bar: HTMLElement): number {
+  const style = bar.ownerDocument.defaultView?.getComputedStyle(bar)
+  const items = [
+    ...bar.querySelectorAll<HTMLElement>('[data-summary-measure] [data-summary-figure], [data-summary-trail] [data-summary-fixed]'),
+  ]
+  const widest = items.reduce((most, item) => Math.max(most, item.getBoundingClientRect().width), 0)
+  const sides = px(style?.paddingLeft) + px(style?.paddingRight) + px(style?.borderLeftWidth) + px(style?.borderRightWidth)
+  return Math.ceil(widest + sides)
+}

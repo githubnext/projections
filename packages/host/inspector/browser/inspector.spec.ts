@@ -880,6 +880,10 @@ test("a hugging snapshot marks its content's own width and wraps its summary bar
   await expect(stage).toHaveAttribute('data-natural-width', /^\d+$/u)
   await expect(stage).toHaveAttribute('data-summary-width', /^\d+$/u)
   expect(Number(await stage.getAttribute('data-summary-width'))).toBeGreaterThan(120)
+  // And the least it wraps to, its widest figure: less than the bar on one line.
+  const least = Number(await stage.getAttribute('data-summary-least'))
+  expect(least).toBeGreaterThan(0)
+  expect(least).toBeLessThan(Number(await stage.getAttribute('data-summary-width')))
   // Every figure shows, on more than one line, and none hides behind "…", which an image can't open.
   await expect(bar).toHaveAttribute('data-wrap', '')
   await expect(bar.locator('.ph-summary-more')).toHaveCount(0)

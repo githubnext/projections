@@ -27,7 +27,8 @@ const hairline = '1px solid var(--projections-color-border)'
  * card ends where the content's stage padding does; one that fills (`fill`) is as tall as the page, whatever its
  * content asks for. Either way it marks the height and widths its content asks for (`data-requested-height`,
  * `data-requested-width`, `data-natural-width`) and the page width its summary bar takes on one line
- * (`data-summary-width`); a hugging card's summary bar wraps rather than hide figures behind "…".
+ * (`data-summary-width`) and wraps to (`data-summary-least`); a hugging card's summary bar wraps rather than hide figures
+ * behind "…".
  */
 export function SnapshotFrame({projection, settings, comparing, failure, labels}: SnapshotFrameProps) {
   const {frame} = settings
@@ -93,7 +94,8 @@ export function SnapshotFrame({projection, settings, comparing, failure, labels}
       data-requested-height={height}
       data-requested-width={wide}
       data-natural-width={natural}
-      data-summary-width={summary}
+      data-summary-width={summary?.width}
+      data-summary-least={summary?.least}
       style={{
         flex: grow,
         minHeight: settings.fill ? (settings.tall ?? 0) : 0,

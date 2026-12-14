@@ -27,10 +27,6 @@ export function ruleProblems(rules: CiRules, suites: readonly string[]): string[
     if ('when' in definition) visit(definition.when, `jobs.${job}`)
     else definition.matrix.forEach((item, index) => visit(item.when, `jobs.${job}.matrix[${index}]`))
   }
-  for (const job of rules.queue?.jobs ?? []) name('job', rules.jobs, job, 'queue.jobs')
-  for (const event of rules.queue?.events ?? []) {
-    if (rules.full.events.includes(event)) problems.push(`queue.events: ${event} is also a full run's event`)
-  }
   for (const [suite, definition] of Object.entries(rules.browser.suites)) {
     if (!suites.includes(suite)) problems.push(`browser.suites: ${suite} has no test:browser script`)
     if (definition.when !== undefined) visit(definition.when, `browser.suites.${suite}`)

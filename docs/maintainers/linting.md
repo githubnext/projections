@@ -187,7 +187,7 @@ Left out:
   `declaredNouns`, a `{one, other}` pair, or both literals in a ternary
   (`count === 1 ? 'file' : 'files'`). A kind nothing names is written as written
   with its count, `service (3)` (`kindCountText`).
-- `words/no-derived-casing` (`tools/scripts/words-rule.mjs`): no casing is
+- `words/no-derived-casing` (`tools/scripts/casing-rule.mjs`): no casing is
   derived from text either, so nothing raises a string's first letter
   (`text.charAt(0).toUpperCase()`, `text[0]?.toUpperCase()`,
   `text.replace(/^./, letter => letter.toUpperCase())`). Write the word as it

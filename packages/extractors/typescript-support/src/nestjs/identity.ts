@@ -4,6 +4,7 @@ import {declaredImportsOf} from './metadata.js'
 import {className, generatedTokens, isMixin, moduleName, packaged, withoutRandomParts} from './generated.js'
 import type {NestModule, Token} from './model.js'
 
+/** Each token's ID (`tokenId`), label (`tokenLabel`) and kind (`tokenKind`): `class`, `string` or `symbol`. */
 export type TokenIdentities = ReturnType<typeof tokenIdentities>
 
 /**

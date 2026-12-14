@@ -4,6 +4,7 @@ import {
   moduleKeys,
   optionalString,
   registrationsOf,
+  requireTrust,
   tokenIdentities,
   withContainer,
   withRegisteredClasses,
@@ -167,7 +168,10 @@ function analysisOf(container: Container, include: Include): Analysis {
  * Load the application the options name (its code runs, so the run must be trusted), compose its container in NestJS
  * preview mode with the repository's own `@nestjs/core`, and read it. Analyses take turns: don't start one from a pass.
  */
-export function analyze(context: ExtractorContext, options: Options = nestOptions(context)): Promise<Analysis> {
-  const include = options.include ?? 'application'
-  return inTurn(() => withContainer(configured(context, options), container => analysisOf(container, include)))
+export async function analyze(context: ExtractorContext, options?: Options): Promise<Analysis> {
+  // Loading runs the application's code, so an untrusted run stops before anything else, its inputs included.
+  requireTrust(context)
+  const chosen = options ?? nestOptions(context)
+  const include = chosen.include ?? 'application'
+  return inTurn(() => withContainer(configured(context, chosen), container => analysisOf(container, include)))
 }

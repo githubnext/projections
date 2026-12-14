@@ -105,6 +105,7 @@ test('the default composition names its passes, and extensions keep to their own
 
 test('loading the application needs a trusted run, checked before its inputs', async () => {
   await assert.rejects(analyze(context(false)), /pass --trust/u)
+  await assert.rejects(analyze(context(false, {include: 'some'})), /pass --trust/u)
   await assert.rejects(extract(context(false, {include: 'some'})), /pass --trust/u)
   await assert.rejects(extract(context(true, {include: 'some'})), /inputs\.include must be "application" or "all"/u)
 })

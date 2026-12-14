@@ -1,0 +1,11 @@
+{
+  "entities": [],
+  "metadata": {
+    "analysis": "`go/types` exported package-level declarations, method sets and selectable fields of importable packages",
+    "ecosystem": "go"
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "api/v0"
+}

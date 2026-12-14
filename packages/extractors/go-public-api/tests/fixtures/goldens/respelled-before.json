@@ -1,0 +1,592 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "package",
+          "term": "package",
+          "visibility": "public"
+        },
+        "signature": "package respelled"
+      },
+      "id": "go:example.com/respelled",
+      "kind": "package",
+      "label": "example.com/respelled"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "variable",
+          "term": "var",
+          "type": {
+            "text": "interface{}"
+          },
+          "visibility": "public"
+        },
+        "signature": "var Default interface{}"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 25
+          },
+          "source": "store.go"
+        }
+      ],
+      "id": "go:example.com/respelled.Default",
+      "kind": "variable",
+      "label": "Default"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "function",
+          "term": "func",
+          "type": {
+            "text": "func(interface{}) ([]byte, error)"
+          },
+          "visibility": "public"
+        },
+        "signature": "func Encode(value interface{}) ([]byte, error)"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 34
+          },
+          "source": "store.go"
+        }
+      ],
+      "id": "go:example.com/respelled.Encode",
+      "kind": "function",
+      "label": "Encode"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "type",
+          "native": {
+            "channel": {
+              "dir": "both",
+              "elem": "interface{}"
+            },
+            "comparable": true,
+            "underlying": "chan"
+          },
+          "term": "type",
+          "underlying": "chan interface{}",
+          "visibility": "public"
+        },
+        "signature": "type Events chan interface{}"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 8
+          },
+          "source": "store.go"
+        }
+      ],
+      "id": "go:example.com/respelled.Events",
+      "kind": "type",
+      "label": "Events"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "function",
+          "term": "func",
+          "type": {
+            "text": "func[S ~[]interface{}](values S)"
+          },
+          "visibility": "public"
+        },
+        "signature": "func Flatten[S ~[]interface{}](values S)"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 49
+          },
+          "source": "store.go"
+        }
+      ],
+      "id": "go:example.com/respelled.Flatten",
+      "kind": "function",
+      "label": "Flatten"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "function",
+          "term": "func",
+          "type": {
+            "text": "func[T interface{}](key string) (T, bool)"
+          },
+          "visibility": "public"
+        },
+        "signature": "func Get[T interface{}](key string) (T, bool)"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 28
+          },
+          "source": "store.go"
+        }
+      ],
+      "id": "go:example.com/respelled.Get",
+      "kind": "function",
+      "label": "Get"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "interface",
+          "native": {
+            "comparable": true
+          },
+          "term": "type",
+          "visibility": "public"
+        },
+        "signature": "type Handler interface"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 20
+          },
+          "source": "store.go"
+        }
+      ],
+      "id": "go:example.com/respelled.Handler",
+      "kind": "type",
+      "label": "Handler"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "abstract": true,
+          "declaration": "method",
+          "term": "method",
+          "type": {
+            "text": "func(interface{}) interface{}"
+          },
+          "visibility": "public"
+        },
+        "signature": "Handle(event interface{}) interface{}"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 21
+          },
+          "source": "store.go"
+        }
+      ],
+      "id": "go:example.com/respelled.Handler.Handle",
+      "kind": "method",
+      "label": "Handle"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "alias",
+          "term": "type",
+          "type": {
+            "text": "[]T"
+          },
+          "visibility": "public"
+        },
+        "signature": "type List = []T"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 43
+          },
+          "source": "store.go"
+        }
+      ],
+      "id": "go:example.com/respelled.List",
+      "kind": "type",
+      "label": "List"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "function",
+          "term": "func",
+          "type": {
+            "text": "func(List[interface{}])"
+          },
+          "visibility": "public"
+        },
+        "signature": "func Pick(values List[interface{}])"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 46
+          },
+          "source": "store.go"
+        }
+      ],
+      "id": "go:example.com/respelled.Pick",
+      "kind": "function",
+      "label": "Pick"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "struct",
+          "term": "type",
+          "visibility": "public"
+        },
+        "signature": "type Store struct"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 11
+          },
+          "source": "store.go"
+        }
+      ],
+      "id": "go:example.com/respelled.Store",
+      "kind": "type",
+      "label": "Store"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "map[string]interface{}"
+          },
+          "visibility": "public"
+        },
+        "signature": "Index map[string]interface{}"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 13
+          },
+          "source": "store.go"
+        }
+      ],
+      "id": "go:example.com/respelled.Store.Index",
+      "kind": "field",
+      "label": "Index"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "[]interface{}"
+          },
+          "visibility": "public"
+        },
+        "signature": "Items []interface{}"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 12
+          },
+          "source": "store.go"
+        }
+      ],
+      "id": "go:example.com/respelled.Store.Items",
+      "kind": "field",
+      "label": "Items"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "method",
+          "native": {
+            "receiver": "pointer"
+          },
+          "term": "method",
+          "type": {
+            "text": "func(string, interface{}) error"
+          },
+          "visibility": "public"
+        },
+        "signature": "func (*Store) Put(key string, value interface{}) error"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 17
+          },
+          "source": "store.go"
+        }
+      ],
+      "id": "go:example.com/respelled.Store.Put",
+      "kind": "method",
+      "label": "Put"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "function",
+          "term": "func",
+          "type": {
+            "text": "func(struct{Name string \"json:\\\"interface{}\\\"\"})"
+          },
+          "visibility": "public"
+        },
+        "signature": "func Tagged(value struct{Name string \"json:\\\"interface{}\\\"\"})"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 37
+          },
+          "source": "store.go"
+        }
+      ],
+      "id": "go:example.com/respelled.Tagged",
+      "kind": "function",
+      "label": "Tagged"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "alias",
+          "term": "type",
+          "type": {
+            "text": "[]interface{}"
+          },
+          "visibility": "public"
+        },
+        "signature": "type Values = []interface{}"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 5
+          },
+          "source": "store.go"
+        }
+      ],
+      "id": "go:example.com/respelled.Values",
+      "kind": "type",
+      "label": "Values"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "package",
+          "term": "package",
+          "visibility": "public"
+        },
+        "signature": "package shadow"
+      },
+      "id": "go:example.com/respelled/shadow",
+      "kind": "package",
+      "label": "example.com/respelled/shadow"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "function",
+          "term": "func",
+          "type": {
+            "text": "func(interface{})"
+          },
+          "visibility": "public"
+        },
+        "signature": "func Convert(value interface{})"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 7
+          },
+          "source": "shadow/shadow.go"
+        }
+      ],
+      "id": "go:example.com/respelled/shadow.Convert",
+      "kind": "function",
+      "label": "Convert"
+    }
+  ],
+  "metadata": {
+    "analysis": "`go/types` exported package-level declarations, method sets and selectable fields of importable packages",
+    "ecosystem": "go"
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:example.com/respelled",
+      "id": "contains:go:example.com/respelled->go:example.com/respelled.Default",
+      "kind": "contains",
+      "to": "go:example.com/respelled.Default"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:example.com/respelled",
+      "id": "contains:go:example.com/respelled->go:example.com/respelled.Encode",
+      "kind": "contains",
+      "to": "go:example.com/respelled.Encode"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:example.com/respelled",
+      "id": "contains:go:example.com/respelled->go:example.com/respelled.Events",
+      "kind": "contains",
+      "to": "go:example.com/respelled.Events"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:example.com/respelled",
+      "id": "contains:go:example.com/respelled->go:example.com/respelled.Flatten",
+      "kind": "contains",
+      "to": "go:example.com/respelled.Flatten"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:example.com/respelled",
+      "id": "contains:go:example.com/respelled->go:example.com/respelled.Get",
+      "kind": "contains",
+      "to": "go:example.com/respelled.Get"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:example.com/respelled",
+      "id": "contains:go:example.com/respelled->go:example.com/respelled.Handler",
+      "kind": "contains",
+      "to": "go:example.com/respelled.Handler"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:example.com/respelled",
+      "id": "contains:go:example.com/respelled->go:example.com/respelled.List",
+      "kind": "contains",
+      "to": "go:example.com/respelled.List"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:example.com/respelled",
+      "id": "contains:go:example.com/respelled->go:example.com/respelled.Pick",
+      "kind": "contains",
+      "to": "go:example.com/respelled.Pick"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:example.com/respelled",
+      "id": "contains:go:example.com/respelled->go:example.com/respelled.Store",
+      "kind": "contains",
+      "to": "go:example.com/respelled.Store"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:example.com/respelled",
+      "id": "contains:go:example.com/respelled->go:example.com/respelled.Tagged",
+      "kind": "contains",
+      "to": "go:example.com/respelled.Tagged"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:example.com/respelled",
+      "id": "contains:go:example.com/respelled->go:example.com/respelled.Values",
+      "kind": "contains",
+      "to": "go:example.com/respelled.Values"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:example.com/respelled.Handler",
+      "id": "contains:go:example.com/respelled.Handler->go:example.com/respelled.Handler.Handle",
+      "kind": "contains",
+      "to": "go:example.com/respelled.Handler.Handle"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:example.com/respelled.Store",
+      "id": "contains:go:example.com/respelled.Store->go:example.com/respelled.Store.Index",
+      "kind": "contains",
+      "to": "go:example.com/respelled.Store.Index"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:example.com/respelled.Store",
+      "id": "contains:go:example.com/respelled.Store->go:example.com/respelled.Store.Items",
+      "kind": "contains",
+      "to": "go:example.com/respelled.Store.Items"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:example.com/respelled.Store",
+      "id": "contains:go:example.com/respelled.Store->go:example.com/respelled.Store.Put",
+      "kind": "contains",
+      "to": "go:example.com/respelled.Store.Put"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:example.com/respelled/shadow",
+      "id": "contains:go:example.com/respelled/shadow->go:example.com/respelled/shadow.Convert",
+      "kind": "contains",
+      "to": "go:example.com/respelled/shadow.Convert"
+    }
+  ],
+  "schema": "api/v0"
+}

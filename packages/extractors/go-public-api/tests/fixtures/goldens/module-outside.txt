@@ -1,0 +1,2 @@
+Extractor go-public-api exited with exit status: 1: Extractor go-public-api: inputs.module must be a directory inside the repository: Path must stay within the repository: ../other
+

@@ -1,0 +1,14 @@
+{
+  "entities": [],
+  "metadata": {
+    "ecosystem": "go"
+  },
+  "missingInputs": [
+    "go.mod",
+    "go.work"
+  ],
+  "presence": "absent",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "api/v0"
+}

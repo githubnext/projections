@@ -1,0 +1,2 @@
+Extractor go-public-api exited with exit status: 1: Extractor go-public-api: inputs.patterns must contain Go package patterns, not command flags
+

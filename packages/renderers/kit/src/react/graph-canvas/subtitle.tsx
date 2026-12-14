@@ -5,6 +5,7 @@ import type {TransitionNode} from '../../graph-transition.js'
 import {cardTextMetrics, proseLines, subtitleMetrics} from '../../card-text.js'
 import type {Drawing} from './drawing.js'
 import {isShown} from '../../policy/emphasis.js'
+import {revisionMix} from './revision-mix.js'
 
 /** The width a card's subtitle may take: its text's room. */
 const subtitleRoom = (cardWidth: number) => cardWidth - 2 * cardTextMetrics.inset
@@ -74,10 +75,11 @@ export function CardSubtitle({node, drawing, baseline}: {node: TransitionNode; d
     ) : null
   const [before, after] = [node.before, node.after].map(side => side && props.subtitle!(side))
   if (diff || !node.before || !node.after || before === after) return block(node.after ?? node.before, 1, 'subtitle')
+  const mix = revisionMix(node, props.progress)
   return (
     <>
-      {block(node.before, 1 - node.local, 'before')}
-      {block(node.after, node.local, 'after')}
+      {block(node.before, 1 - mix, 'before')}
+      {block(node.after, mix, 'after')}
     </>
   )
 }

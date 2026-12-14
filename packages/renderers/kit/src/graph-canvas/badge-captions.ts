@@ -34,7 +34,8 @@ export function unionBadges(before: readonly CardBadge[], after: readonly CardBa
   if (!after.length) return [...before]
   const [was, now] = [captionSections(before.filter(badge => tone(badge) !== 'note')), captionSections(after)]
   const united: CardBadge[] = []
-  for (const key of new Set([...now.keys(), ...was.keys()])) {
+  // Badges before any caption stay before every caption, whichever revision has them.
+  for (const key of new Set(['', ...now.keys(), ...was.keys()])) {
     const [then, current] = [was.get(key) ?? [], now.get(key) ?? []]
     const seen = new Set(current.map(text))
     united.push(...current, ...then.filter(badge => !seen.has(text(badge))))

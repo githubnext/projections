@@ -156,11 +156,11 @@ Presentation attributes for an arrowhead path: filled and stroked in `color`, wi
 ### `badgeMetrics`
 
 ```ts
-badgeMetrics: { accent: number; gap: number; height: number; icon: number; iconGap: number; inset: number; row: number; tagGap: number }
+badgeMetrics: { accent: number; captionGap: number; gap: number; height: number; icon: number; iconGap: number; inset: number; row: number; tagGap: number }
 ```
 
 Badge geometry: a pill's height, its text's inset, the gap between pills and the pitch of their rows; a highlight's
-icon and the space after it; and the gap between quiet tags.
+icon and the space after it; the gap between quiet tags; and the space after a caption.
 
 ### `badgeText`
 
@@ -169,6 +169,14 @@ badgeText(badge: CardBadge): string
 ```
 
 A badge's text.
+
+### `BadgeTone`
+
+```ts
+type BadgeTone = "caption" | "highlight" | "note" | "quiet"
+```
+
+How a badge is set apart (see `CardBadge`).
 
 ### `balancedWrap`
 
@@ -443,13 +451,15 @@ A card's accent: its paint, and what it means in words (`scope: secret`), for as
 ### `CardBadge`
 
 ```ts
-type CardBadge = string | { prose?: true; text: string; tone?: "highlight" | "quiet" }
+type CardBadge = string | { prose?: true; text: string; tone?: BadgeTone }
 ```
 
 A badge: code, drawn in monospace on a pill, or `{text, prose: true}`, human words in sans on a pill. Its `tone`
 sets it apart: a `highlight` (words, with a shield check, in the accent hue) is a fact to see first, such as how it
 is formally verified; a `quiet` one is a code tag without a pill, muted, on rows of its own after the pills (where
-it runs, say).
+it runs, say). A `caption` names the badges after it: muted words without a pill, as a card's kind reads, that start
+a row of their own, the row's later lines indented past it (`Reaches` before the systems a component reaches); a `note` is muted
+text without a pill beside the badges, code or, with `prose`, words (`background loop`, `+6`).
 
 ### `cardBorderOutset`
 
@@ -4140,11 +4150,12 @@ text's size (`scale`, `canvasTextScale`), so the glyphs stay inside the box coll
 ### `placeBadges`
 
 ```ts
-placeBadges(values: Array<CardBadge>, room: number, textScale?: number): Array<{ prose: boolean; row: number; text: string; tone: "highlight" | "quiet" | undefined; width: number; x: number }>
+placeBadges(values: Array<CardBadge>, room: number, textScale?: number): Array<{ prose: boolean; row: number; text: string; tone: BadgeTone | undefined; width: number; x: number }>
 ```
 
 Badges in rows `room` wide, each as wide as its text; one too wide for a row ends in an ellipsis. Quiet tags start a
-row of their own after the pills.
+row of their own after the pills, and so does each caption, whose badges wrap to lines indented past it (by at most
+half the room). Words without a pill (a prose note) end their row.
 
 ### `placedAttribute`
 

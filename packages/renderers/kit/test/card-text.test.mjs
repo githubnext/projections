@@ -203,7 +203,8 @@ test('in the diff, a badge only the before revision has stays under its own capt
     ['Reaches', 'Storage', 'GitHub', 'Flags', 'b', 'a'],
   )
   const text = badges => badges.map(badge => (typeof badge === 'string' ? badge : badge.text))
-  assert.deepEqual(text(unionBadges(['x'], [caption('Flags'), 'y'])), ['Flags', 'y', 'x'])
+  // Badges before any caption stay before every caption, so a lost one keeps its identity and is marked removed.
+  assert.deepEqual(text(unionBadges(['x'], [caption('Flags'), 'y'])), ['x', 'Flags', 'y'])
   // A note describes its revision: the diff draws After's alone, or Before's when After has no badges.
   const note = value => ({text: value, tone: 'note'})
   assert.deepEqual(text(unionBadges([caption('Runs in'), 'a', note('+6')], [caption('Runs in'), 'a', note('+7')])), ['Runs in', 'a', '+7'])

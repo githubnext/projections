@@ -1,8 +1,8 @@
 // One revision of an architecture indexed for its card facts (see `dossierBadges`): each component's flow steps, the
 // kinds of its entry points, the flags each component checks, and the outside systems each reaches itself.
 import type {Entity, Extraction} from '@githubnext/projections-schemas'
-import {compareIds} from '@githubnext/projections-renderer-kit'
 import {boundaryKind, reachKind} from './reach-sources.js'
+import {packageName, pathCards} from './dossier-paths.js'
 
 /** The relationship kind that says a component checks a feature flag: `gated-by`, from the component to the flag. */
 export const flagKind = 'gated-by'
@@ -40,51 +40,6 @@ function credit(crossings: Map<string, Map<string, number>>, id: string, system:
   crossings.set(id, reached)
 }
 
-/**
- * The name a component's package goes by in a path: the last segment of its container's import path (`data.importPath`)
- * or label (`internal/orders` is `orders`).
- */
-function packageName(container: Entity | undefined): string | undefined {
-  const named = isRecord(container?.data) && typeof container.data.importPath === 'string' ? container.data.importPath : container?.label
-  return named?.split('/').at(-1)
-}
-
-/**
- * The names a path may give a function: as its card is labelled (`Place`, `Orders.Place`), or, outside any type, after
- * its package, as `go-request-flows`' boundary reach names one (`orders.Place`).
- */
-const pathNames = (name: string, inPackage: string | undefined) =>
-  inPackage && !name.includes('.') ? [name, `${inPackage}.${name}`] : [name]
-
-/**
- * The cards a `reaches` relationship's `data.path` names, from its entry point to the component that crosses into the
- * boundary (`via`): each name is a step to a callee it names, or, for the entry point's own label or a function its card
- * folds in (`data.folds`), no step. A function is named by its label or, outside any type, after its package
- * (`pathNames`), its own package's name, never another's. A path any of whose names can't be followed names none.
- */
-function pathCards(
-  entry: string,
-  path: readonly string[],
-  entities: ReadonlyMap<string, Entity>,
-  forward: ReadonlyMap<string, readonly string[]>,
-  packageOf: (id: string) => string | undefined,
-): string[] | undefined {
-  const names = (id: string) => pathNames(entities.get(id)?.label ?? id, packageOf(id))
-  const cards = [entry]
-  for (const name of path) {
-    const current = cards.at(-1) ?? entry
-    const entity = entities.get(current)
-    if (names(current).includes(name)) continue
-    const next = (forward.get(current) ?? []).filter(id => names(id).includes(name)).toSorted(compareIds)[0]
-    if (next !== undefined) cards.push(next)
-    else {
-      const folds = strings(isRecord(entity?.data) ? entity.data.folds : undefined)
-      if (!folds.some(fold => pathNames(fold, packageOf(current)).includes(name))) return undefined
-    }
-  }
-  return cards
-}
-
 /** One revision's graph for the facts (see `DossierGraph`). */
 export function dossierGraph(extraction: Extraction): DossierGraph {
   const entities = new Map(extraction.entities.map(entity => [entity.id, entity]))
@@ -113,9 +68,10 @@ export function dossierGraph(extraction: Extraction): DossierGraph {
       push(backward, relationship.to, relationship.from)
     }
   }
-  // A module without `reaches` relationships still lists what its entry points reach in `metadata.reaches`.
+  // A module without `reaches` relationships still lists what its entry points reach in `metadata.reaches`, which, as
+  // in the reach view (`reachedOn`), counts only then.
   const metadata: unknown = extraction.metadata
-  if (isRecord(metadata) && isRecord(metadata.reaches)) {
+  if (!reached.length && isRecord(metadata) && isRecord(metadata.reaches)) {
     for (const id of Object.keys(metadata.reaches)) {
       const entity = entities.get(id)
       if (entity) entryKinds.add(entity.kind)

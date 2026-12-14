@@ -14,7 +14,7 @@ import {
   type CardAccent,
   type CardBadge,
 } from '../../graph-canvas/badges.js'
-import {unitProgress} from '../../motion.js'
+import {revisionMix} from './revision-mix.js'
 import type {Drawing} from './drawing.js'
 import {SvgIcon} from '../icons.js'
 import {isShown} from '../../policy/emphasis.js'
@@ -102,10 +102,8 @@ export function CardBadges({node, drawing}: {node: TransitionNode; drawing: Draw
   }
   const same = before!.length === after!.length && before!.every((value, index) => badgeText(value) === badgeText(after![index]!))
   if (same || !node.before || !node.after) return group(node.after ? after! : before!, () => undefined)
-  // Mid-step both revisions' badges show, crossfading; settled, only the shown one is drawn. A card no step changes can
-  // still have badges that differ (facts its presentation reads from relationships that changed): they follow the
-  // transition's own progress, so its end shows After's.
-  const mix = node.status === 'unchanged' ? unitProgress(props.progress) : node.local
+  // Mid-step both revisions' badges show, crossfading; settled, only the shown one is drawn (`revisionMix`).
+  const mix = revisionMix(node, props.progress)
   return (
     <>
       {mix < 1 && group(before!, () => undefined, 1 - mix, 'before')}

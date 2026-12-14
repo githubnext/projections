@@ -113,6 +113,35 @@ test('a reach path names a function outside any type after its package, as go-re
   assert.deepEqual(reaches(graph, 'func:billing.charge', 5), [])
 })
 
+test('a reach path follows a package named apart from its directory where only one callee can be meant', () => {
+  // `internal/api` declares `package handlers`: the path names `handlers.place` and `handlers.save`, both bare-labelled.
+  const graph = dossierGraph({
+    protocolVersion: 0,
+    schema: 'architecture/v0',
+    entities: [
+      entity('route:POST /orders', 'route'),
+      entity('package:api', 'package', {importPath: 'example.com/shop/internal/api'}),
+      {...entity('func:api.place', 'handler', {folds: ['encode']}), label: 'place'},
+      {...entity('func:api.save', 'function'), label: 'save'},
+      entity('boundary:sql:write', 'boundary', {system: 'SQL', write: true}),
+    ],
+    relationships: [
+      relationship('contains', 'package:api', 'func:api.place'),
+      relationship('contains', 'package:api', 'func:api.save'),
+      relationship('calls', 'route:POST /orders', 'func:api.place'),
+      relationship('calls', 'func:api.place', 'func:api.save'),
+      relationship('reaches', 'route:POST /orders', 'boundary:sql:write', {
+        via: 'handlers.save',
+        path: ['handlers.place', 'handlers.encode', 'handlers.save'],
+      }),
+    ],
+    // A reach view's metadata counts only without `reaches` relationships: its background entry never stops a walk.
+    metadata: {reaches: {'func:api.place': ['SQL']}},
+  })
+  assert.deepEqual([...graph.entryKinds], ['route'])
+  assert.deepEqual(reaches(graph, 'func:api.place', 2), [{system: 'SQL', calls: 2}])
+})
+
 test("a component's flags are those it and its callers within so many calls check", () => {
   const graph = dossierGraph(flows())
   assert.deepEqual(flags(graph, 'orders.charge', 1), [])

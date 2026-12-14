@@ -161,7 +161,7 @@ item stays open.
 An architecture of request flows can also say on each component's card which
 entry point runs it, which outside systems it reaches and which feature flags
 gate it, read from its own relationships: see
-[Architecture card facts](architecture-card-facts.md).
+[Architecture card facts](../../guides/architecture-card-facts.md).
 
 Collapsed summary cards show an expand icon in the corner: click, double-click,
 or press Enter/Space on the card (or an arrow attached to it) to expand it, and

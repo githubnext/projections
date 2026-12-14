@@ -103,8 +103,11 @@ export const highlightingChoices: readonly {value: Highlighting; label: string}[
   {value: 'off', label: 'Off'},
 ]
 
-const viewLabel = (view: SettingsView, rendererTitle: string | undefined) =>
-  view === 'renderer' ? (rendererTitle ?? 'Renderer') : view === 'table' ? 'Table' : 'Text'
+/** A view's name in "Show as": the renderer's title ("Renderer" without one), "Table" or "Text". */
+export function viewName(view: SettingsView, rendererTitle: string | undefined): string {
+  if (view === 'renderer') return rendererTitle ?? 'Renderer'
+  return view === 'table' ? 'Table' : 'Text'
+}
 
 const on = (features: SettingsFeatures | undefined, name: keyof SettingsFeatures) => features?.[name] !== false
 
@@ -126,7 +129,7 @@ function showAsGroup(showAs: SettingsShowAs): SettingsGroup {
         label: 'Show as',
         options: showAs.views.map(view => ({
           id: `view-${view}`,
-          label: viewLabel(view, showAs.rendererTitle),
+          label: viewName(view, showAs.rendererTitle),
           checked: showAs.view === view,
           select: () => showAs.onViewChange(view),
           view,

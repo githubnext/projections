@@ -165,6 +165,8 @@ export const styleFindingsFactor = 3
 /** The largest value of a color channel (0–255), and the radix of its hex digits. */
 export const channelMax = 255
 export const hexRadix = 16
+/** The radix of a decimal integer a CSS property holds, such as a z-index. */
+export const decimalRadix = 10
 /** Alpha below which a color paints nothing, and above which it is opaque. */
 export const invisibleAlpha = 0.01
 export const opaqueAlpha = 0.99
@@ -198,12 +200,65 @@ export const defaultMaxEntities = 14
 /** The phone viewport's width, CSS px, by default (`CheckOptions.phoneWidth`): a current iPhone's. */
 export const defaultPhoneWidth = 390
 
+// measure (several): what paints, and what rounding allows
+
+/** An alpha or opacity at or below this paints nothing a person sees. */
+export const paintedAlpha = 0.01
+/** A CSS length (an offset, blur, spread or radius) at or below this is none: float noise. */
+export const noLength = 0.01
+/** CSS px two edges may be apart, from a client rect's rounding, and still count as meeting. */
+export const roundingSlack = 0.5
+/** The index of each side in a `[top, right, bottom, left]` list, the order CSS gives them in. */
+export const sideIndex = {top: 0, right: 1, bottom: 2, left: 3} as const
+/** What a CSS percentage is divided by to read as a fraction. */
+export const percentScale = 100
+/** A fill, border or stroke at or below this alpha is too faint to read as a surface or a line. */
+export const faintAlpha = 0.05
+/**
+ * The scale some reports round a gap or position by, as `Math.round(value * scale) / scale`: 10 rounds it to a tenth of
+ * a CSS px, enough to tell one gap from another.
+ */
+export const roughPxQuoteScale = 10
+/** How much of an element's text a report quotes, in characters. */
+export const quotedWords = 40
+/** How much of a control's accessible name a report quotes, in characters. */
+export const quotedName = 60
+
+// measure/accents/edges.ts
+
+/** A border accent is drawn on at least this many sides in one family: a table row may leave one to the cell beside it. */
+export const accentBorderSides = 3
+
+// measure/frames/sides.ts
+
+/** A box needs at least this many rows flush in it before its sides are read as drawn by its rows. */
+export const leastRows = 3
+/** A cell draws its row's side when it is at least the row's height less this, CSS px: borders and rounding. */
+export const rowCellSlack = 2.5
+
+// measure/growing.ts, measure/interaction.ts, measure/overflow.ts and measure/select-controls.ts
+
+/** Most moved elements `growingShifts` reports, by default. */
+export const growingReported = 12
+/** `clickBackground` tries the points of a grid this many cells across and down the viewport. */
+export const backgroundGrid = 16
+/** Most elements cutting off their content `overflow` names, and most clipped contents `clippedContent` reports. */
+export const overflowOffenders = 5
+export const clippedReported = 10
+/** Most items `hoverPaint` hovers and reports, and most pointer targets in each, by default. */
+export const hoverPaintLimits = {items: 40, targets: 8} as const
+
 // measure/accents/hues.ts
 
 /** Least chroma (0–255, scaled by alpha) a color needs to read as a hue rather than a neutral. */
 export const leastChroma = 10
 /** How far, in degrees of hue, a color may be from an accent family's hue and still be that family's. */
 export const hueTolerance = 30
+/** A hue is read in degrees: a full turn, in six sectors of 60, green's starting at sector 2 and blue's at 4. */
+export const fullTurn = 360
+export const hueSectors = 6
+export const sectorDegrees = 60
+export const blueSector = 4
 
 // measure/craft/boxes.ts
 
@@ -259,6 +314,10 @@ export const tallestChip = 48
 export const wholePixelLargest = 48
 /** The widest gap a centred child keeps from the box's edge: farther, it isn't centred in a control but laid out. */
 export const widestGap = 16
+/** How far from a whole pixel a gap may be and still be on one, and how far apart two gaps may be and still be equal. */
+export const wholePixelSlack = 0.02
+/** A child narrower or shorter than this, CSS px, isn't held to whole pixels: too small for a half pixel to show. */
+export const centredLeast = 4
 
 // measure/region-insets.ts
 
@@ -273,6 +332,37 @@ export const offsetSlop = 0.01
 export const rectSlop = 0.5
 /** How far short of `regionInset` a gap may fall and still pass: half a device pixel's antialiasing at 2x. */
 export const insetSlop = 0.25
+
+// measure/rings
+
+/** Most descendants of a unit the ring checks look through for one painting over its ring or drawing another edge. */
+export const ringScanLimit = 400
+/** Most descendants of a unit the ownership check looks through for an edge drawn inside it. */
+export const innerEdgeScanLimit = 300
+/** A positioned child this close to a unit's edge, CSS px (at it, or just inside a 1px border), covers the ring there. */
+export const ringCoverReach = 1.5
+/** A card a bare wrapper holds takes at least this share of the wrapper's width and of its height. */
+export const heldCard = {width: 0.85, height: 0.6} as const
+/** How many ancestors the ownership check climbs looking for an edged one around the unit. */
+export const edgedAncestorDepth = 8
+/** An edge this close around or inside a unit's, CSS px, reads as a second edge beside its ring. */
+export const concentricGap = 8
+/** An edge inside a unit counts as a second one only this far in, CSS px, past `roundingSlack`: closer, it is the unit's. */
+export const innerEdgeLeast = 3
+/** A closed SVG shape covering at least this share of a unit's box is the unit's outline, which its ring follows. */
+export const ringShapeShare = 0.6
+
+// measure/stage-insets.ts
+
+/** A fill more opaque than this, unlike the stage, makes a box a card standing on it. */
+export const solidFill = 0.5
+
+// measure/styles.ts and measure/styles/box.ts
+
+/** The weight `normal` text has, for a font weight that doesn't read as a number. */
+export const normalWeight = 400
+/** Browsers lay text out in units of 1/64 CSS px; a trimmed label's line box and inset are in them. */
+export const layoutUnit = 64
 
 // measure/styles/edges.ts
 

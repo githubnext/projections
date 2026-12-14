@@ -97,8 +97,9 @@ export function appThemeTokens(
   // Cards lie one visible step above the stage: lighter in dark mode; in light mode white on a tinted stage (as the
   // app's own boxes are), or a step toward the text on a white one.
   const room = contrast(white, canvas)
-  const raised =
-    dark || room >= raisedStep ? step(canvas, white, raisedStep) : room >= whiteCardContrast ? white : step(canvas, fg, raisedStep)
+  // Raised surfaces step toward white; a light canvas too near white for that is raised by white itself, or else darkened.
+  const lightRaised = room >= whiteCardContrast ? white : step(canvas, fg, raisedStep)
+  const raised = dark || room >= raisedStep ? step(canvas, white, raisedStep) : lightRaised
   const header = step(raised, fg, headerStep)
   const inset = step(canvas, dark ? black : fg, insetStep)
   const surfaces = [canvas, raised, header, inset]

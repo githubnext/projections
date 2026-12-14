@@ -53,7 +53,7 @@ export function createRendererPayloads(): Selector<[RendererPayloadsInput], Rend
     const nounOf = byValue<Noun>()
     const progressOf = memo((progress: number, comparing: boolean, highlighting: Highlighting, direction: 1 | -1): ProgressPayload => ({
       progress,
-      highlighting: !comparing || highlighting === 'off' ? 0 : highlighting === 'on' ? 1 : diffEmphasis(progress),
+      highlighting: emphasisOf(comparing, highlighting, progress),
       direction,
     }))
     const diffProgressOf = memo((touched: boolean, endpointHighlighting: number): ProgressPayload | undefined =>
@@ -148,4 +148,10 @@ export function createRendererPayloads(): Selector<[RendererPayloadsInput], Rend
       )
     }
   })
+}
+
+/** How strongly changes are emphasised: not at all off or without a comparison, fully on, else as the progress eases it. */
+function emphasisOf(comparing: boolean, highlighting: Highlighting, progress: number): number {
+  if (!comparing || highlighting === 'off') return 0
+  return highlighting === 'on' ? 1 : diffEmphasis(progress)
 }

@@ -2,6 +2,7 @@
 import type {AccentPaint, NestedAccent} from '../types.js'
 import {describe, visible, visuallyHidden} from './paint.js'
 import {familyHues, paintsOf, type Paint} from './accents/hues.js'
+import {paintedAlpha, roundingSlack} from '../constants.js'
 
 interface Painted {
   element: Element
@@ -59,17 +60,22 @@ function inside(inner: DOMRect, outer: DOMRect, outerRound: boolean, innerRound:
       inner.left + inner.width / 2 - (outer.left + outer.width / 2),
       inner.top + inner.height / 2 - (outer.top + outer.height / 2),
     )
-    return distance + Math.max(inner.width, inner.height) / 2 <= Math.min(outer.width, outer.height) / 2 + 0.5
+    return distance + Math.max(inner.width, inner.height) / 2 <= Math.min(outer.width, outer.height) / 2 + roundingSlack
   }
   if (!outerRound) {
     return (
-      inner.left >= outer.left - 0.5 &&
-      inner.top >= outer.top - 0.5 &&
-      inner.right <= outer.right + 0.5 &&
-      inner.bottom <= outer.bottom + 0.5
+      inner.left >= outer.left - roundingSlack &&
+      inner.top >= outer.top - roundingSlack &&
+      inner.right <= outer.right + roundingSlack &&
+      inner.bottom <= outer.bottom + roundingSlack
     )
   }
-  const [cx, cy, rx, ry] = [outer.left + outer.width / 2, outer.top + outer.height / 2, outer.width / 2 + 0.5, outer.height / 2 + 0.5]
+  const [cx, cy, rx, ry] = [
+    outer.left + outer.width / 2,
+    outer.top + outer.height / 2,
+    outer.width / 2 + roundingSlack,
+    outer.height / 2 + roundingSlack,
+  ]
   return [
     [inner.left, inner.top],
     [inner.right, inner.top],
@@ -117,7 +123,7 @@ export function nestedAccents(root: Element = document.body): NestedAccent[] {
         for (const pseudo of ['::before', '::after'] as const) {
           const pseudoStyle = getComputedStyle(element, pseudo)
           if (pseudoStyle.content === 'none' || pseudoStyle.content === 'normal' || pseudoStyle.display === 'none') continue
-          if (pseudoStyle.visibility === 'hidden' || Number(pseudoStyle.opacity) <= 0.01) continue
+          if (pseudoStyle.visibility === 'hidden' || Number(pseudoStyle.opacity) <= paintedAlpha) continue
           const pseudoPaints = paintsOf(element, pseudoStyle, hues, true)
           if (pseudoPaints.length) {
             const surfaces = surfacesOf(pseudoPaints.filter(paint => paint.property !== 'color'))

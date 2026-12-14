@@ -35,11 +35,7 @@ export function createComparisonModes({memo}: Memos) {
     // is trusted and kept pending: a host mounted before its renderer catalog loads must not clamp `initialMode: 'diff'`
     // to the defaults (which have no diff) and lose it.
     const modesKnown = Boolean(renderer && (declaredModes[renderer.url] ?? renderer.comparisonModes))
-    const mode: ComparisonMode = !comparing
-      ? 'animated'
-      : modesKnown
-        ? clampMode(chosenMode, availableModes)
-        : (chosenMode ?? clampMode(undefined, availableModes))
+    const mode = shownMode(comparing, modesKnown, chosenMode, availableModes)
     const paneKeys: PaneKey[] = twoPaneMode(mode) ? ['before', 'after'] : ['main']
     return {availableModes, modesKnown, mode, paneKeys}
   }
@@ -59,7 +55,7 @@ export function declaredModesWith(
 /** Whether the shown panes' renderer is loading, ready or failed (`none` without a renderer), and its errors. */
 export function rendererState(renderer: RendererEntry | undefined, panes: Record<PaneKey, PaneState>, paneKeys: PaneKey[]) {
   const statuses = new Set(paneKeys.map(key => panes[key].status))
-  const status: RendererStatus = !renderer ? 'none' : statuses.has('failed') ? 'failed' : statuses.has('loading') ? 'loading' : 'ready'
+  const status = rendererStatusOf(Boolean(renderer), statuses)
   const errors = paneKeys.flatMap(key => [
     ...panes[key].rendererErrors,
     ...(panes[key].status === 'failed' && panes[key].message ? [panes[key].message] : []),
@@ -108,4 +104,22 @@ export function createControlValues({byValue}: Memos) {
     controlled: Record<string, ControlValue> | undefined,
     own: Record<string, ControlValue>,
   ): Record<string, ControlValue> => valuesOf(controlValues(controls, controlled ?? own))
+}
+
+/** The mode shown: animated without a comparison; the chosen one among the renderer's once known; else the chosen one, pending. */
+function shownMode(
+  comparing: boolean,
+  modesKnown: boolean,
+  chosenMode: ComparisonMode | undefined,
+  availableModes: readonly ComparisonMode[],
+): ComparisonMode {
+  if (!comparing) return 'animated'
+  return modesKnown ? clampMode(chosenMode, availableModes) : (chosenMode ?? clampMode(undefined, availableModes))
+}
+
+/** The renderer's status across the shown panes: none without one, failed if any pane failed, loading if any loads, else ready. */
+function rendererStatusOf(hasRenderer: boolean, statuses: ReadonlySet<string>): RendererStatus {
+  if (!hasRenderer) return 'none'
+  if (statuses.has('failed')) return 'failed'
+  return statuses.has('loading') ? 'loading' : 'ready'
 }

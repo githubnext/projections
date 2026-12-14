@@ -106,8 +106,10 @@ A few practical details to keep in mind with URL dependencies:
   releases behind a URL dependency, so rely on the version warning from
   `projections doctor` instead.
 
-You can verify a downloaded tarball against its provenance attestation with
-`gh attestation verify githubnext-projections-sdk-0.1.0.tgz --repo githubnext/projections`.
+You can verify a downloaded tarball against the release's attestation bundle,
+the `.sigstore.json` beside each CLI executable, as
+[Install the CLI](../setup/install.md#download-and-verify) verifies the
+executable: every bundle covers the whole release.
 
 ### Or build it from a Git submodule
 

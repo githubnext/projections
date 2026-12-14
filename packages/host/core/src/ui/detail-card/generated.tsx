@@ -31,23 +31,20 @@ function Stack({active, first, second}: {active: 0 | 1; first: ReactNode; second
   )
 }
 
+/** A word diff's run: as it is when both passages have it, struck when removed, else inserted. */
+function RunText({run}: {run: WordRun}) {
+  if (run.op === 'same') return <span>{run.text}</span>
+  if (run.op === 'removed') return <del className="pj:rounded-sm pj:bg-removed-muted">{run.text}</del>
+  return <ins className="pj:rounded-sm pj:bg-added-muted pj:no-underline">{run.text}</ins>
+}
+
 /** A generated value's word diff: removed words struck, added ones underlined away. */
 function WordDiff({runs}: {runs: WordRun[]}) {
   return (
     <p className="ph-generated-diff pj:text-xs pj:break-words pj:whitespace-pre-wrap" data-word-diff="">
-      {keyed(runs, run => `${run.op}:${run.text}`).map(([key, run]) =>
-        run.op === 'same' ? (
-          <span key={key}>{run.text}</span>
-        ) : run.op === 'removed' ? (
-          <del key={key} className="pj:rounded-sm pj:bg-removed-muted">
-            {run.text}
-          </del>
-        ) : (
-          <ins key={key} className="pj:rounded-sm pj:bg-added-muted pj:no-underline">
-            {run.text}
-          </ins>
-        ),
-      )}
+      {keyed(runs, run => `${run.op}:${run.text}`).map(([key, run]) => (
+        <RunText key={key} run={run} />
+      ))}
     </p>
   )
 }
@@ -127,13 +124,9 @@ export function GeneratedValue({field}: {field: GeneratedField}) {
           <span className="ph-generated-why pj:text-xs pj:text-muted-foreground">
             <Prose>{form.words!}</Prose>
           </span>
-          {form.same ? (
-            <Passage text={form.after} json={form.json} />
-          ) : form.runs ? (
-            <Stack active={shown ? 1 : 0} first={pair} second={<WordDiff runs={form.runs} />} />
-          ) : (
-            pair
-          )}
+          {form.same && <Passage text={form.after} json={form.json} />}
+          {!form.same && form.runs && <Stack active={shown ? 1 : 0} first={pair} second={<WordDiff runs={form.runs} />} />}
+          {!form.same && !form.runs && pair}
           {form.runs && (
             <span className="pj:flex">
               <button type="button" className={generatedToggle} aria-pressed={shown} onClick={() => setShown(!shown)}>

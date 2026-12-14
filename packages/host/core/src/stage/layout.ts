@@ -91,58 +91,78 @@ export function stageLayout({
   paneEdge: PaneEdge
   bleed?: number
 }) {
-  const gap = paneEdge.between ? 0 : stacked ? paneGeometry.rowGap : paneGeometry.columnGap
+  const spacing = stacked ? paneGeometry.rowGap : paneGeometry.columnGap
+  const gap = paneEdge.between ? 0 : spacing
   const filled: CSSProperties = fill ? {display: 'flex', flexDirection: 'column', minHeight: 0} : {}
   const layer: CSSProperties = {position: 'relative', gridArea: '1 / 1', minWidth: 0, ...filled}
   const paneStyle: CSSProperties = fill
     ? {position: 'relative', minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column'}
     : {position: 'relative', minWidth: 0}
-  const sectionStyle = (side: Side): CSSProperties =>
-    mode === 'swipe'
-      ? {
-          ...layer,
-          ...paneCard(paneEdge),
-          ...(bleed > 0 ? {overflow: 'visible'} : {}),
-          ...(side === 'before'
-            ? {zIndex: 1, clipPath: `inset(0 calc(100% - ${percent}) 0 ${-bleed}px)`}
-            : {clipPath: `inset(0 ${-bleed}px 0 ${percent})`}),
-        }
-      : mode === 'side-by-side'
-        ? {
-            ...paneStyle,
-            ...paneCard(paneEdge),
-            ...(bleed > 0 ? {overflow: 'visible'} : {}),
-            // Left and right panes meet at the rule on the after pane's left; stacked, at its top.
-            ...(side === 'after' && paneEdge.between ? (stacked ? {borderTop: paneEdge.between} : {borderLeft: paneEdge.between}) : {}),
-          }
-        : {position: 'relative', minWidth: 0, ...filled}
-  const sectionClass = (side: Side) =>
-    mode === 'swipe' ? `ph-swipe-layer ph-swipe-${side}` : mode === 'side-by-side' ? 'ph-pane' : 'ph-single'
+  const sectionStyle = (side: Side): CSSProperties => {
+    if (mode === 'swipe') {
+      return {
+        ...layer,
+        ...paneCard(paneEdge),
+        ...(bleed > 0 ? {overflow: 'visible'} : {}),
+        ...(side === 'before'
+          ? {zIndex: 1, clipPath: `inset(0 calc(100% - ${percent}) 0 ${-bleed}px)`}
+          : {clipPath: `inset(0 ${-bleed}px 0 ${percent})`}),
+      }
+    }
+    if (mode !== 'side-by-side') return {position: 'relative', minWidth: 0, ...filled}
+    return {
+      ...paneStyle,
+      ...paneCard(paneEdge),
+      ...(bleed > 0 ? {overflow: 'visible'} : {}),
+      ...(side === 'after' && paneEdge.between ? meetingRule(paneEdge.between, stacked) : {}),
+    }
+  }
+  const sectionClass = (side: Side) => {
+    if (mode === 'swipe') return `ph-swipe-layer ph-swipe-${side}`
+    return mode === 'side-by-side' ? 'ph-pane' : 'ph-single'
+  }
   const fillBody: CSSProperties = fill
     ? {flex: '1 1 0', minHeight: 0, gridTemplateRows: mode === 'side-by-side' && stacked ? wholeHalves(gap) : 'minmax(0, 1fr)'}
     : {}
-  const bodyStyle: CSSProperties =
-    mode === 'swipe'
-      ? ({
-          '--ph-split': percent,
-          position: 'relative',
-          display: 'grid',
-          minWidth: 0,
-          isolation: 'isolate',
-          overflow: bleed > 0 ? 'visible' : 'clip',
-          ...fillBody,
-        } as CSSProperties)
-      : mode === 'side-by-side'
-        ? {
-            position: 'relative',
-            display: 'grid',
-            minWidth: 0,
-            gridTemplateColumns: stacked ? 'minmax(0, 1fr)' : wholeHalves(gap),
-            gap,
-            paddingLeft: stacked ? stackedGapsOf(paneEdge).gutter : 0,
-            ...fillBody,
-          }
-        : {position: 'relative', display: 'grid', minWidth: 0, ...fillBody}
+  // The body by mode: a swipe's layered grid, two panes' columns (or rows, stacked), else the one pane.
+  const bodyStyles: Partial<Record<ComparisonMode, CSSProperties>> = {
+    swipe: {
+      '--ph-split': percent,
+      position: 'relative',
+      display: 'grid',
+      minWidth: 0,
+      isolation: 'isolate',
+      overflow: bleed > 0 ? 'visible' : 'clip',
+      ...fillBody,
+    } as CSSProperties,
+    'side-by-side': {
+      position: 'relative',
+      display: 'grid',
+      minWidth: 0,
+      gridTemplateColumns: stacked ? 'minmax(0, 1fr)' : wholeHalves(gap),
+      gap,
+      paddingLeft: stacked ? stackedGapsOf(paneEdge).gutter : 0,
+      ...fillBody,
+    },
+  }
+  const bodyStyle = bodyStyles[mode] ?? {position: 'relative', display: 'grid', minWidth: 0, ...fillBody}
 
   return {sectionStyle, sectionClass, bodyStyle}
+}
+
+/** Where two panes meet at a rule: on the after pane's left side by side; stacked, at its top. */
+function meetingRule(between: string, stacked: boolean): CSSProperties {
+  return stacked ? {borderTop: between} : {borderLeft: between}
+}
+
+/** The stage body's class by mode: a swipe, two panes, or else the one pane. */
+export function stageBodyClass(mode: ComparisonMode): string {
+  if (mode === 'swipe') return 'ph-swipe'
+  return mode === 'side-by-side' ? 'ph-panes' : 'ph-single-stage'
+}
+
+/** Which way the connector between two panes runs: vertical when stacked, else horizontal; none without one. */
+export function connectorAxis(connector: {vertical: boolean} | undefined | null): 'vertical' | 'horizontal' | 'none' {
+  if (!connector) return 'none'
+  return connector.vertical ? 'vertical' : 'horizontal'
 }

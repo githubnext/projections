@@ -20,15 +20,10 @@ export interface SwipeHandleProps {
 /** Where a key moves the swipe divider: arrows step it, Shift steps further, Home and End go to the ends. */
 function keyedPosition(key: string, shift: boolean, position: number): number | undefined {
   const step = shift ? 0.1 : 0.01
-  return key === 'ArrowLeft' || key === 'ArrowDown'
-    ? position - step
-    : key === 'ArrowRight' || key === 'ArrowUp'
-      ? position + step
-      : key === 'Home'
-        ? 0
-        : key === 'End'
-          ? 1
-          : undefined
+  if (key === 'ArrowLeft' || key === 'ArrowDown') return position - step
+  if (key === 'ArrowRight' || key === 'ArrowUp') return position + step
+  if (key === 'Home') return 0
+  return key === 'End' ? 1 : undefined
 }
 
 /** Swipe's divider: a slider whose line and thumb follow the pointer and the keyboard. */

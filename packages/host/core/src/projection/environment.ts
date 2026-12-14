@@ -1,5 +1,5 @@
 import type {ColorMode} from '@githubnext/projections-renderer-sdk/protocol'
-import {hostTheme} from '../theme.js'
+import {hostTheme, systemColorMode} from '../theme.js'
 import type {Memos} from './memo.js'
 import type {ProjectionOptions} from './types.js'
 
@@ -42,7 +42,7 @@ export function createHostEnvironment({memo, byValue}: Memos) {
   const themeOf = memo((colorMode: ColorMode, tokens: Record<string, string>) => hostTheme(colorMode, tokens))
   return (options: Pick<ProjectionOptions, 'colorMode' | 'themeTokens'>, media: Media) => {
     const colorMode: ColorMode =
-      options.colorMode === 'light' || options.colorMode === 'dark' ? options.colorMode : media.prefersDark ? 'dark' : 'light'
+      options.colorMode === 'light' || options.colorMode === 'dark' ? options.colorMode : systemColorMode(media.prefersDark)
     return {colorMode, theme: themeOf(colorMode, tokensOf(options.themeTokens ?? {})), reducedMotion: media.reducedMotion}
   }
 }

@@ -17,6 +17,13 @@ type Of<Kind extends Node['kind']> = Extract<Node, {kind: Kind}>
 
 /** The Projections mark, which a projection's row shares with the tab it opens (as a file's row and tab share theirs). */
 let projectionIcon: {light: vscode.Uri; dark: vscode.Uri} | undefined
+
+/** A Projections row's parent, for `reveal`: a problem's invalid definition, or with several folders open, a row's folder. */
+export function projectionParent(node: Node, folders: number): Node | undefined {
+  if (node.kind === 'problem') return {kind: 'invalid', model: node.model, invalid: node.invalid}
+  return (node.kind === 'projection' || node.kind === 'invalid') && folders > 1 ? {kind: 'folder', model: node.model} : undefined
+}
+
 export function setProjectionIcon(extensionUri: vscode.Uri): {light: vscode.Uri; dark: vscode.Uri} {
   projectionIcon = {
     light: vscode.Uri.joinPath(extensionUri, 'media', 'projection-light.svg'),

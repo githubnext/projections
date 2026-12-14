@@ -7,7 +7,7 @@ import {count} from './probe.js'
 import {changed, coalesce} from './updates.js'
 import {rowStatus} from './row-status.js'
 import {SidebarDiagnostics} from './sidebar/diagnostics.js'
-import {sidebarItem, type Node} from './sidebar/items.js'
+import {projectionParent, sidebarItem, type Node} from './sidebar/items.js'
 import type {RevisionPair} from './projections/pairs.js'
 import type {Running} from '@githubnext/projections-host-vscode/running'
 import {FolderModel} from './folder-model.js'
@@ -29,12 +29,6 @@ export interface ActiveTab {
   running?: Running | undefined
   /** Whether its page moves less (VS Code's reduce motion, or the system's). */
   reducedMotion?: boolean | undefined
-}
-
-/** A Projections row's parent, for `reveal`: a problem's invalid definition, or with several folders open, a row's folder. */
-function projectionParent(node: Node, folders: number): Node | undefined {
-  if (node.kind === 'problem') return {kind: 'invalid', model: node.model, invalid: node.invalid}
-  return (node.kind === 'projection' || node.kind === 'invalid') && folders > 1 ? {kind: 'folder', model: node.model} : undefined
 }
 
 /** A tree item's icon, as `shown` compares it: a theme icon's ID, `uri` for an image, or nothing. */

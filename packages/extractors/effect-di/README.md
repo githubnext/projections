@@ -68,7 +68,9 @@ Declare the script and its sources as a custom extractor run with `node`, with
 the SDK and `typescript` installed. Like the built-in, `main` returns an empty,
 absent extraction when a declared `inputs.tsconfig` is missing from the examined
 revision, so comparisons can add or remove a project. Invalid configuration that
-is present remains a failure.
+is present remains a failure. Failure reports keep the underlying reason as a
+bounded, one-line summary and preserve its located diagnostic; pass context and
+the complete explanation go to stderr.
 
 Its extraction keeps every item effect-di draws and adds `store:orders` with
 `ownsStore` from `service:shop%2FOrders`.

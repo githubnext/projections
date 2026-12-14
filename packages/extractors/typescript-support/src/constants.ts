@@ -16,3 +16,6 @@ export const TS_NO_EXPORTED_MEMBER_NAMED = 2724
 
 /** The most warnings a helper reports beside an extraction, as the extractor protocol keeps (docs/contracts/extractors.md). */
 export const MAX_WARNINGS = 20
+
+/** The Rust SDK reader's text budget (report::MAX_TEXT_CHARS); keep full failure details on stderr, not in the report. */
+export const MAX_FAILURE_SUMMARY_CHARS = 1000

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
 import {realpathSync} from 'node:fs'
+import {cp, mkdir, mkdtemp, rm, writeFile} from 'node:fs/promises'
+import {createRequire} from 'node:module'
+import path from 'node:path'
 import test from 'node:test'
 import {fileURLToPath} from 'node:url'
 import {compose} from '@githubnext/projections-sdk/decomposition/testing'
@@ -166,7 +169,7 @@ await main(options => defaults(options).after(PASS_SERVICES, {
   assert.deepEqual(output, {
     protocolVersion: 0,
     failure: {
-      summary: 'Pass "house-rules" failed: A service needs an owner',
+      summary: 'A service needs an owner',
       first: {message: 'Missing owner', path: 'shop.ts', line: 1},
     },
   })
@@ -195,4 +198,86 @@ test('analyses and runs started together take turns and match those run alone', 
   const alone = [await extract(defaults()), await extract(withStores({}))]
   const together = await Promise.all([extract(defaults()), extract(withStores({}))])
   assert.deepEqual(together, alone)
+})
+
+test('concurrent projects use their own compiler, program and explicitly selected configuration', async t => {
+  await mkdir(path.join(checkout, 'tmp'), {recursive: true})
+  const root = await mkdtemp(path.join(checkout, 'tmp/effect-compilers-'))
+  t.after(() => rm(root, {recursive: true, force: true}))
+  const actualCompiler = createRequire(import.meta.url).resolve('typescript')
+  const projects = [
+    {name: 'first', strict: true},
+    {name: 'second', strict: false},
+  ]
+  const files = projects.flatMap(({name}) => [`${name}/index.ts`, `${name}/tsconfig.${name}.json`])
+  const contexts = await Promise.all(
+    projects.map(async ({name}) => {
+      await cp(new URL(`fixtures/effect-compilers/${name}/`, import.meta.url), path.join(root, name), {recursive: true})
+      const directory = path.join(root, name, 'node_modules/typescript')
+      await mkdir(directory, {recursive: true})
+      await writeFile(path.join(directory, 'package.json'), JSON.stringify({name: 'typescript', version: '5.9.3', main: 'index.cjs'}))
+      // Separate compiler objects backed by the installed API. Mark programs at creation, not after analysis, so
+      // using another project's selected compiler while awaiting source loading cannot pass unnoticed.
+      await writeFile(
+        path.join(directory, 'index.cjs'),
+        `const ts = require(${JSON.stringify(actualCompiler)})
+const marker = ${JSON.stringify(name)}
+module.exports = {
+  ...ts,
+  version: marker,
+  createProgram(...args) {
+    const program = ts.createProgram(...args)
+    const options = program.getCompilerOptions()
+    program.getCompilerOptions = () => ({...options, locale: marker})
+    return program
+  },
+}
+`,
+      )
+      const base = context()
+      return {
+        ...base,
+        files,
+        toolchain: {checkout: root},
+        input: {
+          ...base.input,
+          repository: {...base.input.repository, root},
+          projection: {
+            ...base.input.projection,
+            definition: {...base.input.projection.definition, inputs: {tsconfig: 'missing.json'}},
+          },
+        },
+      }
+    }),
+  )
+  const examine = async (item: ExtractorContext, name: string) => {
+    const analysis = await analyze(item, {tsconfig: `${name}/tsconfig.${name}.json`})
+    const extraction = await run(
+      analysis,
+      defaults().after(PASS_SERVICES, {
+        name: 'compiler',
+        run(flow) {
+          flow.graph.draw({id: `compiler:${name}`, kind: 'compiler', label: flow.analysis.compiler.version})
+        },
+      }),
+    )
+    return {analysis, extraction}
+  }
+  const concurrent = await Promise.all(contexts.map((item, index) => examine(item, projects[index]!.name)))
+  for (const [index, {analysis, extraction}] of concurrent.entries()) {
+    const {name, strict} = projects[index]!
+    assert.equal(analysis.compiler.version, name)
+    assert.deepEqual(
+      analysis.project.sources.map(({source}) => source.fileName),
+      [path.join(root, name, 'index.ts')],
+    )
+    assert.equal(analysis.project.context.input.projection.definition.inputs?.tsconfig, `${name}/tsconfig.${name}.json`)
+    for (const program of analysis.project.programs) {
+      assert.equal(program.getCompilerOptions().locale, name)
+      assert.equal(program.getCompilerOptions().strict, strict)
+      assert.deepEqual(program.getRootFileNames(), [path.join(root, name, 'index.ts')])
+    }
+    assert.deepEqual(extraction, (await examine(contexts[index]!, name)).extraction)
+  }
+  assert.notEqual(concurrent[0]!.analysis.compiler, concurrent[1]!.analysis.compiler)
 })

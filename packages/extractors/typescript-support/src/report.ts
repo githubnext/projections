@@ -2,6 +2,14 @@
 // (docs/contracts/extractors.md#failures-and-warnings): every failure, as a failure report on stdout, and
 // warnings beside the extraction. The helper is bundled with nothing beside it, so it writes them itself, as the SDKs'
 // `fail` and `warn` do; the Rust extractor that runs it passes both on.
+import {MAX_FAILURE_SUMMARY_CHARS} from './constants.ts'
+
+function failureSummary(message: string): string {
+  const [line = ''] = message.split(/[\r\n\u2028\u2029]/u, 1)
+  const text = line.trim() || 'The TypeScript helper failed without a message'
+  const characters = [...text]
+  return characters.length > MAX_FAILURE_SUMMARY_CHARS ? `${characters.slice(0, MAX_FAILURE_SUMMARY_CHARS).join('')}\u2026` : text
+}
 
 /** A message about the examined revision, located where the helper knows where (relative to the project). */
 export interface Diagnostic {
@@ -20,9 +28,10 @@ export class ExtractorFailure extends Error {
   readonly summary: string
   readonly first: Diagnostic | undefined
   constructor(summary: string, first: Diagnostic | undefined, explanation: string, options?: ErrorOptions) {
-    super(explanation, options)
+    const bounded = failureSummary(summary)
+    super(bounded === summary || summary === explanation ? explanation : `${summary}\n${explanation}`, options)
     this.name = 'ExtractorFailure'
-    this.summary = summary
+    this.summary = bounded
     this.first = first
   }
 
@@ -34,9 +43,9 @@ export class ExtractorFailure extends Error {
 
 /**
  * What the helper reports for `error`, whatever threw it: a failure it understood as it is, and any other (an entry
- * point it can't map to source, a configuration it can't read) summarized by its message's first line. Wrapping errors
- * retain the cause's diagnostic and add their messages as context. Every failure then reaches the runner with its
- * reason rather than only the helper's exit status.
+ * point it can't map to source, a configuration it can't read) summarized by its message's bounded first line.
+ * Wrapping errors retain the cause's summary and diagnostic, adding their messages to the full explanation on stderr,
+ * not the report's one-line summary.
  */
 export function failureOf(error: unknown): ExtractorFailure {
   if (error instanceof ExtractorFailure) return error
@@ -49,11 +58,9 @@ export function failureOf(error: unknown): ExtractorFailure {
     cause = cause.cause
   }
   const explanation = cause instanceof Error ? cause.message : String(cause)
-  const [line = ''] = explanation.split('\n', 1)
-  const summary = line.trim() || 'The TypeScript helper failed without a message'
-  const failure = cause instanceof ExtractorFailure ? cause : new ExtractorFailure(summary, undefined, explanation, {cause})
+  const failure = cause instanceof ExtractorFailure ? cause : new ExtractorFailure(explanation, undefined, explanation, {cause})
   if (!contexts.length) return failure
-  return new ExtractorFailure([...contexts, failure.summary].join(': '), failure.first, [...contexts, failure.message].join('\n'), {
+  return new ExtractorFailure(failure.summary, failure.first, [...contexts, failure.message].join('\n'), {
     cause: error,
   })
 }

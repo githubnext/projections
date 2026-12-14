@@ -3296,42 +3296,9 @@
       "count": 4
     }
   },
-  "packages/renderers/testing/src/measure/craft.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
-    }
-  },
-  "packages/renderers/testing/src/measure/craft/boxes.ts": {
-    "constants/no-bare-numbers": {
-      "count": 9
-    }
-  },
-  "packages/renderers/testing/src/measure/craft/fonts.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
-    }
-  },
-  "packages/renderers/testing/src/measure/craft/lines.ts": {
-    "constants/no-bare-numbers": {
-      "count": 6
-    }
-  },
-  "packages/renderers/testing/src/measure/craft/shared.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
-  "packages/renderers/testing/src/measure/dashes.ts": {
-    "constants/no-bare-numbers": {
-      "count": 12
-    }
-  },
   "packages/renderers/testing/src/measure/entities.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 6
     }
   },
   "packages/renderers/testing/src/measure/focus.ts": {
@@ -3339,24 +3306,9 @@
       "count": 2
     }
   },
-  "packages/renderers/testing/src/measure/hidden-lines.ts": {
-    "constants/no-bare-numbers": {
-      "count": 7
-    }
-  },
   "packages/renderers/testing/src/measure/interaction.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    }
-  },
-  "packages/renderers/testing/src/measure/label-lines.ts": {
-    "constants/no-bare-numbers": {
-      "count": 3
-    }
-  },
-  "packages/renderers/testing/src/measure/labels.ts": {
-    "constants/no-bare-numbers": {
-      "count": 10
     }
   },
   "packages/renderers/testing/src/measure/opening.ts": {
@@ -3365,9 +3317,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 9
     }
   },
   "packages/renderers/testing/src/measure/rings.ts": {
@@ -3396,36 +3345,6 @@
   "packages/renderers/testing/src/measure/styles/box.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
-    }
-  },
-  "packages/renderers/testing/src/measure/subject-icons.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
-  "packages/renderers/testing/src/measure/text-bounds.ts": {
-    "constants/no-bare-numbers": {
-      "count": 4
-    }
-  },
-  "packages/renderers/testing/src/measure/text-breaks.ts": {
-    "constants/no-bare-numbers": {
-      "count": 5
-    }
-  },
-  "packages/renderers/testing/src/measure/text-geometry.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
-    }
-  },
-  "packages/renderers/testing/src/measure/text-runs.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
-    }
-  },
-  "packages/renderers/testing/src/measure/trimmed-labels.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/renderers/testing/src/probe.ts": {

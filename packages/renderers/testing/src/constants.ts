@@ -223,6 +223,14 @@ export const roughPxQuoteScale = 10
 export const quotedWords = 40
 /** How much of a control's accessible name a report quotes, in characters. */
 export const quotedName = 60
+/** How much of a line of text a craft report quotes, in characters. */
+export const quotedLine = 80
+/** An opacity a report quotes is rounded to a hundredth. */
+export const opacityQuoteScale = 100
+/** Two font sizes within this, CSS px, are the same size. */
+export const sameSize = 0.01
+/** Most findings a text probe (`textBreaks`, `subjectIcons`, `labelLines`) lists: enough to show the pattern. */
+export const listedFindings = 20
 
 // measure/accents/edges.ts
 
@@ -242,11 +250,47 @@ export const rowCellSlack = 2.5
 export const growingReported = 12
 /** `clickBackground` tries the points of a grid this many cells across and down the viewport. */
 export const backgroundGrid = 16
-/** Most elements cutting off their content `overflow` names, and most clipped contents `clippedContent` reports. */
+/**
+ * Most elements cutting off their content `overflow` names, and most clipped contents `clippedContent` reports (and
+ * cut texts `cutText` finds for it).
+ */
 export const overflowOffenders = 5
 export const clippedReported = 10
 /** Most items `hoverPaint` hovers and reports, and most pointer targets in each, by default. */
 export const hoverPaintLimits = {items: 40, targets: 8} as const
+
+// measure/craft.ts and measure/craft/*
+
+/** A selectable chip counts as half a box toward its unit's density: it is a control as much as a value. */
+export const selectableBoxWeight = 0.5
+/** How many of a unit's chips a craft report gives as examples. */
+export const craftExamples = 3
+/** A pill is at most this many times its font size tall (a line and its padding), and narrower than this share of its unit. */
+export const pillLines = 2.6
+export const pillWidthShare = 0.9
+/** The least font weight that reads as bold. */
+export const boldWeight = 600
+/** Runs of text are on one line when their middles fall in the same bucket this many CSS px tall. */
+export const lineBucketPx = 2
+/** A line with this many treatments (code, bold, color), or color and one more, is overdone. */
+export const mixedEmphases = 3
+/** A text color whose channels spread at least this far apart (0–255) is a hue, not a neutral. */
+export const huedTextChroma = 24
+
+// measure/dashes.ts
+
+/** A CSS `dashed` border or outline draws dashes this many times its width long. */
+export const cssDashLength = 3
+
+// measure/entities.ts
+
+/** Most texts in a proportional font `entities` names. */
+export const proportionalReported = 10
+
+// measure/text-breaks.ts
+
+/** How many characters either side of a line break a report quotes (`…before|after…`). */
+export const breakContext = 12
 
 // measure/accents/hues.ts
 
@@ -283,6 +327,12 @@ export const growingTolerance = 0.5
 export const lineColorsApart = 48
 /** A shared stretch longer than this (CSS px) hides one: shorter is where two lines meet or cross. */
 export const hiddenLineLongest = 12
+/** Line points are grouped by the cell of this size, CSS px, they lie in, to find another line's points near them. */
+export const lineCell = 4
+/** A line fainter than this (its opacity and its color's alpha together) isn't checked for being hidden. */
+export const faintLine = 0.2
+/** A color's red, green and blue channels: how many lead its `[r, g, b, a]`. */
+export const rgbChannels = 3
 
 // measure/in-view.ts
 
@@ -300,6 +350,8 @@ export const centredLabelTallest = 48
  * off centre (half a device pixel at 2×), with room for layout's rounding to 1/64px.
  */
 export const labelTolerance = 0.55
+/** A surface taller than this many of its label's line heights is stretched by its row, not sized to the label. */
+export const stretchedSurface = 1.5
 
 // measure/pane-marks.ts
 

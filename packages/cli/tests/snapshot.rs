@@ -520,7 +520,9 @@ fn an_animation_that_hugs_is_one_size_that_covers_every_frame() {
             ][..],
             extra,
         ];
-        succeeded(&cli(repo.path(), &browser, &args.concat()));
+        let drawn = cli(repo.path(), &browser, &args.concat());
+        succeeded(&drawn);
+        String::from_utf8_lossy(&drawn.stderr).into_owned()
     };
     let side = |name: &str| {
         compare(&["--side", name, "--png", &file(&format!("{name}.png"))]);
@@ -543,6 +545,12 @@ fn an_animation_that_hugs_is_one_size_that_covers_every_frame() {
         sizes[0].0.abs_diff(after.0) <= 2 && sizes[0].1 >= after.1,
         "as large as the largest frame: {:?}, the after end {after:?}",
         sizes[0]
+    );
+    // Capped far narrower than the content, the frames draw it smaller, and say when that is too small to read.
+    let notes = compare(&["--fps", "2", "--max-width", "160", "--frames", &file("narrow")]);
+    assert!(
+        notes.contains("too small to read") && notes.contains("to fit 160 px of width"),
+        "{notes}"
     );
 }
 
@@ -818,6 +826,9 @@ fn a_wide_card_widens_to_its_content_unless_the_width_is_given() {
         exact == 1280 && !notes.contains("warning:"),
         "an exact width is kept: {exact} px: {notes}"
     );
+    // A box far longer than the content's shape keeps its exact size within the largest page a snapshot lays out.
+    draw(14, &["--width", "1200", "--height", "64"]);
+    assert_eq!(dimensions(&fs::read(file("drawn.png")).unwrap()), (1200, 64));
     // Opened on a stage, it is framed on it and says nothing of the rest. An ID that names nothing (a typo) frames
     // nothing, and the image says the ID names nothing it draws.
     let (_, notes) = draw(14, &["--width", "1280", "--entity", "s7"]);

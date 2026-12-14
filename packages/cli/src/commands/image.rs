@@ -291,6 +291,9 @@ pub(super) async fn draw_with(
         for notice in &recording.notices {
             eprintln!("projections: note: {notice}");
         }
+        for warning in &recording.warnings {
+            eprintln!("projections: warning: {warning}");
+        }
         if let Some(directory) = &png.frames {
             write_frames(directory, &recording.frames)?;
             eprintln!("Wrote {} frames to {}", recording.frames.len(), directory.display());

@@ -113,13 +113,19 @@ fn covers(browser: &mut Browser, session: &str, deadline: Instant) -> Result<Vec
 /// The page's URL asking its renderers to fit the content whole, whatever size that draws its text at: everything, or
 /// what the request focuses on.
 fn fitted(options: &Capture) -> String {
-    if options.url.contains("&fit=1") {
-        options.url.clone()
-    } else if options.focusable {
+    fitted_url(&options.url, options.focusable)
+}
+
+/// `url` asking its renderers to fit the content whole (`fitted`), adding `focus=all` when the request asks for no
+/// focus (`focusable`), so an explicit one stays.
+pub(super) fn fitted_url(url: &str, focusable: bool) -> String {
+    if url.contains("&fit=1") {
+        url.to_owned()
+    } else if focusable {
         // A comparison asked only to fit opens on its changes.
-        format!("{}&focus=all&fit=1", options.url)
+        format!("{url}&focus=all&fit=1")
     } else {
-        format!("{}&fit=1", options.url)
+        format!("{url}&fit=1")
     }
 }
 

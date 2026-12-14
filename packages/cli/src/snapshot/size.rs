@@ -98,12 +98,17 @@ impl Size {
     }
 
     /// The page, CSS px, an image first opens at: its size where one is given, else `width::NARROWEST` wide and
-    /// `FIRST_HEIGHT` tall, which a hugging image then fits to its content.
-    pub fn first(self) -> [u32; 2] {
-        [
-            self.width.px().unwrap_or(width::NARROWEST),
-            self.height.px().unwrap_or(FIRST_HEIGHT),
-        ]
+    /// `FIRST_HEIGHT` tall, which a hugging image then fits to its content. An exact height opens at least
+    /// `FIRST_HEIGHT` tall, so its renderer has room to lay its content out and ask for its height, which the page is
+    /// then fitted to (`fit`), unless the page isn't fitted (`fitted` false: `Frame::Page`).
+    pub fn first(self, fitted: bool) -> [u32; 2] {
+        let height = match self.height {
+            Extent::Exact(px) if fitted => px.max(FIRST_HEIGHT),
+            Extent::Exact(px) => px,
+            Extent::Max(px) => px,
+            Extent::Hug => FIRST_HEIGHT,
+        };
+        [self.width.px().unwrap_or(width::NARROWEST), height]
     }
 
     /// The most the image is on each axis at `scale`, CSS px: the size given, else the hard limits.
@@ -139,14 +144,19 @@ pub struct Layout {
     pub image: [u32; 2],
     /// The axis whose limit drew the content smaller, and that limit, when it was.
     pub bound: Option<(Axis, u32)>,
+    /// Whether the zoom is larger than the content's fit, so the page is no larger than the largest page: an exact box
+    /// far longer on one side than the content's shape, whose page at the content's zoom would be wider or taller than
+    /// any page lays out. Its renderer is asked to fit the content to the page (`width::fitted`).
+    pub fitted: bool,
 }
 
 /// The layout of an image of `size`, at most `limits`, whose content needs a page `content[0]` CSS px wide and a box
 /// `content[1]` tall: one zoom that fits the content into the limits on both axes, never above 1; then each exact axis
 /// as given, and each hugging one as large as the content drawn at that zoom. The page is the image at the zoom's
 /// inverse: a box exactly sized larger than its content leaves the renderer room around it, and one smaller draws it
-/// smaller, the same on both axes.
-pub fn layout(size: Size, limits: [u32; 2], content: [f64; 2]) -> Layout {
+/// smaller, the same on both axes. No page side is larger than `largest` CSS px (`raster::largest_page`): an exact box
+/// whose page would be is drawn at a larger zoom, its renderer fitting the content to the page (`Layout::fitted`).
+pub fn layout(size: Size, limits: [u32; 2], content: [f64; 2], largest: u32) -> Layout {
     let need = |extent: Extent, content: f64| {
         match extent {
             Extent::Exact(px) => content.max(f64::from(px)),
@@ -156,7 +166,16 @@ pub fn layout(size: Size, limits: [u32; 2], content: [f64; 2]) -> Layout {
     };
     let needs = [need(size.width, content[0]), need(size.height, content[1])];
     let fits = [f64::from(limits[0]) / needs[0], f64::from(limits[1]) / needs[1]];
-    let zoom = fits[0].min(fits[1]).min(1.0);
+    let fit = fits[0].min(fits[1]).min(1.0);
+    // An exact side is the page's at the zoom's inverse, which must be within the largest page.
+    let least = [size.width, size.height]
+        .iter()
+        .filter_map(|extent| match extent {
+            Extent::Exact(px) => Some(f64::from(*px) / f64::from(largest)),
+            Extent::Max(_) | Extent::Hug => None,
+        })
+        .fold(0.0, f64::max);
+    let zoom = fit.max(least).min(1.0);
     let bound = (zoom < 1.0).then(|| {
         if fits[0] <= fits[1] {
             (Axis::Width, limits[0])
@@ -164,19 +183,19 @@ pub fn layout(size: Size, limits: [u32; 2], content: [f64; 2]) -> Layout {
             (Axis::Height, limits[1])
         }
     });
+    let most = (f64::from(largest) * zoom).floor() as u32;
     let image = |extent: Extent, need: f64, limit: u32| match extent {
         Extent::Exact(px) => px,
-        Extent::Max(_) | Extent::Hug => ((need * zoom).ceil() as u32).min(limit),
+        Extent::Max(_) | Extent::Hug => ((need * zoom).ceil() as u32).min(limit).min(most),
     };
     let image = [image(size.width, needs[0], limits[0]), image(size.height, needs[1], limits[1])];
+    let page = |image: u32| ((f64::from(image) / zoom).ceil() as u32).min(largest);
     Layout {
-        page: [
-            (f64::from(image[0]) / zoom).ceil() as u32,
-            (f64::from(image[1]) / zoom).ceil() as u32,
-        ],
+        page: [page(image[0]), page(image[1])],
         zoom,
         image,
         bound,
+        fitted: zoom > fit,
     }
 }
 
@@ -246,8 +265,40 @@ fn marked(browser: &mut Browser, session: &str, name: &str, deadline: Instant) -
 /// are drawn), the page's less what the stage has to spare, with what the stage still asks for beyond the page either
 /// way. Its own width counts only when the image opens on all of
 /// it: a focus the request asks for (`--focus`, `--fit`, or `--entity` the renderer opened on) frames part of it.
-pub(super) fn content(browser: &mut Browser, session: &str, options: &Capture, filled: bool, deadline: Instant) -> Result<[f64; 2]> {
+pub(super) fn content(browser: &mut Browser, session: &str, options: &Capture, filled: bool, deadline: Instant) -> Result<Needs> {
     Ok(measure(browser, session, options, filled, deadline)?.0)
+}
+
+/// What the content needs (`content`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct Needs {
+    /// The page width it is drawn at and the box's height, CSS px.
+    pub size: [f64; 2],
+    /// Whether its own width is more than the largest page (`raster::largest_page`): its renderer is then asked to fit
+    /// it to that page (`fitting`).
+    pub beyond: bool,
+}
+
+impl Needs {
+    /// What `self` and `other` need together: the larger of each.
+    pub fn and(self, other: Needs) -> Needs {
+        Needs {
+            size: [self.size[0].max(other.size[0]), self.size[1].max(other.size[1])],
+            beyond: self.beyond || other.beyond,
+        }
+    }
+}
+
+/// The page's URL for a capture `laid` out for content that `needs` it, setting `Capture::fills`: asking the renderers
+/// to fit the content to the page (`width::fitted`) when its own width is more than the largest page, or the page is
+/// smaller than the content at the zoom (`Layout::fitted`); an explicit focus stays as it is.
+pub(super) fn fitting(options: &mut Capture, laid: &Layout, needs: Needs) -> String {
+    let url = with_room(&options.url, laid.zoom);
+    if !(needs.beyond || laid.fitted) {
+        return url;
+    }
+    options.fills = true;
+    width::fitted_url(&url, options.focusable)
 }
 
 /// What the content needs (`content`), and the most page height, CSS px, that may draw it smaller (`Capture::grow_limit`)
@@ -255,7 +306,7 @@ pub(super) fn content(browser: &mut Browser, session: &str, options: &Capture, f
 /// page is a wider one, where content that fills whatever width it is given (its renderers report no width of its own)
 /// lays out otherwise, and taller again: its height can't draw it smaller. It is drawn as the width's zoom draws it, its
 /// renderer fitting it to the box.
-fn measure(browser: &mut Browser, session: &str, options: &Capture, filled: bool, deadline: Instant) -> Result<([f64; 2], Option<u32>)> {
+fn measure(browser: &mut Browser, session: &str, options: &Capture, filled: bool, deadline: Instant) -> Result<(Needs, Option<u32>)> {
     let limits = options.size.limits(options.scale);
     let natural = if options.focusable && !options.framed {
         marked(browser, session, "naturalWidth", deadline)?
@@ -269,7 +320,9 @@ fn measure(browser: &mut Browser, session: &str, options: &Capture, filled: bool
     };
     // No page is wider than the largest (`raster::largest_page`): content wider than that is fitted to it by its
     // renderer, once a capture finds it cut off there (`width::widen`).
-    let width = content_width(options.size.width, limits[0], widths).min(f64::from(raster::largest_page(options.scale)));
+    let own = content_width(options.size.width, limits[0], widths);
+    let largest = f64::from(raster::largest_page(options.scale));
+    let width = own.min(largest);
     // What the stage asks for beyond what it has: less than nothing for a stage that fills a page taller than its
     // content (an exact height), which needs only what it asks for.
     // Opened on one item (`Capture::framed`), the box keeps the page's height, framed on the item.
@@ -287,12 +340,13 @@ fn measure(browser: &mut Browser, session: &str, options: &Capture, filled: bool
         }
     };
     let mut content = [width, height];
+    let beyond = own > largest;
     if !matches!(options.size.width, Extent::Exact(_)) || natural.is_some() {
-        return Ok((content, None));
+        return Ok((Needs { size: content, beyond }, None));
     }
-    let most = f64::from(limits[1]) / layout(options.size, [limits[0], u32::MAX], content).zoom;
+    let most = f64::from(limits[1]) / layout(options.size, [limits[0], u32::MAX], content, u32::MAX).zoom;
     content[1] = content[1].min(most);
-    Ok((content, Some(most.ceil() as u32)))
+    Ok((Needs { size: content, beyond }, Some(most.ceil() as u32)))
 }
 
 /// Fits a hugging image's page to its `layout`: as wide as the content needs, or the exact width at the zoom's inverse;
@@ -314,10 +368,10 @@ pub(super) fn fit(
     }
     let largest = raster::largest_page(options.scale);
     let limits = options.size.limits(options.scale);
-    for fitting in 0..=FITTINGS {
-        let (content, most) = measure(browser, session, options, false, deadline)?;
+    for opening in 0..=FITTINGS {
+        let (needs, most) = measure(browser, session, options, false, deadline)?;
         options.grow_limit = most;
-        let laid = layout(options.size, limits, content);
+        let laid = layout(options.size, limits, needs.size, largest);
         options.zoom = laid.zoom;
         options.image = Some(laid.image);
         options.bound = laid.bound;
@@ -326,13 +380,13 @@ pub(super) fn fit(
             Extent::Exact(_) => laid.page[1].min(largest),
             Extent::Max(_) | Extent::Hug => options.height,
         };
-        let url = with_room(&options.url, laid.zoom);
+        let url = fitting(options, &laid, needs);
         if (width, height, &url) == (options.width, options.height, &options.url) {
             return Ok(cropped);
         }
         (options.width, options.height, options.url) = (width, height, url);
         hugging::resize(browser, session, options, deadline)?;
-        if fitting == FITTINGS {
+        if opening == FITTINGS {
             // Opened again as it is, without growing: the page keeps the size it was laid out at.
             navigate(browser, session, &options.url, deadline)?;
             wait_ready(browser, session, options, deadline)?;
@@ -350,7 +404,12 @@ pub(super) fn as_it_stands(browser: &mut Browser, session: &str, options: &mut C
         return Ok(());
     }
     let height = hugging::box_bottom(browser, session, deadline)?.map_or(f64::from(options.height), |bottom| (bottom + 1.0).ceil());
-    let laid = layout(options.size, options.size.limits(options.scale), [f64::from(options.width), height]);
+    let laid = layout(
+        options.size,
+        options.size.limits(options.scale),
+        [f64::from(options.width), height],
+        raster::largest_page(options.scale),
+    );
     options.zoom = laid.zoom;
     options.image = Some(laid.image);
     options.bound = laid.bound;
@@ -376,6 +435,8 @@ mod tests {
     use super::*;
 
     const LIMITS: [u32; 2] = [4000, 4096];
+    /// The largest page at `--scale 1`.
+    const LARGEST: u32 = 8192;
 
     #[test]
     fn both_the_size_and_its_cap_on_one_axis_is_an_error() {
@@ -423,13 +484,13 @@ mod tests {
     fn an_exact_axis_is_its_size_whatever_the_content() {
         let size = Size::exact(1200, 630);
         // Smaller content sits in the box: the page is the box.
-        let small = layout(size, size.limits(1.0), [600.0, 300.0]);
+        let small = layout(size, size.limits(1.0), [600.0, 300.0], LARGEST);
         assert_eq!(
             (small.image, small.page, small.zoom, small.bound),
             ([1200, 630], [1200, 630], 1.0, None)
         );
         // Larger content is drawn smaller, the same on both axes, and the box keeps its size.
-        let large = layout(size, size.limits(1.0), [2400.0, 900.0]);
+        let large = layout(size, size.limits(1.0), [2400.0, 900.0], LARGEST);
         assert_eq!(
             (large.image, large.zoom, large.bound),
             ([1200, 630], 0.5, Some((Axis::Width, 1200)))
@@ -443,19 +504,19 @@ mod tests {
             width: Extent::Max(800),
             height: Extent::Max(600),
         };
-        let small = layout(size, size.limits(1.0), [480.5, 268.0]);
+        let small = layout(size, size.limits(1.0), [480.5, 268.0], LARGEST);
         assert_eq!((small.image, small.zoom), ([481, 268], 1.0));
-        let wide = layout(size, size.limits(1.0), [1600.0, 400.0]);
+        let wide = layout(size, size.limits(1.0), [1600.0, 400.0], LARGEST);
         assert_eq!((wide.image, wide.zoom, wide.bound), ([800, 200], 0.5, Some((Axis::Width, 800))));
-        let tall = layout(size, size.limits(1.0), [400.0, 1200.0]);
+        let tall = layout(size, size.limits(1.0), [400.0, 1200.0], LARGEST);
         assert_eq!((tall.image, tall.zoom, tall.bound), ([200, 600], 0.5, Some((Axis::Height, 600))));
     }
 
     #[test]
     fn a_hugging_axis_hugs_up_to_the_hard_limits() {
-        let hug = layout(Size::hug(), LIMITS, [640.0, 268.0]);
+        let hug = layout(Size::hug(), LIMITS, [640.0, 268.0], LARGEST);
         assert_eq!((hug.image, hug.page, hug.zoom), ([640, 268], [640, 268], 1.0));
-        let huge = layout(Size::hug(), LIMITS, [8000.0, 1000.0]);
+        let huge = layout(Size::hug(), LIMITS, [8000.0, 1000.0], LARGEST);
         assert_eq!((huge.image, huge.zoom, huge.bound), ([4000, 500], 0.5, Some((Axis::Width, 4000))));
     }
 
@@ -466,12 +527,28 @@ mod tests {
             width: Extent::Exact(1200),
             height: Extent::Hug,
         };
-        let layout = layout(size, size.limits(1.0), [700.0, 380.0]);
+        let layout = layout(size, size.limits(1.0), [700.0, 380.0], LARGEST);
         assert_eq!((layout.image, layout.zoom), ([1200, 380], 1.0));
         // Content taller than the hard limit draws the exact width's page wider, so the image stays 1200 px wide.
-        let tall = super::layout(size, size.limits(1.0), [700.0, 8192.0]);
+        let tall = super::layout(size, size.limits(1.0), [700.0, 8192.0], LARGEST);
         assert_eq!((tall.image, tall.bound), ([1200, 4096], Some((Axis::Height, 4096))));
         assert_eq!(tall.page, [2400, 8192]);
+    }
+
+    #[test]
+    fn a_box_far_longer_than_its_content_keeps_its_size_within_the_largest_page() {
+        // At the content's zoom, the page would be 75,000 px wide: drawn at a larger zoom instead, its renderer fitting
+        // the content to a page no wider than the largest.
+        let size = Size::exact(1200, 64);
+        let laid = layout(size, size.limits(1.0), [700.0, 4000.0], LARGEST);
+        assert_eq!(laid.image, [1200, 64]);
+        assert!(laid.page[0] <= LARGEST && laid.page[1] <= LARGEST, "{laid:?}");
+        assert!(
+            laid.fitted && (f64::from(laid.page[0]) * laid.zoom - 1200.0).abs() < 1.0,
+            "{laid:?}"
+        );
+        // Within the largest page, the content's own zoom stands.
+        assert!(!layout(size, size.limits(1.0), [700.0, 100.0], LARGEST).fitted);
     }
 
     #[test]

@@ -395,8 +395,8 @@ export function SummaryBar({
         data-summary-trail=""
         className={cn(
           'ph-summary-trail pj:flex pj:flex-1 pj:items-center pj:justify-end pj:gap-1 pj:whitespace-nowrap pj:has-[*]:ps-2',
-          // Tight, its words give way to the "…"; wrapping, there is none, and it keeps them whole.
-          !wrap && 'pj:in-data-tight:min-w-0',
+          // Tight, its words give way to the "…"; wrapping, there is none: it keeps them whole, wrapping its figures too.
+          wrap ? 'pj:flex-wrap' : 'pj:in-data-tight:min-w-0',
           // As wide as its content (in the stage's foot), the bar keeps as much after its end as the lead's gap before
           // the figures, so it sits evenly around them.
           room && 'pj:has-[*]:pe-1',

@@ -23,6 +23,8 @@ pub struct PlaybackFrame {
 pub struct Recording {
     pub frames: Vec<PlaybackFrame>,
     pub notices: Vec<String>,
+    /// For example that the frames draw the content too small to read (`size::too_small`), as `Snapshot::warnings`.
+    pub warnings: Vec<String>,
 }
 
 /// Renders the animated comparison as the viewer plays it looping back and forth at 1× speed, from the start of the
@@ -58,15 +60,20 @@ pub async fn record(request: Request, frame_ms: f64) -> Result<Recording> {
         let (mut browser, page) = open(&options, &browsers)?;
         let frames = record_frames(&mut browser, &page.session, &mut options, frame_ms, hug);
         browsers.give(browser, page)?;
-        frames
+        // What the size the frames were drawn at says of them, as a card's capture says it (`card::shoot`).
+        frames.map(|frames| (frames, size::too_small(&options)))
     })
     .await;
     host.close().await;
-    let (frames, settled) = recorded.context("Snapshot capture task failed")??;
+    let ((frames, settled), small) = recorded.context("Snapshot capture task failed")??;
     if !settled {
         notices.push(UNSETTLED.to_owned());
     }
-    Ok(Recording { frames, notices })
+    Ok(Recording {
+        frames,
+        notices,
+        warnings: small.into_iter().collect(),
+    })
 }
 
 /// The frames of one loop (see `record`) and whether every capture settled, all one size (`sized`) when `hug`.
@@ -123,8 +130,8 @@ fn record_frames(
         }
         let (frames, settled, needed) = draw_frames(browser, session, options, &plan, needs.is_some())?;
         match (needs, needed) {
-            (Some(had), Some(needed)) if again && (needed[0] > had[0] + 1.0 || needed[1] > had[1] + 1.0) => {
-                needs = Some([had[0].max(needed[0]), had[1].max(needed[1])]);
+            (Some(had), Some(needed)) if again && more(had, needed) => {
+                needs = Some(had.and(needed));
                 again = false;
             }
             _ => return Ok((frames, settled)),
@@ -141,16 +148,16 @@ fn draw_frames(
     options: &Capture,
     plan: &[(f64, i8, f64)],
     measure: bool,
-) -> Result<(Vec<PlaybackFrame>, bool, Option<[f64; 2]>)> {
+) -> Result<(Vec<PlaybackFrame>, bool, Option<size::Needs>)> {
     let mut frames = Vec::with_capacity(plan.len());
     let mut settled = true;
-    let mut needs: Option<[f64; 2]> = None;
+    let mut needs: Option<size::Needs> = None;
     for &(progress, direction, duration_ms) in plan {
         let (png, stable) = shoot(browser, session, &at(&options.url, progress, direction), options)?;
         settled &= stable;
         if measure {
             let content = size::content(browser, session, options, true, Instant::now() + options.timeout)?;
-            needs = Some(needs.map_or(content, |needs| [needs[0].max(content[0]), needs[1].max(content[1])]));
+            needs = Some(needs.map_or(content, |needs| needs.and(content)));
         }
         frames.push(PlaybackFrame {
             png,
@@ -170,7 +177,7 @@ fn at(url: &str, progress: f64, direction: i8) -> String {
 
 /// What the frame at `progress` played in `direction` needs, opened hugging its content (`hugging::open`) and measured
 /// (`size::content`): where an animation's size starts.
-fn first_needs(browser: &mut Browser, session: &str, options: &mut Capture, progress: f64, direction: i8) -> Result<[f64; 2]> {
+fn first_needs(browser: &mut Browser, session: &str, options: &mut Capture, progress: f64, direction: i8) -> Result<size::Needs> {
     let base = options.url.clone();
     hugging::hug(options, true);
     options.url = at(&options.url, progress, direction);
@@ -184,16 +191,23 @@ fn first_needs(browser: &mut Browser, session: &str, options: &mut Capture, prog
 /// The page every frame of an animation is drawn on, the shared size decision of `--frames` (and any animation drawn
 /// from them): the image laid out (`size::layout`) for what its content `needs` across the frames, so a hugging axis is
 /// one size that covers every frame, and the box filling it (`fill=1`) at the layout's page and zoom.
-fn sized(browser: &mut Browser, session: &str, options: &mut Capture, base: &str, needs: [f64; 2]) -> Result<()> {
-    let laid = size::layout(options.size, options.size.limits(options.scale), needs);
+fn sized(browser: &mut Browser, session: &str, options: &mut Capture, base: &str, needs: size::Needs) -> Result<()> {
     let largest = raster::largest_page(options.scale);
-    options.url = size::with_room(&format!("{base}&hug=1&fill=1"), laid.zoom);
+    let laid = size::layout(options.size, options.size.limits(options.scale), needs.size, largest);
+    options.url = format!("{base}&hug=1&fill=1");
+    options.url = size::fitting(options, &laid, needs);
     options.hug = false;
     options.zoom = laid.zoom;
     options.image = Some(laid.image);
     options.bound = laid.bound;
     (options.width, options.height) = (laid.page[0].min(largest), laid.page[1].min(largest));
     hugging::resize(browser, session, options, Instant::now() + options.timeout)
+}
+
+/// Whether the frames drawn `needed` more than the size they were drawn at `had`: a pixel more on either side, or a
+/// width beyond the largest page.
+fn more(had: size::Needs, needed: size::Needs) -> bool {
+    needed.size[0] > had.size[0] + 1.0 || needed.size[1] > had.size[1] + 1.0 || (needed.beyond && !had.beyond)
 }
 
 /// Joins consecutive frames that show the same thing (an endpoint looks the same in either direction), including the

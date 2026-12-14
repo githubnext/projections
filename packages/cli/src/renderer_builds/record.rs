@@ -116,8 +116,11 @@ fn group_running(_group: u32) -> bool {
 pub(super) fn writer(directory: &Path, package: &Path, writer: &str) -> std::io::Result<Writer> {
     locked(directory, package, |_| {
         let path = writer_file(directory, package, writer);
-        let lock = File::create(&path)?;
-        lock.lock()?;
+        let lock = File::options().write(true).create(true).truncate(false).open(&path)?;
+        // Its name is its own: if anything holds it, that's an error, never a wait under the package's lock. A file
+        // left by a process that had this one's id is emptied once locked.
+        lock.try_lock().map_err(std::io::Error::from)?;
+        lock.set_len(0)?;
         Ok(Writer { lock: Some(lock), path })
     })
 }

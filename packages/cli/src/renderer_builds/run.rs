@@ -8,7 +8,7 @@ use std::{
 
 use serde_json::Value;
 
-use super::{Build, BuildState, MAX_LINE, MAX_LINES, Ordering, Phase, RendererBuilds, build_script, read_build_line, renderer_sources};
+use super::{Build, BuildState, MAX_LINE, MAX_LINES, Phase, RendererBuilds, build_script, read_build_line, renderer_sources};
 use crate::supervision::Group;
 
 impl RendererBuilds {
@@ -24,7 +24,7 @@ impl RendererBuilds {
         };
         let paths = renderer_sources(definition);
         let sources = self.scan(&paths);
-        let id = self.starts.fetch_add(1, Ordering::Relaxed) + 1;
+        let id = super::next_id();
         {
             let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
             let build = builds

@@ -685,3 +685,38 @@ fn a_writer_file_that_can_t_be_read_counts_as_writing() {
         assert!(theirs.exists(), "a writer that may be live keeps its file");
     }
 }
+
+#[test]
+fn two_services_in_one_process_building_one_package_neither_wait_nor_publish() {
+    let root = tempfile::tempdir().unwrap();
+    let package = root.path().join("r");
+    std::fs::create_dir_all(package.join("node_modules")).unwrap();
+    std::fs::write(
+        package.join("package.json"),
+        json!({"scripts": {"build": "node -e \"setTimeout(() => console.log('built in 1ms'), 1500)\""}}).to_string(),
+    )
+    .unwrap();
+    let (first, second) = (builds(root.path(), true), builds(root.path(), true));
+    let definition = json!({"renderer": {"bundle": "r/dist"}});
+    first.event("map", &definition, "saved").unwrap();
+    wait_for(&first, |build| build["running"] == true);
+    let (sent, received) = std::sync::mpsc::channel();
+    let starting = second.clone();
+    let shown = definition.clone();
+    std::thread::spawn(move || {
+        starting.event("map", &shown, "saved").unwrap();
+        sent.send(()).unwrap();
+    });
+    received
+        .recv_timeout(std::time::Duration::from_secs(1))
+        .expect("the second service's build started without waiting for the first's");
+    wait_for(&first, |build| build["exit"].is_number());
+    wait_for(&second, |build| build["exit"].is_number());
+    assert_eq!(
+        record::read(&root.path().join("records"), &package),
+        Some(Record::Unfinished),
+        "overlapping builds publish nothing"
+    );
+    first.stop_all();
+    second.stop_all();
+}

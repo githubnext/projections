@@ -102,8 +102,8 @@ struct Build {
     lines: VecDeque<(u64, String)>,
     /// Each start of its script counts a run; a view's terminal shows one run.
     run: u64,
-    /// The current run's process, unique in the service (a reopened projection's runs count from 1 again): a callback
-    /// from an earlier process, even one with the same run number, changes nothing.
+    /// The current run's process, unique in this process's services (a reopened projection's runs count from 1 again): a
+    /// callback from an earlier process, even one with the same run number, changes nothing.
     id: u64,
     pid: Option<u32>,
     /// The `build` script runs once per save: a save while it runs runs it again after.
@@ -154,8 +154,6 @@ pub struct RendererBuilds {
     failed: Mutex<HashSet<String>>,
     /// The latest output line's sequence number; bumped on every change.
     sequence: watch::Sender<u64>,
-    /// The processes started, for each run's [`Build::id`].
-    starts: AtomicU64,
     /// Held while a run's state changes with its record: a claim, an output line's transition, a publication.
     transitions: Mutex<()>,
 }
@@ -176,7 +174,6 @@ impl RendererBuilds {
             builds: Mutex::new(HashMap::new()),
             failed: Mutex::new(HashSet::new()),
             sequence: watch::Sender::new(0),
-            starts: AtomicU64::new(0),
             transitions: Mutex::new(()),
         })
     }
@@ -518,7 +515,15 @@ impl RendererBuilds {
     }
 }
 
-/// A run's process among its package's writers, across services: this service's process and the run's id.
+/// The processes every service in this process started, for each run's [`Build::id`].
+static STARTS: AtomicU64 = AtomicU64::new(0);
+
+/// A new run's [`Build::id`].
+fn next_id() -> u64 {
+    STARTS.fetch_add(1, Ordering::Relaxed) + 1
+}
+
+/// A run's process among its package's writers, across services: this process and the run's id.
 fn writer_name(id: u64) -> String {
     format!("{}-{id}", std::process::id())
 }

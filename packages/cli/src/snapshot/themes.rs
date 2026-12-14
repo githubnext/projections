@@ -18,8 +18,8 @@ use anyhow::{Context, Result, bail};
 use serde_json::json;
 
 use super::{
-    Browser, Capture, Frame, Request, Snapshot, Theme, UNSETTLED, browser, card, hugging, late, open, paint, prepare, stable_capture,
-    wait_ready,
+    Browser, Capture, Frame, Request, Snapshot, Theme, UNSETTLED, browser, card, hugging, late, open, paint, prepare, readiness,
+    stable_capture, wait_ready,
 };
 
 /// The snapshot page's event that switches its theme in place (the page's `snapshotThemeEvent`).
@@ -173,8 +173,14 @@ fn capture_others(browser: &mut Browser, session: &str, options: &mut Capture, r
         }
         let deadline = Instant::now() + options.timeout;
         switch(browser, session, options.theme, deadline)?;
-        // Ready again in the first, or the capture fails as one out of time does: nothing measures a page in another theme.
-        ready_in(browser, session, options, deadline).map_err(|error| late::past(error, options, deadline))?;
+        // Ready again in the first, or the snapshot fails, never saving a capture as it stands (`late::instead`) that may
+        // still show another theme, nor measuring the page in it.
+        ready_in(browser, session, options, deadline).map_err(|error| {
+            readiness::PageFailed(format!(
+                "The snapshot page was not drawn in the {} theme again after its other themes: {error:#}",
+                options.theme.name()
+            ))
+        })?;
         Ok(others)
     };
     let others = captured();

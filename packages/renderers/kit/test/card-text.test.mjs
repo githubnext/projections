@@ -215,6 +215,15 @@ test('in the diff, a badge only the before revision has stays under its own capt
   assert.equal(new Set(keys).size, 3)
 })
 
+test("a card's own content follows its step, and a card no step changes shows After's only at the transition's end", async () => {
+  const {revisionMix} = await import('../dist/react/graph-canvas/revision-mix.js')
+  assert.equal(revisionMix({status: 'modified', local: 0.4}, 0.2), 0.4)
+  // A rename is a step of its own, though the row is otherwise unchanged.
+  assert.equal(revisionMix({status: 'unchanged', renamed: true, local: 0.4}, 0.2), 0.4)
+  assert.equal(revisionMix({status: 'unchanged', local: 0}, 0.99), 0)
+  assert.equal(revisionMix({status: 'unchanged', local: 0}, 1), 1)
+})
+
 test('badges wrap into rows within the card, a lone overlong one ends in an ellipsis, and the card grows a row per row', async () => {
   const {placeBadges, badgeMetrics} = await import('../dist/index.js')
   const placed = placeBadges(['network', 'jsonValue', 'filesystem', 'x'], 160)

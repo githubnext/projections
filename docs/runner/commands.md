@@ -414,10 +414,9 @@ them using `<picture>` and `prefers-color-scheme`.
 and `--max-height` cap it; unlike a web page, an image you don't size hugs its
 content (up to 4000 × 4096 CSS and 8192 device pixels), and content too big for
 its box is scaled down, with a warning below 60%, rather than overflowing. Sizes
-are the card's border box; `--scale` is the device pixel ratio. Content that
-fills any width (tables) gets 1280. The summary bar sets the least width and
-wraps. `--apng` and `--frames` are one size for every frame; `--entity` keeps
-1280 × 800.
+are the card's border box; `--scale` is the device pixel ratio. Content filling
+any width (tables) gets 1280. The summary bar sets the least width and wraps.
+`--apng` and `--frames` are one size for every frame; `--entity` keeps 1280×800.
 
 On `show`, `--from FILE` renders a saved extraction or comparison without
 running any extractor; `--definition`, `--trust`, and the container options

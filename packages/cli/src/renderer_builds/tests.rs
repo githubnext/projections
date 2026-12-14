@@ -1,5 +1,10 @@
 use super::*;
 
+/// Renderer builds for a test's repository, saving their records beside it rather than in the per-user cache.
+fn builds(root: &std::path::Path, trust: bool) -> Arc<RendererBuilds> {
+    RendererBuilds::with_records(root.to_path_buf(), trust, Some(root.join("records")), MAX_SCANNED_ENTRIES)
+}
+
 fn state(phase: Phase) -> BuildState {
     BuildState {
         phase,
@@ -97,7 +102,7 @@ fn without_trust_nothing_runs() {
     std::fs::create_dir_all(package.join("src")).unwrap();
     std::fs::write(package.join("package.json"), r#"{"scripts": {"watch": "exit 1"}}"#).unwrap();
     std::fs::write(package.join("src/a.ts"), "x").unwrap();
-    let builds = RendererBuilds::new(root.path().to_path_buf(), false);
+    let builds = builds(root.path(), false);
     let definition = json!({"renderer": {"bundle": "r/dist"}});
     builds.event("map", &definition, "opened").unwrap();
     let state = builds.state("map").unwrap();
@@ -117,7 +122,7 @@ fn a_changed_event_builds_only_when_the_sources_changed() {
     std::fs::write(package.join("package.json"), r#"{"scripts": {"build": "exit 0"}}"#).unwrap();
     std::fs::write(package.join("src/a.ts"), "x").unwrap();
     std::fs::write(package.join("dist/index.html"), "built").unwrap();
-    let builds = RendererBuilds::new(root.path().to_path_buf(), false);
+    let builds = builds(root.path(), false);
     let definition = json!({"renderer": {"bundle": "r/dist"}});
     // The bundle is newer than its sources: opening doesn't build, and an unrelated change doesn't either.
     builds.event("map", &definition, "opened").unwrap();
@@ -149,7 +154,7 @@ fn with_trust_its_script_runs_and_its_output_says_how_it_went() {
         std::fs::write(package.join("package.json"), json!({"scripts": {"build": script}}).to_string()).unwrap();
     };
     script("node -e \"console.log('built in 5ms')\"");
-    let builds = RendererBuilds::new(root.path().to_path_buf(), true);
+    let builds = builds(root.path(), true);
     let definition = json!({"renderer": {"bundle": "r/dist"}});
     builds.event("map", &definition, "saved").unwrap();
     let done = wait_for(&builds, |build| build["exit"].is_number());
@@ -183,7 +188,7 @@ fn a_workspace_s_hoisted_dependencies_count_and_opening_again_retries_a_failed_b
         json!({"scripts": {"build": "node -e \"console.log('built in 5ms')\""}}).to_string(),
     )
     .unwrap();
-    let builds = RendererBuilds::new(root.path().to_path_buf(), true);
+    let builds = builds(root.path(), true);
     let definition = json!({"renderer": {"bundle": "renderers/r/dist"}});
     builds.event("map", &definition, "opened").unwrap();
     let missing = builds.state("map").unwrap();
@@ -211,7 +216,7 @@ fn opening_again_restarts_a_failed_watcher_and_a_build_that_failed_before_a_view
     let script = |name: &str, script: &str| {
         std::fs::write(package.join("package.json"), json!({"scripts": {name: script}}).to_string()).unwrap();
     };
-    let builds = RendererBuilds::new(root.path().to_path_buf(), true);
+    let builds = builds(root.path(), true);
     let definition = json!({"renderer": {"bundle": "r/dist"}});
     // A watcher that fails and keeps watching.
     script(
@@ -257,7 +262,7 @@ fn restarting_a_failed_build_drops_its_queued_rebuild() {
             .to_string(),
     )
     .unwrap();
-    let builds = RendererBuilds::new(root.path().to_path_buf(), true);
+    let builds = builds(root.path(), true);
     let definition = json!({"renderer": {"bundle": "r/dist"}});
     // A build that failed and is still running, with a save queued behind it.
     builds.event("map", &definition, "saved").unwrap();
@@ -292,7 +297,7 @@ fn a_committed_bundle_without_its_dependencies_says_nothing_to_a_reader() {
     // A fresh checkout: its sources may well be newer than its bundle.
     let bundle = std::fs::File::options().write(true).open(package.join("dist/index.html")).unwrap();
     bundle.set_modified(SystemTime::UNIX_EPOCH).unwrap();
-    let builds = RendererBuilds::new(root.path().to_path_buf(), true);
+    let builds = builds(root.path(), true);
     let definition = json!({"renderer": {"bundle": "renderers/r/dist"}});
     builds.event("map", &definition, "opened").unwrap();
     let state = builds.state("map").unwrap();
@@ -304,4 +309,184 @@ fn a_committed_bundle_without_its_dependencies_says_nothing_to_a_reader() {
     assert!(!state.shown_to_reader(true));
     // Without a bundle the page has nothing to show, so it says the renderer didn't build.
     assert!(state.shown_to_reader(false));
+}
+
+/// A renderer package `r` with a `build` script, sources under `r/src` and a bundle written after them.
+fn package_with_a_bundle(root: &std::path::Path, sources: &[&str]) -> PathBuf {
+    let package = root.join("r");
+    std::fs::create_dir_all(package.join("src")).unwrap();
+    std::fs::create_dir_all(package.join("dist")).unwrap();
+    std::fs::write(package.join("package.json"), r#"{"scripts": {"build": "exit 0"}}"#).unwrap();
+    for source in sources {
+        std::fs::write(package.join("src").join(source), "x").unwrap();
+    }
+    std::fs::write(package.join("dist/index.html"), "built").unwrap();
+    package
+}
+
+#[test]
+fn a_changed_event_sees_a_rename_that_keeps_every_timestamp_and_the_count() {
+    let root = tempfile::tempdir().unwrap();
+    let package = package_with_a_bundle(root.path(), &["a.ts", "b.ts"]);
+    let builds = builds(root.path(), false);
+    let definition = json!({"renderer": {"bundle": "r/dist"}});
+    builds.event("map", &definition, "opened").unwrap();
+    assert_eq!(builds.state("map"), None);
+    std::fs::rename(package.join("src/b.ts"), package.join("src/c.ts")).unwrap();
+    builds.event("map", &definition, "changed").unwrap();
+    assert_eq!(builds.state("map").map(|state| state.phase), Some(Phase::Untrusted));
+}
+
+#[test]
+fn a_changed_event_sees_an_edit_to_the_last_of_two_thousand_sources() {
+    let root = tempfile::tempdir().unwrap();
+    let names: Vec<String> = (0..2000).map(|index| format!("{index:04}.ts")).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let package = package_with_a_bundle(root.path(), &names);
+    let builds = builds(root.path(), false);
+    let definition = json!({"renderer": {"bundle": "r/dist"}});
+    builds.event("map", &definition, "opened").unwrap();
+    assert_eq!(builds.state("map"), None);
+    std::fs::write(package.join("src/1999.ts"), "edited").unwrap();
+    builds.event("map", &definition, "changed").unwrap();
+    assert_eq!(builds.state("map").map(|state| state.phase), Some(Phase::Untrusted));
+}
+
+#[cfg(unix)]
+#[test]
+fn opening_with_unreadable_sources_builds_rather_than_calling_the_bundle_current() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = tempfile::tempdir().unwrap();
+    let package = package_with_a_bundle(root.path(), &["a.ts"]);
+    std::fs::set_permissions(package.join("src"), std::fs::Permissions::from_mode(0o000)).unwrap();
+    let unreadable = std::fs::read_dir(package.join("src")).is_err();
+    let builds = builds(root.path(), false);
+    let definition = json!({"renderer": {"bundle": "r/dist"}});
+    builds.event("map", &definition, "opened").unwrap();
+    let state = builds.state("map");
+    std::fs::set_permissions(package.join("src"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    // Permissions don't stop a superuser: there's nothing unreadable to test.
+    if unreadable {
+        assert_eq!(state.map(|state| state.phase), Some(Phase::Untrusted));
+    }
+}
+
+#[test]
+fn a_scan_says_whether_it_saw_everything_and_what_changed() {
+    let root = tempfile::tempdir().unwrap();
+    let source = root.path().join("src");
+    std::fs::create_dir_all(source.join("node_modules")).unwrap();
+    for name in ["a.ts", "b.ts", "c.ts"] {
+        std::fs::write(source.join(name), "x").unwrap();
+    }
+    std::fs::write(source.join("node_modules/skipped.js"), "x").unwrap();
+    let paths = ["src".to_owned(), "missing".to_owned()];
+    let all = sources::scan(root.path(), &paths, 5);
+    assert_eq!(all.coverage, Coverage::Complete, "the folder, its three files and the missing path");
+    assert_eq!(all.compare(&sources::scan(root.path(), &paths, 5)), Difference::Same);
+    // Two entries short: the last file is past the limit, and its edit can't be ruled out.
+    let partial = sources::scan(root.path(), &paths, 3);
+    assert_eq!(partial.coverage, Coverage::Incomplete);
+    std::fs::write(source.join("c.ts"), "edited").unwrap();
+    assert_eq!(partial.compare(&sources::scan(root.path(), &paths, 3)), Difference::Unknown);
+    // A rename keeps every size, time and the count, but not the path.
+    let before = sources::scan(root.path(), &paths, 5);
+    std::fs::rename(source.join("b.ts"), source.join("d.ts")).unwrap();
+    assert_eq!(before.compare(&sources::scan(root.path(), &paths, 5)), Difference::Changed);
+    // Seeing more or less than before is a change too.
+    assert_eq!(all.compare(&partial), Difference::Changed);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_scan_that_can_t_read_a_folder_failed() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = tempfile::tempdir().unwrap();
+    let locked = root.path().join("src/locked");
+    std::fs::create_dir_all(&locked).unwrap();
+    std::fs::write(locked.join("a.ts"), "x").unwrap();
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let unreadable = std::fs::read_dir(&locked).is_err();
+    let scanned = sources::scan(root.path(), &["src".to_owned()], MAX_SCANNED_ENTRIES);
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
+    // Permissions don't stop a superuser: there's nothing unreadable to test.
+    if unreadable {
+        assert!(
+            matches!(&scanned.coverage, Coverage::Failed(error) if error.starts_with("src/locked: ")),
+            "{scanned:?}"
+        );
+        assert_eq!(scanned.compare(&scanned), Difference::Unknown);
+    }
+}
+
+#[test]
+fn sources_past_the_scan_limit_build_on_opening_and_say_a_change_event_can_t_tell() {
+    let root = tempfile::tempdir().unwrap();
+    let package = package_with_a_bundle(root.path(), &["a.ts", "b.ts", "c.ts"]);
+    let builds = RendererBuilds::with_records(root.path().to_path_buf(), false, None, 3);
+    let definition = json!({"renderer": {"bundle": "r/dist"}});
+    // The bundle is newer than every source scanned, but not every source was: it builds.
+    builds.event("map", &definition, "opened").unwrap();
+    assert_eq!(builds.snapshot(0)["builds"][0]["run"], 1);
+    // An edit past the limit, and the build's own output, look alike: neither rebuilds, but it says it can't tell, once.
+    std::fs::write(package.join("src/c.ts"), "edited").unwrap();
+    builds.event("map", &definition, "changed").unwrap();
+    builds.event("map", &definition, "changed").unwrap();
+    let build = builds.snapshot(0)["builds"][0].clone();
+    assert_eq!(build["run"], 1, "{build}");
+    let told: Vec<_> = build["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|line| line.as_str().is_some_and(|line| line.starts_with("Can't tell whether")))
+        .collect();
+    assert_eq!(told.len(), 1, "{build}");
+    assert!(told[0].as_str().unwrap().contains("more than 3 files and folders"), "{build}");
+    // A save still rebuilds, and an edit the scan sees is a change.
+    builds.event("map", &definition, "saved").unwrap();
+    assert_eq!(builds.snapshot(0)["builds"][0]["run"], 2);
+    std::fs::write(package.join("src/a.ts"), "edited").unwrap();
+    builds.event("map", &definition, "changed").unwrap();
+    assert_eq!(builds.snapshot(0)["builds"][0]["run"], 3);
+}
+
+#[test]
+fn a_successful_build_s_sources_decide_whether_opening_again_builds() {
+    let root = tempfile::tempdir().unwrap();
+    let package = root.path().join("r");
+    std::fs::create_dir_all(package.join("node_modules")).unwrap();
+    std::fs::create_dir_all(package.join("src")).unwrap();
+    std::fs::write(package.join("src/a.ts"), "x").unwrap();
+    std::fs::write(package.join("src/b.ts"), "x").unwrap();
+    let script = "node -e \"require('fs').mkdirSync('dist', {recursive: true}); require('fs').writeFileSync('dist/index.html', 'built'); console.log('built in 5ms')\"";
+    std::fs::write(package.join("package.json"), json!({"scripts": {"build": script}}).to_string()).unwrap();
+    let first = builds(root.path(), true);
+    let definition = json!({"renderer": {"bundle": "r/dist"}});
+    let bundle_at = |time: SystemTime| {
+        let bundle = std::fs::File::options().write(true).open(package.join("dist/index.html")).unwrap();
+        bundle.set_modified(time).unwrap();
+    };
+    first.event("map", &definition, "opened").unwrap();
+    let built = wait_for(&first, |build| build["exit"].is_number());
+    assert_eq!(built["phase"], "built", "{built}");
+    // Its own output is no change to its sources: nothing builds again.
+    first.event("map", &definition, "changed").unwrap();
+    assert_eq!(first.snapshot(0)["builds"][0]["run"], 1);
+    // Shown again with a bundle older than its sources, but built from them as they are: it doesn't build.
+    first.stop("map");
+    bundle_at(SystemTime::UNIX_EPOCH);
+    first.event("map", &definition, "opened").unwrap();
+    assert_eq!(first.state("map"), None);
+    // Shown again after a rename that keeps every time, with a bundle newer than everything: it builds.
+    first.stop("map");
+    std::fs::rename(package.join("src/b.ts"), package.join("src/c.ts")).unwrap();
+    bundle_at(SystemTime::now() + std::time::Duration::from_secs(3600));
+    first.event("map", &definition, "opened").unwrap();
+    let rebuilt = wait_for(&first, |build| build["exit"].is_number());
+    assert_eq!(rebuilt["phase"], "built", "{rebuilt}");
+    // And a service that starts afresh reads the same record.
+    first.stop_all();
+    let later = builds(root.path(), true);
+    later.event("map", &definition, "opened").unwrap();
+    assert_eq!(later.state("map"), None);
 }

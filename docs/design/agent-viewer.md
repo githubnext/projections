@@ -349,7 +349,8 @@ lets `projections view` rebuild on save too: the service runs `watch` (or falls
 back to `build` per save), parses its output for build status, and retains logs.
 Views notify it when a projection opens (`opened`), when renderer sources are
 saved (`saved` from VS Code) or may have changed (`changed` from the viewer's
-working-tree watch, rebuilding only when the source fingerprint moves), and when
+working-tree watch, rebuilding only when a scan of the renderer's sources
+differs; a scan that can't see every source never counts as unchanged), and when
 a projection closes (`closed`, stopping the watcher). VS Code consumes the same
 service via `rendererBuilds` notifications, streaming output to a background
 task terminal so Problems and the Renderer row behave identically. In the

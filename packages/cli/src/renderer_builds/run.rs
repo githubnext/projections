@@ -8,7 +8,7 @@ use std::{
 
 use serde_json::Value;
 
-use super::{Build, BuildState, MAX_LINE, MAX_LINES, Phase, RendererBuilds, build_script, fingerprint, read_build_line, renderer_sources};
+use super::{Build, BuildState, MAX_LINE, MAX_LINES, Phase, RendererBuilds, build_script, read_build_line, renderer_sources};
 
 impl RendererBuilds {
     /// Starts the renderer's watch (or build) script, or says why it can't.
@@ -21,11 +21,17 @@ impl RendererBuilds {
         let Some((script, _)) = build_script(&manifest["scripts"]) else {
             return;
         };
-        let sources = fingerprint(&self.root, &renderer_sources(definition));
+        let paths = renderer_sources(definition);
+        let sources = self.scan(&paths);
         let run = {
             let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
-            let build = builds.entry(projection.to_owned()).or_insert_with(|| Build::new(sources));
+            let build = builds
+                .entry(projection.to_owned())
+                .or_insert_with(|| Build::new(sources.clone(), paths.clone()));
+            build.inputs = Some(sources.clone());
             build.sources = sources;
+            build.paths = paths;
+            build.unknown_told = false;
             build.run += 1;
             build.exit = None;
             build.again = false;
@@ -125,23 +131,45 @@ impl RendererBuilds {
         self.bump();
     }
 
-    /// One line of a run's output: kept, and read for the build's state.
+    /// One line of a run's output: kept, and read for the build's state. A build that starts again (a watcher's) is
+    /// building from its sources as they are now; one that built saves what it built from.
     fn line(&self, projection: &str, run: u64, line: &str) {
+        self.keep(projection, run, line, true);
+    }
+
+    /// A line of the service's own in a run's output: kept, but not read as the build's.
+    pub(super) fn note(&self, projection: &str, run: u64, line: &str) {
+        self.keep(projection, run, line, false);
+    }
+
+    fn keep(&self, projection: &str, run: u64, line: &str, read: bool) {
         let line: String = line.chars().take(MAX_LINE).collect();
         let sequence = self.bump();
-        let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
-        let Some(build) = builds.get_mut(projection).filter(|build| build.run == run) else {
-            return;
+        let (before, after) = {
+            let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
+            let Some(build) = builds.get_mut(projection).filter(|build| build.run == run) else {
+                return;
+            };
+            let before = build.state.phase;
+            if read {
+                build.state = read_build_line(&line, &build.state);
+            }
+            build.lines.push_back((sequence, line));
+            while build.lines.len() > MAX_LINES {
+                build.lines.pop_front();
+            }
+            (before, build.state.phase)
         };
-        build.state = read_build_line(&line, &build.state);
-        build.lines.push_back((sequence, line));
-        while build.lines.len() > MAX_LINES {
-            build.lines.pop_front();
+        if before != after && after == Phase::Building {
+            self.rescan_inputs(projection, run);
+        }
+        if before != after && after == Phase::Built {
+            self.save_record(projection, run);
         }
     }
 
     fn ended(self: &Arc<Self>, projection: &str, run: u64, code: Option<i32>, definition: &Value, package: &str) {
-        let again = {
+        let (again, built) = {
             let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
             let Some(build) = builds.get_mut(projection).filter(|build| build.run == run) else {
                 return;
@@ -149,8 +177,12 @@ impl RendererBuilds {
             build.pid = None;
             build.exit = Some(code.unwrap_or(-1));
             // A build that exits before saying it built failed (a watch ends only when stopped).
+            let mut built = false;
             match code {
-                Some(0) if build.state.phase == Phase::Building => build.state.phase = Phase::Built,
+                Some(0) if build.state.phase == Phase::Building => {
+                    build.state.phase = Phase::Built;
+                    built = true;
+                }
                 Some(0) => {}
                 _ if build.state.phase != Phase::Failed => {
                     build.state.phase = Phase::Failed;
@@ -164,8 +196,11 @@ impl RendererBuilds {
                 }
                 _ => {}
             }
-            std::mem::take(&mut build.again)
+            (std::mem::take(&mut build.again), built)
         };
+        if built {
+            self.save_record(projection, run);
+        }
         self.bump();
         if again {
             self.start(projection, definition, package);

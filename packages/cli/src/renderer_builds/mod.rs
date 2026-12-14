@@ -10,8 +10,16 @@
 //! (`opened`), when its renderer's sources were saved (`saved`) or may have
 //! changed (`changed`), and when it no longer shows it (`closed`), which stops
 //! a watcher. The model follows `packages/integrations/vscode/src/renderer-build-model.ts`.
+//!
+//! Whether a view's projection needs a build comes from a bounded scan of its renderer's sources (`sources.rs`): only
+//! two complete scans that agree say nothing changed. Opening a projection whose sources couldn't all be scanned builds
+//! it; a `changed` event that can't tell (both scans incomplete and alike) doesn't rebuild, since the build's own output
+//! sends one, but says so in the build's output. A successful build saves the scan it built from (`record.rs`), so
+//! showing the projection again, in this service or a later one, builds only if the sources differ.
 
+mod constants;
 mod output;
+mod record;
 mod run;
 mod sources;
 
@@ -25,14 +33,11 @@ use std::{
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
+use constants::{MAX_LINE, MAX_LINES, MAX_SCANNED_ENTRIES, RECORDS_DIRECTORY};
 pub use output::read_build_line;
 use run::kill;
-use sources::fingerprint;
+use sources::{Coverage, Difference, Scan, scan};
 pub use sources::{build_script, renderer_package, renderer_sources};
-
-/// The output lines kept per build.
-const MAX_LINES: usize = 2000;
-const MAX_LINE: usize = 4000;
 
 /// A build's state: `untrusted` (nothing runs), then building, built or failed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -98,12 +103,18 @@ struct Build {
     again: bool,
     /// The last run's exit code, once it ended.
     exit: Option<i32>,
-    /// The sources as they were when it last built, for `changed`.
-    sources: (Option<SystemTime>, usize),
+    /// The sources as they were when it last built, or last heard of a change, for `changed`.
+    sources: Scan,
+    /// The renderer's sources, repository-relative, for a watcher's rescans.
+    paths: Vec<String>,
+    /// The sources as the current run's build read them: saved as its record once it builds.
+    inputs: Option<Scan>,
+    /// The current run said it can't tell whether its sources changed: it says so once.
+    unknown_told: bool,
 }
 
 impl Build {
-    fn new(sources: (Option<SystemTime>, usize)) -> Self {
+    fn new(sources: Scan, paths: Vec<String>) -> Self {
         Self {
             state: BuildState::default(),
             lines: VecDeque::new(),
@@ -112,6 +123,9 @@ impl Build {
             again: false,
             exit: None,
             sources,
+            paths,
+            inputs: None,
+            unknown_told: false,
         }
     }
 }
@@ -120,6 +134,10 @@ impl Build {
 pub struct RendererBuilds {
     root: PathBuf,
     trust: bool,
+    /// Where each renderer's last successful build's inputs are saved (`record.rs`), if there's a per-user cache.
+    records: Option<PathBuf>,
+    /// The most entries a scan of a renderer's sources visits.
+    scan_limit: usize,
     builds: Mutex<HashMap<String, Build>>,
     /// The projections whose build had failed when it was stopped: showing one again builds it again.
     failed: Mutex<HashSet<String>>,
@@ -129,9 +147,17 @@ pub struct RendererBuilds {
 
 impl RendererBuilds {
     pub fn new(root: PathBuf, trust: bool) -> Arc<Self> {
+        let records = crate::cache::base().ok().map(|base| base.join(RECORDS_DIRECTORY));
+        Self::with_records(root, trust, records, MAX_SCANNED_ENTRIES)
+    }
+
+    /// Renderer builds that save their records in `records`, scanning at most `scan_limit` entries.
+    pub(crate) fn with_records(root: PathBuf, trust: bool, records: Option<PathBuf>, scan_limit: usize) -> Arc<Self> {
         Arc::new(Self {
             root,
             trust,
+            records,
+            scan_limit,
             builds: Mutex::new(HashMap::new()),
             failed: Mutex::new(HashSet::new()),
             sequence: watch::Sender::new(0),
@@ -165,7 +191,7 @@ impl RendererBuilds {
             let builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
             let build = builds.get(projection);
             (
-                build.map(|build| (build.pid.is_some(), build.state.script.clone(), build.sources)),
+                build.map(|build| (build.pid.is_some(), build.state.script.clone(), build.sources.clone())),
                 build.is_some_and(|build| build.run > 0 && build.state.phase == Phase::Failed),
             )
         };
@@ -181,24 +207,31 @@ impl RendererBuilds {
                     }
                     return Ok(());
                 }
-                // Built while no view showed it: only when its sources are newer than its bundle.
-                let (newest, _) = fingerprint(&self.root, &sources);
-                if failed || newest > bundle_modified(&self.root.join(&package)) {
+                let now = self.scan(&sources);
+                if failed || !self.current(&package, &now) {
                     self.start(projection, definition, &package);
                 } else {
-                    self.remember(projection, &sources);
+                    self.remember(projection, now, sources);
                 }
             }
             "saved" | "changed" => {
+                let now = self.scan(&sources);
                 if event == "changed" {
-                    let now = fingerprint(&self.root, &sources);
-                    match running {
-                        Some((_, _, before)) if before == now => return Ok(()),
-                        None => {
-                            self.remember(projection, &sources);
+                    let Some((alive, script, before)) = &running else {
+                        self.remember(projection, now, sources);
+                        return Ok(());
+                    };
+                    match before.compare(&now) {
+                        Difference::Same => return Ok(()),
+                        // Rebuilding on every change it can't rule out would rebuild on the build's own output, again
+                        // and again. A running watcher sees its sources itself; a build says it can't tell.
+                        Difference::Unknown => {
+                            if !(*alive && script.as_deref() == Some("watch")) {
+                                self.tell_unknown(projection, &now);
+                            }
                             return Ok(());
                         }
-                        _ => {}
+                        Difference::Changed => {}
                     }
                 }
                 match running {
@@ -206,7 +239,7 @@ impl RendererBuilds {
                     Some((true, script, _)) => {
                         let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
                         if let Some(build) = builds.get_mut(projection) {
-                            build.sources = fingerprint(&self.root, &sources);
+                            build.sources = now;
                             if script.as_deref() == Some("build") {
                                 build.again = true;
                             }
@@ -224,14 +257,96 @@ impl RendererBuilds {
         Ok(())
     }
 
+    /// Scans a renderer's sources.
+    fn scan(&self, sources: &[String]) -> Scan {
+        scan(&self.root, sources, self.scan_limit)
+    }
+
+    /// Whether a renderer package's bundle was built from its sources as `now` scanned them: its last successful
+    /// build's record says so, or, without one, no source is newer than the bundle. A scan that didn't see everything
+    /// never says so.
+    fn current(&self, package: &str, now: &Scan) -> bool {
+        if !now.complete() {
+            return false;
+        }
+        let directory = self.root.join(package);
+        let bundle = bundle_modified(&directory);
+        match self.records.as_deref().and_then(|records| record::read(records, &directory)) {
+            Some(digest) => bundle.is_some() && digest == now.digest,
+            None => now.newest <= bundle,
+        }
+    }
+
     /// Records the sources as they are, for a later `changed`, without building.
-    fn remember(&self, projection: &str, sources: &[String]) {
-        let print = fingerprint(&self.root, sources);
+    fn remember(&self, projection: &str, now: Scan, paths: Vec<String>) {
         let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
-        builds
-            .entry(projection.to_owned())
-            .and_modify(|build| build.sources = print)
-            .or_insert_with(|| Build::new(print));
+        match builds.get_mut(projection) {
+            Some(build) => build.sources = now,
+            None => {
+                builds.insert(projection.to_owned(), Build::new(now, paths));
+            }
+        }
+    }
+
+    /// Says, once a run, that a change may have been missed: the sources couldn't all be scanned.
+    fn tell_unknown(&self, projection: &str, now: &Scan) {
+        let reason = match &now.coverage {
+            Coverage::Complete => return,
+            Coverage::Incomplete => format!("they have more than {} files and folders", self.scan_limit),
+            Coverage::Failed(error) => error.clone(),
+        };
+        let run = {
+            let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
+            let Some(build) = builds.get_mut(projection).filter(|build| build.run > 0 && !build.unknown_told) else {
+                return;
+            };
+            build.unknown_told = true;
+            build.run
+        };
+        self.note(
+            projection,
+            run,
+            &format!(
+                "Can't tell whether the renderer's sources changed ({reason}): save one to rebuild, or declare narrower renderer.sources."
+            ),
+        );
+    }
+
+    /// Saves the inputs of a run that built as the renderer's record, if they were scanned completely.
+    fn save_record(&self, projection: &str, run: u64) {
+        let Some(records) = &self.records else {
+            return;
+        };
+        let saved = {
+            let builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
+            builds
+                .get(projection)
+                .filter(|build| build.run == run)
+                .and_then(|build| Some((build.inputs.clone()?, build.state.package.clone()?)))
+        };
+        if let Some((inputs, package)) = saved.filter(|(inputs, _)| inputs.complete()) {
+            // A record that can't be saved only means the next view builds again.
+            let _ = record::write(records, &self.root.join(package), &inputs.digest);
+        }
+    }
+
+    /// A watcher started building again: what it reads now is what it builds from.
+    fn rescan_inputs(&self, projection: &str, run: u64) {
+        let paths = {
+            let builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
+            builds
+                .get(projection)
+                .filter(|build| build.run == run)
+                .map(|build| build.paths.clone())
+        };
+        let Some(paths) = paths else {
+            return;
+        };
+        let inputs = self.scan(&paths);
+        let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(build) = builds.get_mut(projection).filter(|build| build.run == run) {
+            build.inputs = Some(inputs);
+        }
     }
 
     fn set(&self, projection: &str, state: BuildState) {

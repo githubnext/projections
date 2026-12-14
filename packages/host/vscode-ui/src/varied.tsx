@@ -3,8 +3,9 @@ import {generatedForm, type GeneratedField, type VariedField} from '@githubnext/
 import {uiCodicons} from './codicons.js'
 import {Prose} from './prose.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
+import {shortValueKept, shortValueLength} from './constants.js'
 
-const short = (text: string) => (text.length > 160 ? `${text.slice(0, 157)}…` : text)
+const short = (text: string) => (text.length > shortValueLength ? `${text.slice(0, shortValueKept)}…` : text)
 
 /**
  * The volatile values of a change that differ (`RowDetails.varied`), neutrally: each path and its values in the

@@ -3,8 +3,8 @@ import {Prose} from '../prose.js'
 import {VscBadge, VscButton, VscTable, VscTableBody, VscTableCell, VscTableHeader, VscTableHeaderCell, VscTableRow} from '../elements.js'
 import type {VscodeBuiltInViewProps} from './props.js'
 import {ChangeLabel, Marker, SelectButton, changeHue} from './row-parts.js'
+import {percentScale, tablePageSize} from '../constants.js'
 
-const pageSize = 100
 const ids = (values: string[]) =>
   values.length ? <code className="phv-code">{values.join(', ')}</code> : <span className="phv-muted">—</span>
 const columnWeight: Record<string, number> = {Step: 0.5, Change: 0.9, Kind: 0.9, Summary: 2}
@@ -24,7 +24,7 @@ export function VscodeTableView({
 }: VscodeBuiltInViewProps) {
   const comparing = subject.mode === 'comparison'
   const id = useId()
-  const [limit, setLimit] = useState(pageSize)
+  const [limit, setLimit] = useState(tablePageSize)
   return (
     <div className="ph-table-view phv-table-view" data-view="table">
       <p role="status" className="phv-muted phv-row-count">
@@ -57,7 +57,7 @@ export function VscodeTableView({
                 zebra
                 aria-labelledby={`${id}-${collection}`}
                 data-collection={collection}
-                columns={weights.map(weight => `${((weight / sum) * 100).toFixed(2)}%`)}
+                columns={weights.map(weight => `${((weight / sum) * percentScale).toFixed(2)}%`)}
               >
                 <VscTableHeader slot="header">
                   {headers.map(header => (
@@ -111,8 +111,8 @@ export function VscodeTableView({
             {!items.length && <p className="phv-muted phv-empty">No {collection} match.</p>}
             {items.length > shown.length && (
               <div className="phv-more">
-                <VscButton secondary onClick={() => setLimit(value => value + pageSize)}>
-                  Show {Math.min(pageSize, items.length - shown.length)} more {collection}
+                <VscButton secondary onClick={() => setLimit(value => value + tablePageSize)}>
+                  Show {Math.min(tablePageSize, items.length - shown.length)} more {collection}
                 </VscButton>
               </div>
             )}

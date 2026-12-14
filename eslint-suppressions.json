@@ -1695,27 +1695,14 @@
       "count": 2
     }
   },
-  "packages/host/vscode-ui/src/about.tsx": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
   "packages/host/vscode-ui/src/controls.tsx": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 4
-    },
-    "constants/no-bare-numbers": {
-      "count": 3
     }
   },
   "packages/host/vscode-ui/src/detail-card.tsx": {
     "no-nested-ternary": {
       "count": 1
-    }
-  },
-  "packages/host/vscode-ui/src/detail-card/value-change.tsx": {
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/host/vscode-ui/src/elements.tsx": {
@@ -1754,7 +1741,7 @@
       "count": 1
     },
     "constants/no-bare-numbers": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/host/vscode-ui/src/overlay/menu-entry.tsx": {
@@ -1797,9 +1784,6 @@
     }
   },
   "packages/host/vscode-ui/src/playback.tsx": {
-    "constants/no-bare-numbers": {
-      "count": 4
-    },
     "no-nested-ternary": {
       "count": 1
     }
@@ -1827,9 +1811,6 @@
   "packages/host/vscode-ui/src/theme/tokens.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 33
     }
   },
   "packages/host/vscode-ui/src/toolbar.tsx": {
@@ -1842,9 +1823,6 @@
   },
   "packages/host/vscode-ui/src/varied.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
-    "constants/no-bare-numbers": {
       "count": 2
     },
     "no-nested-ternary": {
@@ -1894,14 +1872,11 @@
   },
   "packages/host/vscode-ui/src/views/table.tsx": {
     "constants/no-bare-numbers": {
-      "count": 6
+      "count": 4
     }
   },
   "packages/host/vscode-ui/src/views/text.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "constants/no-bare-numbers": {
       "count": 1
     }
   },

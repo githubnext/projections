@@ -71,8 +71,8 @@ themselves.
 
 ## Anatomy of a decomposable built-in
 
-The proposed [extractor pass contract](extractor-passes.md)
-defines the shared model, family APIs and conformance expectations.
+The proposed [extractor pass contract](extractor-passes.md) defines the shared
+model, family APIs and conformance expectations.
 
 ```text
 ┌──────────────────────── public library (typed, documented) ───────────────────────┐

@@ -1,6 +1,7 @@
 # Extractor pass contract
 
-Status: **proposed API**, with owner decisions recorded below. This contract generalizes the
+Status: **proposed API**, with owner decisions recorded below. This contract
+generalizes the
 [`go-request-flows` pilot](../../packages/extractors/sdk-go/requestflows/README.md).
 The Go and TypeScript APIs below use existing SDK surfaces; signatures for the
 other families describe intended additions to their existing support libraries.
@@ -102,8 +103,8 @@ host into every language.
 ## Family APIs
 
 Signatures below omit family-specific options, fact fields and error context for
-brevity. Go and TypeScript already have extractor SDKs to extend; the Rust,
-.NET and Python APIs describe additions to existing SDK/support surfaces. Each
+brevity. Go and TypeScript already have extractor SDKs to extend; the Rust, .NET
+and Python APIs describe additions to existing SDK/support surfaces. Each
 library documents concrete facts, entry steps, reserved prefixes and default
 pass names. Examples are sketches where the described API is not yet available.
 
@@ -111,9 +112,9 @@ pass names. Examples are sketches where the described API is not yet available.
 
 Add common `Pass`, `Passes`, `Flow`, `Graph`, `Node<T>`, `Edge<T>` and
 conformance support to the existing `projections-extractor-sdk` crate at
-`packages/extractors/sdk`; do not add another crate. Each reader keeps its
-typed analysis and default passes beside its thin built-in entry. Use the
-extractor SDK's existing extraction types.
+`packages/extractors/sdk`; do not add another crate. Each reader keeps its typed
+analysis and default passes beside its thin built-in entry. Use the extractor
+SDK's existing extraction types.
 
 ```rust
 fn analyze(subject: &Subject, options: &Options) -> Result<Analysis>;
@@ -126,7 +127,8 @@ fn run(analysis: Analysis, options: &Options, passes: Passes<Analysis>) -> Resul
 A team adds `projections-extractor-sdk` and the reader's existing library
 dependencies to its `Cargo.toml`, builds a custom extractor binary, and declares
 that command and its sources in its projection. For example, a `classifyWidgets`
-pass reads typed registration facts and adds `widget:<key>` entries before reach:
+pass reads typed registration facts and adds `widget:<key>` entries before
+reach:
 
 ```rust
 let passes = reader::default(&options).before(reader::PASS_REACH, classify_widgets())?;
@@ -173,9 +175,8 @@ Export common types and runtime from the existing
 `@githubnext/projections-sdk/extractor` entry and its harness from
 `@githubnext/projections-sdk/extractor/testing`. The existing `/testing` entry
 is for renderer Playwright checks, so the extractor harness has its own
-test-only subpath. Family loaders and built-in passes are separate typed
-exports of the SDK. Keep Node-only loader code out of browser renderer entry
-points.
+test-only subpath. Family loaders and built-in passes are separate typed exports
+of the SDK. Keep Node-only loader code out of browser renderer entry points.
 
 ```ts
 interface Pass<A> { readonly name: string; run(flow: Flow<A>): void | Promise<void> }
@@ -242,8 +243,8 @@ def run(analysis: Analysis, options: Options, passes: Passes[Analysis]) -> Extra
 ```
 
 A team installs pinned family dependencies in its Python environment and
-declares its script and sources as a custom extractor. A `classify_widgets`
-pass uses typed facts to add entries before reach:
+declares its script and sources as a custom extractor. A `classify_widgets` pass
+uses typed facts to add entries before reach:
 
 ```python
 main(lambda options: default(options).before(PASS_REACH, classify_widgets()))
@@ -251,13 +252,13 @@ main(lambda options: default(options).before(PASS_REACH, classify_widgets()))
 
 ### Renderers
 
-Renderer authors use the existing browser-safe
-`@githubnext/projections-sdk/kit` and `@githubnext/projections-sdk/schemas`
-surfaces, never the Node extractor entry. A renderer flow carries the immutable
-input document and typed view model rather than pretending that a view is an
-extraction; where a renderer uses a graph, its typed nodes, edges and stable IDs
-follow the same ownership and determinism principles. The signatures below are
-the proposed model-pass surface in the existing kit, not a new package.
+Renderer authors use the existing browser-safe `@githubnext/projections-sdk/kit`
+and `@githubnext/projections-sdk/schemas` surfaces, never the Node extractor
+entry. A renderer flow carries the immutable input document and typed view model
+rather than pretending that a view is an extraction; where a renderer uses a
+graph, its typed nodes, edges and stable IDs follow the same ownership and
+determinism principles. The signatures below are the proposed model-pass surface
+in the existing kit, not a new package.
 
 ```ts
 interface ModelPass<Analysis> { readonly name: string; run(flow: ModelFlow<Analysis>): void | Promise<void> }

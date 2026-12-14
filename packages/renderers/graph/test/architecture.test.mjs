@@ -15,7 +15,7 @@ import {reachOnSide, reachTable} from '../node_modules/.cache/test/architecture/
 import {unionGraph} from '../node_modules/.cache/test/architecture/union.js'
 import {aspireSubtitle} from '../node_modules/.cache/test/architecture/conditions.js'
 import {colorValue} from '../node_modules/.cache/test/facts/fields.js'
-import {loneBoundaries, standIn, withoutLoneBoundaries} from '../node_modules/.cache/test/architecture/lone-boundaries.js'
+import {loneAliases, loneBoundaries, standIn, withoutLoneBoundaries} from '../node_modules/.cache/test/architecture/lone-boundaries.js'
 
 const engine = createNativeEngine()
 const fixture = name => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'))
@@ -614,4 +614,37 @@ test('a lone route group that gains a route is unchanged, and framed on both sid
   assert.equal(model.entities.find(row => row.id === 'routes:/api/orders').status, 'unchanged')
   assert.equal(model.entities.find(row => row.id === 'route:GET /api/orders/{id}').status, 'added')
   assert.ok(!loneBoundaries(model, architectureBoundaryKinds).has('routes:/api/orders'))
+})
+
+test("a lone boundary's own change keeps its frame; arriving with its only member doesn't", async () => {
+  const orders = data => ({
+    protocolVersion: 0,
+    schema: 'architecture/v0',
+    presence: 'present',
+    metadata: {},
+    entities: [
+      ...(data ? [{id: 'orders', kind: 'module', label: 'orders', data}] : []),
+      {id: 'orders-service', kind: 'service', label: 'orders-service'},
+    ],
+    relationships: data ? [{id: 'contains:orders->orders-service', kind: 'contains', from: 'orders', to: 'orders-service'}] : [],
+  })
+  const lone = async (before, after) =>
+    loneBoundaries(comparisonModel(before, after, await engine.compare(before, after)), architectureBoundaryKinds)
+  // Modified round an unchanged member, or removed from round it: the frame shows the change.
+  assert.ok(!(await lone(orders({owner: 'a'}), orders({owner: 'b'}))).has('orders'))
+  assert.ok(!(await lone(orders({owner: 'a'}), orders(undefined))).has('orders'))
+  assert.ok((await lone(orders({owner: 'a'}), orders({owner: 'a'}))).has('orders'))
+  // A route group that arrives with its only route is that route's change, drawn on the route.
+  const model = comparisonModel(
+    routeGroups({}),
+    routeGroups({'/healthz': ['GET /healthz']}),
+    await engine.compare(routeGroups({}), routeGroups({'/healthz': ['GET /healthz']})),
+  )
+  assert.deepEqual([...loneBoundaries(model, architectureBoundaryKinds)], [['routes:/healthz', 'route:GET /healthz']])
+})
+
+test("a lone boundary's card presents it to the host", () => {
+  const aliases = loneAliases(new Map([['routes:/healthz', 'route:GET /healthz']]))
+  assert.deepEqual(aliases('route:GET /healthz'), ['routes:/healthz'])
+  assert.equal(aliases('routes:/healthz'), undefined)
 })

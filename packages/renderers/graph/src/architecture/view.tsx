@@ -7,7 +7,7 @@ import {FactGraph} from '../fact-graph.js'
 import {drawnKinds, withRelationships} from '../facts.js'
 import {architectureBoundaryKinds, architectureView, foldKey} from './collapse.js'
 import {collapseLimit} from './limits.js'
-import {standIn, withoutLoneBoundaries} from './lone-boundaries.js'
+import {loneAliases, standIn, withoutLoneBoundaries} from './lone-boundaries.js'
 import {aspireSubtitle, conditionFields} from './conditions.js'
 import {replacement} from './replacement.js'
 import {ReachView, useReachTable} from './reach-view.js'
@@ -129,6 +129,7 @@ export function ArchitectureRenderer(props: RendererProps) {
     () => withoutLoneBoundaries(withRelationships(model, shown), architectureBoundaryKinds),
     [model, shown],
   )
+  const aliases = useMemo(() => loneAliases(lone), [lone])
   const selectedId = props.selectedId === null ? null : standIn(lone, props.selectedId)
   const request = props.focusRequest
   const focusRequest = useMemo(() => (request?.id ? {...request, id: standIn(lone, request.id)} : request), [request, lone])
@@ -243,6 +244,7 @@ export function ArchitectureRenderer(props: RendererProps) {
         model={view.model}
         selectedId={selectedId}
         focusRequest={focusRequest}
+        aliases={aliases}
         anchor={anchor}
         onSelect={select}
         compound={architectureBoundaryKinds}

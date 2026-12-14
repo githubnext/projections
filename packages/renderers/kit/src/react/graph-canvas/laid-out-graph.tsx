@@ -154,6 +154,9 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
     else if (membersOf.has(edge.key)) setPicking(current => (current === edge.key ? null : edge.key))
     else onSelect(edge.id)
   }
+  // An arrow that no longer draws more than one relationship (a kind filtered out, or played past) has no list: it
+  // closes, rather than reopen when the arrow draws them again.
+  if (picking !== null && !membersOf.has(picking)) setPicking(null)
   const picked = picking === null ? undefined : membersOf.get(picking)
   useFocusBackOnClose(scroller, picking)
   const linkByKey = new Map(links.map(link => [link.edge.key, link] as const))

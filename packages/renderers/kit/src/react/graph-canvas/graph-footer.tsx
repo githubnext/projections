@@ -44,7 +44,8 @@ export function GraphFooter(props: {
   const element = useRef<HTMLDivElement>(null)
   useStripRoom(element, drawn, blankUnfocused, onRoom)
   const choices = useRef<HTMLUListElement>(null)
-  useFocusOnOpen(choices, picked !== undefined)
+  // Its relationships name the list: another arrow's list (opened straight from this one) is focused too.
+  useFocusOnOpen(choices, picked?.map(member => member.id).join('\n'))
   const text = useRef<HTMLSpanElement>(null)
   const truncated = useTruncated(text, caption)
   return (
@@ -101,11 +102,14 @@ export function GraphFooter(props: {
   )
 }
 
-/** Moves focus to the first choice in `list` when it opens, so a keyboard reaches the choices at once. */
-function useFocusOnOpen(list: RefObject<HTMLUListElement | null>, open: boolean): void {
+/**
+ * Moves focus to the first choice in `list` when it opens, or shows another arrow's choices (`shown`, what names them;
+ * `undefined` while closed), so a keyboard reaches the choices at once.
+ */
+function useFocusOnOpen(list: RefObject<HTMLUListElement | null>, shown: string | undefined): void {
   useLayoutEffect(() => {
-    if (open) list.current?.querySelector<HTMLButtonElement>('button')?.focus({preventScroll: true})
-  }, [list, open])
+    if (shown !== undefined) list.current?.querySelector<HTMLButtonElement>('button')?.focus({preventScroll: true})
+  }, [list, shown])
 }
 
 /**

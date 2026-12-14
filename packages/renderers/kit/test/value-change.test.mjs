@@ -483,3 +483,29 @@ test('two values differing at the end of one long word are excerpted where they 
   const words = 'the first of many words, all of them shared by both values until the very'
   assert.equal(plain(html(createElement(ValueChange, {before: `${words} end`, after: `${words} start`}))).includes(`${words} start`), true)
 })
+
+test('two kinds that share a phrase between the same cards say their kind with it', () => {
+  const relationship = (kind, version) => ({id: `${kind}:web->query`, kind, from: 'web', to: 'query', data: {version}})
+  const row = kind => ({
+    id: `${kind}:web->query`,
+    status: 'modified',
+    before: relationship(kind, '^1.0.0'),
+    after: relationship(kind, '^2.0.0'),
+  })
+  const entity = id => ({id, status: 'unchanged', before: {id, kind: 'package', label: id}, after: {id, kind: 'package', label: id}})
+  const rows = new Map([
+    ['web', 'web'],
+    ['query', 'query'],
+  ])
+  const model = {
+    entities: [entity('web'), entity('query')],
+    relationships: [row('dependencies'), row('peerDependencies')],
+    entityRow: {before: rows, after: rows},
+  }
+  const shared = {dependencies: {fields: {version: {phrase: 'requires'}}}, peerDependencies: {fields: {version: {phrase: 'requires'}}}}
+  const lines = relationshipFieldLines(model, undefined, (kind, field) => declaredFieldPhrase(kind, field, shared)).get('query')
+  assert.deepEqual(
+    lines?.map(line => `${line.key} ${line.phrase}`),
+    ['web requires (dependencies)', 'web requires (peerDependencies)'],
+  )
+})

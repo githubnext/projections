@@ -90,15 +90,19 @@ export function relationshipFieldLines(
     if (found === undefined || found.length === 0) continue
     const from = source === undefined ? after.from : (rows.get(source)?.after?.label ?? after.from)
     const named = kindsAmbiguous(kinds.get(JSON.stringify([source ?? after.from, target])) ?? 0)
-    const lead = named ? `← ${from} (${kindLabel(after.kind) ?? after.kind})` : `← ${from}`
+    const kind = `(${kindLabel(after.kind) ?? after.kind})`
+    const lead = named ? `← ${from} ${kind}` : `← ${from}`
     const own = lines.get(target) ?? []
     for (const line of found) {
       const field = dataField(line.key)
       const declared = field === undefined ? undefined : phrase(after.kind, field)
-      // A declared phrase is its kind's own words, so it needs no kind to tell it apart (`lead`).
-      own.push(
-        declared === undefined ? {...line, key: `${lead} ${line.key}`, of: [row.id]} : {...line, key: from, phrase: declared, of: [row.id]},
-      )
+      if (declared === undefined) {
+        own.push({...line, key: `${lead} ${line.key}`, of: [row.id]})
+        continue
+      }
+      // Two kinds may share a phrase (`requires`, for dependencies and peer dependencies): where more than one kind joins
+      // the cards, the phrase says its kind too.
+      own.push({...line, key: from, phrase: named ? `${declared} ${kind}` : declared, of: [row.id]})
     }
     lines.set(target, own)
   }

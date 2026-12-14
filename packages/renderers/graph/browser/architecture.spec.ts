@@ -157,6 +157,38 @@ test("a merged arrow's words take their change hue in their step as it plays, an
   expect(await words.evaluateAll(spans => spans.filter(span => (span.getAttribute('style') ?? '').includes('color-mix')).length)).toBe(0)
 })
 
+test("another arrow's list takes the focus, and a list whose arrow stops drawing more than one relationship stays closed", async ({
+  page,
+}) => {
+  const renderer = await openRenderer(page, {
+    renderer: 'architecture',
+    before: fixture('aspire-frontend-before'),
+    after: fixture('aspire-frontend-after'),
+    progress: 1,
+  })
+  const labels = renderer.frame.locator('[data-edge-label-of]')
+  await expect(labels).toHaveCount(2)
+  const picker = renderer.frame.getByRole('list', {name: 'Relationships drawn as one arrow'})
+  const clickPill = async (index: number) => {
+    const box = await labels.nth(index).boundingBox()
+    if (!box) throw new Error('The pill has no box')
+    await page.mouse.click(box.x + box.width * 0.9, box.y + box.height / 2)
+  }
+  await clickPill(0)
+  await expect(picker.getByRole('button').first()).toBeFocused()
+  const first = await picker.getByRole('button').first().textContent()
+  // Straight from one list to another arrow's: its first choice has the focus.
+  await clickPill(1)
+  await expect(picker.getByRole('button').first()).not.toHaveText(first ?? '')
+  await expect(picker.getByRole('button').first()).toBeFocused()
+  // Drawing one kind, no arrow draws two relationships: the list closes, and stays closed when both kinds return.
+  await renderer.setOptions({relationships: 'references'})
+  await expect(picker).toHaveCount(0)
+  await renderer.setOptions({relationships: 'all'})
+  await expect(labels).toHaveCount(2)
+  await expect(picker).toHaveCount(0)
+})
+
 test('module containment is a boundary around its resources, not arrows', async ({page}) => {
   const {before, after} = architectureModules()
   const renderer = await openRenderer(page, {renderer: 'architecture', before, after, progress: 0})

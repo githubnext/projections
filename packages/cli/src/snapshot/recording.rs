@@ -79,9 +79,10 @@ pub async fn record(request: Request, frame_ms: f64) -> Result<Recording> {
     })
 }
 
-/// What `record` notes when the frames' content is taller than the tallest page a snapshot lays out, which cuts it off.
-const CUT: &str = "The frames cut the renderer's content off: it asks for more height than the tallest page a snapshot lays \
-                   out; --entity ID or --focus changes opens on less of it";
+/// What `record` notes when the frames' content is taller than their page can be (`fitting::Needs::cut`), which can cut it
+/// off.
+const CUT: &str = "The frames may cut the renderer's content off: it asks for more height than they can give it; --entity \
+                   ID or --focus changes opens on less of it";
 
 /// The frames of one loop (see `record`), whether every capture settled, and whether they cut the content off at the
 /// tallest page, all one size (`sized`) when `hug`.

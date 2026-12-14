@@ -34,11 +34,17 @@ export function summaryBarWidth(bar: HTMLElement): number {
  * its fixed content at its end, plus the bar's padding and borders. A narrower box would cut that figure off.
  */
 export function summaryBarLeast(bar: HTMLElement): number {
-  const style = bar.ownerDocument.defaultView?.getComputedStyle(bar)
-  const items = [
-    ...bar.querySelectorAll<HTMLElement>('[data-summary-measure] [data-summary-figure], [data-summary-trail] [data-summary-fixed]'),
-  ]
-  const widest = items.reduce((most, item) => Math.max(most, item.getBoundingClientRect().width), 0)
+  const view = bar.ownerDocument.defaultView
+  const style = view?.getComputedStyle(bar)
+  const figures = [...bar.querySelectorAll<HTMLElement>('[data-summary-measure] [data-summary-figure]')]
+  const trail = bar.querySelector<HTMLElement>('[data-summary-trail]')
+  const trailStyle = trail ? view?.getComputedStyle(trail) : undefined
+  // The fixed content sits in the trail, with the trail's own padding around it.
+  const fixed = trail ? [...trail.querySelectorAll<HTMLElement>('[data-summary-fixed]')] : []
+  const widestOf = (items: HTMLElement[]) => items.reduce((most, item) => Math.max(most, item.getBoundingClientRect().width), 0)
+  const fixedWidest = widestOf(fixed)
+  const trailRoom = fixedWidest > 0 ? px(trailStyle?.paddingLeft) + px(trailStyle?.paddingRight) : 0
+  const widest = Math.max(widestOf(figures), fixedWidest + trailRoom)
   const sides = px(style?.paddingLeft) + px(style?.paddingRight) + px(style?.borderLeftWidth) + px(style?.borderRightWidth)
   return Math.ceil(widest + sides)
 }

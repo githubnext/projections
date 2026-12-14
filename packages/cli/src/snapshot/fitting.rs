@@ -14,12 +14,12 @@ use super::{Browser, Capture, evaluate_string, hugging, navigate, raster, scroll
 /// and a summary bar wraps onto more lines.
 const FITTINGS: usize = 3;
 
-/// A number the page marks on the stage (`data-<name>`), CSS px, once it knows it.
+/// A number the page marks on the stage (`data-snapshot-stage`, its `data-<name>`), CSS px, once it knows it.
 fn marked(browser: &mut Browser, session: &str, name: &str, deadline: Instant) -> Result<Option<f64>> {
     let text = evaluate_string(
         browser,
         session,
-        &format!("document.querySelector('#snapshot [data-requested-height]')?.dataset.{name} ?? ''"),
+        &format!("document.querySelector('#snapshot [data-snapshot-stage]')?.dataset.{name} ?? ''"),
         deadline,
     )?;
     Ok(text.parse::<f64>().ok().filter(|px| px.is_finite() && *px > 0.0))
@@ -64,7 +64,8 @@ pub(super) struct Needs {
     /// The page width that shows what its renderers scroll sideways whole, when they do: kept (`Capture::widened`), as
     /// a page that wide no longer scrolls to say so.
     pub widened: Option<u32>,
-    /// Whether it is taller than the largest page, which cuts it off.
+    /// Whether it is taller than the page can be: the largest page, or at an exact width, the box its renderer is
+    /// fitted to (`Capture::grow_limit`), either of which may cut it off.
     pub cut: bool,
 }
 
@@ -153,13 +154,15 @@ fn measure(browser: &mut Browser, session: &str, options: &Capture, filled: bool
         ));
     }
     let most = f64::from(limits[1]) / layout(options.size, [limits[0], u32::MAX], content, u32::MAX).zoom;
+    // Content taller than the box its renderer is fitted to may be cut off there too.
+    let boxed = content[1] > most + 1.0;
     content[1] = content[1].min(most);
     Ok((
         Needs {
             size: content,
             beyond,
             widened: widths.widened,
-            cut,
+            cut: cut || boxed,
         },
         Some(most.ceil() as u32),
     ))

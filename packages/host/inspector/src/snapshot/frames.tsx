@@ -91,6 +91,7 @@ export function SnapshotFrame({projection, settings, comparing, failure, labels}
   const measuredStage = (
     <div
       ref={stageBox}
+      data-snapshot-stage=""
       data-requested-height={height}
       data-requested-width={wide}
       data-natural-width={natural}

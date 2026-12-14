@@ -212,11 +212,37 @@ export const roundingSlack = 0.5
 export const sideIndex = {top: 0, right: 1, bottom: 2, left: 3} as const
 /** What a CSS percentage is divided by to read as a fraction. */
 export const percentScale = 100
+/** A fill, border or stroke at or below this alpha is too faint to read as a surface or a line. */
+export const faintAlpha = 0.05
+/** Some reports round a gap or position to a tenth of a CSS px: enough to tell one gap from another. */
+export const roughPxQuoteScale = 10
+/** How much of an element's text a report quotes, in characters, and of a control's accessible name. */
+export const quotedWords = 40
+export const quotedName = 60
 
 // measure/accents/edges.ts
 
 /** A border accent is drawn on at least this many sides in one family: a table row may leave one to the cell beside it. */
 export const accentBorderSides = 3
+
+// measure/frames/sides.ts
+
+/** A box needs at least this many rows flush in it before its sides are read as drawn by its rows. */
+export const leastRows = 3
+/** A cell draws its row's side when it is at least the row's height less this, CSS px: borders and rounding. */
+export const rowCellSlack = 2.5
+
+// measure/growing.ts, measure/interaction.ts, measure/overflow.ts and measure/select-controls.ts
+
+/** Most moved elements `growingShifts` reports, by default. */
+export const growingReported = 12
+/** `clickBackground` tries the points of a grid this many cells across and down the viewport. */
+export const backgroundGrid = 16
+/** Most elements cutting off their content `overflow` names, and most clipped contents `clippedContent` reports. */
+export const overflowOffenders = 5
+export const clippedReported = 10
+/** Most items `hoverPaint` hovers and reports, and most pointer targets in each, by default. */
+export const hoverPaintLimits = {items: 40, targets: 8} as const
 
 // measure/accents/hues.ts
 
@@ -321,6 +347,18 @@ export const concentricGap = 8
 export const innerEdgeLeast = 3
 /** A closed SVG shape covering at least this share of a unit's box is the unit's outline, which its ring follows. */
 export const ringShapeShare = 0.6
+
+// measure/stage-insets.ts
+
+/** A fill more opaque than this, unlike the stage, makes a box a card standing on it. */
+export const solidFill = 0.5
+
+// measure/styles.ts and measure/styles/box.ts
+
+/** The weight `normal` text has, for a font weight that doesn't read as a number. */
+export const normalWeight = 400
+/** Browsers lay text out in units of 1/64 CSS px; a trimmed label's line box and inset are in them. */
+export const layoutUnit = 64
 
 // measure/styles/edges.ts
 

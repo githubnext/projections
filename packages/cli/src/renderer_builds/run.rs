@@ -144,14 +144,15 @@ impl RendererBuilds {
         let (builds, projection, definition, package) = (self.clone(), projection.to_owned(), definition.clone(), package.to_owned());
         std::thread::spawn(move || {
             let code = child.wait().ok().and_then(|status| status.code());
+            // On Windows its job ends what it left running, before its output is drained, so nothing it left holds the
+            // output open. On Unix a group is only its leader's id: dropping it ends nothing.
+            #[allow(clippy::drop_non_drop)]
+            drop(group);
             for thread in threads {
                 let _ = thread.join();
             }
-            // It has exited, and on Windows its job ends what it left running: it writes nothing more, so the run its
+            // It has exited: unless something it left runs on (see `record.rs`), it writes nothing more, so the run its
             // end starts again isn't overlapping it.
-            // On Unix a group is only its leader's id: dropping it ends nothing.
-            #[allow(clippy::drop_non_drop)]
-            drop(group);
             drop(writer);
             builds.ended(&projection, id, code, &definition, &package);
         });

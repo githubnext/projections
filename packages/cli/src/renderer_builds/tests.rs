@@ -664,3 +664,24 @@ fn a_build_s_processes_hold_its_writer_lock_after_npm_exits() {
     assert!(record::publish(&records, &package, &alone, "sources", "bundle").unwrap());
     builds.stop_all();
 }
+
+#[cfg(unix)]
+#[test]
+fn a_writer_file_that_can_t_be_read_counts_as_writing() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = tempfile::tempdir().unwrap();
+    let (records, package) = (root.path().join("records"), root.path().join("r"));
+    std::fs::create_dir_all(&records).unwrap();
+    let theirs = records.join(format!("{}.theirs.writer", record::name(&package)));
+    std::fs::write(&theirs, "").unwrap();
+    std::fs::set_permissions(&theirs, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let unreadable = std::fs::File::open(&theirs).is_err();
+    let claim = record::claim(&records, &package, "ours").unwrap();
+    let published = record::publish(&records, &package, &claim, "sources", "bundle").unwrap();
+    std::fs::set_permissions(&theirs, std::fs::Permissions::from_mode(0o644)).unwrap();
+    // Permissions don't stop a superuser: there's nothing unreadable to test.
+    if unreadable {
+        assert!(!published);
+        assert!(theirs.exists(), "a writer that may be live keeps its file");
+    }
+}

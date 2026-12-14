@@ -18,7 +18,7 @@
 
 use std::{
     fs::{File, TryLockError},
-    io::Write,
+    io::{ErrorKind, Write},
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
     time::SystemTime,
@@ -84,12 +84,14 @@ impl Drop for Writer {
 /// member. A file that can't be checked counts as live, so nothing is published from what its build may have written.
 fn live(path: &Path) -> bool {
     match File::open(path).map(|file| file.try_lock()) {
-        Ok(Ok(())) => std::fs::read_to_string(path)
-            .ok()
-            .and_then(|group| group.trim().parse::<u32>().ok())
-            .is_some_and(group_running),
+        // Unlocked: its build lives on only in its process group, if the file names one (a build that never started
+        // names none).
+        Ok(Ok(())) => match std::fs::read_to_string(path) {
+            Ok(group) => group.trim().parse::<u32>().is_ok_and(group_running),
+            Err(error) => error.kind() != ErrorKind::NotFound,
+        },
         Ok(Err(TryLockError::WouldBlock | TryLockError::Error(_))) => true,
-        Err(_) => false,
+        Err(error) => error.kind() != ErrorKind::NotFound,
     }
 }
 
@@ -123,11 +125,17 @@ pub(super) fn writer(directory: &Path, package: &Path, writer: &str) -> std::io:
 /// Whether a writer other than `own` is writing the package's bundle; removes the files of writers that died.
 fn others_writing(directory: &Path, package: &Path, own: &str) -> bool {
     let (prefix, own) = (format!("{}.", name(package)), writer_file(directory, package, own));
+    // Writers that can't be listed may be writing.
     let Ok(entries) = std::fs::read_dir(directory) else {
-        return false;
+        return true;
     };
     let mut writing = false;
-    for path in entries.filter_map(Result::ok).map(|entry| entry.path()) {
+    for entry in entries {
+        let Ok(entry) = entry else {
+            writing = true;
+            continue;
+        };
+        let path = entry.path();
         let theirs = path
             .file_name()
             .and_then(|name| name.to_str())

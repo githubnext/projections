@@ -1,12 +1,13 @@
 // Behavioural evidence in TypeScript and JavaScript tests, for the architecture checks (check-machines.mjs and
 // check-built-ins.mjs): what a test file imports, and which of its code runs when its test cases run. A name in a
-// comment or a string, a helper no test case reaches, a skipped test and a local declaration that shadows an import are
-// not evidence. It parses and binds the files with TypeScript, without resolving their imports, so it needs no build.
+// comment or a string, a helper no test case reaches, code at module scope or directly in a suite, a skipped test and a
+// local declaration that shadows an import are not evidence. It parses and binds the files with TypeScript, without resolving their imports, so it needs no build.
 import ts from 'typescript'
 
-/** The modules whose `test`, `it`, `describe` and `suite` declare test cases, and the modifiers that skip one. */
+/** The modules whose `test` and `it` declare test cases and `describe` and `suite` suites, and what skips either. */
 const testModules = new Set(['node:test', 'vitest', '@playwright/test'])
-const testFunctions = new Set(['test', 'it', 'describe', 'suite', 'default'])
+const cases = new Set(['test', 'it', 'default'])
+const suites = new Set(['describe', 'suite'])
 const skipping = new Set(['skip', 'todo', 'fixme'])
 
 /** A bound program of `files` (absolute path to text), its imports unresolved: `{checker, sourceFile(path)}`. */
@@ -62,52 +63,76 @@ export function importedPath(checker, expression) {
   return members.length ? {specifier: binding.specifier, path: members} : undefined
 }
 
-/** Whether a call declares a test case (`true`), skips one (`'skipped'`) or neither (`false`). */
+/** Whether an argument is an options object that skips the test statically (`{skip: true}`, `{todo: 'why'}`). */
+function skipsStatically(argument) {
+  if (!ts.isObjectLiteralExpression(argument)) return false
+  return argument.properties.some(property => {
+    if (!ts.isPropertyAssignment(property) || !skipping.has(property.name.text)) return false
+    const value = property.initializer
+    return value.kind === ts.SyntaxKind.TrueKeyword || (ts.isStringLiteralLike(value) && value.text !== '')
+  })
+}
+
+/** What a call declares: a test `case`, a `suite`, a `skipped` one, or undefined for any other call. */
 function testCall(checker, call) {
   const found = importedPath(checker, call.expression)
-  if (!found || !testModules.has(found.specifier)) return false
+  if (!found || !testModules.has(found.specifier)) return undefined
   const [name, ...modifiers] = found.path
-  if (!testFunctions.has(name)) return false
-  return modifiers.some(modifier => skipping.has(modifier)) ? 'skipped' : true
+  if (!cases.has(name) && !suites.has(name)) return undefined
+  if (modifiers.some(modifier => skipping.has(modifier)) || call.arguments.some(skipsStatically)) return 'skipped'
+  return [name, ...modifiers].some(part => suites.has(part)) ? 'suite' : 'case'
 }
 
 const isFunction = node => ts.isFunctionLike(node) && 'body' in node && node.body !== undefined
 
-/** The declaration in `sourceFile` an identifier refers to, when it is a function or a variable of the file's own. */
-function localDeclaration(checker, sourceFile, identifier) {
+/**
+ * The function of `sourceFile` an identifier refers to: a function declaration, or a variable initialized with a
+ * function expression. A variable initialized otherwise isn't one: its initializer runs where it is declared.
+ */
+function localFunction(checker, sourceFile, identifier) {
   const declaration = checker.getSymbolAtLocation(identifier)?.valueDeclaration
   if (!declaration || declaration.getSourceFile() !== sourceFile) return undefined
-  return ts.isFunctionDeclaration(declaration) || ts.isVariableDeclaration(declaration) ? declaration : undefined
+  if (ts.isFunctionDeclaration(declaration)) return declaration
+  const initializer = ts.isVariableDeclaration(declaration) ? declaration.initializer : undefined
+  return initializer && isFunction(initializer) ? initializer : undefined
 }
 
 /**
- * The code of `sourceFile` its test cases run: `isLive(node)`. A test case's callback is live, and so is everything
- * inside it and every function or variable of the file that live code refers to, transitively. Module scope is not:
- * code there runs on import, not as a test case. A skipped test case's callback never runs.
+ * The code of `sourceFile` its test cases run: `isLive(node)`, and `any`, whether it declares a test case. A test
+ * case's callback is live, and so is everything inside it and every function of the file that live code refers to,
+ * transitively. Module scope and a suite's own callback are not (they run as the file loads, to declare the cases),
+ * nor is a variable's initializer there, nor a skipped test case.
  */
 export function liveCode(checker, sourceFile) {
   const live = new Set()
   const dead = new Set()
+  const declaring = new Set()
   const queue = []
   const mark = node => {
     if (live.has(node)) return
     live.add(node)
     queue.push(node)
   }
-  const callbacks = call => call.arguments.filter(isFunction)
-  function visitModule(node) {
+  const callbacks = call =>
+    call.arguments.flatMap(argument => {
+      if (isFunction(argument)) return [argument]
+      const found = ts.isIdentifier(argument) && localFunction(checker, sourceFile, argument)
+      return found ? [found] : []
+    })
+  // Module scope and suites: find the test cases they declare.
+  function visitScope(node) {
     if (ts.isCallExpression(node)) {
       const kind = testCall(checker, node)
       if (kind === 'skipped') callbacks(node).forEach(callback => dead.add(callback))
-      else if (kind) {
-        callbacks(node).forEach(mark)
-        node.arguments.filter(ts.isIdentifier).forEach(argument => {
-          const declaration = localDeclaration(checker, sourceFile, argument)
-          if (declaration) mark(declaration)
-        })
+      else if (kind === 'case') callbacks(node).forEach(mark)
+      else if (kind === 'suite') {
+        for (const callback of callbacks(node).filter(found => !declaring.has(found))) {
+          declaring.add(callback)
+          ts.forEachChild(callback, visitScope)
+        }
       }
     }
-    if (!isFunction(node)) ts.forEachChild(node, visitModule)
+    if (!isFunction(node)) ts.forEachChild(node, visitScope)
   }
   function visitLive(node) {
     if (ts.isCallExpression(node) && testCall(checker, node) === 'skipped') {
@@ -116,12 +141,12 @@ export function liveCode(checker, sourceFile) {
     }
     const member = ts.isPropertyAccessExpression(node.parent) && node.parent.name === node
     if (ts.isIdentifier(node) && !member) {
-      const declaration = localDeclaration(checker, sourceFile, node)
-      if (declaration) mark(declaration)
+      const found = localFunction(checker, sourceFile, node)
+      if (found) mark(found)
     }
     ts.forEachChild(node, visitLive)
   }
-  visitModule(sourceFile)
+  visitScope(sourceFile)
   while (queue.length) ts.forEachChild(queue.pop(), visitLive)
   return {
     any: live.size > 0,

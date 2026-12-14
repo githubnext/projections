@@ -453,6 +453,9 @@ test('the conformance test must use the composition in a test case, through the 
     `${kit}test('extends', () => { const architecture = {with: () => []}; architecture.with([]) })\n`,
     `${kit}test('other', () => {})\ntest.skip('extends', () => architecture.with([]))\n`,
     "import {architecture} from './architecture.mjs'\ntest('extends', () => architecture.with([]))\n",
+    `${kit}test('other', () => {})\ntest('extends', {skip: 'later'}, () => architecture.with([]))\n`,
+    `${kit}test('other', () => {})\ntest.describe('a convention', () => architecture.with([]))\n`,
+    `${kit}const built = architecture.with([])\ntest('extends', () => built)\n`,
   ]) {
     assert.ok(
       script(failing).some(problem => problem.includes(uses)),
@@ -472,6 +475,7 @@ test('the conformance test must use the composition in a test case, through the 
   for (const passing of [
     `${header('f ')}func TestExtend(t *testing.T) { _ = f.Default() }\n`,
     `${header()}func compose() []flows.Pass {\n\treturn flows.Default()\n}\n\nfunc TestExtend(t *testing.T) { _ = compose() }\n`,
+    `${header()}func Example() {\n\t_ = flows.Default()\n\t// Output:\n}\n`,
   ]) {
     assert.deepEqual(go(passing), [], passing)
   }
@@ -481,6 +485,8 @@ test('the conformance test must use the composition in a test case, through the 
     `${header()}func compose() { _ = flows.Default() }\n\nfunc TestExtend(t *testing.T) {}\n`,
     `${header()}func TestExtend(t *testing.T) { _ = other.Default() }\n`,
     `${header('f ')}func TestExtend(t *testing.T) { _ = flows.Default() }\n`,
+    `${header()}func TestOther(t *testing.T) {}\n\nfunc Example() {\n\t_ = flows.Default()\n}\n`,
+    `${header()}var _ = flows.Default\n\nfunc TestExtend(t *testing.T) {\n\tflows := struct{ Default func() }{func() {}}\n\tflows.Default()\n}\n`,
   ]) {
     assert.ok(
       go(failing).some(problem => problem.includes(uses)),
@@ -516,6 +522,8 @@ test('the conformance test must use the composition in a test case, through the 
   for (const passing of [
     'use projections_core as core;\n\n#[test]\nfn extends() { core::default(); }\n',
     'use projections_core::{default as base};\n\nfn compose() { base() }\n\n#[test]\nfn extends() { compose(); }\n',
+    'use projections_core::flows::default as base;\n\n#[test]\nfn extends() { base(); }\n',
+    'use projections_core::flows;\n\n#[cfg(test)]\n#[test]\nfn extends() { flows::default(); }\n',
   ]) {
     assert.deepEqual(rust(passing), [], passing)
   }
@@ -523,6 +531,8 @@ test('the conformance test must use the composition in a test case, through the 
     '#[test]\nfn extends() { /* projections_core::default() */ }\n',
     'fn unused() { projections_core::default(); }\n\n#[test]\nfn extends() {}\n',
     'use projections_core::default;\n\n#[test]\nfn extends() { let _ = "default()"; }\n',
+    '#[test]\nfn other() {}\n\n#[test]\n#[ignore]\nfn extends() { projections_core::default(); }\n',
+    'use projections_core::default;\n\n#[test]\nfn extends() {\n    fn default() {}\n    default();\n}\n',
   ]) {
     assert.ok(
       rust(failing).some(problem => problem.includes(uses)),

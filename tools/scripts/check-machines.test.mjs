@@ -57,6 +57,7 @@ test('a machine is explored only by an imported explore, given the imported mach
     "import {explore as walk} from '@githubnext/projections-machine/testing'\nimport {pageLifecycle as machine} from '../src/lifecycle.ts'\ntest('explores', () => walk(machine, {}))\n",
     "import * as testing from '@githubnext/projections-machine/testing'\nimport * as host from '../dist/ui/index.js'\ntest('explores', () => testing.explore(host.lifecycle, {}))\n",
     `${testing}${built}const walk = () => explore(pageLifecycle, {})\ntest('explores', () => { walk() })\n`,
+    `${testing}${built}import {describe} from 'node:test'\ndescribe('the page', () => { test('explores', () => explore(pageLifecycle, {})) })\n`,
   ]) {
     assert.equal(explored(passing), true, passing)
   }
@@ -68,6 +69,9 @@ test('a machine is explored only by an imported explore, given the imported mach
     `${testing}${built}test('explores', () => { const pageLifecycle = {}; explore(pageLifecycle, {}) })\n`,
     `${testing}${built}explore(pageLifecycle, {})\nfunction walk() { explore(pageLifecycle, {}) }\ntest('explores', () => {})\n`,
     `${testing}${built}test.skip('explores', () => explore(pageLifecycle, {}))\n`,
+    `${testing}${built}test('explores', {skip: true}, () => explore(pageLifecycle, {}))\n`,
+    `${testing}${built}import {describe} from 'node:test'\ndescribe('the page', () => { explore(pageLifecycle, {}) })\n`,
+    `${testing}${built}const result = explore(pageLifecycle, {})\ntest('explores', () => result)\n`,
   ]) {
     assert.equal(explored(failing), false, failing)
   }

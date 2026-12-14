@@ -1,6 +1,6 @@
 // The four checks of one decomposed built-in (see ../check-built-ins.mjs): a public library, an entry that uses only
 // public API, an extension conformance test and an Extending section in its README.
-import {goImports, goPackage, rustCode, scriptImports} from './sources.mjs'
+import {goImports, goPackage, rustSource, scriptImports} from './sources.mjs'
 import {conformanceEvidence} from './conformance.mjs'
 import {entryProblems} from './entry.mjs'
 import {extendingHeading, goImportPath, libraryKind, libraryProblems, registryFile} from './library.mjs'
@@ -29,7 +29,7 @@ export function conformanceProblems(repo, declaration) {
       const name = /^name\s*=\s*"([^"]+)"/mu.exec(repo.read(`${library}/Cargo.toml`) ?? '')?.[1] ?? ''
       const external = /(?:^|\/)tests\/[^/]+\.rs$/u.test(file) && !file.startsWith(`${library}/src/`)
       // Named by path (`crate::`) or a `use` (`use crate as alias;`), in code rather than a comment.
-      return external && new RegExp(`\\b${name.replaceAll('-', '_')}\\b`, 'u').test(rustCode(source))
+      return external && new RegExp(`\\b${name.replaceAll('-', '_')}\\b`, 'u').test(rustSource(source))
     }
     return scriptImports(source).includes(library)
   })

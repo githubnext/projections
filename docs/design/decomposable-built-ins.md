@@ -184,7 +184,8 @@ catalog registers and each renderer the Inspector bundles:
    composition without changing the built-in. A test case must use the
    composition, or call a function of the same file that does, and name it
    through the library's import (an alias or a namespace is fine). A mention in
-   a comment, a string, an unused helper or a skipped test doesn't count.
+   a comment, a string, an unused helper, a skipped or ignored test or a Go
+   example without an output comment doesn't count.
 4. **A README with an `## Extending` section**, which says how to compose a
    convention on top and links to a working example.
 

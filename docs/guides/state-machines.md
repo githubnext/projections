@@ -206,7 +206,7 @@ things:
   that defines it (its source or its built `dist/` file, renamed, through a
   namespace or re-exported). The call must run in a test case, or in a function
   of the same file that a test case calls. A comment, a string, a call at module
-  scope or in a skipped test doesn't count.
+  scope, directly in a `describe` or in a skipped test doesn't count.
 
 ## Why not a library
 

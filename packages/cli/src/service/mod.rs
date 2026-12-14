@@ -133,12 +133,6 @@ impl Service {
         self.state.explore.is_some()
     }
 
-    /// The explore candidates found when it started, outside an explore session: the built-in projections that apply
-    /// to the repository beside its own.
-    pub fn candidates(&self) -> &[Value] {
-        &self.state.candidates
-    }
-
     /// What it presents: `repository`, a saved `document`, or renderer `fixtures`.
     pub fn mode(&self) -> &'static str {
         if self.state.fixtures.is_some() {

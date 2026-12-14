@@ -286,6 +286,17 @@ async fn read_only_tools_answer_from_the_repository() {
 
     let described = call(&service, "describe_part", json!({"part": "extractor", "id": "repository-map"})).await;
     assert!(described.text.contains("[repository-map]"));
+
+    // A built-in that starts to apply during the session is listed at once.
+    fs::create_dir_all(root.join(".github/workflows")).unwrap();
+    fs::write(
+        root.join(".github/workflows/ci.yml"),
+        "name: CI\non: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n",
+    )
+    .unwrap();
+    let listed = call(&service, "list_projections", json!({})).await;
+    let built_ins = listed.structured["builtIns"].as_array().unwrap();
+    assert!(built_ins.iter().any(|item| item["id"] == "github-actions-jobs-ci"), "{built_ins:?}");
     service.close().await;
 }
 

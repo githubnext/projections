@@ -60,7 +60,7 @@ export const CliListSchema = define(
           rendererRequiresTrust: Type.Boolean({description: 'Whether its custom renderer needs explicit trust.'}),
           source: Type.Union([Type.Literal('defined'), Type.Literal('default')], {
             description:
-              'Where it comes from: `defined`, a definition file in the repository, or `default`, a built-in default that stands in while the working tree defines none (`defaults`).',
+              'Where it comes from: `defined`, a definition file in the repository, or `default`, a built-in default that stands in while the listed revision has no definition files.',
           }),
           definition: DefinitionSchema,
         }),

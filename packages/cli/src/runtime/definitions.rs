@@ -160,12 +160,18 @@ impl Runner {
     pub fn list(&self, reference: &str) -> Result<Value> {
         let revision = self.capture_paths(reference, Some(&definition_paths()))?;
         let (definitions, invalid) = self.scan(&revision)?;
+        // Without a definition file (or a trial) in the revision, what it lists are the built-in defaults.
+        let defined = !self.trials.is_empty()
+            || definition_directories()
+                .iter()
+                .any(|directory| !layout::definition_files(directory, &revision.files).is_empty());
+        let source = if defined { "defined" } else { "default" };
         let projections = definitions
             .into_iter()
             .map(|definition| {
                 let mut item = json!({"id": definition["id"],
                     "title": definition.get("title").unwrap_or(&definition["id"]),
-                    "renderer": definition["renderer"]});
+                    "renderer": definition["renderer"], "source": source});
                 for (key, value) in Self::policy(&definition).as_object().context("Invalid policy")? {
                     item[key] = value.clone();
                 }

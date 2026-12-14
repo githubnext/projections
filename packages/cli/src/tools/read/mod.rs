@@ -104,7 +104,7 @@ pub(super) async fn list_projections(service: &Service, input: &Value) -> Answer
             let _ = writeln!(out, "- {}", crate::runtime::invalid_summary(failure));
         }
     }
-    let built_ins = not_adopted(service, reference, &definitions);
+    let built_ins = not_adopted(service, reference, &definitions, &invalid).await?;
     if !built_ins.is_empty() {
         let ids: Vec<&str> = built_ins
             .iter()
@@ -136,18 +136,22 @@ pub(super) async fn list_projections(service: &Service, input: &Value) -> Answer
     ))
 }
 
-/// The built-in projections that apply to the working tree but aren't among its `definitions`. An explore session
-/// already lists them as its projections, and explore reads only the working tree.
-fn not_adopted<'a>(service: &'a Service, reference: &str, definitions: &[&Value]) -> Vec<&'a Value> {
+/// The built-in projections that apply to the working tree now whose IDs aren't among its `definitions` or `invalid`
+/// definition files. An explore session already lists them as its projections, and explore reads only the working
+/// tree.
+async fn not_adopted(service: &Service, reference: &str, definitions: &[&Value], invalid: &[&Value]) -> Result<Vec<Value>, Failure> {
     if service.explore() || reference != "working-tree" {
-        return Vec::new();
+        return Ok(Vec::new());
     }
-    service
-        .candidates()
-        .iter()
-        .filter(|candidate| candidate["adopted"].is_null())
-        .filter(|candidate| !definitions.iter().any(|definition| definition["id"] == candidate["id"]))
-        .collect()
+    let explored = get(service, "/api/explore").await?;
+    let listed: Vec<&Value> = definitions.iter().chain(invalid).map(|item| &item["id"]).collect();
+    Ok(explored["candidates"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|candidate| candidate["adopted"].is_null() && !listed.contains(&&candidate["id"]))
+        .cloned()
+        .collect())
 }
 
 /// Runs an extraction or comparison job to its end; cancelled with the call.

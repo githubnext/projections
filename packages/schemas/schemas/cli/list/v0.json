@@ -26,7 +26,7 @@
           "requiresTrust": {"description": "Whether its extractor runs repository code.", "type": "boolean"},
           "rendererRequiresTrust": {"description": "Whether its custom renderer needs explicit trust.", "type": "boolean"},
           "source": {
-            "description": "Where it comes from: `defined`, a definition file in the repository, or `default`, a built-in default that stands in while the working tree defines none (`defaults`).",
+            "description": "Where it comes from: `defined`, a definition file in the repository, or `default`, a built-in default that stands in while the listed revision has no definition files.",
             "anyOf": [
               {"type": "string", "const": "defined"},
               {"type": "string", "const": "default"}

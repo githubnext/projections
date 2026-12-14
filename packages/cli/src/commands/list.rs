@@ -31,15 +31,9 @@ pub struct List {
     pub json: bool,
 }
 
-/// Where a listed projection comes from: the repository's own definition file, or the built-in default that stands
-/// in while the repository defines none.
-fn source(defaults: bool) -> &'static str {
-    if defaults { "default" } else { "defined" }
-}
-
-/// The built-in projections explore proposes for the working tree that aren't among `listed`: none for another
-/// revision, which explore doesn't read, or where explore can't (a bare repository).
-fn built_ins(runner: &Runner, revision: &str, listed: &[Value]) -> Option<Vec<Value>> {
+/// The built-in projections explore proposes for the working tree whose IDs aren't `listed` (defined, validly or not):
+/// none for another revision, which explore doesn't read, or where explore can't (a bare repository).
+fn built_ins(runner: &Runner, revision: &str, listed: &[&Value]) -> Option<Vec<Value>> {
     if revision != "working-tree" {
         return None;
     }
@@ -56,7 +50,7 @@ fn built_ins(runner: &Runner, revision: &str, listed: &[Value]) -> Option<Vec<Va
         candidates
             .into_iter()
             .filter(|candidate| candidate["adopted"].is_null())
-            .filter(|candidate| !listed.iter().any(|item| item["id"] == candidate["id"]))
+            .filter(|candidate| !listed.contains(&&candidate["id"]))
             .collect(),
     )
 }
@@ -67,15 +61,13 @@ pub fn list(directory: &Path, args: List) -> Result<()> {
     let mut value = runner.list(&args.revision)?;
     let defaults = args.revision == "working-tree" && !workspace::authored(&runner.repository_root()?);
     value["defaults"] = json!(defaults);
-    for item in value["projections"].as_array_mut().into_iter().flatten() {
-        item["source"] = json!(source(defaults));
-    }
-    let listed = value["projections"].as_array().cloned().unwrap_or_default();
+    let invalid = value["invalid"].as_array().cloned().unwrap_or_default();
+    let projections = value["projections"].as_array().cloned().unwrap_or_default();
+    let listed: Vec<&Value> = projections.iter().chain(&invalid).map(|item| &item["id"]).collect();
     let built_ins = built_ins(&runner, &args.revision, &listed);
     if let Some(built_ins) = &built_ins {
         value["builtIns"] = json!(built_ins);
     }
-    let invalid = value["invalid"].as_array().cloned().unwrap_or_default();
     // Invalid definition files are listed with their diagnostics, beside the valid ones, and fail the command.
     let failure = || {
         format!(
@@ -89,7 +81,8 @@ pub fn list(directory: &Path, args: List) -> Result<()> {
         return reported(invalid.is_empty(), failure);
     }
     let mut text = defined_text(&value, defaults, &invalid);
-    text.push_str(&built_ins_text(built_ins.as_deref().unwrap_or_default(), defaults));
+    let nothing_listed = projections.is_empty() && invalid.is_empty();
+    text.push_str(&built_ins_text(built_ins.as_deref(), defaults, nothing_listed));
     io::stdout().lock().write_all(text.as_bytes())?;
     reported(invalid.is_empty(), failure)
 }
@@ -115,7 +108,7 @@ fn defined_text(value: &Value, defaults: bool, invalid: &[Value]) -> String {
             "renderer {}",
             renderer.as_str().or(renderer["bundle"].as_str()).unwrap_or_default()
         )];
-        if defaults {
+        if projection["source"] == "default" {
             notes.push("built-in default".to_owned());
         }
         if projection["requiresTrust"] == true {
@@ -151,14 +144,20 @@ fn see_one(defaults: bool) -> &'static str {
     }
 }
 
-/// The built-in projections that apply but aren't defined, as text: a few per extractor, the rest counted.
-fn built_ins_text(built_ins: &[Value], defaults: bool) -> String {
+/// Whether to say that no built-in applies: explore found none (it didn't fail) and nothing else is listed.
+fn none_apply(built_ins: Option<&[Value]>, nothing_listed: bool) -> bool {
+    nothing_listed && built_ins.is_some_and(<[Value]>::is_empty)
+}
+
+/// The built-in projections that apply but aren't defined, as text: a few per extractor, the rest counted. `None` when
+/// they weren't looked for, or couldn't be.
+fn built_ins_text(built_ins: Option<&[Value]>, defaults: bool, nothing_listed: bool) -> String {
+    if none_apply(built_ins, nothing_listed) {
+        return "No built-in projection applies to this repository. Make one with projections init <id>.\n".to_owned();
+    }
+    let built_ins = built_ins.unwrap_or_default();
     if built_ins.is_empty() {
-        return if defaults {
-            "No built-in projection applies to this repository. Make one with projections init <id>.\n".to_owned()
-        } else {
-            String::new()
-        };
+        return String::new();
     }
     let mut text = format!(
         "Built-in projections that apply here and aren't defined yet ({}; keep one with projections adopt <id>; projections explore --list says more):\n",

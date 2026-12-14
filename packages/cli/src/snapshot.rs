@@ -331,8 +331,8 @@ async fn prepare(request: Request) -> Result<Prepared> {
         missed: false,
         snapshot: true,
         also: Vec::new(),
-        pending: None,
         themed: Vec::new(),
+        lent: Duration::ZERO,
         timeout: request.timeout,
         cancel: request.cancel,
     };
@@ -389,10 +389,10 @@ struct Capture {
     snapshot: bool,
     /// The other themes each capture is drawn in too, from the same layout (see `themes`).
     also: Vec<Theme>,
-    /// The last capture, in `theme`, whose other themes (`also`) aren't captured yet (`themes::captured`).
-    pending: Option<themes::Pending>,
-    /// The captures drawn in their other themes so far (`themes::before_change`).
+    /// The captures drawn in their other themes so far (`themes::captured`).
     themed: Vec<themes::Themed>,
+    /// How long capturing the other themes has taken so far, which a fit's own time leaves out (`width::fit`).
+    lent: Duration,
     timeout: Duration,
     cancel: Arc<AtomicBool>,
 }
@@ -515,14 +515,16 @@ fn capture_hugging(browser: &mut Browser, session: &str, options: &mut Capture) 
     let mut stages = || -> Result<(Vec<u8>, bool, Option<String>)> {
         let cropped = hugging::open(browser, session, options, deadline)?;
         let (png, settled) = stable_capture(browser, session, options, deadline)?;
-        themes::captured(options, &png);
         let notice = cropped
             .map(|cropped| hugging::notice(browser, session, options, &cropped, deadline))
             .transpose()?;
         Ok((png, settled, notice))
     };
     // Out of time after the page was ready (capturing it, or settling its frames), it is out of time all the same.
-    stages().map_err(|error| late::past(error, options, deadline))
+    let captured = stages().map_err(|error| late::past(error, options, deadline))?;
+    // In its other themes too, before anything measures the page or opens it again, each in a time of its own.
+    themes::captured(browser, session, options, &captured.0)?;
+    Ok(captured)
 }
 
 /// A string-valued expression evaluated in the page.

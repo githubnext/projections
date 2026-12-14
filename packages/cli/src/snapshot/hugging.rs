@@ -11,7 +11,7 @@ use std::time::Instant;
 use anyhow::Result;
 use serde_json::{Value, json};
 
-use super::{Browser, Capture, MAX_PIXELS, drawn, evaluate_string, navigate, raster, themes, wait_ready};
+use super::{Browser, Capture, MAX_PIXELS, drawn, evaluate_string, navigate, raster, wait_ready};
 
 /// The tallest viewport a card grows to, in CSS pixels: what `--height` allows, and at most `MAX_PIXELS` device pixels.
 pub(super) fn tallest(scale: f64) -> u32 {
@@ -45,10 +45,8 @@ fn capture_clip(width: u32, height: f64, zoom: f64) -> Value {
     json!({"x": 0, "y": 0, "width": width, "height": height, "scale": zoom})
 }
 
-/// Sizes the page to `options`: its width and height, at the image's density (`metrics`), once the last capture of it
-/// is drawn in its other themes (`themes::before_change`).
-pub(super) fn resize(browser: &mut Browser, session: &str, options: &mut Capture, deadline: Instant) -> Result<()> {
-    themes::before_change(browser, session, options)?;
+/// Sizes the page to `options`: its width and height, at the image's density (`metrics`).
+pub(super) fn resize(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<()> {
     browser.call(
         "Emulation.setDeviceMetricsOverride",
         metrics(options.width, options.height, options.scale),
@@ -211,7 +209,6 @@ const OPENINGS: usize = 3;
 /// capture readiness rule), however long a renderer takes to lay its grown frame out. The last opening doesn't grow,
 /// so the page is always captured at a height it opened at, and says when that cuts the content off.
 pub(super) fn open(browser: &mut Browser, session: &str, options: &mut Capture, deadline: Instant) -> Result<Option<Cropped>> {
-    themes::before_change(browser, session, options)?;
     for opening in 1..=OPENINGS {
         navigate(browser, session, &options.url, deadline)?;
         wait_ready(browser, session, options, deadline)?;

@@ -274,8 +274,8 @@ fn snapshots_of_one_revision_are_identical_and_follow_size_scale_and_theme() {
 
 /// `--theme light,dark` lays the image out once and draws it in both themes, beside `--png`'s name: each image is the one
 /// drawn in its theme alone, the same size, for one revision, a comparison, and a workflow wider than the image, whose
-/// card is captured, measured and captured again wider (so its first capture's other theme is drawn before the page
-/// changes, and the image's from the page as it stands). Fitted to its content in dark alone, that workflow comes out a
+/// card is captured, measured and captured again wider (each capture drawn in the other theme and switched back before
+/// the page is measured again). Fitted to its content in dark alone, that workflow comes out a
 /// few pixels larger than in light, as the fit measures the drawn pixels; from one layout its dark image has the light
 /// one's size, and is the one drawn in dark at that size.
 #[test]

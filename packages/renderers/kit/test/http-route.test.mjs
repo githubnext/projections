@@ -11,6 +11,9 @@ const html = element => renderToStaticMarkup(element)
 test('a route label splits into its request method and its path', () => {
   assert.deepEqual(parseHttpRoute('GET /api/orders/{id}'), {method: 'GET', path: '/api/orders/{id}'})
   assert.deepEqual(parseHttpRoute('DELETE (/locale/:locale)/articles/:id'), {method: 'DELETE', path: '(/locale/:locale)/articles/:id'})
+  // Every method an extractor writes: OpenAPI and Phoenix write TRACE, Phoenix CONNECT.
+  assert.deepEqual(parseHttpRoute('TRACE /debug'), {method: 'TRACE', path: '/debug'})
+  assert.deepEqual(parseHttpRoute('CONNECT|TRACE /socket'), {method: 'CONNECT|TRACE', path: '/socket'})
   // A route several methods share, as Rails writes one.
   assert.deepEqual(parseHttpRoute('POST|PUT /webhooks/:provider'), {method: 'POST|PUT', path: '/webhooks/:provider'})
   assert.equal(parseHttpRoute('POST|FETCH /webhooks'), undefined)
@@ -35,7 +38,8 @@ test('a tint colors writes and deletes as categories, and leaves reads neutral',
   for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
     assert.match(pill(method), /^<span class="pk-http-verb" data-method="\w+" data-tint="" data-projections-category="">/u)
   }
-  for (const method of ['GET', 'HEAD', 'OPTIONS']) assert.doesNotMatch(pill(method), /data-tint|data-projections-category/u)
+  for (const method of ['GET', 'HEAD', 'OPTIONS', 'TRACE', 'CONNECT'])
+    assert.doesNotMatch(pill(method), /data-tint|data-projections-category/u)
   // Untinted, the default, nothing is colored.
   assert.doesNotMatch(html(createElement(HttpMethod, {method: 'DELETE'})), /data-tint/u)
 })
@@ -56,6 +60,11 @@ test('a held pane shows its own side of a changed method alone', () => {
   assert.equal(plain(inPane('before')), 'PUT')
   assert.equal(plain(inPane('after')), 'PATCH')
   assert.doesNotMatch(inPane('before'), /data-change/u)
+  // A route's tooltip says the method its side shows.
+  const route = pane => html(createElement(HeldPane, {value: pane}, createElement(HttpRoute, {method: 'PATCH', was: 'PUT', path: '/a'})))
+  assert.match(route('before'), /title="PUT \/a"/u)
+  assert.match(route('after'), /title="PATCH \/a"/u)
+  assert.match(html(createElement(HttpRoute, {method: 'PATCH', was: 'PUT', path: '/a'})), /title="PATCH \/a"/u)
 })
 
 test('a route several methods share draws a pill for each, its text kept whole', () => {

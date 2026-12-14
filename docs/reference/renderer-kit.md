@@ -3013,7 +3013,7 @@ one held `below` the fit stays there, so the cards keep their size when the cont
 ### `httpMethods`
 
 ```ts
-httpMethods: readonly ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+httpMethods: readonly ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE", "CONNECT"]
 ```
 
 The request methods a route names (`parseHttpRoute`).
@@ -7364,7 +7364,8 @@ HttpRoute({ method, path, was, tint }: HttpRouteProps): Element
 ```
 
 A route as the request it answers: its method in a pill (`HttpMethod`), then its path in the code font on one line,
-cut short with an ellipsis where it is wider than its room, the whole route in its tooltip. Its own change (added,
+cut short with an ellipsis where it is wider than its room, the whole route in its tooltip (in a held pane, as that
+side has it). Its own change (added,
 removed) is its container's (a `ValueList` item's, an `EntityCard`'s mark): the path takes it as the text around it
 does, struck through when removed, and the pill keeps clear of its hue. Parse a route's label with
 `parseHttpRoute`.

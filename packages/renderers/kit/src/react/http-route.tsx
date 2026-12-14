@@ -9,7 +9,7 @@ import {httpMethodSeparator, httpMethodsOf} from '../http-routes.js'
 
 /**
  * The methods a tinted pill colors, by what the request does: writes (POST, PUT, PATCH) and deletes. Reads (GET, HEAD,
- * OPTIONS) and any other method stay neutral.
+ * OPTIONS, TRACE), CONNECT and any other method stay neutral.
  */
 const tintedMethods: ReadonlySet<string> = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
@@ -91,14 +91,16 @@ export interface HttpRouteProps extends HttpMethodProps {
 
 /**
  * A route as the request it answers: its method in a pill (`HttpMethod`), then its path in the code font on one line,
- * cut short with an ellipsis where it is wider than its room, the whole route in its tooltip. Its own change (added,
+ * cut short with an ellipsis where it is wider than its room, the whole route in its tooltip (in a held pane, as that
+ * side has it). Its own change (added,
  * removed) is its container's (a `ValueList` item's, an `EntityCard`'s mark): the path takes it as the text around it
  * does, struck through when removed, and the pill keeps clear of its hue. Parse a route's label with
  * `parseHttpRoute`.
  */
 export function HttpRoute({method, path, was, tint = false}: HttpRouteProps) {
+  const shown = useHeldPane() === 'before' && was !== undefined ? was : method
   return (
-    <span className="pk-http-route" title={`${method} ${path}`}>
+    <span className="pk-http-route" title={`${shown} ${path}`}>
       <HttpMethod method={method} was={was} tint={tint} />
       <span className="pk-http-path pk-truncate" {...identifierAttributes}>
         {path}

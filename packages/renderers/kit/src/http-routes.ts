@@ -1,7 +1,7 @@
 // HTTP routes as labels name them, a request method then a path (`GET /api/cart`), for `HttpRoute` and renderers.
 
 /** The request methods a route names (`parseHttpRoute`). */
-export const httpMethods = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] as const
+export const httpMethods = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'TRACE', 'CONNECT'] as const
 
 /** Between the methods of a route several share, as Rails writes one (`POST|PUT /webhooks/:provider`). */
 export const httpMethodSeparator = '|'

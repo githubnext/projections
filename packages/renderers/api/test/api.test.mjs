@@ -712,8 +712,12 @@ test('a compact name is cut only where wrapping would make a one-line row taller
     }),
   )
   assert.equal(plain(request), 'GET /notifications')
-  assert.match(request, /^<span class="api-route-name"><span class="api-route-method"><span class="pk-http-verb" data-method="GET">/u)
+  assert.match(request, /^<span class="api-route-name"><span class="api-route-method" id="[^"]+"><span class="pk-http-verb" data-method="GET">/u)
   assert.match(request, /<button type="button" class="entity-link api-compact-name"[^>]*title="GET \(\/locale\/:locale\)\/notifications"/u)
+  // The button is named by the pill and its path together, so its name is still what it shows: `GET /notifications`.
+  const [, methodId] = /class="api-route-method" id="([^"]+)"/u.exec(request) ?? []
+  const [, pathId, labelledBy] = /<button[^>]* id="([^"]+)" aria-labelledby="([^"]+)"/u.exec(request) ?? []
+  assert.equal(labelledBy, `${methodId} ${pathId}`)
   const whole = renderToStaticMarkup(
     createElement(DeclarationName, {label: 'DELETE /pets/{id}', method: 'DELETE', select: {}, onClick: noop}),
   )

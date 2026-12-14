@@ -1,5 +1,5 @@
 // A declaration's name as its row draws it: the button that selects it.
-import type {HTMLAttributes} from 'react'
+import {useId, type HTMLAttributes} from 'react'
 import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
 import {BreakableText, HttpMethod} from '@githubnext/projections-renderer-kit/react'
 
@@ -15,7 +15,8 @@ import {BreakableText, HttpMethod} from '@githubnext/projections-renderer-kit/re
  * voice command says to select it; its whole name is its tooltip, a long segment's too (`BreakableText`'s `title`).
  *
  * A route's name (`method`, `routeMethod`) leads with its method in the kit's pill (`HttpMethod`), beside the button
- * rather than in it, so a name cut at its start never cuts the method; the button shows its path.
+ * rather than in it, so a name cut at its start never cuts the method; the button shows its path, and is named by the
+ * pill and its path together (`aria-labelledby`), so it is still the whole name it shows (`GET /pets`, not `/pets`).
  */
 export function DeclarationName({
   label,
@@ -34,14 +35,23 @@ export function DeclarationName({
   select: HTMLAttributes<HTMLButtonElement>
   onClick: () => void
 }) {
+  const id = useId()
   const text = qualified === undefined ? label : (shown ?? qualified)
   if (method !== undefined && text.startsWith(`${method} `)) {
     return (
       <span className="api-route-name">
-        <span className="api-route-method">
+        <span className="api-route-method" id={`${id}-method`}>
           <HttpMethod method={method} />
         </span>{' '}
-        <NameButton label={label} qualified={qualified} shown={text.slice(`${method} `.length)} select={select} onClick={onClick} />
+        <NameButton
+          label={label}
+          qualified={qualified}
+          shown={text.slice(`${method} `.length)}
+          select={select}
+          onClick={onClick}
+          labelledBy={`${id}-method ${id}-path`}
+          pathId={`${id}-path`}
+        />
       </span>
     )
   }
@@ -50,29 +60,45 @@ export function DeclarationName({
   )
 }
 
-/** The button of `DeclarationName`: what it shows of the name (`shown`, else the whole name), the whole name its title. */
+/**
+ * The button of `DeclarationName`: what it shows of the name (`shown`, else the whole name), the whole name its title.
+ * A route's button is named by its method's pill and itself (`labelledBy`, its own `pathId`).
+ */
 function NameButton({
   label,
   qualified,
   shown,
   select,
   onClick,
+  labelledBy,
+  pathId,
 }: {
   label: string
   qualified: string | undefined
   shown: string | undefined
   select: HTMLAttributes<HTMLButtonElement>
   onClick: () => void
+  labelledBy?: string | undefined
+  pathId?: string | undefined
 }) {
+  const naming = labelledBy === undefined ? {} : {id: pathId, 'aria-labelledby': labelledBy}
   if (qualified !== undefined) {
     return (
-      <button type="button" className="entity-link api-compact-name" {...identifier} title={qualified} {...select} onClick={onClick}>
+      <button
+        type="button"
+        className="entity-link api-compact-name"
+        {...identifier}
+        title={qualified}
+        {...naming}
+        {...select}
+        onClick={onClick}
+      >
         <BreakableText text={shown ?? qualified} title={qualified} />
       </button>
     )
   }
   return (
-    <button type="button" className="entity-link pk-truncate" {...identifier} title={label} {...select} onClick={onClick}>
+    <button type="button" className="entity-link pk-truncate" {...identifier} title={label} {...naming} {...select} onClick={onClick}>
       {shown ?? label}
     </button>
   )

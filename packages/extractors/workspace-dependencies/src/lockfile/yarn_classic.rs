@@ -61,8 +61,10 @@ pub(super) fn yarn_classic(text: &str, registries: &Registries) -> Result<Lockfi
                 ensure!(entry.version.is_none(), "Line {}: duplicate version", number + 1);
                 entry.version = Some(unquote(version.trim()).to_owned());
             } else if let Some(resolved) = field.strip_prefix("resolved ") {
+                ensure!(entry.resolved.is_none(), "Line {}: duplicate resolved", number + 1);
                 entry.resolved = Some(unquote(resolved.trim()).to_owned());
             } else if let Some(integrity) = field.strip_prefix("integrity ") {
+                ensure!(entry.integrity.is_none(), "Line {}: duplicate integrity", number + 1);
                 entry.integrity = Some(unquote(integrity.trim()).to_owned());
             } else if let Some(kind) = LOCKED_KINDS.iter().find(|k| field == format!("{k}:")) {
                 section = Some(kind);

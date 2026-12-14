@@ -100,6 +100,10 @@ fn unsupported_lockfile_versions_fail() {
     assert!(npm(r#"{"lockfileVersion":1,"dependencies":{}}"#).is_err());
     assert!(pnpm("lockfileVersion: '4.0'\n").is_err());
     assert!(yarn_classic("foo@^1:\n  version \"1.0.0\"\n").is_err());
+    let classic = |fields: &str| yarn_classic(&format!("# yarn lockfile v1\n\nfoo@^1:\n  version \"1.0.0\"\n{fields}"));
+    assert!(classic("  resolved \"https://a/foo.tgz\"\n  integrity sha512-a\n").is_ok());
+    assert!(classic("  resolved \"https://a/foo.tgz\"\n  resolved \"https://b/foo.tgz\"\n").is_err());
+    assert!(classic("  integrity sha512-a\n  integrity sha512-b\n").is_err());
     assert!(yarn_berry("foo@npm:^1:\n  version: 1.0.0\n").is_err());
 }
 

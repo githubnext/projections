@@ -3622,22 +3622,11 @@
   "packages/renderers/testing/src/measure/accents.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 8
-    }
-  },
-  "packages/renderers/testing/src/measure/accents/edges.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/renderers/testing/src/measure/accents/hues.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
-    },
-    "constants/no-bare-numbers": {
-      "count": 11
     }
   },
   "packages/renderers/testing/src/measure/affordances.ts": {
@@ -3760,11 +3749,6 @@
       "count": 1
     }
   },
-  "packages/renderers/testing/src/measure/pixels.ts": {
-    "constants/no-bare-numbers": {
-      "count": 13
-    }
-  },
   "packages/renderers/testing/src/measure/pseudo.ts": {
     "constants/no-bare-numbers": {
       "count": 1
@@ -3786,27 +3770,11 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 12
-    }
-  },
-  "packages/renderers/testing/src/measure/rings/html.ts": {
-    "constants/no-bare-numbers": {
-      "count": 5
     }
   },
   "packages/renderers/testing/src/measure/rings/ownership.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
-    },
-    "constants/no-bare-numbers": {
-      "count": 10
-    }
-  },
-  "packages/renderers/testing/src/measure/rings/units.ts": {
-    "constants/no-bare-numbers": {
-      "count": 7
     }
   },
   "packages/renderers/testing/src/measure/select-controls.ts": {

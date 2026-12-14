@@ -280,6 +280,31 @@ test('a comparison made by a custom comparator verifies only with its comparator
   assert.equal(await code(saved, {bytes: rules, runtime: invalid}), 'ARTIFACT_RULES /comparator')
 })
 
+test("a comparator file applied over the definition's default comparator reruns with that file, else is kept as saved", async () => {
+  const before = await document()
+  const after = await document({...extraction, entities: [...extraction.entities, {id: 'new', kind: 'service', label: 'New'}]})
+  const digest = `sha256:${'e'.repeat(64)}`
+  const rules = new TextEncoder().encode('format: projections.comparator\nversion: 0\n')
+  const runtime = {
+    check: async () => ({digest}),
+    compare: async (bytes, input) => engine.compare(input.before, input.after),
+  }
+  // As `compare --comparator FILE` saves it for a definition that names no comparator file: by the file's name.
+  const saved = {...(await comparisonDocument(before, after)), comparator: {id: 'order.comparator.yaml', digest}}
+  assert.deepEqual(await loadArtifact(encode(saved), {engine, rules: {bytes: rules, runtime}}), unrecorded(saved))
+  assert.deepEqual((await loadArtifact(encode(saved), {engine})).comparison, saved.comparison)
+  await rejects({...saved, comparison: {...saved.comparison, changes: [], steps: []}}, 'ARTIFACT_COMPARISON')
+  await assert.rejects(
+    loadArtifact(encode({...saved, comparator: {id: 'order.comparator.yaml', digest: `sha256:${'0'.repeat(64)}`}}), {
+      engine,
+      rules: {bytes: rules, runtime},
+    }),
+    error => error instanceof ArtifactError && error.diagnostics[0].path === '/comparator/digest',
+  )
+  // Another comparator's ID, which no comparator file has, is still refused.
+  await rejects({...saved, comparator: {...saved.comparator, id: 'other'}}, 'ARTIFACT_COMPARATOR')
+})
+
 test("a saved comparison's attribution is derived again from its extractions, never taken as saved", async () => {
   const configuration = sha256 => ({configuration: {declared: ['rewrite.yml'], files: [{path: 'rewrite.yml', sha256}]}})
   const before = await document(extraction, configuration('a'.repeat(64)))

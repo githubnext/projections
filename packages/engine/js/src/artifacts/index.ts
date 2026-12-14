@@ -1,11 +1,12 @@
-import {
+import type {
   rulesComparator,
-  type ComparisonDocument,
-  type Definition,
-  type Diagnostic,
-  type ExtractionDocument,
-  type ProjectionEngine,
+  ComparisonDocument,
+  Definition,
+  Diagnostic,
+  ExtractionDocument,
+  ProjectionEngine,
 } from '@githubnext/projections-schemas'
+import {comparisonComparator} from './applied.js'
 import {validateComparisonDocument, validateExtractionDocument, type SchemaValidator} from './validators.js'
 import {artifactByteLimit} from '../constants.js'
 import {EngineError} from '../transport.js'
@@ -136,7 +137,7 @@ async function verifyComparison(value: ComparisonDocument, engine: ProjectionEng
   const before = await verifyExtraction(value.before, engine, '/before')
   const after = await verifyExtraction(value.after, engine, '/after')
   const comparator = before.provenance.definition.comparator
-  const custom = rulesComparator(comparator)
+  const custom = comparisonComparator(value.comparator.id, comparator)
   if (custom && rules) return rerunCustom(value, engine, [before, after], custom, rules)
   if (custom) {
     if (value.comparator.id !== custom.id) {

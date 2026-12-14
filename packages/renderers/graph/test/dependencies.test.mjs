@@ -28,6 +28,7 @@ import {foldLabel} from '@githubnext/projections-renderer-kit/policy'
 import {namedGroups} from '../node_modules/.cache/test/dependencies/groups.js'
 import {isNeighbourGroup} from '../../kit/dist/scope-neighbourhood.js'
 import {subsetContext} from '../../kit/dist/scope-context.js'
+import {transitionTiming} from '../../kit/dist/graph-transition/timing.js'
 
 const engine = createNativeEngine()
 const fixture = name => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'))
@@ -706,14 +707,26 @@ test('a package installed under an npm alias says the name it is imported as und
     importNote(viewRow(dependencyView(extractionModel(shared), [], new Set()), 'package:web-vitals').after),
     'also imported as web-vitals-soft-navs',
   )
-  // Adding the alias changes the dependency, not the package: its card stays unchanged, and lists no field for it.
-  const before = extraction([declare('web-vitals', '^6.2.1', aliased.id)], [aliased])
-  const model = await compare(before, shared)
-  const row = viewRow(dependencyView(model, scheduleSteps(model), new Set()), 'package:web-vitals')
-  assert.equal(row.status, 'unchanged')
-  assert.equal(importNote(row.before), undefined)
-  assert.equal(importNote(row.after), 'also imported as web-vitals-soft-navs')
-  assert.deepEqual(packageFields({...row, status: 'modified'}), [])
+  // Adding or removing the alias changes the dependency, not the package: its card stays unchanged and lists no field
+  // for it, and its subtitle changes in the dependency's step, so it has changed by the end.
+  const alone = extraction([declare('web-vitals', '^6.2.1', aliased.id)], [aliased])
+  const alias = 'dependency:[".","dependencies","web-vitals-soft-navs"]'
+  for (const [from, to, after] of [
+    [alone, shared, 'also imported as web-vitals-soft-navs'],
+    [shared, alone, undefined],
+  ]) {
+    const model = await compare(from, to)
+    const changed = dependencyView(model, scheduleSteps(model), new Set())
+    const row = viewRow(changed, 'package:web-vitals')
+    assert.equal(row.status, 'unchanged')
+    assert.equal(importNote(row.after), after)
+    assert.deepEqual(packageFields({...row, status: 'modified'}), [])
+    for (const steps of [changed.schedule, changed.model.steps, changed.model.reverseSteps ?? []]) {
+      for (const step of steps.filter(candidate => candidate.relationships.includes(alias))) assert.ok(step.entities.includes(row.id))
+    }
+    const timing = transitionTiming(changed.model, changed.schedule, new Map(changed.model.entities.map(item => [item.id, item])))
+    assert.equal(importNote(timing.displayed(row, 1)), after)
+  }
 })
 
 /** Relationships drawn through a card other than their own endpoints, at each progress. */

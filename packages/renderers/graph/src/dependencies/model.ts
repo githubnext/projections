@@ -89,9 +89,10 @@ export function dependencyView(
   whole: ComparisonModel = input,
 ): DependencyView {
   const ranged = withDeclaredRanges(input, whole)
-  const folded = foldTargetFrameworks(withImportNames(ranged.model, whole))
+  const named = withImportNames(ranged.model, whole)
+  const folded = foldTargetFrameworks(named.model)
   const {model} = folded
-  const steps = withoutFolded(ranged.inSteps(schedule), folded)
+  const steps = withoutFolded(named.inSteps(ranged.inSteps(schedule)), folded)
   const graph = dependencyGraph(model)
   const {visible, hidden, ownedIn, opened, presented} = collapse(graph, expansion)
   const {summaries, summaryEdges, summaryOf} = summaryCards(graph.rows, ownedIn, opened)

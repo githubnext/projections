@@ -279,7 +279,8 @@ the structure that explains a change and summarizes the rest:
   dependent imports it under its own name. So a package installed both as itself
   and under an alias doesn't read as one package installed twice. The names are
   its dependents', from the whole comparison like declared ranges, so a package
-  isn't modified when only they change (`src/dependencies/import-names.ts`).
+  isn't modified when only they change: its subtitle changes in the step of the
+  dependency that changes them (`src/dependencies/import-names.ts`).
 - NuGet's `resolved` relationships (target membership of every package) are not
   dependencies and aren't drawn; `direct-dependency` and `depends-on` are.
 - **Indirect requirements:** a relationship from a root with `data.indirect`

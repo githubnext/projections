@@ -13,7 +13,14 @@ import {
 import {BreakableText} from './breakable.js'
 import {type ChangeStatus, proseSpans} from '@githubnext/projections-schemas'
 import {rendererLimits} from '@githubnext/projections-renderer-sdk/protocol'
-import {identifier, keyed, variedBeyond, variedBeyondLabel, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {
+  changedValue,
+  identifier,
+  keyed,
+  variedBeyond,
+  variedBeyondLabel,
+  type EntityChange,
+} from '@githubnext/projections-renderer-sdk/presentation'
 import {arrowHead, arrowHeadLength, arrowHeadStyle} from '../arrowhead.js'
 import {LegendContext} from './legend-context.js'
 import {surfaceMark} from '../surfaces.js'
@@ -343,7 +350,13 @@ export function SvgChangeStatus({
         return (
           <g key={part.status} className={`pk-status-part ${part.status}`} data-change-status={part.status}>
             <SvgIcon name={part.icon} x={left} y={y - svgIcon + 2} size={svgIcon} />
-            <text ref={index === 0 ? word : undefined} x={left + svgIcon + svgIconGap} y={y}>
+            <text
+              ref={index === 0 ? word : undefined}
+              x={left + svgIcon + svgIconGap}
+              y={y}
+              {...(part.explainsChange ? changedValue : {})}
+              data-projections-font={part.explainsChange ? 'text' : undefined}
+            >
               {text}
             </text>
           </g>

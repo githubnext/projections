@@ -7,7 +7,7 @@ import {diffCardMetrics} from '../../diff-card/metrics.js'
 import {displayed, DiffCardLines} from './cards.js'
 import {CardChangeMarks, plainBorderProps} from './card-change.js'
 import {CardAccentBand, CardBadges} from './facts.js'
-import {CardSection} from './section.js'
+import {CardSection, FactNote, factNote} from './section.js'
 import {CardLines, cardLinesLayout} from './card-lines.js'
 import type {Drawing} from './drawing.js'
 import {CardSubtitle} from './subtitle.js'
@@ -42,6 +42,14 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
   const {fileNode, top, labelY} = text
   const mix = revisionMix(node, props.progress)
   const numbers = compact ? '' : metricWords(text.metrics, Boolean(card), mix)
+  const note =
+    !compact && drawing.diff
+      ? factNote(
+          node,
+          props,
+          text.metrics.slots.some(slot => slot.changed),
+        )
+      : undefined
   // Text cut short with an ellipsis, whole, for the tooltip: a diff card's long words, else the card's own text.
   const whole = card ? card.cut : text.whole
   const subtitle = props.subtitle?.(entity)
@@ -61,7 +69,7 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
       {...mark(node, emphasis)}
       opacity={node.opacity}
       className={`graph-node ${selectedId === node.id ? 'selected' : ''}${receded(node.id) ? ' receded' : ''}${mixedChange(node) ? ' pk-mixed-change' : ''}${props.holdsChanges?.(node.id) ? ' pk-holds-changes' : ''}${compact ? ' pk-compact' : ''}`}
-      aria-label={cardName(node, entity, action, label) + numbers}
+      aria-label={cardName(node, entity, action, label) + numbers + (note ? `, ${note}` : '')}
       {...(action || drawing.selectable
         ? {
             role: 'button',
@@ -113,6 +121,7 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
             inset={inset}
           />
           <CardSection node={node} drawing={drawing} />
+          {note && <FactNote node={node} text={note} scale={props.textScale} />}
           <CardAccentBand node={node} drawing={drawing} />
           {fileNode && (
             <path

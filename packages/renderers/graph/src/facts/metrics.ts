@@ -1,6 +1,6 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import {isCardIconName, type CardMetric, type ComparisonModel} from '@githubnext/projections-renderer-kit'
-import {numberValue, pointerField} from './fields.js'
+import {fieldPointer, numberValue, pointerField} from './fields.js'
 import {compactNumbers} from './numbers.js'
 
 /** A numeric field named in `rendererOptions.metrics`, resolved from its pointer to a data key. */
@@ -59,7 +59,10 @@ export function headerNumbers(model: ComparisonModel, fields: readonly MetricFie
     const sizeField = pointerField(sizeBy)
     return {sizeField, header: sizeField === undefined ? {} : {detail: formattedNumber(model, sizeField, locale)}}
   }
-  const columns = fields.map(({field, ...metric}) => ({metric, read: formattedNumber(model, field, locale)}))
+  const columns = fields.map(({field, ...metric}) => ({
+    metric: {...metric, path: fieldPointer(field)},
+    read: formattedNumber(model, field, locale),
+  }))
   const metrics = (entity: Entity) =>
     columns.flatMap(({metric, read}) => {
       const value = read(entity)

@@ -49,10 +49,10 @@ export function pathCards(
 ): string[] | undefined {
   const names = (id: string) => pathNames(entities.get(id)?.label ?? id, packageOf(id))
   const cards = [entry]
-  for (const name of path) {
+  for (const [index, name] of path.entries()) {
     const current = cards.at(-1) ?? entry
     const entity = entities.get(current)
-    if (names(current).includes(name)) continue
+    if (index === 0 && names(entry).includes(name)) continue
     const callees = forward.get(current) ?? []
     const next = callees.filter(id => names(id).includes(name)).toSorted(compareIds)[0] ?? unqualified(name, callees, entities)
     if (next !== undefined) {

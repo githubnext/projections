@@ -4,16 +4,13 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import {
   compareIds,
-  entryIcons,
-  isCardIconName,
+  architectureIcon,
   systemDisc,
   type CardBandRow,
   type ComparisonModel,
   type SummaryNoun,
 } from '@githubnext/projections-renderer-kit'
 import type {DossierGraph} from './dossier-graph.js'
-
-const byKind = new Map(Object.entries(entryIcons))
 
 /** Which facts each card shows, and how many calls each looks. */
 export interface DossierOptions {
@@ -113,9 +110,7 @@ export function dossierBand(
     const items = entries.map(({id}) => {
       const entry = graph.entities.get(id)
       if (!entry) throw new Error(`Missing entry point: ${id}`)
-      const custom = icons?.get(entry.kind)
-      const fallback = byKind.get(entry.kind) ?? 'play'
-      return {name: entry.label, icon: isCardIconName(custom) ? custom : fallback, note: word(entry.kind)}
+      return {name: entry.label, icon: architectureIcon(entry.kind, icons) ?? 'play', note: word(entry.kind)}
     })
     if (items.length) rows.push({label: 'Runs in', icon: 'play', items})
   }

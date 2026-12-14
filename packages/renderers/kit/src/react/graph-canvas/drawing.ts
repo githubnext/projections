@@ -11,6 +11,8 @@ import type {GraphCanvasProps} from './props.js'
 import {badgeText} from '../../graph-canvas/badges.js'
 import type {cardSection} from '../../graph-canvas/band.js'
 import type {GraphCap} from '../../graph-canvas/cap.js'
+import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
+import {revisionMix} from './revision-mix.js'
 
 export type LaidOutGraphProps = GraphCanvasProps & {
   transition: GraphTransition
@@ -73,6 +75,7 @@ export function drawing(props: LaidOutGraphProps, diff: boolean, inset: number, 
     const worded = statusOf(node)
       ?.map(part => part.label)
       .join(', ')
+    if (worded?.startsWith(`${generic} · `)) return worded
     return worded && worded !== generic ? `${generic}, ${worded}` : generic
   }
   const label = (node: TransitionNode, entity: Entity) => {
@@ -84,7 +87,8 @@ export function drawing(props: LaidOutGraphProps, diff: boolean, inset: number, 
       Boolean,
     )
     const section = props.sections?.get(node.id)
-    const content = !diff && entity === node.before ? section?.before : section?.after
+    const after = diff || !node.before || (node.after && showsAfter(revisionMix(node, props.progress)))
+    const content = after ? section?.after : section?.before
     for (const line of content?.lines ?? []) {
       if (line.icon) facts.push(line.label)
       if (line.discs) facts.push(...line.discs.map(disc => [disc.mark, disc.name].filter(Boolean).join(' ')))

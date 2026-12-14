@@ -71,3 +71,23 @@ measurement a short `unit` (1–24 characters) and optionally a
 intact. The numbers share the right edge of the kind line and keep their space
 during playback. In Diff, `9 → 14 tests` shows the old count struck through and
 the new count beside it.
+
+## What changed
+
+The footer explains a **Modified** card with a changed signature, parameter
+list, flag, reached system or entry point when possible. For example, a handler
+can say `Modified · now reaches Payments`. To give an entity field your own
+short reason, set `presentation.kinds.<kind>.fields.<field>.phrase`. Declared
+phrases take precedence over inferred reasons. The same kind icon override
+applies in the header and the entry-point row.
+
+`go-request-flows` records `data.implementationDigest` for function bodies. The
+card says `Modified · implementation` instead of printing the digest. Compare
+two extractions made with the same version: introducing the digest itself is a
+change in tracking, not evidence of a body edit.
+
+A caller can reach a new system without changing its own implementation. If the
+comparison leaves the item unchanged, a muted `Facts changed` note explains the
+relationship difference instead of claiming a modification. Changed header
+measurements alone get `Measurements changed`. Neither note affects change
+counts.

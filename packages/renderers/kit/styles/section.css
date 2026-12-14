@@ -1,8 +1,4 @@
 /* The band deepens the body's own tint. Containers with changed values stay neutral (nesting.css). */
-.pk .graph-node[data-change='removed']:has(> .node-section, > [data-card-metric]) .node-kind.pk-diff-text {
-  --pk-text-decoration: none;
-  text-decoration: none;
-}
 .node-section-fill {
   fill: var(--inset);
 }
@@ -26,7 +22,9 @@
   font-size: var(--projections-font-size-xs);
   fill: var(--text);
 }
+.node-fact-note,
 .node-section .node-note {
+  font-size: var(--projections-font-size-xs);
   fill: var(--muted);
 }
 .node-section text[data-change] {

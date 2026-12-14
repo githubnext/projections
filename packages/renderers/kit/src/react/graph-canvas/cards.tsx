@@ -78,7 +78,7 @@ export function DiffCardLines({card, top, left, fieldOffset = 0}: {card: DiffCar
           key={key}
           x={left + line.x}
           y={top + line.y + (line.className.startsWith('node-field-') ? fieldOffset : 0)}
-          className={`${line.className} pk-diff-text`}
+          className={line.className.startsWith('node-label') ? `${line.className} pk-diff-text` : line.className}
           {...(line.anchor ? {textAnchor: line.anchor} : {})}
           {...(line.identifier ? identifier : {})}
           {...(line.wrap ? {[wrapAttribute]: line.wrap} : {})}

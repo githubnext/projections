@@ -63,7 +63,10 @@ changed relationship, however many routes reach that function.
   fold in more than `maxFoldedCallees` (8), a dispatcher whose callees stay
   drawn. Each drawn function lists what it folds in, sorted, in `data.folds`, so
   adding or removing a private helper modifies its owner. Whether a function is
-  drawn never depends on what it reaches.
+  drawn never depends on what it reaches. `data.implementationDigest` tracks the
+  drawn function's own body, not its signature or the bodies of folded helpers.
+  Changing a literal can modify the function even if its calls stay the same.
+  Comments and layout don't count.
 - **Sinks** (`database`, `cache`, `search`, `storage`, `queue`, `web-service`
   for an HTTP API, `service` for a gRPC one, `cloud-service`, `mail`): where
   flows leave the module, named by what they reach (`PostgreSQL`, `Redis`,

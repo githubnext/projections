@@ -6,6 +6,8 @@ import {transitionText} from './diff-card/transition.js'
 
 /** A number or formatted value with its unit at the right of a graph card's kind line. */
 export interface CardMetric {
+  /** Stable field pointer for matching sparse measurements and the comparator's volatile paths. */
+  path?: string
   /** Number or formatted value, without its unit. */
   value: number | string
   /** Label following the value, written once for a transition. */
@@ -14,17 +16,18 @@ export interface CardMetric {
   icon?: CardIconName
 }
 
-/** Metrics to show on a card, in reading order. Match revisions by unit and icon, then occurrence. */
+/** Metrics in reading order. Match by field pointer where available, otherwise by unit, icon and occurrence. */
 export type CardMetrics = (entity: Entity) => readonly CardMetric[] | undefined
 
 interface Sides {
   before?: Entity | undefined
   after?: Entity | undefined
+  varied?: readonly {path: string; within: boolean}[]
 }
 
 function byUnit(entity: Entity | undefined, metrics: CardMetrics) {
   const values = entity ? metrics(entity) : undefined
-  return new Map(keyed(values ?? [], metric => JSON.stringify([metric.unit, metric.icon])))
+  return new Map(keyed(values ?? [], metric => JSON.stringify([metric.path, metric.unit, metric.icon])))
 }
 
 /**
@@ -47,6 +50,7 @@ export function metricLayout(row: Sides, metrics: CardMetrics | undefined, diff:
     const was = left && String(left.value)
     const now = right && String(right.value)
     const changed = Boolean(row.before && row.after) && was !== now
+    const neutral = row.varied?.some(item => item.path === metric.path && item.within) === true
     const transition = diff && changed && was !== undefined && now !== undefined ? transitionText(was, now) : undefined
     const length = transition?.length ?? Math.max(was?.length ?? 0, now?.length ?? 0)
     const end = reserve
@@ -55,7 +59,7 @@ export function metricLayout(row: Sides, metrics: CardMetrics | undefined, diff:
     if (glyph) reserve += cardIconRoom
     const start = reserve
     reserve += cardTextMetrics.detailGap
-    return {key, was, now, changed, unit, glyph, start, end}
+    return {key, was, now, changed, neutral, unit, glyph, start, end}
   })
   return {slots: slots.toReversed(), reserve}
 }

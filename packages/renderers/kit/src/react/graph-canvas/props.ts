@@ -9,7 +9,7 @@ import type {RendererProps} from '../shell/props.js'
 import type {FieldLine} from '../../diff/lines.js'
 import {zoomControls} from '../../zoom.js'
 import type {CardAccent, CardBadge} from '../../graph-canvas/badges.js'
-import type {CardBand} from '../../graph-canvas/band.js'
+import type {CardBand, CardBandRow} from '../../graph-canvas/band.js'
 export {graphCanvasPace, graphEntityLimit} from '../../constants.js'
 
 /**
@@ -157,6 +157,8 @@ export interface GraphCanvasProps extends RendererProps {
   badges?: ((entity: Entity) => readonly CardBadge[] | undefined) | undefined
   /** A recessed section after badges and before the footer. Return full rows for each revision, not just visible items. */
   band?: CardBand | undefined
+  /** Explain changed relationships on an unchanged card without assigning it a comparison status. */
+  factReason?: ((before: readonly CardBandRow[], after: readonly CardBandRow[]) => string | undefined) | undefined
   /** Whether the subtitle is a source location, set in monospace. */
   sourceSubtitle?: ((entity: Entity, subtitle: string) => boolean) | undefined
   /**

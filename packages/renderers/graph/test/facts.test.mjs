@@ -183,10 +183,10 @@ test('header metrics replace size by, keeping zero and precision and leaving non
   assert.equal(facts.detail, undefined)
   assert.equal(facts.legend, undefined)
   assert.deepEqual(facts.metrics(row.before), [
-    {unit: 'lines', value: '1.8T'},
-    {unit: 'tests', value: '0', icon: 'flask-conical'},
+    {path: '/data/lines', unit: 'lines', value: '1.8T'},
+    {path: '/data/test~1count', unit: 'tests', value: '0', icon: 'flask-conical'},
   ])
-  assert.deepEqual(facts.metrics(row.after), [{unit: 'lines', value: '1.83T'}])
+  assert.deepEqual(facts.metrics(row.after), [{path: '/data/lines', unit: 'lines', value: '1.83T'}])
   assert.deepEqual(shownMetrics(row, metrics), ['lines', 'test/count'])
 })
 

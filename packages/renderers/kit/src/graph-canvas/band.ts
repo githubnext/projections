@@ -36,8 +36,20 @@ export function systemDisc(name: string, category: unknown, icon?: unknown): Gly
   return {name, group, icon: isCardIconName(icon) ? icon : glyph}
 }
 
-/** Default entry point glyphs by kind, overridable by a definition. */
+/** Default architecture glyphs for cards and their entry points, overridable by a definition. */
 export const entryIcons = {
+  handler: 'webhook',
+  function: 'braces',
+  flag: 'flag',
+  'feature-flag': 'flag',
+  middleware: 'layers',
+  boundary: 'server',
+  database: 'database',
+  cache: 'zap',
+  'web-service': 'globe',
+  module: 'module',
+  package: 'package',
+  'app-host': 'host',
   route: 'route',
   api: 'globe',
   tool: 'wrench',
@@ -45,6 +57,14 @@ export const entryIcons = {
   event: 'zap',
   background: 'refresh-cw',
 } as const satisfies Record<string, CardIconName>
+
+const byKind = new Map(Object.entries(entryIcons))
+
+/** The same kind gets the same glyph in headings and in the band. */
+export function architectureIcon(kind: string, icons?: ReadonlyMap<string, string>): CardIconName | undefined {
+  const override = icons?.get(kind)
+  return isCardIconName(override) ? override : byKind.get(kind)
+}
 
 /** A band row: a group of named discs, or ordered identifiers with optional notes and glyphs. Supply the complete set on each side. */
 export type CardBandRow = {label: string; icon: CardIconName} & (
@@ -71,6 +91,16 @@ function members<T extends {name: string}>(before: readonly T[], after: readonly
   const current = after.map(item => ({...item, mark: compare && !was.has(item.name) ? ('added' as const) : undefined}))
   const removed = before.filter(item => !now.has(item.name)).map(item => ({...item, mark: compare ? ('removed' as const) : undefined}))
   return [...current, ...removed]
+}
+
+/** Membership changes in a named row, before grouping or choosing the visible name. */
+export function bandChanges(before: readonly CardBandRow[], after: readonly CardBandRow[], label: string) {
+  const values = (rows: readonly CardBandRow[]) => {
+    const row = rows.find(item => item.label === label)
+    if (!row) return []
+    return 'discs' in row ? row.discs : row.items
+  }
+  return members<{name: string}>(values(before), values(after), true).filter(item => item.mark)
 }
 
 function rowContent(

@@ -756,6 +756,9 @@ for (const colorMode of ['light', 'dark'] as const) {
       if (status === 'removed') {
         await expect(card.locator('.node-kind').first()).toHaveCSS('text-decoration-line', 'none')
         await expect(card.locator('.node-label').first()).toHaveCSS('text-decoration-line', 'line-through')
+        const sink = renderer.frame.locator('[data-entity-id="sink:web-service:api.payments.example"]')
+        await expect(sink.locator('.node-kind')).toHaveCSS('text-decoration-line', 'none')
+        await expect(sink.locator('.node-label')).toHaveCSS('text-decoration-line', 'line-through')
         const lost = renderer.frame.locator('.node-disc[data-change="removed"]').first()
         await expect(lost.locator(':scope > circle')).not.toHaveCSS('stroke-dasharray', 'none')
       }
@@ -818,16 +821,25 @@ test("a request flow's card facts say what runs a component and what it reaches,
   await expect(card.locator('.node-disc[data-change="added"] title')).toHaveText('added api.payments.example')
   await expect(card).toHaveAttribute('aria-label', /Reaches.*added api\.payments\.example/u)
   await expect(card.locator('.node-subtitle')).toHaveText('handlers.go:52')
-  const bottomGap = await card.evaluate(node => {
+  const middleware = renderer.frame.locator('.graph-node[data-entity-id$=".authenticate"]')
+  await expect(middleware.locator('.node-fact-note')).toContainText('Facts changed')
+  await expect(middleware.locator('.node-status')).toHaveCount(0)
+  await expect(card.locator('.node-status')).toContainText('now reaches api.payments.example')
+  await expect(card).not.toContainText('implementation digest')
+  await expect(card.locator('[data-card-icon="webhook"]')).toHaveCount(1)
+  const bottomGap = await middleware.evaluate(node => {
     const surface = node.querySelector('.node-surface')
     const band = node.querySelector('.node-section-fill')
     if (!surface || !band) throw new Error('Missing card surface or band')
     return surface.getBoundingClientRect().bottom - band.getBoundingClientRect().bottom
   })
   expect(Math.abs(bottomGap)).toBeLessThan(1)
-  // Played through, a card no step changes shows each revision's facts at its end of the transition.
+  // Played through, each endpoint shows its own revision's facts.
   const fact = (progress: number) => async () => {
     const played = await openRenderer(page, {renderer: 'architecture', before, after, progress, options})
+    const unchanged = played.frame.locator('.graph-node[data-entity-id$=".authenticate"]')
+    if (progress === 1) await expect(unchanged).toHaveAttribute('aria-label', /GET \/api\/orders\/\{id\}/u)
+    else await expect(unchanged).not.toHaveAttribute('aria-label', /GET \/api\/orders\/\{id\}/u)
     const id = 'func:(*example.com/shop/internal/api.Handler).createOrder'
     return played.frame.locator(`[data-entity-id="${id}"] .node-disc`).filter({hasText: 'api.payments.example'}).count()
   }

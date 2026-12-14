@@ -350,6 +350,28 @@ test('header metrics reserve stable slots and show a struck old value, arrow and
   assert.match(markup, /text-anchor="end">2 tests/u)
 })
 
+test('sparse metrics sharing a unit retain their field identity and tolerant changes stay neutral', async () => {
+  const {createElement} = await import('react')
+  const {renderToStaticMarkup} = await import('react-dom/server')
+  const {metricLayout} = await import('../dist/card-metrics.js')
+  const {HeaderMetrics} = await import('../dist/react/graph-canvas/header-metrics.js')
+  const before = one({data: {code: 10, generated: 20}}).after
+  const after = one({data: {generated: 20}}).after
+  const read = item => Object.entries(item.data).map(([field, value]) => ({path: `/data/${field}`, unit: 'lines', value}))
+  const sparse = metricLayout({before, after}, read, true, 1)
+  assert.deepEqual(
+    sparse.slots.filter(slot => slot.changed).map(slot => [slot.was, slot.now]),
+    [['10', undefined]],
+  )
+  const varied = [{path: '/data/generated', within: true}]
+  const metrics = metricLayout({before: after, after: one({data: {generated: 21}}).after, varied}, read, true, 1)
+  const text = {metrics, textRight: 0, kindY: 0}
+  const markup = renderToStaticMarkup(createElement(HeaderMetrics, {text, diff: true, local: 1}))
+  assert.doesNotMatch(markup, /pk-svg-was|pk-svg-now|data-projections-changed-value/u)
+  assert.match(markup, />20<\/tspan>/u)
+  assert.match(markup, />21<\/tspan> lines/u)
+})
+
 test('the graph renderer docs list exactly the card icons', () => {
   const docs = readFileSync(new URL('../../../../docs/builtins/renderers/graph.md', import.meta.url), 'utf8')
   const listed = /<!-- card-icons -->([\s\S]*?)<!-- end card-icons -->/u.exec(docs)?.[1] ?? ''

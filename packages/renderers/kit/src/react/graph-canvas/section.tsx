@@ -8,6 +8,32 @@ import type {TransitionNode} from '../../graph-transition.js'
 import type {Drawing} from './drawing.js'
 import {revisionMix} from './revision-mix.js'
 import {CardIconGlyph} from './card-icon.js'
+import {cutText} from '../../card-text.js'
+
+/** A neutral explanation, never a change status. Keep the comparator's unchanged count and emphasis. */
+export function factNote(node: TransitionNode, props: Drawing['props'], measured: boolean) {
+  if (!props.factReason || node.status !== 'unchanged' || node.renamed || !node.before || !node.after) return undefined
+  const reason = props.band && props.factReason(props.band(node.before), props.band(node.after))
+  if (reason) return `Facts changed · ${reason}`
+  return measured ? 'Measurements changed' : undefined
+}
+
+export function FactNote({node, text, scale}: {node: TransitionNode; text: string; scale: number}) {
+  const room = node.width - 2 * cardTextMetrics.inset
+  const shown = cutText(text, Math.floor(room / (cardTextMetrics.proseAdvance * scale)))
+  return (
+    <text
+      data-projections-context=""
+      data-projections-font="text"
+      className="node-fact-note"
+      textAnchor="middle"
+      y={node.height / 2 - cardFooterHeight / 2 + capMiddle}
+    >
+      {shown !== text && <title>{text}</title>}
+      {shown}
+    </text>
+  )
+}
 
 // Octicons mark-github-16, MIT (see LICENSE).
 const github =

@@ -228,7 +228,7 @@ function CardDetail({node, text, reducedMotion}: {node: TransitionNode; text: Ca
         ) : null,
       )
     : (shownDetails[1] ?? shownDetails[0]) && (
-        <text x={textRight} y={kindY} textAnchor="end" {...identifier} className="node-detail pk-diff-text">
+        <text x={textRight} y={kindY} textAnchor="end" {...identifier} className="node-detail">
           {shownDetails[1] ?? shownDetails[0]}
         </text>
       )

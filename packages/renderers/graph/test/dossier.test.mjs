@@ -2,10 +2,32 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {dossierBand, dossierFacts, flags, reaches, runsIn} from '../node_modules/.cache/test/architecture/dossier.js'
 import {dossierGraph} from '../node_modules/.cache/test/architecture/dossier-graph.js'
+import {pathCards} from '../node_modules/.cache/test/architecture/dossier-paths.js'
+import {architectureStatus, factReason} from '../node_modules/.cache/test/architecture/reasons.js'
 import {dossierControls, dossierOptions, sourceLine} from '../node_modules/.cache/test/architecture/dossier-controls.js'
 
 const entity = (id, kind, data, evidence) => ({id, kind, label: id, ...(data ? {data} : {}), ...(evidence ? {evidence} : {})})
 const relationship = (kind, from, to, data) => ({id: `${kind}:${from}->${to}`, kind, from, to, ...(data ? {data} : {})})
+
+test('only the comparator can mark a card modified, with a specific reason before an implementation detail', () => {
+  const before = entity('save', 'function', {implementationDigest: 'old', parameters: ['user']})
+  const after = entity('save', 'function', {implementationDigest: 'new', parameters: ['user']})
+  const row = {id: 'save', before, after, status: 'modified'}
+  const status = architectureStatus(undefined, () => undefined)
+  assert.match(status(row)[0].label, /implementation/iu)
+  const declared = architectureStatus(undefined, () => 'query plan')
+  assert.match(declared(row)[0].label, /query plan/u)
+  after.data.parameters.push('account')
+  assert.match(status(row)[0].label, /parameters changed/u)
+  const gates = names => [{label: 'Flags', icon: 'flag', items: names.map(name => ({name}))}]
+  assert.equal(factReason(gates(['x', 'y']), gates(['y', 'x'])), undefined)
+  assert.equal(factReason(gates(['x', 'y']), gates(['x'])), 'flag removed')
+  const derived = architectureStatus(
+    item => gates(item === before ? ['x'] : []),
+    () => undefined,
+  )
+  assert.equal(derived({...row, status: 'unchanged'}), undefined)
+})
 
 /**
  * A route and a background loop in front of a package: the route's handler calls `orders.place`, which calls
@@ -74,6 +96,19 @@ test('a component reaches the boundaries reach paths cross and the stores its ca
     {system: 'Payments', calls: 3},
     {system: 'sink:database:sql', calls: 3},
   ])
+})
+
+test('a reach path follows successive same-named methods in different packages', () => {
+  const methods = ['api', 'store'].map(id => ({...entity(id, 'handler'), label: 'Handler.Handle'}))
+  const entities = new Map(methods.map(item => [item.id, item]))
+  const edges = new Map([
+    ['route', ['api']],
+    ['api', ['store']],
+  ])
+  assert.deepEqual(
+    pathCards('route', ['route', 'Handler.Handle', 'Handler.Handle'], entities, edges, () => undefined),
+    ['route', 'api', 'store'],
+  )
 })
 
 test('a reach path names a function outside any type after its package, as go-request-flows writes it', () => {

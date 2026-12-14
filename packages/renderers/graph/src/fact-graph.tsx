@@ -1,8 +1,8 @@
 // The graph, DAG and architecture presentations: the staged graph canvas with the card facts a definition asks for.
 import {useEffect, useMemo} from 'react'
 import {GraphCanvas, graphCanvasControls, useLegend, type GraphCanvasProps} from '@githubnext/projections-renderer-kit/react'
-import type {ComparisonModel} from '@githubnext/projections-renderer-kit'
-import type {RendererControl, SubjectIconName} from '@githubnext/projections-renderer-sdk/protocol'
+import type {CardIconName, ComparisonModel} from '@githubnext/projections-renderer-kit'
+import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {labelsInWords} from './label-font.js'
@@ -35,7 +35,7 @@ export function FactGraph(
      * The subject icon for a kind the presentation knows (an architecture's `module` boundary), for a card or boundary
      * whose data names none through the **Icon** control.
      */
-    kindIcon?: ((entity: Entity) => SubjectIconName | undefined) | undefined
+    kindIcon?: ((entity: Entity) => CardIconName | undefined) | undefined
     /**
      * The subtitle the presentation gives a card (an Aspire resource's `when …` condition), for a card whose data
      * names none through the **Subtitle** control. Pass a stable function.
@@ -99,8 +99,9 @@ export function FactGraph(
   // Diff mode: a modified card's changed data fields, except those the card itself marks as changed.
   const changedFields = useMemo(() => {
     const pointers = [sizeBy, badges, labels, highlights, tags].map(pointerField).filter((field): field is string => field !== undefined)
+    if (model.schema === 'architecture/v0') pointers.push('implementationDigest')
     return (row: EntityChange<Entity>) => cardChanges(row, [...pointers, ...shownMetrics(row, metrics)], locale, leadingFields)
-  }, [sizeBy, badges, labels, highlights, tags, metrics, locale, leadingFields])
+  }, [sizeBy, badges, labels, highlights, tags, metrics, locale, leadingFields, model.schema])
   // Only the chosen kind of relationship is drawn; a presentation that derives its model (architecture) limits it first.
   const graph = useMemo(() => withRelationships(canvas.model, shown), [canvas.model, shown])
   useLegend(props.reportLegend, facts.legend)

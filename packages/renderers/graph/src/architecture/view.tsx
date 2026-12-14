@@ -1,6 +1,19 @@
-import {useMemo, useState} from 'react'
-import {boundaryNouns, countText, entityKindLine, kindCountText, type SummaryNouns} from '@githubnext/projections-renderer-kit'
-import {useKindLabel, useKindNoun, type GraphAnchor, type RendererProps} from '@githubnext/projections-renderer-kit/react'
+import {use, useMemo, useState} from 'react'
+import {
+  architectureIcon,
+  boundaryNouns,
+  countText,
+  entityKindLine,
+  kindCountText,
+  type SummaryNouns,
+} from '@githubnext/projections-renderer-kit'
+import {
+  DefinedFieldPhrases,
+  useKindLabel,
+  useKindNoun,
+  type GraphAnchor,
+  type RendererProps,
+} from '@githubnext/projections-renderer-kit/react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {defineControls, type SubjectIconName} from '@githubnext/projections-renderer-sdk/protocol'
 import {FactGraph} from '../fact-graph.js'
@@ -15,6 +28,7 @@ import {boundaryKind} from './reach.js'
 import {graphKindLabel} from '../kind-labels.js'
 import {useDossier, withSource} from './dossier-view.js'
 import {sourceLine} from './dossier-controls.js'
+import {architectureStatus, factReason} from './reasons.js'
 
 const isSource = (entity: Entity, subtitle: string) => sourceLine(entity) === subtitle
 
@@ -27,13 +41,6 @@ export const architectureNouns = (model: RendererProps['model']): SummaryNouns =
   contains: false,
   ...boundaryNouns(model, architectureBoundaryKinds),
 })
-
-/**
- * The subject of each boundary kind the presentation draws (`architectureBoundaryKinds`): a module, a package, and an
- * Aspire AppHost, which hosts the app's resources.
- */
-const boundaryIcons: Readonly<Record<string, SubjectIconName>> = {module: 'module', package: 'package', 'app-host': 'host'}
-const boundaryIcon = (kind: string): SubjectIconName | undefined => (Object.hasOwn(boundaryIcons, kind) ? boundaryIcons[kind] : undefined)
 
 /**
  * The subject of each resource kind of an Aspire app model (`aspire-app-model`, whose kinds name what each `Add*` call
@@ -154,6 +161,8 @@ export function ArchitectureRenderer(props: RendererProps) {
   const compact = useMemo(() => (row: {id: string}) => view.synthetic.has(row.id), [view])
   const prose = useMemo(() => (entity: Entity) => view.synthetic.has(entity.id), [view])
   const dossier = useDossier(props.scope?.all ?? model, model, props.controls, view.synthetic, noun, locale, props.kindIcons)
+  const phrase = use(DefinedFieldPhrases)
+  const describeStatus = useMemo(() => architectureStatus(dossier.band, phrase), [dossier.band, phrase])
   const extraControls = useMemo(() => {
     const controls = [...(reach ? viewControls : []), ...(view.collapsible ? componentsControls : []), ...dossier.controls]
     return controls.length ? controls : undefined
@@ -211,12 +220,12 @@ export function ArchitectureRenderer(props: RendererProps) {
   const kindIcon = useMemo(
     () => (entity: Entity) => {
       const card = view.cards.get(entity.id)
-      if (!card) return boundaryIcon(entity.kind) ?? (aspire ? aspireIcon(entity) : undefined)
+      if (!card) return architectureIcon(entity.kind, props.kindIcons) ?? (aspire ? aspireIcon(entity) : undefined)
       if (card.rest && !card.open) return undefined
       const boundary = view.model.entities.find(row => row.id === card.boundary) ?? model.entities.find(row => row.id === card.boundary)
-      return boundaryIcon((boundary?.after ?? boundary?.before)?.kind ?? 'module')
+      return architectureIcon((boundary?.after ?? boundary?.before)?.kind ?? 'module', props.kindIcons)
     },
-    [view.cards, view.model, model, aspire],
+    [view.cards, view.model, model, aspire, props.kindIcons],
   )
   // An Aspire resource's card says when it applies, unless the diff lists its condition's change (`aspireSubtitle`).
   const diff = props.diff && props.comparing
@@ -262,6 +271,8 @@ export function ArchitectureRenderer(props: RendererProps) {
         kindIcon={kindIcon}
         kindSubtitle={kindSubtitle}
         band={dossier.band}
+        describeStatus={describeStatus}
+        factReason={factReason}
         sourceSubtitle={source ? isSource : undefined}
         leadingFields={aspire ? conditionFields : undefined}
         prose={prose}

@@ -314,6 +314,10 @@ fn native_go_request_flows_shop_flows_reach_storage_and_outside_services() {
     // The route itself is unchanged: what changed is its handler's call, and what it reaches is derived from that.
     assert_eq!(status("route:POST /api/orders").as_deref(), None);
     assert_eq!(
+        status("func:(*example.com/shop/internal/api.Handler).createOrder").as_deref(),
+        Some("modified")
+    );
+    assert_eq!(
         after["metadata"]["reaches"]["route:POST /api/orders"],
         json!(["PostgreSQL", "Redis", "api.payments.example"])
     );
@@ -328,16 +332,26 @@ fn native_go_request_flows_shop_flows_reach_storage_and_outside_services() {
     assert_eq!(status("route:GET /api/items").as_deref(), None);
 }
 
-/// A helper several routes share gains a write to storage: the comparison is that one relationship, not a new path for
-/// every route that reaches the helper.
+/// A shared helper gains a write: the comparison shows the helper and one relationship, not a path per route.
 #[test]
 fn native_go_request_flows_a_shared_helpers_new_write_is_one_changed_relationship() {
     if !enabled() {
         return;
     }
-    let before = extract("shared/before");
-    let after = extract("shared/after");
+    let mut before = extract("shared/before");
+    let mut after = extract("shared/after");
     let audit = "func:(*example.com/notes/notes.Handler).audit";
+    // A custom pass can track line counts as volatile without hiding the implementation edit.
+    for (extraction, lines) in [(&mut before, 3), (&mut after, 4)] {
+        extraction["volatile"] = json!([{"kinds": ["function"], "path": "/data/lines"}]);
+        let helper = extraction["entities"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|entity| entity["id"] == audit)
+            .unwrap();
+        helper["data"]["lines"] = json!(lines);
+    }
     // Three routes reach the helper, which is drawn once, called from each handler.
     for handler in ["create", "update", "remove"] {
         let id = format!("calls:func:(*example.com/notes/notes.Handler).{handler}->{audit}");
@@ -358,11 +372,14 @@ fn native_go_request_flows_a_shared_helpers_new_write_is_one_changed_relationshi
         .collect();
     assert_eq!(
         changes,
-        [(
-            "relationships".to_owned(),
-            "added".to_owned(),
-            vec![json!(format!("writes:{audit}->sink:database:sql-database"))]
-        )]
+        [
+            ("entities".to_owned(), "modified".to_owned(), vec![json!(audit)]),
+            (
+                "relationships".to_owned(),
+                "added".to_owned(),
+                vec![json!(format!("writes:{audit}->sink:database:sql-database"))]
+            )
+        ]
     );
     // What the routes reach is derived, so it moves with that one relationship.
     for route in ["POST /notes", "PUT /notes/{id}", "DELETE /notes/{id}"] {
@@ -408,6 +425,7 @@ fn native_go_request_flows_an_inline_handlers_helper_and_flags_are_drawn_once() 
     assert_eq!(
         changes,
         [
+            ("entities".to_owned(), "modified".to_owned(), vec![json!(archive)]),
             ("entities".to_owned(), "added".to_owned(), vec![json!("sink:database:sql-database")]),
             (
                 "relationships".to_owned(),

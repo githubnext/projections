@@ -20,7 +20,7 @@ export function metricWords({slots}: CardLinesLayout['metrics'], diff: boolean, 
 export function HeaderMetrics({text, diff, local}: {text: CardLinesLayout; diff: boolean; local: number}) {
   const {metrics, textRight, kindY} = text
   const right = textRight + metrics.reserve
-  return metrics.slots.map(({key, was, now, unit, glyph, changed, start, end}) => {
+  return metrics.slots.map(({key, was, now, unit, glyph, changed, neutral, start, end}) => {
     const x = right - end
     const both = was !== undefined && now !== undefined
     const changing = changed && diff
@@ -42,17 +42,9 @@ export function HeaderMetrics({text, diff, local}: {text: CardLinesLayout; diff:
           </>
         ) : (
           <text {...identifier} className="node-detail" x={x} y={kindY} textAnchor="end">
-            {changing && was !== undefined && (
-              <tspan className="pk-svg-was" {...changedValue}>
-                {was}
-              </tspan>
-            )}
+            {changing && was !== undefined && <tspan {...(neutral ? {} : {className: 'pk-svg-was', ...changedValue})}>{was}</tspan>}
             {changing && both && <tspan className="pk-svg-arrow">{transitionArrow}</tspan>}
-            {changing && now !== undefined && (
-              <tspan className="pk-svg-now" {...changedValue}>
-                {now}
-              </tspan>
-            )}
+            {changing && now !== undefined && <tspan {...(neutral ? {} : {className: 'pk-svg-now', ...changedValue})}>{now}</tspan>}
             {!changing && (now ?? was)}
             {suffix}
           </text>

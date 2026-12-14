@@ -92,6 +92,11 @@ A `Pass` is a named step that draws part of the extraction into the `Flow`: its
 | `route-groups` | Groups routes that share their leading path segments, a route alone under its prefix in a group of its own.     |
 | `detail`       | Draws each package as one component when `inputs.detail` is `packages`.                                         |
 
+`Flow.Component` adds `data.implementationDigest` to each declared function it
+draws, including handlers and middleware. It's the lowercase hexadecimal SHA-256
+of the function body printed without comments or source positions. It excludes
+the signature and stays comparable even when a pass marks line counts volatile.
+
 Compose with `Before`, `After`, `Replace` and `Without`, by pass name. A
 composition that names a pass it doesn't have, or a pass that fails or panics,
 fails with an error naming it.

@@ -1618,7 +1618,11 @@ fn an_idle_working_tree_poll_runs_only_git_status() {
     let status = |line: &&str| line.split(' ').any(|word| word == "status");
     let deadline = std::time::Instant::now() + Duration::from_secs(60);
     let logged = loop {
-        let logged = fs::read_to_string(&log).unwrap_or_default();
+        // No Git has run yet when there is no log.
+        let logged = match fs::read_to_string(&log) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+            read => read.unwrap(),
+        };
         if logged.lines().filter(status).count() >= 6 {
             break logged;
         }

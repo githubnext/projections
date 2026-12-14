@@ -411,8 +411,9 @@ mod tests {
         git(&["checkout", "--quiet", "-b", "feature"]);
         let runner = Runner::new(root.to_path_buf(), false);
         let default_branch = DefaultBranch::default();
+        // Refs modified just now, or dated after now, may still change unseen, so they aren't cached.
+        stamp(&root.join(".git/refs"), SystemTime::now() + Duration::from_secs(3600));
         let before = state(&runner, root, &default_branch);
-        // Refs this fresh may still change unseen, so they aren't cached yet.
         assert!(default_branch.cached.lock().unwrap().is_none());
         // main moves on, as a commit in another worktree moves it: nothing in this one changes.
         let advance = || {
@@ -423,17 +424,17 @@ mod tests {
         assert_eq!(changes(&before, &state(&runner, root, &default_branch)), ["default-branch"]);
         // Once the refs are older, the default branch comes from the cache, until a ref moves: the move is read at once
         // while it is recent, and from the changed signature after.
-        backdate(&root.join(".git/refs"), 1);
+        stamp(&root.join(".git/refs"), hours_ago(1));
         let before = state(&runner, root, &default_branch);
         assert!(default_branch.cached.lock().unwrap().is_some());
         assert!(changes(&before, &state(&runner, root, &default_branch)).is_empty());
         advance();
-        backdate(&root.join(".git/refs"), 2);
+        stamp(&root.join(".git/refs"), hours_ago(2));
         assert_eq!(changes(&before, &state(&runner, root, &default_branch)), ["default-branch"]);
         // A fetch that rewrites packed refs moves it too.
         git(&["pack-refs", "--all", "--prune"]);
-        backdate(&root.join(".git/refs"), 3);
-        backdate(&root.join(".git/packed-refs"), 3);
+        stamp(&root.join(".git/refs"), hours_ago(3));
+        stamp(&root.join(".git/packed-refs"), hours_ago(3));
         let before = state(&runner, root, &default_branch);
         assert!(default_branch.cached.lock().unwrap().is_some());
         let main = git(&["rev-parse", "main"]);
@@ -441,7 +442,7 @@ mod tests {
         let packed = fs::read_to_string(root.join(".git/packed-refs")).unwrap();
         fs::write(root.join(".git/packed-refs.lock"), packed.replace(&main, &advanced)).unwrap();
         fs::rename(root.join(".git/packed-refs.lock"), root.join(".git/packed-refs")).unwrap();
-        backdate(&root.join(".git/packed-refs"), 4);
+        stamp(&root.join(".git/packed-refs"), hours_ago(4));
         assert_eq!(changes(&before, &state(&runner, root, &default_branch)), ["default-branch"]);
     }
 
@@ -461,14 +462,17 @@ mod tests {
         fs::File::open(path).unwrap()
     }
 
-    /// Sets the modification time of `path`, and of every directory under it, `hours` back.
-    fn backdate(path: &Path, hours: u64) {
-        let then = SystemTime::now() - Duration::from_secs(hours * 3600);
-        open_attributes(path).set_modified(then).unwrap();
+    fn hours_ago(hours: u64) -> SystemTime {
+        SystemTime::now() - Duration::from_secs(hours * 3600)
+    }
+
+    /// Sets the modification time of `path`, and of every directory under it, to `time`.
+    fn stamp(path: &Path, time: SystemTime) {
+        open_attributes(path).set_modified(time).unwrap();
         if path.is_dir() {
             for entry in fs::read_dir(path).unwrap().flatten() {
                 if entry.file_type().unwrap().is_dir() {
-                    backdate(&entry.path(), hours);
+                    stamp(&entry.path(), time);
                 }
             }
         }

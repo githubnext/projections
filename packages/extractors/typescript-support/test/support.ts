@@ -1,6 +1,5 @@
-import {cp, readFile, rm} from 'node:fs/promises'
-import {existsSync, rmSync} from 'node:fs'
-import {createRequire} from 'node:module'
+import {rm} from 'node:fs/promises'
+import {rmSync} from 'node:fs'
 import path from 'node:path'
 import {createNativeEngine} from '@githubnext/projections-engine/native'
 import type {Comparison} from '@githubnext/projections-engine'
@@ -9,7 +8,7 @@ import type {Extraction} from '../src/types.ts'
 import type {Diagnostic, Warned} from '../src/report.ts'
 import {installToolchain, packageRoot, runHelper} from './helper.ts'
 
-export {helper, installToolchain, runHelper} from './helper.ts'
+export {helper, installPackages, installToolchain, runHelper} from './helper.ts'
 
 /** A helper invocation; `checkout` is the repository checkout holding its installed packages. */
 export type HelperContext = Omit<ExtractorContext, 'toolchain'> & {checkout?: string}
@@ -77,29 +76,3 @@ export const modifiedLabels = (comparison: Comparison, after: Extraction): Set<s
       .filter(change => change.collection === 'entities' && change.status === 'modified')
       .flatMap(change => change.after.map(id => after.entities.find(entity => entity.id === id)?.label)),
   )
-
-/**
- * Installs workspace packages and their runtime dependency closure into a checkout's
- * flat `node_modules`, as the project's own package manager would, so nothing
- * resolves from the workspace above the checkout.
- */
-export async function installPackages(checkout: string, names: string[]): Promise<string> {
-  const pending: [name: string, from: string][] = names.map(name => [name, packageRoot])
-  const installed = new Set<string>()
-  while (pending.length) {
-    const [name, from] = pending.shift() as [string, string]
-    if (installed.has(name)) continue
-    installed.add(name)
-    // Not every package exports its manifest, so it is found the way Node walks `node_modules`.
-    const manifest = createRequire(path.join(from, 'package.json'))
-      .resolve.paths(name)
-      ?.map(directory => path.join(directory, name, 'package.json'))
-      .find(file => existsSync(file))
-    if (!manifest) throw new Error(`${name} is not installed in the workspace`)
-    const source = path.dirname(manifest)
-    await cp(source, path.join(checkout, 'node_modules', name), {recursive: true, dereference: true})
-    const {dependencies = {}} = JSON.parse(await readFile(manifest, 'utf8')) as {dependencies?: Record<string, string>}
-    for (const dependency of Object.keys(dependencies)) pending.push([dependency, source])
-  }
-  return checkout
-}

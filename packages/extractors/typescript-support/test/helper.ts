@@ -1,7 +1,8 @@
 // The bundled helper and a checkout to run it in, without the native Engine, so tests that only read the helper's own
 // output run without it.
 import {spawn} from 'node:child_process'
-import {cp, mkdir} from 'node:fs/promises'
+import {existsSync} from 'node:fs'
+import {cp, mkdir, readFile} from 'node:fs/promises'
 import {createRequire} from 'node:module'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -43,4 +44,30 @@ export async function runHelper(
     child.once('close', resolve)
   })
   return {status, stdout, stderr}
+}
+
+/**
+ * Installs workspace packages and their runtime dependency closure into a checkout's
+ * flat `node_modules`, as the project's own package manager would, so nothing
+ * resolves from the workspace above the checkout.
+ */
+export async function installPackages(checkout: string, names: string[]): Promise<string> {
+  const pending: [name: string, from: string][] = names.map(name => [name, packageRoot])
+  const installed = new Set<string>()
+  while (pending.length) {
+    const [name, from] = pending.shift() as [string, string]
+    if (installed.has(name)) continue
+    installed.add(name)
+    // Not every package exports its manifest, so it is found the way Node walks `node_modules`.
+    const manifest = createRequire(path.join(from, 'package.json'))
+      .resolve.paths(name)
+      ?.map(directory => path.join(directory, name, 'package.json'))
+      .find(file => existsSync(file))
+    if (!manifest) throw new Error(`${name} is not installed in the workspace`)
+    const source = path.dirname(manifest)
+    await cp(source, path.join(checkout, 'node_modules', name), {recursive: true, dereference: true})
+    const {dependencies = {}} = JSON.parse(await readFile(manifest, 'utf8')) as {dependencies?: Record<string, string>}
+    for (const dependency of Object.keys(dependencies)) pending.push([dependency, source])
+  }
+  return checkout
 }

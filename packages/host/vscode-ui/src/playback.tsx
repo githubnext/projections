@@ -9,16 +9,16 @@ import {percentScale} from './constants.js'
 
 const noop = () => undefined
 
-/**
- * The one play button's name, codicon and icon name (`data-icon`), by `playButton`: "Pause" while playing, else "Play
- * forward" or "Play backward" in `nextDirection`; under reduced motion "Show <after>" or "Show <before>".
- */
 /** Where playback is, as the slider reads it out: at the before side, at the after side, or in transition. */
 function positionText(position: number, beforeLabel: string, afterLabel: string): string {
   if (position === 0) return beforeLabel
   return position === 1 ? afterLabel : 'transition'
 }
 
+/**
+ * The one play button's name, codicon and icon name (`data-icon`), by `playButton`: "Pause" while playing, else "Play
+ * forward" or "Play backward" in `nextDirection`; under reduced motion "Show <after>" or "Show <before>".
+ */
 export function playButtonState(
   p: Pick<ProjectionController, 'playing' | 'nextDirection' | 'reducedMotion'>,
   beforeLabel: string,

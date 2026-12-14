@@ -138,10 +138,13 @@ in-flight requests two seconds before closing them so open long-polls never hang
 shutdown. Running `projections view --trust` (or
 `projections view show --trust`) replaces an untrusted viewer in place at the
 same port and token, so open pages — including the Copilot canvas — reconnect
-seamlessly. Once the new viewer is ready, the running one hands it its listening
-socket (`TOKEN/control/handover`: over a Unix socket on macOS and Linux,
-duplicated for the new process on Windows), then stops, so the port is never
-free for another process to take and catch the token. If the handover fails, the
+seamlessly. Before the new viewer starts anything else (so no process it starts
+can inherit the socket), the running one hands it its listening socket
+(`TOKEN/control/handover`: over a Unix socket in an owner-only directory on
+macOS and Linux, duplicated for the new process on Windows) and keeps serving on
+it. Once the new viewer is ready, it stops the old one and serves on the socket,
+so the port is never free for another process to take and catch the token. A
+viewer hands its socket to one replacement at a time. If the handover fails, the
 old viewer is stopped and the new one starts at its port with a new token.
 
 ### 2. The server owns the view state

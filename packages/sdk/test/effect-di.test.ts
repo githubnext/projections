@@ -91,7 +91,7 @@ test('the default composition names its passes, and extensions keep to their own
 
 // The runner's preload for an extractor it runs with `node`, which maps `@githubnext/projections-sdk/extractor` to its own.
 const preload = fileURLToPath(new URL('../../cli/node/register.cjs', import.meta.url))
-const storesModule = JSON.stringify(fileURLToPath(new URL('effect-di/stores.ts', import.meta.url)))
+const storesModule = JSON.stringify(new URL('effect-di/stores.ts', import.meta.url).href)
 
 /** Run `script` as a custom extractor with `node`, as the runner does: the request on stdin, the preload loaded. */
 function runExtractor(script: string, inputs: Record<string, string> = {}) {
@@ -133,11 +133,32 @@ await main()`,
   assert.equal(status, 1)
   assert.ok('failure' in output && typeof output.failure === 'object' && output.failure !== null && 'summary' in output.failure)
   // The loader stops at the first part of the path that isn't there.
-  assert.match(String(output.failure.summary), /effect-shop\/missing/u)
+  assert.match(String(output.failure.summary), /effect-shop[\\/]missing/u)
+})
+
+test('main preserves a throwing pass diagnostic and its pass name', () => {
+  const {status, stderr, output} =
+    runExtractor(`import {main, defaults, ExtractorFailure, PASS_SERVICES} from '@githubnext/projections-sdk/extractors/effect-di'
+await main(options => defaults(options).after(PASS_SERVICES, {
+  name: 'house-rules',
+  run() {
+    throw new ExtractorFailure('A service needs an owner', {message: 'Missing owner', path: 'shop.ts', line: 1}, 'Add an owner to the service')
+  },
+}))`)
+  assert.equal(status, 1)
+  assert.deepEqual(output, {
+    protocolVersion: 0,
+    failure: {
+      summary: 'Pass "house-rules" failed: A service needs an owner',
+      first: {message: 'Missing owner', path: 'shop.ts', line: 1},
+    },
+  })
+  assert.match(stderr, /Pass "house-rules" failed/u)
+  assert.match(stderr, /Add an owner to the service/u)
 })
 
 test('analyze reads the configuration its options name', async () => {
-  await assert.rejects(analyze(context(), {tsconfig: 'missing/tsconfig.json'}), /effect-shop\/missing/u)
+  await assert.rejects(analyze(context(), {tsconfig: 'missing/tsconfig.json'}), /effect-shop[\\/]missing/u)
 })
 
 test('analyses and runs started together take turns and match those run alone', async () => {

@@ -34,15 +34,28 @@ export class ExtractorFailure extends Error {
 
 /**
  * What the helper reports for `error`, whatever threw it: a failure it understood as it is, and any other (an entry
- * point it can't map to source, a configuration it can't read) summarized by its message's first line. Every failure
- * then reaches the runner with its reason rather than only the helper's exit status.
+ * point it can't map to source, a configuration it can't read) summarized by its message's first line. Wrapping errors
+ * retain the cause's diagnostic and add their messages as context. Every failure then reaches the runner with its
+ * reason rather than only the helper's exit status.
  */
 export function failureOf(error: unknown): ExtractorFailure {
   if (error instanceof ExtractorFailure) return error
-  const explanation = error instanceof Error ? error.message : String(error)
+  const contexts: string[] = []
+  const seen = new Set<unknown>()
+  let cause = error
+  while (cause instanceof Error && !(cause instanceof ExtractorFailure) && cause.cause !== undefined && !seen.has(cause.cause)) {
+    seen.add(cause)
+    contexts.push(cause.message)
+    cause = cause.cause
+  }
+  const explanation = cause instanceof Error ? cause.message : String(cause)
   const [line = ''] = explanation.split('\n', 1)
   const summary = line.trim() || 'The TypeScript helper failed without a message'
-  return new ExtractorFailure(summary, undefined, explanation, {cause: error})
+  const failure = cause instanceof ExtractorFailure ? cause : new ExtractorFailure(summary, undefined, explanation, {cause})
+  if (!contexts.length) return failure
+  return new ExtractorFailure([...contexts, failure.summary].join(': '), failure.first, [...contexts, failure.message].join('\n'), {
+    cause: error,
+  })
 }
 
 /** An extraction with the warnings reported beside it, which the runner takes off before it reads the extraction. */

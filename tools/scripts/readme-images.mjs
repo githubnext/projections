@@ -281,6 +281,8 @@ function imageOptions(document, theme, image) {
  * renaming them never crosses filesystems.
  */
 async function draw(document, name, image, extra = []) {
+  // Left by a run that stopped between the two, they would stop the CLI, which never overwrites a file.
+  for (const theme of themes) await rm(join(out, `${name}.${theme}.png`), {force: true})
   run(binary, [...imageOptions(document, themes.join(','), image), '--png', join(out, `${name}.png`), ...extra])
   for (const theme of themes) await rename(join(out, `${name}.${theme}.png`), join(out, `${name}-${theme}.png`))
 }

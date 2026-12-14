@@ -70,7 +70,9 @@ measurement a short `unit` (1–24 characters) and optionally a
 [card icon](../builtins/renderers/graph.md). An unknown icon leaves the text
 intact. The numbers share the right edge of the kind line and keep their space
 during playback. In Diff, `9 → 14 tests` shows the old count struck through and
-the new count beside it.
+the new count beside it. If the comparator records the difference as within
+tolerance, both numbers and the arrow stay neutral, without a strike or change
+colors. Volatile values beyond tolerance still show a change.
 
 ## What changed
 
@@ -89,9 +91,10 @@ short reason, set `presentation.kinds.<kind>.fields.<field>.phrase`. Declared
 phrases take precedence over inferred reasons. The same kind icon override
 applies in the header and the entry-point row.
 
-`go-request-flows` records `data.implementationDigest` for function bodies. The
-card says `Modified · implementation` instead of printing the digest. Compare
-two extractions made with the same version: introducing the digest itself is a
+`go-request-flows` records `data.implementationDigest` for each function's own
+body, not the bodies of helpers folded into its card. The card says
+`Modified · implementation` instead of printing the digest. Compare two
+extractions made with the same version: introducing the digest itself is a
 change in tracking, not evidence of a body edit.
 
 A caller can reach a new system without changing its own implementation. If the

@@ -235,9 +235,18 @@ function fitWords(words: readonly string[], room: number | undefined, line: (wor
   while (fitted.length > 1 || (fitted.length === 1 && fitted[0] !== '')) {
     const index = fitted.length - 1
     const word = words[index]!
-    for (let keep = word.length - 1; keep >= 1; keep--) {
-      fitted[index] = `${word.slice(0, keep).trimEnd()}…`
-      if (line(fitted) <= room) return fitted
+    const characters = Array.from(word)
+    let low = 0
+    let high = characters.length
+    while (high - low > 1) {
+      const keep = Math.floor((low + high) / 2)
+      fitted[index] = `${characters.slice(0, keep).join('').trimEnd()}…`
+      if (line(fitted) <= room) low = keep
+      else high = keep
+    }
+    if (low) {
+      fitted[index] = `${characters.slice(0, low).join('').trimEnd()}…`
+      return fitted
     }
     if (fitted.length === 1) fitted[0] = ''
     else fitted.pop()

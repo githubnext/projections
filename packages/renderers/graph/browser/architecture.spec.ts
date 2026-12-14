@@ -803,6 +803,42 @@ test('request flow header metrics keep the glyph beside its unit and show both v
   await expect(card.locator('.node-section')).toBeVisible()
 })
 
+test('a long request flow verdict fits without changing the implementation-only card tint', async ({page}) => {
+  const before = fixture('go-request-flows-before')
+  const after = {
+    ...before,
+    entities: before.entities.map(entity =>
+      entity.id.endsWith('.createOrder') ? {...entity, data: {...entity.data, implementationDigest: 'edited'}} : entity,
+    ),
+  }
+  const comparison = await compare(before, after)
+  const handler = comparison.changes.find(change => change.status === 'modified')
+  if (!handler) throw new Error('Expected an implementation change')
+  const reason = 'behind new flag enable_experimental_bulk_order_processing_for_warehouse_accounts'
+  const colors = async (annotated: boolean) => {
+    const metadata = annotated ? {annotations: {[handler.id]: reason}} : {}
+    const renderer = await openRenderer(page, {
+      renderer: 'architecture',
+      before,
+      after,
+      comparison: {...comparison, metadata},
+      comparisonMode: 'diff',
+      options: {reaches: true},
+    })
+    const card = renderer.frame.locator('.graph-node[data-entity-id$=".createOrder"]')
+    await expect(card.locator('.node-emphasis').first()).not.toHaveCSS('fill', 'none')
+    if (annotated) {
+      await expect(card.locator('.node-status text')).toHaveText(/^Modified · behind new flag .*…$/u)
+      await expect(card.locator('.node-status title')).toHaveText(`Modified · ${reason}`)
+      await expect(card).toHaveAttribute('aria-label', new RegExp(reason, 'u'))
+    }
+    return card
+      .locator('.node-emphasis, .node-section-fill, .node-footer-band')
+      .evaluateAll(parts => parts.map(part => [getComputedStyle(part).fill, getComputedStyle(part).stroke]))
+  }
+  expect(await colors(true)).toEqual(await colors(false))
+})
+
 test('a request flow card prefers the recorded verdict to the change sentence and inferred reach', async ({page}) => {
   const before = fixture('go-request-flows-before')
   const after = fixture('go-request-flows-after')

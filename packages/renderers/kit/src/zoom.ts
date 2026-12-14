@@ -9,9 +9,9 @@ export {zoomLimits, dotGridSpacing} from './constants.js'
  * zoom stay in the frame, and the stage scrolls to pan.
  */
 export const zoomControls = defineControls([
-  {id: 'zoom-out', label: 'Zoom out', type: 'action', icon: 'zoom-out', group: 'zoom'},
-  {id: 'zoom-fit', label: 'Fit to view', type: 'action', icon: 'fit', group: 'zoom'},
-  {id: 'zoom-in', label: 'Zoom in', type: 'action', icon: 'zoom-in', group: 'zoom'},
+  {id: 'zoom-out', label: 'Zoom out', type: 'action', icon: 'zoom-out', group: 'zoom', groupLabel: 'Zoom'},
+  {id: 'zoom-fit', label: 'Fit to view', type: 'action', icon: 'fit', group: 'zoom', groupLabel: 'Zoom'},
+  {id: 'zoom-in', label: 'Zoom in', type: 'action', icon: 'zoom-in', group: 'zoom', groupLabel: 'Zoom'},
 ])
 
 /** The largest zoom multiple for a stage fitted at `fit`. */

@@ -226,7 +226,7 @@ export function analysisFailure(
   // Without entry points the program is everything the tsconfig includes, so its tests and scripts fail it too.
   const guidance = [
     'Public API collection requires resolved dependencies and valid types.',
-    ...missingModules(errors, programs).map(({because, action}) => `${because.charAt(0).toUpperCase()}${because.slice(1)}: ${action}.`),
+    ...missingModules(errors, programs).map(({reason, action}) => `${reason}: ${action}.`),
     ...(unresolvedTypes.length
       ? [
           `Types the public API uses didn't resolve: ${unresolvedText(root, unresolvedTypes)}. Install the dependencies that declare them, or fix the names; TypeScript reports no error for them in a declaration file it skips under \`skipLibCheck\`.`,

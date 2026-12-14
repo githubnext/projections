@@ -78,9 +78,34 @@ export function requestedSettings<K extends keyof Settings>(
   return {...settings, [key]: next}
 }
 
+/**
+ * Each setting's `on…Change` handler, by name, written out: the type checks each against the options' own
+ * (`Controllable`), so none is missed or misspelled.
+ */
+const settingHandlers: {[K in SettingKey]: `on${Capitalize<K>}Change`} = {
+  position: 'onPositionChange',
+  holds: 'onHoldsChange',
+  playing: 'onPlayingChange',
+  loop: 'onLoopChange',
+  speed: 'onSpeedChange',
+  mode: 'onModeChange',
+  swipePosition: 'onSwipePositionChange',
+  highlighting: 'onHighlightingChange',
+  changesOnly: 'onChangesOnlyChange',
+  variedOnly: 'onVariedOnlyChange',
+  regeneratedOnly: 'onRegeneratedOnlyChange',
+  summaryFilter: 'onSummaryFilterChange',
+  connector: 'onConnectorChange',
+  search: 'onSearchChange',
+  selectedId: 'onSelectedIdChange',
+  rendererName: 'onRendererNameChange',
+  controlValues: 'onControlValuesChange',
+}
+
 /** Tells the embedder about a requested change, through the setting's `on…Change`, whether or not it controls it. */
 export function notifySetting<K extends keyof Settings>(options: ProjectionOptions, key: K, next: Settings[K]) {
-  const handler = (options as Record<string, unknown>)[`on${key[0]!.toUpperCase()}${key.slice(1)}Change`]
+  const name = (settingHandlers as Partial<Record<string, string>>)[key]
+  const handler = name === undefined ? undefined : (options as Record<string, unknown>)[name]
   if (typeof handler === 'function') (handler as (value: unknown) => void)(next)
 }
 

@@ -19,3 +19,7 @@ export const MAX_WARNINGS = 20
 
 /** The Rust SDK reader's text budget (report::MAX_TEXT_CHARS); keep full failure details on stderr, not in the report. */
 export const MAX_FAILURE_SUMMARY_CHARS = 1000
+/** The most files the helper lists in a revision before it gives up, so a stray build directory fails clearly rather than slowly. */
+export const MAX_INPUT_FILES = 50_000
+/** The most bytes `git ls-files` may write when the helper lists a checkout's files. */
+export const MAX_LISTING_BYTES = 64 * 1024 * 1024

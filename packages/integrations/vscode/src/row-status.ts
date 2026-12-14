@@ -61,11 +61,13 @@ export function rowStatus(status: string, choice?: string): RowStatus {
       return {description: 'needs trust', tooltip: 'Runs repository code: trust the workspace to compare it.'}
     case 'failed':
       return {description: 'failed', color: rowColors.failed, tooltip: 'It failed: open it to see why.'}
+    case 'extracting…':
+      return {description: status, tooltip: `Extracting…${on}`}
+    case 'comparing…':
+      return {description: status, tooltip: `Comparing…${on}`}
     default:
-      return {
-        description: status,
-        tooltip: `${status[0]?.toUpperCase() ?? ''}${status.slice(1)}${on}`,
-      }
+      // A status nothing words is shown as written: no casing is derived from it.
+      return {description: status, tooltip: `${status}${on}`}
   }
 }
 

@@ -7,7 +7,7 @@ import {MAX_FAILURE_SUMMARY_CHARS} from './constants.ts'
 function failureSummary(message: string): string {
   const [line = ''] = message.split(/[\r\n\u2028\u2029]/u, 1)
   const text = line.trim() || 'The TypeScript helper failed without a message'
-  const characters = [...text]
+  const characters = Array.from(text)
   return characters.length > MAX_FAILURE_SUMMARY_CHARS ? `${characters.slice(0, MAX_FAILURE_SUMMARY_CHARS).join('')}\u2026` : text
 }
 

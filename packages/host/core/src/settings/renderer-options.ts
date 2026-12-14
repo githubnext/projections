@@ -5,12 +5,6 @@ import type {SettingsEntry, SettingsGroup, SettingsSubmenu} from '../settings.js
 /** Most renderer option groups shown as their own submenus; more share one submenu, so the top level stays short. */
 export const maxRendererSubmenus = 2
 
-/** A group ID as words, for a group that declares no label: `exclude-files` is "Exclude files". */
-const humanize = (id: string) => {
-  const words = id.replaceAll(/[-_.]+/gu, ' ').trim()
-  return words ? words[0]!.toUpperCase() + words.slice(1) : id
-}
-
 /** One declared control as a settings entry. */
 function controlEntry(p: ProjectionController, control: RendererControl): SettingsEntry {
   const value = p.controlValues[control.id]
@@ -90,7 +84,7 @@ function uniqueLabel(label: string, taken: Set<string>): string {
 
 /**
  * The renderer's option groups: one per declared `group` (in declaration order), labeled by a control's
- * `groupLabel`, else the lone control's label, else the group's ID as words. Ungrouped controls share one group,
+ * `groupLabel`, else the lone control's label, else the group's ID as written. Ungrouped controls share one group,
  * "<Renderer> options" (or the lone control's label). Labels are unique among themselves and `taken`.
  */
 export function rendererOptionGroups(
@@ -107,7 +101,7 @@ export function rendererOptionGroups(
   return [...byGroup].map(([key, members]) => {
     const declared = members.find(control => control.groupLabel)?.groupLabel
     const lone = members.length === 1 ? members[0]!.label : undefined
-    const label = key === ungrouped ? (declared ?? lone ?? `${rendererTitle ?? 'Renderer'} options`) : (declared ?? lone ?? humanize(key))
+    const label = key === ungrouped ? (declared ?? lone ?? `${rendererTitle ?? 'Renderer'} options`) : (declared ?? lone ?? key)
     return {id: key === ungrouped ? 'options' : key, label: uniqueLabel(label, taken), controls: members}
   })
 }

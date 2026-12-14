@@ -23,6 +23,10 @@ function described(value) {
   return made === Object || !made ? 'an object' : article(made.name)
 }
 // src/extractor/subject.ts
+/** Whether `value` is an array of strings, as `missingInputs` is: anything else is left for the runner to report. */
+function isStrings(value) {
+  return Array.isArray(value) && value.every(item => typeof item === 'string')
+}
 /** UTF-8 byte order, as the Rust SDK and Python sort paths. */
 function byBytes(a, b) {
   return Buffer.compare(Buffer.from(a), Buffer.from(b))
@@ -81,15 +85,16 @@ function globExpression(pattern) {
   return new RegExp(`${source}$`, 'u')
 }
 /**
- * `document` with what the extractor found of its subject: the anchors it lacks added to `missingInputs`, and, when it
- * checked any and `document` doesn't report `presence` itself, `presence`: `absent` when none exists, else `present`.
- * Fails when none exists but `document` has items: an absent subject has none.
+ * `document` with what the extractor found of its subject: the anchors it lacks added to `missingInputs` (their union
+ * with those it gives, in byte order), and, when it checked any and `document` doesn't report `presence` itself,
+ * `presence`: `absent` when none exists, else `present`. A `missingInputs` that isn't an array of strings is left as
+ * given, for the runner to report. Fails when none exists but `document` has items: an absent subject has none.
  */
 function withSubject(document) {
   const subject = currentSubject()
   if (subject.missing.size) {
     const given = document.missingInputs
-    if (given === void 0 || Array.isArray(given))
+    if (given === void 0 || isStrings(given))
       document.missingInputs = [.../* @__PURE__ */ new Set([...(given ?? []), ...subject.missing])].toSorted(byBytes)
   }
   if (subject.checked && document.presence === void 0) {

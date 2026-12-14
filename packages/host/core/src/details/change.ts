@@ -1,4 +1,5 @@
 import type {Row, ViewSubject} from '../model.js'
+import {interpretationText} from './interpretation-words.js'
 
 /** A change's hue: the renderer tokens' `color-<hue>-muted` fill and `color-<hue>-border` edge. */
 export type ChangeHue = 'added' | 'removed' | 'modified' | 'moved'
@@ -30,11 +31,6 @@ const compatibilityWords: Record<string, string> = {
   compatible: 'Compatible',
   unknown: 'Compatibility unknown',
 }
-/** `scope-broadened` as "Scope broadened". */
-const humanize = (name: string) => {
-  const words = name.replaceAll(/[-_]+/gu, ' ').trim()
-  return words ? `${words[0]!.toUpperCase()}${words.slice(1)}` : ''
-}
 
 /**
  * The comparator's classification of a change, as words, from the comparison's metadata conventions:
@@ -57,13 +53,13 @@ export function changeTags(subject: ViewSubject, rowId: string): string[] {
   const runtime = metadata.runtimePolicy
   const interpretations = isRecord(runtime) && isRecord(runtime.interpretations) ? runtime.interpretations : undefined
   const names = interpretations && Object.hasOwn(interpretations, rowId) ? interpretations[rowId] : undefined
-  if (Array.isArray(names)) for (const name of names) if (typeof name === 'string' && humanize(name)) tags.push(humanize(name))
+  if (Array.isArray(names)) for (const name of names) if (typeof name === 'string' && name.trim()) tags.push(interpretationText(name))
   const agentic = metadata.agenticWorkflows
   const findings = isRecord(agentic) && isRecord(agentic.interpretations) ? agentic.interpretations : undefined
   const found = findings && Object.hasOwn(findings, rowId) ? findings[rowId] : undefined
   if (Array.isArray(found)) {
     for (const finding of found) {
-      if (isRecord(finding) && typeof finding.name === 'string' && humanize(finding.name)) tags.push(humanize(finding.name))
+      if (isRecord(finding) && typeof finding.name === 'string' && finding.name.trim()) tags.push(interpretationText(finding.name))
     }
   }
   return [...new Set(tags)]

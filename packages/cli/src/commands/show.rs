@@ -54,7 +54,7 @@ pub struct Show {
     /// Present a saved extraction or comparison document instead of running extractors; with -p, an extractor's raw output, which the working tree's definition of that projection normalizes, digests and validates
     #[arg(long, value_name = "FILE", conflicts_with_all = ["revision", "all", "definition_revision", "container_image"])]
     pub from: Option<PathBuf>,
-    /// With --from and --png, --frames or --html, a folder laid out as .github/projections that holds the saved document's custom renderer as a built bundle (index.html and renderer.json) [default: the repository's renderer at the document's revision, else in the working tree, else a projections folder beside the document's documents/ folder]
+    /// With --from and --png, --apng, --frames or --html, a folder laid out as .github/projections that holds the saved document's custom renderer as a built bundle (index.html and renderer.json) [default: the repository's renderer at the document's revision, else in the working tree, else a projections folder beside the document's documents/ folder]
     #[arg(long, value_name = "DIR", requires = "from")]
     pub projections: Option<PathBuf>,
     #[command(flatten)]

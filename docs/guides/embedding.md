@@ -16,13 +16,13 @@ These are the supported ways to present them today:
 - **Two saved extractions, compared.**
   `projections compare --before-extraction before.json --after-extraction after.json`
   compares them without a repository or running any extractor; add
-  `--output comparison.json` to save the comparison and `--html`, `--png` or
-  `--frames` to present it. The
+  `--output comparison.json` to save the comparison and `--html`, `--png`,
+  `--apng` or `--frames` to present it. The
   [saved comparison example](../../examples/saved-comparison/README.md) runs it
   on two saved extractions.
 - **A saved comparison, again.** `projections show --from comparison.json`
-  presents a saved extraction or comparison as text, or with `--html`, `--png`
-  or `--frames`, without running anything.
+  presents a saved extraction or comparison as text, or with `--html`, `--png`,
+  `--apng` or `--frames`, without running anything.
 - **On your machine.** `projections view --document comparison.json --open`
   opens the viewer on a saved document. It serves loopback only, for the person
   at that machine, so it isn't a way to host a viewer for others. In VS Code,

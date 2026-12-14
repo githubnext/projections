@@ -6,6 +6,7 @@
 // - a conditional that picks an ending (`count === 1 ? '' : 's'`, `many ? 's' : ''`);
 // - the names of the word rules this rule replaced (`humanizeKind`, `pluralWord`, `pluralKind`, `pluralOf`,
 //   `kindWords`, `adjectivalKind`, `sentenceCase`), so none comes back under its old name.
+import {noDerivedCasing} from './casing-rule.mjs'
 
 /** Endings a template could add to the value before it. */
 const endings = /^(?:s|es|ies)(?![\p{L}\p{N}])/u
@@ -88,4 +89,4 @@ const noDerivedPlurals = {
   },
 }
 
-export const wordsPlugin = {rules: {'no-derived-plurals': noDerivedPlurals}}
+export const wordsPlugin = {rules: {'no-derived-plurals': noDerivedPlurals, 'no-derived-casing': noDerivedCasing}}

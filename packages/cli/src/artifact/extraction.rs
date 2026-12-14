@@ -4,32 +4,24 @@ use anyhow::{Context, Result, ensure};
 use serde_json::{Map, Value, json};
 
 use super::{
-    fields, identifier, object, text, validate_definition, validate_execution,
+    FieldError, fields, identifier, object, text, validate_definition, validate_execution,
     values::{hex, reproducibility, strings},
 };
 
+/// The revision's path in a saved extraction, where its errors point.
+const REVISION_POINTER: &str = "/provenance/revision";
+
+/// A saved extraction's revision, checked by the engine's one rule
+/// ([`projections_engine::revision`]) that every host applies too.
 pub(super) fn revision(value: &Value) -> Result<Value> {
-    fields(value, &["kind", "ref", "commit", "dirty"], "provenance.revision")?;
-    let kind = value["kind"].as_str().context("Unsupported repository revision kind")?;
-    ensure!(matches!(kind, "commit" | "working-tree"), "Unsupported repository revision kind");
-    let commit = text(&value["commit"], "repository commit")?;
-    let dirty = value["dirty"]
-        .as_bool()
-        .context("Revision requires an immutable Git commit and actual dirty flag")?;
-    ensure!(
-        hex(commit, &[40, 64]),
-        "Revision requires an immutable Git commit and actual dirty flag"
-    );
-    let reference = text(&value["ref"], "repository ref")?;
-    if kind == "commit" {
-        ensure!(
-            !dirty && reference == commit,
-            "Commit extraction provenance must be clean and use its immutable commit as ref"
-        );
-    } else {
-        ensure!(reference == "working-tree", "Working-tree provenance must use working-tree ref");
-    }
-    Ok(json!({"kind": kind, "ref": reference, "commit": commit, "dirty": dirty}))
+    projections_engine::validate_revision(value, REVISION_POINTER).map_err(|failure| {
+        let diagnostic = &failure[0];
+        FieldError {
+            pointer: diagnostic.path.clone(),
+            message: format!("provenance.revision: {}", diagnostic.message),
+        }
+        .into()
+    })
 }
 
 pub(super) fn sha256_digest(value: &Value, label: &str) -> Result<String> {

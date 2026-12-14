@@ -211,7 +211,8 @@ test('concurrent projects use their own compiler, program and explicitly selecte
   ]
   const files = projects.flatMap(({name}) => [`${name}/index.ts`, `${name}/tsconfig.${name}.json`])
   const contexts = await Promise.all(
-    projects.map(async ({name}) => {
+    projects.map(async project => {
+      const {name} = project
       await cp(new URL(`fixtures/effect-compilers/${name}/`, import.meta.url), path.join(root, name), {recursive: true})
       const directory = path.join(root, name, 'node_modules/typescript')
       await mkdir(directory, {recursive: true})
@@ -235,7 +236,7 @@ module.exports = {
 `,
       )
       const base = context()
-      return {
+      const item: ExtractorContext = {
         ...base,
         files,
         toolchain: {checkout: root},
@@ -248,6 +249,7 @@ module.exports = {
           },
         },
       }
+      return {project, item}
     }),
   )
   const examine = async (item: ExtractorContext, name: string) => {
@@ -263,21 +265,25 @@ module.exports = {
     )
     return {analysis, extraction}
   }
-  const concurrent = await Promise.all(contexts.map((item, index) => examine(item, projects[index]!.name)))
-  for (const [index, {analysis, extraction}] of concurrent.entries()) {
-    const {name, strict} = projects[index]!
+  // TypeScript names files with forward slashes on every platform.
+  const entryFile = (name: string) => path.join(root, name, 'index.ts').split(path.sep).join('/')
+  const concurrent = await Promise.all(contexts.map(async ({project, item}) => ({project, item, ...(await examine(item, project.name))})))
+  for (const {project, item, analysis, extraction} of concurrent) {
+    const {name, strict} = project
     assert.equal(analysis.compiler.version, name)
     assert.deepEqual(
       analysis.project.sources.map(({source}) => source.fileName),
-      [path.join(root, name, 'index.ts')],
+      [entryFile(name)],
     )
     assert.equal(analysis.project.context.input.projection.definition.inputs?.tsconfig, `${name}/tsconfig.${name}.json`)
     for (const program of analysis.project.programs) {
       assert.equal(program.getCompilerOptions().locale, name)
       assert.equal(program.getCompilerOptions().strict, strict)
-      assert.deepEqual(program.getRootFileNames(), [path.join(root, name, 'index.ts')])
+      assert.deepEqual(program.getRootFileNames(), [entryFile(name)])
     }
-    assert.deepEqual(extraction, (await examine(contexts[index]!, name)).extraction)
+    assert.deepEqual(extraction, (await examine(item, name)).extraction)
   }
-  assert.notEqual(concurrent[0]!.analysis.compiler, concurrent[1]!.analysis.compiler)
+  const [first, second] = concurrent
+  assert.ok(first && second)
+  assert.notEqual(first.analysis.compiler, second.analysis.compiler)
 })

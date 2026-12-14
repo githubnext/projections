@@ -43,11 +43,16 @@ function versions(label: string, {before, after}: {before: string; after: string
   return ` (${label}${codeSpan(before)} → ${codeSpan(after)})`
 }
 
-/** What one difference says, lowercase, to join with the others. */
-function clause(difference: AttributionDifference): string {
-  if (difference.part === 'configuration') return `the extractor's configuration changed (${configurationFiles(difference)})`
-  if (difference.part === 'identity') return `the extractor writes IDs differently${versions('identity version ', difference)}`
-  return `a different Projections release extracted each side${versions('', difference)}`
+/** What one difference says, to join with the others: mid-sentence, or as the lead's first clause (`first`). */
+function clause(difference: AttributionDifference, first = false): string {
+  // The first clause starts the lead, so it is written out in a sentence's case: no case is derived from the text.
+  if (difference.part === 'configuration') {
+    return `${first ? 'The' : 'the'} extractor's configuration changed (${configurationFiles(difference)})`
+  }
+  if (difference.part === 'identity') {
+    return `${first ? 'The' : 'the'} extractor writes IDs differently${versions('identity version ', difference)}`
+  }
+  return `${first ? 'A' : 'a'} different Projections release extracted each side${versions('', difference)}`
 }
 
 /** What the differences may account for, given how many changes the comparison asks its reviewer to look at. */
@@ -72,7 +77,7 @@ function note(unrecorded: ComparisonAttribution['unrecorded']): string | undefin
  * its `reviewable` changes (`ComparisonReview.reviewable`; without a review, the changes aren't counted).
  */
 export function attributionNotices(attribution: ComparisonAttribution, reviewable: number | undefined): AttributionNotices {
-  const said = attribution.differences.map(clause)
+  const said = attribution.differences.map(difference => clause(difference))
   const lead = said.length > 0 ? `${leadClauses(attribution)}${consequence(reviewable, said.length === 1 ? 'it' : 'them')}.` : undefined
   const unrecorded = note(attribution.unrecorded)
   return {...(lead ? {lead} : {}), ...(unrecorded ? {note: unrecorded} : {})}
@@ -80,10 +85,7 @@ export function attributionNotices(attribution: ComparisonAttribution, reviewabl
 
 /** The lead's opening, what differs, up to what it may account for: `The extractor's configuration changed (`a`): `. */
 function leadClauses(attribution: ComparisonAttribution): string {
-  return `${attribution.differences
-    .map(clause)
-    .join('; ')
-    .replace(/^./u, first => first.toUpperCase())}: `
+  return `${attribution.differences.map((difference, index) => clause(difference, index === 0)).join('; ')}: `
 }
 
 /** A view's attribution notices, from its comparison's attribution and review; none for an extraction or without one. */

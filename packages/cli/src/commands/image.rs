@@ -1,4 +1,4 @@
-//! The image options of `show` and `compare` (`--png`, `--frames` and how they draw), and drawing a document with
+//! The image options of `show` and `compare` (`--png`, `--frames`, `--apng` and how they draw), and drawing a document with
 //! its real renderer in a headless browser; and `--html`, the document as one self-contained interactive page.
 
 use std::{
@@ -12,7 +12,7 @@ use clap::{Args, ValueEnum};
 use serde_json::{Value, json};
 
 use crate::{
-    assets, browser, html_export,
+    apng, assets, browser, html_export,
     runtime::{DefinitionSource, Runner},
     snapshot,
 };
@@ -66,9 +66,14 @@ impl Png {
         self.height.unwrap_or(800)
     }
 
-    /// Whether it writes anything with the document's renderer: an image, frames or a page.
+    /// Whether it writes anything with the document's renderer: an image, frames, an animation or a page.
     pub fn draws(&self) -> bool {
-        self.png.is_some() || self.frames.is_some() || self.html.is_some()
+        self.png.is_some() || self.plays() || self.html.is_some()
+    }
+
+    /// Whether it records the playback of a comparison: as frames, an animated PNG or both.
+    fn plays(&self) -> bool {
+        self.frames.is_some() || self.apng.is_some()
     }
 
     /// The focus `--focus`, `--entity` and `--fit` ask for.
@@ -85,19 +90,26 @@ impl Png {
 }
 
 #[derive(Args)]
-#[command(next_help_heading = "Image", group(clap::ArgGroup::new("image").args(["png", "frames"])))]
+#[command(
+    next_help_heading = "Image",
+    group(clap::ArgGroup::new("image").args(["png", "frames", "apng"]).multiple(true)),
+    group(clap::ArgGroup::new("playback").args(["frames", "apng"]).multiple(true))
+)]
 pub struct Png {
     /// Also draw it with its real renderer in a headless browser, to a new PNG FILE
-    #[arg(long, value_name = "FILE", conflicts_with = "frames")]
+    #[arg(long, value_name = "FILE", conflicts_with_all = ["frames", "apng"])]
     pub png: Option<PathBuf>,
     /// Also write it to a new self-contained HTML FILE that presents it with its real renderer, interactively, from file:// with no server or network. The image options don't apply to it
     #[arg(long, value_name = "FILE")]
     pub html: Option<PathBuf>,
-    /// Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, as PNG frames in the new directory DIR with frames.json, which lists each frame's file, progress, direction and duration; a hold is one frame
+    /// Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, to a new animated PNG FILE that loops forever and shows each frame for its duration; a hold is one frame. Browsers and GitHub play it; a viewer without animated PNG support shows its first frame
+    #[arg(long, value_name = "FILE", conflicts_with_all = ["progress", "side"])]
+    pub apng: Option<PathBuf>,
+    /// Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, as PNG frames in the new directory DIR with frames.json, which lists each frame's file, progress, direction and duration; a hold is one frame. --apng writes the same playback as one animated PNG
     #[arg(long, value_name = "DIR", conflicts_with_all = ["progress", "side"])]
     pub frames: Option<PathBuf>,
-    /// Frames a second that --frames samples playback at
-    #[arg(long, value_name = "FPS", default_value_t = 12.0, requires = "frames")]
+    /// Frames a second that --apng and --frames sample playback at
+    #[arg(long, value_name = "FPS", default_value_t = 12.0, requires = "playback")]
     pub fps: f64,
     #[arg(long, value_enum, default_value = "light", requires = "image")]
     pub theme: Theme,
@@ -225,7 +237,7 @@ pub(super) async fn draw_with(
             },
         )?;
     }
-    if png.png.is_none() && png.frames.is_none() {
+    if png.png.is_none() && !png.plays() {
         return Ok(Drawn::Complete);
     }
     let timeout = png.timeout.map_or_else(|| snapshot::paint_timeout(&document), Duration::from_secs);
@@ -272,13 +284,18 @@ pub(super) async fn draw_with(
         timeout,
         cancel,
     };
-    if let Some(directory) = &png.frames {
+    if png.plays() {
         let recording = snapshot::record(request, 1000.0 / png.fps).await?;
         for notice in &recording.notices {
             eprintln!("projections: note: {notice}");
         }
-        write_frames(directory, &recording.frames)?;
-        eprintln!("Wrote {} frames to {}", recording.frames.len(), directory.display());
+        if let Some(directory) = &png.frames {
+            write_frames(directory, &recording.frames)?;
+            eprintln!("Wrote {} frames to {}", recording.frames.len(), directory.display());
+        }
+        if let Some(path) = &png.apng {
+            write_apng(path.clone(), recording.frames).await?;
+        }
         return Ok(Drawn::Complete);
     }
     let path = png.png.as_ref().expect("an image output");
@@ -328,6 +345,31 @@ fn write_frames(directory: &Path, frames: &[snapshot::PlaybackFrame]) -> Result<
     crate::create_file(&directory.join("frames.json"), &manifest)
 }
 
+/// Writes recorded frames to the new animated PNG `path`, saying how many frames and bytes it holds.
+async fn write_apng(path: PathBuf, frames: Vec<snapshot::PlaybackFrame>) -> Result<()> {
+    let recorded = frames.len();
+    let animation = tokio::task::spawn_blocking(move || {
+        let frames: Vec<_> = frames
+            .iter()
+            .map(|frame| apng::Frame {
+                png: &frame.png,
+                duration_ms: frame.duration_ms,
+            })
+            .collect();
+        apng::encode(&frames, apng::FOREVER)
+    })
+    .await
+    .context("Animated PNG encoding task failed")??;
+    crate::create_file(&path, &animation.bytes)?;
+    eprintln!(
+        "Wrote {} ({} frames of {recorded} recorded, {})",
+        path.display(),
+        animation.frames,
+        html_export::size(animation.bytes.len())
+    );
+    Ok(())
+}
+
 /// Fails when the image options are out of range or don't apply.
 fn check_drawing(png: &Png, comparison: bool) -> Result<()> {
     snapshot::validate_settings(
@@ -338,12 +380,12 @@ fn check_drawing(png: &Png, comparison: bool) -> Result<()> {
         Duration::from_secs(png.timeout.unwrap_or(60)),
     )?;
     ensure!(
-        comparison || (png.mode.is_none() && png.progress.is_none() && png.side.is_none() && png.frames.is_none()),
-        "--mode, --progress, --side and --frames apply to comparisons"
+        comparison || (png.mode.is_none() && png.progress.is_none() && png.side.is_none() && !png.plays()),
+        "--mode, --progress, --side, --frames and --apng apply to comparisons"
     );
     ensure!(
-        png.frames.is_none() || matches!(png.mode, None | Some(ImageMode::Animated)),
-        "--frames draws the animated playback, not --mode side-by-side or diff"
+        !png.plays() || matches!(png.mode, None | Some(ImageMode::Animated)),
+        "--frames and --apng draw the animated playback, not --mode side-by-side or diff"
     );
     ensure!(
         png.fps.is_finite() && (1.0..=60.0).contains(&png.fps),
@@ -370,20 +412,28 @@ pub(super) fn ready_to_draw(png: &Png, comparison: Option<bool>) -> Result<()> {
             path.display()
         );
         ensure!(
-            png.png.as_ref() != Some(path) && png.frames.as_ref() != Some(path),
+            ![&png.png, &png.frames, &png.apng].contains(&&Some(path.clone())),
             "--html and the image need different paths"
         );
     }
-    if let Some(path) = png.png.as_ref().or(png.frames.as_ref()) {
-        if let Some(comparison) = comparison {
-            check_drawing(png, comparison)?;
-        }
+    let images: Vec<&PathBuf> = [&png.png, &png.frames, &png.apng].into_iter().flatten().collect();
+    if images.is_empty() {
+        return Ok(());
+    }
+    ensure!(
+        png.frames.is_none() || png.frames != png.apng,
+        "--frames and --apng need different paths"
+    );
+    if let Some(comparison) = comparison {
+        check_drawing(png, comparison)?;
+    }
+    for path in images {
         ensure!(
             std::fs::symlink_metadata(path).is_err(),
             "{} already exists; images never overwrite files",
             path.display()
         );
-        browser::find(png.browser.as_deref())?;
     }
+    browser::find(png.browser.as_deref())?;
     Ok(())
 }

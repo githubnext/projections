@@ -17,6 +17,7 @@ mod azure;
 pub mod cap;
 mod committed;
 mod comparators;
+mod covered;
 mod django;
 mod dotnet;
 mod efcore;
@@ -152,7 +153,9 @@ fn generic(patterns: &[Value]) -> bool {
 /// several, one per matching file), specific ones first. Files
 /// `.gitattributes` marks vendored or generated propose nothing, and a
 /// candidate of the whole repository excludes them. A candidate whose
-/// extractor or ID an authored definition already uses is marked `adopted`.
+/// extractor or ID an authored definition already uses is marked `adopted`; one
+/// whose files the `execution.scope` of a definition of the repository's own
+/// command holds is listed as not proposed.
 pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
     requested(runner, root, &[])
 }
@@ -317,11 +320,14 @@ pub fn explored(runner: &Runner, root: &Path, ids: &[String]) -> Result<Explored
         }
     }
     specific.extend(general);
-    let (mut specific, not_proposed) = not_proposed::split(specific);
+    let (mut specific, mut not_proposed) = not_proposed::split(specific);
     django::named(&mut specific, ids, root, &listing);
     let mut specific = ids::usable(specific);
     // Each proposal guessed adoption its own way (some by extractor alone); count them all by what they read.
     named::recount(&mut specific, &definitions);
+    // A candidate whose files a projection of the repository's own command already reads, by its scope, isn't proposed.
+    let (mut specific, covered) = covered::split(specific, &definitions, ids);
+    not_proposed.extend(covered);
     django::prefer_migrations(&mut specific, ids, &subjects);
     needs::find(root, &every, &mut specific);
     steps::scope(root, &mut specific);

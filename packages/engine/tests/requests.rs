@@ -122,6 +122,7 @@ fn every_operation_rejects_unknown_fields() {
             json!({"before": extraction, "after": extraction, "comparison": {}}),
         ),
         ("attribute", json!({"before": {}, "after": {}})),
+        ("validate-revision", json!({"revision": {}})),
     ] {
         value["version"] = json!(0);
         value["operation"] = json!(operation);

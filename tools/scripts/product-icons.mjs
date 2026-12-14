@@ -42,6 +42,9 @@ export const geometry = {
 export const codepoints = {mark: 0xe000, extractor: 0xe001, comparator: 0xe002, renderer: 0xe003}
 export const parts = /** @type {const} */ (['extractor', 'comparator', 'renderer'])
 
+/** Each part's name as an icon's label, written out. */
+const partLabels = {extractor: 'Extractor', comparator: 'Comparator', renderer: 'Renderer'}
+
 const round = value => Math.round(value * 1000) / 1000
 const turn = {horizontal: ([x, y]) => [x, y], rotated: ([x, y]) => [15 - y, x]}[orientation]
 const point = (x, y) => turn([x, y]).map(round)
@@ -74,7 +77,7 @@ export function primitives(part, {dot, gap, angle, outer, middle, dashes} = geom
 export function svg(part, {color = 'currentColor', width = 1, label = false} = {}) {
   const {dots, strokes} = primitives(part)
   const d = strokes.map(({from, to}) => `M${from.join(' ')}L${to.join(' ')}`).join('')
-  const name = part[0].toUpperCase() + part.slice(1)
+  const name = partLabels[part] ?? part
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"${label ? ` width="16" height="16" role="img" aria-label="${name}"` : ''}>`,
     `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/>`,

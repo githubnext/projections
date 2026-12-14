@@ -88,6 +88,10 @@ test('release assets follow GitHub CLI precompiled extension names; tags come fr
   assert.equal(expectedDigest(sums, 'gh-projections-darwin-arm64'), 'b'.repeat(64))
   assert.throws(() => expectedDigest(sums, 'gh-projections-windows-amd64.exe'), /exactly once/u)
   assert.throws(() => expectedDigest(sums + sums, 'gh-projections-linux-amd64'), /exactly once/u)
+  // A release's <asset>.sha256 as release-checksums.mjs writes it, one sha256sum line, and as dist 0.34.0 wrote it,
+  // marked binary with a blank line after it.
+  assert.equal(expectedDigest(`${'c'.repeat(64)}  gh-projections-linux-arm64\n`, 'gh-projections-linux-arm64'), 'c'.repeat(64))
+  assert.equal(expectedDigest(`${'c'.repeat(64)} *gh-projections-linux-arm64\n\n`, 'gh-projections-linux-arm64'), 'c'.repeat(64))
 })
 
 test('a major tag installs its newest stable release, never a prerelease, draft or later major', () => {

@@ -137,13 +137,19 @@ function definitionLabel(path: string): string {
  * Definition view shows it as it is, and Go to Source… flattens it (`sourceItems`); the extension says which optional
  * files exist.
  */
+/** Each part's group in the tree, written out. */
+const partGroups = {extractor: 'Extractor', comparator: 'Comparator', renderer: 'Renderer'} as const satisfies Record<
+  string,
+  DefinitionNode['group']
+>
+
 export function definitionModel(input: DefinitionInput): DefinitionNode[] {
   const nodes: DefinitionNode[] = []
   if (input.definition) {
     nodes.push({kind: 'definition', group: 'Definition', label: definitionLabel(input.definition), file: input.definition, children: []})
   }
   for (const part of input.parts) {
-    const group = (part.part[0]!.toUpperCase() + part.part.slice(1)) as DefinitionNode['group']
+    const group = partGroups[part.part]
     const children: DefinitionNode[] = []
     if (part.part === 'comparator' && part.file && input.comparatorTests) {
       children.push({kind: 'tests', group, label: baseName(input.comparatorTests), file: input.comparatorTests, children: []})

@@ -2,7 +2,7 @@
 # Each entry lists a file, its exact count, and why an error means absence or drops only an optional detail.
 # Higher counts fail (new sites need a reason), and lower counts fail too so stale entries get pruned.
 allow:
-  - path: packages/extractors/typescript-support/src/worker.ts
+  - path: packages/extractors/typescript-support/src/listing.ts
     count: 1
     reason: Probes paths listed by git; a path that fails lstat was removed and cannot be read.
   - path: packages/host/core/src/targets/encoding.ts

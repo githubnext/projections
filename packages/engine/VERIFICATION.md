@@ -1,11 +1,9 @@
 # Verifying the Engine
 
-The Engine decides whether an extraction or a comparison is valid, so a few of
-its promises must never break, whatever a comparator, an extractor or a future
-change does. This document is their intent artifact, in the style of
-[PDD Kit](https://githubnext.com/projects/pdd-kit/) (Proof-Driven Development):
-each promise in plain language, the decisions behind its exact wording, and what
-holds it, labelled by the kind of assurance it rests on.
+The Engine decides whether an extraction or a comparison is valid. Its promises
+must hold regardless of the comparator or extractor. This guide states each
+promise in plain language, explains its wording and labels the evidence that
+supports it.
 
 | Label        | Meaning                                                                                          |
 | ------------ | ------------------------------------------------------------------------------------------------ |

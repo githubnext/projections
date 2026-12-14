@@ -1,8 +1,7 @@
-// The mutation check, as PDD Kit runs it: each mutant plants one bug aimed at
-// one `ensures` clause in a scratch copy of the crate, and Verus must reject
-// it on that clause. A mutant Verus accepts means its clause constrains
-// nothing. The mutants are in ../mutants/<module>.mjs, one file per module of
-// src/; verify.mjs runs this after the proofs.
+// Each mutant targets one `ensures` clause in a scratch copy of the crate.
+// Verus must reject the mutant for the expected reason. The mutants are in
+// ../mutants/<module>.mjs, one file per module of src/. The verify.mjs script
+// runs this check after the proofs.
 //
 // Each mutant replaces `from` with `to` in its module (every occurrence, so a
 // specification and its code can change together), then each `also` pair,

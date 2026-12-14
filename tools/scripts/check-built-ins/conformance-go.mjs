@@ -7,7 +7,7 @@ import {goImportPath, languages} from './library.mjs'
 /** The Example functions `go test` runs: those with an output comment. Without one, an example is only compiled. */
 function runnableExamples(source) {
   const names = new Set()
-  for (const match of source.matchAll(/^func\s+(Example\w*)\s*\(/gmu)) {
+  for (const match of source.matchAll(/^func\s+(Example(?![a-z])\w*)\s*\(/gmu)) {
     const end = source.indexOf('\n}', match.index)
     if (/^\s*\/\/\s*(?:Unordered output|Output):/mu.test(source.slice(match.index, end < 0 ? source.length : end))) {
       names.add(match[1])
@@ -44,12 +44,13 @@ export function goUses(repo, source, libraries, composition) {
   const functions = [...code.matchAll(/^func\s+(\w+)\s*(?:\[[^\]\n]*\])?\(/gmu)].map(match =>
     functionAt(code, match, match[1], closing(code, match.index + match[0].length - 1)),
   )
-  const tests = functions.filter(({name: test}) => test.startsWith('Test') || examples.has(test))
+  // As go test: Test, or Test followed by anything but a lower-case letter (TestExtend, not Testify).
+  const tests = functions.filter(({name: test}) => /^Test(?![a-z])/u.test(test) || examples.has(test))
   const uses = (body, text, local) => {
     if (local === '.') return bare(name).test(body) && !shadows(text, name)
     const pattern = new RegExp(`(?<![.\\w])${escape(local)}\\s*\\.\\s*${escape(name)}(?!\\w)`, 'u')
     return pattern.test(body) && !shadows(text, local)
   }
-  const live = reachable(functions, tests)
+  const live = reachable(functions, tests, shadows)
   return {test: tests.length > 0, uses: live.some(({body, text}) => locals.some(local => uses(body, text, local)))}
 }

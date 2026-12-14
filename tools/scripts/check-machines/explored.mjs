@@ -62,6 +62,8 @@ export function origin(file, name, workspace, read, seen = new Set()) {
   }
   const statements = ts.createSourceFile(file, text, ts.ScriptTarget.ESNext, true).statements
   if (statements.some(statement => declares(statement, name))) return {file, name}
+  // Explicit bindings first: a name a module imports or exports itself takes precedence over its `export *`s.
+  const stars = []
   for (const statement of statements) {
     const specifier =
       statement.moduleSpecifier && ts.isStringLiteral(statement.moduleSpecifier) ? statement.moduleSpecifier.text : undefined
@@ -71,16 +73,18 @@ export function origin(file, name, workspace, read, seen = new Set()) {
       if (element) return follow(specifier, (element.propertyName ?? element.name).text)
     } else if (ts.isExportDeclaration(statement) && !statement.isTypeOnly) {
       const clause = statement.exportClause
-      if (!clause && specifier) {
-        const found = follow(specifier, name)
-        if (found) return found
-      } else if (clause && ts.isNamedExports(clause)) {
+      if (!clause && specifier) stars.push(specifier)
+      else if (clause && ts.isNamedExports(clause)) {
         const element = clause.elements.find(item => item.name.text === name)
         const local = element && (element.propertyName ?? element.name).text
         if (element && specifier) return follow(specifier, local)
         if (element && local !== name) return origin(file, local, workspace, read, seen)
       }
     }
+  }
+  for (const specifier of stars) {
+    const found = follow(specifier, name)
+    if (found) return found
   }
   return undefined
 }

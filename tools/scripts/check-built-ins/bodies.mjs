@@ -32,14 +32,17 @@ export function functionAt(code, match, name, from) {
   return {name, body: code.slice(start, end), text: code.slice(match.index, end)}
 }
 
-/** The functions `roots` reach: each root, and each function a reached body refers to by name, transitively. */
-export function reachable(functions, roots) {
+/**
+ * The functions `roots` reach: each root, and each function a reached body refers to by name, transitively, unless
+ * `shadows(text, name)` says the referring function declares that name itself (a closure of the same name).
+ */
+export function reachable(functions, roots, shadows) {
   const live = new Set(roots)
   const queue = [...roots]
   while (queue.length) {
-    const body = queue.pop().body
+    const {body, text} = queue.pop()
     for (const other of functions) {
-      if (live.has(other) || !bare(other.name).test(body)) continue
+      if (live.has(other) || !bare(other.name).test(body) || shadows(text, other.name)) continue
       live.add(other)
       queue.push(other)
     }

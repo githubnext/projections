@@ -40,9 +40,17 @@ export function importOf(checker, identifier) {
   else if (ts.isNamespaceImport(declaration)) imported = '*'
   else if (ts.isImportClause(declaration)) imported = 'default'
   else return undefined
+  // A type-only import (`import type {x}`, `import {type x}`) is erased: nothing of it runs.
   let node = declaration
-  while (node && !ts.isImportDeclaration(node)) node = node.parent
-  return node && ts.isStringLiteral(node.moduleSpecifier) ? {specifier: node.moduleSpecifier.text, imported} : undefined
+  for (; node && !ts.isImportDeclaration(node); node = node.parent) if (node.isTypeOnly) return undefined
+  if (!node || !ts.isStringLiteral(node.moduleSpecifier)) return undefined
+  return {specifier: node.moduleSpecifier.text, imported}
+}
+
+/** Whether a node is in a type (`typeof x` in an annotation or an alias), which TypeScript erases. */
+export function inType(node) {
+  for (let at = node.parent; at; at = at.parent) if (ts.isTypeNode(at) || ts.isTypeAliasDeclaration(at)) return true
+  return false
 }
 
 /**
@@ -135,6 +143,7 @@ export function liveCode(checker, sourceFile) {
     if (!isFunction(node)) ts.forEachChild(node, visitScope)
   }
   function visitLive(node) {
+    if (ts.isTypeNode(node)) return
     if (ts.isCallExpression(node) && testCall(checker, node) === 'skipped') {
       callbacks(node).forEach(callback => dead.add(callback))
       return
@@ -151,9 +160,11 @@ export function liveCode(checker, sourceFile) {
   return {
     any: live.size > 0,
     isLive(node) {
+      if (inType(node)) return false
+      // Live first: a callback a skipped test shares with a test that runs still runs.
       for (let at = node; at; at = at.parent) {
-        if (dead.has(at)) return false
         if (live.has(at)) return true
+        if (dead.has(at)) return false
       }
       return false
     },

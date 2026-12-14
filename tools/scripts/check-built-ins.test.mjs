@@ -415,7 +415,7 @@ test('review regressions, round four: a Rust conformance test is an integration 
 test('the conformance test must use the composition in a test case, through the library: a mention is not enough', () => {
   const uses = 'has no test case that uses'
   // TypeScript: the composition through the library's import, in code a test case runs.
-  const script = text =>
+  const script = (text, composition = 'architecture.with') =>
     check({
       builtIns: ['renderers/graph'],
       registry: {
@@ -423,7 +423,7 @@ test('the conformance test must use the composition in a test case, through the 
           'renderers/graph': {
             library: '@githubnext/projections-sdk/kit',
             entry: 'packages/renderers/graph/src/main.tsx',
-            composition: 'architecture.with',
+            composition,
             conformance: 'packages/renderers/graph/test/extend.test.mjs',
           },
         },
@@ -442,6 +442,7 @@ test('the conformance test must use the composition in a test case, through the 
     "import * as sdk from '@githubnext/projections-sdk/kit'\ntest('extends', () => { sdk.architecture.with([]) })\n",
     `${kit}const extend = () => architecture.with([])\ntest('extends', () => { extend() })\n`,
     `${kit}function extend() { return architecture.with([]) }\ntest.describe('a convention', () => test('extends', extend))\n`,
+    `${kit}function extend() { architecture.with([]) }\ntest('extends', extend)\ntest.skip('later', extend)\n`,
   ]) {
     assert.deepEqual(script(passing), [], passing)
   }
@@ -462,6 +463,17 @@ test('the conformance test must use the composition in a test case, through the 
       failing,
     )
   }
+  // A type is erased: naming the composition in one, or through a type-only import, runs nothing.
+  for (const failing of [
+    "import type {architecture} from '@githubnext/projections-sdk/kit'\ntest('extends', () => { architecture })\n",
+    `${kit}test('extends', () => { type T = typeof architecture })\n`,
+  ]) {
+    assert.ok(
+      script(failing, 'architecture').some(problem => problem.includes(uses)),
+      failing,
+    )
+  }
+  assert.deepEqual(script(`${kit}test('extends', () => { architecture })\n`, 'architecture'), [])
   assert.ok(script(`${kit}architecture.with([])\n`).some(problem => problem.includes('is not a test')))
 
   // Go: flows.Default through the library's import, in a Test function or a function one calls.
@@ -487,12 +499,24 @@ test('the conformance test must use the composition in a test case, through the 
     `${header('f ')}func TestExtend(t *testing.T) { _ = flows.Default() }\n`,
     `${header()}func TestOther(t *testing.T) {}\n\nfunc Example() {\n\t_ = flows.Default()\n}\n`,
     `${header()}var _ = flows.Default\n\nfunc TestExtend(t *testing.T) {\n\tflows := struct{ Default func() }{func() {}}\n\tflows.Default()\n}\n`,
+    `${header()}func TestOther(t *testing.T) {}\n\nfunc Testify(t *testing.T) { _ = flows.Default() }\n`,
+    `${header()}func compose() { _ = flows.Default() }\n\nfunc TestExtend(t *testing.T) {\n\tcompose := func() {}\n\tcompose()\n}\n`,
   ]) {
     assert.ok(
       go(failing).some(problem => problem.includes(uses)),
       failing,
     )
   }
+
+  // go test runs only _test.go files.
+  const notTest = run(
+    {...goFiles, 'packages/extractors/sdk-go/flows/extend.go': goFiles['packages/extractors/sdk-go/flows/extend_test.go']},
+    {
+      decomposed: {'extractors/flows': {...goDeclaration, conformance: 'packages/extractors/sdk-go/flows/extend.go'}},
+      pending: ['renderers/graph'],
+    },
+  )
+  assert.ok(notTest.some(problem => problem.includes('is not a test')))
 
   // Rust: default() through the library crate, by path, alias or `use`, in a #[test] function or one it calls.
   const rust = text =>
@@ -533,6 +557,8 @@ test('the conformance test must use the composition in a test case, through the 
     'use projections_core::default;\n\n#[test]\nfn extends() { let _ = "default()"; }\n',
     '#[test]\nfn other() {}\n\n#[test]\n#[ignore]\nfn extends() { projections_core::default(); }\n',
     'use projections_core::default;\n\n#[test]\nfn extends() {\n    fn default() {}\n    default();\n}\n',
+    'use projections_core as core;\n\n#[test]\nfn extends() {\n    use other_crate as core;\n    core::default();\n}\n',
+    'fn compose() { projections_core::default(); }\n\n#[test]\nfn extends() {\n    let compose = || {};\n    compose();\n}\n',
   ]) {
     assert.ok(
       rust(failing).some(problem => problem.includes(uses)),

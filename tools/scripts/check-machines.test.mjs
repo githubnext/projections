@@ -43,6 +43,8 @@ test('a machine is explored only by an imported explore, given the imported mach
     [join(workspace, 'src/lifecycle.ts'), 'export const pageLifecycle = defineMachine<State, Event>()({})\n'],
     [join(workspace, 'src/other.ts'), 'export const pageLifecycle = {}\n'],
     [join(workspace, 'src/index.ts'), "export {pageLifecycle as lifecycle} from './lifecycle.js'\nexport * from './other-index.js'\n"],
+    // An explicit export takes precedence over a star export of the same name.
+    [join(workspace, 'src/barrel.ts'), "export * from './other.js'\nexport {pageLifecycle} from './lifecycle.js'\n"],
   ])
   const machine = `${join(workspace, 'src/lifecycle.ts')}#pageLifecycle`
   const explored = text => {
@@ -58,6 +60,7 @@ test('a machine is explored only by an imported explore, given the imported mach
     "import * as testing from '@githubnext/projections-machine/testing'\nimport * as host from '../dist/ui/index.js'\ntest('explores', () => testing.explore(host.lifecycle, {}))\n",
     `${testing}${built}const walk = () => explore(pageLifecycle, {})\ntest('explores', () => { walk() })\n`,
     `${testing}${built}import {describe} from 'node:test'\ndescribe('the page', () => { test('explores', () => explore(pageLifecycle, {})) })\n`,
+    `${testing}import {pageLifecycle} from '../dist/ui/barrel.js'\ntest('explores', () => explore(pageLifecycle, {}))\n`,
   ]) {
     assert.equal(explored(passing), true, passing)
   }

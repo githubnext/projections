@@ -24,7 +24,9 @@ function scriptUses(file, source, libraries, composition) {
 /** Whether the conformance test is a test, and whether its test cases use the composition through the library. */
 export function conformanceEvidence(repo, file, source, declaration) {
   const of = kind => declaration.library.filter(library => libraryKind(repo, library) === kind)
-  if (file.endsWith(languages.go)) return goUses(repo, source, of('go'), declaration.composition)
+  // go test runs only the tests in _test.go files.
+  if (file.endsWith('_test.go')) return goUses(repo, source, of('go'), declaration.composition)
+  if (file.endsWith(languages.go)) return {test: false, uses: false}
   if (file.endsWith(languages.rust)) return rustUses(repo, source, of('rust'), declaration.composition)
   return scriptUses(file, source, of('npm'), declaration.composition)
 }

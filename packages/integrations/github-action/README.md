@@ -34,11 +34,40 @@ and hosted views. This is one of the repository's
 [invariants](../../../AGENTS.md#invariants), which `test/own-commit.test.mjs`
 guards.
 
-- `src/install.mjs`: Downloads `gh-projections-<os>-<arch>[.exe]` and its
-  `.sha256` from the release (`gh release download`), checks the SHA-256, then
-  the build provenance attestation (`gh attestation verify`). With
-  `build-from-source: true`, builds the CLI from the action's own checkout (the
-  default comparator and the rules interpreter, then
+- `src/install.mjs`: Installs the CLI from githubnext/projections's releases,
+  with no token, on every host: it removes `GH_TOKEN`, `GITHUB_TOKEN`,
+  `GH_ENTERPRISE_TOKEN` and `GITHUB_ENTERPRISE_TOKEN` from everything it runs,
+  and `action.yml` passes it none. It picks one release tag first: the one
+  given, the Action's own version from the `package.json` beside it for a major
+  tag such as `@v0` (when the Action runs from that tag; otherwise it fails
+  rather than list releases), or `latest` (also what an Action pinned to a
+  commit or branch installs) from where `releases/latest` redirects, refusing a
+  release older than the Action's own (`latestFloor`). It downloads
+  `gh-projections-<os>-<arch>[.exe]`, its `.sha256` and its attestation bundle
+  (`<asset>.sigstore.json`, which the release workflow attaches) from that
+  release with `curl` (`--disable` first, so no `.curlrc` adds a credential; it
+  honours the runner's proxy variables), checks the SHA-256, and verifies the
+  bundle locally with `gh attestation verify --bundle`, pinned to the approved
+  job's exact identity (`--cert-identity-regex`) and
+  `--source-ref refs/tags/<tag>`. gh fetches only Sigstore's trust roots, from
+  their TUF CDNs; no GitHub API is asked. Then every verified certificate must
+  name exactly
+  `https://github.com/githubnext/projections/.github/workflows/release-approval.yml@refs/tags/<tag>`,
+  which doesn't rely on gh's `--signer-workflow` (a prefix match up to gh
+  2.101.0), and its pinned repository ID, 1457238537, which no renamed or
+  impostor repository has. Releases up to v0.6.0 have no bundle and can't be
+  installed this way. `gh` and `curl` are found on `PATH` as absolute paths
+  (`src/tools.mjs`), never a file that resolves, through symbolic links too,
+  into the workspace, the `working-directory` or the working directory (Windows
+  would otherwise run a `gh.exe` from the current directory first), and run from
+  `RUNNER_TEMP` with only the variables they need to run and reach the network;
+  `gh` also gets a fresh, empty `GH_CONFIG_DIR`, so no `gh` configuration on the
+  runner (such as an `api_host` gateway) can add a credential or redirect it. If
+  verification can't be done, the install fails, naming what works instead; it
+  never installs an unverified CLI. With `cli-path`, it uses a CLI an earlier
+  step installed and verified, without downloading or verifying it, and says so
+  in a notice. With `build-from-source: true`, builds the CLI from the action's
+  own checkout (the default comparator and the rules interpreter, then
   `cargo build --release -p projections-cli`) instead.
 - `src/collect.mjs`: Reads the `pull_request` or `push` event and runs
   `show --all <commit> --json --in-place` on the checked-out commit
@@ -122,9 +151,9 @@ and the snapshots as a separate `<artifact-name>-snapshots` artifact, so the
 artifact holds exactly the files its manifest lists, as the
 [contract](../../../docs/contracts/saved-documents.md#ci-artifacts) requires.
 Workflow expressions reach scripts only through environment variables, and the
-CLI runs with an argument vector, never a shell string. The release token is
-passed to the install and comment steps only, never to the step that runs
-extractors.
+CLI runs with an argument vector, never a shell string. The token is passed to
+the steps that upload SARIF, comment and commit snapshots, never to the step
+that installs the CLI or the one that runs extractors.
 
 ```sh
 npm test --workspace @githubnext/projections-action

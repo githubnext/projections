@@ -19,9 +19,9 @@ Every input is optional.
 | Input | Default | Description |
 |---|---|---|
 | `trust` | `false` | Pass --trust, allowing extractors that run repository code (custom commands and toolchain-based built-ins). On pull requests this runs code from the pull request's head. Leave false unless every projection you need requires it and the workflow has no secrets or write permissions. |
-| `version` |  | CLI release to install: a release tag such as v0.1.0, a major version such as v0 (its newest stable release), or latest. Defaults to the action's own version tag (for @v0, v0's newest stable release), else latest. |
-| `cli-repository` | `githubnext/projections` | Repository whose releases publish the CLI. |
+| `version` |  | CLI release to install: a release tag such as v0.7.0, a major version such as v0 (only from an Action at that tag, where it's the Action's own release), or latest. Defaults to the Action's own version tag (for @v0, the release v0 points to), else latest. latest trusts github.com's releases/latest redirect to choose the release, never older than the Action's own; pin an exact tag where a rollback to an older signed release matters. |
 | `build-from-source` | `false` | Build the CLI from the action's source instead of installing a release (needs Rust; for testing unreleased versions). |
+| `cli-path` |  | Path of a Projections CLI an earlier step installed, to use instead of installing one: on GitHub Enterprise Server that syncs actions with actions-sync (which copies no release assets), or a runner that can't reach github.com's release assets or Sigstore. The Action neither downloads nor verifies it, and says so in the log, so verify it in that step (gh attestation verify --bundle with the release's <asset>.sigstore.json). Empty installs a verified release. |
 | `working-directory` | `.` | The checkout to examine. |
 | `artifact-name` | `projections` | Actions artifact name. |
 | `retention-days` | `0` | Days to keep the artifact (0 uses the repository default). |
@@ -40,7 +40,7 @@ Every input is optional.
 | `fail-on-error` | `false` | Fail the job when any projection fails. By default failures are reported per projection and the job succeeds. A projection whose build outputs this job didn't produce is reported as not produced, which never fails the job. |
 | `enforce` | `true` | Fail the job when a projection's structural rules fail (.github/projections/<id>/rules.yaml: a required rule with an unexcepted violation, a rule that errs, a stale or loose exception, or rules that can't be enforced). Each verification is in the artifact with its extraction, and its violations are annotations either way. 'false' reports them without failing. |
 | `sarif` | `false` | Also upload the structural verification to GitHub code scanning as SARIF (category projections), where each unexcepted violation is an alert on the code its evidence cites. Its violations are then not annotations, so none shows twice. Needs security-events: write (and actions: read in a private repository, which also needs GitHub Code Security). Skipped from pull requests from forks, whose token can't upload; they annotate as usual. |
-| `token` | `${{ github.token }}` | Token for downloading and verifying the CLI release and for the comment. |
+| `token` | `${{ github.token }}` | Token for the SARIF upload, the comment and snapshot commits, on the job's own host. Installing the CLI uses no token on any host: the public release and its attestation bundle are downloaded from github.com and verified without one. |
 
 ## Outputs
 
@@ -113,7 +113,7 @@ Every input is optional.
 | `comparison-artifact-name` | `projections-comparison` | The name to upload the comparison under. |
 | `html` | `false` | Also export each projection the pull request changes as a self-contained interactive viewer, <id>.html, drawn as the images are, and upload them as the <comparison-artifact-name>-html artifact. 'true' exports them. |
 | `retention-days` | `0` | Days to keep the comparison artifact (0 uses the repository default). |
-| `token` | `${{ github.token }}` | Token that reads the runs, their artifacts and the pull request (actions read) and installs the CLI. |
+| `token` | `${{ github.token }}` | Token that reads the runs, their artifacts and the pull request (actions read); installing the CLI takes none. |
 
 ### Outputs
 

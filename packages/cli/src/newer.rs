@@ -56,7 +56,7 @@ pub fn upgrade() -> String {
     let guide = format!("{}docs/agents/install.md", crate::docs::DOCS_BASE);
     match asset() {
         Some(asset) => format!(
-            "gh release download --repo githubnext/projections --pattern '{asset}*', then verify it and put it on PATH as projections, as {guide} says"
+            "download {asset}, its .sha256 and its .sigstore.json from the latest release at https://github.com/githubnext/projections/releases, then verify it and put it on PATH as projections, as {guide} says"
         ),
         None => format!("install the latest release as {guide} says"),
     }

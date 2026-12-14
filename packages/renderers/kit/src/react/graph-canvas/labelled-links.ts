@@ -37,7 +37,7 @@ function centredBox(item: {x: number; y: number; width: number; height: number})
 
 /** What `labelLinks` reads of the canvas. */
 export interface LabelContext {
-  /** Whether the diff is drawn, whose labels take their relationships' change hues. */
+  /** Whether a comparison is drawn, whose labels take their relationships' change hues as they are highlighted. */
   comparing: boolean
   model: Pick<ComparisonModel, 'relationships' | 'entityRow' | 'before' | 'after'>
   nodes: readonly TransitionNode[]
@@ -202,6 +202,9 @@ export function labelLinks(links: readonly DrawnLink[], context: LabelContext): 
   }
 }
 
+/** `transitionHidden`'s answer for each transition, with the inputs it was placed for. */
+const endpointCache = new WeakMap<GraphTransition, {inputs: readonly unknown[]; hidden: Set<string>}>()
+
 /**
  * The labels left out throughout an animated transition: those with no room at either endpoint layout
  * (`endpointHidden`), so a label never appears and vanishes while cards reflow between them.
@@ -213,6 +216,18 @@ export function transitionHidden(
     labelsIn: Parameters<typeof drawnLinks>[3]
   },
 ): Set<string> {
+  // The ends don't change as the transition plays: placed once for it and the inputs that place them, not every frame.
+  const {model, labelsIn, borders, frame} = context
+  const inputs = [model, labelsIn, borders.normal, borders.strong, frame?.x, frame?.y, frame?.width, frame?.height]
+  const cached = endpointCache.get(transition)
+  if (cached?.inputs.length === inputs.length && cached.inputs.every((input, index) => input === inputs[index])) return cached.hidden
+  const hidden = placedEndpointsHidden(transition, context)
+  endpointCache.set(transition, {inputs, hidden})
+  return hidden
+}
+
+/** The labels left out at either end of `transition` (`endpointHidden`), each end placed as it is drawn. */
+function placedEndpointsHidden(transition: GraphTransition, context: Parameters<typeof transitionHidden>[1]): Set<string> {
   return endpointHidden(
     [0, 1].map(progress => {
       const frame = transition(progress)

@@ -207,3 +207,55 @@ test('two relationships drawn as one arrow keep their own routes when its label 
     ['r'],
   )
 })
+
+test("the labels left out at a transition's ends are placed once for it, not every frame it plays", async () => {
+  const {transitionHidden} = await import('../dist/react/graph-canvas/labelled-links.js')
+  let framed = 0
+  const transition = () => {
+    framed++
+    return {nodes: [], blocks: [], edges: []}
+  }
+  const rows = new Map()
+  const placing = {
+    comparing: true,
+    model: {...aspire, relationships: [], entityRow: {before: rows, after: rows}},
+    borders: {normal: 1, strong: 2},
+    frame: {x: 0, y: 0, width: 400, height: 300},
+    drawing: {},
+    labelsIn: {before: new Map(), after: new Map()},
+  }
+  const first = transitionHidden(transition, placing)
+  assert.equal(framed, 2, 'both ends')
+  // Played on: a new drawing each frame, the same placement.
+  assert.equal(transitionHidden(transition, {...placing, drawing: {}}), first)
+  assert.equal(framed, 2)
+  // Resized: placed again.
+  transitionHidden(transition, {...placing, frame: {...placing.frame, width: 500}})
+  assert.equal(framed, 4)
+})
+
+test("a pill recedes with its arrow outside a focus, and an animated drawing keeps the note's band while it says nothing", async () => {
+  const {createElement} = await import('react')
+  const {renderToStaticMarkup} = await import('react-dom/server')
+  const {EdgeLabelLayer, EdgeLabelNote} = await import('../dist/react/graph-canvas/edge-labels.js')
+  const pill = key => ({
+    label: {key, members: [key], parts: [{text: 'references', tone: 'muted', emphasis: 0}]},
+    box: {x: 0, y: 0, width: 80, height: 16},
+    centre: {x: 40, y: 8},
+  })
+  const markup = renderToStaticMarkup(
+    createElement(
+      'svg',
+      null,
+      createElement(EdgeLabelLayer, {placed: [pill('a'), pill('b')], opacityOf: () => 1, recedes: key => key === 'b'}),
+    ),
+  )
+  assert.match(markup, /class="pk-edge-label" opacity="1" data-edge-label-of="a"/u)
+  assert.match(markup, /class="pk-edge-label receded" opacity="1" data-edge-label-of="b"/u)
+  // Nothing hidden: reserved, the band is drawn, hidden and unannounced; else nothing.
+  const reserved = renderToStaticMarkup(createElement(EdgeLabelNote, {hidden: [], reserved: true}))
+  assert.match(reserved, /class="pk-edge-label-note graph-notice-reserved" aria-hidden="true"/u)
+  assert.equal(renderToStaticMarkup(createElement(EdgeLabelNote, {hidden: [], reserved: false})), '')
+  const said = renderToStaticMarkup(createElement(EdgeLabelNote, {hidden: [{key: 'a'}], reserved: true}))
+  assert.match(said, /role="note" data-edge-labels-hidden="a">1 edge label had no room/u)
+})

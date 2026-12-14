@@ -186,7 +186,8 @@
 .graph-link.receded,
 .graph-link-raised.receded,
 .graph-edge-origin.receded,
-.graph-edge-origin-ring.receded {
+.graph-edge-origin-ring.receded,
+.pk-edge-label.receded {
   filter: opacity(0.28);
 }
 .node-label {

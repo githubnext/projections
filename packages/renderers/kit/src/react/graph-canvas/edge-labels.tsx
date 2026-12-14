@@ -19,7 +19,16 @@ function partFill(part: EdgeLabelPart): {fill: string} | undefined {
  * the relationship that carries it (`opacityOf`), so a label is never more present than its line. The layer takes no
  * pointer events: a click or hover on a label reaches the relationship's line under it.
  */
-export function EdgeLabelLayer({placed, opacityOf}: {placed: readonly PlacedEdgeLabel[]; opacityOf: (key: string) => number}) {
+export function EdgeLabelLayer({
+  placed,
+  opacityOf,
+  recedes,
+}: {
+  placed: readonly PlacedEdgeLabel[]
+  opacityOf: (key: string) => number
+  /** Whether the arrow carrying a label recedes outside the focus (GraphCanvas `focus`, `linkRecedes`): its pill does too. */
+  recedes: (key: string) => boolean
+}) {
   const layer = useRef<SVGGElement>(null)
   useFilteredWithArrows(layer)
   if (!placed.length) return null
@@ -28,7 +37,7 @@ export function EdgeLabelLayer({placed, opacityOf}: {placed: readonly PlacedEdge
       {placed.map(({label, box, centre}) => (
         <g
           key={label.key}
-          className="pk-edge-label"
+          className={`pk-edge-label${recedes(label.key) ? ' receded' : ''}`}
           opacity={opacityOf(label.key)}
           data-edge-label-of={label.key}
           data-edge-label-centre={`${centre.x},${centre.y}`}
@@ -77,13 +86,29 @@ function useFilteredWithArrows(layer: RefObject<SVGGElement | null>): void {
   })
 }
 
-/** The note under a drawing some of whose labels had no room: how many, which their relationships' tooltips name. */
-export function EdgeLabelNote({hidden}: {hidden: readonly EdgeLabel[]}) {
+/**
+ * The note under a drawing some of whose labels had no room: how many, which their relationships' tooltips name. With
+ * `reserved` (an animated drawing that labels any pair, where labels come and go as it plays), its band is kept, hidden,
+ * while it has nothing to say, so the stage never resizes as it plays.
+ */
+export function EdgeLabelNote({hidden, reserved}: {hidden: readonly EdgeLabel[]; reserved: boolean}) {
   const count = hidden.length
-  if (!count) return null
+  if (!count && !reserved) return null
+  if (!count) {
+    return (
+      <div className="pk-edge-label-note graph-notice-reserved" aria-hidden="true">
+        {noRoomNote(1)}
+      </div>
+    )
+  }
   return (
     <div className="pk-edge-label-note" role="note" data-edge-labels-hidden={hidden.map(label => label.key).join(' ')}>
-      {`${count} edge ${count === 1 ? 'label' : 'labels'} had no room: hover an edge for its kinds.`}
+      {noRoomNote(count)}
     </div>
   )
+}
+
+/** What the note says of `count` labels that had no room. */
+function noRoomNote(count: number): string {
+  return `${count} edge ${count === 1 ? 'label' : 'labels'} had no room: hover an edge for its kinds.`
 }

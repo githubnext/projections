@@ -149,10 +149,12 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   const membersOf = new Map(links.flatMap(link => (link.members ? [[link.edge.key, link.members] as const] : [])))
   const inspectEdge = (edge: TransitionEdge) => {
     if (edge.shared) setSharedOpen(true)
-    else if (membersOf.has(edge.key)) setPicking(edge.key)
+    // Its arrow activated again, the list of its relationships closes without choosing one.
+    else if (membersOf.has(edge.key)) setPicking(current => (current === edge.key ? null : edge.key))
     else onSelect(edge.id)
   }
   const picked = picking === null ? undefined : membersOf.get(picking)
+  const linkByKey = new Map(links.map(link => [link.edge.key, link] as const))
   // Each placed pill's box, by the arrow that carries it, which takes the pointer over the pill too.
   const pills = new Map(labels.placed.map(({label, box}) => [label.key, box] as const))
   const hot = new Set([pointed, focused].filter(key => key !== null))
@@ -248,7 +250,14 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
                   receded: linkRecedes(link, draw),
                 }))}
               />
-              <EdgeLabelLayer placed={labels.placed} opacityOf={key => labels.opacities.get(key) ?? 0} />
+              <EdgeLabelLayer
+                placed={labels.placed}
+                opacityOf={key => labels.opacities.get(key) ?? 0}
+                recedes={key => {
+                  const link = linkByKey.get(key)
+                  return link !== undefined && linkRecedes(link, draw)
+                }}
+              />
             </svg>
           )}
         </div>
@@ -266,7 +275,7 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
         />
       </div>
       {/* Under the stage, which starts at the frame's top as every renderer's content does. */}
-      <EdgeLabelNote hidden={labels.hidden} />
+      <EdgeLabelNote hidden={labels.hidden} reserved={labelled && !diff} />
       {/* Opened on one item, the notice is drawn from the first paint, before the view is measured, so the band it takes
           never shrinks the stage the item was framed in. */}
       {onItem ? (

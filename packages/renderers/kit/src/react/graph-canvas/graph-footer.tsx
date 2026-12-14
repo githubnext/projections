@@ -38,9 +38,9 @@ export function GraphFooter(props: {
   const {caption, strip, shared, nodeById, sharedOpen, setSharedOpen, onSelect, onRoom, picked, onPicked} = props
   const speaks = caption !== '' || shared.length > 0 || picked !== undefined
   const drawn = strip === 'reserved' || (strip === 'needed' && speaks)
-  // A reserved strip with nothing to offer (no shared dependencies, no arrow's relationships) is blank until something
-  // is focused.
-  const blankUnfocused = strip === 'reserved' && shared.length === 0 && picked === undefined
+  // A reserved strip with no shared dependencies to offer is blank until something is focused. An arrow's relationships
+  // listed in it don't change that, so opening and closing the list never moves the drawing.
+  const blankUnfocused = strip === 'reserved' && shared.length === 0
   const element = useRef<HTMLDivElement>(null)
   useStripRoom(element, drawn, blankUnfocused, onRoom)
   const text = useRef<HTMLSpanElement>(null)

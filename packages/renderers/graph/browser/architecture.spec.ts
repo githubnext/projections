@@ -102,6 +102,18 @@ test("one arrow labelled for two relationships keeps each one's identity, and of
   expect((await renderer.state()).selection ?? null).toBeNull()
   const picker = renderer.frame.getByRole('list', {name: 'Relationships drawn as one arrow'})
   await expect(picker.getByRole('button')).toHaveCount(2)
+  // The arrow activated again closes its list without choosing, and once more opens it. The strip takes room only
+  // while it lists them, so the drawing may move: each click is where the pill is now.
+  const clickPill = async () => {
+    const box = await label.boundingBox()
+    if (!box) throw new Error('The pill has no box')
+    await page.mouse.click(box.x + box.width * 0.9, box.y + box.height / 2)
+  }
+  await clickPill()
+  await expect(picker).toHaveCount(0)
+  expect((await renderer.state()).selection ?? null).toBeNull()
+  await clickPill()
+  await expect(picker.getByRole('button')).toHaveCount(2)
   await picker.getByRole('button').nth(1).click()
   await expect.poll(async () => (await renderer.state()).selection).toBe(ids[1])
   await expect(picker).toHaveCount(0)

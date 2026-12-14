@@ -109,6 +109,7 @@ function choice(node: Of<'choice'>, context: PresentContext): ViewingItem {
   const pair = node.selected ? model.pair : resolveChoice(node.choice, facts)
   const shown = model.describe(node.choice, pair)
   const bookmark = node.choice.id.startsWith('bookmark:')
+  const bookmarkable = node.selected && pair?.before ? ['bookmarkable'] : []
   return row({
     key: `choice:${node.choice.id}`,
     label: shown.name,
@@ -121,10 +122,7 @@ function choice(node: Of<'choice'>, context: PresentContext): ViewingItem {
       }) + (node.choice.id === 'last-commit' ? context.lastCommitChanges(model) : ''),
     ),
     command: {title: 'Show This', command: 'projections.viewing.choose', arguments: [node]},
-    context: [
-      bookmark ? 'viewing-bookmark' : 'viewing-choice',
-      ...(bookmark ? ['removable'] : node.selected && pair?.before ? ['bookmarkable'] : []),
-    ],
+    context: [bookmark ? 'viewing-bookmark' : 'viewing-choice', ...(bookmark ? ['removable'] : bookmarkable)],
   })
 }
 

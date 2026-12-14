@@ -83,20 +83,19 @@ function untypedValue(checker: ts.TypeChecker, expression: ts.Expression, untype
   return false
 }
 
+/** The name a type reference, a heritage clause or a `typeof` query refers to; any other node is its own name. */
+function referencedName(node: ts.Node): ts.Node {
+  if (ts.isTypeReferenceNode(node)) return node.typeName
+  if (ts.isExpressionWithTypeArguments(node)) return node.expression
+  return ts.isTypeQueryNode(node) ? node.exprName : node
+}
+
 /** Whether an unresolved type node or name is one an untyped module gives, so it is an implicit `any`. */
 export function implicitAny(checker: ts.TypeChecker, node: ts.Node, untyped: UntypedModule, seen = new Set<ts.Node>()): boolean {
   if (ts.isImportTypeNode(node)) {
     return ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal) && untyped(node.argument.literal)
   }
-  const name = leftmost(
-    ts.isTypeReferenceNode(node)
-      ? node.typeName
-      : ts.isExpressionWithTypeArguments(node)
-        ? node.expression
-        : ts.isTypeQueryNode(node)
-          ? node.exprName
-          : node,
-  )
+  const name = leftmost(referencedName(node))
   return untypedName(checker, name, untyped, seen)
 }
 

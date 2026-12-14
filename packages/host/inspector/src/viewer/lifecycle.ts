@@ -4,6 +4,7 @@
 // so an older report never arrives after a newer one.
 import {defineMachine, emit, ignore, type Step} from '@githubnext/projections-machine'
 import type {ViewerState} from './state.js'
+import {retryMs} from '../constants.js'
 
 /** The shown projection's custom renderer build, as the server sends it with the state. */
 export interface Build {
@@ -82,8 +83,7 @@ export type ConnectionActivity =
     }
   | {readonly type: 'post'; readonly key: string; readonly body: unknown}
 
-/** How long a stopped page waits before it asks again. */
-export const retryMs = 2000
+export {retryMs}
 
 type Next = Connection | Step<Connection, ConnectionEffect>
 type Open = Extract<Connection, {kind: 'live' | 'stopped'}>

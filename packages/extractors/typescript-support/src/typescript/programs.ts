@@ -8,6 +8,7 @@ import type {SourceFiles} from './files.js'
 import type {Hosts} from './hosts.js'
 import {ExtractorFailure, type Diagnostic} from '../report.js'
 import {MAX_DIAGNOSTICS_LISTED, MAX_RESOLUTION_PASSES, MAX_TOLERATED_ERRORS_LISTED, TS_NO_INPUTS} from '../constants.js'
+import {textOrder} from './printing.js'
 
 /** Where a diagnostic is, relative to `root`, when it names a file: its path and line (from 1). */
 function where(root: string, diagnostic: ts.Diagnostic): {path: string; line: number} | undefined {
@@ -198,7 +199,7 @@ function placedUnresolved(root: string, items: readonly Unresolved[]): Unresolve
   }
   return items
     .map(item => ({...item, file: item.file && place(item.file)}))
-    .toSorted((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)))
+    .toSorted((a, b) => textOrder(a.file, b.file) || a.line - b.line || textOrder(a.name, b.name))
 }
 
 /** Where an unresolved type is written: `Missing` (src/index.d.ts:3), relative to the repository. */

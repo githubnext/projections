@@ -1,8 +1,7 @@
 import type {PlaybackFrame} from '@githubnext/projections-host'
 import type {DrawnSize} from '@githubnext/projections-renderer-sdk/protocol'
 
-/** How long the page must stay unchanged after every pane has painted, ms. */
-export const quiet = 250
+export {quiet} from '../constants.js'
 
 /**
  * Sets the marker `projections snapshot` waits for, with the failure's message, or the playback turn (see

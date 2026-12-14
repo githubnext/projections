@@ -130,6 +130,14 @@ export interface CheckOutcome {
 /** How much each check status weighs when an item's steps combine: the worst decides. */
 const statusRank = checkStatusRank satisfies Record<CheckStepSummary['status'], number>
 
+/** The state an item takes from its steps' worst status: a warning passes, with its message. */
+const checkStates: Record<CheckStepSummary['status'], CheckOutcome['state']> = {
+  fail: 'failed',
+  warn: 'passed',
+  pass: 'passed',
+  skip: 'skipped',
+}
+
 /** A step's status as the check reports it; one this version doesn't know counts as skipped. */
 export function checkStatus(status: unknown): CheckStepSummary['status'] {
   return typeof status === 'string' && Object.hasOwn(statusRank, status) ? (status as CheckStepSummary['status']) : 'skip'
@@ -156,7 +164,7 @@ export function checkOutcomes(steps: readonly CheckStepSummary[], items: readonl
   for (const id of items) {
     const entry = found.get(id)
     outcomes.set(id, {
-      state: !entry || entry.status === 'skip' ? 'skipped' : entry.status === 'fail' ? 'failed' : 'passed',
+      state: entry ? checkStates[entry.status] : 'skipped',
       messages: entry?.messages ?? ['Not checked'],
       warning: entry?.status === 'warn',
     })

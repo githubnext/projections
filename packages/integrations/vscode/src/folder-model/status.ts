@@ -17,6 +17,15 @@ export interface RowFacts {
   stale: boolean
 }
 
+/** The report a row reads: an open tab's, else Compare All's failure or count on the pair, else none. */
+function reported(summary: TabSummary | undefined, current: Counted | undefined): {summary?: TabSummary} {
+  if (summary) return {summary}
+  if (current?.failed) return {summary: {status: 'failed', error: current.failed}}
+  return current?.count !== undefined
+    ? {summary: {status: 'ok', comparison: {compared: true, rows: 0, changes: {changed: current.count}}}}
+    : {}
+}
+
 /**
  * What a row says for the folder's choice's pair: "Out of date" when its tab's result (or its count) is, else a tab's
  * report or Compare All's count on that pair, else its policy.
@@ -29,12 +38,6 @@ export function rowStatus({pair, summary, counted, policy, executionAuthorized, 
     ...(policy ? {policy} : {}),
     executionAuthorized,
     single: Boolean(pair && !pair.before),
-    ...(summary
-      ? {summary}
-      : current?.failed
-        ? {summary: {status: 'failed', error: current.failed}}
-        : current?.count !== undefined
-          ? {summary: {status: 'ok', comparison: {compared: true, rows: 0, changes: {changed: current.count}}}}
-          : {}),
+    ...reported(summary, current),
   })
 }

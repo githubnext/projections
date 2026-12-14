@@ -1,10 +1,11 @@
 import type {InspectorChangeChannel} from './contract.js'
+import {maxApiPath} from '../constants.js'
 
 /** Whether `path` is a server-relative `/api/` path: no scheme, host, traversal or fragment. */
 export function isApiPath(path: unknown): path is string {
   return (
     typeof path === 'string' &&
-    path.length <= 4096 &&
+    path.length <= maxApiPath &&
     path.startsWith('/api/') &&
     !path.includes('#') &&
     !path.includes('\\') &&

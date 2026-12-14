@@ -6,11 +6,19 @@ import type {VscodeBuiltInViewProps} from './props.js'
 /** The change hues a row can be drawn in; `moved` also marks a renamed, split or merged item. */
 export type ChangeHue = 'added' | 'removed' | 'modified' | 'moved'
 
+/** How a row's identity changed, by its correspondence: a declared one is a rename. */
+const identityChanges: Record<Exclude<NonNullable<Row['correspondence']>, 'exact' | 'none'>, string> = {
+  declared: 'Renamed',
+  split: 'Split',
+  merge: 'Merged',
+}
+
 /** The change label for a row: its status, or how its identity changed, and the hue it is drawn in. */
 export function changeLabel(row: Row): {text: string; hue: ChangeHue | undefined} | undefined {
   if (!row.status) return undefined
-  if (row.status === 'unchanged' && row.correspondence && !['exact', 'none'].includes(row.correspondence)) {
-    return {text: row.correspondence === 'declared' ? 'Renamed' : row.correspondence === 'split' ? 'Split' : 'Merged', hue: 'moved'}
+  const {correspondence} = row
+  if (row.status === 'unchanged' && correspondence !== undefined && correspondence !== 'exact' && correspondence !== 'none') {
+    return {text: identityChanges[correspondence], hue: 'moved'}
   }
   return {
     added: {text: 'Added', hue: 'added' as const},

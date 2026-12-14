@@ -26,11 +26,7 @@ function requested(input: ToolInput, model: FolderModel): {chosen?: {id: string}
     const reason = unavailableReason(chosen, model.facts())
     if (reason) throw new Error(`${model.describe(chosen, undefined).name} doesn't apply here: ${reason}`)
   }
-  const pair: RevisionPair | undefined = after
-    ? {...(before ? {before} : {}), after}
-    : chosen
-      ? resolveChoice(chosen, model.facts())
-      : undefined
+  const pair: RevisionPair | undefined = after ? {...(before ? {before} : {}), after} : chosen && resolveChoice(chosen, model.facts())
   return {...(chosen ? {chosen} : {}), ...(pair ? {pair} : {})}
 }
 
@@ -69,6 +65,18 @@ async function selectEntity(tab: Pick<ProjectionTab, 'control'>, entity: string)
   return false
 }
 
+/** What an opened tab says of the mode asked for: that it shows it, or that `subject` doesn't offer it. */
+function modeNote(mode: string | undefined, moded: boolean, subject: string): string {
+  if (!mode) return ''
+  return moded ? `, in ${mode}` : `; ${subject} doesn't offer ${mode}`
+}
+
+/** What an opened tab says of the item asked for: that it is selected, or that the tab doesn't show it. */
+function selectionNote(entity: string | undefined, selected: boolean): string {
+  if (!entity) return ''
+  return selected ? `, with ${entity} selected` : `; it doesn't show ${entity}, so nothing is selected`
+}
+
 /** What `open_projection` did, in words. */
 function openedText(
   tab: ProjectionTab,
@@ -77,9 +85,7 @@ function openedText(
   done: {scenario?: string; mode?: string; moded: boolean; entity?: string; selected: boolean},
 ): string {
   const {scenario, mode, moded, entity, selected} = done
-  return `Opened ${tab.title} (${id}) in ${where}${scenario ? `, showing the scenario ${scenario}` : ''}${mode ? (moded ? `, in ${mode}` : `; its renderer doesn't offer ${mode}`) : ''}${
-    entity ? (selected ? `, with ${entity} selected` : `; it doesn't show ${entity}, so nothing is selected`) : ''
-  }.`
+  return `Opened ${tab.title} (${id}) in ${where}${scenario ? `, showing the scenario ${scenario}` : ''}${modeNote(mode, moded, 'its renderer')}${selectionNote(entity, selected)}.`
 }
 
 /**
@@ -97,9 +103,7 @@ async function openDocument(folder: vscode.WorkspaceFolder, input: ToolInput, pa
   const moded = mode && panel ? await setMode(panel, mode) : false
   const entity = text(input.entity)
   const selected = entity && panel ? await selectEntity(panel, entity) : false
-  const done = `${mode ? (moded ? `, in ${mode}` : `; it doesn't offer ${mode}`) : ''}${
-    entity ? (selected ? `, with ${entity} selected` : `; it doesn't show ${entity}, so nothing is selected`) : ''
-  }`
+  const done = `${modeNote(mode, moded, 'it')}${selectionNote(entity, selected)}`
   return `Opened the saved document ${vscode.workspace.asRelativePath(file)} in its own Inspector${done}. Nothing is extracted or compared. VS Code draws saved documents with the built-in renderer for their schema${
     typeof input.projections === 'string' ? ', so it ignores projections' : ''
   }; projections view show --document draws one with its custom renderer.`

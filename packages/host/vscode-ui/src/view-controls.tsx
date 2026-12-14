@@ -193,7 +193,8 @@ export const zoomGroup = zoomControlGroup
 
 /** A view's name: the renderer's title ("Renderer" without one), "Table" or "Text". */
 export function viewName(kind: ViewKind, rendererTitle: string | undefined) {
-  return kind === 'renderer' ? (rendererTitle ?? 'Renderer') : kind === 'table' ? 'Table' : 'Text'
+  if (kind === 'renderer') return rendererTitle ?? 'Renderer'
+  return kind === 'table' ? 'Table' : 'Text'
 }
 
 /** How a view is shown: the renderer, or one of the built-in table and text views ("escape hatches"). */

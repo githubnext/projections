@@ -16,6 +16,13 @@ const versionParts = (text: string): (number | undefined)[] | undefined =>
 
 type Parts = (number | undefined)[]
 
+/** A caret range's exclusive upper bound: it allows changes that keep the leftmost part that isn't zero (or the last part written). */
+function caretUpper(parts: Parts): Parts {
+  const [major = 0, minor = 0, patch = 0] = parts.map(part => part ?? 0)
+  if (major > 0 || parts[1] === undefined) return [major + 1, 0, 0]
+  return minor > 0 || parts[2] === undefined ? [0, minor + 1, 0] : [0, 0, patch + 1]
+}
+
 /** A range's token as comparisons: `^` and `~` as the pair of bounds each stands for. */
 function comparisons(token: string): [string, Parts][] | undefined {
   if (token === '' || token === '*' || token === 'x') return []
@@ -25,8 +32,7 @@ function comparisons(token: string): [string, Parts][] | undefined {
   const [major = 0, minor = 0, patch = 0] = parts.map(part => part ?? 0)
   const lower: Parts = [major, minor, patch]
   if (prefix === '^') {
-    const upper =
-      major > 0 || parts[1] === undefined ? [major + 1, 0, 0] : minor > 0 || parts[2] === undefined ? [0, minor + 1, 0] : [0, 0, patch + 1]
+    const upper = caretUpper(parts)
     return [
       ['>=', lower],
       ['<', upper],
@@ -40,6 +46,15 @@ function comparisons(token: string): [string, Parts][] | undefined {
   }
   return [[prefix || '=', parts]]
 }
+
+/** Whether a version's order against a comparator's (its sign) satisfies the comparator; `=` (or none) needs them equal. */
+const equalTo = (order: number) => order === 0
+const comparators = new Map<string, (order: number) => boolean>([
+  ['>=', order => order >= 0],
+  ['>', order => order > 0],
+  ['<=', order => order <= 0],
+  ['<', order => order < 0],
+])
 
 /**
  * Whether the compiler's version satisfies a `typesVersions` range as the compiler reads one: `*`, comparators
@@ -57,15 +72,7 @@ export function inRange(range: string, version: string): boolean {
             (found, part, index) => found || (part === undefined ? 0 : Math.sign((current[index] ?? 0) - part)),
             0,
           )
-          return operator === '>='
-            ? order >= 0
-            : operator === '>'
-              ? order > 0
-              : operator === '<='
-                ? order <= 0
-                : operator === '<'
-                  ? order < 0
-                  : order === 0
+          return (comparators.get(operator) ?? equalTo)(order)
         }) === true,
     )
   })

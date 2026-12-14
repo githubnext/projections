@@ -37,6 +37,12 @@ export function rendererSources(definition: Definition): string[] {
   return pkg ? [pkg === '.' ? 'src' : `${pkg}/src`] : []
 }
 
+/** A file's path inside a package directory (`.` holds every file), or undefined when it is outside it. */
+function insidePackage(file: string, pkg: string): string | undefined {
+  if (pkg === '.') return file
+  return file.startsWith(`${pkg}/`) ? file.slice(pkg.length + 1) : undefined
+}
+
 /**
  * Whether a saved file (repository-relative) is one of the renderer's sources: a declared source or under one, never
  * its bundle, dependencies or build output.
@@ -46,7 +52,7 @@ export function isRendererSource(definition: Definition, path: string): boolean 
   if (!file) return false
   const pkg = rendererPackage(definition)
   if (pkg) {
-    const inside = pkg === '.' ? file : file.startsWith(`${pkg}/`) ? file.slice(pkg.length + 1) : undefined
+    const inside = insidePackage(file, pkg)
     if (inside !== undefined && /^(?:dist|node_modules)(?:\/|$)/u.test(inside)) return false
   }
   return rendererSources(definition).some(source => file === source || file.startsWith(`${source}/`))

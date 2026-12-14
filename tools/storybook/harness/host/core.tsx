@@ -25,15 +25,18 @@ const paneLabels =
   params.get('paneLabels') === 'chips' || params.get('paneLabels') === 'hidden'
     ? (params.get('paneLabels') as 'chips' | 'hidden')
     : 'visible'
-const labels =
-  params.get('labels') === 'revisions'
-    ? {
-        before: '2749e6e7 · "Parse relative dates in the requested time zone" · 2 days ago',
-        after: 'd0c4770e · "Keep the reference date when a casual phrase has no time" · 5 minutes ago',
-      }
-    : params.get('labels') === 'sides'
-      ? {before: 'Before', after: 'After'}
-      : {before: 'Base', after: 'Head'}
+/** The panes' labels by `?labels`: a pair picker's commits, the sides alone, or else the default base and head. */
+const labelSets = new Map([
+  [
+    'revisions',
+    {
+      before: '2749e6e7 · "Parse relative dates in the requested time zone" · 2 days ago',
+      after: 'd0c4770e · "Keep the reference date when a casual phrase has no time" · 5 minutes ago',
+    },
+  ],
+  ['sides', {before: 'Before', after: 'After'}],
+])
+const labels = labelSets.get(params.get('labels') ?? '') ?? {before: 'Base', after: 'Head'}
 const mode =
   params.get('mode') === 'animated' || params.get('mode') === 'swipe' ? (params.get('mode') as 'animated' | 'swipe') : 'side-by-side'
 

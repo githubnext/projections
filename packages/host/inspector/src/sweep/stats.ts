@@ -1,9 +1,10 @@
 import type {Sweep, SweepCell, SweepChange, SweepProjection} from '../types.js'
 import {countWords, plural} from '../plural.js'
+import {botWeight, judgedFrom, noisyFrom, rareUpTo, shortCommit, signalRank, skippedRank} from '../constants.js'
 
 /** How a change reads: its pull request number, else its short commit. */
 export function changeLabel(change: Pick<SweepChange, 'number' | 'after'>): string {
-  return change.number === null ? change.after.slice(0, 8) : `#${change.number}`
+  return change.number === null ? change.after.slice(0, shortCommit) : `#${change.number}`
 }
 
 /**
@@ -54,11 +55,6 @@ export interface ColumnStats {
   signal: 'noisy' | 'rare' | 'steady' | 'quiet' | 'unknown' | 'partial' | 'failed'
 }
 
-/** Below this many swept changes, a projection's signal isn't judged. */
-const JUDGED_FROM = 4
-/** How much a bot change counts when ranking, as a share of another change (`BOT_SHARE` in the CLI's signal.rs). */
-const BOT_WEIGHT = 1 / 4
-
 /** Whether a cell's change added or removed what the projection describes, or lacked it on both sides: not judged. */
 const outside = (cell: SweepCell) => cell.status !== 'failed' && cell.presence !== undefined
 
@@ -80,7 +76,7 @@ export function columnStats(projection: string, cells: readonly SweepCell[]): Co
   const judgedCells = mine.filter(cell => cell.status !== 'failed')
   const judged = judgedCells.length
   const failed = mine.length - judged
-  const weight = (cell: SweepCell) => (cell.bot ? BOT_WEIGHT : 1)
+  const weight = (cell: SweepCell) => (cell.bot ? botWeight : 1)
   const bots = changed.filter(cell => cell.bot).length
   const others = judged - judgedCells.filter(cell => cell.bot).length
   const weighted = changed.reduce((sum, cell) => sum + weight(cell), 0)
@@ -92,13 +88,13 @@ export function columnStats(projection: string, cells: readonly SweepCell[]): Co
     ? judged + added + removed + absent
       ? 'partial'
       : 'failed'
-    : judged < JUDGED_FROM
+    : judged < judgedFrom
       ? 'unknown'
-      : changed.length === 0 || (changed.length === bots && others >= JUDGED_FROM)
+      : changed.length === 0 || (changed.length === bots && others >= judgedFrom)
         ? 'quiet'
-        : ratio >= 0.8
+        : ratio >= noisyFrom
           ? 'noisy'
-          : ratio <= 0.25
+          : ratio <= rareUpTo
             ? 'rare'
             : 'steady'
   return {swept: all.length, changed: changed.length, bots, weighted, versionOnly, failed, added, removed, absent, median, signal}
@@ -138,14 +134,12 @@ export function statsText(stats: ColumnStats): {summary: string; hint?: string} 
   return hint ? {summary, hint} : {summary}
 }
 
-const SIGNAL_RANK: Record<ColumnStats['signal'], number> = {rare: 0, steady: 1, unknown: 2, partial: 3, noisy: 4, quiet: 5, failed: 6}
-
 /**
  * Projections in signal order: structural ones first, then steady, partly failed, noisy, quiet and failed ones; skipped
  * ones last.
  */
 export function bySignal(rows: readonly SweepProjection[], cells: readonly SweepCell[]): SweepProjection[] {
-  const rank = (row: SweepProjection) => (row.status === 'ready' ? SIGNAL_RANK[columnStats(row.projection, cells).signal] : 7)
+  const rank = (row: SweepProjection) => (row.status === 'ready' ? signalRank[columnStats(row.projection, cells).signal] : skippedRank)
   return rows.toSorted(
     (a, b) =>
       rank(a) - rank(b) ||

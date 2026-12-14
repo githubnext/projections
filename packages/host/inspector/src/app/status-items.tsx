@@ -1,5 +1,6 @@
 import {rendererProtocolVersion, type ComparisonPair} from '@githubnext/projections-host'
 import {StatusItem} from '../shell/status-bar.js'
+import {msPerSecond} from '../constants.js'
 
 /** The status bar's items: the presented revisions, the comparator, the last extraction's time, the protocol and trust. */
 export function InspectorStatus({
@@ -39,7 +40,7 @@ export function InspectorStatus({
         </StatusItem>
       )}
       {lastTiming !== undefined && (
-        <StatusItem title="Time of the last extraction">Extracted in {(lastTiming / 1000).toFixed(1)} s</StatusItem>
+        <StatusItem title="Time of the last extraction">Extracted in {(lastTiming / msPerSecond).toFixed(1)} s</StatusItem>
       )}
       <span className="pj:flex-1" />
       <StatusItem title="Renderer frame protocol version">Protocol v{rendererProtocolVersion}</StatusItem>

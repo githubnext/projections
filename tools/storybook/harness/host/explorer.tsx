@@ -59,6 +59,12 @@ const caption = (
   </div>
 )
 
+/** The renderer a choice draws with: the minimal example, one that isn't installed, or else the schema's own. */
+const rendererNames = new Map<string, string>([
+  ['minimal', 'minimal'],
+  ['none', 'unavailable-renderer'],
+])
+
 export function HostHarness() {
   usePageStyles(styles)
   const [schema, setSchema] = useState<DomainSchema>(domainSchemas.find(value => value === params.get('schema')) ?? 'graph/v0')
@@ -98,7 +104,9 @@ export function HostHarness() {
       })
       .catch((failure: unknown) => setError(failure instanceof Error ? failure.message : String(failure)))
   }, [])
-  const rendererName = rendererChoice === 'minimal' ? 'minimal' : rendererChoice === 'none' ? 'unavailable-renderer' : schema.split('/')[0]!
+  const rendererName = rendererNames.get(rendererChoice) ?? schema.split('/')[0]!
+  // The engine, or the renderer catalog (unless it is to arrive late), is still loading.
+  const starting = !ready || (!catalog && !params.has('lateCatalog'))
   const extractions = useMemo(
     () => documents(schema, presentation, comparator, rendererChoice === 'hostile' ? {bundle: 'test-renderers/hostile'} : rendererName),
     [schema, presentation, comparator, rendererChoice, rendererName],
@@ -189,13 +197,13 @@ export function HostHarness() {
       {controlled && <TourControls tour={tour} setTour={setTour} />}
       {/* A reference consumer of the target hooks; above the view so the page tab order still ends with the renderer frame. */}
       <TargetsPanel targets={targets} activations={activations} controller={controller} />
-      {error ? (
-        <p role="alert">Could not start the harness: {error}</p>
-      ) : !ready || (!catalog && !params.has('lateCatalog')) ? (
+      {error && <p role="alert">Could not start the harness: {error}</p>}
+      {!error && starting && (
         <ScopedRoot colorMode={loadingColorMode} className={params.get('fill') === 'false' ? 'demo-sized' : 'demo-view demo-sized'}>
           <LoadingStatus label="Starting the engine…" fill={params.get('fill') !== 'false'} />
         </ScopedRoot>
-      ) : (
+      )}
+      {!error && !starting && (
         <div
           className={params.get('fill') === 'false' ? 'demo-sized' : 'demo-view demo-sized'}
           style={toolbarWidth !== undefined && toolbarWidth !== 0 ? {width: toolbarWidth + 2 * explorerPadding} : undefined}

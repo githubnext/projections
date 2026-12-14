@@ -19,8 +19,7 @@ export function partText(part: unknown): string | undefined {
 }
 
 /** A side as the agent reads it: its short commit (or ref) and how the toolbar names it. */
-export const sideText = (side: ShownSide) =>
-  `${side.commit ? shortRevision(side.commit) : side.ref === 'working-tree' ? 'working-tree' : side.ref}${side.text ? ` (${side.text})` : ''}`
+export const sideText = (side: ShownSide) => `${side.commit ? shortRevision(side.commit) : side.ref}${side.text ? ` (${side.text})` : ''}`
 
 /** The result when no projection tab is open. */
 export const noProjectionTab =

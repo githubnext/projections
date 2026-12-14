@@ -1,5 +1,6 @@
 import type {InspectorRendererList} from '../types.js'
 import {record} from './guards.js'
+import {maxCustomRendererBase, maxRenderers} from '../constants.js'
 
 /** Validates a `GET /api/renderers` response; the custom renderer base must be a same-origin path. */
 export function parseRendererList(value: unknown, origin: string): InspectorRendererList {
@@ -9,7 +10,7 @@ export function parseRendererList(value: unknown, origin: string): InspectorRend
   if (
     !record(value) ||
     !names ||
-    names.length > 100 ||
+    names.length > maxRenderers ||
     names.some(name => typeof name !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/u.test(name)) ||
     Object.keys(value).some(key => key !== 'renderers' && key !== 'customRendererBase')
   ) {
@@ -17,7 +18,7 @@ export function parseRendererList(value: unknown, origin: string): InspectorRend
   }
   const list: InspectorRendererList = {renderers: names as string[]}
   if (value.customRendererBase !== undefined) {
-    if (typeof value.customRendererBase !== 'string' || value.customRendererBase.length > 1024) {
+    if (typeof value.customRendererBase !== 'string' || value.customRendererBase.length > maxCustomRendererBase) {
       throw new Error('The local runner returned an invalid custom renderer base')
     }
     const base = new URL(value.customRendererBase, origin)

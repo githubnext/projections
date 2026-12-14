@@ -65,8 +65,13 @@ await main(options => defaults(options).after(PASS_SERVICES, stores))
 ```
 
 Declare the script and its sources as a custom extractor run with `node`, with
-the SDK and `typescript` installed. Its extraction keeps every item effect-di
-draws and adds `store:orders` with `ownsStore` from `service:shop%2FOrders`.
+the SDK and `typescript` installed. Like the built-in, `main` returns an empty,
+absent extraction when a declared `inputs.tsconfig` is missing from the examined
+revision, so comparisons can add or remove a project. Invalid configuration that
+is present remains a failure.
+
+Its extraction keeps every item effect-di draws and adds `store:orders` with
+`ownsStore` from `service:shop%2FOrders`.
 [`stores.ts`](../../sdk/test/effect-di/stores.ts) is a fuller version, and
 [`effect-di.test.ts`](../../sdk/test/effect-di.test.ts) checks it with the
 conformance harness: it keeps the built-in's extraction and adds only its own

@@ -124,16 +124,33 @@ await main(options => withStores(options).after(PASS_SERVICES, {name: 'noted', r
   assert.deepEqual(output.warnings, [{message: 'noted by the shop'}])
 })
 
-test('main reports any failure as a failure report', () => {
+test('main reports an absent declared tsconfig without analyzing the project', () => {
+  const {status, stderr, output} = runExtractor(
+    `import {main} from '@githubnext/projections-sdk/extractors/effect-di'
+await main(() => { throw new Error('An absent project must not compose passes') })`,
+    {tsconfig: 'missing/tsconfig.json'},
+  )
+  assert.equal(status, 0, stderr)
+  assert.deepEqual(output, {
+    protocolVersion: 0,
+    schema: 'architecture/v0',
+    entities: [],
+    relationships: [],
+    vocabularies: ['dependency-injection/v0'],
+    missingInputs: ['missing/tsconfig.json'],
+    presence: 'absent',
+  })
+})
+
+test('main reports invalid configuration as a failure report', () => {
   const {status, output} = runExtractor(
     `import {main} from '@githubnext/projections-sdk/extractors/effect-di'
 await main()`,
-    {tsconfig: 'missing/tsconfig.json'},
+    {tsconfig: 'shop.ts'},
   )
   assert.equal(status, 1)
   assert.ok('failure' in output && typeof output.failure === 'object' && output.failure !== null && 'summary' in output.failure)
-  // The loader stops at the first part of the path that isn't there.
-  assert.match(String(output.failure.summary), /effect-shop[\\/]missing/u)
+  assert.ok(String(output.failure.summary).trim())
 })
 
 test('main preserves a throwing pass diagnostic and its pass name', () => {
@@ -155,6 +172,19 @@ await main(options => defaults(options).after(PASS_SERVICES, {
   })
   assert.match(stderr, /Pass "house-rules" failed/u)
   assert.match(stderr, /Add an owner to the service/u)
+})
+
+test('main flushes a complete long explanation to piped stderr before failing', () => {
+  const {status, stderr} =
+    runExtractor(`import {main, defaults, ExtractorFailure, PASS_SERVICES} from '@githubnext/projections-sdk/extractors/effect-di'
+await main(options => defaults(options).after(PASS_SERVICES, {
+  name: 'house-rules',
+  run() {
+    throw new ExtractorFailure('A service needs an owner', undefined, 'Add an owner to the service\\n'.repeat(8192))
+  },
+}))`)
+  assert.equal(status, 1)
+  assert.ok(stderr.startsWith(`Pass "house-rules" failed\n${'Add an owner to the service\n'.repeat(8192)}\n`))
 })
 
 test('analyze reads the configuration its options name', async () => {

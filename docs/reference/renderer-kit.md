@@ -3010,6 +3010,30 @@ heldZoom(value: number, fit: number, below?: boolean): number
 The zoom that draws a held scale (`value`, a multiple of `fit`): within the zoom range (`clampZoom`), except that
 one held `below` the fit stays there, so the cards keep their size when the content shrinks below the view.
 
+### `httpMethods`
+
+```ts
+httpMethods: readonly ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+```
+
+The request methods a route names (`parseHttpRoute`).
+
+### `httpMethodSeparator`
+
+```ts
+httpMethodSeparator: "|"
+```
+
+Between the methods of a route several share, as Rails writes one (`POST|PUT /webhooks/:provider`).
+
+### `httpMethodsOf`
+
+```ts
+httpMethodsOf(method: string): Array<string>
+```
+
+The methods of a route's method: one (`GET`), or each of several it shares (`POST|PUT`).
+
 ### `IconName`
 
 ```ts
@@ -4184,6 +4208,15 @@ Whether a held pane marks a change: each pane marks only the changes on its side
 changed or renamed; After what was added, changed or renamed. Nothing else is marked, and unchanged items are neutral
 in both, so a removed item is marked only in Before and an added one only in After. Outside a pane (`undefined`: the
 diff, a transition), every change is marked.
+
+### `parseHttpRoute`
+
+```ts
+parseHttpRoute(label: string): undefined | { method: string; path: string }
+```
+
+A route's label split into its method and path (`GET /api/cart`, or `POST|PUT /webhooks` for a route several methods
+share), or nothing when it doesn't start with known methods and a space.
 
 ### `parseStageCover`
 
@@ -7296,6 +7329,60 @@ HeldPane(props: ProviderProps<"after" | "before" | undefined>): ReactNode
 The held pane of side by side or swipe this frame shows (`RendererProps.pane`), undefined in the diff, an animated
 transition or a single extraction. The kit's change marks read it, so a pane marks only its side's changes, each
 value as that side has it, in its change's hue, with no signs and nothing struck through.
+
+### `HttpMethod`
+
+```ts
+HttpMethod({ method, was, tint }: HttpMethodProps): ReactNode
+```
+
+A request method in a pill, as a route leads with it (`HttpRoute` composes it with the path): a neutral fill, or with
+`tint` a soft one in the hue of what the request does. It never takes its item's change hue. In an added item it
+stays as it is; in a removed one (struck text, `pk-diff-text`, or a removed `ValueMark`) it follows the text around
+it, its method struck through and muted on a faint neutral veil, its tint set aside. A method that changed (`was`) is
+its old pill struck through, the kit's change arrow and its new pill (`Replacement`), each a change pill, said in
+words; a held pane shows its own side's method alone.
+
+### `HttpMethodProps`
+
+```ts
+interface HttpMethodProps
+```
+
+Props of `HttpMethod`.
+
+| Member | Signature | Description |
+|---|---|---|
+| `method` | `method: string` | The request method, as extracted (`GET`), or the methods a route shares (`POST\|PUT`), a pill each. |
+| `tint` | `tint?: boolean` | Colors the pill by what the request does: writes (POST, PUT, PATCH) indigo and deletes pink, from the categorical palette, which avoids the change hues; reads stay neutral. Off (the default), every method is one neutral pill. |
+| `was` | `was?: string \| undefined` | The method before, when it changed: drawn as the old pill struck through, an arrow, then the new one. |
+
+### `HttpRoute`
+
+```ts
+HttpRoute({ method, path, was, tint }: HttpRouteProps): Element
+```
+
+A route as the request it answers: its method in a pill (`HttpMethod`), then its path in the code font on one line,
+cut short with an ellipsis where it is wider than its room, the whole route in its tooltip. Its own change (added,
+removed) is its container's (a `ValueList` item's, an `EntityCard`'s mark): the path takes it as the text around it
+does, struck through when removed, and the pill keeps clear of its hue. Parse a route's label with
+`parseHttpRoute`.
+
+### `HttpRouteProps`
+
+```ts
+interface HttpRouteProps extends HttpMethodProps
+```
+
+Props of `HttpRoute`.
+
+| Member | Signature | Description |
+|---|---|---|
+| `method` | `method: string` | The request method, as extracted (`GET`), or the methods a route shares (`POST\|PUT`), a pill each. |
+| `path` | `path: string` | The path the route answers, as extracted (`/api/orders/{id}`). |
+| `tint` | `tint?: boolean` | Colors the pill by what the request does: writes (POST, PUT, PATCH) indigo and deletes pink, from the categorical palette, which avoids the change hues; reads stay neutral. Off (the default), every method is one neutral pill. |
+| `was` | `was?: string \| undefined` | The method before, when it changed: drawn as the old pill struck through, an arrow, then the new one. |
 
 ### `Icon`
 

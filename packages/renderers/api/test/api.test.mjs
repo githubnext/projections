@@ -29,7 +29,7 @@ import {declarationSections, rowSection} from '../node_modules/.cache/test/secti
 import {nameFit} from '../node_modules/.cache/test/name-fit.js'
 import {DeclarationName} from '../node_modules/.cache/test/name-view.js'
 import {packageName, packageNames} from '../node_modules/.cache/test/names.js'
-import {sharedRoutePrefix, withoutRoutePrefix} from '../node_modules/.cache/test/routes.js'
+import {routeMethod, sharedRoutePrefix, withoutRoutePrefix} from '../node_modules/.cache/test/routes.js'
 import {Attributes} from '../node_modules/.cache/test/attributes-view.js'
 import {plain} from '../../kit/test/markup.mjs'
 
@@ -700,6 +700,32 @@ test('a compact name is cut only where wrapping would make a one-line row taller
   )
   assert.match(route, /class="pk-unbreakable"/u)
   assert.doesNotMatch(route, /aria-label/u)
+  // A route's method is the kit's pill beside the button, which shows the rest: its text reads the same.
+  const request = renderToStaticMarkup(
+    createElement(DeclarationName, {
+      label: 'GET (/locale/:locale)/notifications',
+      qualified: 'GET (/locale/:locale)/notifications',
+      shown: 'GET /notifications',
+      method: 'GET',
+      select: {},
+      onClick: noop,
+    }),
+  )
+  assert.equal(plain(request), 'GET /notifications')
+  assert.match(request, /^<span class="api-route-name"><span class="api-route-method"><span class="pk-http-verb" data-method="GET">/u)
+  assert.match(request, /<button type="button" class="entity-link api-compact-name"[^>]*title="GET \(\/locale\/:locale\)\/notifications"/u)
+  const whole = renderToStaticMarkup(
+    createElement(DeclarationName, {label: 'DELETE /pets/{id}', method: 'DELETE', select: {}, onClick: noop}),
+  )
+  assert.match(
+    whole,
+    /<button type="button" class="entity-link pk-truncate"[^>]*title="DELETE \/pets\/\{id\}"[^>]*>\/pets\/\{id\}<\/button>/u,
+  )
+  // A method its name doesn't start with draws no pill.
+  assert.doesNotMatch(
+    renderToStaticMarkup(createElement(DeclarationName, {label: 'pets', method: 'GET', select: {}, onClick: noop})),
+    /pk-http-verb/u,
+  )
 })
 
 test('a compact name is named from its package down, and cut at its start so its end stays', () => {
@@ -788,6 +814,14 @@ test('a path prefix every route shares is shown once, on whole segments', () => 
   // A required prefix that is a route's whole path is that route, not a prefix: `GET /pets` would read `GET /`.
   assert.equal(sharedRoutePrefix([route('GET /pets'), route('GET /pets/{petId}')]), undefined)
   assert.equal(sharedRoutePrefix([route('GET /pets/{petId}'), route('GET /pets/{petId}/photo')]), '/pets')
+})
+
+test("a route's name leads with its method, an operation's property's too; a name that isn't a request has none", () => {
+  assert.equal(routeMethod('DELETE (/locale/:locale)/articles/:id'), 'DELETE')
+  assert.equal(routeMethod('POST /pets/{petId}/photo.caption'), 'POST')
+  assert.equal(routeMethod('POST|PUT /webhooks/:provider'), 'POST|PUT')
+  assert.equal(routeMethod('scope admin'), undefined)
+  assert.equal(routeMethod('/dev/mailbox'), undefined)
 })
 
 test("a route prefix is the shown revision's, so an unchanged route reads the same whatever the other removes", async () => {

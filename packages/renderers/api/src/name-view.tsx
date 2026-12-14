@@ -1,7 +1,7 @@
 // A declaration's name as its row draws it: the button that selects it.
 import type {HTMLAttributes} from 'react'
 import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
-import {BreakableText} from '@githubnext/projections-renderer-kit/react'
+import {BreakableText, HttpMethod} from '@githubnext/projections-renderer-kit/react'
 
 /**
  * A declaration's name, the button that selects it: its compact row's `qualified` name, else its `label`, cut at its
@@ -13,8 +13,45 @@ import {BreakableText} from '@githubnext/projections-renderer-kit/react'
  * which follows its layout (the width a comparison's status column leaves it), never changes its text or paint, and
  * an unchanged row reads the same in every comparison. Its text is its accessible name, so what it shows is what a
  * voice command says to select it; its whole name is its tooltip, a long segment's too (`BreakableText`'s `title`).
+ *
+ * A route's name (`method`, `routeMethod`) leads with its method in the kit's pill (`HttpMethod`), beside the button
+ * rather than in it, so a name cut at its start never cuts the method; the button shows its path.
  */
 export function DeclarationName({
+  label,
+  qualified,
+  shown,
+  method,
+  select,
+  onClick,
+}: {
+  label: string
+  qualified: string | undefined
+  shown: string | undefined
+  /** A route's request method, which its name starts with (`GET /pets`): drawn as a pill before the rest. */
+  method?: string | undefined
+  /** The SDK's selection attributes (`useSelectControl`). */
+  select: HTMLAttributes<HTMLButtonElement>
+  onClick: () => void
+}) {
+  const text = qualified === undefined ? label : (shown ?? qualified)
+  if (method !== undefined && text.startsWith(`${method} `)) {
+    return (
+      <span className="api-route-name">
+        <span className="api-route-method">
+          <HttpMethod method={method} />
+        </span>{' '}
+        <NameButton label={label} qualified={qualified} shown={text.slice(`${method} `.length)} select={select} onClick={onClick} />
+      </span>
+    )
+  }
+  return (
+    <NameButton label={label} qualified={qualified} shown={qualified === undefined ? undefined : shown} select={select} onClick={onClick} />
+  )
+}
+
+/** The button of `DeclarationName`: what it shows of the name (`shown`, else the whole name), the whole name its title. */
+function NameButton({
   label,
   qualified,
   shown,
@@ -24,7 +61,6 @@ export function DeclarationName({
   label: string
   qualified: string | undefined
   shown: string | undefined
-  /** The SDK's selection attributes (`useSelectControl`). */
   select: HTMLAttributes<HTMLButtonElement>
   onClick: () => void
 }) {
@@ -37,7 +73,7 @@ export function DeclarationName({
   }
   return (
     <button type="button" className="entity-link pk-truncate" {...identifier} title={label} {...select} onClick={onClick}>
-      {label}
+      {shown ?? label}
     </button>
   )
 }

@@ -143,6 +143,23 @@
   direction: ltr;
   unicode-bidi: isolate;
 }
+/*
+ * A route's name: its method's pill (the kit's `HttpMethod`) then the button with its path, which shrinks, wraps or is
+ * cut as any name is while the pill keeps its width. The pill is centred on the name's first line, a whole pixel tall.
+ */
+.api-declaration-head .api-route-name {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--projections-space-1);
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.api-declaration-head .api-route-method {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: round(up, 1lh, 1px);
+}
 /* A renamed declaration's previous label gives up its room (down to a letter and the arrow) before the current name does. */
 .api-declaration-head .api-previous-label {
   display: flex;

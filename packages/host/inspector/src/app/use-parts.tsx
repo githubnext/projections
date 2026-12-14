@@ -169,7 +169,7 @@ export function useParts({
 }
 
 /** The comparison's status beside the Comparator part: OK once compared, Failed when it failed, else none. */
-function comparisonStatusOf(status: string) {
+function comparisonStatusOf(status: ComparisonPair['outcome']['status']): PartRow['status'] {
   if (status === 'compared') return {kind: 'ok', text: 'OK', icon: <CircleCheck className="pj:text-added" />}
   return status === 'failed' ? {kind: 'failed', text: 'Failed', icon: <CircleAlert className="pj:text-destructive" />} : undefined
 }

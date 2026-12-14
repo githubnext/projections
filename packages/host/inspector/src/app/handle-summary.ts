@@ -84,7 +84,7 @@ export function inspectorSummary(
         ? {...(state.marked.a ? {before: state.marked.a} : {}), ...(state.marked.b ? {after: state.marked.b} : {})}
         : {...(state.before ? {before: state.before} : {}), ...(state.after ? {after: state.after} : {})},
     // While a newly chosen pair extracts, the view still presents the one before: its counts aren't this pair's.
-    status: presentedStatus(status, state.switching, state.showing === 'artifact' && controller !== null),
+    status: presentedStatus(status, state.switching, state.showing === 'artifact' && Boolean(controller)),
     ...(state.running ? {running: state.running} : {}),
     executionAuthorized: Boolean(state.definitions?.executionAuthorized),
     ...(controller && !state.switching

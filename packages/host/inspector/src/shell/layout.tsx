@@ -208,7 +208,12 @@ export function Sidebar({
 }
 
 /** How far an arrow key moves along the panel's tabs, wrapping at either end. */
-const tabSteps: Partial<Record<string, number>> = {ArrowRight: 1, ArrowLeft: -1}
+const tabSteps: Record<'ArrowRight' | 'ArrowLeft', number> = {ArrowRight: 1, ArrowLeft: -1}
+
+/** Whether a key moves along the panel's tabs. */
+function isTabKey(key: string): key is keyof typeof tabSteps {
+  return Object.hasOwn(tabSteps, key)
+}
 
 /** The bottom panel card: its resize handle, its tabs (arrow keys move between them) and the active tab's content. */
 export function BottomPanel({
@@ -258,7 +263,7 @@ export function BottomPanel({
               onClick={() => onTab(tab.id)}
               onKeyDown={event => {
                 const index = tabs.indexOf(tab)
-                const step = tabSteps[event.key]
+                const step = isTabKey(event.key) ? tabSteps[event.key] : undefined
                 const next = step === undefined ? undefined : tabs[(index + step + tabs.length) % tabs.length]
                 if (next) {
                   event.preventDefault()

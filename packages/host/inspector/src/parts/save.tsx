@@ -10,7 +10,7 @@ import {noop} from '../noop.js'
 import {copiedSaveMs} from '../constants.js'
 
 /** A diff line's kind, as its `data-kind` names it. */
-const lineKinds: Record<' ' | '-' | '+', string> = {'+': 'added', '-': 'removed', ' ': 'same'}
+const lineKinds: Record<' ' | '-' | '+', 'added' | 'removed' | 'same'> = {'+': 'added', '-': 'removed', ' ': 'same'}
 
 /**
  * Save to definition: the definition file's exact edit for the overrides, written by the local runner (behind its

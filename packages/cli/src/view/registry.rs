@@ -91,17 +91,39 @@ fn path(root: &Path) -> Result<PathBuf> {
 /// The record for `root`, if there is one that only this user can read: it holds the viewer's control key, and a
 /// record another user could plant would point the CLI at their server.
 pub fn read(root: &Path) -> Option<Record> {
-    let file = path(root).ok()?;
-    if !super::address::private_file(&file) {
+    read_at(&path(root).ok()?)
+}
+
+/// The record in `file`, if only this user can read it.
+fn read_at(file: &Path) -> Option<Record> {
+    if !super::address::private_file(file) {
         return None;
     }
     let bytes = std::fs::read(file).ok()?;
     Record::parse(&serde_json::from_slice(&bytes).ok()?)
 }
 
+/// Runs `then` on the record's file for `root` while holding the project's record lock (`<key>.lock` beside it), so
+/// that writing a record, and checking and removing one, are each a single step to every process: a viewer that stops
+/// never removes the record a viewer replacing it wrote meanwhile.
+fn locked<T>(root: &Path, then: impl FnOnce(&Path) -> Result<T>) -> Result<T> {
+    let file = path(root)?;
+    let directory = file.parent().context("The viewer's record has no directory")?;
+    crate::cache::private_directory(directory.parent().unwrap_or(directory))?;
+    crate::cache::private_directory(directory)?;
+    let lock = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(file.with_extension("lock"))
+        .context("Cannot lock the viewer's record")?;
+    lock.lock().context("Cannot lock the viewer's record")?;
+    then(&file)
+}
+
 /// Records the viewer for `root`, replacing any earlier record.
 pub fn write(root: &Path, record: &Record) -> Result<()> {
-    write_private(&path(root)?, &record.json()).context("Cannot record the viewer")
+    locked(root, |file| write_private(file, &record.json())).context("Cannot record the viewer")
 }
 
 /// Writes `value` to `file` in the cache, owner-only, replacing it whole: its directories are created owner-only and
@@ -125,11 +147,12 @@ pub fn write_private_bytes(file: &Path, bytes: &[u8]) -> Result<()> {
 /// Removes the record for `root` when it is still the one of the viewer at `url` in the process `pid`, as a viewer
 /// does when it stops. A viewer that replaced it in place has its URL, but not its process.
 pub fn remove(root: &Path, url: &str, pid: u32) {
-    if read(root).is_some_and(|record| record.url == url && record.pid == pid)
-        && let Ok(file) = path(root)
-    {
-        let _ = std::fs::remove_file(file);
-    }
+    let _ = locked(root, |file| {
+        if read_at(file).is_some_and(|record| record.url == url && record.pid == pid) {
+            std::fs::remove_file(file)?;
+        }
+        Ok(())
+    });
 }
 
 /// What a record says of its viewer, once checked (`verdict`).

@@ -5,7 +5,8 @@
 //! nothing else can take it and catch the token a reloading or restored page sends, so the replacement keeps the token
 //! and the open pages carry on. On Unix the descriptor goes over a Unix socket in an owner-only temporary directory of
 //! the replacement's (`SCM_RIGHTS`); on Windows the viewer duplicates the socket for the replacement's process
-//! (`WSADuplicateSocketW`) and answers with what the replacement makes its own descriptor from.
+//! (`WSADuplicateSocketW`) and answers with what the replacement makes its own descriptor from. A viewer hands its
+//! socket over once: a second replacement asking meanwhile is refused ([`HandedOver`]), so two never serve one URL.
 
 use std::{
     net::{Ipv4Addr, SocketAddr, TcpListener},
@@ -13,9 +14,10 @@ use std::{
 };
 
 use anyhow::{Context, Result, ensure};
+use axum::http::StatusCode;
 use serde_json::Value;
 
-use super::{client, registry::Record};
+use super::{Shared, client, registry::Record};
 
 /// The control endpoint, after the token, that hands the socket over.
 pub(super) const HANDOVER: &str = "/control/handover";
@@ -23,14 +25,27 @@ pub(super) const HANDOVER: &str = "/control/handover";
 const HANDOVER_LIMIT: Duration = Duration::from_secs(10);
 
 /// A running viewer's listening socket, handed to the one replacing it, with the token it serves.
+#[derive(Debug)]
 pub struct Handover {
     pub listener: TcpListener,
     pub token: String,
 }
 
+/// Why a viewer refused a handover: it already handed its socket to another replacement.
+#[derive(Debug)]
+pub struct HandedOver;
+
+impl std::fmt::Display for HandedOver {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("The viewer already handed its socket to another viewer replacing it")
+    }
+}
+
+impl std::error::Error for HandedOver {}
+
 /// Asks the viewer `record` names for its listening socket, for this process to serve on in its place. The viewer
 /// keeps serving until it is stopped. An error leaves it as it was: it can't hand over (an earlier version's viewer),
-/// or what came back isn't its socket.
+/// what came back isn't its socket, or it handed it to another replacement already ([`HandedOver`]).
 pub async fn take(record: &Record) -> Result<Handover> {
     let (port, token) = record.address().context("The viewer's record names no port")?;
     let listener = platform::receive(record).await?;
@@ -47,6 +62,9 @@ async fn request(record: &Record, input: &Value) -> Result<Value> {
     let path = HANDOVER.trim_start_matches('/');
     let response = client::request(record.endpoint(), "POST", path, Some(input), HANDOVER_LIMIT).await?;
     let answer = response.json().unwrap_or(Value::Null);
+    if response.status == StatusCode::CONFLICT.as_u16() {
+        return Err(HandedOver.into());
+    }
     ensure!(
         response.status == 200,
         "{}",
@@ -58,10 +76,21 @@ async fn request(record: &Record, input: &Value) -> Result<Value> {
     Ok(answer)
 }
 
-/// Hands `listener` (a descriptor of this viewer's listening socket) to the process the request `input` names, as
-/// [`HANDOVER`] asks; the answer to send it.
-pub(super) fn give(listener: &TcpListener, input: &Value) -> Result<Value, String> {
-    platform::give(listener, input).map_err(|error| format!("The viewer can't hand over its socket: {error:#}"))
+/// Hands this viewer's listening socket (its second descriptor of it) to the process the request `input` names, as
+/// [`HANDOVER`] asks; the answer to send it. Only once: the viewer keeps serving until it is stopped, but has nothing
+/// more to hand over.
+pub(super) fn give(shared: &Shared, input: &Value) -> Result<Value, (StatusCode, String)> {
+    let mut spare = shared.listener.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(listener) = spare.take() else {
+        if *shared.closing.borrow() {
+            return Err((StatusCode::SERVICE_UNAVAILABLE, "The viewer is stopping".to_owned()));
+        }
+        return Err((StatusCode::CONFLICT, HandedOver.to_string()));
+    };
+    platform::give(&listener, input).map_err(|error| {
+        *spare = Some(listener);
+        (StatusCode::BAD_REQUEST, format!("The viewer can't hand over its socket: {error:#}"))
+    })
 }
 
 #[cfg(unix)]
@@ -87,6 +116,23 @@ mod platform {
     const SOCKET_NAME: &str = "s";
     /// A control message buffer with room for one descriptor, aligned as `cmsghdr` needs.
     type Control = [u64; 8];
+    /// Receives a descriptor close-on-exec at once, where the system can.
+    #[cfg(any(
+        target_os = "linux",
+        target_os = "android",
+        target_os = "freebsd",
+        target_os = "netbsd",
+        target_os = "openbsd"
+    ))]
+    const RECEIVE_CLOSE_ON_EXEC: libc::c_int = libc::MSG_CMSG_CLOEXEC;
+    #[cfg(not(any(
+        target_os = "linux",
+        target_os = "android",
+        target_os = "freebsd",
+        target_os = "netbsd",
+        target_os = "openbsd"
+    )))]
+    const RECEIVE_CLOSE_ON_EXEC: libc::c_int = 0;
 
     /// Opens a Unix socket in a new owner-only temporary directory, asks the viewer to send its listening socket
     /// there, and takes it.
@@ -158,7 +204,7 @@ mod platform {
         let mut message = message(&mut byte, &mut io, &mut control);
         message.msg_controllen = size_of::<Control>() as _;
         // SAFETY: `message` points at live buffers of the lengths it gives.
-        if unsafe { libc::recvmsg(stream.as_raw_fd(), &mut message, libc::MSG_DONTWAIT) } < 0 {
+        if unsafe { libc::recvmsg(stream.as_raw_fd(), &mut message, libc::MSG_DONTWAIT | RECEIVE_CLOSE_ON_EXEC) } < 0 {
             return Err(io::Error::last_os_error()).context("The viewer's socket didn't arrive");
         }
         // SAFETY: the kernel filled the control buffer up to `msg_controllen`; the header is checked before its data
@@ -174,7 +220,8 @@ mod platform {
             }
             OwnedFd::from_raw_fd(libc::CMSG_DATA(header).cast::<RawFd>().read_unaligned())
         };
-        // Not inherited by what this process starts (renderer builds, extractors).
+        // Not inherited by what this process starts (renderer builds, extractors). Where it can't be received so
+        // (macOS), nothing is started meanwhile: a replacement takes the socket before it starts its service.
         // SAFETY: `descriptor` is open and this process's.
         if unsafe { libc::fcntl(descriptor.as_raw_fd(), libc::F_SETFD, libc::FD_CLOEXEC) } < 0 {
             return Err(io::Error::last_os_error()).context("Cannot keep the socket from child processes");

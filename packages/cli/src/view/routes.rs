@@ -234,11 +234,7 @@ async fn endpoint(shared: &Arc<Shared>, request: Request, method: &Method, path:
         }
         (Method::POST, super::handover::HANDOVER) => {
             let input = body(request).await?;
-            let listener = shared.listener.lock().unwrap_or_else(|e| e.into_inner());
-            let listener = listener
-                .as_ref()
-                .ok_or_else(|| (StatusCode::CONFLICT, "The viewer is stopping".to_owned()))?;
-            json_response(StatusCode::OK, &super::handover::give(listener, &input).map_err(refused)?)
+            json_response(StatusCode::OK, &super::handover::give(shared, &input)?)
         }
         (Method::POST, "/control/stop") => {
             stop(shared);

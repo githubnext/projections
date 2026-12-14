@@ -439,6 +439,9 @@ async fn a_viewer_hands_its_listening_socket_to_the_one_replacing_it() {
     let handover = projections_cli::view::handover::take(&record).await.unwrap();
     assert_eq!(handover.token, token);
     assert_eq!(handover.listener.local_addr().unwrap().port(), port);
+    // Only once, so two replacements never serve one URL.
+    let again = projections_cli::view::handover::take(&record).await.unwrap_err();
+    assert!(again.is::<projections_cli::view::handover::HandedOver>(), "{again:#}");
     // It serves until it is stopped; stopped, its port stays bound by the socket it handed over.
     assert!(client::proves(&url, &token, limit).await);
     viewer.close().await;

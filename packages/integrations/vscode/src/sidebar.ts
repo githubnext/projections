@@ -31,13 +31,24 @@ export interface ActiveTab {
   reducedMotion?: boolean | undefined
 }
 
+/** A Projections row's parent, for `reveal`: a problem's invalid definition, or with several folders open, a row's folder. */
+function projectionParent(node: Node, folders: number): Node | undefined {
+  if (node.kind === 'problem') return {kind: 'invalid', model: node.model, invalid: node.invalid}
+  return (node.kind === 'projection' || node.kind === 'invalid') && folders > 1 ? {kind: 'folder', model: node.model} : undefined
+}
+
+/** A tree item's icon, as `shown` compares it: a theme icon's ID, `uri` for an image, or nothing. */
+function iconKey(icon: vscode.TreeItem['iconPath']): string {
+  if (icon instanceof vscode.ThemeIcon) return icon.id
+  return icon === undefined ? '' : 'uri'
+}
+
 /**
  * The Projections activity bar container's **Projections** view (one row per projection, like files, with its change
  * count as a badge; a leaf that opens its tab; invalid definitions as failed rows) and **Suggested** (the projections
  * that apply here and aren't defined, each with Adopt), shown only while there are some. Definition files that don't
  * load get Problems diagnostics.
  */
-
 export class Sidebar implements vscode.Disposable {
   private readonly models = new Map<string, FolderModel>()
   private readonly projectionsChanged = new vscode.EventEmitter<Node | undefined>()
@@ -69,12 +80,7 @@ export class Sidebar implements vscode.Disposable {
       getTreeItem: node => this.item(node),
       getChildren: node => this.projectionChildren(node),
       // For `reveal`: a row's parent is its folder's row when several folders are open.
-      getParent: node =>
-        node.kind === 'problem'
-          ? {kind: 'invalid', model: node.model, invalid: node.invalid}
-          : (node.kind === 'projection' || node.kind === 'invalid') && this.models.size > 1
-            ? {kind: 'folder', model: node.model}
-            : undefined,
+      getParent: node => projectionParent(node, this.models.size),
     }
     const suggested: vscode.TreeDataProvider<Node> = {
       onDidChangeTreeData: this.suggestedChanged.event,
@@ -161,7 +167,7 @@ export class Sidebar implements vscode.Disposable {
       typeof item.label === 'string' ? item.label : (item.label?.label ?? ''),
       item.description ?? '',
       item.tooltip instanceof vscode.MarkdownString ? item.tooltip.value : (item.tooltip ?? ''),
-      icon instanceof vscode.ThemeIcon ? icon.id : icon === undefined ? '' : 'uri',
+      iconKey(icon),
       item.contextValue ?? '',
       item.collapsibleState ?? 0,
       item.id ?? '',

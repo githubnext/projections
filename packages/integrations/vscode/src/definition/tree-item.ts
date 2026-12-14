@@ -38,21 +38,32 @@ const open = (context: ItemContext, path: string): vscode.Command => ({
   arguments: [at(context, path)],
 })
 
+/** What a file row holds, as its tooltip says: the definition, the comparator's tests, or a custom renderer's source. */
+function fileMeaning(kind: DefinitionNode['kind']): string {
+  if (kind === 'definition') return 'The definition: its extractor, comparator and renderer.'
+  return kind === 'tests' ? "The comparator's tests: run them in the Testing view, or from the gutter." : "The custom renderer's source."
+}
+
+/** What clicking a part says it does (as `partCommand` does it): open its file, reveal its bundle, read its docs, else open its entry. */
+function partHint(node: DefinitionNode, bundle: vscode.Uri | undefined): string {
+  if (node.file) return `Click to open \`${node.file}\`.`
+  if (bundle) return 'Click to reveal its bundle in the Explorer.'
+  return node.docs ? 'A built-in: click to read its documentation here in VS Code.' : 'Click to open its entry in the definition.'
+}
+
+/** What clicking a part does: open its file, reveal its renderer's bundle, open a built-in's documentation, else its entry. */
+function partCommand(node: DefinitionNode, bundle: vscode.Uri | undefined, context: ItemContext, part: string): vscode.Command {
+  if (node.file) return open(context, node.file)
+  if (bundle) return {title: 'Reveal in Explorer', command: 'revealInExplorer', arguments: [bundle]}
+  if (node.docs) return {title: 'Open Documentation', command: 'projections.openDocumentation', arguments: [node.docs]}
+  return {title: 'Open Definition Entry', command: 'projections.openPart', arguments: [context.folder.uri, context.projection, part]}
+}
+
 /** A file (the definition, a tests file, a renderer's source): its file icon and name, as the Explorer shows it. */
 function fileItem(item: vscode.TreeItem, node: DefinitionNode, context: ItemContext) {
   item.resourceUri = at(context, node.file!)
   item.iconPath = vscode.ThemeIcon.File
-  item.tooltip = new vscode.MarkdownString(
-    [
-      `\`${node.file}\``,
-      '',
-      node.kind === 'definition'
-        ? 'The definition: its extractor, comparator and renderer.'
-        : node.kind === 'tests'
-          ? "The comparator's tests: run them in the Testing view, or from the gutter."
-          : "The custom renderer's source.",
-    ].join('\n'),
-  )
+  item.tooltip = new vscode.MarkdownString([`\`${node.file}\``, '', fileMeaning(node.kind)].join('\n'))
   item.command = open(context, node.file!)
 }
 
@@ -95,13 +106,7 @@ function partItem(item: vscode.TreeItem, node: DefinitionNode & {kind: keyof typ
     [
       `**${node.label}:** \`${node.value ?? ''}\``,
       '',
-      node.file
-        ? `Click to open \`${node.file}\`.`
-        : bundle
-          ? 'Click to reveal its bundle in the Explorer.'
-          : node.docs
-            ? 'A built-in: click to read its documentation here in VS Code.'
-            : 'Click to open its entry in the definition.',
+      partHint(node, bundle),
       ...(part === 'comparator'
         ? ['', 'Configure… opens its entry in the definition (the default comparator: configure it or choose a comparator file).']
         : []),
@@ -109,25 +114,7 @@ function partItem(item: vscode.TreeItem, node: DefinitionNode & {kind: keyof typ
       ...(build ? ['', build.detail] : []),
     ].join('\n'),
   )
-  item.command = node.file
-    ? open(context, node.file)
-    : bundle
-      ? {
-          title: 'Reveal in Explorer',
-          command: 'revealInExplorer',
-          arguments: [bundle],
-        }
-      : node.docs
-        ? {
-            title: 'Open Documentation',
-            command: 'projections.openDocumentation',
-            arguments: [node.docs],
-          }
-        : {
-            title: 'Open Definition Entry',
-            command: 'projections.openPart',
-            arguments: [context.folder.uri, context.projection, part],
-          }
+  item.command = partCommand(node, bundle, context, part)
 }
 
 /** A row of the Definition view: a file, the renderer's scenarios, the environment, or a part. */

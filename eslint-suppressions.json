@@ -1835,9 +1835,6 @@
   "packages/integrations/vscode/src/backend-sources.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/integrations/vscode/src/bridge/responses.ts": {
@@ -1858,39 +1855,9 @@
       "count": 1
     }
   },
-  "packages/integrations/vscode/src/choices/status-names.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "packages/integrations/vscode/src/choices/status.ts": {
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
-  "packages/integrations/vscode/src/choices/tooltips.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "packages/integrations/vscode/src/choices/viewing-rows.ts": {
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
-  "packages/integrations/vscode/src/commands/pair.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
   "packages/integrations/vscode/src/commands/row.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    }
-  },
-  "packages/integrations/vscode/src/comparator-tests/outcomes.ts": {
-    "no-nested-ternary": {
-      "count": 2
     }
   },
   "packages/integrations/vscode/src/comparator-tests/wire.ts": {
@@ -1904,14 +1871,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
-    },
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
-  "packages/integrations/vscode/src/current-view/text.ts": {
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/integrations/vscode/src/definition.ts": {
@@ -1922,9 +1881,6 @@
   "packages/integrations/vscode/src/definition/tree-item.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "no-nested-ternary": {
-      "count": 5
     }
   },
   "packages/integrations/vscode/src/develop-model.ts": {
@@ -1935,9 +1891,6 @@
   "packages/integrations/vscode/src/docs.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/integrations/vscode/src/edits.ts": {
@@ -1986,11 +1939,6 @@
       "count": 1
     }
   },
-  "packages/integrations/vscode/src/folder-model/status.ts": {
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
   "packages/integrations/vscode/src/language-model-tools.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
@@ -2004,9 +1952,6 @@
   "packages/integrations/vscode/src/language-model-tools/open-projection.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 5
     }
   },
   "packages/integrations/vscode/src/language-model-tools/view-tools.ts": {
@@ -2029,11 +1974,6 @@
       "count": 1
     }
   },
-  "packages/integrations/vscode/src/panels/inspector-panel.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
   "packages/integrations/vscode/src/panels/inspector-webview.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
@@ -2047,11 +1987,6 @@
   "packages/integrations/vscode/src/panels/projection-tab.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 4
-    }
-  },
-  "packages/integrations/vscode/src/panels/projection-tab/context.ts": {
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/integrations/vscode/src/panels/projection-tab/facts.ts": {
@@ -2088,9 +2023,6 @@
   "packages/integrations/vscode/src/projection-sources.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 3
     }
   },
   "packages/integrations/vscode/src/projections/definition-entry.ts": {
@@ -2100,19 +2032,6 @@
   },
   "packages/integrations/vscode/src/projections/definitions.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "packages/integrations/vscode/src/projections/rows.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "packages/integrations/vscode/src/renderer-build-model.ts": {
-    "no-nested-ternary": {
       "count": 1
     }
   },
@@ -2139,19 +2058,9 @@
       "count": 7
     }
   },
-  "packages/integrations/vscode/src/runner/cli.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
   "packages/integrations/vscode/src/runner/rpc.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    }
-  },
-  "packages/integrations/vscode/src/sidebar.ts": {
-    "no-nested-ternary": {
-      "count": 2
     }
   },
   "packages/integrations/vscode/src/sidebar/items.ts": {
@@ -2180,19 +2089,11 @@
   "packages/integrations/vscode/src/test-items.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/integrations/vscode/src/testing/api.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    }
-  },
-  "packages/integrations/vscode/src/testing/tree.ts": {
-    "no-nested-ternary": {
-      "count": 2
     }
   },
   "packages/integrations/vscode/src/updates.ts": {
@@ -2205,24 +2106,11 @@
       "count": 1
     }
   },
-  "packages/integrations/vscode/src/viewing/present.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
   "packages/integrations/vscode/src/viewing/recent-commits.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
-  "packages/integrations/vscode/src/viewing/tree-item.ts": {
-    "no-nested-ternary": {
       "count": 1
     }
   },
@@ -2234,9 +2122,6 @@
   "packages/integrations/vscode/src/webview/control.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 4
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/integrations/vscode/src/webview/host.ts": {

@@ -59,8 +59,8 @@ export function statusName(
     const key = id.slice('bookmark:'.length)
     return truncate(facts.bookmarks.find(item => item.id === key)?.label ?? key, subjectLimit)
   }
-  if (id.startsWith('pair:')) return choice.title ? truncate(choice.title, subjectLimit) : pair ? pairName(pair, labels) : 'Two revisions'
-  if (id === 'custom') return pair ? pairName(pair, labels) : 'Two revisions'
+  if (id.startsWith('pair:') && choice.title) return truncate(choice.title, subjectLimit)
+  if (id.startsWith('pair:') || id === 'custom') return pair ? pairName(pair, labels) : 'Two revisions'
   return truncate(choiceName(choice, facts), subjectLimit)
 }
 

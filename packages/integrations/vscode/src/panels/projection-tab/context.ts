@@ -20,11 +20,16 @@ export function tabPair(pinned: Choice & {pair: RevisionPair}, definitionRevisio
   }
 }
 
+/** What a pinned tab keeps of its choice: a custom pair or a pull request whole, as they stay put; else only which it is. */
+function keptChoice(choice: Choice): Choice {
+  return choice.id === 'custom' || choice.id.startsWith('pr:') ? choice : {id: choice.id}
+}
+
 /** A tab's kept pin as a choice: the choice it names, else the one its pair is. */
 export function pinnedChoice(model: FolderModel, kept: TabPair): Choice & {pair: RevisionPair} {
   const pair = pairFields(kept)
   const named = {id: kept.choice ?? '', pair, ...(kept.title ? {title: kept.title} : {})}
-  const choice = isChoice(named) ? (named.id === 'custom' || named.id.startsWith('pr:') ? named : {id: named.id}) : model.identify(pair)
+  const choice = isChoice(named) ? keptChoice(named) : model.identify(pair)
   return {...choice, pair}
 }
 

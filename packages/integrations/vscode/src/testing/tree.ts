@@ -3,6 +3,12 @@ import {testTree, type TestNode} from '../test-items.js'
 import {range, type TestState, type Watched} from './state.js'
 import {sortKeyDigits} from '../constants.ts'
 
+/** Where a test item points: its line, else a file's start, else nowhere. */
+function itemRange(node: TestNode): vscode.Range | undefined {
+  if (node.line !== undefined && node.line !== 0) return range({path: node.path ?? '', line: node.line, column: node.column ?? 1})
+  return node.kind === 'file' ? new vscode.Range(0, 0, 0, 0) : undefined
+}
+
 /** A node's test item: the one it had (when its file is the same), so its results stay, else a new one. */
 function nodeItem(state: TestState, watched: Watched, node: TestNode, existing: vscode.TestItem | undefined, id: string, index: number) {
   const {folder} = watched
@@ -12,18 +18,10 @@ function nodeItem(state: TestState, watched: Watched, node: TestNode, existing: 
   item.label = node.label
   // In the tree's order (checks, then cases at their lines), not by label.
   item.sortText = String(index).padStart(sortKeyDigits, '0')
-  item.description = [
-    node.description,
-    node.kind === 'projection' || node.kind === 'file' ? (multiRoot ? folder.name : undefined) : undefined,
-  ]
+  item.description = [node.description, (node.kind === 'projection' || node.kind === 'file') && multiRoot ? folder.name : undefined]
     .filter(Boolean)
     .join(' · ')
-  item.range =
-    node.line !== undefined && node.line !== 0
-      ? range({path: node.path ?? '', line: node.line, column: node.column ?? 1})
-      : node.kind === 'file'
-        ? new vscode.Range(0, 0, 0, 0)
-        : undefined
+  item.range = itemRange(node)
   const file = node.kind === 'file' ? watched.files.find(listed => listed.path === node.path) : undefined
   const problems = file?.diagnostics
     .map(diagnostic => (diagnostic.location ? `${diagnostic.message} (line ${diagnostic.location.line})` : diagnostic.message))

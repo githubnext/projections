@@ -73,6 +73,26 @@ async function rendererScenarios(folder: vscode.WorkspaceFolder, definition: Par
   return found
 }
 
+/** Go to Source…'s buttons: open in this group, and open documentation in VS Code or on GitHub. */
+interface SourceButtons {
+  here: vscode.QuickInputButton
+  read: vscode.QuickInputButton
+  github: vscode.QuickInputButton
+}
+
+/** An entry's buttons: a file opens in this group; Configure… reads its docs; a built-in's docs open here or on GitHub. */
+function sourceButtons(item: SourceItem, {here, read, github}: SourceButtons): vscode.QuickInputButton[] {
+  if (item.file) return [here]
+  if (item.command) return item.docs ? [read, github] : []
+  return item.docs ? [here, github] : []
+}
+
+/** An entry's codicon: a file's, Configure…'s gear, or a built-in's book. */
+function sourceIcon(item: SourceItem): string {
+  if (item.file) return 'file'
+  return item.command ? 'settings-gear' : 'book'
+}
+
 /** What is behind a projection: the Definition view's model of it, and Go to Source…, which opens its files. */
 export class ProjectionSources {
   /** For tests: the items Go to Source… showed last. */
@@ -181,9 +201,9 @@ export class ProjectionSources {
     const entries: Entry[] = []
     for (const item of items) {
       if (entries.at(-1)?.item?.group !== item.group) entries.push({label: item.group, kind: vscode.QuickPickItemKind.Separator})
-      const buttons = item.file ? [here] : item.command ? (item.docs ? [read, github] : []) : item.docs ? [here, github] : []
+      const buttons = sourceButtons(item, {here, read, github})
       entries.push({
-        label: `$(${item.file ? 'file' : item.command ? 'settings-gear' : 'book'}) ${item.label}`,
+        label: `$(${sourceIcon(item)}) ${item.label}`,
         ...(item.description ? {description: item.description} : {}),
         ...(buttons.length ? {buttons} : {}),
         item,

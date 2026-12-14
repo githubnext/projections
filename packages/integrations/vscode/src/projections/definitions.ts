@@ -29,14 +29,18 @@ export const record = (value: unknown): Record<string, unknown> | undefined =>
 
 const titleOrder = new Intl.Collator(undefined, {sensitivity: 'base', numeric: true})
 
+/** Two strings in UTF-16 code-unit order: the last tie-break, so the order never depends on the locale. */
+function codeUnitOrder(a: string, b: string): number {
+  if (a < b) return -1
+  return a > b ? 1 : 0
+}
+
 /**
  * Items in the order the extension lists projections: alphabetically by the title shown (locale-aware, ignoring case
  * and accents, numbers by value), then by ID, so rows read in order whatever their files are named.
  */
 export function byTitle<T>(items: readonly T[], title: (item: T) => string, id: (item: T) => string): T[] {
-  return items.toSorted(
-    (a, b) => titleOrder.compare(title(a), title(b)) || titleOrder.compare(id(a), id(b)) || (id(a) < id(b) ? -1 : id(a) > id(b) ? 1 : 0),
-  )
+  return items.toSorted((a, b) => titleOrder.compare(title(a), title(b)) || titleOrder.compare(id(a), id(b)) || codeUnitOrder(id(a), id(b)))
 }
 
 /** Reads `GET /api/definitions`' body, decoded by its schema. */

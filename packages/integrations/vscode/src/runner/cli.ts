@@ -75,9 +75,17 @@ export function compatibleVersion(extension: string, cli: string): boolean {
   return a[0] === b[0] && (a[0] !== 0 || a[1] === b[1])
 }
 
+/** Where a CLI was found, as an incompatibility names it. */
+function cliOrigin(source: CliSource): string {
+  if (source === 'path') return 'on PATH'
+  if (source === 'setting') return 'from projections.cliPath'
+  if (source === 'environment') return 'from PROJECTIONS_CLI'
+  return `from the ${source} build`
+}
+
 /** Why a backend can't be used with this extension, or undefined when it can. */
 export function incompatibility(info: RunnerInfo, extensionVersion: string, cli: CliLocation): string | undefined {
-  const where = `${cli.path} (${cli.source === 'path' ? 'on PATH' : `from ${cli.source === 'setting' ? 'projections.cliPath' : cli.source === 'environment' ? 'PROJECTIONS_CLI' : `the ${cli.source} build`}`})`
+  const where = `${cli.path} (${cliOrigin(cli.source)})`
   const fix =
     cli.source === 'bundled'
       ? 'Reinstall the Projections extension.'

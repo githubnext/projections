@@ -38,10 +38,18 @@ fn covering(definition: &Value) -> Option<(&str, Vec<String>)> {
     Some((definition["id"].as_str()?, scope))
 }
 
+/// A file name standing for any file directly in a project: a scope that holds it there holds every file there.
+const ANY_FILE: &str = "projections-any-file";
+
 /// Whether `scope`, repository-relative, holds all of the project at `prefix`: the repository's root, the project's
-/// own directory or one around it, or a glob that matches either.
+/// own directory or one around it, or a glob that matches any file in it (`*`, `**`, `apps/*` from `apps/api`).
 fn holds_project(scope: &[String], prefix: &str) -> bool {
-    scope.iter().any(String::is_empty) || (!prefix.is_empty() && crate::runtime::scope::within(scope, prefix))
+    let any_file = if prefix.is_empty() {
+        ANY_FILE.to_owned()
+    } else {
+        format!("{prefix}/{ANY_FILE}")
+    };
+    scope.iter().any(String::is_empty) || crate::runtime::scope::within(scope, &any_file)
 }
 
 /// The first of `covering` whose scope holds every file `candidate` reads, unless it is adopted or asked for.
@@ -133,6 +141,7 @@ mod tests {
         let uncovered = |authored: &[Value], ids: &[String]| split(vec![server()], authored, ids).1.is_empty();
         // The whole project says nothing about which files its command handles.
         assert!(uncovered(&[composed(json!(["."]))], &[]));
+        assert!(uncovered(&[composed(json!(["**"]))], &[]));
         // No scope, or one that holds only some of its files.
         assert!(uncovered(
             &[json!({"id": "stack", "extractor": {"command": ["node", "x.mjs"]}})],
@@ -168,7 +177,7 @@ mod tests {
     }
 
     #[test]
-    fn a_scope_that_climbs_out_of_a_nested_project_holds_the_whole_of_it() {
+    fn a_scope_around_the_project_or_a_glob_of_every_file_in_it_holds_the_whole_of_it() {
         let holds = |scope: &[&str]| holds_project(&scope.iter().map(|path| (*path).to_owned()).collect::<Vec<_>>(), "apps/api");
         // `.` and `..` from apps/api, the repository's root and a glob that matches the project.
         assert!(holds(&["apps/api"]));
@@ -178,9 +187,14 @@ mod tests {
         assert!(holds(&["apps/api/server", "apps"]));
         assert!(!holds(&["apps/api/server"]));
         assert!(!holds(&["apps/web"]));
-        // At the repository's root, only the root itself does.
-        assert!(holds_project(&[String::new()], ""));
-        assert!(!holds_project(&["server".to_owned()], ""));
+        // At the repository's root, the root itself and a glob of every file there do.
+        let at_root = |scope: &[&str]| holds_project(&scope.iter().map(|path| (*path).to_owned()).collect::<Vec<_>>(), "");
+        assert!(at_root(&[""]));
+        assert!(at_root(&["**"]));
+        assert!(at_root(&["*"]));
+        assert!(!at_root(&["server"]));
+        assert!(!at_root(&["serv*"]));
+        assert!(!at_root(&["**/*.go"]));
     }
 
     #[test]

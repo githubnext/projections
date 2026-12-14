@@ -1,11 +1,13 @@
 // The view a kit renderer opens on: the first item it was asked to focus scrolled into view, placed again for the
-// frame's final size until the view is moved otherwise (`useOpeningReveal`).
+// frame's final size until the view is moved otherwise (`useOpeningReveal`), its lifecycle `openingMachine`'s.
 import {useEffect, useMemo, type RefObject} from 'react'
+import {createActor} from '@githubnext/projections-machine'
 import {afterPaint, type RendererClient} from '@githubnext/projections-renderer-sdk/client'
 import {openingRevealDepth} from '../../constants.js'
 import {placedAttribute} from '../../focus.js'
 import {inputEvents, scrollKeys} from '../scroll-input.js'
 import {aliasesOf} from './focus.js'
+import {openingMachine, openingStart, type OpeningEvent} from './opening-lifecycle.js'
 
 /** What ends an opening: the person's scrolling input (`inputEvents`), or a focus moving into the document. */
 const takeovers = [...inputEvents, 'focusin'] as const
@@ -22,11 +24,10 @@ export type HostMessages = Pick<RendererClient, 'subscribe'>
  *
  * Until the view is moved otherwise (the person scrolls it, as `useScrollAnchor` counts their input, or moves the focus
  * in it, or the host scrolls it to mirror another pane or reveals a selection in it, as `host` says), it is placed again
- * whenever the frame
- * settles to another size: from where the opening found it, for the size it has now. So it depends only on the size it
- * ends at: a frame still short as it loads (a host that sizes it later, or a hugging card before its renderer asks for
- * its height) hides a row its final size shows, and a scroll made for the short frame, clamped as the frame grew, left
- * the list opened at its end.
+ * whenever the frame settles to another size: from where the opening found it, for the size it has now. So it depends
+ * only on the size it ends at: a frame still short as it loads (a host that sizes it later, or a hugging card before
+ * its renderer asks for its height) hides a row its final size shows, and a scroll made for the short frame, clamped as
+ * the frame grew, left the list opened at its end. `openingMachine` is its lifecycle.
  */
 export function useOpeningReveal(
   root: RefObject<HTMLElement | null>,
@@ -43,51 +44,63 @@ export function useOpeningReveal(
     if (!element || !view || !wanted) return undefined
     // Each container a placement has looked at, and where it was before the first one, kept for the whole opening.
     const origins: Origins = new Map()
-    let moved = false
-    const place = () => {
-      if (moved) return
-      for (const [scroller, from] of origins) {
-        scroller.scrollTop = from.top
-        scroller.scrollLeft = from.left
-      }
-      const items = [...element.querySelectorAll('[data-entity-id]')].filter(item => !item.closest(`[${placedAttribute}]`))
-      // An item a fold presents (`data-entity-aliases`) is found on the fold. Each item is read once, against sets.
-      const focused = new Set(wanted.split('\n'))
-      const named = (item: Element) =>
-        focused.has(item.getAttribute('data-entity-id') ?? '') || aliasesOf(item).some(alias => focused.has(alias))
-      const target = items.find(named) ?? nearestContainer(items, fallback)
-      if (target) scrollOpen(target, origins)
-    }
-    let cancel = afterPaint(place, view)
-    const placeAgain = () => {
-      cancel()
-      cancel = afterPaint(place, view)
-    }
-    const observer = new ResizeObserver(placeAgain)
-    observer.observe(element)
-    view.addEventListener('resize', placeAgain)
-    const stop = () => {
-      moved = true
-    }
-    // The person's input anywhere in the document, which a kit list scrolls (a key on its body included), as
-    // `useScrollAnchor` counts it: a key that scrolls, never another. A focus moving in the document counts too: the
-    // person has taken over, and placing the view again would scroll the focused control out of it.
-    const document = element.ownerDocument
-    const onInput = (event: Event) => {
-      if (!(event instanceof KeyboardEvent) || scrollKeys.has(event.key)) stop()
-    }
-    for (const type of takeovers) document.addEventListener(type, onInput, {capture: true, passive: true})
-    const unsubscribe = host?.subscribe(message => {
-      if (message.type === 'scroll' || (message.type === 'select' && message.id !== null)) stop()
+    const actor = createActor(openingMachine, {
+      state: openingStart,
+      effects: {place: () => place(element, wanted, fallback, origins)},
+      activities: {
+        paint: (_paint, {send}) => afterPaint(() => send({type: 'painted'}), view),
+        watch: (_watch, {send}) => watchOpening(element, view, host, send),
+      },
     })
-    return () => {
-      cancel()
-      observer.disconnect()
-      view.removeEventListener('resize', placeAgain)
-      for (const type of takeovers) document.removeEventListener(type, onInput, {capture: true})
-      unsubscribe?.()
-    }
+    actor.start()
+    return () => actor.stop()
   }, [root, wanted, fallback, key, host])
+}
+
+/**
+ * Places the view under `element` (see `useOpeningReveal`): each container back where the opening found it
+ * (`origins`), then the first item `wanted` names, or the first of `fallback`'s containers, scrolled into view.
+ */
+function place(element: HTMLElement, wanted: string, fallback: string, origins: Origins): void {
+  for (const [scroller, from] of origins) {
+    scroller.scrollTop = from.top
+    scroller.scrollLeft = from.left
+  }
+  const items = [...element.querySelectorAll('[data-entity-id]')].filter(item => !item.closest(`[${placedAttribute}]`))
+  // An item a fold presents (`data-entity-aliases`) is found on the fold. Each item is read once, against sets.
+  const focused = new Set(wanted.split('\n'))
+  const named = (item: Element) =>
+    focused.has(item.getAttribute('data-entity-id') ?? '') || aliasesOf(item).some(alias => focused.has(alias))
+  const target = items.find(named) ?? nearestContainer(items, fallback)
+  if (target) scrollOpen(target, origins)
+}
+
+/**
+ * Watches what moves an opening on, sending it as events until the returned cleanup runs: `element` or its window
+ * resizing; the person's input anywhere in the document, which a kit list scrolls (a key on its body included), as
+ * `useScrollAnchor` counts it, a key that scrolls and never another; a focus moving in the document, after which placing
+ * the view again would scroll the focused control out of it; and the host scrolling the view or revealing a selection.
+ */
+function watchOpening(element: HTMLElement, view: Window, host: HostMessages | undefined, send: (event: OpeningEvent) => void) {
+  const resized = () => send({type: 'resized'})
+  const observer = new ResizeObserver(resized)
+  observer.observe(element)
+  view.addEventListener('resize', resized)
+  const document = element.ownerDocument
+  const onInput = (event: Event) => {
+    if (event.type === 'focusin') send({type: 'focused'})
+    else if (!(event instanceof KeyboardEvent) || scrollKeys.has(event.key)) send({type: 'scrolled'})
+  }
+  for (const type of takeovers) document.addEventListener(type, onInput, {capture: true, passive: true})
+  const unsubscribe = host?.subscribe(message => {
+    if (message.type === 'scroll' || (message.type === 'select' && message.id !== null)) send({type: 'hostMoved'})
+  })
+  return () => {
+    observer.disconnect()
+    view.removeEventListener('resize', resized)
+    for (const type of takeovers) document.removeEventListener(type, onInput, {capture: true})
+    unsubscribe?.()
+  }
 }
 
 /** The scroll containers an opening has looked at, and where each was before it first did. */

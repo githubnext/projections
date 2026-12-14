@@ -39,6 +39,7 @@
     "*.css"
   ],
   "dependencies": {
+    "@githubnext/projections-machine": "0.6.0",
     "@githubnext/projections-renderer-sdk": "0.6.0",
     "@githubnext/projections-schemas": "0.6.0",
     "elkjs": "^0.12.1",

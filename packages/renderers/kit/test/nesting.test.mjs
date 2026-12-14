@@ -1,8 +1,19 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {boundariesHoldingChanges} from '../dist/graph-canvas/holds-changes.js'
+import {labelGrounds} from '../dist/graph-canvas/label-grounds.js'
 
-const node = (id, x, y, width, height, status = 'unchanged', group = false) => ({id, x, y, width, height, status, group, renamed: false})
+const node = (id, x, y, width, height, status = 'unchanged', group = false, opacity = 1) => ({
+  id,
+  x,
+  y,
+  width,
+  height,
+  status,
+  group,
+  renamed: false,
+  opacity,
+})
 
 test('a boundary with an emphasized changed card, boundary or link drawn inside it holds changes; others do not', () => {
   const outer = node('outer', 0, 0, 400, 300, 'modified', true)
@@ -26,4 +37,26 @@ test('a boundary with an emphasized changed card, boundary or link drawn inside 
   })
   assert.deepEqual([...boundariesHoldingChanges([outer], [link('added')], emphasis)], ['outer'])
   assert.deepEqual([...boundariesHoldingChanges([outer], [link('unchanged')], emphasis)], [])
+})
+
+test("a boundary's heading stands on the tint of each boundary round it, outermost first, then its own", () => {
+  const outer = node('outer', 0, 0, 400, 300, 'modified', true, 0.5)
+  const middle = node('middle', 0, 0, 300, 200, 'unchanged', true)
+  const inner = node('inner', 0, 0, 200, 100, 'added', true)
+  const beside = node('beside', 500, 0, 100, 100, 'removed', true)
+  const groups = [inner, beside, middle, outer]
+  const emphasis = row => (row.id === 'inner' ? 0.4 : 1)
+  // The outer tint fades with its boundary; an unchanged one draws none; a boundary beside it is no ground.
+  assert.deepEqual(labelGrounds(inner, groups, emphasis, new Set()), [
+    {of: 'outer', change: 'modified', opacity: 0.5},
+    {of: 'inner', change: 'added', opacity: 0.4},
+  ])
+  // A boundary drawn neutral (holding changes, or not yet emphasized) is no tint.
+  assert.deepEqual(labelGrounds(inner, groups, emphasis, new Set(['outer'])), [{of: 'inner', change: 'added', opacity: 0.4}])
+  assert.deepEqual(
+    labelGrounds(inner, groups, () => 0, new Set()),
+    [],
+  )
+  // Renamed and changed, a boundary is drawn neutral too.
+  assert.deepEqual(labelGrounds({...inner, renamed: true}, [{...inner, renamed: true}], emphasis, new Set()), [])
 })

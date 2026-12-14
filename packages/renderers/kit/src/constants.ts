@@ -534,6 +534,17 @@ export const cardCornerRadius = 6
 /** How far a 12px line's cap height is centred above its baseline (Projector Sans's capitals are 0.729 em): an icon's middle sits there. */
 export const capMiddle = 4.4
 
+// react/graph-canvas/group-node.tsx
+
+/** A boundary's heading (its icon, kind and name), from the boundary's top-left corner: its left edge and baseline. */
+export const groupHeadingAt = {x: 16, baseline: 28} as const
+/**
+ * How far a boundary's heading's halo reaches past its letters and icon, in the drawing's units: the ground the
+ * boundary draws there, painted round them over the relationships that cross it, so a line reads as passing behind
+ * the words.
+ */
+export const groupLabelHalo = 3
+
 // react/graph-canvas/card-lines.tsx
 
 /** How far a renamed card's old name rises out, and its new one rises in from below, as they crossfade. */

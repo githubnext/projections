@@ -245,6 +245,82 @@ test('component and module names are monospace identifiers; kinds stay sans', as
   expect(families.kind).not.toBe(families.name)
 })
 
+test("a relationship crosses a boundary's outline but passes behind its heading", async ({page}) => {
+  // go-request-flows's goldens: calls into the cache, store and weather packages enter through their headings.
+  const renderer = await openRenderer(page, {
+    renderer: 'architecture',
+    before: fixture('go-request-flows-before'),
+    after: fixture('go-request-flows-after'),
+    progress: 0,
+  })
+  // In every frame: each heading moves and fades with its boundary, and some relationship crossing a heading is painted
+  // after the boundary's outline and before the heading, which comes before the cards.
+  const frames: {crossed: number; misplaced: string[]; unordered: string[]}[] = []
+  await renderer.scrub([0, 0.25, 0.5, 0.75, 1], async () => {
+    frames.push(
+      await renderer.frame.locator('svg.graph').evaluate(svg => {
+        const after = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_PRECEDING) !== 0
+        const firstCard = svg.querySelector('.graph-node:not(.graph-group)')
+        let crossed = 0
+        const misplaced: string[] = [],
+          unordered: string[] = []
+        for (const label of svg.querySelectorAll<SVGGElement>('.pk-group-label')) {
+          const id = label.dataset.labelOf ?? ''
+          const group = svg.querySelector(`.graph-group[data-entity-id="${CSS.escape(id)}"]`)
+          const shown = label.querySelector(':scope > text.node-label')
+          const hit = group?.querySelector('.pk-group-heading-hit text.node-label')
+          const outline = group?.querySelector('.node-surface')
+          if (!group || !shown || !hit || !outline || !firstCard) {
+            misplaced.push(id)
+            continue
+          }
+          if (
+            label.getAttribute('opacity') !== group.getAttribute('opacity') ||
+            shown.getAttribute('x') !== hit.getAttribute('x') ||
+            shown.getAttribute('y') !== hit.getAttribute('y')
+          ) {
+            misplaced.push(id)
+          }
+          const box = shown.getBoundingClientRect()
+          for (const edge of svg.querySelectorAll<SVGPathElement>('.graph-link path.graph-edge')) {
+            const matrix = edge.getScreenCTM() ?? new DOMMatrix()
+            const crosses = Array.from({length: Math.ceil(edge.getTotalLength())}, (_, at) =>
+              edge.getPointAtLength(at).matrixTransform(matrix),
+            ).some(point => point.x > box.left && point.x < box.right && point.y > box.top && point.y < box.bottom)
+            if (!crosses) continue
+            crossed++
+            if (!after(edge, outline) || !after(shown, edge) || !after(firstCard, shown)) unordered.push(id)
+          }
+        }
+        return {crossed, misplaced, unordered}
+      }),
+    )
+  })
+  for (const frame of frames) {
+    expect(frame.crossed).toBeGreaterThan(0)
+    expect(frame.misplaced).toEqual([])
+    expect(frame.unordered).toEqual([])
+  }
+  // The heading stands on a halo of its boundary's ground, and the unseen heading under it still selects the boundary.
+  const cache = 'package:example.com/shop/internal/cache'
+  const label = renderer.frame.locator(`.pk-group-label[data-label-of="${cache}"]`)
+  await expect(label.locator('.pk-group-halo text.node-label')).toHaveAttribute('stroke-width', /^[1-9]/u)
+  // Measured in the frame: WebKit's driver places an element drawn at zero opacity elsewhere.
+  const heading = await renderer.frame
+    .locator(`.graph-group[data-entity-id="${cache}"] .pk-group-heading-hit .node-label`)
+    .evaluate(text => {
+      const {x, y, height} = text.getBoundingClientRect()
+      return {x, y, height}
+    })
+  const frame = await renderer.iframe.boundingBox()
+  if (!frame) throw new Error('The frame has no box')
+  await page.mouse.click(frame.x + heading.x + 3, frame.y + heading.y + heading.height / 2)
+  await expect.poll(async () => (await renderer.state()).selection).toBe(cache)
+  // The host's filter recedes the heading with its boundary.
+  await renderer.filter({query: '', changesOnly: false, ids: ['nothing'], scope: null})
+  await expect(label).toHaveAttribute('data-projections-filtered')
+})
+
 test('a namespace emptied by removals stays a boundary in every frame, never a card', async ({page}) => {
   const {before, after} = emptiedBoundaries()
   const renderer = await openRenderer(page, {renderer: 'architecture', before, after, progress: 0})

@@ -1,0 +1,38 @@
+/*
+ * Boundaries' headings, drawn over the relationships that cross their outlines (`GroupLabels`), take no pointer events:
+ * the heading in the boundary itself is unseen, and still the boundary's to point at and select.
+ */
+.pk-group-heading-hit {
+  opacity: 0;
+}
+.pk-group-labels {
+  pointer-events: none;
+}
+/*
+ * Its halo: the heading again, its letters stroked and its icon spread, in the ground its boundary draws there: the
+ * stage, then each boundary's tint round it, in its change's soft hue at its emphasis.
+ */
+.pk-group-halo {
+  --pk-halo: var(--stage);
+  color: var(--pk-halo);
+}
+/* Its letters take the halo inline (`GroupHeading`), over a removed heading's muted paint. */
+.pk-group-halo tspan {
+  fill: inherit;
+  stroke: inherit;
+}
+.pk-group-halo .node-icon {
+  color: inherit;
+}
+.pk-group-halo.added {
+  --pk-halo: var(--green-soft);
+}
+.pk-group-halo.removed {
+  --pk-halo: var(--red-soft);
+}
+.pk-group-halo.modified {
+  --pk-halo: var(--amber-soft);
+}
+.pk-group-halo.renamed {
+  --pk-halo: var(--violet-soft);
+}

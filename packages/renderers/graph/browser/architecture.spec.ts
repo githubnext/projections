@@ -792,6 +792,14 @@ test('request flow header metrics keep the glyph beside its unit and show both v
   await expect(card.locator('[data-card-metric="lines"] .pk-svg-now')).toHaveText('27')
   const metric = card.locator('[data-card-metric="test files"]')
   await expect(metric).toHaveText('2 test files')
+  await expect(metric.locator('text')).toHaveCSS('font-variant-numeric', 'tabular-nums')
+  await expect(metric.locator('text')).toHaveCSS(
+    'font-family',
+    await card
+      .locator('.node-kind')
+      .first()
+      .evaluate(el => getComputedStyle(el).fontFamily),
+  )
   const gap = await metric.evaluate(group => {
     const glyph = group.querySelector('[data-card-icon]')
     const text = group.querySelector('text')
@@ -879,9 +887,11 @@ test("a request flow's card facts say what runs a component and what it reaches,
   await expect(card).toHaveAttribute('aria-label', /Reaches.*added api\.payments\.example/u)
   await expect(card.locator('.node-subtitle')).toHaveText('handlers.go:52')
   const middleware = renderer.frame.locator('.graph-node[data-entity-id$=".authenticate"]')
-  await expect(middleware.locator('.node-fact-note')).toContainText('Facts changed')
+  await expect(middleware.locator('[data-card-icon="shield"]')).toHaveCount(1)
+  await expect(middleware.locator('.node-section text[data-change="added"]')).toContainText('GET /api/orders/{id}')
+  await expect(middleware).not.toContainText(/Facts changed|Measurements changed/u)
   await expect(middleware.locator('.node-status')).toHaveCount(0)
-  await expect(card.locator('.node-status')).toContainText('now reaches api.payments.example')
+  await expect(card.locator('.node-status')).toContainText('Implementation modified')
   await expect(card).not.toContainText('implementation digest')
   await expect(card.locator('[data-card-icon="webhook"]')).toHaveCount(1)
   const bottomGap = await middleware.evaluate(node => {
@@ -891,6 +901,13 @@ test("a request flow's card facts say what runs a component and what it reaches,
     return surface.getBoundingClientRect().bottom - band.getBoundingClientRect().bottom
   })
   expect(Math.abs(bottomGap)).toBeLessThan(1)
+  const padding = await middleware.evaluate(node => {
+    const disc = node.querySelector('.node-disc circle')
+    const surface = node.querySelector('.node-surface')
+    if (!disc || !surface) throw new Error('Missing last fact or card')
+    return (surface.getBoundingClientRect().bottom - disc.getBoundingClientRect().bottom) / disc.getBoundingClientRect().height
+  })
+  expect(padding).toBeLessThan(1)
   // Played through, each endpoint shows its own revision's facts.
   const fact = (progress: number) => async () => {
     const played = await openRenderer(page, {renderer: 'architecture', before, after, progress, options})

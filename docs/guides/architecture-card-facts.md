@@ -84,21 +84,15 @@ object with a `verdict` or `name`, or a list of these in priority order. A rules
 comparator must publish `classify.annotation` in metadata or set
 `classify.summary`; local expressions alone aren't in the comparison.
 
-The footer explains a **Modified** card with a changed signature, parameter
-list, flag, reached system or entry point when possible. For example, a handler
-can say `Modified · now reaches Payments`. To give an entity field your own
-short reason, set `presentation.kinds.<kind>.fields.<field>.phrase`. Declared
-phrases take precedence over inferred reasons. The same kind icon override
-applies in the header and the entry-point row.
+Without a comparator verdict or summary, **Modified** uses the changed field's
+`presentation.kinds.<kind>.fields.<field>.phrase`, then a description such as
+`Signature changed`. Authored wording follows the status, as in
+`Modified · serves cached results`. The renderer doesn't infer reasons from
+graph relationships. Changed facts stay marked in the band, and unchanged cards
+have no status footer.
 
 `go-request-flows` records `data.implementationDigest` for each function's own
 body, not the bodies of helpers folded into its card. The card says
-`Modified · implementation` instead of printing the digest. Compare two
+`Implementation modified` instead of printing the digest. Compare two
 extractions made with the same version: introducing the digest itself is a
 change in tracking, not evidence of a body edit.
-
-A caller can reach a new system without changing its own implementation. If the
-comparison leaves the item unchanged, a muted `Facts changed` note explains the
-relationship difference instead of claiming a modification. Changed header
-measurements alone get `Measurements changed`. Neither note affects change
-counts.

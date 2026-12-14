@@ -217,14 +217,6 @@ doesn't promise a top-heavy result, so renderers place items with this.
 | `lines` | `lines: Array<Array<number>>` | Item indices on each line, in order. |
 | `widths` | `widths: Array<number>` | Each line's width: its items plus the gaps between them. |
 
-### `bandChanges`
-
-```ts
-bandChanges(before: Array<CardBandRow>, after: Array<CardBandRow>, label: string): Array<{ name: string } & { mark: "added" | undefined } | { name: string } & { mark: "removed" | undefined }>
-```
-
-Membership changes in a named row, before grouping or choosing the visible name.
-
 ### `betweenTokens`
 
 ```ts
@@ -2265,7 +2257,7 @@ Linear presence for renderers without staged timing: arrivals fade in, departure
 ### `entryIcons`
 
 ```ts
-entryIcons: { "app-host": "host"; "feature-flag": "flag"; "web-service": "globe"; api: "globe"; background: "refresh-cw"; boundary: "server"; cache: "zap"; command: "square-terminal"; database: "database"; event: "zap"; flag: "flag"; function: "braces"; handler: "webhook"; middleware: "layers"; module: "module"; package: "package"; route: "route"; tool: "wrench" }
+entryIcons: { "app-host": "host"; "feature-flag": "flag"; "web-service": "globe"; api: "globe"; background: "refresh-cw"; boundary: "server"; cache: "zap"; command: "square-terminal"; database: "database"; event: "zap"; flag: "flag"; function: "braces"; handler: "webhook"; middleware: "shield"; module: "module"; package: "package"; route: "route"; tool: "wrench" }
 ```
 
 Default architecture glyphs for cards and their entry points, overridable by a definition.
@@ -7179,7 +7171,6 @@ and lays out again only when that changes.
 | `direction` | `direction: -1 \| 1` | The host's playback direction (`ProgressPayload.direction`): 1 toward After, -1 back toward Before. Always 1 for an extraction and in diff mode. `schedule` is already ordered for the direction the transition presents. |
 | `emphasis` | `emphasis: EmphasisOf` | A change's emphasis now: 0 until its comparison step begins, then the host's highlighting; in a held pane, the host's highlighting for a change on its side and 0 for the other side's (see `stepEmphasis`). Pass the row ID as the second argument when the object passed has none. |
 | `environment` | `environment: RendererEnvironment` | The host's current theme, motion preference, locale and pane: `init`'s, or a later `environment`'s. |
-| `factReason` | `factReason?: ((before: Array<CardBandRow>, after: Array<CardBandRow>) => string \| undefined) \| undefined` | Explain changed relationships on an unchanged card without assigning it a comparison status. |
 | `filtered` | `filtered?: boolean \| undefined` | Whether the host has said what it shows (its filter, and with it the scope). Until it does, every item is drawn, provisionally: a canvas that moves between layouts of the scope doesn't move from that one, so the first scope the host chooses is drawn at once rather than pared down to. Undefined where no host filter is wired (treat it as said). |
 | `focus` | `focus?: undefined \| { ids: ReadonlySet<string>; label: string }` | Entity rows to bring forward, for example what depends on the selection: other cards and relationships recede. `label` says what is highlighted, for people who don't see the graph, in a strip that floats over the stage's foot. Passing `focus`, as `undefined` while nothing is focused, keeps room for that strip from the start, so a focus never refits the graph. |
 | `focusRequest` | `focusRequest: RendererFocus \| undefined` | Where the host wants the opening view (`InitPayload.focus`), or a comparison's changes while the host shows changes only; undefined for the renderer's own choice. The shell scrolls the first focused item of a list into view itself; a renderer that places its own view (`useStageZoom`) frames what it names. |

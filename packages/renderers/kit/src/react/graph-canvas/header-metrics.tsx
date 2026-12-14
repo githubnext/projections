@@ -1,6 +1,7 @@
-import {changedValue, identifier} from '@githubnext/projections-renderer-sdk/presentation'
+import {changedValue} from '@githubnext/projections-renderer-sdk/presentation'
 import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 import {transitionArrow} from '../../diff-card/transition.js'
+import {cardIconRoom} from '../../card-icons.js'
 import {CardIconGlyph} from './card-icon.js'
 import type {CardLinesLayout} from './card-lines.js'
 
@@ -21,7 +22,8 @@ export function HeaderMetrics({text, diff, local}: {text: CardLinesLayout; diff:
   const {metrics, textRight, kindY} = text
   const right = textRight + metrics.reserve
   return metrics.slots.map(({key, was, now, unit, glyph, changed, neutral, start, end}) => {
-    const x = right - end
+    const x = glyph ? right - start + cardIconRoom : right - end
+    const anchor = glyph ? 'start' : 'end'
     const both = was !== undefined && now !== undefined
     const changing = changed && diff
     const fade = now === undefined ? 1 - local : local
@@ -31,17 +33,17 @@ export function HeaderMetrics({text, diff, local}: {text: CardLinesLayout; diff:
         {glyph && <CardIconGlyph name={glyph} x={right - start} baseline={kindY} />}
         {changed && both && !diff ? (
           <>
-            <text {...identifier} className="node-detail" x={x} y={kindY} textAnchor="end" opacity={1 - local}>
+            <text className="node-detail" x={x} y={kindY} textAnchor={anchor} opacity={1 - local}>
               {was}
               {suffix}
             </text>
-            <text {...identifier} className="node-detail" x={x} y={kindY} textAnchor="end" opacity={local}>
+            <text className="node-detail" x={x} y={kindY} textAnchor={anchor} opacity={local}>
               {now}
               {suffix}
             </text>
           </>
         ) : (
-          <text {...identifier} className="node-detail" x={x} y={kindY} textAnchor="end">
+          <text className="node-detail" x={x} y={kindY} textAnchor={anchor}>
             {changing && was !== undefined && <tspan {...(neutral ? {} : {className: 'pk-svg-was', ...changedValue})}>{was}</tspan>}
             {changing && both && <tspan className="pk-svg-arrow">{transitionArrow}</tspan>}
             {changing && now !== undefined && <tspan {...(neutral ? {} : {className: 'pk-svg-now', ...changedValue})}>{now}</tspan>}

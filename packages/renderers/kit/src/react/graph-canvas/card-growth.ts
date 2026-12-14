@@ -4,7 +4,10 @@ import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentati
 import {cardLabelLines, cardTextMetrics, labelRoom, titleLines} from '../../card-text.js'
 import type {GraphCanvasProps} from './props.js'
 import {cardSection, type CardBand} from '../../graph-canvas/band.js'
-import {bandMetrics} from '../../constants.js'
+import {bandMetrics, cardFooterHeight} from '../../constants.js'
+import {classifyChange} from '../../emphasis.js'
+
+export type MeasuredSection = ReturnType<typeof cardSection> & {footer: number; growth: number}
 
 /** Measure once, then share the placed rows with the drawing. */
 export function cardSections(
@@ -13,13 +16,18 @@ export function cardSections(
   widths: ReadonlyMap<string, number>,
   scale: number,
   diff: boolean,
+  comparing: boolean,
   locale?: string,
-): Map<string, ReturnType<typeof cardSection>> | undefined {
+): Map<string, MeasuredSection> | undefined {
   if (!band) return undefined
-  const result = new Map<string, ReturnType<typeof cardSection>>()
+  const result = new Map<string, MeasuredSection>()
   for (const row of rows) {
     const section = cardSection(row, band, widths.get(row.id) ?? bandMetrics.width, scale, diff, locale)
-    if (section.height) result.set(row.id, section)
+    if (!section.height) continue
+    // The base comparison height already includes a footer. Reclaim it before routing if this row never has a status.
+    const footer = comparing && classifyChange(row) !== 'unchanged' ? cardFooterHeight : 0
+    const growth = section.height + footer - (comparing ? cardFooterHeight : 0)
+    result.set(row.id, {...section, footer, growth})
   }
   return result
 }

@@ -9,7 +9,7 @@ import {fieldLineWords, type FieldLine} from '../../diff/lines.js'
 import type {KindLineText} from '../../card-text.js'
 import type {GraphCanvasProps} from './props.js'
 import {badgeText} from '../../graph-canvas/badges.js'
-import type {cardSection} from '../../graph-canvas/band.js'
+import type {MeasuredSection} from './card-growth.js'
 import type {GraphCap} from '../../graph-canvas/cap.js'
 import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 import {revisionMix} from './revision-mix.js'
@@ -24,7 +24,7 @@ export type LaidOutGraphProps = GraphCanvasProps & {
   textScale: number
   /** How much each card grows for its badge rows (see `GraphCanvasProps.badges`). */
   badgeGrowth: ReadonlyMap<string, number> | undefined
-  sections?: ReadonlyMap<string, ReturnType<typeof cardSection>> | undefined
+  sections?: ReadonlyMap<string, MeasuredSection> | undefined
   /** How much each card grows for its subtitle (see `GraphCanvasProps.subtitle`). */
   subtitleGrowth: ReadonlyMap<string, number> | undefined
   /**

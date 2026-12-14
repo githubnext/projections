@@ -42,7 +42,7 @@ export const entryIcons = {
   function: 'braces',
   flag: 'flag',
   'feature-flag': 'flag',
-  middleware: 'layers',
+  middleware: 'shield',
   boundary: 'server',
   database: 'database',
   cache: 'zap',
@@ -91,16 +91,6 @@ function members<T extends {name: string}>(before: readonly T[], after: readonly
   const current = after.map(item => ({...item, mark: compare && !was.has(item.name) ? ('added' as const) : undefined}))
   const removed = before.filter(item => !now.has(item.name)).map(item => ({...item, mark: compare ? ('removed' as const) : undefined}))
   return [...current, ...removed]
-}
-
-/** Membership changes in a named row, before grouping or choosing the visible name. */
-export function bandChanges(before: readonly CardBandRow[], after: readonly CardBandRow[], label: string) {
-  const values = (rows: readonly CardBandRow[]) => {
-    const row = rows.find(item => item.label === label)
-    if (!row) return []
-    return 'discs' in row ? row.discs : row.items
-  }
-  return members<{name: string}>(values(before), values(after), true).filter(item => item.mark)
 }
 
 function rowContent(

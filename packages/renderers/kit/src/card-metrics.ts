@@ -54,7 +54,7 @@ export function metricLayout(row: Sides, metrics: CardMetrics | undefined, diff:
     const transition = diff && changed && was !== undefined && now !== undefined ? transitionText(was, now) : undefined
     const length = transition?.length ?? Math.max(was?.length ?? 0, now?.length ?? 0)
     const end = reserve
-    reserve += (length + 1 + unit.length) * cardTextMetrics.monoAdvance * scale
+    reserve += Math.ceil((length + 1 + unit.length) * cardTextMetrics.proseAdvance * scale)
     const glyph = isCardIconName(icon) ? icon : undefined
     if (glyph) reserve += cardIconRoom
     const start = reserve

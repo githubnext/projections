@@ -1,4 +1,4 @@
-import {bandChanges, fieldLines, statusParts, type CardBand, type CardBandRow} from '@githubnext/projections-renderer-kit'
+import {fieldLines, statusParts} from '@githubnext/projections-renderer-kit'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Comparison, Entity} from '@githubnext/projections-schemas'
 import type {InitPayload} from '@githubnext/projections-renderer-sdk/protocol'
@@ -44,44 +44,28 @@ function recordedReasons(comparison: Comparison | undefined) {
   return reasons
 }
 
-/** A change to what this component touches, not necessarily to the component itself. */
-export function factReason(before: readonly CardBandRow[], after: readonly CardBandRow[]) {
-  const flags = bandChanges(before, after, 'Flags')
-  const systems = bandChanges(before, after, 'Reaches')
-  const entries = bandChanges(before, after, 'Runs in')
-  if (flags.length > 1) return 'flags changed'
-  if (flags.length) return flags[0]?.mark === 'added' ? 'flag added' : 'flag removed'
-  if (systems.length > 1) return 'reach changed'
-  const system = systems[0]
-  if (system) return system.mark === 'added' ? `now reaches ${system.name}` : `no longer reaches ${system.name}`
-  if (entries.length > 1) return 'entry points changed'
-  if (entries.length) return entries[0]?.mark === 'added' ? 'new entry point' : 'entry point removed'
-  return undefined
-}
-
-function reason(row: Row, band: CardBand | undefined, phrase: Phrase) {
+function reason(row: Row, phrase: Phrase) {
   const {before, after} = row
   if (!before || !after) return undefined
   const fields = fieldLines(row).filter(line => !row.varied?.some(item => item.within && item.path === fieldPointer(line.key)))
   for (const {key} of fields) {
     const declared = phrase(after.kind, key)
-    if (declared) return declared
+    if (declared) return `Modified · ${declared}`
   }
   const signature = fields.find(({key}) => key === 'signature' || key === 'parameters')
-  if (signature) return `${signature.key} changed`
-  const derived = band && factReason(band(before), band(after))
-  if (derived) return derived
+  if (signature) return signature.key === 'signature' ? 'Signature changed' : 'Parameters changed'
   const implementation = fields.some(line => line.key === 'implementationDigest')
   if (implementation) {
     if (before.data?.implementationDigest === undefined || after.data?.implementationDigest === undefined) {
-      return 'implementation tracking changed'
+      return 'Implementation tracking changed'
     }
-    return 'implementation'
+    return 'Implementation modified'
   }
   const field = fields[0]
-  if (field) return `${fieldWords(field.key)} changed`
-  if (before.label !== after.label) return 'name changed'
-  if (before.kind !== after.kind) return 'kind changed'
+  if (field?.key === 'folds') return 'Folds changed'
+  if (field) return `Field ${fieldWords(field.key)} changed`
+  if (before.label !== after.label) return 'Name changed'
+  if (before.kind !== after.kind) return 'Kind changed'
   return undefined
 }
 
@@ -90,14 +74,16 @@ export function comparisonOf(init: InitPayload) {
 }
 
 /** Keep the comparator's status and any rename. A derived fact alone never promotes an unchanged row. */
-export function architectureStatus(band: CardBand | undefined, phrase: Phrase, comparison?: Comparison) {
+export function architectureStatus(phrase: Phrase, comparison?: Comparison) {
   const recorded = recordedReasons(comparison)
   return (row: Row) => {
     if (row.status === 'unchanged') return undefined
-    const why = recorded.get(row.id) ?? (row.status === 'modified' ? reason(row, band, phrase) : undefined)
-    if (!why) return undefined
-    return statusParts(row).map(part =>
-      part.status === row.status ? {...part, label: `${part.label} · ${why}`, explainsChange: true} : part,
-    )
+    const authored = recorded.get(row.id)
+    const mechanical = !authored && row.status === 'modified' ? reason(row, phrase) : undefined
+    if (!authored && !mechanical) return undefined
+    return statusParts(row).map(part => {
+      if (part.status !== row.status) return part
+      return {...part, label: mechanical ?? `${part.label} · ${authored}`, explainsChange: true}
+    })
   }
 }

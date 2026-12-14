@@ -19,10 +19,9 @@ import {LaidOutGraph} from './laid-out-graph.js'
 import {sameItems} from './same-items.js'
 import {expanderMetrics} from './entity-card.js'
 import {badgeCardWidth, badgeGrowth} from '../../graph-canvas/badges.js'
-import type {cardSection} from '../../graph-canvas/band.js'
 import {fanInWidths} from '../../graph-canvas/fan-in.js'
 import {subtitleGrowth} from './subtitle.js'
-import {cardSections, labelGrowth, totalGrowth} from './card-growth.js'
+import {cardSections, labelGrowth, totalGrowth, type MeasuredSection} from './card-growth.js'
 import {useMassFolds} from './mass-folds.js'
 import {compactCards} from './compact-cards.js'
 import {useNeighbourGroups} from './neighbour-groups.js'
@@ -223,9 +222,12 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
     () => (cards ? undefined : labelGrowth(model.entities, text.props, widths, textScale, row => expanderRoom(text.props, row))),
     [cards, model, text, widths, textScale],
   )
-  const sections = useMemo(() => cardSections(sized, band, widths, textScale, diff, locale), [sized, band, widths, textScale, diff, locale])
+  const sections = useMemo(
+    () => cardSections(sized, band, widths, textScale, diff, comparing, locale),
+    [sized, band, widths, textScale, diff, comparing, locale],
+  )
   const grow = useMemo(
-    () => totalGrowth(badgeRows, labelRows, subtitleRows, sections && new Map([...sections].map(([id, section]) => [id, section.height]))),
+    () => totalGrowth(badgeRows, labelRows, subtitleRows, sections && new Map([...sections].map(([id, section]) => [id, section.growth]))),
     [badgeRows, labelRows, subtitleRows, sections],
   )
   // Routes drawn in different colors (`relationshipColor`) never share a port or a trunk.
@@ -352,7 +354,7 @@ interface Drawn {
   cards: ReadonlyMap<string, DiffCardText> | undefined
   textScale: number
   badgeGrowth: ReadonlyMap<string, number> | undefined
-  sections: ReadonlyMap<string, ReturnType<typeof cardSection>> | undefined
+  sections: ReadonlyMap<string, MeasuredSection> | undefined
   subtitleGrowth: ReadonlyMap<string, number> | undefined
   /** Whether `transition` was laid out for earlier props than `props` (see `LaidOutGraphProps.stale`). */
   stale: boolean

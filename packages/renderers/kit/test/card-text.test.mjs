@@ -347,7 +347,7 @@ test('header metrics reserve stable slots and show a struck old value, arrow and
   const markup = renderToStaticMarkup(createElement(HeaderMetrics, {text, diff: true, local: 1}))
   assert.match(markup, /data-card-icon="flask-conical"/u)
   assert.match(markup, /pk-svg-was[^>]*>1200<\/tspan><tspan[^>]*>\s*→\s*<\/tspan><tspan class="pk-svg-now"[^>]*>8<\/tspan> lines/u)
-  assert.match(markup, /text-anchor="end">2 tests/u)
+  assert.match(markup, /text-anchor="start">2 tests/u)
 })
 
 test('sparse metrics sharing a unit retain their field identity and tolerant changes stay neutral', async () => {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {dossierBand, dossierFacts, flags, reaches, runsIn} from '../node_modules/.cache/test/architecture/dossier.js'
 import {dossierGraph} from '../node_modules/.cache/test/architecture/dossier-graph.js'
 import {pathCards} from '../node_modules/.cache/test/architecture/dossier-paths.js'
-import {architectureStatus, factReason} from '../node_modules/.cache/test/architecture/reasons.js'
+import {architectureStatus} from '../node_modules/.cache/test/architecture/reasons.js'
 import {dossierControls, dossierOptions, sourceLine} from '../node_modules/.cache/test/architecture/dossier-controls.js'
 
 const entity = (id, kind, data, evidence) => ({id, kind, label: id, ...(data ? {data} : {}), ...(evidence ? {evidence} : {})})
@@ -12,34 +12,27 @@ const relationship = (kind, from, to, data) => ({id: `${kind}:${from}->${to}`, k
 test('card reasons prefer published comparator interpretations and then the change sentence, by change ID', () => {
   const row = {id: 'revision', status: 'modified', before: entity('old', 'function'), after: entity('new', 'function')}
   const changes = [{...row, collection: 'entities', summary: 'Serving cached results'}]
-  const status = metadata => architectureStatus(undefined, () => 'fallback', {changes, metadata})
+  const status = metadata => architectureStatus(() => 'fallback', {changes, metadata})
   const annotated = status({custom: {interpretations: {revision: [{name: 'cache enabled'}]}}})
   assert.equal(annotated(row)[0].label, 'Modified · cache enabled')
   assert.equal(annotated({...row, status: 'unchanged'}), undefined)
   assert.equal(status({annotations: {revision: {verdict: 'cache enabled'}}})(row)[0].label, 'Modified · cache enabled')
   assert.equal(status({annotations: {revision: [null, ' '], new: 'wrong item'}})(row)[0].label, 'Modified · Serving cached results')
   const removed = {id: 'retired', status: 'removed', collection: 'entities', summary: 'unused endpoint'}
-  assert.equal(architectureStatus(undefined, () => undefined, {changes: [removed]})(removed)[0].label, 'Removed · unused endpoint')
+  assert.equal(architectureStatus(() => undefined, {changes: [removed]})(removed)[0].label, 'Removed · unused endpoint')
 })
 
 test('only the comparator can mark a card modified, with a specific reason before an implementation detail', () => {
   const before = entity('save', 'function', {implementationDigest: 'old', parameters: ['user']})
   const after = entity('save', 'function', {implementationDigest: 'new', parameters: ['user']})
   const row = {id: 'save', before, after, status: 'modified'}
-  const status = architectureStatus(undefined, () => undefined)
-  assert.match(status(row)[0].label, /implementation/iu)
-  const declared = architectureStatus(undefined, () => 'query plan')
-  assert.match(declared(row)[0].label, /query plan/u)
+  const status = architectureStatus(() => undefined)
+  assert.equal(status(row)[0].label, 'Implementation modified')
+  const declared = architectureStatus(() => 'query plan')
+  assert.equal(declared(row)[0].label, 'Modified · query plan')
   after.data.parameters.push('account')
-  assert.match(status(row)[0].label, /parameters changed/u)
-  const gates = names => [{label: 'Flags', icon: 'flag', items: names.map(name => ({name}))}]
-  assert.equal(factReason(gates(['x', 'y']), gates(['y', 'x'])), undefined)
-  assert.equal(factReason(gates(['x', 'y']), gates(['x'])), 'flag removed')
-  const derived = architectureStatus(
-    item => gates(item === before ? ['x'] : []),
-    () => undefined,
-  )
-  assert.equal(derived({...row, status: 'unchanged'}), undefined)
+  assert.equal(status(row)[0].label, 'Parameters changed')
+  assert.equal(status({...row, status: 'unchanged'}), undefined)
 })
 
 /**

@@ -7,18 +7,18 @@ description: "Shared support for the Go extractors: running the Go SDK's program
 `projections-extractor-go-support` is shared by the Go extractors; it registers
 no extractor itself. It runs a program of the
 [Go SDK module](../sdk-go/README.md) with the project's own Go toolchain and
-returns its JSON output. A composable Go built-in is a program of its own in the
-Go SDK (`cmd/<id>`), which reads the extractor request on stdin, as an extension
-of it does; the built-ins not composable yet share the legacy helper
-(`internal/helper`), whose modes turn the loaded packages into one document.
+returns its JSON output. Each Go built-in is a program of its own in the Go SDK
+(`cmd/<id>`), which reads the extractor request on stdin, as an extension of it
+does. The legacy helper (`internal/helper`), whose `packages` mode reports the
+loaded packages, is a smoke test of loading that no built-in runs.
 
 ```rust
-// A composable built-in: its program, with the request on stdin.
+// A built-in: its program, with the request on stdin.
 let request = serde_json::to_string(cx.request())?;
 let extraction = projections_extractor_go_support::run_program(cx, "./cmd/go-request-flows", vec![], Some(&request))?;
-// A built-in on the legacy helper, in `inputs.module` (see `module(definition)`).
+// The legacy helper's smoke test, in `inputs.module` (see `module(definition)`).
 let patterns = projections_extractor_go_support::patterns(definition)?;
-let output = projections_extractor_go_support::run_helper(cx, "<mode>", patterns)?;
+let output = projections_extractor_go_support::run_helper(cx, "packages", patterns)?;
 ```
 
 ## Inputs
@@ -93,21 +93,21 @@ soon as the package is checked; they are dropped once it returns, so only the
 program's types stay in memory.
 
 `go-request-flows` is `cmd/go-request-flows`, the default composition of the
-public [`requestflows`](../sdk-go/requestflows/README.md) package. The legacy
-helper, `internal/helper`, serves the built-ins not composable yet: it
-dispatches on its first argument, a mode. The `packages` mode reports the
-matched packages and their package-scope names; the `api` mode (`api.go`, with
-`api_types.go` and `api_facts.go`) writes the
-[Go public API](../go-public-api/README.md) as `api/v0`.
+public [`requestflows`](../sdk-go/requestflows/README.md) package, and
+`go-public-api` is `cmd/go-public-api`, the default composition of the public
+[`publicapi`](../sdk-go/publicapi/README.md) package. The legacy helper,
+`internal/helper`, dispatches on its first argument, a mode: its `packages` mode
+reports the matched packages and their package-scope names, a smoke test of
+loading.
 
 The module must keep using only the standard library; its `go` directive is the
 oldest Go release Projections supports. Pass `goHelperPath` when a production
 installation should not run `go run`, with the program built by the project's
 own Go (the release it builds with, not an older one), from the Go SDK module:
-`go build -o <destination> ./cmd/go-request-flows`, or `./internal/helper` for
-`go-public-api`. It reads the export data the project's Go writes for each
-dependency, and export data from a newer Go than the program's is a format it
-can't read: the extraction then fails saying to rebuild it with the project's
+`go build -o <destination> ./cmd/<id>` (`./cmd/go-request-flows` or
+`./cmd/go-public-api`). It reads the export data the project's Go writes for
+each dependency, and export data from a newer Go than the program's is a format
+it can't read: the extraction then fails saying to rebuild it with the project's
 Go. Rebuild it when the project upgrades Go. The
 [extraction cache](../../../docs/runner/caches.md#extraction-cache) never serves
 an extraction from a program since rebuilt at the same path.

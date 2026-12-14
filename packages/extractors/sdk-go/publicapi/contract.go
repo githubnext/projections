@@ -1,6 +1,6 @@
-package main
+package publicapi
 
-// Facts of api mode declarations, in the terms of api/v0 contracts.
+// Contract facts: declarations in the terms of api/v0 contracts.
 
 import (
 	"go/token"
@@ -39,10 +39,10 @@ func nonEmpty(facts map[string]any) map[string]any {
 	return kept
 }
 
-// contract is a declaration's contract facts: its kind in api/v0 terms, Go's own word
+// Contract is a declaration's contract facts: its kind in api/v0 terms, Go's own word
 // for it, who can use it (everyone: the API is only what is exported), and the other
 // facts that aren't empty (`native` among them).
-func contract(declaration, term string, other map[string]any) map[string]any {
+func Contract(declaration, term string, other map[string]any) map[string]any {
 	facts := nonEmpty(other)
 	facts["declaration"] = declaration
 	facts["term"] = term
@@ -50,13 +50,13 @@ func contract(declaration, term string, other map[string]any) map[string]any {
 	return facts
 }
 
-// typeRef is a type where values flow, as api/v0 writes it.
-func typeRef(text string) map[string]any {
+// TypeRef is a type where values flow, as api/v0 writes it.
+func TypeRef(text string) map[string]any {
 	return map[string]any{"text": text}
 }
 
-// qualifier writes other packages by name and the package itself unqualified.
-func qualifier(pkg *types.Package) types.Qualifier {
+// Qualifier writes other packages by name and the package itself unqualified.
+func Qualifier(pkg *types.Package) types.Qualifier {
 	return func(other *types.Package) string {
 		if other == pkg {
 			return ""
@@ -65,9 +65,9 @@ func qualifier(pkg *types.Package) types.Qualifier {
 	}
 }
 
-// unnamed is a signature without parameter and result names, which don't
+// Unnamed is a signature without parameter and result names, which don't
 // affect compatibility, and without its receiver.
-func unnamed(signature *types.Signature) *types.Signature {
+func Unnamed(signature *types.Signature) *types.Signature {
 	strip := func(tuple *types.Tuple) *types.Tuple {
 		variables := make([]*types.Var, tuple.Len())
 		for i := range variables {
@@ -103,7 +103,7 @@ func typeParamFacts(list *types.TypeParamList, qualify types.Qualifier) []any {
 	params := make([]any, list.Len())
 	for i := range params {
 		param := list.At(i)
-		params[i] = map[string]any{"name": param.Obj().Name(), "constraints": []string{typeText(param.Constraint(), qualify)}}
+		params[i] = map[string]any{"name": param.Obj().Name(), "constraints": []string{TypeText(param.Constraint(), qualify)}}
 	}
 	return params
 }

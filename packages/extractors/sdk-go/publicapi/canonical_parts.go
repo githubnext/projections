@@ -1,4 +1,4 @@
-package main
+package publicapi
 
 // The parts of composite types the contract's text rewrites: instances, parameter lists, structs and interfaces.
 

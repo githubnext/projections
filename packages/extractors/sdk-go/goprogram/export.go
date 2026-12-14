@@ -32,6 +32,6 @@ func exportDataError(path, problem string) error {
 	}
 	return fmt.Errorf("importing %s: %s.\nThis Go SDK program was built with %s, older than the Go that built the module's packages: "+
 		"rebuild the program inputs.goHelperPath names with the project's Go (in packages/extractors/sdk-go, "+
-		"go build -o <destination> ./cmd/<extractor>, or ./internal/helper for go-public-api), "+
+		"go build -o <destination> ./cmd/<extractor>), "+
 		"or remove goHelperPath to run the shipped program with the project's Go", path, problem, runtime.Version())
 }

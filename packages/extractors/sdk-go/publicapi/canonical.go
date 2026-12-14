@@ -1,4 +1,4 @@
-package main
+package publicapi
 
 // The text of types as api contracts compare them: one spelling for one type.
 
@@ -7,11 +7,11 @@ import (
 	"strings"
 )
 
-// typeText is t's text as the compatibility contract compares it. go/types prints the predeclared any as any and the
+// TypeText is t's text as the compatibility contract compares it. go/types prints the predeclared any as any and the
 // empty interface as interface{}, as the source wrote each, though they are one type, so each any becomes the empty
 // interface it stands for first. A package's own type named any, and struct tags, are kept as they are. Display text
 // keeps the source's spelling.
-func typeText(t types.Type, qualify types.Qualifier) string {
+func TypeText(t types.Type, qualify types.Qualifier) string {
 	signature, ok := t.(*types.Signature)
 	if !ok || signature.TypeParams().Len() == 0 {
 		return types.TypeString(canonicalType(t), qualify)

@@ -247,7 +247,7 @@ the `graph` renderer's architecture layout without forking it.
 | Built-in                     | Implementation, shared support             | Core utilities → passes                                                                                       | Effort |
 | ---------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------- | ------ |
 | `go-request-flows`           | Rust runner + Go (`go-support` helper)     | loader, call graph, routes, sinks, convention facts → entry points, reach, capabilities, flags, folds, detail | pilot  |
-| `go-public-api`              | Rust runner + Go (`go-support` helper)     | loader (shared with the pilot), exported-symbol model → select packages, symbols, facts                       | M      |
+| `go-public-api`              | Rust runner + Go (`go-support` helper)     | loader (shared with the pilot), exported-symbol model → packages, declarations, methods, fields               | done   |
 | `go-orm-schema`              | Rust (reads Go source without Go)          | Go lexer, struct-tag reader, model → models, columns, relations, naming                                       | L      |
 | `go-dependencies`            | Rust                                       | `go.mod` model → requirements, replacements, graph                                                            | S      |
 | `dotnet-public-api`          | Rust runner + .NET (`dotnet-support`)      | project/assembly loader, API model → visibility, symbols                                                      | M      |
@@ -309,10 +309,11 @@ Each wave starts with the shared support package, so that its siblings reuse the
 core instead of each inventing one.
 
 1. **Go.** This wave was piloted on `go-request-flows`, whose core is in the Go
-   SDK module. Next comes `go-public-api`, which moves to the same loader so the
-   legacy `go-support` helper module can be retired. `go-dependencies` follows.
-   `go-orm-schema` reads Go source itself without a toolchain, so its lexer and
-   tag reader become a Rust library crate.
+   SDK module. `go-public-api` followed, as the Go SDK's `publicapi` package on
+   the same loader, so no built-in runs the legacy helper any more (only its
+   `packages` smoke test is left). `go-dependencies` follows. `go-orm-schema`
+   reads Go source itself without a toolchain, so its lexer and tag reader
+   become a Rust library crate.
 2. **TypeScript helpers and the renderer kit.** `typescript-support` becomes a
    public typed loader exported from `@githubnext/projections-sdk`, and
    `typescript-public-api`, `effect-di` and `nestjs-di` become passes on top of

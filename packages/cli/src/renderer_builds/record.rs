@@ -9,16 +9,18 @@
 //! Claims and publications for one package are serialized by a lock file, across services too.
 //!
 //! Two builds of one package can overlap (two projections, or two services, sharing it), and then neither bundle can
-//! be trusted: either may have written last. The service locks a writer file for each build it runs, naming the
-//! build's process group, and a claim made while another of the package's writers is live is overlapped, which never
-//! publishes; the next view builds alone. A writer is live while its file is locked or, on Unix, while anything in its
-//! process group still runs, which can outlive npm and the service (on Windows a Job Object ends the build's processes
-//! with either). Otherwise its file is stale and is removed. A record names the renderer package's absolute path and is written atomically; anything unreadable or in
-//! another format is no record.
+//! be trusted: either may have written last. The service locks a writer file for each build it runs, in which the
+//! build's process names its group before it runs anything (on Unix), and a claim made while another of the package's
+//! writers is live is overlapped, which never publishes; the next view builds alone. A writer is live while its file
+//! is locked or, on Unix, while anything in its process group still runs, which can outlive npm and the service (on
+//! Windows a Job Object ends the build's processes with either). Otherwise its file is stale and is removed.
+//!
+//! A record names the renderer package's absolute path and is written atomically; anything unreadable or in another
+//! format is no record.
 
 use std::{
     fs::{File, TryLockError},
-    io::{ErrorKind, Write},
+    io::ErrorKind,
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
     time::SystemTime,
@@ -27,6 +29,8 @@ use std::{
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
+#[cfg(unix)]
+use super::constants::PROCESS_ID_DIGITS;
 use super::constants::{RECORD_NAME_LENGTH, RECORD_VERSION, WRITER_EXTENSION};
 
 /// A package's saved record.
@@ -62,12 +66,37 @@ pub(super) struct Writer {
 }
 
 impl Writer {
-    /// Names the build's process group (its leader's id) in its file.
-    pub(super) fn adopt(&self, group: u32) {
-        if let Some(mut file) = self.lock.as_ref() {
-            let _ = file.write_all(group.to_string().as_bytes());
+    /// The locked file's descriptor, for the build's process to name its group in ([`name_group`]).
+    #[cfg(unix)]
+    pub(super) fn descriptor(&self) -> Option<std::os::fd::RawFd> {
+        self.lock.as_ref().map(std::os::fd::AsRawFd::as_raw_fd)
+    }
+}
+
+/// Names the calling process's group in the writer file open as `descriptor`: run by the build's process, which leads
+/// its own group, before it runs anything (`pre_exec`), so a build that runs is always named, even if this service
+/// dies as it starts. It only calls async-signal-safe functions and allocates nothing.
+#[cfg(unix)]
+pub(super) fn name_group(descriptor: std::os::fd::RawFd) -> std::io::Result<()> {
+    let mut digits = [0u8; PROCESS_ID_DIGITS];
+    let Ok(mut id) = u64::try_from(unsafe { libc::getpid() }) else {
+        return Err(std::io::Error::from(ErrorKind::InvalidData));
+    };
+    let mut start = digits.len();
+    loop {
+        start -= 1;
+        digits[start] = b'0' + (id % 10) as u8;
+        id /= 10;
+        if id == 0 {
+            break;
         }
     }
+    let length = digits.len() - start;
+    let written = unsafe { libc::pwrite(descriptor, digits[start..].as_ptr().cast(), length, 0) };
+    if usize::try_from(written).ok() != Some(length) {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(())
 }
 
 impl Drop for Writer {

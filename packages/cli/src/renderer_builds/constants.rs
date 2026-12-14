@@ -13,5 +13,8 @@ pub(super) const RECORD_VERSION: u64 = 1;
 pub(super) const RECORDS_DIRECTORY: &str = "renderer-builds";
 /// The hexadecimal digits of a renderer package's path digest that name its record.
 pub(super) const RECORD_NAME_LENGTH: usize = 24;
+/// The most decimal digits of a process id a writer file names.
+#[cfg(unix)]
+pub(super) const PROCESS_ID_DIGITS: usize = 20;
 /// The extension of the file a build process locks while it writes a package's bundle.
 pub(super) const WRITER_EXTENSION: &str = "writer";

@@ -100,6 +100,15 @@ impl RendererBuilds {
             self.claim_record(projection, id, package);
             writer
         };
+        // Whatever it leaves running in its process group still writes, after it exits or this service does: it names
+        // its group before it runs anything, or doesn't run.
+        #[cfg(unix)]
+        if let Some(descriptor) = writer.as_ref().and_then(super::record::Writer::descriptor) {
+            use std::os::unix::process::CommandExt;
+            unsafe {
+                command.pre_exec(move || super::record::name_group(descriptor));
+            }
+        }
         let mut child = match command.spawn() {
             Ok(child) => child,
             Err(error) => {
@@ -111,10 +120,7 @@ impl RendererBuilds {
             self.set(projection, failed(format!("npm run {script} didn't start: {error:#}")));
             return;
         }
-        if let Some(writer) = &writer {
-            // Whatever it leaves running in its process group still writes, after it exits or this service does.
-            writer.adopt(child.id());
-        }
+
         {
             let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
             if let Some(build) = builds.get_mut(projection) {

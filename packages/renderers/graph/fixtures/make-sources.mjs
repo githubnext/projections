@@ -46,7 +46,7 @@ const registryPackage = (name, version, {registry = npmjs, revision = 'before', 
 /** One revision's files: the root, the web app and the API, and the lockfile npm would write for them. */
 function revision(after) {
   const web = {react: '^18.3.1', '@acme/ui-kit': '3.2.0', clsx: after ? '^2.1.1' : '^2.1.0'}
-  const api = {debug: after ? `github:debug-js/debug#${commit}` : '^4.3.4', zod: '^3.23.8'}
+  const api = {debug: after ? 'github:debug-js/debug#4.3.4' : '^4.3.4', zod: '^3.23.8'}
   const root = {name: 'storefront', version: '1.0.0', private: true, workspaces: ['packages/*']}
   const lock = {
     name: 'storefront',

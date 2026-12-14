@@ -266,7 +266,7 @@
       "data": {
         "resolved": "4.3.4",
         "type": "dependencies",
-        "version": "github:debug-js/debug#0123456789abcdef0123456789abcdef01234567"
+        "version": "github:debug-js/debug#4.3.4"
       },
       "evidence": [
         {
@@ -280,7 +280,7 @@
       "from": "workspace:./packages/api",
       "id": "dependency:[\"./packages/api\",\"dependencies\",\"debug\"]",
       "kind": "dependencies",
-      "label": "github:debug-js/debug#0123456789abcdef0123456789abcdef01234567",
+      "label": "github:debug-js/debug#4.3.4",
       "to": "package:debug"
     },
     {

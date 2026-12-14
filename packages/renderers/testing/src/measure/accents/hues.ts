@@ -1,7 +1,17 @@
 // The hue families of the theme's change and accent colors, and the hued paints of an element (probe call `accents`).
 import type {AccentFamily} from '../../types.js'
 import {normalizeColors, px} from '../paint.js'
-import {blueSector, channelMax, fullTurn, hexRadix, hueSectors, hueTolerance, leastChroma, paintedAlpha, sectorDegrees} from '../../constants.js'
+import {
+  blueSector,
+  channelMax,
+  fullTurn,
+  hexRadix,
+  hueSectors,
+  hueTolerance,
+  leastChroma,
+  paintedAlpha,
+  sectorDegrees,
+} from '../../constants.js'
 
 type Rgba = [number, number, number, number]
 /** One hued paint: its family and the property that paints it. */

@@ -47,9 +47,8 @@ Build the bundle before the tests. The checks:
   painted as in an unchanged comparison of that revision. Parts marked
   `data-projections-category="<key>"` paint a categorical colour: a palette
   ranked over both revisions is allowed, as long as each key keeps one colour
-  from Before to After. On rows marked `data-projections-stripe`, the raised,
-  subtle and transparent surfaces compare as the same stripe. Other fills still
-  count in comparisons across revisions.
+  from Before to After; on a striped row (`data-projections-stripe`) its neutral
+  surface reads as the stripe, and other fills still count.
 - `step-holds`: Around each reported step end, and 250 ms later, nothing moves,
   fades or repaints.
 - `highlight-scope`: After each step, only entities that step or an earlier one
@@ -188,15 +187,11 @@ Build the bundle before the tests. The checks:
   icons) are on the space scale or a 1–2 px hairline (auto and % are layout);
   text has no hard edge, so spacing beside it may be any length. Radii and
   border widths are tokens (a radius may be one less a border, or a pill).
-- `nested-accents`: Change hues never stack: no change color or the accent is
-  drawn directly on a background of another. Whatever paints a hue (a
+- `nested-accents`: Change hues never stack: a change or accent hue (in any
   background, border, shadow, text, fill or line) sits on a neutral surface or
-  its own hue: the nearest painted background beneath it (an HTML ancestor's
-  background or gradient, or its pseudo-elements'; for its text, its own; for
-  SVG, the last filled shape drawn before it that holds it). An edge is never a
-  background, so a modified card's amber edge may hold red and green on its
-  neutral body. Checked in the diff and after the animation's steps (or at
-  progress 0.5), with the host's highlighting on.
+  its own hue, the nearest painted background beneath it; an edge is never one.
+  Checked in the diff and after the animation's steps (or at progress 0.5), with
+  the host's highlighting on.
 - `dashes-removed`: A dashed line or edge marks a removed item only: an SVG
   stroke with dashes over 2 px, or a dashed border or outline, is on or inside
   something marked removed (`data-change="removed"`, or a `removed` class) or in

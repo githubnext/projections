@@ -2,8 +2,11 @@
 import {pseudoPaints} from './pseudo.js'
 import {appendCanonically, scaledValue, type ScaledMark, type Sink} from './ordered.js'
 import {effectiveOpacity, type OpacityCache} from './opacity.js'
+import {normalizeColors} from './colors.js'
+import {stripeReading} from './stripe.js'
 
 export {effectiveOpacity, type OpacityCache} from './opacity.js'
+export {canvasContext, colorAlpha, normalizeColors} from './colors.js'
 
 // checks/comparison/support.ts names these, in this order, when a paint differs; keep the two lists together.
 const paintProperties = [
@@ -27,43 +30,8 @@ const paintProperties = [
   'font-weight',
 ]
 
-let canvas: CanvasRenderingContext2D | null | undefined
 /** A size to the half pixel, as samples record boxes. */
 const round = (value: number) => Math.round(value * 2) / 2
-
-/** A 2D canvas context for reading colors and text, made once. */
-export function canvasContext(): CanvasRenderingContext2D | null {
-  canvas ??= document.createElement('canvas').getContext('2d')
-  return canvas
-}
-
-/** Each value `normalizeColors` has spelled: a pure function of the text, read thousands of times by every check. */
-const normalized = new Map<string, string>()
-
-/** One spelling per color, so `color(srgb …)` from `color-mix()` and `rgb(…)` of the same color compare equal. */
-export function normalizeColors(value: string): string {
-  if (!value.includes('(')) return value
-  const known = normalized.get(value)
-  if (known !== undefined) return known
-  const context = canvasContext()
-  if (!context) return value
-  const spelled = value.replaceAll(/\b(?:rgba?|hsla?|color|oklab|oklch|lab|lch)\([^()]*\)/gu, color => {
-    // Canvas keeps `color(srgb …)` as written; spell it as rgba first.
-    const srgb = /^color\(srgb\s+([\d.e-]+)\s+([\d.e-]+)\s+([\d.e-]+)(?:\s*\/\s*([\d.e-]+))?\)$/u.exec(color)
-    const input = srgb
-      ? `rgba(${[srgb[1], srgb[2], srgb[3]].map(channel => Math.round(Number(channel) * 255)).join(', ')}, ${srgb[4] ?? 1})`
-      : color
-    context.fillStyle = '#000'
-    context.fillStyle = input
-    // Alpha to two decimals: 0.7 and 0.701961 (179/255) are one color.
-    return context.fillStyle.replace(
-      /rgba\(([^)]*), ([\d.]+)\)/u,
-      (_, rgb: string, alpha: string) => `rgba(${rgb}, ${Number(alpha).toFixed(2)})`,
-    )
-  })
-  normalized.set(value, spelled)
-  return spelled
-}
 
 /** A text decoration as seen: none when its line is transparent. */
 function decoration(style: CSSStyleDeclaration): string {
@@ -121,22 +89,6 @@ export interface AcrossRevisions {
 
 const marked = '[data-projections-scale], [data-projections-order], [data-projections-context], [data-projections-stripe]'
 
-/** The row surface that may vary with stripe placement. Transparent declarations share their parent's base surface. */
-function stripeSurface(element: Element): string | undefined {
-  const style = getComputedStyle(element)
-  const background = normalizeColors(style.backgroundColor)
-  if (colorAlpha(background) === 0) return background
-  const context = canvasContext()
-  if (!context) return undefined
-  for (const token of ['--projections-color-surface-raised', '--projections-color-bg-subtle']) {
-    // An unset or invalid theme color leaves the canvas fill alone.
-    context.fillStyle = 'transparent'
-    context.fillStyle = style.getPropertyValue(token).trim()
-    if (normalizeColors(context.fillStyle) === background) return background
-  }
-  return undefined
-}
-
 export function paintOf(
   element: Element,
   cache: OpacityCache = new Map(),
@@ -165,11 +117,8 @@ function read(
   let sink: Sink = {paint: [], text: [], scaled: []}
   const sample = sink
   const categories: Record<string, string> = {}
-  // A striped item's surface follows its place in its list, which differs between views of one revision: across them
-  // it reads as the stripe, on the item and wherever a part paints the same surface (a frozen cell over it).
-  const stripe = acrossRevisions && element.hasAttribute('data-projections-stripe') ? stripeSurface(element) : undefined
-  const striped = (node: Element, value: string) =>
-    stripe !== undefined && (node === element || (value === stripe && colorAlpha(value) > 0))
+  // Across revisions, a striped item's neutral surface reads as the stripe (`stripeReading`).
+  const striped = stripeReading(element, acrossRevisions)
   const visit = (node: Element, root: boolean) => {
     const {paint, text} = sink
     // A nested entity is read as its own. What describes the view around the item rather than the item (the SDK's
@@ -230,7 +179,7 @@ function read(
         if (categorical(property)) return `category(${category})`
         if (property === 'text-decoration') return decoration(painted)
         const value = normalizeColors(painted.getPropertyValue(property))
-        if (own && property === 'background-color' && striped(node, value)) return 'stripe'
+        if (own && striped(node, property, value)) return 'stripe'
         return scaled(property, value)
       }
       const line = (name: string, painted: CSSStyleDeclaration, alpha: number, own = true) =>
@@ -268,10 +217,3 @@ function read(
 }
 
 export const px = (value: string) => Number.parseFloat(value) || 0
-export function colorAlpha(color: string): number {
-  if (!color || color === 'transparent' || color === 'none') return 0
-  const slash = /\/\s*([\d.]+)(%?)\s*\)$/u.exec(color)
-  if (slash) return slash[2] ? Number(slash[1]) / 100 : Number(slash[1])
-  const rgba = /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\s*\)$/u.exec(color)
-  return rgba ? Number(rgba[1]) : 1
-}

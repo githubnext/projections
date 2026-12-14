@@ -1979,6 +1979,166 @@
       }
     },
     {
+      "id": "version-rolls",
+      "title": "Versions that roll",
+      "description": "Each package's version changes a different way: react-query's minor and patch move, zod's major moves as its minor and patch lose digits, next moves to a release candidate of its next minor, date-fns's major and minor move, and the workspace's own minor gains a digit. In Animated mode only the parts that changed roll, and the room a part gains or loses opens or closes.",
+      "renderer": "dependencies",
+      "before": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "workspace:@acme/web",
+            "kind": "workspace-package",
+            "label": "@acme/web",
+            "data": {
+              "version": "1.9.4",
+              "workspaceMember": true
+            }
+          },
+          {
+            "id": "package:@tanstack/react-query",
+            "kind": "external-package",
+            "label": "@tanstack/react-query",
+            "data": {
+              "version": "5.107.2"
+            }
+          },
+          {
+            "id": "package:zod",
+            "kind": "external-package",
+            "label": "zod",
+            "data": {
+              "version": "3.25.76"
+            }
+          },
+          {
+            "id": "package:next",
+            "kind": "external-package",
+            "label": "next",
+            "data": {
+              "version": "15.0.3"
+            }
+          },
+          {
+            "id": "package:date-fns",
+            "kind": "external-package",
+            "label": "date-fns",
+            "data": {
+              "version": "2.30.0"
+            }
+          }
+        ],
+        "relationships": [
+          {
+            "id": "workspace:@acme/web>package:@tanstack/react-query",
+            "kind": "dependencies",
+            "label": "^5.107.2",
+            "from": "workspace:@acme/web",
+            "to": "package:@tanstack/react-query"
+          },
+          {
+            "id": "workspace:@acme/web>package:zod",
+            "kind": "dependencies",
+            "label": "^3.25.76",
+            "from": "workspace:@acme/web",
+            "to": "package:zod"
+          },
+          {
+            "id": "workspace:@acme/web>package:next",
+            "kind": "dependencies",
+            "label": "^15.0.3",
+            "from": "workspace:@acme/web",
+            "to": "package:next"
+          },
+          {
+            "id": "workspace:@acme/web>package:date-fns",
+            "kind": "dependencies",
+            "label": "^2.30.0",
+            "from": "workspace:@acme/web",
+            "to": "package:date-fns"
+          }
+        ]
+      },
+      "after": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "workspace:@acme/web",
+            "kind": "workspace-package",
+            "label": "@acme/web",
+            "data": {
+              "version": "1.10.0",
+              "workspaceMember": true
+            }
+          },
+          {
+            "id": "package:@tanstack/react-query",
+            "kind": "external-package",
+            "label": "@tanstack/react-query",
+            "data": {
+              "version": "5.108.5"
+            }
+          },
+          {
+            "id": "package:zod",
+            "kind": "external-package",
+            "label": "zod",
+            "data": {
+              "version": "4.0.0"
+            }
+          },
+          {
+            "id": "package:next",
+            "kind": "external-package",
+            "label": "next",
+            "data": {
+              "version": "15.1.0-rc.2"
+            }
+          },
+          {
+            "id": "package:date-fns",
+            "kind": "external-package",
+            "label": "date-fns",
+            "data": {
+              "version": "3.6.0"
+            }
+          }
+        ],
+        "relationships": [
+          {
+            "id": "workspace:@acme/web>package:@tanstack/react-query",
+            "kind": "dependencies",
+            "label": "^5.108.5",
+            "from": "workspace:@acme/web",
+            "to": "package:@tanstack/react-query"
+          },
+          {
+            "id": "workspace:@acme/web>package:zod",
+            "kind": "dependencies",
+            "label": "^4.0.0",
+            "from": "workspace:@acme/web",
+            "to": "package:zod"
+          },
+          {
+            "id": "workspace:@acme/web>package:next",
+            "kind": "dependencies",
+            "label": "15.1.0-rc.2",
+            "from": "workspace:@acme/web",
+            "to": "package:next"
+          },
+          {
+            "id": "workspace:@acme/web>package:date-fns",
+            "kind": "dependencies",
+            "label": "^3.6.0",
+            "from": "workspace:@acme/web",
+            "to": "package:date-fns"
+          }
+        ]
+      }
+    },
+    {
       "id": "npm-express-5",
       "title": "Express 5 and React 19",
       "description": "A major upgrade: the API moves to Express 5, which replaces most of its transitive packages, swaps lodash for zod, and the web app moves to React 19. The packages Express 5 replaces fold into its card, so the graph shows the direct changes; unchanged transitive packages collapse into summary cards.",

@@ -49,7 +49,7 @@ export const SilentFailuresSchema = Closed({
   ),
 })
 
-/** A built-in, as `.built-ins.yaml` names it: `extractors/<id>` or `renderers/<id>`. */
+/** A built-in, as `.built-ins/` names it: `extractors/<id>` or `renderers/<id>`. */
 const BuiltIn = Type.String({pattern: '^(extractors|renderers)/[a-z0-9]+(-[a-z0-9]+)*$', description: 'A built-in extractor or renderer.'})
 
 /** A Go package or Rust crate directory, or an export of @githubnext/projections-sdk. */
@@ -63,7 +63,7 @@ const OneOrMore = <T extends ReturnType<typeof Type.String>>(item: T) =>
   Type.Union([item, Type.Array(item, {minItems: 1, uniqueItems: true})])
 
 /**
- * `.built-ins.yaml`: each decomposed built-in's parts, and the built-ins not decomposed yet, a list that only shrinks
+ * `.built-ins/`: each decomposed built-in's parts, and the built-ins not decomposed yet, a list that only shrinks
  * (tools/scripts/check-built-ins.mjs, docs/design/decomposable-built-ins.md).
  */
 export const BuiltInsSchema = Closed({

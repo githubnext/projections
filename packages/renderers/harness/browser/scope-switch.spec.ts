@@ -20,8 +20,8 @@ declare global {
 
 /** One animation frame, ms. */
 const frameMs = 16
-/** Steps read per switch once the new layout has arrived: more than the change's `viewChangeMs` takes. */
-const steps = 40
+/** Steps read per switch once the new layout has arrived: more than the longest change takes (`viewChangeLongestMs`). */
+const steps = 70
 /** Least opacity read as visible, and most opacity a card or relationship may appear or vanish at. */
 const visible = 0.2
 /** How many times its even share of its whole path a step may move an element (the clock eases, see `viewChangeMix`). */
@@ -238,6 +238,16 @@ function abruptArrivals(frames: readonly Record<string, Drawn>[]): {key: string;
   return abrupt
 }
 
+/** The cards still moving in a switch's last step: its steps ended before the change did. */
+function stillMoving(frames: readonly Record<string, Drawn>[]): string[] {
+  const [was, now] = frames.slice(-2)
+  return Object.keys(now ?? {}).filter(key => {
+    const before = was?.[key],
+      after = now?.[key]
+    return key.startsWith('card ') && before !== undefined && after !== undefined && distance(before, after) > resting
+  })
+}
+
 const changes: FilterPayload = {query: '', changesOnly: true, ids: null, scope: null}
 const all: FilterPayload = {query: '', changesOnly: false, ids: null, scope: null}
 
@@ -275,6 +285,7 @@ for (const scenario of [
       expect(pops, `${name}: elements in view that pop`).toEqual([])
       expect(still.length, `${name}: a card in view that both scopes draw stays put`).toBeGreaterThan(0)
       expect(abruptArrivals(recorded), `${name}: cards that land at speed`).toEqual([])
+      expect(stillMoving(recorded), `${name}: cards still moving once the steps end`).toEqual([])
     }
   })
 }

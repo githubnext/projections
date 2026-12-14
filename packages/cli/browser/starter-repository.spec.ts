@@ -7,6 +7,7 @@ import {createInterface} from 'node:readline'
 import {startHarness} from '../../host/inspector/browser/harness.js'
 import {repository} from './starter.js'
 import {cliPath, isRecord} from './support.js'
+import {controlHeaders} from './viewer-control.js'
 
 const cli = cliPath()
 const git = (...args: string[]) =>
@@ -72,7 +73,7 @@ test('the viewer opens on a renderer package scenario', async ({page}) => {
       createInterface({input: viewer.stdout}).once('line', resolve)
     })
     const shown = async () => {
-      const response = await fetch(new URL('control/state', url))
+      const response = await fetch(new URL('control/state', url), {headers: controlHeaders(cache)})
       const state: unknown = await response.json()
       return isRecord(state) && isRecord(state.page) ? state.page.summary : undefined
     }
@@ -83,7 +84,11 @@ test('the viewer opens on a renderer package scenario', async ({page}) => {
 
     // The agent shows the other scenario.
     const show = (body: unknown) =>
-      fetch(new URL('control/show', url), {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)})
+      fetch(new URL('control/show', url), {
+        method: 'POST',
+        headers: {...controlHeaders(cache), 'content-type': 'application/json'},
+        body: JSON.stringify(body),
+      })
     expect((await show({projection: 'service-map', scenario: 'single'})).status).toBe(200)
     await expect.poll(shown, {timeout: 15_000}).toMatchObject({scenario: 'single', source: 'artifact'})
     await expect(page.locator('.ph[data-mode="extraction"]')).toBeVisible()

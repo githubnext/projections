@@ -24,6 +24,43 @@ struct Shared {
     kept: Mutex<Kept>,
     /// Wakes the expiry worker when the kept browser or its expiry changes.
     changed: Condvar,
+    /// What expiries are measured against.
+    clock: Clock,
+}
+
+/// The time a kept browser's expiry is measured against.
+#[derive(Default)]
+enum Clock {
+    #[default]
+    System,
+    /// Stands still until a test moves it, so a test's expiries don't depend on how fast its runner is.
+    #[cfg(all(test, unix))]
+    Manual(Mutex<Instant>),
+}
+
+impl Shared {
+    fn now(&self) -> Instant {
+        match &self.clock {
+            Clock::System => Instant::now(),
+            #[cfg(all(test, unix))]
+            Clock::Manual(now) => *now.lock().unwrap_or_else(|error| error.into_inner()),
+        }
+    }
+
+    /// Waits for a change to `kept`, or until `remaining` passes on the system clock. A manual clock moves only by
+    /// [`Pool::advance`], which wakes the worker, so it waits for the change alone.
+    fn wait<'a>(&self, kept: MutexGuard<'a, Kept>, remaining: Duration) -> MutexGuard<'a, Kept> {
+        match &self.clock {
+            Clock::System => {
+                self.changed
+                    .wait_timeout(kept, remaining)
+                    .unwrap_or_else(|error| error.into_inner())
+                    .0
+            }
+            #[cfg(all(test, unix))]
+            Clock::Manual(_) => self.changed.wait(kept).unwrap_or_else(|error| error.into_inner()),
+        }
+    }
 }
 
 #[derive(Default)]
@@ -37,6 +74,9 @@ struct Kept {
     workers_started: usize,
     /// Keeps nothing: every browser given back is closed.
     closed: bool,
+    /// The clock time the expiry worker last measured, so a test moving a manual clock waits for it to react.
+    #[cfg(all(test, unix))]
+    measured: Option<Instant>,
 }
 
 impl Drop for Kept {
@@ -107,7 +147,7 @@ impl Pool {
             } else {
                 let replaced = kept.browser.replace(browser);
                 if let Some(idle) = self.idle {
-                    kept.expires = Some(Instant::now() + idle);
+                    kept.expires = Some(self.shared.now() + idle);
                     if !kept.worker {
                         kept.worker = true;
                         kept.workers_started += 1;
@@ -139,6 +179,43 @@ impl Pool {
         }
     }
 
+    /// [`Pool::expiring`] on a clock that moves only when [`Pool::advance`] moves it.
+    #[cfg(all(test, unix))]
+    pub(super) fn expiring_on_manual_clock(idle: Duration) -> Self {
+        Self {
+            shared: Arc::new(Shared {
+                clock: Clock::Manual(Mutex::new(Instant::now())),
+                ..Shared::default()
+            }),
+            idle: Some(idle),
+        }
+    }
+
+    /// Moves a manual clock on by `by`, and returns once the expiry worker, if one runs, has measured against it.
+    #[cfg(all(test, unix))]
+    pub(super) fn advance(&self, by: Duration) {
+        let Clock::Manual(clock) = &self.shared.clock else {
+            panic!("only a manual clock is advanced");
+        };
+        let now = {
+            let mut now = clock.lock().unwrap_or_else(|error| error.into_inner());
+            *now += by;
+            *now
+        };
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            {
+                let kept = self.lock();
+                if !kept.worker || kept.measured == Some(now) {
+                    return;
+                }
+            }
+            self.shared.changed.notify_all();
+            assert!(Instant::now() < deadline, "the expiry worker didn't measure the advanced clock");
+            thread::sleep(Duration::from_millis(1));
+        }
+    }
+
     #[cfg(all(test, unix))]
     pub(super) fn kept(&self) -> bool {
         self.lock().browser.is_some()
@@ -151,7 +228,8 @@ impl Pool {
 }
 
 /// The expiry worker: closes the kept browser once its expiry passes, and
-/// stops when no browser is kept.
+/// stops when no browser is kept. It decides only by the pool's clock; a wait
+/// that ends early just measures again.
 fn expire(shared: &Shared) {
     let mut kept = shared.kept.lock().unwrap_or_else(|error| error.into_inner());
     loop {
@@ -159,7 +237,11 @@ fn expire(shared: &Shared) {
             kept.worker = false;
             return;
         };
-        let now = Instant::now();
+        let now = shared.now();
+        #[cfg(all(test, unix))]
+        {
+            kept.measured = Some(now);
+        }
         if now >= expires {
             let browser = kept.browser.take();
             kept.expires = None;
@@ -170,10 +252,6 @@ fn expire(shared: &Shared) {
             }
             return;
         }
-        kept = shared
-            .changed
-            .wait_timeout(kept, expires - now)
-            .unwrap_or_else(|error| error.into_inner())
-            .0;
+        kept = shared.wait(kept, expires - now);
     }
 }

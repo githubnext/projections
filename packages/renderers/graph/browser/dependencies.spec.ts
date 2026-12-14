@@ -655,3 +655,219 @@ test('in a view where nothing can be selected, hovering or tapping a package dra
   await card.hover()
   await expect.poll(ring).not.toBe(resting)
 })
+
+/** A workspace that depends on each of `versions`' packages, at its version. */
+const lockfile = (versions: Record<string, string>): Extraction => ({
+  protocolVersion: 0,
+  schema: 'graph/v0',
+  entities: [
+    {id: 'workspace:app', kind: 'workspace-package', label: 'app', data: {workspaceMember: true}},
+    ...Object.entries(versions).map(([name, version]) => ({
+      id: `package:${name}`,
+      kind: 'external-package',
+      label: name,
+      data: {version},
+    })),
+  ],
+  relationships: Object.keys(versions).map(name => ({
+    id: `app>${name}`,
+    kind: 'dependencies',
+    label: '^1.0.0',
+    from: 'workspace:app',
+    to: `package:${name}`,
+  })),
+})
+
+interface Glyph {
+  text: string
+  role: string
+  x: number
+  y: number
+}
+/**
+ * A card's version as drawn: each glyph's text, its role in a roll (`plain` outside one) and its centre, in CSS
+ * pixels from the card's top right corner.
+ */
+const glyphs = (frame: FrameLocator, id: string) =>
+  frame.locator(`[data-entity-id="${id}"]`).evaluate((card): Glyph[] => {
+    const surface = card.querySelector('.node-surface')?.getBoundingClientRect()
+    const centre = (text: SVGTextContentElement, index: number) => {
+      const box = text.getExtentOfChar(index)
+      const point = new DOMPoint(box.x + box.width / 2, box.y + box.height / 2).matrixTransform(text.getScreenCTM() ?? undefined)
+      return {x: (surface?.right ?? 0) - point.x, y: point.y - (surface?.top ?? 0)}
+    }
+    // A roll's runs: each character a tspan of its run's text; a `held` one only keeps the run's layout.
+    const runs = [...card.querySelectorAll<SVGTextElement>('[data-version-roll] text')]
+    if (runs.length) {
+      return runs.flatMap(run =>
+        [...run.querySelectorAll<SVGTSpanElement>('tspan')].flatMap((span, index) =>
+          span.dataset.versionGlyph === 'held'
+            ? []
+            : [{text: span.textContent, role: span.dataset.versionGlyph ?? '', ...centre(run, index)}],
+        ),
+      )
+    }
+    const plain = [...card.querySelectorAll<SVGTextElement>('text.node-detail')].find(text => text.getAttribute('opacity') !== '0')
+    if (!plain) return []
+    const shown = plain.textContent
+    return Array.from({length: shown.length}, (_, index) => ({text: shown.charAt(index), role: 'plain', ...centre(plain, index)}))
+  })
+
+test('a changed version rolls part by part as progress moves, the same scrubbed either way, and only crossfades with reduced motion', async ({
+  page,
+}) => {
+  // `tight` gains and loses characters; its card is only as wide as its longer version needs, which the roll never
+  // exceeds, as its room opens and closes together.
+  const was = lockfile({'react-query': '5.107.2', widening: '1.9.4', tight: '14.2.35'})
+  const now = lockfile({'react-query': '5.108.5', widening: '1.10.4', tight: '15.0.0-rc.1'})
+  const renderer = await openRenderer(page, {renderer: 'dependencies', before: was, after: now, progress: 0})
+  const steps = Array.from({length: 51}, (_, index) => index / 50)
+  const scrub = async (progresses: number[]) => {
+    const frames: {query: Glyph[]; widening: Glyph[]; tight: Glyph[]}[] = []
+    for (const progress of progresses) {
+      await renderer.seek(progress)
+      frames.push({
+        query: await glyphs(renderer.frame, 'package:react-query'),
+        widening: await glyphs(renderer.frame, 'package:widening'),
+        tight: await glyphs(renderer.frame, 'package:tight'),
+      })
+    }
+    return frames
+  }
+  const forward = await scrub(steps)
+  const backward = (await scrub(steps.toReversed())).toReversed()
+  const near = (a: number, b: number, tolerance = 0.5) => Math.abs(a - b) <= tolerance
+  const position = (frame: readonly Glyph[]) => frame.map(glyph => `${glyph.text} ${glyph.x.toFixed(2)} ${glyph.y.toFixed(2)}`)
+  steps.forEach((progress, index) => {
+    for (const card of ['query', 'widening'] as const) {
+      expect(position(backward[index]?.[card] ?? []), `${card} at ${progress}, drawn alike both ways`).toEqual(
+        position(forward[index]?.[card] ?? []),
+      )
+    }
+  })
+  // The query's still glyphs (5, its dots, 1 and 0) never move, mid-roll or not; its changed digits only travel up.
+  const queries = forward.map(frame => frame.query)
+  const plain = queries[0] ?? []
+  expect(plain.map(glyph => glyph.text).join('')).toBe('5.107.2')
+  const rolling = queries.filter(frame => frame.some(glyph => glyph.role !== 'plain'))
+  expect(rolling.length, 'the query rolls over several frames').toBeGreaterThan(5)
+  const rows = new Map<string, number[]>()
+  for (const frame of rolling) {
+    for (const glyph of frame.filter(item => item.role === 'still')) {
+      const at = plain.find(item => item.text === glyph.text && near(item.x, glyph.x))
+      expect(at && near(at.y, glyph.y), `${glyph.text} where the plain text draws it`).toBe(true)
+    }
+    for (const glyph of frame.filter(item => item.role !== 'still')) {
+      const key = `${glyph.role} ${glyph.text}`
+      rows.set(key, [...(rows.get(key) ?? []), glyph.y])
+    }
+  }
+  const baseline = plain[0]?.y ?? 0
+  for (const key of ['leaving 7', 'arriving 8', 'leaving 2', 'arriving 5']) {
+    const ys = rows.get(key) ?? []
+    expect(ys.length, key).toBeGreaterThan(1)
+    expect(
+      ys.every((y, index) => index === 0 || y <= (ys[index - 1] ?? y) + 0.01),
+      `${key} only travels up`,
+    ).toBe(true)
+  }
+  expect(Math.max(...(rows.get('arriving 8') ?? [])), 'the new digit comes from below').toBeGreaterThan(baseline + 2)
+  expect(Math.min(...(rows.get('leaving 7') ?? [])), 'the old digit leaves above').toBeLessThan(baseline - 2)
+  // 1.9.4 → 1.10.4: the minor opens a column, so the major slides left, never back, and the patch holds still.
+  const widening = forward.map(frame => frame.widening)
+  const majors = widening.map(frame => frame[0]?.x ?? 0)
+  // Chromium places each character of a run at a 1/64 px layout unit, so a run of six may differ from the plain text by
+  // up to six of those; a slide back would be far more.
+  const snapping = 6 / 64
+  expect(majors.every((x, index) => index === 0 || x >= (majors[index - 1] ?? x) - snapping)).toBe(true)
+  const [first = [], last = []] = [widening[0], widening.at(-1)]
+  expect(last.map(glyph => glyph.text).join('')).toBe('1.10.4')
+  const advance = (first[1]?.x ?? 0) - (first[2]?.x ?? 0)
+  expect(near((majors.at(-1) ?? 0) - (majors[0] ?? 0), advance, 1), 'the major moved one character left').toBe(true)
+  // The patch's 4: the last character the plain text draws, and the old run's last character mid-roll.
+  const patchOf = (frame: readonly Glyph[]) => frame.findLast(glyph => glyph.role === 'plain' || glyph.role === 'still')
+  const patch = patchOf(first)
+  expect(
+    widening.every(frame => {
+      const four = patchOf(frame)
+      return four?.text === '4' && near(four.x, patch?.x ?? 0) && near(four.y, patch?.y ?? 0)
+    }),
+  ).toBe(true)
+  // `tight` rolls, and its leftmost glyph never reaches past where the longer version's does.
+  const tights = forward.map(frame => frame.tight)
+  expect(tights.some(frame => frame.some(glyph => glyph.role !== 'plain'))).toBe(true)
+  const widest = Math.max(tights[0]?.[0]?.x ?? 0, tights.at(-1)?.[0]?.x ?? 0)
+  expect(tights.every(frame => frame.every(glyph => glyph.x <= widest + 0.5))).toBe(true)
+  // Reduced motion crossfades in place, as before: no glyph moves.
+  const still = await openRenderer(page, {renderer: 'dependencies', before: was, after: now, progress: 0, reducedMotion: true})
+  for (const progress of steps) {
+    await still.seek(progress)
+    await expect(still.frame.locator('[data-version-roll]')).toHaveCount(0)
+  }
+})
+
+test('a rolled version holds its still digits where the plain text draws them in a host’s own monospace font', async ({page}) => {
+  // Courier New advances 0.6 em, not Projector Mono's 0.62, so any move made at a nominal advance would show. `query`
+  // only swaps digits; `suffix` opens columns right of its held core, which slides left as they open; `minor` opens one
+  // inside it.
+  const was = lockfile({query: '5.107.2', suffix: '1.0.0', minor: '1.9.4'})
+  const now = lockfile({query: '5.108.5', suffix: '1.0.0-rc.12', minor: '1.10.4'})
+  const tokens = {'font-family-mono': "'Courier New', 'DejaVu Sans Mono', monospace"}
+  const renderer = await openRenderer(page, {renderer: 'dependencies', before: was, after: now, progress: 0, tokens})
+  const ids = ['package:query', 'package:suffix', 'package:minor']
+  const drawn = async () => Promise.all(ids.map(id => glyphs(renderer.frame, id)))
+  const starts = await drawn()
+  await renderer.seek(1)
+  const ends = await drawn()
+  const coarse = Array.from({length: 49}, (_, index) => (index + 1) / 50)
+  const sample = async (progresses: readonly number[]) => {
+    const read: {progress: number; cards: Glyph[][]}[] = []
+    for (const progress of progresses) {
+      await renderer.seek(progress)
+      read.push({progress, cards: await drawn()})
+    }
+    return read
+  }
+  const scrubbed = await sample(coarse)
+  // A move made at the wrong advance shows most as room starts to open, which a coarse scrub steps over: scrub finely
+  // from just before each roll starts.
+  const start = scrubbed.find(frame => frame.cards.some(card => card.some(glyph => glyph.role === 'still')))?.progress ?? 0
+  const fine = await sample(Array.from({length: 60}, (_, index) => start - 0.02 + index / 1000))
+  const frames = [...scrubbed, ...fine].toSorted((a, b) => a.progress - b.progress).map(frame => frame.cards)
+  expect(
+    frames.some(cards => cards.every(card => card.some(glyph => glyph.role === 'still'))),
+    'each version rolled',
+  ).toBe(true)
+  const snapping = 12 / 64
+  ids.forEach((id, card) => {
+    const plain = [...(starts[card] ?? []), ...(ends[card] ?? [])]
+    let previous: number | undefined
+    // Through every frame, plain or rolling, the version's first character only slides left (its distance from the right
+    // end only grows), never jumping right as room starts to open.
+    for (const cards of [starts, ...frames, ends]) {
+      const first = (cards[card] ?? []).find(glyph => glyph.role === 'still' || glyph.role === 'plain')
+      if (!first) continue
+      if (previous !== undefined) {
+        expect(first.x, `${id}: its first held character slides one way`).toBeGreaterThanOrEqual(previous - snapping)
+      }
+      previous = first.x
+    }
+    // Rolling starts with the held characters where the old plain text draws them, and ends where the new one does.
+    const rolled = frames.map(cards => (cards[card] ?? []).filter(glyph => glyph.role === 'still')).filter(held => held.length > 0)
+    const near = (held: readonly Glyph[] | undefined, text: readonly Glyph[] | undefined) =>
+      (held ?? []).every(glyph => (text ?? []).some(item => item.text === glyph.text && Math.abs(item.x - glyph.x) <= 0.5))
+    expect(near(rolled[0], starts[card]), `${id} starts where the old version is drawn`).toBe(true)
+    expect(near(rolled.at(-1), ends[card]), `${id} ends where the new version is drawn`).toBe(true)
+    // Swapped digits never move sideways: every held query character is where the plain text draws it.
+    if (id === 'package:query') {
+      for (const cards of frames) {
+        for (const glyph of (cards[card] ?? []).filter(item => item.role === 'still')) {
+          expect(
+            plain.some(item => item.text === glyph.text && Math.abs(item.x - glyph.x) <= 0.5),
+            `${glyph.text} held in place`,
+          ).toBe(true)
+        }
+      }
+    }
+  })
+})

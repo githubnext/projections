@@ -78,9 +78,11 @@ pub(super) async fn current(shared: &Shared, view_of: &NamedView, why: bool) -> 
     let commit = |side: &Value| side["commit"].as_str().map(str::to_owned);
     lines.extend(crate::history::describe::showing_lines(description, state["scenario"].as_str()));
     let current_page = !page.is_null() && summary["projection"]["id"] == projection;
+    // What the page reported, quoted as such (`page::quoted`).
+    let mut reported = Vec::new();
     if current_page {
         page::describe(
-            &mut lines,
+            &mut reported,
             view,
             summary,
             description["definition"]["text"].as_str().unwrap_or("the working tree's"),
@@ -94,8 +96,9 @@ pub(super) async fn current(shared: &Shared, view_of: &NamedView, why: bool) -> 
     // The theme is the page's, whatever it shows: a page still loading the projection has already taken its link's seed
     // or ignored it, and reported so.
     if let Some(line) = theme_line(&page["theme"]) {
-        lines.push(line);
+        reported.push(line);
     }
+    page::quoted(&mut lines, &reported);
     let builds = shared.service.renderer_builds();
     let build = builds.as_ref().and_then(|builds| builds.state(projection));
     let bundled = builds.is_some_and(|builds| builds.bundled(projection));

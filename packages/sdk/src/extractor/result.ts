@@ -61,6 +61,20 @@ function listed(items: unknown, field: 'entities' | 'relationships'): Record<str
   return list.toSorted((left, right) => (id(left) < id(right) ? -1 : id(left) > id(right) ? 1 : 0))
 }
 
+/** Sort and check IDs without applying process-wide subject state. @internal */
+export function sortedItems(entities: Items<Entity>, relationships: Items<Relationship>): Pick<Extraction, 'entities' | 'relationships'> {
+  const sorted = {
+    entities: listed(entities, 'entities') as unknown as Entity[],
+    relationships: listed(relationships, 'relationships') as unknown as Relationship[],
+  }
+  const seen = new Set<string>()
+  for (const item of [...sorted.entities, ...sorted.relationships]) {
+    if (seen.has(item.id)) throw new RangeError(`Two items have the id ${quoted(item.id)}; entities and relationships share one set of IDs`)
+    seen.add(item.id)
+  }
+  return sorted
+}
+
 /**
  * The extraction `result()` writes, without writing it: `protocolVersion` and `schema` (default `graph/v0`) filled
  * in, and entities and relationships, given as lists or keyed by ID, in order of ID. Checks each item's basic shape
@@ -77,13 +91,7 @@ export function extraction(fields: ExtractionFields = {}): Extraction {
   const document: Record<string, unknown> = {
     protocolVersion: PROTOCOL_VERSION,
     schema,
-    entities: listed(entities, 'entities'),
-    relationships: listed(relationships, 'relationships'),
-  }
-  const seen = new Set<string>()
-  for (const item of [...(document.entities as Entity[]), ...(document.relationships as Relationship[])]) {
-    if (seen.has(item.id)) throw new RangeError(`Two items have the id ${quoted(item.id)}; entities and relationships share one set of IDs`)
-    seen.add(item.id)
+    ...sortedItems(entities, relationships),
   }
   // JavaScript callers can pass anything; an undefined or null field is left out.
   for (const [name, value] of Object.entries(optional as Record<string, unknown>)) {

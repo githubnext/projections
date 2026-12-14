@@ -1,7 +1,7 @@
 // Command helper loads and type-checks Go packages for the Go built-ins not yet
-// decomposed (go-public-api; see docs/design/decomposable-built-ins.md), using
+// composable (go-public-api; see docs/design/decomposable-built-ins.md), using
 // only the Go standard library and the go command of the examined project's own
-// toolchain. A decomposed built-in is a program of its own in ../../cmd.
+// toolchain. A composable built-in is a program of its own in ../../cmd.
 //
 //	helper <mode> -dir <repository> [mode options...] [patterns...]
 //

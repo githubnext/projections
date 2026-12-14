@@ -298,7 +298,8 @@ fn one_worker_closes_a_kept_browser_once_it_is_idle() {
     let directory = tempfile::tempdir().unwrap();
     let (executable, starts) = answering_browser(directory.path());
     let started = || std::fs::read_to_string(&starts).unwrap().lines().count();
-    let pool = Pool::expiring(Duration::from_millis(1500));
+    let expiry = Duration::from_millis(1500);
+    let pool = Pool::expiring_on_manual_clock(expiry);
     let render = || {
         let mut browser = pool
             .take(LaunchOptions {
@@ -315,19 +316,19 @@ fn one_worker_closes_a_kept_browser_once_it_is_idle() {
         let page = browser.open_page(Instant::now() + Duration::from_secs(10)).unwrap();
         pool.give(browser, page).unwrap();
     };
-    // Renders that keep coming keep the browser, each moving its expiry later, with one worker throughout: together they
-    // span more than the expiry, each well inside it, so a slow runner's pause between two doesn't expire it.
+    // The pool's clock moves only when the test moves it, and each move returns once the expiry worker has measured
+    // it, so however slow the runner, time between renders is what the test says. Renders that keep coming keep the browser, each moving its expiry later, with one worker
+    // throughout: together they span more than the expiry, each inside it.
+    let gap = expiry - Duration::from_millis(100);
     for _ in 0..4 {
         render();
-        std::thread::sleep(Duration::from_millis(600));
+        pool.advance(gap);
     }
     assert_eq!(started(), 1);
     assert_eq!(pool.workers_started(), 1);
-    // Once idle, the worker closes it and stops; the next render starts a browser and a worker again.
-    let idle = Instant::now() + Duration::from_secs(20);
-    while pool.kept() && Instant::now() < idle {
-        std::thread::sleep(Duration::from_millis(50));
-    }
+    assert!(pool.kept());
+    // Once idle past its expiry, the worker closes it and stops; the next render starts a browser and a worker again.
+    pool.advance(expiry);
     assert!(!pool.kept());
     render();
     assert_eq!((started(), pool.workers_started()), (2, 2));

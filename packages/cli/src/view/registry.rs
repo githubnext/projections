@@ -1,6 +1,6 @@
 //! The per-project record of a running viewer, so `projections view …`
-//! subcommands and `projections mcp` find it: its URL (with the token), its
-//! process and whether it runs repository code. It lives in the per-user
+//! subcommands and `projections mcp` find it: its URL (with the token), the key
+//! its control endpoints need, its process and whether it runs repository code. It lives in the per-user
 //! cache, owner-only, never in the repository. A record outlives a viewer that
 //! was killed or a machine that restarted: [`live`] checks its process and its
 //! URL before anything trusts it, and removes it when either is gone.
@@ -19,13 +19,28 @@ use sha2::{Digest, Sha256};
 pub struct Record {
     /// The page's URL, `http://127.0.0.1:PORT/TOKEN/`.
     pub url: String,
+    /// The key its control endpoints need (see [`super::CONTROL_KEY_SCHEME`]); none in a record an earlier version
+    /// wrote, whose viewer needs none.
+    pub control: Option<String>,
     pub pid: u32,
     pub trust: bool,
 }
 
 impl Record {
     pub fn json(&self) -> Value {
-        json!({"format": "projections.viewer", "version": 1, "url": self.url, "pid": self.pid, "trust": self.trust})
+        let mut value = json!({"format": "projections.viewer", "version": 1, "url": self.url, "pid": self.pid, "trust": self.trust});
+        if let Some(control) = &self.control {
+            value["control"] = json!(control);
+        }
+        value
+    }
+
+    /// How a client reaches its viewer: its URL, with its control key.
+    pub fn endpoint(&self) -> super::client::Endpoint<'_> {
+        super::client::Endpoint {
+            url: &self.url,
+            control: self.control.as_deref(),
+        }
     }
 
     /// Its port and token, so a viewer that replaces it can keep its URL.
@@ -45,6 +60,7 @@ impl Record {
         }
         Some(Self {
             url: value["url"].as_str()?.to_owned(),
+            control: value["control"].as_str().map(str::to_owned),
             pid: u32::try_from(value["pid"].as_u64()?).ok()?,
             trust: value["trust"].as_bool()?,
         })
@@ -72,9 +88,14 @@ fn path(root: &Path) -> Result<PathBuf> {
     Ok(path_in(&crate::cache::base()?, root, crate::project::prefix()))
 }
 
-/// The record for `root`, if there is one.
+/// The record for `root`, if there is one that only this user can read: it holds the viewer's control key, and a
+/// record another user could plant would point the CLI at their server.
 pub fn read(root: &Path) -> Option<Record> {
-    let bytes = std::fs::read(path(root).ok()?).ok()?;
+    let file = path(root).ok()?;
+    if !super::address::private_file(&file) {
+        return None;
+    }
+    let bytes = std::fs::read(file).ok()?;
     Record::parse(&serde_json::from_slice(&bytes).ok()?)
 }
 
@@ -86,13 +107,18 @@ pub fn write(root: &Path, record: &Record) -> Result<()> {
 /// Writes `value` to `file` in the cache, owner-only, replacing it whole: its directories are created owner-only and
 /// must be, and the file is written beside it and renamed over it.
 pub(super) fn write_private(file: &Path, value: &Value) -> Result<()> {
+    write_private_bytes(file, &serde_json::to_vec(value)?)
+}
+
+/// [`write_private`] for any bytes.
+pub fn write_private_bytes(file: &Path, bytes: &[u8]) -> Result<()> {
     let directory = file.parent().context("The viewer's file has no directory")?;
     crate::cache::private_directory(directory.parent().unwrap_or(directory))?;
     crate::cache::private_directory(directory)?;
     let name = file.file_name().unwrap_or_default().to_string_lossy();
     let temporary = directory.join(format!(".{name}.{}.tmp", std::process::id()));
     let _ = std::fs::remove_file(&temporary);
-    crate::create_file(&temporary, &serde_json::to_vec(value)?)?;
+    crate::create_file(&temporary, bytes)?;
     std::fs::rename(&temporary, file).with_context(|| format!("Cannot write {}", file.display()))
 }
 
@@ -105,37 +131,93 @@ pub fn remove(root: &Path, url: &str) {
     }
 }
 
-/// The viewer recorded for `root` when it is running: its process is alive, and it answers at its URL as that
-/// process within `limit`. Otherwise the record is stale (its process was killed, or the machine restarted and another
-/// process has its port) and is removed, so a new viewer replaces it.
-pub async fn live(root: &Path, limit: Duration) -> Option<Record> {
-    let record = read(root)?;
-    if process_alive(record.pid) && answers(&record, limit).await {
-        return Some(record);
-    }
-    remove(root, &record.url);
-    None
+/// What a record says of its viewer, once checked (`verdict`).
+#[derive(Debug, PartialEq)]
+enum Verdict {
+    /// Its process is alive and answers at its URL as that process.
+    Live,
+    /// Its process is gone, or something else answers at its URL: the record is removed.
+    Stale,
+    /// An earlier version's viewer (its record has no control key), whose process is alive: it can't prove it holds
+    /// its token, so nothing is sent to it, and its record is kept.
+    Earlier,
 }
 
-/// Whether the viewer answers at its URL, as the process its record names.
+/// Checks the viewer `record` names within `limit` (`Verdict`).
+async fn verdict(record: &Record, limit: Duration) -> Verdict {
+    if !process_alive(record.pid) {
+        return Verdict::Stale;
+    }
+    if record.control.is_none() {
+        return Verdict::Earlier;
+    }
+    if answers(record, limit).await {
+        Verdict::Live
+    } else {
+        Verdict::Stale
+    }
+}
+
+/// The viewer recorded for `root` when it is running: its process is alive, and it answers at its URL as that
+/// process within `limit`. Otherwise the record is stale (its process was killed, or the machine restarted and another
+/// process has its port) and is removed, so a new viewer replaces it. A viewer an earlier version started is an
+/// error, with its record kept: this version can't check it, and starting another beside it would leave two.
+pub async fn live(root: &Path, limit: Duration) -> Result<Option<Record>> {
+    let Some(record) = read(root) else {
+        return Ok(None);
+    };
+    match verdict(&record, limit).await {
+        Verdict::Live => Ok(Some(record)),
+        Verdict::Stale => {
+            remove(root, &record.url);
+            Ok(None)
+        }
+        Verdict::Earlier => {
+            let file = path(root).map_or_else(|_| "its record".to_owned(), |file| file.display().to_string());
+            anyhow::bail!(
+                "A viewer started by an earlier version of Projections is running for this repository (process {}). \
+                 Stop it with that version's projections view stop, or end process {}, then run this again. If process {} \
+                 isn't a Projections viewer, delete {file}.",
+                record.pid,
+                record.pid,
+                record.pid
+            )
+        }
+    }
+}
+
+/// Whether the viewer answers at its URL, as the process its record names (`names_process`). The server there first
+/// proves it holds the record's token (`client::proves`), so neither the token nor the control key goes to a process
+/// that took the port, whatever pid it claims.
 async fn answers(record: &Record, limit: Duration) -> bool {
-    match super::client::request(&record.url, "GET", "control/state", None, limit).await {
-        Ok(response) if response.status == 200 => response
-            .json()
-            .is_ok_and(|state| state["pid"].as_u64().is_none_or(|pid| pid == u64::from(record.pid))),
+    let Some((_, token)) = record.address() else {
+        return false;
+    };
+    if !super::client::proves(&record.url, &token, limit).await {
+        return false;
+    }
+    match super::client::request(record.endpoint(), "GET", "control/state", None, limit).await {
+        Ok(response) if response.status == 200 => response.json().is_ok_and(|state| names_process(&state, record.pid)),
         _ => false,
     }
 }
 
-/// Whether the process `pid` is running.
+/// Whether a viewer's state names the process `pid`: a server that doesn't say which process it is (another program,
+/// or another user's server at the port a stale record names) isn't the recorded viewer.
+fn names_process(state: &serde_json::Value, pid: u32) -> bool {
+    state["pid"].as_u64() == Some(u64::from(pid))
+}
+
+/// Whether the process `pid` is running as this user. One running as another user (EPERM) isn't this user's viewer,
+/// whatever its record says: a stale record's pid can name another user's process.
 pub fn process_alive(pid: u32) -> bool {
     #[cfg(unix)]
     {
         let Ok(pid) = libc::pid_t::try_from(pid) else {
             return false;
         };
-        // Signal 0 checks without signalling; EPERM means it runs as another user.
-        pid > 0 && (unsafe { libc::kill(pid, 0) } == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM))
+        // Signal 0 checks without signalling; EPERM means it runs as another user, so it isn't ours.
+        pid > 0 && unsafe { libc::kill(pid, 0) } == 0
     }
     #[cfg(windows)]
     {
@@ -167,10 +249,14 @@ mod tests {
     fn records_round_trip_and_reject_other_documents() {
         let record = Record {
             url: "http://127.0.0.1:1/t/".into(),
+            control: Some("k".into()),
             pid: 7,
             trust: true,
         };
-        assert_eq!(Record::parse(&record.json()), Some(record));
+        assert_eq!(Record::parse(&record.json()), Some(record.clone()));
+        // An earlier version's record, without a control key, still names its viewer.
+        let earlier = Record { control: None, ..record };
+        assert_eq!(Record::parse(&earlier.json()), Some(earlier));
         assert_eq!(Record::parse(&json!({"format": "other"})), None);
     }
 
@@ -178,12 +264,32 @@ mod tests {
     fn a_record_names_its_port_and_token() {
         let record = |url: &str| Record {
             url: url.into(),
+            control: None,
             pid: 7,
             trust: false,
         };
         assert_eq!(record("http://127.0.0.1:4100/ab12/").address(), Some((4100, "ab12".to_owned())));
         assert_eq!(record("http://127.0.0.1:4100/../").address(), None);
         assert_eq!(record("http://example.com:4100/ab12/").address(), None);
+    }
+
+    #[tokio::test]
+    async fn an_earlier_versions_viewer_is_neither_probed_nor_taken_for_stale() {
+        let limit = Duration::from_secs(1);
+        let record = |control: Option<String>, pid: u32| Record {
+            url: format!("http://127.0.0.1:9/{}/", "a".repeat(64)),
+            control,
+            pid,
+            trust: false,
+        };
+        // An earlier version's record has no control key: while its process runs, it is kept and nothing is sent.
+        assert_eq!(verdict(&record(None, std::process::id()), limit).await, Verdict::Earlier);
+        // This version's, with nothing proving it at its port, is stale; so is any whose process is gone.
+        assert_eq!(
+            verdict(&record(Some("0".repeat(64)), std::process::id()), limit).await,
+            Verdict::Stale
+        );
+        assert_eq!(verdict(&record(None, u32::MAX), limit).await, Verdict::Stale);
     }
 
     #[test]
@@ -196,6 +302,20 @@ mod tests {
         let pid = child.id();
         child.wait().unwrap();
         assert!(!process_alive(pid), "a process that exited");
+        // Another user's process (init, as anyone but root) isn't this user's viewer.
+        #[cfg(unix)]
+        if unsafe { libc::geteuid() } != 0 {
+            assert!(!process_alive(1), "another user's process");
+        }
+    }
+
+    #[test]
+    fn only_a_state_naming_the_recorded_process_is_its_viewer() {
+        assert!(names_process(&json!({"pid": 7}), 7));
+        assert!(!names_process(&json!({"pid": 8}), 7));
+        // A server that says no process (another program, or another user's at a stale record's port) isn't it.
+        assert!(!names_process(&json!({}), 7));
+        assert!(!names_process(&json!({"pid": "7"}), 7));
     }
 
     #[test]

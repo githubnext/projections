@@ -2,7 +2,7 @@
 import {useEffect, useState, type RefObject} from 'react'
 import type {GraphFrame, GraphTransition} from '../../graph-transition.js'
 import type {Point} from '../../edge-arrows.js'
-import {morphFrames, shiftFrame, viewChangeMix} from '../../graph-canvas/view-change.js'
+import {farthestTravel, morphFrames, shiftFrame, viewChangeDuration, viewChangeMix} from '../../graph-canvas/view-change.js'
 import type {Bounds} from './framing.js'
 import type {GraphAnchor} from './props.js'
 import type {HeldScale} from '../../zoom.js'
@@ -77,6 +77,8 @@ interface Morph {
   mix: number
   /** The cards folds stand for in either view (see `foldsOf`), which open out of and fold into them. */
   folds: ReadonlyMap<string, string>
+  /** How long it takes, ms: longer the farther its farthest card travels (see `viewChangeDuration`). */
+  ms: number
 }
 
 /**
@@ -112,6 +114,11 @@ export function useViewChange(
   const relaid = last !== undefined && previous !== undefined && last.transition !== transition
   // The folds of both views: a card opens out of the old view's fold, or folds into the new one's.
   const bothFolds = (drawn: Drawn) => (drawn.folds.size ? new Map([...drawn.folds, ...folds]) : folds)
+  // A move from `from` to the new view at the scale drawn, as long as its farthest card's travel takes.
+  const moveFrom = (from: GraphFrame, drawn: Drawn): Morph => {
+    const opened = bothFolds(drawn)
+    return {from, to: transition, mix: 0, folds: opened, ms: viewChangeDuration(farthestTravel(from, target, opened, drawn.scale))}
+  }
   // Moves from the old view with the card `from` was staying where `to` is now (both, for a new scope): that card stays
   // put on screen while the rest move. Whether the card is in both frames.
   const keep = (drawn: Drawn, was: GraphFrame, from: string, to: string) => {
@@ -123,7 +130,7 @@ export function useViewChange(
     setChange({to, at: {x: (start.x - drawn.bounds.minX) * drawn.scale, y: (start.y - drawn.bounds.minY) * drawn.scale}})
     // The old view, moved so the card that stays is where it is now: it stays put while the rest move.
     const shifted = shiftFrame(was, {x: end.x - start.x, y: end.y - start.y})
-    setMorph(reducedMotion ? undefined : {from: shifted, to: transition, mix: 0, folds: bothFolds(drawn)})
+    setMorph(reducedMotion ? undefined : moveFrom(shifted, drawn))
     return true
   }
   // Whether this new view moves from the activated card's place (below), which a new scope it brings keeps.
@@ -144,26 +151,27 @@ export function useViewChange(
     const kept = stays !== undefined && keep(last, previous, stays, stays)
     // At the scale drawn, even below the new scope's fit, so the card that stays keeps its size too.
     if (kept) setHeld({key: {scope: scopeKey}, scale: last.scale, below: true})
-    if (!reducedMotion && !anchored && !kept) setMorph({from: previous, to: transition, mix: 0, folds: bothFolds(last)})
+    if (!reducedMotion && !anchored && !kept) setMorph(moveFrom(previous, last))
   }
   if (scoped !== scope) setScope(scoped)
   const moving = morph?.to === transition && morph.mix < 1
   const frame = moving ? morphFrames(morph.from, target, morph.mix, morph.folds) : target
   const moved = morph?.from
+  const duration = morph?.ms
   useCardsInView(scrollerRef, scopeKey, transition, target, moving, setInView)
   useEffect(() => {
     const view = scrollerRef.current?.ownerDocument.defaultView
-    if (!moved || !view) return undefined
+    if (!moved || !view || duration === undefined) return undefined
     let started: number | undefined
     let request = 0
     const tick = (time: number) => {
       started ??= time
-      const mix = viewChangeMix(time - started)
+      const mix = viewChangeMix(time - started, duration)
       setMorph(current => (current?.from === moved ? {...current, mix} : current))
       if (mix < 1) request = view.requestAnimationFrame(tick)
     }
     request = view.requestAnimationFrame(tick)
     return () => view.cancelAnimationFrame(request)
-  }, [moved, scrollerRef])
+  }, [moved, duration, scrollerRef])
   return {frame, hold: held, overflow: moving, change}
 }

@@ -7,13 +7,13 @@ description: "Shared support for the Go extractors: running the Go SDK's program
 `projections-extractor-go-support` is shared by the Go extractors; it registers
 no extractor itself. It runs a program of the
 [Go SDK module](../sdk-go/README.md) with the project's own Go toolchain and
-returns its JSON output. A decomposed Go built-in is a program of its own in the
+returns its JSON output. A composable Go built-in is a program of its own in the
 Go SDK (`cmd/<id>`), which reads the extractor request on stdin, as an extension
-of it does; the built-ins not decomposed yet share the legacy helper
+of it does; the built-ins not composable yet share the legacy helper
 (`internal/helper`), whose modes turn the loaded packages into one document.
 
 ```rust
-// A decomposed built-in: its program, with the request on stdin.
+// A composable built-in: its program, with the request on stdin.
 let request = serde_json::to_string(cx.request())?;
 let extraction = projections_extractor_go_support::run_program(cx, "./cmd/go-request-flows", vec![], Some(&request))?;
 // A built-in on the legacy helper, in `inputs.module` (see `module(definition)`).
@@ -94,7 +94,7 @@ program's types stay in memory.
 
 `go-request-flows` is `cmd/go-request-flows`, the default composition of the
 public [`requestflows`](../sdk-go/requestflows/README.md) package. The legacy
-helper, `internal/helper`, serves the built-ins not decomposed yet: it
+helper, `internal/helper`, serves the built-ins not composable yet: it
 dispatches on its first argument, a mode. The `packages` mode reports the
 matched packages and their package-scope names; the `api` mode (`api.go`, with
 `api_types.go` and `api_facts.go`) writes the

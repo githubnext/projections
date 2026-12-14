@@ -3,8 +3,8 @@
 Status: **decided; enforced.** Every built-in extractor and renderer is
 decomposable, and `npm run check:built-ins` (part of `tools check --fast`)
 checks it. Built-ins written before the rule are listed in
-[`.built-ins.yaml`](../../.built-ins.yaml) under `pending`, a list that only
-shrinks; [the appendix](#appendix-migration-plan) is the plan for emptying it.
+[`.built-ins/`](../../.built-ins/) under `pending`, a list that only shrinks;
+[the appendix](#appendix-migration-plan) is the plan for emptying it.
 
 ## The rule
 
@@ -69,6 +69,9 @@ Decomposable built-ins extend the same idea from the SDKs to the built-ins
 themselves.
 
 ## Anatomy of a decomposable built-in
+
+The proposed [extractor pass contract](extractor-passes.md) defines the shared
+model, family APIs and conformance expectations.
 
 ```text
 ┌──────────────────────── public library (typed, documented) ───────────────────────┐
@@ -143,7 +146,10 @@ custom extractors already have:
 
 ## What the check enforces
 
-[`.built-ins.yaml`](../../.built-ins.yaml) declares each decomposed built-in's
+[`.built-ins/`](../../.built-ins/) has one file per built-in, named
+`.built-ins/<extractors|renderers>/<id>.yaml`. Each file declares exactly its
+own built-in, either under `decomposed` or `pending`. For example,
+`.built-ins/extractors/go-request-flows.yaml` declares the decomposed built-in's
 parts, with paths relative to the repository root:
 
 ```yaml
@@ -156,6 +162,7 @@ decomposed:
     runtime: [packages/extractors/go-support] # Rust crates that only start the program
     composition: <package>.Default # the default composition an extension builds on
     conformance: packages/extractors/sdk-go/<package>/extend_test.go
+pending: []
 ```
 
 `npm run check:built-ins` checks each built-in, meaning each extractor the
@@ -200,7 +207,7 @@ Every built-in is either declared or pending. The `pending` list is a ratchet:
 - [ ] A conformance test composes a sample convention pass on top of the default
       composition, through the library alone.
 - [ ] The README has an `## Extending` section with a complete example.
-- [ ] `.built-ins.yaml` declares it (never under `pending`).
+- [ ] Its file in `.built-ins/` declares it (never under `pending`).
 - [ ] Refactoring an existing built-in leaves its extractions unchanged: compare
       the extraction documents for its fixtures before and after, and explain
       each difference in the changelog.

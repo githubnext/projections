@@ -111,6 +111,7 @@ impl Fixture {
                 idle: None,
                 definition_revision: definition_revision.map(str::to_owned),
                 token: None,
+                frame_ancestors: None,
             },
         )
         .unwrap();
@@ -123,9 +124,17 @@ impl Fixture {
     }
 
     async fn request(&self, method: &str, path: &str, body: Option<&Value>) -> client::Response {
-        client::request(self.viewer.url(), method, path, body, Duration::from_secs(30))
+        client::request(self.endpoint(), method, path, body, Duration::from_secs(30))
             .await
             .unwrap()
+    }
+
+    /// The viewer, with its control key, as the CLI reaches it.
+    fn endpoint(&self) -> client::Endpoint<'_> {
+        client::Endpoint {
+            url: self.viewer.url(),
+            control: Some(self.viewer.control_key()),
+        }
     }
 
     async fn close(self) {
@@ -143,17 +152,25 @@ async fn raw(url: &str, path: &str, host: Option<&str>) -> u16 {
 
 /// [`raw`]'s whole answer: its status line, headers and body.
 async fn raw_answer(url: &str, path: &str, host: Option<&str>) -> String {
+    let address = url.trim_start_matches("http://").split('/').next().unwrap().to_owned();
+    let host = host.unwrap_or(&address);
+    raw_request(url, &format!("GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n")).await
+}
+
+/// Sends `request` as it is, its request line and headers included, to the viewer's port: its whole answer.
+async fn raw_request(url: &str, request: &str) -> String {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let address = url.trim_start_matches("http://").split('/').next().unwrap().to_owned();
     let mut stream = tokio::net::TcpStream::connect(&address).await.unwrap();
-    let host = host.unwrap_or(&address);
-    stream
-        .write_all(format!("GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n").as_bytes())
-        .await
-        .unwrap();
+    stream.write_all(request.as_bytes()).await.unwrap();
     let mut answer = String::new();
     stream.read_to_string(&mut answer).await.unwrap();
     answer
+}
+
+/// The status of an answer [`raw_request`] read.
+fn status_of(answer: &str) -> u16 {
+    answer.split(' ').nth(1).unwrap().parse().unwrap()
 }
 
 #[tokio::test]
@@ -167,6 +184,24 @@ async fn requests_need_the_token_and_a_loopback_host() {
     assert_eq!(raw(&url, &format!("/{token}x/"), None).await, 404);
     assert_eq!(raw(&url, &format!("/{token}/"), Some("attacker.example")).await, 403);
     assert_eq!(raw(&url, &format!("/{token}/"), None).await, 200);
+    // Nearly loopback is not loopback; no Host at all, or a request line naming another host, is refused too.
+    let address = url.trim_start_matches("http://").split('/').next().unwrap().to_owned();
+    let port = address.rsplit(':').next().unwrap();
+    assert_eq!(raw(&url, &format!("/{token}/"), Some(&format!("localhost.:{port}"))).await, 403);
+    let hostless = raw_request(&url, &format!("GET /{token}/ HTTP/1.1\r\nConnection: close\r\n\r\n")).await;
+    assert!(matches!(status_of(&hostless), 400 | 403), "{hostless}");
+    let elsewhere = raw_request(
+        &url,
+        &format!("GET http://attacker.example/{token}/ HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n"),
+    )
+    .await;
+    assert_eq!(status_of(&elsewhere), 403, "{elsewhere}");
+    let absolute = raw_request(
+        &url,
+        &format!("GET http://{address}/{token}/ HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n"),
+    )
+    .await;
+    assert_eq!(status_of(&absolute), 200, "a request line naming this server is fine");
     // Without its trailing slash, the page's relative script would fall outside the token: it redirects to it.
     let answer = raw_answer(&url, &format!("/{token}?viewer=side"), None).await;
     assert!(answer.starts_with("HTTP/1.1 308"), "{answer}");
@@ -176,11 +211,168 @@ async fn requests_need_the_token_and_a_loopback_host() {
             .contains(&format!("location: /{token}/?viewer=side\r\n")),
         "{answer}"
     );
+    // Only the page itself and pages on loopback may frame it, unless more are asked for.
+    let page = raw_answer(&url, &format!("/{token}/"), None).await;
+    assert!(
+        page.contains("frame-ancestors 'self' http://127.0.0.1:* http://localhost:*;"),
+        "{page}"
+    );
     let page = fixture.request("GET", "", None).await;
     assert_eq!(page.status, 200);
     assert!(page.content_type.starts_with("text/html"));
     assert!(String::from_utf8_lossy(&page.body).contains("./viewer.js"));
     assert_eq!(fixture.request("GET", "mount.js", None).await.status, 200);
+    fixture.close().await;
+}
+
+#[tokio::test]
+async fn the_link_shows_the_viewer_but_only_the_control_key_drives_it() {
+    let fixture = Fixture::new().await;
+    let url = fixture.viewer.url().to_owned();
+    let request = |control: Option<String>, method: &'static str, path: &'static str| {
+        let url = url.clone();
+        async move {
+            let endpoint = client::Endpoint {
+                url: &url,
+                control: control.as_deref(),
+            };
+            client::request(endpoint, method, path, Some(&json!({})), Duration::from_secs(30))
+                .await
+                .unwrap()
+        }
+    };
+    // With the link alone, or another key, no control answers: a page holding the URL can't drive the viewer.
+    for control in [None, Some("0".repeat(64)), Some(String::new())] {
+        for (method, path) in [
+            ("GET", "control/defaults"),
+            ("POST", "control/show"),
+            ("POST", "control/refresh"),
+            ("POST", "control/stop"),
+            ("POST", "control/tool/open_projection"),
+            ("POST", "control/tool/current_view"),
+        ] {
+            let refused = request(control.clone(), method, path).await;
+            assert_eq!(refused.status, 403, "{method} {path} with {control:?}");
+            assert!(String::from_utf8_lossy(&refused.body).contains("control key"), "it says why");
+        }
+    }
+    // Paths that spell a control endpoint another way, and other methods, without the key: refused, never answered.
+    let token = url.trim_end_matches('/').rsplit('/').next().unwrap().to_owned();
+    let address = url.trim_start_matches("http://").split('/').next().unwrap().to_owned();
+    let key = fixture.viewer.control_key().to_owned();
+    let send = |method: &str, path: String, headers: &str| {
+        let url = url.clone();
+        let request = format!(
+            "{method} {path} HTTP/1.1\r\nHost: {address}\r\n{headers}Content-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{{}}"
+        );
+        async move { raw_request(&url, &request).await }
+    };
+    for (method, path) in [
+        ("POST", format!("/{token}//control/stop")),
+        ("POST", format!("/{token}/%63ontrol/stop")),
+        ("POST", format!("/{token}/control/../control/stop")),
+        ("POST", format!("/{token}/control/./stop")),
+        ("HEAD", format!("/{token}/control/state")),
+        ("OPTIONS", format!("/{token}/control/state")),
+        ("OPTIONS", format!("/{token}/control/stop")),
+        ("PUT", format!("/{token}/control/stop")),
+    ] {
+        let answer = send(method, path.clone(), "").await;
+        assert!(matches!(status_of(&answer), 403 | 404), "{method} {path}: {answer}");
+    }
+    // The key only as the one exact header: not another scheme's case, not with two spaces, not twice.
+    for headers in [
+        format!("Authorization: bearer {key}\r\n"),
+        format!("Authorization: Bearer  {key}\r\n"),
+        format!("Authorization: Bearer {key}x\r\n"),
+        format!("Authorization: Bearer {key}\r\nAuthorization: Bearer {key}\r\n"),
+        format!("Authorization: Bearer {}\r\nAuthorization: Bearer {key}\r\n", "0".repeat(64)),
+        format!("Authorization: Bearer {key}\r\nAuthorization: Bearer {}\r\n", "0".repeat(64)),
+    ] {
+        let answer = send("POST", format!("/{token}/control/stop"), &headers).await;
+        assert_eq!(status_of(&answer), 403, "{headers:?}: {answer}");
+    }
+    // Trailing whitespace isn't part of a header's value in HTTP: with the right key, it is the right key.
+    let answer = send(
+        "GET",
+        format!("/{token}/control/defaults"),
+        &format!("Authorization: Bearer {key}\t\r\n"),
+    )
+    .await;
+    assert_eq!(status_of(&answer), 200, "{answer}");
+    assert!(!fixture.viewer.closing(), "an unkeyed stop stops nothing");
+    // Without the key, its state says only that it runs, as which process: an earlier version's CLI probes it so, and
+    // must not take a running viewer for a stale one.
+    let alive = request(None, "GET", "control/state").await;
+    assert_eq!(alive.status, 200);
+    assert_eq!(alive.json().unwrap(), json!({"pid": std::process::id()}));
+    // A page's own requests need only the link.
+    assert_eq!(request(None, "GET", "view/state").await.status, 200);
+    // With its key, the controls answer; nothing the viewer answers, to a page or to an agent, carries the key.
+    let mut answers = Vec::new();
+    for (method, path, body) in [
+        ("POST", "control/show", Some(json!({"choice": "last-commit"}))),
+        ("GET", "control/state", None),
+        ("GET", "control/defaults", None),
+        ("POST", "control/tool/current_view", Some(json!({}))),
+        ("POST", "control/tool/open_projection", Some(json!({}))),
+        ("POST", "control/refresh", Some(json!({}))),
+        ("GET", "", None),
+        ("GET", "viewer.js", None),
+        ("GET", "view/state", None),
+        ("GET", "api/definitions?ref=working-tree", None),
+    ] {
+        let answer = fixture.request(method, path, body.as_ref()).await;
+        assert_eq!(answer.status, 200, "{method} {path}");
+        answers.push(String::from_utf8_lossy(&answer.body).into_owned());
+    }
+    answers.push(raw_answer(&url, "/", None).await);
+    assert_ne!(key, "");
+    assert!(!url.contains(&key), "the key is never in the URL");
+    for answer in &answers {
+        assert!(!answer.contains(&key), "{answer}");
+    }
+    fixture.close().await;
+}
+
+#[tokio::test]
+async fn a_page_post_must_say_it_is_json() {
+    let fixture = Fixture::new().await;
+    let url = fixture.viewer.url().to_owned();
+    let token = url.trim_end_matches('/').rsplit('/').next().unwrap().to_owned();
+    let address = url.trim_start_matches("http://").split('/').next().unwrap().to_owned();
+    let report = r#"{"page": "p1", "generation": 0, "selection": "package:a"}"#;
+    // What a web page elsewhere can send without a CORS preflight: text/plain, a form, or no type at all.
+    for kind in [
+        "Content-Type: text/plain\r\n",
+        "Content-Type: application/x-www-form-urlencoded\r\n",
+        "Content-Type: multipart/form-data; boundary=x\r\n",
+        "",
+    ] {
+        for path in ["view/report", "view/choose", "api/jobs"] {
+            let answer = raw_request(
+                &url,
+                &format!(
+                    "POST /{token}/{path} HTTP/1.1\r\nHost: {address}\r\n{kind}Content-Length: {}\r\nConnection: close\r\n\r\n{report}",
+                    report.len()
+                ),
+            )
+            .await;
+            assert_eq!(status_of(&answer), 415, "{path} as {kind:?}: {answer}");
+        }
+    }
+    let state = fixture.request("GET", "control/state", None).await.json().unwrap();
+    assert_eq!(state["pages"], 0, "the refused report counted no page: {state}");
+    // The page's own requests say so, and are answered.
+    let answer = raw_request(
+        &url,
+        &format!(
+            "POST /{token}/view/report HTTP/1.1\r\nHost: {address}\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{report}",
+            report.len()
+        ),
+    )
+    .await;
+    assert_eq!(status_of(&answer), 200, "{answer}");
     fixture.close().await;
 }
 
@@ -201,6 +393,28 @@ async fn the_bare_port_says_how_to_get_the_link_without_giving_it() {
     // Another host still learns nothing, not even that.
     let refused = raw_answer(&url, "/", Some("attacker.example")).await;
     assert!(refused.starts_with("HTTP/1.1 403") && !refused.contains("full link"), "{refused}");
+    fixture.close().await;
+}
+
+#[tokio::test]
+async fn the_viewer_proves_it_holds_its_token_without_giving_it() {
+    let fixture = Fixture::new().await;
+    let url = fixture.viewer.url().to_owned();
+    let token = url.trim_end_matches('/').rsplit('/').next().unwrap().to_owned();
+    // A reconnecting page asks without the token, and checks the answer with the token it has.
+    let challenge = projections_cli::view::address::new_challenge();
+    let answer = raw_answer(&url, &format!("/proof?challenge={challenge}"), None).await;
+    let body = answer.rsplit("\r\n\r\n").next().unwrap().trim();
+    assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+    assert_eq!(Some(body), projections_cli::view::address::proof(&token, &challenge).as_deref());
+    assert!(!answer.contains(&token), "the proof never gives the token");
+    // A challenge it won't sign, and another host, get nothing.
+    assert_eq!(raw(&url, "/proof?challenge=abc", None).await, 400);
+    assert_eq!(raw(&url, "/proof", None).await, 400);
+    assert_eq!(
+        raw(&url, &format!("/proof?challenge={challenge}"), Some("attacker.example")).await,
+        403
+    );
     fixture.close().await;
 }
 
@@ -229,11 +443,11 @@ async fn current_view_names_the_definition_the_viewer_applies_and_modes_in_host_
         .unwrap();
     let text = read["content"][0]["text"].as_str().unwrap();
     assert!(
-        text.contains("\nDefinition applied: HEAD's: the definition's uncommitted edits are not applied.\n"),
+        text.contains("\n> Definition applied: HEAD's: the definition's uncommitted edits are not applied.\n"),
         "{text}"
     );
     assert!(!text.contains("with any uncommitted edits"), "{text}");
-    assert!(text.contains("\nMode: Diff (of Diff, Animated, Swipe).\n"), "{text}");
+    assert!(text.contains("\n> Mode: Diff (of Diff, Animated, Swipe).\n"), "{text}");
     assert!(
         text.contains("\nShowing: Last commit (previous commit → last commit). Before "),
         "{text}"
@@ -400,7 +614,7 @@ async fn show_resolves_choices_and_pages_follow_and_report() {
         .json()
         .unwrap();
     let text = read["content"][0]["text"].as_str().unwrap();
-    assert!(text.contains(&format!("\nNotice: {notice}\n")), "{text}");
+    assert!(text.contains(&format!("\n> Notice: {notice}\n")), "{text}");
     // A page that hasn't caught up never undoes the agent's change.
     let stale = json!({"page": "p2", "generation": 1, "selection": null});
     fixture.request("POST", "view/report", Some(&stale)).await;
@@ -637,7 +851,13 @@ fn a_stale_record_is_replaced_and_a_viewer_stops_or_is_replaced_with_trust() {
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let instance = |url: &str| {
         let state = runtime
-            .block_on(client::request(url, "GET", "view/state", None, Duration::from_secs(10)))
+            .block_on(client::request(
+                client::Endpoint::page(url),
+                "GET",
+                "view/state",
+                None,
+                Duration::from_secs(10),
+            ))
             .unwrap();
         state.json().unwrap()["instance"].as_str().unwrap().to_owned()
     };
@@ -653,11 +873,17 @@ fn a_stale_record_is_replaced_and_a_viewer_stops_or_is_replaced_with_trust() {
     fs::create_dir_all(record_file.parent().unwrap()).unwrap();
     let json = registry::Record {
         url: stale.clone(),
+        control: None,
         pid: gone.id(),
         trust: false,
     }
     .json();
     fs::write(&record_file, json.to_string()).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&record_file, fs::Permissions::from_mode(0o600)).unwrap();
+    }
 
     let mut first = projections(&["view"]).spawn().unwrap();
     let (url, _, trusted) = wait_for("the stale record to be replaced", || {
@@ -668,7 +894,13 @@ fn a_stale_record_is_replaced_and_a_viewer_stops_or_is_replaced_with_trust() {
     // Recorded only once it shows its first pair: a process that starts it (`view show --choice now`) and shows
     // something else through it is never undone by that first show.
     let state = runtime
-        .block_on(client::request(&url, "GET", "view/state", None, Duration::from_secs(10)))
+        .block_on(client::request(
+            client::Endpoint::page(&url),
+            "GET",
+            "view/state",
+            None,
+            Duration::from_secs(10),
+        ))
         .unwrap()
         .json()
         .unwrap();
@@ -702,7 +934,7 @@ fn a_stale_record_is_replaced_and_a_viewer_stops_or_is_replaced_with_trust() {
 }
 
 #[test]
-fn a_restarted_viewer_keeps_its_url_until_rotated_and_ports_are_never_silently_ignored() {
+fn a_restarted_viewer_keeps_its_port_with_a_new_token_and_ports_are_never_silently_ignored() {
     let root = std::env::current_dir()
         .unwrap()
         .join("target")
@@ -741,6 +973,7 @@ fn a_restarted_viewer_keeps_its_url_until_rotated_and_ports_are_never_silently_i
     let port_of = |url: &str| {
         registry::Record {
             url: url.to_owned(),
+            control: None,
             pid: 0,
             trust: false,
         }
@@ -787,9 +1020,62 @@ fn a_restarted_viewer_keeps_its_url_until_rotated_and_ports_are_never_silently_i
     assert_eq!(show(&["--port", &port_of(&first).0.to_string()]), first);
     assert_eq!(show(&["--trust", "--port", &port_of(&first).0.to_string()]), first);
 
-    // Stopped and started again, it serves the same URL: the same port and token.
+    // Stopped and started again, it listens at the same port with a new token: a page reopened at the old link (a
+    // reload, a restored tab, a bookmark) sends the token before anything can check who answers there.
     assert!(projections(&["view", "stop"]).status.success());
-    assert_eq!(show(&[]), first);
+    let restarted = show(&[]);
+    assert_eq!(port_of(&restarted).0, port_of(&first).0, "the port is kept");
+    assert_ne!(port_of(&restarted).1, port_of(&first).1, "the token isn't");
+    let first = restarted;
+
+    // Its kept port taken while it was stopped, the viewer moves to another and makes a new token there: the pages still
+    // asking at the old port would hand the token to whoever took it.
+    assert!(projections(&["view", "stop"]).status.success());
+    let squatter = std::net::TcpListener::bind(("127.0.0.1", port_of(&first).0)).unwrap();
+    let moved_away = show(&[]);
+    assert_ne!(port_of(&moved_away).0, port_of(&first).0);
+    assert_ne!(port_of(&moved_away).1, port_of(&first).1, "a new token at the new port");
+    drop(squatter);
+    let first = moved_away;
+
+    // The record holding the control key is owner-only, and one that isn't is never used; nothing the CLI prints carries
+    // the key.
+    let record_file = registry::path_in(&cache, &top, "");
+    let record: Value = serde_json::from_slice(&fs::read(&record_file).unwrap()).unwrap();
+    let key = record["control"].as_str().expect("the record holds the control key").to_owned();
+    for arguments in [
+        &["view", "show"][..],
+        &["view", "show", "--json"],
+        &["view", "current"],
+        &["view", "current", "--json"],
+        &["view", "refresh", "--json"],
+        &["view"],
+    ] {
+        let output = projections(arguments);
+        let said = format!(
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(!said.contains(&key), "{arguments:?}: {said}");
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(fs::metadata(&record_file).unwrap().permissions().mode() & 0o777, 0o600);
+        fs::set_permissions(&record_file, fs::Permissions::from_mode(0o644)).unwrap();
+        let current = projections(&["view", "current"]);
+        assert!(!current.status.success(), "another user could have read or planted it");
+        assert!(String::from_utf8_lossy(&current.stderr).contains("No viewer is running"));
+        fs::set_permissions(&record_file, fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    let stopped = projections(&["view", "stop"]);
+    assert!(stopped.status.success());
+    assert!(!String::from_utf8_lossy(&stopped.stdout).contains(&key) && !String::from_utf8_lossy(&stopped.stderr).contains(&key));
+    let restarted = show(&[]);
+    assert_eq!(port_of(&restarted).0, port_of(&first).0);
+    assert_ne!(port_of(&restarted).1, port_of(&first).1);
+    let first = restarted;
 
     // Rotated, the next viewer has a new token.
     let rotated = projections(&["view", "stop", "--rotate"]);
@@ -813,7 +1099,7 @@ fn a_restarted_viewer_keeps_its_url_until_rotated_and_ports_are_never_silently_i
         "{}",
         String::from_utf8_lossy(&refused.stderr)
     );
-    // Asked for a free one, it listens there, keeping its token, and keeps that port for the next start. A port found
+    // Asked for a free one, it listens there, with a new token, and keeps that port for the next start. A port found
     // free is free only until the viewer binds it, in another process: a parallel test may take it first, and then the
     // viewer refuses it (or stops as it starts), so the test asks again with another.
     let (free, moved) = (0..5)
@@ -832,9 +1118,12 @@ fn a_restarted_viewer_keeps_its_url_until_rotated_and_ports_are_never_silently_i
             None
         })
         .expect("a free port within five tries");
-    assert_eq!(port_of(&moved), (free, port_of(&second).1));
+    assert_eq!(port_of(&moved).0, free);
+    assert_ne!(port_of(&moved).1, port_of(&second).1, "a new viewer has a new token");
     assert!(projections(&["view", "stop"]).status.success());
-    assert_eq!(show(&[]), moved);
+    let again = show(&[]);
+    assert_eq!(port_of(&again).0, free, "the port it was asked for is kept");
+    assert_ne!(port_of(&again).1, port_of(&moved).1);
     assert!(projections(&["view", "stop"]).status.success());
     drop(holder);
     let _ = fs::remove_dir_all(&root);

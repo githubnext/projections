@@ -24,8 +24,9 @@ import {viewCentre} from '../constants.js'
 const topLeft: ScrollStart = {x: 0, y: 0}
 
 /** Input by which a person scrolls a view themselves. */
-const inputEvents = ['wheel', 'pointerdown', 'touchstart', 'keydown'] as const
-const scrollKeys = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', ' '])
+export const inputEvents = ['wheel', 'pointerdown', 'touchstart', 'keydown'] as const
+/** The keys that scroll a view: any other key press is no scroll. */
+export const scrollKeys = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', ' '])
 
 /**
  * Keeps the point at the middle of a scroll container in the middle when the

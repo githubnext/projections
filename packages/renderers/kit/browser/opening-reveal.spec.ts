@@ -101,3 +101,17 @@ test('a list its host has scrolled to mirror another pane is left where the host
   await page.evaluate(height => globalThis.openingReveal.grow(height), grown)
   expect(await settledTop(page)).toBe(30)
 })
+
+test("a key that scrolls, pressed on the page, is the person moving the list; one that doesn't scroll is not", async ({page}) => {
+  await page.evaluate(shown => globalThis.openingReveal.show(shown), list(1))
+  await settledTop(page)
+  await page.locator('body').dispatchEvent('keydown', {key: 'Shift'})
+  await page.evaluate(height => globalThis.openingReveal.grow(height), grown)
+  expect(await settledTop(page), 'Shift scrolls nothing: the list is still placed').toBe(0)
+  await page.locator('body').dispatchEvent('keydown', {key: 'PageDown'})
+  await page.locator('#list').evaluate(scroller => {
+    scroller.scrollTop = 20
+  })
+  await page.evaluate(() => globalThis.openingReveal.grow(300))
+  expect(await settledTop(page), 'PageDown on the body is the person scrolling').toBe(20)
+})

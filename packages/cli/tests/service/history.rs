@@ -5,7 +5,7 @@ use std::{fs, time::Duration};
 use serde_json::{Value, json};
 
 use crate::{
-    common::{Fixture, commit, git},
+    common::{Fixture, commit, commit_all, git},
     conformance::conforms,
 };
 
@@ -165,6 +165,31 @@ async fn pairs_list_history_and_choose_a_default_with_changes() {
     let offline = Fixture::new(false, true, false).await;
     assert_eq!(offline.get("/api/pairs").await.status, 403);
     assert_eq!(offline.get("/api/view").await.status, 403);
+}
+
+#[tokio::test]
+async fn held_branch_view_describes_its_committed_after() {
+    let fixture = Fixture::new(true, false, false).await;
+    let repo = fixture.root.join("repo");
+    git(&repo, &["checkout", "--quiet", "-b", "feature"]);
+    fs::write(repo.join("feature.txt"), "held\n").unwrap();
+    let after = commit_all(&repo);
+    fs::write(repo.join("feature.txt"), "newer\n").unwrap();
+    commit_all(&repo);
+    fs::write(repo.join("draft.txt"), "uncommitted\n").unwrap();
+
+    let held = view(&fixture, &format!("choice=branch&before=master&after={after}&hold=true")).await;
+    assert_eq!(held["pair"]["after"], after);
+    assert_eq!(held["commits"], 1);
+    assert_eq!(held["choice"]["size"], "1 commit");
+    assert_eq!(held["choice"]["fact"], "1 commit");
+    let after_name = held["after"]["name"].as_str().unwrap();
+    assert_eq!(held["text"], format!("Branch changes · master → {after_name} · 1 commit"));
+
+    let live = view(&fixture, "choice=branch").await;
+    assert_eq!(live["pair"]["after"], "working-tree");
+    assert_eq!(live["commits"], 2);
+    assert_eq!(live["choice"]["size"], "2 commits + 1 uncommitted");
 }
 
 /// `GET /api/view?{query}`, which must conform.

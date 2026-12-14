@@ -165,6 +165,51 @@ test('cards keep one width through a transition, and one revision has no status 
   for (const node of single(1).nodes) assert.equal(node.height, cardHeight(node.after.kind) - cardFooterHeight, `${node.id}: no footer`)
 })
 
+test('a caption starts a row its badges wrap under, indented past it, and words without a pill end their row', async () => {
+  const {placeBadges, badgeMetrics} = await import('../dist/index.js')
+  const placed = placeBadges(
+    [
+      {text: 'Reaches', tone: 'caption'},
+      {text: 'Storage', prose: true},
+      {text: 'GitHub', prose: true},
+      {text: 'Payments', prose: true},
+      {text: 'Flags', tone: 'caption'},
+      'checkout_v2',
+      {text: 'loop +6', prose: true, tone: 'note'},
+      '+1',
+    ],
+    200,
+  )
+  const [reaches, storage, github, payments, flags, flag, note, more] = placed
+  assert.deepEqual([reaches.x, reaches.row], [0, 0])
+  assert.equal(storage.x, reaches.width + badgeMetrics.captionGap)
+  assert.equal(github.row, 0)
+  // Wrapped under its caption, past it.
+  assert.deepEqual([payments.row, payments.x], [1, storage.x])
+  assert.deepEqual([flags.row, flags.x], [2, 0])
+  assert.equal(flag.row, 2)
+  assert.equal(note.row, 2)
+  // Nothing follows a note in words: its width is only estimated.
+  assert.deepEqual([more.row, more.x], [3, flag.x])
+  for (const badge of placed) assert.ok(badge.x + badge.width <= 200 + 1e-9, `${badge.text} fits its row`)
+})
+
+test('in the diff, a badge only the before revision has stays under its own caption, and only After has notes', async () => {
+  const {unionBadges} = await import('../dist/graph-canvas/badges.js')
+  const caption = text => ({text, tone: 'caption'})
+  const united = unionBadges([caption('Reaches'), 'GitHub', caption('Flags'), 'a'], [caption('Reaches'), 'Storage', caption('Flags'), 'b'])
+  assert.deepEqual(
+    united.map(badge => (typeof badge === 'string' ? badge : badge.text)),
+    ['Reaches', 'Storage', 'GitHub', 'Flags', 'b', 'a'],
+  )
+  const text = badges => badges.map(badge => (typeof badge === 'string' ? badge : badge.text))
+  assert.deepEqual(text(unionBadges(['x'], [caption('Flags'), 'y'])), ['Flags', 'y', 'x'])
+  // A note describes its revision: the diff draws After's alone, or Before's when After has no badges.
+  const note = value => ({text: value, tone: 'note'})
+  assert.deepEqual(text(unionBadges([caption('Runs in'), 'a', note('+6')], [caption('Runs in'), 'a', note('+7')])), ['Runs in', 'a', '+7'])
+  assert.deepEqual(text(unionBadges([caption('Runs in'), note('+6')], [])), ['Runs in', '+6'])
+})
+
 test('badges wrap into rows within the card, a lone overlong one ends in an ellipsis, and the card grows a row per row', async () => {
   const {placeBadges, badgeMetrics} = await import('../dist/index.js')
   const placed = placeBadges(['network', 'jsonValue', 'filesystem', 'x'], 160)

@@ -75,7 +75,7 @@ export type {EdgeLabelObstacles, EdgeLabelRequest, LabelBox, PlacedEdgeLabel, Te
 export {badgeMetrics, badgeText, pillMetrics, placeBadges, textPill} from './graph-canvas/badges.js'
 export {compactCard, compactCardMetrics} from './graph-canvas/compact-card.js'
 export type {CompactCard, CompactCardText} from './graph-canvas/compact-card.js'
-export type {CardAccent, CardBadge} from './graph-canvas/badges.js'
+export type {BadgeTone, CardAccent, CardBadge} from './graph-canvas/badges.js'
 export * from './controls.js'
 export * from './table.js'
 export * from './table-controls.js'

@@ -185,9 +185,9 @@ export const coverGap = 8
 export const pillMetrics = {height: 17, baseline: 13, padding: 3} as const
 /**
  * Badge geometry: a pill's height, its text's inset, the gap between pills and the pitch of their rows; a highlight's
- * icon and the space after it; and the gap between quiet tags.
+ * icon and the space after it; the gap between quiet tags; and the space after a caption.
  */
-export const badgeMetrics = {height: 16, inset: 6, gap: 4, row: 20, accent: 4, icon: 10, iconGap: 4, tagGap: 10}
+export const badgeMetrics = {height: 16, inset: 6, gap: 4, row: 20, accent: 4, icon: 10, iconGap: 4, tagGap: 10, captionGap: 6}
 
 // graph-canvas/compact-card.ts
 

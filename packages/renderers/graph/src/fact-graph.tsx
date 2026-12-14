@@ -1,7 +1,7 @@
 // The graph, DAG and architecture presentations: the staged graph canvas with the card facts a definition asks for.
 import {useEffect, useMemo} from 'react'
 import {GraphCanvas, graphCanvasControls, useLegend, type GraphCanvasProps} from '@githubnext/projections-renderer-kit/react'
-import type {ComparisonModel} from '@githubnext/projections-renderer-kit'
+import type {CardBadge, ComparisonModel} from '@githubnext/projections-renderer-kit'
 import type {RendererControl, SubjectIconName} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
@@ -35,9 +35,14 @@ export function FactGraph(
      * Aspire resource's `condition`, which its card then doesn't repeat as its subtitle).
      */
     leadingFields?: readonly string[] | undefined
+    /**
+     * The badges the presentation gives a card (an architecture's card facts, `dossierBadges`), after those its data
+     * fields give through the card fact controls. Pass a stable function.
+     */
+    kindBadges?: ((entity: Entity) => readonly CardBadge[]) | undefined
   },
 ) {
-  const {document, extraControls, kindIcon, kindSubtitle, leadingFields, ...canvas} = props
+  const {document, extraControls, kindIcon, kindSubtitle, leadingFields, kindBadges, ...canvas} = props
   const {rendererName, declareControls, controls, colorMode} = canvas
   const model = document ?? canvas.model
   const fields = useMemo(() => factFields(model), [model])
@@ -94,6 +99,13 @@ export function FactGraph(
     if (!chosen) return kindSubtitle
     return (entity: Entity) => chosen(entity) ?? kindSubtitle(entity)
   }, [facts.subtitle, kindSubtitle])
+  // The data fields' badges, then the presentation's.
+  const cardBadges = useMemo(() => {
+    const chosen = facts.badges
+    if (!kindBadges) return chosen
+    if (!chosen) return kindBadges
+    return (entity: Entity) => [...(chosen(entity) ?? []), ...kindBadges(entity)]
+  }, [facts.badges, kindBadges])
   // A label in words ("Refresh upcoming and missing episodes", a scheduled task's name) is set in sans, as words; one
   // that is code (`TmdbRefreshUpcomingEpisodes`) stays monospace (`labelsInWords`). A presentation's own prose cards (a
   // collapsed boundary's summary) stay sans.
@@ -109,7 +121,7 @@ export function FactGraph(
       kindLabel={graphKindLabel}
       {...canvas}
       model={graph}
-      badges={facts.badges}
+      badges={cardBadges}
       accent={facts.accent}
       subtitle={cardSubtitle}
       icon={cardIcon}

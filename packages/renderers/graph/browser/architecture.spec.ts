@@ -727,3 +727,35 @@ test("a card's kind line says the definition's declared singular, else the rende
   // Undeclared, known to the renderer: its word, unchanged.
   await expect(kind('lookup')).toHaveText('Function')
 })
+
+test("a request flow's card facts say what runs a component and what it reaches, marking what the change added", async ({page}) => {
+  // go-request-flows's goldens: the order handler newly calls a payments client, which calls the payments API.
+  const [before, after] = [fixture('go-request-flows-before'), fixture('go-request-flows-after')]
+  const plain = await openRenderer(page, {renderer: 'architecture', before, after, comparisonMode: 'diff'})
+  await expect
+    .poll(async () => (await plain.state()).controls.map(control => control.id))
+    .toEqual(expect.arrayContaining(['source', 'runsIn', 'reaches', 'reachCalls']))
+  // Off until asked for; a document without flag checks offers no Flags.
+  await expect(plain.frame.locator('.node-badge.caption')).toHaveCount(0)
+  expect((await plain.state()).controls.map(control => control.id)).not.toContain('flags')
+  const options = {runsIn: true, reaches: true, source: true}
+  const renderer = await openRenderer(page, {renderer: 'architecture', before, after, comparisonMode: 'diff', options})
+  const card = renderer.frame.locator('[data-entity-id="func:(*example.com/shop/internal/api.Handler).createOrder"]')
+  await expect(card.locator('.node-badge.caption')).toHaveText(['Runs in', 'Reaches'])
+  await expect(card.locator('.node-badge').filter({hasText: 'POST /api/orders'})).toHaveCount(1)
+  await expect(card.locator('.node-badge.added')).toHaveText(['api.payments.example'])
+  await expect(card.locator('.node-subtitle')).toHaveText('handlers.go:52')
+  // No badge is drawn over another.
+  const boxes = await card.locator('.node-badge-text').evaluateAll(texts =>
+    texts.map(text => {
+      const {left, right, top, bottom} = text.getBoundingClientRect()
+      return {left, right, top, bottom}
+    }),
+  )
+  for (const [index, box] of boxes.entries()) {
+    for (const other of boxes.slice(index + 1)) {
+      const apart = box.right <= other.left || other.right <= box.left || box.bottom <= other.top || other.bottom <= box.top
+      expect(apart, 'badges overlap').toBe(true)
+    }
+  }
+})

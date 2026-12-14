@@ -13,6 +13,7 @@ import {replacement} from './replacement.js'
 import {ReachView, useReachTable} from './reach-view.js'
 import {boundaryKind} from './reach.js'
 import {graphKindLabel} from '../kind-labels.js'
+import {useDossier, withSource} from './dossier-view.js'
 
 /**
  * Containment is drawn as boundaries, so it is no figure of the summary bar, which counts the components by kind; nor
@@ -149,10 +150,12 @@ export function ArchitectureRenderer(props: RendererProps) {
   const synthetic = useMemo(() => (id: string) => view.synthetic.has(id), [view])
   const compact = useMemo(() => (row: {id: string}) => view.synthetic.has(row.id), [view])
   const prose = useMemo(() => (entity: Entity) => view.synthetic.has(entity.id), [view])
-  const extraControls = useMemo(
-    () => (reach || view.collapsible ? [...(reach ? viewControls : []), ...(view.collapsible ? componentsControls : [])] : undefined),
-    [reach, view.collapsible],
-  )
+  const dossier = useDossier(props.scope?.all ?? model, model, props.controls, view.synthetic, noun, locale)
+  const extraControls = useMemo(() => {
+    const controls = [...(reach ? viewControls : []), ...(view.collapsible ? componentsControls : []), ...dossier.controls]
+    return controls.length ? controls : undefined
+  }, [reach, view.collapsible, dossier.controls])
+  const kindBadges = dossier.badges
   // A component selected elsewhere (the host's table, the other pane) opens the boundary that hides it.
   // Activating a card, or opening the card that hides a component, keeps that card's place on screen.
   const activate = (boundaries: readonly string[]) => {
@@ -215,7 +218,11 @@ export function ArchitectureRenderer(props: RendererProps) {
   )
   // An Aspire resource's card says when it applies, unless the diff lists its condition's change (`aspireSubtitle`).
   const diff = props.diff && props.comparing
-  const kindSubtitle = useMemo(() => (aspire ? aspireSubtitle(model, diff) : undefined), [aspire, model, diff])
+  const source = props.controls.source === true
+  const kindSubtitle = useMemo(
+    () => withSource(aspire ? aspireSubtitle(model, diff) : undefined, source, view.synthetic),
+    [aspire, model, diff, source, view.synthetic],
+  )
   const syntheticAction = (entity: Entity) => {
     const fold = view.folds.get(entity.id)
     if (fold) {
@@ -252,6 +259,7 @@ export function ArchitectureRenderer(props: RendererProps) {
         kindLine={kindLine}
         kindIcon={kindIcon}
         kindSubtitle={kindSubtitle}
+        kindBadges={kindBadges}
         leadingFields={aspire ? conditionFields : undefined}
         prose={prose}
         compact={compact}

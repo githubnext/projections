@@ -15,6 +15,12 @@ function pill(x: number, y: number, width: number): string {
   return `M${x + r} ${y}H${x + width - r}A${r} ${r} 0 0 1 ${x + width - r} ${y + badgeMetrics.height}H${x + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`
 }
 
+/** A badge's text attributes: code is an identifier; words are centred on a pill and start where they are bare. */
+function textAttributes(prose: boolean, pilled: boolean) {
+  if (!prose) return identifier
+  return pilled ? {textAnchor: 'middle' as const} : {}
+}
+
 /**
  * A card's badges in rows at the bottom of its text, above its status footer. In the diff, both revisions' badges are
  * drawn, those the change added or removed marked as such; otherwise the shown revision's, crossfading with the card's
@@ -35,10 +41,11 @@ export function CardBadges({node, drawing}: {node: TransitionNode; drawing: Draw
         const change = tone(values[index]!)
         const x = left + badge.x
         const icon = badge.tone === 'highlight' ? badgeMetrics.icon + badgeMetrics.iconGap : 0
-        const inset = badge.tone === 'quiet' ? 0 : badgeMetrics.inset
+        const pilled = badge.tone === undefined || badge.tone === 'highlight'
+        const inset = pilled ? badgeMetrics.inset : 0
         return (
           <g key={badgeKey} className={`node-badge${badge.tone ? ` ${badge.tone}` : ''}${change ? ` ${change}` : ''}`}>
-            {badge.tone !== 'quiet' && <path className="node-badge-surface" d={pill(x, y, badge.width)} />}
+            {pilled && <path className="node-badge-surface" d={pill(x, y, badge.width)} />}
             {icon > 0 && (
               <SvgIcon
                 name="enforced"
@@ -48,12 +55,13 @@ export function CardBadges({node, drawing}: {node: TransitionNode; drawing: Draw
                 size={badgeMetrics.icon}
               />
             )}
-            {/* Words are centred: their pill is sized to the sans advance, which most text is narrower than. */}
+            {/* Words on a pill are centred: it is sized to the sans advance, which most text is narrower than. */}
+            {/* A caption reads as a card's kind does: a muted label (`pk-type-kind`). */}
             <text
-              className="node-badge-text pk-diff-text"
-              x={badge.prose ? x + inset + icon + (badge.width - 2 * inset - icon) / 2 : x + inset}
+              className={`node-badge-text pk-diff-text${badge.tone === 'caption' ? ' pk-type-kind' : ''}`}
+              x={badge.prose && pilled ? x + inset + icon + (badge.width - 2 * inset - icon) / 2 : x + inset}
               y={y + badgeMetrics.height / 2 + 4}
-              {...(badge.prose ? {textAnchor: 'middle'} : identifier)}
+              {...textAttributes(badge.prose, pilled)}
             >
               {badge.text}
             </text>
@@ -68,7 +76,7 @@ export function CardBadges({node, drawing}: {node: TransitionNode; drawing: Draw
     // Only a modified card marks its badges: an added or removed card's change is the whole card.
     const marked = Boolean(node.before && node.after)
     return group(unionBadges(before!, after!), value => {
-      if (!marked) return undefined
+      if (!marked || (typeof value !== 'string' && value.tone === 'note')) return undefined
       if (!was.has(badgeText(value))) return 'added'
       return now.has(badgeText(value)) ? undefined : 'removed'
     })

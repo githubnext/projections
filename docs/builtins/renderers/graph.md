@@ -158,6 +158,11 @@ merge onto the summary card as one arrow per pair of cards. Any boundary holding
 a changed item, touched by a changed relationship, or containing a host-focused
 item stays open.
 
+An architecture of request flows can also say on each component's card which
+entry point runs it, which outside systems it reaches and which feature flags
+gate it, read from its own relationships: see
+[Architecture card facts](architecture-card-facts.md).
+
 Collapsed summary cards show an expand icon in the corner: click, double-click,
 or press Enter/Space on the card (or an arrow attached to it) to expand it, and
 use the collapse icon to fold it back up. Cards behave as controls so clicking
@@ -275,6 +280,12 @@ The host provides these controls; set their starting values by ID in
 | `graph`, `graph-horizontal`, `dag`, `architecture` | Color by | `colorBy` | `none`, `kind`, or a field of strings, numbers or booleans (`/data/scope`) | `none` |
 | `graph`, `graph-horizontal`, `dag`, `architecture` | Relationships (offered when two or more relationship kinds are drawn) | `relationships` | `all`, or one relationship kind (`depends-on`) | `all` |
 | `graph`, `graph-horizontal`, `dag`, `architecture` | Relationship colors (offered when two or more relationship kinds are drawn) | `relationshipColors` | `true`, `false` | `true` when two cards are linked by relationships of different kinds that no declared vocabulary labels, otherwise `false` |
+| `architecture` | Source (offered when a component inside a boundary has evidence) | `source` | `true`, `false` | `false` |
+| `architecture` | Runs in (offered when the document has entry points) | `runsIn` | `true`, `false` | `false` |
+| `architecture` | Reaches (offered when a component reaches an outside system) | `reaches` | `true`, `false` | `false` |
+| `architecture` | Reach within (offered with Reaches) | `reachCalls` | 1 to 10 calls | `5` |
+| `architecture` | Flags (offered when the document has `gated-by` relationships) | `flags` | `true`, `false` | `false` |
+| `architecture` | Flags within (offered with Flags) | `flagCalls` | 0 to 10 calls | `3` |
 | `infrastructure` | Dependents | `dependents` | `true`, `false` | `true` |
 | `dependencies` | All packages | `transitive` | `true`, `false` | `false` |
 | `dependencies` | Every dependency | `paths` | `true`, `false` | `false` |

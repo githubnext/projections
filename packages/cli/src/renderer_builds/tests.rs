@@ -693,7 +693,8 @@ fn two_services_in_one_process_building_one_package_neither_wait_nor_publish() {
     std::fs::create_dir_all(package.join("node_modules")).unwrap();
     std::fs::write(
         package.join("package.json"),
-        json!({"scripts": {"build": "node -e \"setTimeout(() => console.log('built in 1ms'), 1500)\""}}).to_string(),
+        json!({"scripts": {"build": "node -e \"setTimeout(() => { const fs = require('fs'); fs.mkdirSync('dist', {recursive: true}); fs.writeFileSync('dist/index.html', 'built'); console.log('built in 1ms') }, 1500)\""}})
+            .to_string(),
     )
     .unwrap();
     let (first, second) = (builds(root.path(), true), builds(root.path(), true));
@@ -715,8 +716,15 @@ fn two_services_in_one_process_building_one_package_neither_wait_nor_publish() {
     assert_eq!(
         record::read(&root.path().join("records"), &package),
         Some(Record::Unfinished),
-        "overlapping builds publish nothing"
+        "both left a bundle, but the first no longer owns the record and the second claimed it while the first wrote"
     );
+    // Alone, the same build publishes.
+    first.event("map", &definition, "saved").unwrap();
+    wait_for(&first, |build| build["run"] == 2 && build["exit"].is_number());
+    assert!(matches!(
+        record::read(&root.path().join("records"), &package),
+        Some(Record::Built { .. })
+    ));
     first.stop_all();
     second.stop_all();
 }

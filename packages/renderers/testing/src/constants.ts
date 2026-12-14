@@ -78,6 +78,68 @@ export const framePaddingQuote = 40
 /** Steps per CSS px a report rounds that text's inset to: tenths of a pixel. */
 export const framePaddingSteps = 10
 
+// checks (several): the progresses a check presents a comparison at, and how it quotes numbers
+
+/** Halfway through a transition, where change emphasis and status are on screen. */
+export const midProgress = 0.5
+/** A transition's start, quarters and end: where the status check presents an animated comparison. */
+export const quarterProgresses: readonly number[] = [0, 0.25, midProgress, 0.75, 1]
+/** A progress a report quotes is rounded to a thousandth, and a length to a hundredth of a CSS px. */
+export const progressQuoteScale = 1000
+export const pxQuoteScale = 100
+/** Most step ends a step or status check seeks to, spread evenly through them; the highlight check also takes the last. */
+export const sampledSteps = 12
+
+// checks/accents.ts
+
+/** Most step ends the accent check presents an animated comparison at, spread evenly through them. */
+export const accentViews = 8
+
+// checks/comparison/scales.ts
+
+/** Decimals a report gives a scale factor to. */
+export const factorDecimals = 3
+
+// checks/comparison/status.ts
+
+/** Most settles the status check waits for the frame to reach the height the renderer asked for. */
+export const sizeAttempts = 60
+/** After this many settles without a height request, the frame the renderer has counts as the one it keeps. */
+export const noHeightAttempts = 4
+
+// checks/comparison/steps.ts
+
+/** Step positions are rounded to a millionth, so the positions either side of a step end don't drift from it. */
+export const stepPrecision = 1e6
+/**
+ * How far either side of a step end `step-holds` seeks: at most `largest`, and at most the closest two ends' spacing
+ * divided by `spacingParts`, so it stays inside the hold.
+ */
+export const holdOffset = {largest: 0.003, spacingParts: 12} as const
+/** How long `step-holds` waits at a step end before sampling it again, to see it holds still. */
+export const holdStillMs = 250
+
+// checks/comparison/support.ts
+
+/** How much of a text, and of a paint description, a difference quotes, in characters. */
+export const quotedText = 60
+export const quotedPaint = 300
+
+// checks/craft.ts
+
+/**
+ * When a unit's chips are too dense: more than `boxes` chips, or at least `someBoxes` with fewer than `textPerBox`
+ * characters of text for each.
+ */
+export const chipDensity = {boxes: 6, someBoxes: 4, textPerBox: 15} as const
+
+// checks/frame/content.ts and checks/frame/summary.ts
+
+/** The legend and summary messages travel beside the paint acknowledgement; a check gives them this long to arrive. */
+export const besideAcknowledgementMs = 50
+/** CSS px the content's top may sit below its allowance, from rounding, before it counts as starting too low. */
+export const contentTopSlack = 0.5
+
 // checks/frame/opening.ts
 
 /** The frame a zoomable renderer must open fitted in: about a VS Code tab at full width, and a phone. */
@@ -89,6 +151,8 @@ export const floorTolerance = 0.05
  * fades in later (a status tab, say), which can be a little smaller than what is drawn as it opens.
  */
 export const floorReach = 1.25
+/** Most entities the opening measure lists as outside the view or cut at its start; a report of this many says "at least". */
+export const openingListed = 5
 
 // checks/style.ts
 
@@ -96,6 +160,22 @@ export const floorReach = 1.25
 export const textFloor = 11
 /** How far apart two colors may be (RGB distance, 0–255 channels) and still be the same theme token's. */
 export const colorTolerance = 4
+/** A styling check lists up to this many times `limit` findings: one line for each kind of element. */
+export const styleFindingsFactor = 3
+/** The largest value of a color channel (0–255), and the radix of its hex digits. */
+export const channelMax = 255
+export const hexRadix = 16
+/** Alpha below which a color paints nothing, and above which it is opaque. */
+export const invisibleAlpha = 0.01
+export const opaqueAlpha = 0.99
+/** How much more opaque than its token a faded token color may measure. */
+export const fadeSlack = 0.02
+/** Two tokens closer than this (RGB distance) are too alike to tell a mix of them from either. */
+export const mixSpanLeast = 8
+/** A mix within this weight of either token counts as that token, not a mix. */
+export const mixWeightEdge = 0.02
+/** How far, in CSS px (or weight units), a measured value may be from a token and still be it. */
+export const styleSlack = {fontSize: 0.25, fontWeight: 0.5, space: 0.5, radius: 0.5, border: 0.25} as const
 
 // checks/support.ts
 
@@ -107,6 +187,16 @@ export const namedIds = 3
 
 /** Most items one problem names; the rest are elided (`…`). */
 export const namedItems = 5
+/** How long `until` waits for its predicate by default, and how often it asks. */
+export const untilTimeoutMs = 1500
+export const untilPollMs = 30
+
+// checks/runner.ts
+
+/** Most entities the affordance check hovers and selects, by default (`CheckOptions.maxEntities`). */
+export const defaultMaxEntities = 14
+/** The phone viewport's width, CSS px, by default (`CheckOptions.phoneWidth`): a current iPhone's. */
+export const defaultPhoneWidth = 390
 
 // measure/accents/hues.ts
 

@@ -127,7 +127,7 @@ fn live(path: &Path) -> bool {
 /// Whether anything in the process group `group` still runs (a zombie-only group, which macOS reports as `EPERM`,
 /// counts until it's reaped).
 #[cfg(unix)]
-fn group_running(group: u32) -> bool {
+pub(super) fn group_running(group: u32) -> bool {
     let Ok(group) = i32::try_from(group) else {
         return false;
     };
@@ -136,7 +136,7 @@ fn group_running(group: u32) -> bool {
 
 /// A Job Object ends the build's processes with its leader on Windows: an unlocked writer has none left.
 #[cfg(not(unix))]
-fn group_running(_group: u32) -> bool {
+pub(super) fn group_running(_group: u32) -> bool {
     false
 }
 

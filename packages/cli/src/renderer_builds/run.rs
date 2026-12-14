@@ -153,6 +153,7 @@ impl RendererBuilds {
             })
             .collect();
         let (builds, projection, definition, package) = (self.clone(), projection.to_owned(), definition.clone(), package.to_owned());
+        let leader = child.id();
         std::thread::spawn(move || {
             let code = child.wait().ok().and_then(|status| status.code());
             // On Windows its job ends what it left running, before its output is drained, so nothing it left holds the
@@ -165,7 +166,7 @@ impl RendererBuilds {
             // It has exited: unless something it left runs on (see `record.rs`), it writes nothing more, so the run its
             // end starts again isn't overlapping it.
             drop(writer);
-            builds.ended(&projection, id, code, &definition, &package);
+            builds.ended(&projection, id, (leader, code), &definition, &package);
         });
         self.bump();
     }
@@ -217,10 +218,12 @@ impl RendererBuilds {
         }
     }
 
-    fn ended(self: &Arc<Self>, projection: &str, id: u64, code: Option<i32>, definition: &Value, package: &str) {
+    fn ended(self: &Arc<Self>, projection: &str, id: u64, exit: (u32, Option<i32>), definition: &Value, package: &str) {
+        let (leader, code) = exit;
         // A one-shot build that exited successfully (it didn't report a failure) built its bundle from the sources it
-        // started with: its record is published before its exit shows, so whoever sees the exit sees the record.
-        let saved = code == Some(0) && {
+        // started with, once nothing it left in its process group runs on, still writing it: its record is published
+        // before its exit shows, so whoever sees the exit sees the record.
+        let saved = code == Some(0) && !super::record::group_running(leader) && {
             let builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
             builds
                 .get(projection)

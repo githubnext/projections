@@ -749,3 +749,23 @@ fn a_build_that_can_t_claim_its_record_doesn_t_start() {
     }
     builds.stop_all();
 }
+
+#[cfg(unix)]
+#[test]
+fn a_build_that_exits_while_its_processes_still_write_publishes_nothing() {
+    let root = tempfile::tempdir().unwrap();
+    let package = root.path().join("r");
+    std::fs::create_dir_all(package.join("node_modules")).unwrap();
+    std::fs::create_dir_all(package.join("dist")).unwrap();
+    std::fs::write(package.join("dist/index.html"), "before").unwrap();
+    // It exits at once, leaving a process that writes the bundle a second later.
+    let script = "node -e \"require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => require(\\\"fs\\\").writeFileSync(\\\"dist/index.html\\\", \\\"after\\\"), 1000)'], {stdio: 'ignore'}).unref(); console.log('built in 1ms')\"";
+    std::fs::write(package.join("package.json"), json!({"scripts": {"build": script}}).to_string()).unwrap();
+    let builds = builds(root.path(), true);
+    builds.event("map", &json!({"renderer": {"bundle": "r/dist"}}), "saved").unwrap();
+    let done = wait_for(&builds, |build| build["exit"].is_number());
+    assert_eq!(done["phase"], "built", "{done}");
+    assert_eq!(record::read(&root.path().join("records"), &package), Some(Record::Unfinished));
+    std::thread::sleep(std::time::Duration::from_millis(1500));
+    builds.stop_all();
+}

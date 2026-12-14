@@ -28,7 +28,7 @@ import {boundaryKind} from './reach.js'
 import {graphKindLabel} from '../kind-labels.js'
 import {useDossier, withSource} from './dossier-view.js'
 import {sourceLine} from './dossier-controls.js'
-import {architectureStatus, factReason} from './reasons.js'
+import {architectureStatus, comparisonOf, factReason} from './reasons.js'
 
 const isSource = (entity: Entity, subtitle: string) => sourceLine(entity) === subtitle
 
@@ -162,7 +162,8 @@ export function ArchitectureRenderer(props: RendererProps) {
   const prose = useMemo(() => (entity: Entity) => view.synthetic.has(entity.id), [view])
   const dossier = useDossier(props.scope?.all ?? model, model, props.controls, view.synthetic, noun, locale, props.kindIcons)
   const phrase = use(DefinedFieldPhrases)
-  const describeStatus = useMemo(() => architectureStatus(dossier.band, phrase), [dossier.band, phrase])
+  const comparison = comparisonOf(props.init)
+  const describeStatus = useMemo(() => architectureStatus(dossier.band, phrase, comparison), [dossier.band, phrase, comparison])
   const extraControls = useMemo(() => {
     const controls = [...(reach ? viewControls : []), ...(view.collapsible ? componentsControls : []), ...dossier.controls]
     return controls.length ? controls : undefined

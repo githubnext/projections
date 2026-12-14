@@ -1,7 +1,7 @@
 import {expect, test} from '@playwright/test'
 import {readFileSync} from 'node:fs'
 import type {Extraction} from '@githubnext/projections-schemas'
-import {extraction as schemaExtraction, openRenderer} from '@githubnext/projections-renderer-harness/playwright'
+import {compare, extraction as schemaExtraction, openRenderer} from '@githubnext/projections-renderer-harness/playwright'
 import {architectureModules, capabilityUnits, emptiedBoundaries} from '../../kit/browser/fixtures.js'
 import {scrubSuite, selectionSuite} from '../../kit/browser/suite.js'
 import {paneStatusSuite, statusSuite} from '../../kit/browser/status.js'
@@ -801,6 +801,27 @@ test('request flow header metrics keep the glyph beside its unit and show both v
   expect(gap).toBeGreaterThan(0)
   expect(gap).toBeLessThan(1)
   await expect(card.locator('.node-section')).toBeVisible()
+})
+
+test('a request flow card prefers the recorded verdict to the change sentence and inferred reach', async ({page}) => {
+  const before = fixture('go-request-flows-before')
+  const after = fixture('go-request-flows-after')
+  const comparison = await compare(before, after)
+  const handler = comparison.changes.find(change => change.status === 'modified' && change.id.endsWith('.createOrder'))
+  if (!handler) throw new Error('Expected the modified order handler')
+  handler.summary = 'Calls a new service'
+  comparison.metadata = {shop: {interpretations: {[handler.id]: [{name: 'payment delegated'}]}}}
+  const renderer = await openRenderer(page, {
+    renderer: 'architecture',
+    before,
+    after,
+    comparison,
+    comparisonMode: 'diff',
+    options: {reaches: true},
+  })
+  const card = renderer.frame.locator('.graph-node[data-entity-id$=".createOrder"]')
+  await expect(card.locator('.node-status')).toContainText('Modified · payment delegated')
+  await expect(card).toHaveAttribute('aria-label', /Modified · payment delegated/u)
 })
 
 test("a request flow's card facts say what runs a component and what it reaches, marking what the change added", async ({page}) => {

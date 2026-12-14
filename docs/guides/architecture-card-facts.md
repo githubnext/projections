@@ -74,6 +74,14 @@ the new count beside it.
 
 ## What changed
 
+The comparator gets the first word on added, removed and modified cards. The
+footer uses the first nonblank verdict in `metadata.interpretations` or
+`metadata.annotations`, keyed by change ID, then the change's `summary`. Both
+maps can also live under a comparator namespace. A verdict can be a string, an
+object with a `verdict` or `name`, or a list of these in priority order. A rules
+comparator must publish `classify.annotation` in metadata or set
+`classify.summary`; local expressions alone aren't in the comparison.
+
 The footer explains a **Modified** card with a changed signature, parameter
 list, flag, reached system or entry point when possible. For example, a handler
 can say `Modified · now reaches Payments`. To give an entity field your own

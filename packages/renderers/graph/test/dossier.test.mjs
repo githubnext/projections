@@ -9,6 +9,19 @@ import {dossierControls, dossierOptions, sourceLine} from '../node_modules/.cach
 const entity = (id, kind, data, evidence) => ({id, kind, label: id, ...(data ? {data} : {}), ...(evidence ? {evidence} : {})})
 const relationship = (kind, from, to, data) => ({id: `${kind}:${from}->${to}`, kind, from, to, ...(data ? {data} : {})})
 
+test('card reasons prefer published comparator interpretations and then the change sentence, by change ID', () => {
+  const row = {id: 'revision', status: 'modified', before: entity('old', 'function'), after: entity('new', 'function')}
+  const changes = [{...row, collection: 'entities', summary: 'Serving cached results'}]
+  const status = metadata => architectureStatus(undefined, () => 'fallback', {changes, metadata})
+  const annotated = status({custom: {interpretations: {revision: [{name: 'cache enabled'}]}}})
+  assert.equal(annotated(row)[0].label, 'Modified · cache enabled')
+  assert.equal(annotated({...row, status: 'unchanged'}), undefined)
+  assert.equal(status({annotations: {revision: {verdict: 'cache enabled'}}})(row)[0].label, 'Modified · cache enabled')
+  assert.equal(status({annotations: {revision: [null, ' '], new: 'wrong item'}})(row)[0].label, 'Modified · Serving cached results')
+  const removed = {id: 'retired', status: 'removed', collection: 'entities', summary: 'unused endpoint'}
+  assert.equal(architectureStatus(undefined, () => undefined, {changes: [removed]})(removed)[0].label, 'Removed · unused endpoint')
+})
+
 test('only the comparator can mark a card modified, with a specific reason before an implementation detail', () => {
   const before = entity('save', 'function', {implementationDigest: 'old', parameters: ['user']})
   const after = entity('save', 'function', {implementationDigest: 'new', parameters: ['user']})

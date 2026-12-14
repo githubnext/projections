@@ -145,4 +145,15 @@ func TestRemovingADeclarationRemovesWhatItContains(t *testing.T) {
 	if _, ok := entities(extraction)["go:example.com/ledger.Ledger.Entries"]; !ok {
 		t.Error("removed Ledger's field too")
 	}
+	// An ID no declaration has removes nothing.
+	keepAll := func(options publicapi.Options) publicapi.Passes {
+		return publicapi.Default(options).After(publicapi.PassFields, publicapi.Pass{Name: "hide", Run: func(api *publicapi.API) error {
+			api.Remove("")
+			api.Remove("go:example.com/ledger.Missing")
+			return nil
+		}})
+	}
+	if got, want := len(extract(t, keepAll).Entities), len(extract(t, publicapi.Default).Entities); got != want {
+		t.Errorf("kept %d of %d declarations", got, want)
+	}
 }

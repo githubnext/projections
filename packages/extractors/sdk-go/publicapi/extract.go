@@ -5,6 +5,7 @@ package publicapi
 import (
 	"fmt"
 	"maps"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -138,17 +139,15 @@ func Extract(request *extractor.Request, compose func(Options) Passes, visitors 
 	return Run(analysis, directory, options, compose(options))
 }
 
-// presentPatterns are the patterns whose directories the revision has. `./pkg/...` and `./pkg` name a directory; a
-// revision without it (before it was added) has no packages there. Import paths aren't checked.
+// presentPatterns are the patterns whose directories the revision has, as written. `./pkg/...` and `./pkg` name a
+// directory; a revision without it (before it was added) has no packages there. Import paths aren't checked.
 func presentPatterns(request *extractor.Request, options Options) ([]string, error) {
+	// The directory, repository-relative and cleaned (`./api/.` is `api`), as the project's file list names it.
 	inRepository := func(relative string) string {
-		if options.Module == "" {
-			return relative
+		if options.Module != "" {
+			relative = options.Module + "/" + relative
 		}
-		if relative == "." {
-			return options.Module
-		}
-		return options.Module + "/" + strings.TrimPrefix(relative, "./")
+		return path.Clean(relative)
 	}
 	var present []string
 	for _, pattern := range options.Patterns {

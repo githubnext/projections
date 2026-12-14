@@ -30,7 +30,12 @@ type Analysis struct {
 // command (see goprogram.Load). visitors see each matched package's syntax and type information as it loads, for facts
 // of an extension's own, such as doc comments.
 func Analyze(dir string, patterns []string, visitors ...goprogram.Visitor) (*Analysis, error) {
-	program, err := goprogram.Load(dir, patterns, goprogram.Visitors(visitors...))
+	// Without visitors none is passed, so loading gathers no syntax facts no one reads.
+	var visit goprogram.Visitor
+	if len(visitors) > 0 {
+		visit = goprogram.Visitors(visitors...)
+	}
+	program, err := goprogram.Load(dir, patterns, visit)
 	if err != nil {
 		return nil, err
 	}
@@ -108,7 +113,11 @@ func (a *API) Packages() []*Declaration {
 }
 
 // Remove removes the declaration with the ID id and every declaration in it, such as a package's or a type's methods.
+// Without one, it removes nothing.
 func (a *API) Remove(id string) {
+	if a.byID[id] == nil {
+		return
+	}
 	removed := map[string]bool{id: true}
 	kept := a.declarations[:0]
 	for _, d := range a.declarations {

@@ -214,10 +214,14 @@ export const sideIndex = {top: 0, right: 1, bottom: 2, left: 3} as const
 export const percentScale = 100
 /** A fill, border or stroke at or below this alpha is too faint to read as a surface or a line. */
 export const faintAlpha = 0.05
-/** Some reports round a gap or position to a tenth of a CSS px: enough to tell one gap from another. */
+/**
+ * The scale some reports round a gap or position by, as `Math.round(value * scale) / scale`: 10 rounds it to a tenth of
+ * a CSS px, enough to tell one gap from another.
+ */
 export const roughPxQuoteScale = 10
-/** How much of an element's text a report quotes, in characters, and of a control's accessible name. */
+/** How much of an element's text a report quotes, in characters. */
 export const quotedWords = 40
+/** How much of a control's accessible name a report quotes, in characters. */
 export const quotedName = 60
 
 // measure/accents/edges.ts

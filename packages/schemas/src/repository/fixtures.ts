@@ -59,7 +59,17 @@ export const ConformanceSchema = Closed({
       request: Type.Object(
         {
           version: Type.Literal(0),
-          operation: Type.Enum(['decode', 'normalize', 'canonicalize', 'pair', 'presence', 'vary', 'review', 'validate-comparison']),
+          operation: Type.Enum([
+            'decode',
+            'normalize',
+            'canonicalize',
+            'pair',
+            'presence',
+            'vary',
+            'review',
+            'validate-comparison',
+            'validate-revision',
+          ]),
         },
         {description: "An engine request; the other fields are the operation's."},
       ),

@@ -32,6 +32,13 @@ whenever a release changes how it writes IDs (see
 [structural rules](structural-rules.md#identity-versions)); a command extractor
 is `unversioned`.
 
+`revision` names exactly what was extracted. A `commit` revision is clean
+(`dirty: false`) and its `ref` is its full commit, never a branch, tag or
+`HEAD`, which could since have moved; a `working-tree` revision's `ref` is
+`working-tree`, clean or dirty. The CLI and every viewer check these with the
+engine's `validate-revision` operation and reject a saved extraction whose
+revision breaks them.
+
 An extraction the runner ran also records what produced it besides its
 definition, so a [comparison](comparisons.md#attribution) can say when that
 differs between its sides:

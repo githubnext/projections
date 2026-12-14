@@ -10,11 +10,13 @@
 //! measured from the page's pixels there and at the first width (`measure`): its height gives the scale it opened at,
 //! and so the width it had, which says whether its frame cut it off. A frame can cut off the tallest of the content
 //! too, which makes that scale too small, so the page is also opened at the first width asking its renderers to fit the
-//! content whole (`fitted`): content drawn otherwise there was cut off. With an explicit width, a warning says so;
-//! without one (`Capture::fit_width`), the page is opened again, fresh, as wide as the content at its own size, up to
-//! the largest page (`raster::largest_page`), and a page wider than the image may be (`widest`) is captured scaled down
-//! so the image is that wide (`Capture::zoom`; the page itself is always drawn at the image's density, see
-//! `hugging::metrics`): the content scaled down rather than cut off, with a warning below `READABLE`.
+//! content whole (`fitted`): content drawn otherwise there was cut off. Then the page is opened again, fresh, as wide
+//! as the content at its own size, up to the largest page (`raster::largest_page`), and a page wider than the image may
+//! be (`size::layout`: the width given, else `widest`) is captured scaled down so the image is that wide
+//! (`Capture::zoom`; the page itself is always drawn at the image's density, see `hugging::metrics`): the content scaled
+//! down rather than cut off, with a warning below `READABLE` (`fitting::too_small`). Renderers that report their content's
+//! own width (`data-natural-width`) are given it before the first capture (`fitting::fit`), so this only catches what that
+//! misses.
 //! Content that fills even the largest page, where its renderer opens at its smallest readable text and cuts off the
 //! rest, is opened fitted to it.
 
@@ -26,9 +28,10 @@ use std::{
 use anyhow::{Context, Result};
 use serde_json::json;
 
-use super::{Browser, Capture, MAX_PIXELS, evaluate_string, hugging, late, navigate, paint, pause, raster, reuse};
+use super::{Browser, Capture, MAX_PIXELS, evaluate_string, hugging, late, navigate, paint, pause, raster, reuse, scrolled};
 
-/// The narrowest a fitted snapshot is, in CSS pixels: the width `--png` draws at when the content is narrower.
+/// The width, CSS px, a hugging image first opens at, and the width it gives content that fills whatever width it is
+/// given (a renderer that reports no width of its own, see `size::content_width`).
 pub const NARROWEST: u32 = 1280;
 
 /// The widest a fitted snapshot's image is, in CSS pixels, before content wider than it is scaled down to fit.
@@ -82,7 +85,7 @@ fn estimate(browser: &mut Browser, session: &str, deadline: Instant) -> Result<O
 }
 
 /// The renderers' frames on the page, left to right or top to bottom: each one's left edge, top edge, width and height.
-fn frames(browser: &mut Browser, session: &str, deadline: Instant) -> Result<Vec<[f64; 4]>> {
+pub(super) fn frames(browser: &mut Browser, session: &str, deadline: Instant) -> Result<Vec<[f64; 4]>> {
     let text = evaluate_string(
         browser,
         session,
@@ -110,13 +113,19 @@ fn covers(browser: &mut Browser, session: &str, deadline: Instant) -> Result<Vec
 /// The page's URL asking its renderers to fit the content whole, whatever size that draws its text at: everything, or
 /// what the request focuses on.
 fn fitted(options: &Capture) -> String {
-    if options.url.contains("&fit=1") {
-        options.url.clone()
-    } else if options.focusable {
+    fitted_url(&options.url, options.focusable)
+}
+
+/// `url` asking its renderers to fit the content whole (`fitted`), adding `focus=all` when the request asks for no
+/// focus (`focusable`), so an explicit one stays.
+pub(super) fn fitted_url(url: &str, focusable: bool) -> String {
+    if url.contains("&fit=1") {
+        url.to_owned()
+    } else if focusable {
         // A comparison asked only to fit opens on its changes.
-        format!("{}&focus=all&fit=1", options.url)
+        format!("{url}&focus=all&fit=1")
     } else {
-        format!("{}&fit=1", options.url)
+        format!("{url}&fit=1")
     }
 }
 
@@ -137,7 +146,9 @@ pub(super) struct Drawn {
 /// and rows that differ from the frame's background (the colour most of its left edge has), leaving out a band 16 px
 /// wide along its edges for the columns' and rows' far ends, which a card's rounded corners clip, and what the stage
 /// draws over the frames (`covers`), and whether it runs into the frame's top or bottom (`height::ends`). The capture is
-/// at most `MAX_PIXELS` wide (`raster::largest_page`); its pixels are read in the page, from the capture's own bytes.
+/// at the page's own density, whatever the image's zoom, where the edges it looks for are as sharp as the page draws
+/// them, and at most `MAX_PIXELS` wide (`raster::largest_page`); its pixels are read in the page, from the capture's own
+/// bytes.
 pub(super) fn measure(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<Option<Drawn>> {
     let frames = frames(browser, session, deadline)?;
     if frames.is_empty() {
@@ -147,7 +158,7 @@ pub(super) fn measure(browser: &mut Browser, session: &str, options: &Capture, d
     paint::settle(browser, session, deadline)?;
     let shot = browser.call(
         "Page.captureScreenshot",
-        hugging::viewport_capture(options),
+        json!({"format": "png", "fromSurface": true, "captureBeyondViewport": false}),
         Some(session),
         deadline,
     )?;
@@ -301,30 +312,25 @@ pub(super) fn measure_at(
     width: u32,
     deadline: Instant,
 ) -> Result<Option<Drawn>> {
-    // As tall, in the image's pixels, as the page grew to before, at most the tallest page: a card that has grown to its
-    // content's height there isn't opened shorter, to grow and open again.
-    let grown = f64::from(options.height) * options.zoom;
+    // As tall as the page grew to before, at most the tallest page: a card that has grown to its content's height there
+    // isn't opened shorter, to grow and open again.
     options.width = width;
     options.zoom = PROBE_ZOOM;
-    options.height = ((grown / options.zoom).ceil() as u32).min(hugging::tallest_page(options));
+    options.height = options.height.min(hugging::tallest_page(options));
     hugging::resize(browser, session, options, deadline)?;
-    // Measuring grows the page whatever the request lets the image do (`Capture::grow`).
-    let grow = std::mem::replace(&mut options.grow, true);
-    let opened = hugging::open(browser, session, options, deadline);
-    options.grow = grow;
-    opened?;
+    hugging::open(browser, session, options, deadline)?;
     steady(browser, session, options, deadline)
 }
 
 /// What a hugging card's content needs, when its frame cut it off (see `needed`).
-struct Needed {
+pub(super) struct Needed {
     /// The page width that shows the content whole, as its renderer opened on it.
-    whole: f64,
+    pub whole: f64,
     /// The page width that draws it at its own size.
-    full: f64,
+    pub full: f64,
     /// Whether it fills even the largest page (`raster::largest_page`), which cuts it off unless its renderer is asked
     /// to fit it (`fitted`).
-    fills: bool,
+    pub fills: bool,
 }
 
 /// Whether two drawn boxes of the content, `[width, height]`, measured `pixel` CSS px apart, are the same: within a pixel
@@ -465,47 +471,40 @@ fn needed(
     }))
 }
 
-/// After a hugging card is captured at the width asked for, when its content was cut off: with an explicit width, a
-/// warning; without one, whether to capture it again at the width (and density, and most height) this sets in
-/// `options`, with a warning when that draws it too small to read (below `READABLE`), or a warning that it is cut off
-/// when it can't be drawn wider, or this is the `last` time it may be. `height` is the most the image is, as asked for.
+/// After a hugging card is captured, when its content was cut off at its width: whether to capture it again on a page
+/// as wide as the content at its own size (and fitted, when it fills even the largest page), which `fitting::fit` then
+/// draws smaller to fit the image, set in `options`; or a warning that it is cut off when it can't be drawn wider, or
+/// this is the `last` time it may be.
 fn widen(
     browser: &mut Browser,
     session: &str,
     options: &mut Capture,
-    height: u32,
     last: bool,
     cache: &mut Option<reuse::Widest>,
     deadline: Instant,
 ) -> Result<(bool, Option<String>)> {
-    if !options.hug {
+    // An image opened on one item (`--entity`) is framed on it, the rest cut off on purpose: drawing the whole content
+    // would draw the item too small to read.
+    if !options.hug || options.framed {
         return Ok((false, None));
     }
     let given = options.width;
-    // The height, in the image's pixels, the card grew to at this width (`hugging::open`).
-    let grown = f64::from(options.height) * options.zoom;
-    // Measuring lays the page out taller (`measure_at`); the image keeps the height it was captured at.
-    let height_before = options.height;
+    // Read from the page as it was captured, before measuring opens it again.
+    let sideways = scrolled::sideways(browser, session, deadline)?;
+    // Measuring lays the page out otherwise (`measure_at`); the image keeps the page and zoom it was captured at.
+    let captured = (options.width, options.height, options.zoom);
     let needed = needed(browser, session, options, cache, deadline);
-    options.height = height_before;
-    let Some(Needed { whole, full, fills }) = needed? else {
+    (options.width, options.height, options.zoom) = captured;
+    let Some(Needed { whole, full, fills }) = scrolled::needed(sideways.as_ref(), given, needed?) else {
         return Ok((false, None));
     };
     let projection = &options.projection;
-    if !options.fit_width {
-        return Ok((
-            false,
-            Some(format!(
-                "The image cuts off part of {projection}, which may hide changed items: its content {} it is given; without \
-                 --width the image fits it, and {NARROW}",
-                needs(whole, given, "width")
-            )),
-        ));
-    }
-    // At its own size, which a page wider than the image may be draws smaller; content that fills even the widest
-    // page, fitted to it by its renderer, smaller still.
+    // Which columns a scrolling table hides, when one does.
+    let hiding = scrolled::hiding(sideways.as_ref());
+    // At its own size, which the image may draw smaller; content that fills even the largest page, fitted to it by its
+    // renderer, smaller still.
     // Content cut off though it measures no wider than the page (its renderer lays it out otherwise at another width)
-    // is given more each time, so the image converges on a width that shows it whole, or on the widest page.
+    // is given more each time, so the image converges on a width that shows it whole, or on the largest page.
     let largest = raster::largest_page(options.scale);
     let width = (full.ceil() as u32).clamp(stepped(given, largest), largest);
     let url = if fills { fitted(options) } else { options.url.clone() };
@@ -515,35 +514,17 @@ fn widen(
             false,
             Some(format!(
                 "The image cuts off part of {projection}, which may hide changed items: its content {} the image can give \
-                 it; {NARROW}",
+                 it{hiding}; {NARROW}",
                 needs(whole, given, "width")
             )),
         ));
     }
+    // The page keeps the height it grew to, so the card isn't grown there again; `fitting::fit` sets the zoom.
     options.width = width;
+    options.widened = Some(width);
+    options.fills = fills;
     options.url = url;
-    let widest = widest(options.scale);
-    options.zoom = (f64::from(widest) / f64::from(options.width)).min(1.0);
-    // The page keeps its layout and its capture is scaled down, so `height` stays what the image may be; a card that may
-    // grow opens as tall as it grew to here (`reopened_height`), rather than growing there again.
-    options.height = reuse::reopened_page_height(options, height, grown, largest);
-    let warning = too_small(options.zoom, fills).then(|| {
-        format!(
-            "The image draws {projection} at {}% of its size{} to fit {widest} px of width, so its text may be too small \
-             to read; {NARROW}",
-            (options.zoom * 100.0).round(),
-            if fills { " or less" } else { "" }
-        )
-    });
-    Ok((true, warning))
-}
-
-/// Whether an image drawing a page at `zoom` may draw its text too small to read: below `READABLE`, or whenever its
-/// renderer fits content that `fills` even the largest page (`raster::largest_page`) into it, smaller than its own size
-/// by more than can be measured. At `--scale 2` the largest page is barely wider than the image, so the zoom alone says
-/// such content is drawn at nearly its own size.
-fn too_small(zoom: f64, fills: bool) -> bool {
-    fills || zoom < READABLE
+    Ok((true, None))
 }
 
 /// The least width, CSS px, a card captured again after `given` is: an eighth more, at least 64 px, up to the `largest`
@@ -576,17 +557,16 @@ pub(super) fn fit<T>(
     browser: &mut Browser,
     session: &str,
     options: &mut Capture,
-    height: u32,
     first: T,
     mut capture: impl FnMut(&mut Browser, &str, &mut Capture) -> Result<T>,
 ) -> Result<(T, Vec<String>)> {
-    let deadline = Instant::now() + options.timeout;
+    let mut deadline = Instant::now() + options.timeout;
     let (mut captured, mut drawn) = (first, None);
     // The content measured on the largest page, once for every widening.
     let mut widest = None;
     for widening in 0..=WIDENINGS {
         // What the capture so far draws too small to read, unless a wider one draws it smaller still.
-        let (again, warning) = match widen(browser, session, options, height, widening == WIDENINGS, &mut widest, deadline) {
+        let (again, warning) = match widen(browser, session, options, widening == WIDENINGS, &mut widest, deadline) {
             Ok(fitted) => fitted,
             Err(error) if options.cancel.load(Ordering::SeqCst) => return Err(error),
             // The image is captured: measuring its content further only adds to it, so a failure there doesn't fail it.
@@ -601,9 +581,12 @@ pub(super) fn fit<T>(
             return Ok((captured, warning.or(drawn).into_iter().collect()));
         }
         // Resizing past the deadline runs out of time as capturing does (`late::past`), and keeps the narrower image too.
+        let lent = options.lent;
         let wider = hugging::resize(browser, session, options, deadline)
             .map_err(|error| late::past(error, options, deadline))
             .and_then(|()| capture(browser, session, options));
+        // Capturing the other themes (`themes::captured`) takes none of the fit's time.
+        deadline += options.lent.saturating_sub(lent);
         captured = match wider {
             Ok(wider) => wider,
             Err(error) => return late::narrower(error, options.cancel.load(Ordering::SeqCst), captured, drawn),
@@ -626,14 +609,6 @@ mod tests {
         for (whole, width) in [(1353.0, 1353), (1352.6, 1353), (1200.0, 1353), (1709.0, 1709), (2552.4, 2552)] {
             assert_eq!(needs(whole, width, "width"), format!("needs more than the {width} px of width"));
         }
-    }
-
-    /// Content its renderer fits into the largest page is warned of whatever the page's zoom.
-    #[test]
-    fn content_fitted_to_the_largest_page_may_be_too_small_at_any_zoom() {
-        assert!(too_small(0.98, true));
-        assert!(too_small(0.5, false));
-        assert!(!too_small(0.98, false));
     }
 
     /// Captured again, a card is always wider, up to the widest page.

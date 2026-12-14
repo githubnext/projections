@@ -1,6 +1,7 @@
 // A projection tab's extraction jobs: which of its page's requests start one, and, for tests, how long each new one is
 // held before it reaches the backend.
 import {parseTransportMessage} from '@githubnext/projections-inspector/transport'
+import {maxTestHoldMs} from '../../constants.ts'
 
 /**
  * For tests: how long a projection tab holds each new extraction job before it reaches the backend, from
@@ -20,5 +21,5 @@ export const startsJob = (method: string, path: string) => method === 'POST' && 
 export function jobHold(message: unknown): number {
   if (jobHoldMs <= 0) return 0
   const request = parseTransportMessage(message)
-  return request?.type === 'request' && startsJob(request.method, request.path) ? Math.min(jobHoldMs, 60_000) : 0
+  return request?.type === 'request' && startsJob(request.method, request.path) ? Math.min(jobHoldMs, maxTestHoldMs) : 0
 }

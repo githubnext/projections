@@ -5,7 +5,7 @@ import {summaryChanges, summaryCount, summaryNoun, type Fields, type SummaryNoun
 
 /**
  * A count figure of the summary bar the host draws along every projection view: how many items of an extraction
- * `kind` (entity or relationship) there are, in the renderer's own word for them. `count` is the total in the
+ * `kind` (entity or relationship) there are, in the renderer's own word for them, or with none, the kind as written. `count` is the total in the
  * extraction, or in `after` for a comparison; `added`, `removed` and `modified` count the comparison's changes of that
  * status whose item has the kind (an added or modified change by its `after` item, a removed one by its `before` item),
  * and are omitted for one extraction. The previous total ("was N") is `count − added + removed`, so it is never sent.
@@ -20,8 +20,11 @@ export interface SummaryCountItem {
   collection?: 'entities' | 'relationships'
   /** The extraction kind counted, 1 to `rendererLimits.summaryKind` characters; each kind once per collection. */
   kind: string
-  /** The renderer's word for items of the kind. */
-  noun: SummaryNoun
+  /**
+   * The renderer's word for items of the kind; absent when nothing declares one, and hosts write the kind as written
+   * with its count, `service (3)` (`kindCountText`).
+   */
+  noun?: SummaryNoun
   /** Items of the kind in the extraction, or in `after` for a comparison; a non-negative integer. */
   count: number
   /** In a comparison, added items of the kind (by their `after` item). */
@@ -43,15 +46,15 @@ export function parseCountItem(item: Fields, kinds: CountedKinds): SummaryCountI
   if (collection !== undefined && collection !== 'entities' && collection !== 'relationships') return undefined
   const seen = kinds.get(kind)
   if (seen && (seen === 'both' || collection === undefined || seen === collection)) return undefined
-  const noun = summaryNoun(item.noun)
-  if (!noun || !summaryCount(item.count)) return undefined
+  const noun = item.noun === undefined ? undefined : summaryNoun(item.noun)
+  if ((item.noun !== undefined && !noun) || !summaryCount(item.count)) return undefined
   const deltas = summaryChanges(item)
   if (!deltas) return undefined
   return {
     ...(item.type === 'count' ? {type: 'count' as const} : {}),
     ...(collection === undefined ? {} : {collection}),
     kind,
-    noun,
+    ...(noun ? {noun} : {}),
     count: item.count,
     ...deltas,
   }

@@ -28,11 +28,13 @@ export interface PresentedEnvironment {
   locale: string
   pane: 'before' | 'after' | null
   selectable: boolean
+  /** Theme tokens added to the default theme (`StageLoad.tokens`). */
+  tokens: Record<string, string>
 }
 
 /** The environment the frame is told: the theme, motion and locale, the pane it holds, if any, and if it isn't selectable. */
-export function frameEnvironment({colorMode, reducedMotion, locale, pane, selectable}: PresentedEnvironment) {
-  return {theme: hostTheme(colorMode), reducedMotion, locale, ...(pane ? {pane} : {}), ...(selectable ? {} : {selectable: false})}
+export function frameEnvironment({colorMode, reducedMotion, locale, pane, selectable, tokens}: PresentedEnvironment) {
+  return {theme: hostTheme(colorMode, tokens), reducedMotion, locale, ...(pane ? {pane} : {}), ...(selectable ? {} : {selectable: false})}
 }
 
 /** The highlighting at `progress`: none for one extraction or `off`, the diff emphasis for `auto`, else the fixed value. */
@@ -81,6 +83,7 @@ export function presentation(request: StageLoad, bundle: RendererEntry): Present
     locale: request.locale ?? 'en-US',
     pane: request.pane ?? null,
     selectable: request.selectable ?? true,
+    tokens: request.tokens ?? {},
   }
   state.progress = comparing && !diff ? Math.max(0, Math.min(1, request.progress ?? 1)) : 1
   state.direction = request.direction ?? 1

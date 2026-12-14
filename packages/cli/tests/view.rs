@@ -11,7 +11,15 @@ use projections_cli::{
 use serde_json::{Value, json};
 use uuid::Uuid;
 
+#[path = "../src/test_support.rs"]
+mod test_support;
+
 fn git(root: &Path, arguments: &[&str]) {
+    git_output(root, arguments);
+}
+
+/// Runs Git in `root` and returns what it printed, trimmed.
+fn git_output(root: &Path, arguments: &[&str]) -> String {
     let output = Command::new("git")
         .args(["--no-pager", "-c", "core.hooksPath=/dev/null"])
         .args(["-c", "user.name=Viewer Fixture", "-c", "user.email=fixture@example.invalid"])
@@ -22,6 +30,7 @@ fn git(root: &Path, arguments: &[&str]) {
         .output()
         .unwrap();
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    String::from_utf8_lossy(&output.stdout).trim().to_owned()
 }
 
 fn assets(root: &Path) {
@@ -48,6 +57,11 @@ impl Fixture {
 
     /// A fixture whose repository `prepare` adds to, with a service that may run repository code.
     async fn with(trust: bool, prepare: impl FnOnce(&Path)) -> Self {
+        Self::starting(trust, None, prepare).await
+    }
+
+    /// [`Fixture::with`], its viewer applying the definition from `definition_revision` (`view --definition-revision`).
+    async fn starting(trust: bool, definition_revision: Option<&str>, prepare: impl FnOnce(&Path)) -> Self {
         let root = std::env::current_dir()
             .unwrap()
             .join("target")
@@ -94,9 +108,11 @@ impl Fixture {
             service.clone(),
             ViewerOptions {
                 port: 0,
+                listener: None,
                 idle: None,
-                definition_revision: None,
+                definition_revision: definition_revision.map(str::to_owned),
                 token: None,
+                frame_ancestors: None,
             },
         )
         .unwrap();
@@ -109,9 +125,17 @@ impl Fixture {
     }
 
     async fn request(&self, method: &str, path: &str, body: Option<&Value>) -> client::Response {
-        client::request(self.viewer.url(), method, path, body, Duration::from_secs(30))
+        client::request(self.endpoint(), method, path, body, Duration::from_secs(30))
             .await
             .unwrap()
+    }
+
+    /// The viewer, with its control key, as the CLI reaches it.
+    fn endpoint(&self) -> client::Endpoint<'_> {
+        client::Endpoint {
+            url: self.viewer.url(),
+            control: Some(self.viewer.control_key()),
+        }
     }
 
     async fn close(self) {
@@ -129,17 +153,25 @@ async fn raw(url: &str, path: &str, host: Option<&str>) -> u16 {
 
 /// [`raw`]'s whole answer: its status line, headers and body.
 async fn raw_answer(url: &str, path: &str, host: Option<&str>) -> String {
+    let address = url.trim_start_matches("http://").split('/').next().unwrap().to_owned();
+    let host = host.unwrap_or(&address);
+    raw_request(url, &format!("GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n")).await
+}
+
+/// Sends `request` as it is, its request line and headers included, to the viewer's port: its whole answer.
+async fn raw_request(url: &str, request: &str) -> String {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let address = url.trim_start_matches("http://").split('/').next().unwrap().to_owned();
     let mut stream = tokio::net::TcpStream::connect(&address).await.unwrap();
-    let host = host.unwrap_or(&address);
-    stream
-        .write_all(format!("GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n").as_bytes())
-        .await
-        .unwrap();
+    stream.write_all(request.as_bytes()).await.unwrap();
     let mut answer = String::new();
     stream.read_to_string(&mut answer).await.unwrap();
     answer
+}
+
+/// The status of an answer [`raw_request`] read.
+fn status_of(answer: &str) -> u16 {
+    answer.split(' ').nth(1).unwrap().parse().unwrap()
 }
 
 #[tokio::test]
@@ -153,6 +185,24 @@ async fn requests_need_the_token_and_a_loopback_host() {
     assert_eq!(raw(&url, &format!("/{token}x/"), None).await, 404);
     assert_eq!(raw(&url, &format!("/{token}/"), Some("attacker.example")).await, 403);
     assert_eq!(raw(&url, &format!("/{token}/"), None).await, 200);
+    // Nearly loopback is not loopback; no Host at all, or a request line naming another host, is refused too.
+    let address = url.trim_start_matches("http://").split('/').next().unwrap().to_owned();
+    let port = address.rsplit(':').next().unwrap();
+    assert_eq!(raw(&url, &format!("/{token}/"), Some(&format!("localhost.:{port}"))).await, 403);
+    let hostless = raw_request(&url, &format!("GET /{token}/ HTTP/1.1\r\nConnection: close\r\n\r\n")).await;
+    assert!(matches!(status_of(&hostless), 400 | 403), "{hostless}");
+    let elsewhere = raw_request(
+        &url,
+        &format!("GET http://attacker.example/{token}/ HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n"),
+    )
+    .await;
+    assert_eq!(status_of(&elsewhere), 403, "{elsewhere}");
+    let absolute = raw_request(
+        &url,
+        &format!("GET http://{address}/{token}/ HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n"),
+    )
+    .await;
+    assert_eq!(status_of(&absolute), 200, "a request line naming this server is fine");
     // Without its trailing slash, the page's relative script would fall outside the token: it redirects to it.
     let answer = raw_answer(&url, &format!("/{token}?viewer=side"), None).await;
     assert!(answer.starts_with("HTTP/1.1 308"), "{answer}");
@@ -162,11 +212,168 @@ async fn requests_need_the_token_and_a_loopback_host() {
             .contains(&format!("location: /{token}/?viewer=side\r\n")),
         "{answer}"
     );
+    // Only the page itself and pages on loopback may frame it, unless more are asked for.
+    let page = raw_answer(&url, &format!("/{token}/"), None).await;
+    assert!(
+        page.contains("frame-ancestors 'self' http://127.0.0.1:* http://localhost:*;"),
+        "{page}"
+    );
     let page = fixture.request("GET", "", None).await;
     assert_eq!(page.status, 200);
     assert!(page.content_type.starts_with("text/html"));
     assert!(String::from_utf8_lossy(&page.body).contains("./viewer.js"));
     assert_eq!(fixture.request("GET", "mount.js", None).await.status, 200);
+    fixture.close().await;
+}
+
+#[tokio::test]
+async fn the_link_shows_the_viewer_but_only_the_control_key_drives_it() {
+    let fixture = Fixture::new().await;
+    let url = fixture.viewer.url().to_owned();
+    let request = |control: Option<String>, method: &'static str, path: &'static str| {
+        let url = url.clone();
+        async move {
+            let endpoint = client::Endpoint {
+                url: &url,
+                control: control.as_deref(),
+            };
+            client::request(endpoint, method, path, Some(&json!({})), Duration::from_secs(30))
+                .await
+                .unwrap()
+        }
+    };
+    // With the link alone, or another key, no control answers: a page holding the URL can't drive the viewer.
+    for control in [None, Some("0".repeat(64)), Some(String::new())] {
+        for (method, path) in [
+            ("GET", "control/defaults"),
+            ("POST", "control/show"),
+            ("POST", "control/refresh"),
+            ("POST", "control/stop"),
+            ("POST", "control/tool/open_projection"),
+            ("POST", "control/tool/current_view"),
+        ] {
+            let refused = request(control.clone(), method, path).await;
+            assert_eq!(refused.status, 403, "{method} {path} with {control:?}");
+            assert!(String::from_utf8_lossy(&refused.body).contains("control key"), "it says why");
+        }
+    }
+    // Paths that spell a control endpoint another way, and other methods, without the key: refused, never answered.
+    let token = url.trim_end_matches('/').rsplit('/').next().unwrap().to_owned();
+    let address = url.trim_start_matches("http://").split('/').next().unwrap().to_owned();
+    let key = fixture.viewer.control_key().to_owned();
+    let send = |method: &str, path: String, headers: &str| {
+        let url = url.clone();
+        let request = format!(
+            "{method} {path} HTTP/1.1\r\nHost: {address}\r\n{headers}Content-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{{}}"
+        );
+        async move { raw_request(&url, &request).await }
+    };
+    for (method, path) in [
+        ("POST", format!("/{token}//control/stop")),
+        ("POST", format!("/{token}/%63ontrol/stop")),
+        ("POST", format!("/{token}/control/../control/stop")),
+        ("POST", format!("/{token}/control/./stop")),
+        ("HEAD", format!("/{token}/control/state")),
+        ("OPTIONS", format!("/{token}/control/state")),
+        ("OPTIONS", format!("/{token}/control/stop")),
+        ("PUT", format!("/{token}/control/stop")),
+    ] {
+        let answer = send(method, path.clone(), "").await;
+        assert!(matches!(status_of(&answer), 403 | 404), "{method} {path}: {answer}");
+    }
+    // The key only as the one exact header: not another scheme's case, not with two spaces, not twice.
+    for headers in [
+        format!("Authorization: bearer {key}\r\n"),
+        format!("Authorization: Bearer  {key}\r\n"),
+        format!("Authorization: Bearer {key}x\r\n"),
+        format!("Authorization: Bearer {key}\r\nAuthorization: Bearer {key}\r\n"),
+        format!("Authorization: Bearer {}\r\nAuthorization: Bearer {key}\r\n", "0".repeat(64)),
+        format!("Authorization: Bearer {key}\r\nAuthorization: Bearer {}\r\n", "0".repeat(64)),
+    ] {
+        let answer = send("POST", format!("/{token}/control/stop"), &headers).await;
+        assert_eq!(status_of(&answer), 403, "{headers:?}: {answer}");
+    }
+    // Trailing whitespace isn't part of a header's value in HTTP: with the right key, it is the right key.
+    let answer = send(
+        "GET",
+        format!("/{token}/control/defaults"),
+        &format!("Authorization: Bearer {key}\t\r\n"),
+    )
+    .await;
+    assert_eq!(status_of(&answer), 200, "{answer}");
+    assert!(!fixture.viewer.closing(), "an unkeyed stop stops nothing");
+    // Without the key, its state says only that it runs, as which process: an earlier version's CLI probes it so, and
+    // must not take a running viewer for a stale one.
+    let alive = request(None, "GET", "control/state").await;
+    assert_eq!(alive.status, 200);
+    assert_eq!(alive.json().unwrap(), json!({"pid": std::process::id()}));
+    // A page's own requests need only the link.
+    assert_eq!(request(None, "GET", "view/state").await.status, 200);
+    // With its key, the controls answer; nothing the viewer answers, to a page or to an agent, carries the key.
+    let mut answers = Vec::new();
+    for (method, path, body) in [
+        ("POST", "control/show", Some(json!({"choice": "last-commit"}))),
+        ("GET", "control/state", None),
+        ("GET", "control/defaults", None),
+        ("POST", "control/tool/current_view", Some(json!({}))),
+        ("POST", "control/tool/open_projection", Some(json!({}))),
+        ("POST", "control/refresh", Some(json!({}))),
+        ("GET", "", None),
+        ("GET", "viewer.js", None),
+        ("GET", "view/state", None),
+        ("GET", "api/definitions?ref=working-tree", None),
+    ] {
+        let answer = fixture.request(method, path, body.as_ref()).await;
+        assert_eq!(answer.status, 200, "{method} {path}");
+        answers.push(String::from_utf8_lossy(&answer.body).into_owned());
+    }
+    answers.push(raw_answer(&url, "/", None).await);
+    assert_ne!(key, "");
+    assert!(!url.contains(&key), "the key is never in the URL");
+    for answer in &answers {
+        assert!(!answer.contains(&key), "{answer}");
+    }
+    fixture.close().await;
+}
+
+#[tokio::test]
+async fn a_page_post_must_say_it_is_json() {
+    let fixture = Fixture::new().await;
+    let url = fixture.viewer.url().to_owned();
+    let token = url.trim_end_matches('/').rsplit('/').next().unwrap().to_owned();
+    let address = url.trim_start_matches("http://").split('/').next().unwrap().to_owned();
+    let report = r#"{"page": "p1", "generation": 0, "selection": "package:a"}"#;
+    // What a web page elsewhere can send without a CORS preflight: text/plain, a form, or no type at all.
+    for kind in [
+        "Content-Type: text/plain\r\n",
+        "Content-Type: application/x-www-form-urlencoded\r\n",
+        "Content-Type: multipart/form-data; boundary=x\r\n",
+        "",
+    ] {
+        for path in ["view/report", "view/choose", "api/jobs"] {
+            let answer = raw_request(
+                &url,
+                &format!(
+                    "POST /{token}/{path} HTTP/1.1\r\nHost: {address}\r\n{kind}Content-Length: {}\r\nConnection: close\r\n\r\n{report}",
+                    report.len()
+                ),
+            )
+            .await;
+            assert_eq!(status_of(&answer), 415, "{path} as {kind:?}: {answer}");
+        }
+    }
+    let state = fixture.request("GET", "control/state", None).await.json().unwrap();
+    assert_eq!(state["pages"], 0, "the refused report counted no page: {state}");
+    // The page's own requests say so, and are answered.
+    let answer = raw_request(
+        &url,
+        &format!(
+            "POST /{token}/view/report HTTP/1.1\r\nHost: {address}\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{report}",
+            report.len()
+        ),
+    )
+    .await;
+    assert_eq!(status_of(&answer), 200, "{answer}");
     fixture.close().await;
 }
 
@@ -187,6 +394,145 @@ async fn the_bare_port_says_how_to_get_the_link_without_giving_it() {
     // Another host still learns nothing, not even that.
     let refused = raw_answer(&url, "/", Some("attacker.example")).await;
     assert!(refused.starts_with("HTTP/1.1 403") && !refused.contains("full link"), "{refused}");
+    fixture.close().await;
+}
+
+#[tokio::test]
+async fn the_viewer_proves_it_holds_its_token_without_giving_it() {
+    let fixture = Fixture::new().await;
+    let url = fixture.viewer.url().to_owned();
+    let token = url.trim_end_matches('/').rsplit('/').next().unwrap().to_owned();
+    // A reconnecting page asks without the token, and checks the answer with the token it has.
+    let challenge = projections_cli::view::address::new_challenge();
+    let answer = raw_answer(&url, &format!("/proof?challenge={challenge}"), None).await;
+    let body = answer.rsplit("\r\n\r\n").next().unwrap().trim();
+    assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+    assert_eq!(Some(body), projections_cli::view::address::proof(&token, &challenge).as_deref());
+    assert!(!answer.contains(&token), "the proof never gives the token");
+    // A challenge it won't sign, and another host, get nothing.
+    assert_eq!(raw(&url, "/proof?challenge=abc", None).await, 400);
+    assert_eq!(raw(&url, "/proof", None).await, 400);
+    assert_eq!(
+        raw(&url, &format!("/proof?challenge={challenge}"), Some("attacker.example")).await,
+        403
+    );
+    fixture.close().await;
+}
+
+#[tokio::test]
+async fn a_viewer_hands_its_listening_socket_to_the_one_replacing_it() {
+    let Fixture { root, viewer, service, .. } = Fixture::new().await;
+    let url = viewer.url().to_owned();
+    let record = registry::Record {
+        url: url.clone(),
+        control: Some(viewer.control_key().to_owned()),
+        pid: std::process::id(),
+        trust: false,
+    };
+    let (port, token) = record.address().unwrap();
+    let limit = Duration::from_secs(10);
+    // Only with the control key.
+    let refused = client::request(client::Endpoint::page(&url), "POST", "control/handover", Some(&json!({})), limit)
+        .await
+        .unwrap();
+    assert_eq!(refused.status, 403);
+    let handover = projections_cli::view::handover::take(&record).await.unwrap();
+    assert_eq!(handover.token, token);
+    assert_eq!(handover.listener.local_addr().unwrap().port(), port);
+    // Only once, so two replacements never serve one URL.
+    let again = projections_cli::view::handover::take(&record).await.unwrap_err();
+    assert!(again.is::<projections_cli::view::handover::HandedOver>(), "{again:#}");
+    // It serves until it is stopped; stopped, its port stays bound by the socket it handed over.
+    assert!(client::proves(&url, &token, limit).await);
+    viewer.close().await;
+    assert!(std::net::TcpListener::bind(("127.0.0.1", port)).is_err(), "the port is never free");
+    let replacement = Viewer::start(
+        service.clone(),
+        ViewerOptions {
+            port: 0,
+            listener: Some(handover.listener),
+            idle: None,
+            definition_revision: None,
+            token: Some(handover.token),
+            frame_ancestors: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(replacement.url(), url, "the replacement serves at the same URL");
+    assert!(client::proves(&url, &token, limit).await);
+    // Once the replacement stops too, the port is free (a process another test starts meanwhile may hold a copy for a
+    // moment, until it runs its program).
+    replacement.close().await;
+    wait_for("the port to be free", || std::net::TcpListener::bind(("127.0.0.1", port)).ok());
+    service.close().await;
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[tokio::test]
+async fn current_view_names_the_definition_the_viewer_applies_and_modes_in_host_order() {
+    let fixture = Fixture::starting(false, Some("HEAD"), |_| {}).await;
+    // A local edit the viewer deliberately doesn't apply.
+    fs::write(
+        fixture.repo.join(".github/projections/packages.json"),
+        r#"{"id": "packages", "title": "Edited map", "extractor": "workspace-dependencies", "renderer": "dependencies"}"#,
+    )
+    .unwrap();
+    let shown = fixture
+        .request("POST", "control/show", Some(&json!({"choice": "last-commit"})))
+        .await
+        .json()
+        .unwrap();
+    let generation = shown["state"]["generation"].clone();
+    let report = json!({"page": "p1", "generation": generation, "view": {"mode": "diff", "modes": ["animated", "swipe", "diff"], "showAs": "renderer"},
+        "summary": {"projection": {"id": "packages"}, "status": "ok"}});
+    assert_eq!(fixture.request("POST", "view/report", Some(&report)).await.status, 200);
+    let read = fixture
+        .request("POST", "control/tool/current_view", Some(&json!({})))
+        .await
+        .json()
+        .unwrap();
+    let text = read["content"][0]["text"].as_str().unwrap();
+    assert!(
+        text.contains("\n> Definition applied: HEAD's: the definition's uncommitted edits are not applied.\n"),
+        "{text}"
+    );
+    assert!(!text.contains("with any uncommitted edits"), "{text}");
+    assert!(text.contains("\n> Mode: Diff (of Diff, Animated, Swipe).\n"), "{text}");
+    assert!(
+        text.contains("\nShowing: Last commit (previous commit → last commit). Before "),
+        "{text}"
+    );
+    let description = &read["structuredContent"]["description"];
+    assert_eq!(description["definition"]["source"], "revision");
+    assert_eq!(description["definition"]["edits"], "edited");
+    fixture.close().await;
+}
+
+#[tokio::test]
+async fn the_description_follows_the_repository_as_it_moves() {
+    let fixture = Fixture::new().await;
+    fixture
+        .request("POST", "control/show", Some(&json!({"choice": "last-commit"})))
+        .await;
+    let read = || async {
+        fixture
+            .request("POST", "control/tool/current_view", Some(&json!({})))
+            .await
+            .json()
+            .unwrap()["structuredContent"]["description"]
+            .clone()
+    };
+    let before = read().await;
+    // A commit moves HEAD: the pair still names HEAD~1 → HEAD, and the description names its new commits.
+    fs::write(fixture.repo.join("packages/a/package.json"), r#"{"name": "a", "version": "3.0.0"}"#).unwrap();
+    git(&fixture.repo, &["commit", "--quiet", "-am", "Bump a again"]);
+    let head = git_output(&fixture.repo, &["rev-parse", "HEAD"]);
+    let after = read().await;
+    assert_ne!(before["after"]["commit"], after["after"]["commit"]);
+    assert_eq!(after["after"]["commit"], head.as_str());
+    assert_eq!(after["after"]["subject"], "Bump a again");
+    let state = fixture.request("GET", "control/state", None).await.json().unwrap();
+    assert_eq!(state["state"]["description"], after, "pages see it too");
     fixture.close().await;
 }
 
@@ -281,13 +627,19 @@ async fn show_resolves_choices_and_pages_follow_and_report() {
     assert_eq!(state["mode"], "side-by-side");
     let generation = state["generation"].as_u64().unwrap();
 
-    // Named revisions are said by their subjects.
+    assert_eq!(state["description"]["choice"]["id"], "last-commit");
+    assert_eq!(state["description"]["text"], "Last commit · previous commit → last commit");
+
+    // Named revisions are described by the runner, each side named with its subject.
     let named = fixture
         .request("POST", "control/show", Some(&json!({"before": "HEAD~1", "after": "working-tree"})))
         .await
         .json()
         .unwrap();
-    assert_eq!(named["state"]["compared"], "“Add the package map” → your files");
+    assert_eq!(named["state"]["compared"], "Two revisions");
+    let description = &named["state"]["description"];
+    assert_eq!(description["before"]["subject"], "Add the package map");
+    assert_eq!(description["after"]["name"], "Working tree");
     assert_eq!(named["state"]["mode"], "side-by-side", "the same projection keeps its mode");
 
     // A page long-polls for the next generation; a report from a page that has caught up applies the selection.
@@ -312,7 +664,7 @@ async fn show_resolves_choices_and_pages_follow_and_report() {
         .json()
         .unwrap();
     let text = read["content"][0]["text"].as_str().unwrap();
-    assert!(text.contains(&format!("\nNotice: {notice}\n")), "{text}");
+    assert!(text.contains(&format!("\n> Notice: {notice}\n")), "{text}");
     // A page that hasn't caught up never undoes the agent's change.
     let stale = json!({"page": "p2", "generation": 1, "selection": null});
     fixture.request("POST", "view/report", Some(&stale)).await;
@@ -324,7 +676,7 @@ async fn show_resolves_choices_and_pages_follow_and_report() {
 
     for (input, error) in [
         (json!({"projection": "nope"}), "no projection nope"),
-        (json!({"choice": "branch"}), "Branch changes don't apply"),
+        (json!({"choice": "branch"}), "Branch changes doesn't apply here"),
         (json!({"scenario": "nope"}), "no scenario nope"),
         (json!({"before": "no-such-ref"}), "no-such-ref"),
     ] {
@@ -549,7 +901,13 @@ fn a_stale_record_is_replaced_and_a_viewer_stops_or_is_replaced_with_trust() {
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let instance = |url: &str| {
         let state = runtime
-            .block_on(client::request(url, "GET", "view/state", None, Duration::from_secs(10)))
+            .block_on(client::request(
+                client::Endpoint::page(url),
+                "GET",
+                "view/state",
+                None,
+                Duration::from_secs(10),
+            ))
             .unwrap();
         state.json().unwrap()["instance"].as_str().unwrap().to_owned()
     };
@@ -565,11 +923,17 @@ fn a_stale_record_is_replaced_and_a_viewer_stops_or_is_replaced_with_trust() {
     fs::create_dir_all(record_file.parent().unwrap()).unwrap();
     let json = registry::Record {
         url: stale.clone(),
+        control: None,
         pid: gone.id(),
         trust: false,
     }
     .json();
     fs::write(&record_file, json.to_string()).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&record_file, fs::Permissions::from_mode(0o600)).unwrap();
+    }
 
     let mut first = projections(&["view"]).spawn().unwrap();
     let (url, _, trusted) = wait_for("the stale record to be replaced", || {
@@ -580,7 +944,13 @@ fn a_stale_record_is_replaced_and_a_viewer_stops_or_is_replaced_with_trust() {
     // Recorded only once it shows its first pair: a process that starts it (`view show --choice now`) and shows
     // something else through it is never undone by that first show.
     let state = runtime
-        .block_on(client::request(&url, "GET", "view/state", None, Duration::from_secs(10)))
+        .block_on(client::request(
+            client::Endpoint::page(&url),
+            "GET",
+            "view/state",
+            None,
+            Duration::from_secs(10),
+        ))
         .unwrap()
         .json()
         .unwrap();
@@ -595,12 +965,41 @@ fn a_stale_record_is_replaced_and_a_viewer_stops_or_is_replaced_with_trust() {
         String::from_utf8_lossy(&again.stderr)
     );
 
-    // Asked for trust, the untrusted viewer is replaced at its URL, so its open pages reconnect, and load afresh.
+    // A replacement that fails as it starts leaves the viewer as it was, and doesn't keep the next from replacing it.
+    let failed = projections(&["view", "--trust"])
+        .env("PROJECTIONS_INSPECTOR_ASSETS", root.join("missing"))
+        .output()
+        .unwrap();
+    assert!(!failed.status.success());
+
+    // Asked for trust, the untrusted viewer is replaced at its URL, so its open pages reconnect, and load afresh. It
+    // hands over its listening socket, so its port is never free for another process to take meanwhile.
     let untrusted = instance(&url);
+    let port = url
+        .trim_start_matches("http://127.0.0.1:")
+        .split('/')
+        .next()
+        .unwrap()
+        .parse::<u16>()
+        .unwrap();
+    let replaced = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let squatter = std::thread::spawn({
+        let replaced = replaced.clone();
+        move || {
+            let mut free = 0;
+            while !replaced.load(std::sync::atomic::Ordering::SeqCst) {
+                free += usize::from(std::net::TcpListener::bind(("127.0.0.1", port)).is_ok());
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            free
+        }
+    });
     let mut trusting = projections(&["view", "--trust"]).spawn().unwrap();
     exits(&mut first);
-    let (replaced, _, trusted) = wait_for("the trusted viewer", || record().filter(|(_, pid, _)| *pid == trusting.id()));
-    assert_eq!((replaced.as_str(), trusted), (url.as_str(), true));
+    let (replacement, _, trusted) = wait_for("the trusted viewer", || record().filter(|(_, pid, _)| *pid == trusting.id()));
+    replaced.store(true, std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(squatter.join().unwrap(), 0, "the port was free during the replacement");
+    assert_eq!((replacement.as_str(), trusted), (url.as_str(), true));
     assert_ne!(instance(&url), untrusted);
 
     let stopped = projections(&["view", "stop"]).output().unwrap();
@@ -614,7 +1013,129 @@ fn a_stale_record_is_replaced_and_a_viewer_stops_or_is_replaced_with_trust() {
 }
 
 #[test]
-fn a_restarted_viewer_keeps_its_url_until_rotated_and_ports_are_never_silently_ignored() {
+fn a_viewer_that_cant_hand_over_its_port_is_replaced_with_a_new_token() {
+    use projections_cli::view::address;
+    let root = std::env::current_dir()
+        .unwrap()
+        .join("target")
+        .join(format!("view-fallback-test-{}", Uuid::new_v4()));
+    let repo = root.join("repo");
+    assets(&root.join("assets"));
+    fs::create_dir_all(repo.join(".github/projections")).unwrap();
+    fs::write(repo.join("package.json"), r#"{"name": "root", "private": true}"#).unwrap();
+    fs::write(
+        repo.join(".github/projections/packages.json"),
+        r#"{"id": "packages", "title": "Package map", "extractor": "workspace-dependencies", "renderer": "dependencies"}"#,
+    )
+    .unwrap();
+    git(&repo, &["init", "--quiet", "--initial-branch=main"]);
+    git(&repo, &["add", "."]);
+    git(&repo, &["commit", "--quiet", "-m", "Start"]);
+    let top = projections_extractor_sdk::canonical(&repo).unwrap();
+    let cache = root.join("cache");
+
+    // A viewer an earlier version started, without trust: it proves its token, names its process and stops when asked,
+    // but can't hand over its socket.
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let listener = runtime.block_on(tokio::net::TcpListener::bind("127.0.0.1:0")).unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let token = address::new_token();
+    let url = format!("http://127.0.0.1:{port}/{token}/");
+    let stop = Arc::new(tokio::sync::Notify::new());
+    let earlier = {
+        let (token, asked) = (token.clone(), stop.clone());
+        let answer = move |request: axum::extract::Request| {
+            let (token, stop) = (token.clone(), asked.clone());
+            async move {
+                let path = request.uri().path().to_owned();
+                let query = request.uri().query().unwrap_or_default().to_owned();
+                let challenge = query.strip_prefix("challenge=").unwrap_or_default();
+                match path.strip_prefix(&format!("/{token}")) {
+                    _ if path == "/proof" => (200, address::proof(&token, challenge).unwrap_or_default()),
+                    Some("/control/state") => (200, json!({"pid": std::process::id()}).to_string()),
+                    Some("/control/stop") => {
+                        stop.notify_one();
+                        (200, json!({"stopped": true}).to_string())
+                    }
+                    _ => (404, "Not found".to_owned()),
+                }
+            }
+        };
+        let router = axum::Router::new().fallback(move |request| async move {
+            let (status, body) = answer(request).await;
+            (axum::http::StatusCode::from_u16(status).unwrap(), body)
+        });
+        runtime.spawn(async move {
+            axum::serve(listener, router)
+                .with_graceful_shutdown(async move { stop.notified().await })
+                .await
+        })
+    };
+    let private = |file: &Path, value: Value| {
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, value.to_string()).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(file, fs::Permissions::from_mode(0o600)).unwrap();
+        }
+    };
+    let record_file = registry::path_in(&cache, &top, "");
+    private(
+        &record_file,
+        registry::Record {
+            url: url.clone(),
+            control: Some(address::new_token()),
+            pid: std::process::id(),
+            trust: false,
+        }
+        .json(),
+    );
+    private(
+        &address::path_in(&cache, &top, ""),
+        json!({"format": "projections.viewer-address", "version": 1, "port": port, "token": token}),
+    );
+
+    // Asked for trust, it is stopped and replaced at its port, the kept one; but the port was free meanwhile, so the
+    // replacement has a new token, and the old link stops working.
+    let mut trusting = Command::new(env!("CARGO_BIN_EXE_projections"))
+        .arg("-C")
+        .arg(&repo)
+        .args(["view", "--trust"])
+        .env("PROJECTIONS_CACHE_DIR", &cache)
+        .env("PROJECTIONS_INSPECTOR_ASSETS", root.join("assets"))
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let replacement = wait_for("the trusted viewer", || {
+        let record: Value = serde_json::from_slice(&fs::read(&record_file).ok()?).ok()?;
+        (record["pid"].as_u64() == Some(u64::from(trusting.id()))).then(|| record["url"].as_str().unwrap().to_owned())
+    });
+    assert!(runtime.block_on(earlier).unwrap().is_ok(), "the earlier viewer was stopped");
+    let (replaced_port, replaced_token) = registry::Record {
+        url: replacement,
+        control: None,
+        pid: 0,
+        trust: false,
+    }
+    .address()
+    .unwrap();
+    assert_eq!(replaced_port, port, "at the kept port");
+    assert_ne!(replaced_token, token, "with a new token");
+    let _ = trusting.kill();
+    let output = trusting.wait_with_output().unwrap();
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("didn't hand over its port, so the new one has a new link"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_restarted_viewer_keeps_its_port_with_a_new_token_and_ports_are_never_silently_ignored() {
     let root = std::env::current_dir()
         .unwrap()
         .join("target")
@@ -653,6 +1174,7 @@ fn a_restarted_viewer_keeps_its_url_until_rotated_and_ports_are_never_silently_i
     let port_of = |url: &str| {
         registry::Record {
             url: url.to_owned(),
+            control: None,
             pid: 0,
             trust: false,
         }
@@ -679,6 +1201,9 @@ fn a_restarted_viewer_keeps_its_url_until_rotated_and_ports_are_never_silently_i
     {
         use std::os::unix::fs::PermissionsExt;
         assert_eq!(fs::metadata(&kept).unwrap().permissions().mode() & 0o777, 0o600);
+        // So is the lock its record is written under: another user holding it would block every viewer.
+        let lock = registry::path_in(&cache, &top, "").with_extension("lock");
+        assert_eq!(fs::metadata(&lock).unwrap().permissions().mode() & 0o777, 0o600);
     }
     // Asked for another port while it runs on its own: refused, saying what to do.
     let other = free_port();
@@ -699,9 +1224,62 @@ fn a_restarted_viewer_keeps_its_url_until_rotated_and_ports_are_never_silently_i
     assert_eq!(show(&["--port", &port_of(&first).0.to_string()]), first);
     assert_eq!(show(&["--trust", "--port", &port_of(&first).0.to_string()]), first);
 
-    // Stopped and started again, it serves the same URL: the same port and token.
+    // Stopped and started again, it listens at the same port with a new token: a page reopened at the old link (a
+    // reload, a restored tab, a bookmark) sends the token before anything can check who answers there.
     assert!(projections(&["view", "stop"]).status.success());
-    assert_eq!(show(&[]), first);
+    let restarted = show(&[]);
+    assert_eq!(port_of(&restarted).0, port_of(&first).0, "the port is kept");
+    assert_ne!(port_of(&restarted).1, port_of(&first).1, "the token isn't");
+    let first = restarted;
+
+    // Its kept port taken while it was stopped, the viewer moves to another and makes a new token there: the pages still
+    // asking at the old port would hand the token to whoever took it.
+    assert!(projections(&["view", "stop"]).status.success());
+    let squatter = std::net::TcpListener::bind(("127.0.0.1", port_of(&first).0)).unwrap();
+    let moved_away = show(&[]);
+    assert_ne!(port_of(&moved_away).0, port_of(&first).0);
+    assert_ne!(port_of(&moved_away).1, port_of(&first).1, "a new token at the new port");
+    drop(squatter);
+    let first = moved_away;
+
+    // The record holding the control key is owner-only, and one that isn't is never used; nothing the CLI prints carries
+    // the key.
+    let record_file = registry::path_in(&cache, &top, "");
+    let record: Value = serde_json::from_slice(&fs::read(&record_file).unwrap()).unwrap();
+    let key = record["control"].as_str().expect("the record holds the control key").to_owned();
+    for arguments in [
+        &["view", "show"][..],
+        &["view", "show", "--json"],
+        &["view", "current"],
+        &["view", "current", "--json"],
+        &["view", "refresh", "--json"],
+        &["view"],
+    ] {
+        let output = projections(arguments);
+        let said = format!(
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(!said.contains(&key), "{arguments:?}: {said}");
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(fs::metadata(&record_file).unwrap().permissions().mode() & 0o777, 0o600);
+        fs::set_permissions(&record_file, fs::Permissions::from_mode(0o644)).unwrap();
+        let current = projections(&["view", "current"]);
+        assert!(!current.status.success(), "another user could have read or planted it");
+        assert!(String::from_utf8_lossy(&current.stderr).contains("No viewer is running"));
+        fs::set_permissions(&record_file, fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    let stopped = projections(&["view", "stop"]);
+    assert!(stopped.status.success());
+    assert!(!String::from_utf8_lossy(&stopped.stdout).contains(&key) && !String::from_utf8_lossy(&stopped.stderr).contains(&key));
+    let restarted = show(&[]);
+    assert_eq!(port_of(&restarted).0, port_of(&first).0);
+    assert_ne!(port_of(&restarted).1, port_of(&first).1);
+    let first = restarted;
 
     // Rotated, the next viewer has a new token.
     let rotated = projections(&["view", "stop", "--rotate"]);
@@ -725,7 +1303,7 @@ fn a_restarted_viewer_keeps_its_url_until_rotated_and_ports_are_never_silently_i
         "{}",
         String::from_utf8_lossy(&refused.stderr)
     );
-    // Asked for a free one, it listens there, keeping its token, and keeps that port for the next start. A port found
+    // Asked for a free one, it listens there, with a new token, and keeps that port for the next start. A port found
     // free is free only until the viewer binds it, in another process: a parallel test may take it first, and then the
     // viewer refuses it (or stops as it starts), so the test asks again with another.
     let (free, moved) = (0..5)
@@ -744,9 +1322,12 @@ fn a_restarted_viewer_keeps_its_url_until_rotated_and_ports_are_never_silently_i
             None
         })
         .expect("a free port within five tries");
-    assert_eq!(port_of(&moved), (free, port_of(&second).1));
+    assert_eq!(port_of(&moved).0, free);
+    assert_ne!(port_of(&moved).1, port_of(&second).1, "a new viewer has a new token");
     assert!(projections(&["view", "stop"]).status.success());
-    assert_eq!(show(&[]), moved);
+    let again = show(&[]);
+    assert_eq!(port_of(&again).0, free, "the port it was asked for is kept");
+    assert_ne!(port_of(&again).1, port_of(&moved).1);
     assert!(projections(&["view", "stop"]).status.success());
     drop(holder);
     let _ = fs::remove_dir_all(&root);
@@ -832,4 +1413,234 @@ fn canvas_install_writes_the_copilot_extension_once() {
     assert!(install(&["--force"]).status.success());
     assert_eq!(fs::read_to_string(&file).unwrap(), source);
     let _ = fs::remove_dir_all(&root);
+}
+
+/// `GET /api/definitions` decides each custom renderer's trust from its definition alone, so the Git processes it
+/// runs don't grow with the custom renderers it lists (#928). It used to compare each bundle with the one at the merge
+/// base with the default branch, dozens of Git processes per definition.
+///
+/// The server's working-tree watcher runs Git of its own every half second, which a slow machine's reads overlap, so
+/// the test parks the watcher first: armed with nothing in flight, the Git wrapper holds the first Git that starts,
+/// which can only be background work, until the read is counted.
+#[test]
+#[cfg(unix)]
+fn listing_definitions_runs_no_git_per_custom_renderer() {
+    use std::io::{BufRead, BufReader, Write};
+    let real = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+        .map(|directory| directory.join("git"))
+        .find(|file| file.is_file())
+        .unwrap()
+        .canonicalize()
+        .unwrap();
+    let git_processes = |renderers: usize| -> usize {
+        let root = std::env::current_dir()
+            .unwrap()
+            .join("target")
+            .join(format!("definitions-git-test-{}", Uuid::new_v4()));
+        let repo = root.join("repo");
+        assets(&root.join("assets"));
+        fs::create_dir_all(repo.join(".projections")).unwrap();
+        for index in 0..renderers {
+            let bundle = repo.join(format!("ui{index}"));
+            fs::create_dir_all(&bundle).unwrap();
+            fs::write(
+                bundle.join("renderer.json"),
+                r#"{"format":"projections.renderer","version":0,"name":"cards","title":"Cards","handles":[]}"#,
+            )
+            .unwrap();
+            fs::write(bundle.join("index.html"), format!("<!doctype html><p>{index}</p>")).unwrap();
+            fs::write(
+                repo.join(format!(".projections/custom{index}.json")),
+                json!({"id": format!("custom{index}"), "extractor": "repository-map", "renderer": {"bundle": format!("ui{index}")}})
+                    .to_string(),
+            )
+            .unwrap();
+        }
+        git(&repo, &["init", "--quiet", "--initial-branch=main"]);
+        git(&repo, &["add", "."]);
+        git(&repo, &["commit", "--quiet", "-m", "Start"]);
+        // The default branch holds these very bundles, which the comparison used to look for.
+        git(&repo, &["update-ref", "refs/remotes/origin/main", "HEAD"]);
+        git(&repo, &["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"]);
+        let tools = root.join("tools");
+        let log = root.join("git.log");
+        let (armed, parked, released) = (root.join("armed"), root.join("parked"), root.join("released"));
+        fs::create_dir_all(&tools).unwrap();
+        test_support::write_executable(
+            &tools.join("git"),
+            &format!(
+                "#!/bin/sh\necho >> '{log}'\nif [ -e '{armed}' ] && mkdir '{parked}' 2>/dev/null; then\n  while [ ! -e '{released}' ]; do sleep 0.05; done\nfi\nexec '{real}' \"$@\"\n",
+                log = log.display(),
+                armed = armed.display(),
+                parked = parked.display(),
+                released = released.display(),
+                real = real.display(),
+            ),
+        );
+        let path = std::env::join_paths(std::iter::once(tools).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap()))).unwrap();
+        let mut child = Command::new(env!("CARGO_BIN_EXE_projections"))
+            .args(["serve", "--stdio", "-C"])
+            .arg(&repo)
+            .env("PATH", path)
+            .env("PROJECTIONS_CACHE_DIR", root.join("cache"))
+            .env("PROJECTIONS_INSPECTOR_ASSETS", root.join("assets"))
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        // Lets the watcher go even when an assertion fails, so the backend can exit.
+        struct Release(std::path::PathBuf);
+        impl Drop for Release {
+            fn drop(&mut self) {
+                let _ = fs::write(&self.0, "");
+            }
+        }
+        let mut input = child.stdin.take().unwrap();
+        let release = Release(released);
+        let mut output = BufReader::new(child.stdout.take().unwrap());
+        let mut call = |id: u64, method: &str, params: Value| -> Value {
+            writeln!(input, "{}", json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params})).unwrap();
+            input.flush().unwrap();
+            loop {
+                let mut line = String::new();
+                assert!(output.read_line(&mut line).unwrap() > 0, "the backend exited");
+                let message: Value = serde_json::from_str(&line).unwrap();
+                if message["id"] == id {
+                    return message["result"].clone();
+                }
+            }
+        };
+        let logged = || fs::read_to_string(&log).map_or(0, |text| text.lines().count());
+        call(1, "initialize", json!({}));
+        let mut list = |id: u64| {
+            let response = call(id, "request", json!({"method": "GET", "path": "/api/definitions?ref=working-tree"}));
+            assert_eq!(response["status"], 200, "{response}");
+            let policies = response["body"]["policies"].as_array().unwrap();
+            assert_eq!(policies.len(), renderers, "{response}");
+            assert!(policies.iter().all(|policy| policy["rendererRequiresTrust"] == true), "{response}");
+        };
+        // Whatever the first read starts once, before the watcher is parked.
+        list(2);
+        fs::write(&armed, "").unwrap();
+        let deadline = std::time::Instant::now() + Duration::from_secs(60);
+        while !parked.exists() {
+            assert!(std::time::Instant::now() < deadline, "the working-tree watcher never ran Git");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let before = logged();
+        list(3);
+        let listed = logged() - before;
+        drop(release);
+        drop(input);
+        child.wait().unwrap();
+        let _ = fs::remove_dir_all(&root);
+        listed
+    };
+    let (one, six) = (git_processes(1), git_processes(6));
+    assert_eq!(six, one, "{one} Git processes listing one custom renderer, {six} listing six");
+}
+
+/// An idle backend's working-tree watcher runs one Git process a poll, `git status`: where the default branch is
+/// comes from Git again only once the refs change, not every half second.
+#[test]
+#[cfg(unix)]
+fn an_idle_working_tree_poll_runs_only_git_status() {
+    use std::io::{BufRead, BufReader, Write};
+    let real = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+        .map(|directory| directory.join("git"))
+        .find(|file| file.is_file())
+        .unwrap()
+        .canonicalize()
+        .unwrap();
+    let root = std::env::current_dir()
+        .unwrap()
+        .join("target")
+        .join(format!("idle-git-test-{}", Uuid::new_v4()));
+    let repo = root.join("repo");
+    assets(&root.join("assets"));
+    fs::create_dir_all(&repo).unwrap();
+    fs::write(repo.join("README.md"), "# Idle\n").unwrap();
+    git(&repo, &["init", "--quiet", "--initial-branch=main"]);
+    git(&repo, &["add", "."]);
+    git(&repo, &["commit", "--quiet", "-m", "Start"]);
+    git(&repo, &["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    git(&repo, &["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"]);
+    // Refs written long ago, as a repository's usually are: just-written ones are read again until they are older.
+    fn backdate(path: &Path) {
+        fs::File::open(path)
+            .unwrap()
+            .set_modified(std::time::SystemTime::now() - Duration::from_secs(3600))
+            .unwrap();
+        for entry in fs::read_dir(path).unwrap().flatten() {
+            if entry.file_type().unwrap().is_dir() {
+                backdate(&entry.path());
+            }
+        }
+    }
+    backdate(&repo.join(".git/refs"));
+    let tools = root.join("tools");
+    let log = root.join("git.log");
+    fs::create_dir_all(&tools).unwrap();
+    test_support::write_executable(
+        &tools.join("git"),
+        &format!("#!/bin/sh\necho \"$*\" >> '{}'\nexec '{}' \"$@\"\n", log.display(), real.display()),
+    );
+    let path = std::env::join_paths(std::iter::once(tools).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap()))).unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_projections"))
+        .args(["serve", "--stdio", "-C"])
+        .arg(&repo)
+        .env("PATH", path)
+        .env("PROJECTIONS_CACHE_DIR", root.join("cache"))
+        .env("PROJECTIONS_INSPECTOR_ASSETS", root.join("assets"))
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut input = child.stdin.take().unwrap();
+    let mut output = BufReader::new(child.stdout.take().unwrap());
+    writeln!(
+        input,
+        "{}",
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+    )
+    .unwrap();
+    input.flush().unwrap();
+    loop {
+        let mut line = String::new();
+        assert!(output.read_line(&mut line).unwrap() > 0, "the backend exited");
+        if serde_json::from_str::<Value>(&line).unwrap()["id"] == 1 {
+            break;
+        }
+    }
+    // Startup fingerprints the working tree once, and then each poll does: the first is startup's, the rest polls'.
+    let status = |line: &&str| line.split(' ').any(|word| word == "status");
+    let deadline = std::time::Instant::now() + Duration::from_secs(60);
+    let logged = loop {
+        // No Git has run yet when there is no log.
+        let logged = match fs::read_to_string(&log) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+            read => read.unwrap(),
+        };
+        if logged.lines().filter(status).count() >= 6 {
+            break logged;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the working-tree watcher stopped polling:\n{logged}"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    drop(input);
+    child.wait().unwrap();
+    let _ = fs::remove_dir_all(&root);
+    // From the third poll on, nothing of startup's can still be running.
+    let third = logged.lines().enumerate().filter(|(_, line)| status(line)).nth(3).unwrap().0;
+    let idle: Vec<&str> = logged.lines().skip(third).collect();
+    assert!(
+        idle.iter().all(status),
+        "idle polls ran more Git than git status:\n{}",
+        idle.join("\n")
+    );
 }

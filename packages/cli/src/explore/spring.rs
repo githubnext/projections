@@ -16,9 +16,22 @@ use std::path::Path;
 use std::sync::LazyLock;
 
 mod projects;
+use super::policies::{Outcome, Policy, configuration};
+use super::steps::Toolchain;
 pub(super) use projects::candidates;
 
 const EXTRACTOR: &str = "spring-di";
+
+/// Proposed only for a Spring Boot project, per application project ([`candidates`]) or naming the one.
+pub(super) const POLICIES: &[Policy] = &[Policy::template(EXTRACTOR)
+    .detect(|scan, matched| applications(scan.id, scan.root, scan.detectable, matched))
+    .applies(|scan, matched| !excluded(scan.id, scan.root, scan.listing.files, matched))
+    .propose(|scan, matched| {
+        let found = candidates(scan.descriptor, scan.root, scan.listing.files, &matched, scan.authored);
+        Outcome::or_template(found, matched)
+    })
+    .prepare(|definition, scan, matched, _| configuration(prepare(definition, scan.id, scan.root, scan.listing.files, matched)))
+    .toolchain(Toolchain::Java)];
 
 /// Bytes read at most from one file, for the Spring Boot evidence.
 const MAX_FILE: u64 = 1024 * 1024;

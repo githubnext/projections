@@ -5,7 +5,7 @@ import type {FixtureScenario} from '../../types.js'
 import {ChecksList} from './checks.js'
 import type {ScenarioChecks} from './checks.js'
 import type {extractionChoices} from './catalog.js'
-import {plural} from '../../plural.js'
+import {countWords, plural} from '../../plural.js'
 
 /** The Checks panel: run the built-in checks on this scenario or every one, rerun on change, and the results. */
 export function ChecksPanel({
@@ -53,7 +53,7 @@ export function ChecksPanel({
             : !scenarioChecks
               ? 'The invariants the renderer harness enforces, run against this renderer.'
               : failed
-                ? `${plural(failed, 'check')} failed.`
+                ? `${plural(failed, countWords.check)} failed.`
                 : 'Every check passed.'}
         </p>
       </div>

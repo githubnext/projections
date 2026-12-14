@@ -23,11 +23,13 @@
 //! Any other imported extraction is reused but labelled imported
 //! (`official: false`), because nothing confirms the run its manifest names.
 
+mod contract;
 mod github;
 mod index;
 
 use crate::{artifact, runtime::Runner};
 use anyhow::{Context, Result, ensure};
+use contract::CONTRACT;
 use index::{Index, extractions};
 use serde_json::{Value, json};
 use std::{
@@ -36,8 +38,6 @@ use std::{
     path::{Path, PathBuf},
     sync::Mutex,
 };
-
-const MANIFEST: &str = "projections.artifact.json";
 
 /// The run an artifact came from, and how that was established:
 /// `authentication` is `download` or `attestation`, or `None` for an
@@ -225,7 +225,7 @@ impl Artifacts {
         let github = (self.download && !self.directories.is_empty()).then(|| github::GitHub::new(runner, &self.workflows));
         let mut held = Index::default();
         for directory in &self.directories {
-            let manifest_path = directory.join(MANIFEST);
+            let manifest_path = directory.join(&CONTRACT.manifest);
             let manifest = manifest(directory)?;
             let claimed = Origin {
                 repository: format!(
@@ -312,7 +312,7 @@ fn cached(runner: &Runner) -> Vec<PathBuf> {
         .flatten()
         .flatten()
         .map(|entry| entry.path())
-        .filter(|path| path.join(MANIFEST).is_file())
+        .filter(|path| path.join(&CONTRACT.manifest).is_file())
         .collect()
 }
 
@@ -323,16 +323,28 @@ fn downloads(runner: &Runner) -> Result<PathBuf> {
         .join(crate::extraction_cache::repository_name(&runner.common_directory()?)))
 }
 
-/// An artifact directory's manifest. A directory without one, or with an
-/// invalid one, is an error naming it.
+/// An artifact directory's manifest, of a version the artifact contract
+/// says the CLI reads and within what it imports. A directory without one,
+/// or with an invalid one, is an error naming it.
 fn manifest(directory: &Path) -> Result<Value> {
-    let manifest_path = directory.join(MANIFEST);
-    let manifest = artifact::parse(std::str::from_utf8(&artifact::read_artifact(&manifest_path, 1024 * 1024)?)?)
-        .with_context(|| format!("Invalid CI artifact manifest {}", manifest_path.display()))?;
+    let manifest_path = directory.join(&CONTRACT.manifest);
+    let limits = CONTRACT.import();
+    let manifest = artifact::parse(std::str::from_utf8(&artifact::read_artifact(
+        &manifest_path,
+        limits.manifest_bytes,
+    )?)?)
+    .with_context(|| format!("Invalid CI artifact manifest {}", manifest_path.display()))?;
     ensure!(
-        manifest["format"] == "projections.artifact" && manifest["version"] == 0,
-        "{} is not a projections.artifact manifest",
+        manifest["format"] == "projections.artifact" && CONTRACT.readable(&manifest["version"]).is_some(),
+        "{} is not a projections.artifact manifest of a version this CLI reads",
         manifest_path.display()
+    );
+    let listed = manifest["projections"].as_array().map_or(0, Vec::len);
+    ensure!(
+        listed <= limits.projections,
+        "{} lists {listed} projections, more than the {} the CLI imports",
+        manifest_path.display(),
+        limits.projections
     );
     Ok(manifest)
 }

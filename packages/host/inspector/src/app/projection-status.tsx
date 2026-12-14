@@ -80,8 +80,7 @@ export function viewNotices({
   viewer: boolean
   subject?: ViewSubject | undefined
 }): string[] {
-  const lacking = (document: ExtractionDocument) => [missingInputNotice(document)].filter((notice): notice is string => Boolean(notice))
-  const missing = shownBefore && shownAfter ? missingInputNotices(shownBefore, shownAfter) : shownAfter ? lacking(shownAfter) : []
+  const missing = missingNotices(shownBefore, shownAfter)
   const others = [...new Set([...reported, ...missing])]
     .filter(notice => !subject || !isAttributionNotice(subject, notice))
     .filter(notice => !viewer || !mentionsPath(notice))
@@ -146,4 +145,10 @@ export function switcherModel({
   const presented = connected ? projection : (document?.projection.id ?? artifactProjections[0]?.id ?? '')
   const failing = items.filter(item => item.id !== presented && item.status === 'failed').length
   return {items, presented, failing}
+}
+
+/** The notices for inputs the shown extractions lacked: across the pair when both show, else the one side's. */
+function missingNotices(before: ExtractionDocument | undefined, after: ExtractionDocument | undefined): string[] {
+  if (before && after) return missingInputNotices(before, after)
+  return after ? [missingInputNotice(after)].filter((notice): notice is string => Boolean(notice)) : []
 }

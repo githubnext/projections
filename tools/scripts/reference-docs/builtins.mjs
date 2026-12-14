@@ -54,7 +54,7 @@ function fillRegions(file, text, regions) {
   })
   const missing = Object.keys(regions).filter(name => !seen.has(name))
   if (missing.length) {
-    fail(`${file}: add the generated region${missing.length > 1 ? 's' : ''} ${missing.map(name => `"${name}"`).join(', ')}`)
+    fail(`${file}: add the generated ${missing.length > 1 ? 'regions' : 'region'} ${missing.map(name => `"${name}"`).join(', ')}`)
   }
   return filled
 }
@@ -154,7 +154,8 @@ export async function builtins() {
       ['Renderer', 'What it draws', 'Also answers to'],
       found.map(({pkg, manifest}) => [
         link(builtinPage.renderer(manifest.name), manifest.title),
-        sentence(pkg.description.replace(/^Built-in Projections [^:]*renderer:\s*/iu, '').replace(/^./u, first => first.toUpperCase())),
+        // What follows the package's `Built-in Projections … renderer:` prefix, as written.
+        sentence(pkg.description.replace(/^Built-in Projections [^:]*renderer:\s*/iu, '')),
         manifest.handles
           .filter(handle => handle !== manifest.name)
           .map(code)

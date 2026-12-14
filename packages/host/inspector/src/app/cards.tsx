@@ -9,6 +9,7 @@ import {failureMessage} from '../notices.js'
 import {refName} from './revisions.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {noop} from '../noop.js'
+import {copiedCardMs, failureDiagnosticsListed} from '../constants.js'
 
 /**
  * A dismissible one-line tip in its own row (never over content), remembered as dismissed under `storageKey`.
@@ -65,7 +66,7 @@ function CopyButton({text, label}: {text: string; label: string}) {
         void copyText(host, text)
           .then(() => {
             setCopied(true)
-            setTimeout(() => setCopied(false), 1500)
+            setTimeout(() => setCopied(false), copiedCardMs)
           })
           .catch(noop)
       }}
@@ -78,7 +79,7 @@ function CopyButton({text, label}: {text: string; label: string}) {
 
 /**
  * The main view's empty state when trust is the one thing needed: what would run (the extractor's command, and a
- * custom renderer that differs from the default branch's), and how to allow it. The runner's `--trust` is the grant, so
+ * custom renderer), and how to allow it. The runner's `--trust` is the grant, so
  * the page can only say how to get it; saved artifacts and built-in extractors work without it.
  */
 export function TrustPrompt({command, renderer}: {command: string | undefined; renderer: string | undefined}) {
@@ -98,8 +99,7 @@ export function TrustPrompt({command, renderer}: {command: string | undefined; r
       )}
       {renderer && (
         <p className="pj:text-muted-foreground">
-          Its custom renderer <code className="pj:font-mono">{renderer}</code> is repository code that differs from the default
-          branch&apos;s.
+          Its custom renderer <code className="pj:font-mono">{renderer}</code> is repository code.
         </p>
       )}
       <p className="pj:text-muted-foreground">
@@ -135,12 +135,7 @@ export function SetupCard({
           <h2 className="pj:text-sm pj:font-semibold">Make a projection of this codebase</h2>
           <p className="pj:text-muted-foreground">
             This repository defines no projections yet
-            {showing.length === 1
-              ? `, so the built-in ${showing[0]} projection is shown below`
-              : showing.length
-                ? `, so the built-in ${showing.slice(0, -1).join(', ')} and ${showing.at(-1)} projections are shown below`
-                : ''}
-            . Scaffold one, then have your coding agent build it: the preview updates as it saves.
+            {builtInsShown(showing)}. Scaffold one, then have your coding agent build it: the preview updates as it saves.
           </p>
           <p>
             Start with what fits already:{' '}
@@ -198,13 +193,7 @@ export function FailureCard({
 }) {
   const diagnostics = job?.diagnostics ?? []
   const errors = diagnostics.filter(item => item.severity === 'error')
-  const shown = errors.length
-    ? errors
-    : diagnostics.length
-      ? diagnostics
-      : error
-        ? [{severity: 'error', code: 'RUNNER_ERROR', message: error} as Diagnostic]
-        : []
+  const shown = shownDiagnostics(errors, diagnostics, error)
   return (
     <section
       role="alert"
@@ -219,10 +208,7 @@ export function FailureCard({
           <h2 className="pj:text-sm pj:font-semibold">
             {side} (<code className="pj:font-mono">{refName(reference)}</code>) didn&apos;t extract
           </h2>
-          <p className="pj:text-muted-foreground">
-            {previous ? 'Showing its last extraction that succeeded. ' : other ? `Showing ${other} alone. ` : ''}Saving a fix extracts it
-            again.
-          </p>
+          <p className="pj:text-muted-foreground">{meanwhileShown(previous, other)}Saving a fix extracts it again.</p>
         </div>
         {onRetry && (
           <Button type="button" size="sm" variant="outline" className="pj:h-7" onClick={onRetry}>
@@ -239,7 +225,7 @@ export function FailureCard({
       </div>
       {shown.length > 0 && (
         <ul className="pi-failure-diagnostics pj:flex pj:flex-col pj:gap-1">
-          {keyed(shown.slice(0, 8), diagnostic => `${diagnostic.code}:${diagnostic.path}:${diagnostic.message}`).map(
+          {keyed(shown.slice(0, failureDiagnosticsListed), diagnostic => `${diagnostic.code}:${diagnostic.path}:${diagnostic.message}`).map(
             ([key, diagnostic]) => (
               <li key={key} className="pj:flex pj:min-w-0 pj:flex-col">
                 <span className="pj:flex pj:flex-wrap pj:items-baseline pj:gap-x-2">
@@ -254,7 +240,9 @@ export function FailureCard({
               </li>
             ),
           )}
-          {shown.length > 8 && <li className="pj:text-muted-foreground">{shown.length - 8} more in the Diagnostics panel</li>}
+          {shown.length > failureDiagnosticsListed && (
+            <li className="pj:text-muted-foreground">{shown.length - failureDiagnosticsListed} more in the Diagnostics panel</li>
+          )}
         </ul>
       )}
     </section>
@@ -286,4 +274,28 @@ export function InvalidDefinitions({invalid}: {invalid: readonly InspectorInvali
       </AlertDescription>
     </Alert>
   )
+}
+
+/** Which built-in projections show below a repository that defines none, as a clause: one, several, or none. */
+function builtInsShown(showing: readonly string[]): string {
+  if (!showing.length) return ''
+  if (showing.length === 1) return `, so the built-in ${showing[0]} projection is shown below`
+  return `, so the built-in ${showing.slice(0, -1).join(', ')} and ${showing.at(-1)} projections are shown below`
+}
+
+/** The diagnostics a failure card lists: its errors, else every diagnostic, else the request's own failure. */
+function shownDiagnostics(
+  errors: readonly Diagnostic[],
+  diagnostics: readonly Diagnostic[],
+  error: string | undefined,
+): readonly Diagnostic[] {
+  if (errors.length) return errors
+  if (diagnostics.length) return diagnostics
+  return error ? [{severity: 'error', code: 'RUNNER_ERROR', message: error} as Diagnostic] : []
+}
+
+/** What a failed side's card says shows meanwhile: its last extraction that succeeded, or the other side alone. */
+function meanwhileShown(previous: boolean, other: string | undefined): string {
+  if (previous) return 'Showing its last extraction that succeeded. '
+  return other ? `Showing ${other} alone. ` : ''
 }

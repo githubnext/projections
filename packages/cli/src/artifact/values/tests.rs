@@ -51,10 +51,28 @@ fn validation_errors_name_their_field() {
             json!({"options": {"order": {"by": "dependents"}}}),
             json!({"options": {"order": {"by": "dependents"}}}),
         ),
+        // A built-in comparator's ID stays as written, as a built-in renderer's name does.
+        (json!("api-compatibility"), json!("api-compatibility")),
+        (
+            json!({"builtin": "api-compatibility", "options": {"ecosystem": "go"}}),
+            json!({"builtin": "api-compatibility", "options": {"ecosystem": "go"}}),
+        ),
     ] {
         let definition =
             validate_definition(&json!({"id": "x", "extractor": "repository-map", "renderer": "graph", "comparator": comparator})).unwrap();
         assert_eq!(definition["comparator"], normalized);
+    }
+    for (comparator, pointer) in [
+        (json!({"builtin": "no-such-comparator"}), "/comparator/builtin"),
+        (
+            json!({"builtin": "api-compatibility", "file": "x.comparator.yaml"}),
+            "/comparator/file",
+        ),
+        (json!("no-such-comparator"), "/comparator"),
+    ] {
+        let error = validate_definition(&json!({"id": "x", "extractor": "repository-map", "renderer": "graph", "comparator": comparator}))
+            .unwrap_err();
+        assert_eq!(error_pointer(&error).as_deref(), Some(pointer), "{comparator}: {error:#}");
     }
     let error = validate_definition(&json!({"id": "x", "extractor": "repository-map", "renderer": "graph", "colour": 1})).unwrap_err();
     assert_eq!(error_pointer(&error).as_deref(), Some("/colour"));
@@ -82,4 +100,126 @@ fn a_definition_may_name_its_schema_for_editors() {
     named["$schema"] = json!(schema);
     // Accepted, and left out of the normalized definition, so the digest is the same with or without it.
     assert_eq!(validate_definition(&named).unwrap(), validate_definition(&bare).unwrap());
+}
+
+#[test]
+fn a_new_extraction_records_its_built_ins_default_noun_unless_the_definition_declares_one() {
+    let recorded = |extractor: &str, presentation: Value| {
+        let mut definition = json!({"id": "x", "extractor": extractor, "renderer": "graph"});
+        if !presentation.is_null() {
+            definition["presentation"] = presentation;
+        }
+        let definition = validate_definition(&definition).unwrap();
+        // Validating keeps what the definition declares: a saved document's definition reads as it was recorded.
+        assert_eq!(validate_definition(&definition).unwrap(), definition);
+        crate::artifact::recorded_definition(&definition)["presentation"].clone()
+    };
+    let flow = json!({"singular": "request flow", "plural": "request flows"});
+    assert_eq!(recorded("go-request-flows", Value::Null), json!({"noun": flow}));
+    // Its other presentation settings stay beside the default.
+    assert_eq!(
+        recorded("go-request-flows", json!({"mode": "diff"})),
+        json!({"mode": "diff", "noun": flow})
+    );
+    // The definition's own noun replaces the default.
+    let endpoint = json!({"singular": "endpoint", "plural": "endpoints"});
+    assert_eq!(recorded("go-request-flows", json!({"noun": endpoint})), json!({"noun": endpoint}));
+    // A built-in without a default, and a command, have none.
+    assert_eq!(recorded("repository-map", Value::Null), Value::Null);
+    let command = validate_definition(&json!({"id": "x", "extractor": {"command": ["node", "x.mjs"]}, "renderer": "graph"})).unwrap();
+    assert!(crate::artifact::recorded_definition(&command).get("presentation").is_none());
+    // Validating a definition never adds the default.
+    assert!(
+        validate_definition(&json!({"id": "x", "extractor": "go-request-flows", "renderer": "graph"}))
+            .unwrap()
+            .get("presentation")
+            .is_none()
+    );
+}
+
+#[test]
+fn a_new_extraction_records_its_built_ins_field_phrases_where_the_definition_declares_none() {
+    let recorded = |extractor: &str, presentation: Value| {
+        let mut definition = json!({"id": "x", "extractor": extractor, "renderer": "dependencies"});
+        if !presentation.is_null() {
+            definition["presentation"] = presentation;
+        }
+        let definition = validate_definition(&definition).unwrap();
+        assert_eq!(validate_definition(&definition).unwrap(), definition);
+        crate::artifact::recorded_definition(&definition)["presentation"]["kinds"].clone()
+    };
+    let requires = json!({"version": {"phrase": "requires"}});
+    let npm = recorded("workspace-dependencies", Value::Null);
+    for kind in ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"] {
+        assert_eq!(npm[kind], json!({"fields": requires}), "{kind}");
+    }
+    assert_eq!(
+        recorded("go-dependencies", Value::Null),
+        json!({"depends-on": {"fields": requires}})
+    );
+    assert_eq!(
+        recorded("composer-dependencies", Value::Null)["replaces"],
+        json!({"fields": {"version": {"phrase": "replaces"}}})
+    );
+    // The definition's own phrase wins, and its other settings for the kind and field stay beside the default.
+    let own = recorded(
+        "workspace-dependencies",
+        json!({"kinds": {
+            "dependencies": {"color": "blue", "fields": {"version": {"phrase": "wants"}}},
+            "devDependencies": {"color": "teal", "fields": {"resolved": {}}},
+        }}),
+    );
+    assert_eq!(
+        own["dependencies"],
+        json!({"color": "blue", "fields": {"version": {"phrase": "wants"}}})
+    );
+    assert_eq!(
+        own["devDependencies"],
+        json!({"color": "teal", "fields": {"resolved": {}, "version": {"phrase": "requires"}}})
+    );
+    // Dependencies that carry no requirement have none.
+    for extractor in [
+        "cargo-dependencies",
+        "nuget-dependencies",
+        "swift-package-dependencies",
+        "repository-map",
+    ] {
+        assert_eq!(recorded(extractor, Value::Null), Value::Null, "{extractor}");
+    }
+    // A definition that presents as many kinds as it may gets no more.
+    let full: serde_json::Map<String, Value> = (0..64).map(|index| (format!("kind{index}"), json!({"color": "blue"}))).collect();
+    let kinds = recorded("go-dependencies", json!({"kinds": full}));
+    assert_eq!(kinds.as_object().unwrap().len(), 64);
+    assert!(kinds.get("depends-on").is_none());
+}
+
+#[test]
+fn a_kinds_field_phrases_are_validated() {
+    let presenting = |fields: Value| {
+        validate_definition(&json!({
+            "id": "x", "extractor": "repository-map", "renderer": "graph",
+            "presentation": {"kinds": {"depends-on": {"fields": fields}}},
+        }))
+    };
+    let accepted = presenting(json!({"version": {"phrase": "requires"}})).unwrap();
+    assert_eq!(
+        accepted["presentation"]["kinds"]["depends-on"]["fields"],
+        json!({"version": {"phrase": "requires"}})
+    );
+    for (fields, message) in [
+        (json!({"version": {"phrase": " "}}), "phrase must be text of 1 to 64 characters"),
+        (
+            json!({"version": {"phrase": "x".repeat(65)}}),
+            "phrase must be text of 1 to 64 characters",
+        ),
+        (json!({"version": {"noun": "range"}}), "noun"),
+        (json!({"": {"phrase": "requires"}}), "invalid field"),
+        (
+            Value::Object((0..17).map(|index| (format!("f{index}"), json!({"phrase": "requires"}))).collect()),
+            "at most 16 fields",
+        ),
+    ] {
+        let error = presenting(fields.clone()).unwrap_err();
+        assert!(format!("{error:#}").contains(message), "{fields}: {error:#}");
+    }
 }

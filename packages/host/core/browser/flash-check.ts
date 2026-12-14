@@ -59,7 +59,8 @@ export interface LightSample {
 export async function lightShares(page: Page, analyzer: Page): Promise<LightSample[]> {
   const boxes = await page.locator('iframe.ph-frame').evaluateAll(frames =>
     frames
-      .filter(frame => Number(getComputedStyle(frame).opacity) > 0)
+      // Shown frames only: not the before pane the stage keeps, hidden, while one frame shows.
+      .filter(frame => Number(getComputedStyle(frame).opacity) > 0 && getComputedStyle(frame).visibility !== 'hidden')
       .map(frame => {
         const box = frame.getBoundingClientRect()
         return {

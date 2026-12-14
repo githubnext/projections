@@ -1,6 +1,6 @@
 import {rendererLimits} from '@githubnext/projections-renderer-sdk/protocol'
 import type {RendererFrameEvent, RendererFrameStatus} from './types.js'
-import {unansweredLoadMs} from '../constants.js'
+import {msPerSecond, unansweredLoadMs} from '../constants.js'
 export {unansweredLoadMs} from '../constants.js'
 
 /**
@@ -45,8 +45,12 @@ export class FrameLifecycle {
     this.readyTimer = this.startReadyTimer()
   }
 
+  /** Whether the frame has started opening its renderer's document another way (`rearm`). */
+  reopening = false
+
   /** The frame is opening its renderer's document another way: the renderer gets the full ready timeout again. */
   rearm(): void {
+    this.reopening = true
     this.view.clearTimeout(this.unansweredTimer)
     this.view.clearTimeout(this.readyTimer)
     this.readyTimer = this.startReadyTimer()
@@ -63,7 +67,7 @@ export class FrameLifecycle {
   private startReadyTimer(): number {
     return this.view.setTimeout(() => {
       if (this.status !== 'loading') return
-      if (!this.retry()) this.fail(`The renderer did not become ready within ${this.readyTimeoutMs / 1000} seconds`)
+      if (!this.retry()) this.fail(`The renderer did not become ready within ${this.readyTimeoutMs / msPerSecond} seconds`)
     }, this.readyTimeoutMs)
   }
 

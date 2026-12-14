@@ -1,13 +1,20 @@
 import type {DependencyInjectionExtraction} from '@githubnext/projections-schemas'
-import {compareIds, type ComparisonModel, type IconName, type SummaryFactItem} from '@githubnext/projections-renderer-kit'
+import {compareIds, declaredKindNoun, type ComparisonModel, type IconName, type SummaryFactItem} from '@githubnext/projections-renderer-kit'
+import {declaredNouns} from './declared-nouns.js'
 import {facetNouns, unitFacets, type DiFacet} from './facets.js'
 import type {DiUnit} from './model.js'
 import {diComposition} from './union.js'
 
-function pluralOf(noun: string): string {
-  if (/[^aeiou]y$/u.test(noun)) return `${noun.slice(0, -1)}ies`
-  if (/(?:[sxz]|ch|sh)$/u.test(noun)) return `${noun}es`
-  return `${noun}s`
+/** A kind's declared words (`declaredNouns`), else the kind as written for any count: no plural is derived from it. */
+function declaredWords(kind: string): [string, string] {
+  const noun = declaredKindNoun(kind, undefined, declaredNouns)
+  return noun ? [noun.singular, noun.plural] : [kind, kind]
+}
+
+/** A rename fact's words for a kind (`declaredWords`): `services renamed`. */
+function renamedWords(kind: string): [string, string] {
+  const [one, other] = declaredWords(kind)
+  return [`${one} renamed`, `${other} renamed`]
 }
 
 /** A unit's kind, in the extraction's own words: a `service`, or an `implementation` no registration resolves. */
@@ -59,7 +66,7 @@ export function diFacts(model: ComparisonModel<DependencyInjectionExtraction>): 
     fact(
       `${kind}-renamed`,
       both.filter(unit => unit.renamed && unitKind(unit.unit) === kind),
-      [`${kind} renamed`, `${pluralOf(kind)} renamed`],
+      renamedWords(kind),
       'renamed',
     )
   }

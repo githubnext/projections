@@ -1,5 +1,31 @@
 import Type from 'typebox'
-import {kindColors, maxConfigurationGlobs, maxPathLength} from '../constants.js'
+import {
+  builtinComparators,
+  kindColors,
+  maxAttributeNameLength,
+  maxBuildOutputGlobs,
+  maxCommandArguments,
+  maxConfigurationGlobs,
+  maxDurationMs,
+  maxEntities,
+  maxExtractionBytes,
+  maxFieldPhraseLength,
+  maxKindFieldLength,
+  maxKindFields,
+  maxKindLength,
+  maxKindNounLength,
+  maxKinds,
+  maxPathLength,
+  maxPrepareStepIds,
+  maxRelevanceGlobs,
+  maxRendererOptions,
+  maxScopeEntries,
+  maxSources,
+  maxUpstreamExtractions,
+  maxVersionAttributes,
+  minDurationMs,
+  type BuiltinComparatorId as BuiltinId,
+} from '../constants.js'
 import {Data} from './extraction.js'
 import {Closed, define, Dictionary, MaxTimeoutMs} from './support.js'
 
@@ -20,14 +46,14 @@ export const RepositoryPath = define(
   'path',
   Type.String({
     minLength: 1,
-    maxLength: 1024,
+    maxLength: maxPathLength,
     description:
       "Relative to the definition's project (the directory holding its `.github/projections` or `.projections`); leading `../` segments leave a nested project.",
     pattern:
       '^(?:\\.\\.(?:/\\.\\.)*|(?:\\.\\./)*(?!\\.{1,2}(?:/|$))(?!.*/\\.{1,2}(?:/|$))(?!.*//)(?!.*/$)(?!.*[\\\\\\u0000-\\u001f\\u007f])[^/?#:][^?#:]*)$',
   }),
 )
-const Sources = define(document, 'sources', Type.Array(RepositoryPath, {maxItems: 256, uniqueItems: true}))
+const Sources = define(document, 'sources', Type.Array(RepositoryPath, {maxItems: maxSources, uniqueItems: true}))
 const NonEmpty = Type.String({minLength: 1})
 
 /** The JSON Schema of `DefaultComparatorOptions`, the definition schema's `$defs/defaultComparatorOptions`. */
@@ -67,7 +93,7 @@ export const UpstreamExtractorSchema = define(
 export const CommandExtractorSchema = Closed({
   command: Type.Array(Type.String({pattern: '^[^\\u0000]*$'}), {
     minItems: 1,
-    maxItems: 256,
+    maxItems: maxCommandArguments,
     prefixItems: [{type: 'string', minLength: 1, pattern: '^[^\\u0000]+$'}],
   }),
   access: Type.Optional(
@@ -82,7 +108,7 @@ export const CommandExtractorSchema = Closed({
       description:
         "Built-in extractions the command builds on, by name. The runner extracts each from the examined revision first, with the definition's scope and timeout, and passes them in the request's `upstream`, keyed by the same names.",
       minProperties: 1,
-      maxProperties: 8,
+      maxProperties: maxUpstreamExtractions,
       propertyNames: {pattern: '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$'},
     }),
   ),
@@ -90,7 +116,7 @@ export const CommandExtractorSchema = Closed({
 /** The JSON Schema of a `DefaultComparator`, `{options?}`. */
 export const DefaultComparatorSchema = Closed(
   {options: Type.Optional(DefaultComparatorOptionsSchema)},
-  {description: 'The default comparator, with its options. An object without `file` is always the default comparator.'},
+  {description: 'The default comparator, with its options. An object without `file` or `builtin` is always the default comparator.'},
 )
 /**
  * A comparator file's path, a `RepositoryPath` (relative to the project) named `comparator.yaml` or ending in
@@ -104,6 +130,25 @@ export const ComparatorFilePath = define(
       "A comparator file (`comparator.yaml` in the projection's folder, `.github/projections/<id>/comparator.yaml`, or any `<name>.comparator.yaml`; or `.yml`), relative to the definition's project: the custom comparator, run sandboxed over the default comparator.",
     allOf: [RepositoryPath, {type: 'string', pattern: '(?:^|[/.])comparator\\.ya?ml$'}],
   }),
+)
+/** A built-in comparator's ID (`builtinComparators`); the definition schema's `$defs/builtinComparator`. */
+export const BuiltinComparatorId = define(
+  document,
+  'builtinComparator',
+  Type.Unsafe<BuiltinId>({
+    type: 'string',
+    enum: [...builtinComparators],
+    description:
+      'A comparator that ships with the CLI, named by its ID as a built-in renderer is: `api-compatibility` classifies public-API changes as breaking, additive or compatible for review (never a CI gate).',
+  }),
+)
+/** The JSON Schema of a `BuiltinComparator`, `{builtin, options?}`. */
+export const BuiltinComparatorSchema = Closed(
+  {
+    builtin: BuiltinComparatorId,
+    options: Type.Optional(Data),
+  },
+  {description: 'A built-in comparator, with options it reads as `options`.'},
 )
 /** The JSON Schema of a `CustomComparator`, `{file, sources?, options?}`. */
 export const CustomComparatorSchema = Closed(
@@ -138,7 +183,40 @@ export const DeterminismClass = define(
   }),
 )
 
-const KindNounText = Type.String({minLength: 1, maxLength: 64, pattern: '\\S'})
+const KindNounText = Type.String({minLength: 1, maxLength: maxKindNounLength, pattern: '\\S'})
+
+/** The JSON Schema of a `ProjectionNoun`, the definition schema's `$defs/projectionNoun`. */
+export const ProjectionNounSchema = define(
+  document,
+  'projectionNoun',
+  Closed(
+    {singular: KindNounText, plural: KindNounText},
+    {
+      description:
+        'What the projection tracks, in the words for one and for any other count, such as `{"singular": "workflow", "plural": "workflows"}`. Viewers and the CLI scope a comparison without changes to it, as written: "No workflow changes". It replaces the default noun of a built-in extractor that has one; without either they name the projection\'s title: "No changes tracked by “CI”".',
+    },
+  ),
+)
+
+/** The JSON Schema of a `FieldPresentation`, the definition schema's `$defs/fieldPresentation`. */
+export const FieldPresentationSchema = define(
+  document,
+  'fieldPresentation',
+  Closed(
+    {
+      phrase: Type.Optional(
+        Type.String({
+          minLength: 1,
+          maxLength: maxFieldPhraseLength,
+          pattern: '\\S',
+          description:
+            "The words that join the item a relationship comes from to this field's change, on the card the relationship points to, exactly as written: `requires` reads `@acme/web requires ^5.1.0 → ^5.2.0`. Without one the card says the field by name, led by where it comes from: `← @acme/web version`.",
+        }),
+      ),
+    },
+    {description: "How viewers present one data field of the kind's items."},
+  ),
+)
 
 /** The JSON Schema of a `KindPresentation`, the definition schema's `$defs/kindPresentation`. */
 export const KindPresentationSchema = define(
@@ -155,8 +233,19 @@ export const KindPresentationSchema = define(
       noun: Type.Optional(
         Closed(
           {singular: KindNounText, plural: KindNounText},
-          {description: 'The words for one item and for any other count, such as `{"singular": "hidden key", "plural": "hidden keys"}`.'},
+          {
+            description:
+              'The words for one item and for any other count, such as `{"singular": "hidden key", "plural": "hidden keys"}`: counts and folds say them, and a graph card\'s kind line says the singular, exactly as written, before the renderer\'s own word for the kind.',
+          },
         ),
+      ),
+      fields: Type.Optional(
+        Dictionary(FieldPresentationSchema, {
+          description:
+            'How viewers present the data fields of its items, keyed by field name, such as `{"version": {"phrase": "requires"}}` for a dependency\'s version range.',
+          maxProperties: maxKindFields,
+          propertyNames: {minLength: 1, maxLength: maxKindFieldLength},
+        }),
       ),
     },
     {description: 'How viewers present one extraction kind.'},
@@ -172,9 +261,9 @@ export const KindsSchema = define(
   'kinds',
   Dictionary(KindPresentationSchema, {
     description:
-      "How viewers present extraction kinds, keyed by kind: a color for renderers that color items by kind, and the summary bar's noun. A kind's key also names the flag of that name (`data.flags`) where a renderer draws flags.",
-    maxProperties: 64,
-    propertyNames: {minLength: 1, maxLength: 256},
+      "How viewers present extraction kinds, keyed by kind: a color for renderers that color items by kind, the summary bar's noun, and how its data fields read. A kind's key also names the flag of that name (`data.flags`) where a renderer draws flags.",
+    maxProperties: maxKinds,
+    propertyNames: {minLength: 1, maxLength: maxKindLength},
   }),
 )
 
@@ -196,23 +285,24 @@ export const PresentationSettingsSchema = define(
       durationMs: Type.Optional(
         Type.Integer({
           description: 'Playback duration from before to after at 1× speed, in milliseconds. Omitted, it scales with the number of steps.',
-          minimum: 500,
-          maximum: 120_000,
+          minimum: minDurationMs,
+          maximum: maxDurationMs,
         }),
       ),
       rendererOptions: Type.Optional(
         Dictionary(Type.Union([Type.String(), Type.Number(), Type.Boolean()]), {
           description:
             "Initial values of the renderer's declared controls, keyed by control ID. Hosts ignore unknown IDs and invalid values, with a notice.",
-          maxProperties: 32,
+          maxProperties: maxRendererOptions,
           propertyNames: {pattern: '^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$'},
         }),
       ),
+      noun: Type.Optional(ProjectionNounSchema),
       kinds: Type.Optional(KindsSchema),
       versionAttributes: Type.Optional(
-        Type.Array(Type.String({minLength: 1, maxLength: 64}), {
+        Type.Array(Type.String({minLength: 1, maxLength: maxAttributeNameLength}), {
           minItems: 1,
-          maxItems: 16,
+          maxItems: maxVersionAttributes,
           uniqueItems: true,
           description:
             'The data attributes of entities and relationships that hold only versions, such as `["version"]` for a dependency graph. When a sweep (`projections explore --sweep`) ranks projections, a change that only moved the versions in these attributes counts as version-only, not as a change. Omitted, no change is version-only. Extractions, comparisons and pictures ignore it.',
@@ -293,9 +383,10 @@ export const DefinitionSchema = define(
       description: Type.Optional(NonEmpty),
       extractor: Type.Union([NonEmpty, CommandExtractorSchema]),
       comparator: Type.Optional(
-        Type.Union([ComparatorFilePath, CustomComparatorSchema, DefaultComparatorSchema], {
+        Type.Union([BuiltinComparatorId, ComparatorFilePath, BuiltinComparatorSchema, CustomComparatorSchema, DefaultComparatorSchema], {
           description:
-            'How changes are matched, explained and ordered. A string or an object with `file` names a custom comparator file (`comparator.yaml` or `<name>.comparator.yaml`); an object without `file` is the default comparator, with its options. Omitted, the default comparator with no options.',
+            "How changes are matched, explained and ordered. A built-in comparator's ID (`api-compatibility`) or an object with `builtin` names a comparator that ships with the CLI; " +
+            'a path or an object with `file` names a custom comparator file (`comparator.yaml` or `<name>.comparator.yaml`); an object with neither is the default comparator, with its options. Omitted, the default comparator with no options.',
         }),
       ),
       renderer: RendererReference,
@@ -307,7 +398,7 @@ export const DefinitionSchema = define(
           maxOutputBytes: Type.Optional(
             Type.Integer({
               minimum: 1,
-              maximum: 134_217_728,
+              maximum: maxExtractionBytes,
               description:
                 'The most the extractor may write to stdout, the extraction, in bytes: 64 MiB (67108864) by default, at most 128 MiB (134217728).',
             }),
@@ -315,7 +406,7 @@ export const DefinitionSchema = define(
           maxEntities: Type.Optional(
             Type.Integer({
               minimum: 1,
-              maximum: 250_000,
+              maximum: maxEntities,
               description: 'The most entities the extraction may hold: 50,000 by default, at most 250,000.',
             }),
           ),
@@ -324,9 +415,9 @@ export const DefinitionSchema = define(
           reproducibility: Type.Optional(ReproducibilityLevel),
           determinism: Type.Optional(DeterminismClass),
           scope: Type.Optional(
-            Type.Array(Type.String({minLength: 1, maxLength: 1024, pattern: '^[^/\\\\]([^\\\\]*[^/\\\\])?/?$'}), {
+            Type.Array(Type.String({minLength: 1, maxLength: maxPathLength, pattern: '^[^/\\\\]([^\\\\]*[^/\\\\])?/?$'}), {
               minItems: 1,
-              maxItems: 100,
+              maxItems: maxScopeEntries,
               description:
                 'Files, directories and globs the extractor reads, relative to the definition’s project, such as `["package.json", "adapters/*/package.json", "**/build.gradle.kts"]`: ' +
                 '`*` within a path segment, `**` across them, and a directory (or one a glob matches) holds everything in it. ' +
@@ -339,12 +430,12 @@ export const DefinitionSchema = define(
             Type.Array(
               Type.String({
                 minLength: 1,
-                maxLength: 1024,
+                maxLength: maxPathLength,
                 pattern: '^(?!/)(?!.*\\\\)(?!.*//)(?!(?:.*/)?\\.\\.?(?:/|$))[^\\u0000]+$',
               }),
               {
                 minItems: 1,
-                maxItems: 50,
+                maxItems: maxBuildOutputGlobs,
                 uniqueItems: true,
                 description:
                   "Globs, relative to the definition's project, naming files an earlier build step produces rather than files the repository tracks, such as `target/rewrite/datatables/**/*.csv`. " +
@@ -355,7 +446,7 @@ export const DefinitionSchema = define(
           ),
           prepare: Type.Optional(
             Type.Array(Type.String({pattern: '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$'}), {
-              maxItems: 50,
+              maxItems: maxPrepareStepIds,
               uniqueItems: true,
               description:
                 "The IDs of the environment's prepare steps the extractor needs before it reads another revision, run in the environment's order; `[]` runs none (the runner may still install a commit's Node packages). Omitted, every step runs. A step it names that a revision's environment doesn't declare is passed over.",
@@ -367,12 +458,12 @@ export const DefinitionSchema = define(
         Type.Array(
           Type.String({
             minLength: 1,
-            maxLength: 1024,
+            maxLength: maxPathLength,
             pattern: '^(?:\\.\\./)*(?!/)(?!.*\\\\)(?!.*//)(?!.*/$)(?!(?:.*/)?\\.\\.?(?:/|$))[^\\u0000]+$',
           }),
           {
             minItems: 1,
-            maxItems: 100,
+            maxItems: maxRelevanceGlobs,
             uniqueItems: true,
             description:
               'Globs, relative to the definition\'s project, naming the files whose changes may change what it shows, such as `["db/schema.rb", "config/routes.rb"]`: `*` within a path segment, `**` across them, and a directory holds everything in it. Leading `../` segments reach beyond a nested project. ' +

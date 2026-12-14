@@ -1,6 +1,7 @@
 // Driving the page as a person would, and reading where things are drawn, for tests (the `elements`, `press`, `click`,
 // `boxes` and `anchors` controls).
 import type {InspectorHandle} from '@githubnext/projections-inspector/mount'
+import {anchorWaitMs, elementText, listedElements, pagePollMs} from '../constants.ts'
 
 /** The first element matching `selector` (and containing `text`), for tests driving the page. */
 function find(selector: string, text?: string): HTMLElement {
@@ -13,8 +14,8 @@ function find(selector: string, text?: string): HTMLElement {
 
 /** The page's elements matching `selector`, as text and an attribute, for tests driving the page. */
 export function elements(selector: string, attribute?: string) {
-  return [...document.querySelectorAll(selector)].slice(0, 200).map(element => ({
-    text: element.textContent.trim().slice(0, 500),
+  return [...document.querySelectorAll(selector)].slice(0, listedElements).map(element => ({
+    text: element.textContent.trim().slice(0, elementText),
     ...(attribute ? {value: element.getAttribute(attribute)} : {}),
   }))
 }
@@ -69,9 +70,9 @@ export async function anchors(inspector: InspectorHandle) {
   for (const {id, step} of rows) {
     inspector.view()?.hover(id)
     let anchor = null
-    for (let waited = 0; waited < 2000 && !anchor; waited += 100) {
+    for (let waited = 0; waited < anchorWaitMs && !anchor; waited += pagePollMs) {
       await new Promise(resolve => {
-        setTimeout(resolve, 100)
+        setTimeout(resolve, pagePollMs)
       })
       anchor = inspector.view()?.anchorFor(id) ?? null
     }

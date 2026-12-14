@@ -7,6 +7,7 @@ import {canonical, defaultBinDir, firstOnPath, fromInvocation, onPathList} from 
 import {currentHost, findNode, isCheckout, launcherText, linkFileName, readLauncher, type Host} from '../lib/link.ts'
 import type {Finding} from './doctor.ts'
 import {UsageError} from './work/change-set.ts'
+import {launcherMode} from '../constants.ts'
 
 export interface LinkOptions {
   binDir?: string | undefined
@@ -45,6 +46,12 @@ function pathWarnings(binDir: string, path: string, host: Host): {warnings: stri
   return {warnings: [], next: []}
 }
 
+/** A link's outcome: only planned on a dry run; else unchanged when the link was already this one, or linked. */
+function linkOutcome(dryRun: boolean | undefined, unchanged: boolean): 'planned' | 'unchanged' | 'linked' {
+  if (dryRun) return 'planned'
+  return unchanged ? 'unchanged' : 'linked'
+}
+
 export function linkReport(root: string, options: LinkOptions, host: Host = currentHost()) {
   const checkout = canonical(root)
   const {binDir, path} = linkPath(options, host)
@@ -62,12 +69,12 @@ export function linkReport(root: string, options: LinkOptions, host: Host = curr
   if (!options.dryRun && !unchanged) {
     mkdirSync(binDir, {recursive: true})
     writeFileSync(path, text)
-    if (host.platform !== 'win32') chmodSync(path, 0o755)
+    if (host.platform !== 'win32') chmodSync(path, launcherMode)
   }
   const onPath = pathWarnings(binDir, path, host)
   warnings.push(...onPath.warnings)
   return {
-    status: options.dryRun ? ('planned' as const) : unchanged ? ('unchanged' as const) : ('linked' as const),
+    status: linkOutcome(options.dryRun, unchanged),
     path,
     checkout,
     node: {path: node.path, version: node.version},

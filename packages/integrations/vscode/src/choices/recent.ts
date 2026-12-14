@@ -1,5 +1,6 @@
 import type {SweepCell, SweepChange} from '@githubnext/projections-schemas/runner'
-import {plural} from '../plural.ts'
+import {countWords, plural} from '../plural.ts'
+import {isoDateLength, recentLimit, recentShortCommit} from '../constants.ts'
 
 /*
  * The Viewing view's model, which its quick pick shares: its rows (Current state, Uncommitted changes, Branch changes,
@@ -12,7 +13,7 @@ import {plural} from '../plural.ts'
 /** A revision as the Viewing view's rows show it: a commit's short SHA (7), the working tree, or a ref verbatim. */
 export function shortCommit(ref: string): string {
   if (ref === 'working-tree') return 'working tree'
-  return /^[0-9a-f]{40}$/u.test(ref) ? ref.slice(0, 7) : ref
+  return /^[0-9a-f]{40}$/u.test(ref) ? ref.slice(0, recentShortCommit) : ref
 }
 
 /** Markdown with what a commit subject or a name could make of it escaped. */
@@ -32,9 +33,6 @@ export interface RecentChange {
   /** The projections it changes, in the run's order, with how many changes each. */
   projections: {id: string; title: string; changes: number}[]
 }
-
-/** The most recent commits that change a projection the Viewing view lists. */
-export const recentLimit = 10
 
 /**
  * The recent commits that change any projection, newest first as the run lists them: each with the projections it
@@ -71,7 +69,7 @@ export function recentChanges(input: {
 
 /** What a recent commit changes, in a sentence: `Packages (3 changes), Cards (1 change)`. */
 export function changedProjections(change: Pick<RecentChange, 'projections'>): string {
-  return change.projections.map(item => `${item.title} (${plural(item.changes, 'change')})`).join(', ')
+  return change.projections.map(item => `${item.title} (${plural(item.changes, countWords.change)})`).join(', ')
 }
 
 /** A recent commit's tooltip: its subject, its commits, what it changes, its thumbnail when there is one. */
@@ -79,11 +77,16 @@ export function recentTooltip(change: RecentChange, thumbnail?: string): string 
   return [
     `**${escapeMarkdown(change.title)}**`,
     '',
-    `\`${shortCommit(change.before)}\` → \`${shortCommit(change.after)}\`${change.date ? ` · ${change.date.slice(0, 10)}` : ''}`,
+    `\`${shortCommit(change.before)}\` → \`${shortCommit(change.after)}\`${change.date ? ` · ${change.date.slice(0, isoDateLength)}` : ''}`,
     '',
     `Changes ${escapeMarkdown(changedProjections(change))}.`,
     ...(thumbnail ? ['', `![What it changes in ${escapeMarkdown(change.projections[0]!.title)}](${thumbnail})`] : []),
     '',
     'Click to show it in every projection tab.',
   ].join('\n')
+}
+
+/** Two revisions as a short fact for a recent change's row: `a1b2c3d → e4f5a6b`, `main → working tree`. */
+export function pairFact(pair: {before?: string; after: string}): string {
+  return pair.before ? `${shortCommit(pair.before)} → ${shortCommit(pair.after)}` : shortCommit(pair.after)
 }

@@ -2,12 +2,7 @@ import {useMemo} from 'react'
 import {DataTable, useTableProps, type DataTableColumn, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import {tableSortControls} from '@githubnext/projections-renderer-kit'
 import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
-import {
-  sentenceCase,
-  statisticsCount,
-  type CodeStatisticsScope,
-  type StatisticsKey,
-} from '@githubnext/projections-renderer-sdk/presentation'
+import {statisticsCount, type CodeStatisticsScope, type StatisticsKey} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {accepts} from './accepts.js'
 
@@ -29,7 +24,7 @@ function count(id: StatisticsKey, label: string, scope: CodeStatisticsScope): Da
  * sum), or for generic measurements each one's name, value and unit.
  */
 export function statisticsTableColumns(metrics: boolean, rows: string, scope: CodeStatisticsScope): DataTableColumn<Entity>[] {
-  const first: DataTableColumn<Entity> = {id: 'name', label: sentenceCase(rows), value: name, ...(metrics ? {font: measured} : {})}
+  const first: DataTableColumn<Entity> = {id: 'name', label: metrics ? rows : 'Language', value: name, ...(metrics ? {font: measured} : {})}
   // A measurement's unit is part of its meaning, and a unit that changes is a change of its own.
   const unit: DataTableColumn<Entity> = {
     id: 'unit',
@@ -79,7 +74,7 @@ export function StatisticsTable({
     <DataTable
       {...table}
       diff={props.diff && props.comparing}
-      label={metrics ? sentenceCase(rows) : 'Languages'}
+      label={metrics ? rows : 'Languages'}
       noun={metrics ? 'measurements' : 'languages'}
       columns={columns}
       rows={props.model.entities}

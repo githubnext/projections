@@ -77,7 +77,7 @@ export function exportedNames(root: string, path: string, seen = new Set<string>
   seen.add(path)
   const source = ts.createSourceFile(path, readFileSync(join(root, path), 'utf8'), ts.ScriptTarget.Latest, false)
   const names: string[] = []
-  const exported = (node: ts.Node) =>
+  const exported = (node: ts.Node): node is ts.HasModifiers & ts.Statement =>
     ts.canHaveModifiers(node) && (ts.getModifiers(node) ?? []).some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword)
   for (const statement of source.statements) {
     if (ts.isExportDeclaration(statement)) {
@@ -94,16 +94,14 @@ export function exportedNames(root: string, path: string, seen = new Set<string>
       }
     } else if (ts.isExportAssignment(statement)) names.push('default')
     else if (exported(statement)) {
-      const isDefault = (ts.getModifiers(statement as ts.HasModifiers) ?? []).some(
-        modifier => modifier.kind === ts.SyntaxKind.DefaultKeyword,
-      )
+      const isDefault = (ts.getModifiers(statement) ?? []).some(modifier => modifier.kind === ts.SyntaxKind.DefaultKeyword)
       if (isDefault) names.push('default')
       else if (ts.isVariableStatement(statement)) {
         for (const declaration of statement.declarationList.declarations) {
           if (ts.isIdentifier(declaration.name)) names.push(declaration.name.text)
         }
       } else {
-        const name = (statement as ts.DeclarationStatement).name
+        const name = ts.isDeclarationStatement(statement) ? statement.name : undefined
         if (name && ts.isIdentifier(name)) names.push(name.text)
       }
     }

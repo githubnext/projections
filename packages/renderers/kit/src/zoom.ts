@@ -9,14 +9,46 @@ export {zoomLimits, dotGridSpacing} from './constants.js'
  * zoom stay in the frame, and the stage scrolls to pan.
  */
 export const zoomControls = defineControls([
-  {id: 'zoom-out', label: 'Zoom out', type: 'action', icon: 'zoom-out', group: 'zoom'},
-  {id: 'zoom-fit', label: 'Fit to view', type: 'action', icon: 'fit', group: 'zoom'},
-  {id: 'zoom-in', label: 'Zoom in', type: 'action', icon: 'zoom-in', group: 'zoom'},
+  {id: 'zoom-out', label: 'Zoom out', type: 'action', icon: 'zoom-out', group: 'zoom', groupLabel: 'Zoom'},
+  {id: 'zoom-fit', label: 'Fit to view', type: 'action', icon: 'fit', group: 'zoom', groupLabel: 'Zoom'},
+  {id: 'zoom-in', label: 'Zoom in', type: 'action', icon: 'zoom-in', group: 'zoom', groupLabel: 'Zoom'},
 ])
 
 /** The largest zoom multiple for a stage fitted at `fit`. */
 export function maxZoom(fit: number): number {
   return fit > 0 ? Math.max(zoomLimits.max, zoomLimits.readable / fit) : zoomLimits.max
+}
+
+/** A drawn scale a stage keeps across a change of its content (`StageZoomOptions.hold`). */
+export interface HeldScale {
+  /** What the scale is held for: a new key holds it again, once. */
+  key: unknown
+  /** The drawn scale to keep, CSS px per content unit. */
+  scale: number
+  /** Whether a scale below the new content's fit is kept too, rather than raised to it. */
+  below?: boolean
+}
+
+/**
+ * The zoom that draws a held scale (`value`, a multiple of `fit`): within the zoom range (`clampZoom`), except that
+ * one held `below` the fit stays there, so the cards keep their size when the content shrinks below the view.
+ */
+export function heldZoom(value: number, fit: number, below = false): number {
+  const zoom = clampZoom(value, fit)
+  return below ? Math.min(zoom, value) : zoom
+}
+
+/**
+ * The zoom a step from `current` by `factor` (a zoom control's or the wheel's) lands on: within the zoom range
+ * (`clampZoom`), but never the other way from the step. Below the fit, where only a held scale puts it (`heldZoom`),
+ * zooming in steps towards the fit by `factor` and zooming out keeps the zoom, rather than either enlarging the drawing
+ * to the fit at once.
+ */
+export function stepZoom(current: number, factor: number, fit: number): number {
+  const stepped = current * factor
+  if (current < 1 && stepped < 1) return factor < 1 ? current : stepped
+  const next = clampZoom(stepped, fit)
+  return factor < 1 ? Math.min(current, next) : Math.max(current, next)
 }
 
 /** `value` within 1 (fitted) and `maxZoom(fit)`, rounded to a millionth so stepping back lands exactly. */
@@ -64,6 +96,8 @@ export interface StageZoom {
   scale: number
   /** Keeps the view where the caller just scrolled it, as though the person had: later changes of scale keep its middle. */
   keep: () => void
+  /** Whether the person has zoomed or panned since the view opened: until then it shows the opening view. */
+  moved: boolean
 }
 
 /** Where `useStageZoom` opens the view; by default fitted, or at the text floor when fitting draws text too small. */
@@ -86,9 +120,9 @@ export interface StageZoomOptions {
   /**
    * A drawn scale (CSS px per content unit) to keep: whenever `key` changes, the zoom becomes the multiple of the fit
    * that draws at `scale` (within the zoom range), as though the person had zoomed there, so a view that changes its
-   * content's size, and with it the fit, keeps its zoom.
+   * content's size, and with it the fit, keeps its zoom. `below` keeps a scale below the new fit too (see `heldZoom`).
    */
-  hold?: {key: unknown; scale: number}
+  hold?: HeldScale
 }
 
 /**
@@ -114,7 +148,12 @@ export interface DotGrid {
 export function dotGrid(scale: number, origin: {x: number; y: number}, spacing = dotGridSpacing): DotGrid {
   const step = spacing.units * scale
   const {from, to} = spacing.fade
-  const opacity = step >= from ? 1 : step <= to ? 0 : (step - to) / (from - to)
+  // Wholly drawn at `from` apart and wider, gone at `to` and closer, and fading linearly between.
+  const gridOpacity = () => {
+    if (step >= from) return 1
+    return step <= to ? 0 : (step - to) / (from - to)
+  }
+  const opacity = gridOpacity()
   const phase = (offset: number) => (step > 0 ? ((offset % step) + step) % step : 0)
   return {spacing: step, x: phase(origin.x), y: phase(origin.y), opacity: Math.round(opacity * 1000) / 1000}
 }

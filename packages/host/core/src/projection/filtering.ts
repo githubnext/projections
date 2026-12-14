@@ -4,7 +4,6 @@ import {
   regenerated,
   variedWithinTolerance,
   type ViewScope,
-  humanizeKind,
 } from '@githubnext/projections-renderer-sdk/presentation'
 import {rendererLimits, type FilterPayload, type SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Row, ViewSubject} from '../model.js'
@@ -48,7 +47,10 @@ export interface ScopeCounts {
 
 /** Items the Changes scope leaves out, by the summary bar's noun for them (`12 tables`). */
 export interface ScopeHidden {
-  noun: SummaryNoun
+  /** The figure's words; absent for a kind nothing names, which is written as written (`kindCountText`). */
+  noun?: SummaryNoun
+  /** The kind, for one without words. */
+  kind: string
   count: number
 }
 
@@ -181,12 +183,16 @@ function scopeHidden(rows: readonly Row[], summary: readonly SummaryFigure[]): S
   const figures = summary.filter(figure => figure.type === 'count')
   if (figures.length) {
     return figures
-      .map(figure => ({noun: figure.noun, count: rows.filter(row => rowInSummary(row, {kinds: figure.kinds})).length}))
+      .map(figure => ({
+        ...(figure.noun ? {noun: figure.noun} : {}),
+        kind: figure.kinds[0]?.kind ?? '',
+        count: rows.filter(row => rowInSummary(row, {kinds: figure.kinds})).length,
+      }))
       .filter(item => item.count > 0)
   }
   const kinds = new Map<string, number>()
   for (const row of rows) kinds.set(row.kind, (kinds.get(row.kind) ?? 0) + 1)
-  return [...kinds].map(([kind, count]) => ({noun: humanizeKind(kind), count}))
+  return [...kinds].map(([kind, count]) => ({kind, count}))
 }
 
 /** What the panes report they draw beyond the Changes scope (`PaneState.scopeContext`), together. */

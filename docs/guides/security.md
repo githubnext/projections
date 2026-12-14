@@ -2,10 +2,10 @@
 
 Because Projections visualizes code changes, it regularly deals with code you
 haven't reviewed yet—namely, a pull request's head. Its security model comes
-down to a single rule: **code from the revision you review runs freely; code
-that only a pull request's head supplies runs only when you explicitly trust
-it.** Six layers enforce that boundary, from where an extractor executes all the
-way to the page that displays the result.
+down to a single rule: **Projections' own code and declarative data run freely;
+repository code, on any revision, runs only when you explicitly trust it.** Six
+layers enforce that boundary, from where an extractor executes all the way to
+the page that displays the result.
 
 ## Threat model
 
@@ -57,10 +57,9 @@ executes repository code, so it only runs when you pass `--trust` (or
 
 A comparison evaluates both revisions using one definition, defaulting to the
 base revision's, so a pull request author can't rewrite how their own diff is
-explained. Custom renderers count as repository code too and require the same
-trust unless they are byte-identical to the default branch's bundle (Layer 4).
-For extra safety when reviewing someone else's PR locally, `projections pr`
-offers no way to grant trust at all.
+explained. Custom renderers count as repository code too and always require the
+same trust (Layer 4). For extra safety when reviewing someone else's PR locally,
+`projections pr` offers no way to grant trust at all.
 
 When you do trust a pull request's head in CI, trigger the workflow on the plain
 `pull_request` event (never `pull_request_target`) with no secrets, read-only
@@ -117,15 +116,11 @@ Even so, browsers can't stop a sandboxed frame from navigating itself, which
 could leak the extraction data it was handed. That makes choosing which renderer
 to run a trust decision. A custom renderer bundle is treated as repository code
 and requires `--trust` (a trusted workspace in VS Code, or `trust: true` in the
-Action), just like a custom extractor.
-
-The one exception is a bundle byte-identical to what the projection declares at
-the revision's merge base with the default branch (`refs/remotes/origin/HEAD`).
-Maintainers already merged that bundle, and it only sees data derived from the
-same repository. Checking out a pull request doesn't move the default branch, so
-any renderer added or modified in a PR still needs explicit trust. Without
-trust, viewers fall back to the built-in renderer for the extraction's schema
-with a notice, and `check` reports that the renderer checks need `--trust`.
+Action), just like a custom extractor. That holds for every revision, including
+a bundle already merged on the default branch: a renderer added or modified in a
+pull request and the one maintainers merged follow the same rule. Without trust,
+viewers fall back to the built-in renderer for the extraction's schema with a
+notice, and `check` reports that the renderer checks need `--trust`.
 
 When the CLI draws images or runs renderer checks, it starts a headless browser
 with the browser's own sandbox on, which also isolates the renderer's process
@@ -201,7 +196,7 @@ projections and run workflows or hosts:
 | Renderer sandbox | If you [embed Projections in your app](embedding.md#embedding-projections-in-your-own-app), serve renderer bundles with [the renderer response headers](host.md#serving-renderer-bundles) and never weaken the frame's sandbox or content security policy. Load custom renderers only when the repository is trusted, matching the CLI. |
 | Artifact digests | Don't add or edit files inside a `projections` artifact after the Action uploads it—an unlisted file rejects the whole artifact, and a modified document fails verification. Any custom viewer you build should verify documents with the Engine's loader. |
 | Hosted views | Grant a hosted view access only to repositories whose projections readers should be able to view. Artifacts expire according to your repository's retention settings. |
-| Agent viewer link | The viewer listens only on loopback behind a URL token that survives restarts ([agent viewer](../design/agent-viewer.md)). Treat that URL like a secret, since anyone on the same machine who has it can watch the repository's projections. Once shared, rotate it with `projections view stop --rotate`. |
+| Agent viewer link | The viewer listens only on loopback behind a URL token that is new every time a viewer starts ([agent viewer](../design/agent-viewer.md)). Treat that URL like a secret: anyone on the machine who has it can watch the repository's projections. Once shared, rotate it with `projections view stop --rotate`. |
 
 ## Component overview
 

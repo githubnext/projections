@@ -153,11 +153,11 @@ names, paths, routes, event names, resource addresses, and IDs—in the theme's
 monospace font while keeping human labels in sans. Wrap symbols in `Identifier`
 (or spread the SDK's `identifier` onto any HTML or SVG element) so kit CSS
 renders them in `--projections-font-family-mono` (1 px smaller in HTML). When a
-name sits beside change badges, wrap both in `NameLine` so the name truncates
-with an ellipsis (`<Identifier truncate>` puts the full text in its title) while
-the badges stay on the same line without wrapping or clipping. For mixed labels
-such as `GET /api/cart` or `Inter.woff2 (preloaded)`, `IdentifierText` renders
-only the detected code spans (`identifierParts`) in monospace.
+name sits beside change badges, wrap both in `NameLine`: the name wraps
+([wrap before truncating](renderer-kit-type.md#wrap-before-truncating)) while
+the badges keep their width. For mixed labels such as `GET /api/cart` or
+`Inter.woff2 (preloaded)`, `IdentifierText` renders only the detected code spans
+(`identifierParts`) in monospace.
 
 **Labels centred on their capitals.** A line box sets text a little high or low
 of its capitals, differently in each engine. Put a chip, bar or button's text in
@@ -280,13 +280,13 @@ asynchronously computes the layouts and returns a pure function
 `layouts` (every layout the transition interpolates between, for framing).
 
 A graph comparison computes three ELK layouts: the union of both revisions, plus
-Before and After laid out individually while inheriting the union's layers and
-in-layer order. The first step moves from Before to the union to open room for
-arrivals; intermediate steps hold the union while items fade in and out in
-place; the final step settles onto After (a single-step comparison moves
-directly from Before to After). Sharing layers and ordering keeps cards from
-passing through each other and lets every settled frame use its exact ELK
-routes.
+Before and After laid out in the union's layers and order. The first step moves
+from Before to the union to open room for arrivals; steps between hold the union
+(cards kept between their two places, relationships both ends draw alike between
+still cards on that course, so nothing moves away and back) while items fade in
+and out in place; the last step settles onto After (one step moves straight from
+Before to After). Shared layers and order keep cards from passing through each
+other; frames draw ELK's routes, redrawn only where the held union keeps a card.
 
 Edges are cubic Bézier chains (`Spline`) that morph by interpolating control
 points (subdividing the simpler chain first), while edges present on only one
@@ -360,11 +360,11 @@ Building a solid diff mode takes seven steps:
    footer, or `sr-only` text). Style removed relationships as dashed in the
    removed hue and added ones in the added hue (`edgePaint`).
 5. **Show every changed field verbatim, never only `Modified`.**
-   - `ValueChange({before, after, layout})` shows a changed attribute: the old
-     value struck through, then the new one, as `stacked` or `inline` pills or
-     as text. Long strings are cut at a word from where they differ, whole in
-     the tooltip; two lists show the members gained and lost (`SvgValueChange`
-     in SVG; `changes-shown` fails an item only marked modified).
+   - `ValueChange({before, after, layout})` shows a changed attribute, old
+     struck through, then new: pills or text, whole (`limit` cuts a dense row),
+     two lists as members gained and lost (`SvgValueChange` in SVG), on a line
+     `old → new` or `↳ new` under the old
+     ([change arrows](renderer-kit-components.md#change-arrows)).
    - `ChangePills({items, label, onSelect?, selectedId?})` renders changed list
      items as `+` / `−` / `~` chips (`Chip`), worded, beside plain unchanged
      ones. Pills with an `entityId` are selectable parts.
@@ -418,9 +418,9 @@ tall tab). These hooks let spatial renderers handle both cleanly:
   sends `stage-max-height` (`px` or `vh` from `viewport`), `useStageHeightCap()`
   and `contentHeightCap` cap the requested height so taller content fits the
   capped stage or opens at the floor and pans. It also reports `aspect` to the
-  host via `useContentAspect` (which custom-fitted renderers can call directly)
-  so side-by-side mode can stack wide content vertically.
-  `fitScale(size, stage, options)` exposes the pure math.
+  host via `useContentAspect` so side-by-side mode can stack wide content, and
+  `width` via `useContentWidth` so a hugging image can be as wide as the
+  content. `fitScale(size, stage, options)` exposes the pure math.
 - `useStageInset()` reads the host's `stage-inset` token in CSS px (or undefined
   when absent) so renderer content aligns with the host's page column. Kit stage
   padding (`--pk-stage-padding`, used by `ContentView` and `pk-stage`) defaults

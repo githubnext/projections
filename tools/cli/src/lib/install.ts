@@ -3,6 +3,8 @@
 import {existsSync, realpathSync} from 'node:fs'
 import {homedir} from 'node:os'
 import {delimiter, isAbsolute, join, parse, relative, resolve, sep} from 'node:path'
+import {devStampLength} from '../constants.ts'
+import {isRecord, isString, optional, recordOf, shape, type Guard} from './guards.ts'
 
 export const PACKAGE = '@githubnext/projections-sdk'
 /** The packed package, at a path that never changes, so `file:` references to it stay valid across updates. */
@@ -41,7 +43,7 @@ export function nextVersion(base: string, next = process.env.PROJECTIONS_NEXT_VE
 export function devVersion(base: string, commit: string, dirty: boolean, now = new Date()): string {
   // A numeric prerelease identifier can't have a leading zero; an all-digit hash gets git describe's `g` prefix.
   const id = /^\d+$/u.test(commit) ? `g${commit}` : commit
-  const stamp = now.toISOString().replaceAll(/\D/gu, '').slice(0, 14)
+  const stamp = now.toISOString().replaceAll(/\D/gu, '').slice(0, devStampLength)
   return `${nextVersion(base)}-dev.${id}${dirty ? `.dirty.${stamp}` : ''}`
 }
 
@@ -106,6 +108,13 @@ interface Manifest {
   [key: string]: unknown
 }
 
+/** A package.json, as far as installing reads and rewrites it. */
+export const isInstallManifest: Guard<Manifest> = shape({
+  dependencies: optional(recordOf(isString)),
+  devDependencies: optional(recordOf(isString)),
+  overrides: optional(isRecord),
+})
+
 /** A shell word: single-quoted, with embedded single quotes closed, escaped and reopened. */
 export function shellQuote(value: string): string {
   return `'${value.replaceAll("'", `'\\''`)}'`
@@ -113,6 +122,16 @@ export function shellQuote(value: string): string {
 
 /** The SDK's name before it was renamed `@githubnext/projections-sdk`. */
 export const FORMER_PACKAGE = '@githubnext/projections'
+
+/**
+ * A path as one word for the platform's shell: a plain one as it is, another quoted (Windows paths can't hold `"`). A
+ * backslash is a separator on Windows and an escape in a POSIX shell.
+ */
+function shellWord(path: string, platform: string): string {
+  const plain = platform === 'win32' ? /^[\w./:\\-]+$/u : /^[\w./:-]+$/u
+  if (plain.test(path)) return path
+  return platform === 'win32' ? `"${path}"` : shellQuote(path)
+}
 
 /**
  * Why a project that still depends on the SDK's former name can't be pointed at the tarball, with the fix: npm would
@@ -127,10 +146,7 @@ export function formerPackage(
   const fields = (['dependencies', 'devDependencies', 'overrides'] as const).filter(name => manifest[name]?.[FORMER_PACKAGE] !== undefined)
   if (!fields.length) return undefined
   const keys = fields.map(field => `"${field}.${FORMER_PACKAGE}"`).join(' ')
-  // A plain path is a shell word as it is; another is quoted for the platform's shell (Windows paths can't hold `"`). A
-  // backslash is a separator on Windows and an escape in a POSIX shell.
-  const plain = platform === 'win32' ? /^[\w./:\\-]+$/u : /^[\w./:-]+$/u
-  const directory = plain.test(project) ? project : platform === 'win32' ? `"${project}"` : shellQuote(project)
+  const directory = shellWord(project, platform)
   return {
     message: `${join(project, 'package.json')} depends on ${FORMER_PACKAGE}, which was renamed ${PACKAGE}`,
     hint: `Remove the former dependency with npm pkg delete ${keys} --prefix ${directory}, then run this again, which adds ${PACKAGE}; and replace ${FORMER_PACKAGE}/ with ${PACKAGE}/ in the renderer's imports`,

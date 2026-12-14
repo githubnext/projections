@@ -4,11 +4,7 @@ import {errorText} from './errors.js'
 import {extractedKey, jobOutcome, rememberExtracted} from './extraction-state.js'
 import type {RowState} from './revisions.js'
 import {sleep} from '../sleep.js'
-
-/** Jobs whose raw output stays available. */
-const maxJobs = 20
-/** How often a running job is polled. */
-const pollInterval = 200
+import {extractionPollMs, keptJobs} from '../constants.js'
 
 /**
  * An extraction waiting its turn. `runAs`: the projection whose extractor runs (a session override of the extractor);
@@ -246,13 +242,13 @@ export class ExtractionCoordinator {
       const started = job
       this.#publish({
         active: {projection: item.projection, ref: item.ref, id: job.id},
-        jobs: [...this.#snapshot.jobs.filter(entry => entry.id !== started.id), started].slice(-maxJobs),
+        jobs: [...this.#snapshot.jobs.filter(entry => entry.id !== started.id), started].slice(-keptJobs),
       })
       this.#writeRow(run, row => ({...row, status: 'running', jobId: started.id}))
       // Cancelled while it was being started: its job is cancelled now that the runner named it.
       if (run.cancel) await this.#cancelJob(run, job.id)
       while (job.status === 'running') {
-        await sleep(pollInterval, abort.signal)
+        await sleep(extractionPollMs, abort.signal)
         if (!current()) return
         job = await api.job(job.id, abort.signal)
         if (!current()) return

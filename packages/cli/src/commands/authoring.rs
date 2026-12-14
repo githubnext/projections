@@ -10,7 +10,7 @@ use anyhow::{Context, Result, bail, ensure};
 use clap::{Args, Subcommand, ValueEnum};
 use serde_json::{Value, json};
 
-use super::{Execution, install_cancellation, output, reported};
+use super::{Execution, argv::command_argv, install_cancellation, output, reported};
 use crate::{artifact, browser, check, engine, fixtures, help_text, runtime::Runner, scaffold};
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -114,8 +114,9 @@ pub struct Check {
     /// PROJECTIONS_BROWSER_NO_SANDBOX is 1
     #[arg(long)]
     pub browser_no_sandbox: bool,
-    /// Seconds the renderer checks may take on each scenario. Default: 60 times the scenario's first render, at least 120
-    /// and at most 900. When it runs out, the checks that finished keep their results and the running one fails
+    /// Seconds the renderer checks may take on each scenario. Default: for each check the scenario runs, 3 seconds and 3
+    /// times its first render, at least 120 and at most 900. When it runs out, the checks that finished keep their results
+    /// and the running one fails
     #[arg(long, value_name = "SECONDS")]
     pub timeout: Option<u64>,
     /// Write or rewrite the snapshots of comparator tests (never their expectations)
@@ -177,9 +178,7 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
     let extractor = match (args.extractor, args.command, args.language) {
         (Some(id), _, _) if args.inputs.is_empty() => Some(scaffold::Extractor::Builtin(id)),
         (Some(id), _, _) => Some(scaffold::Extractor::BuiltinWith(id, inputs(&args.inputs)?)),
-        (None, Some(command), _) => Some(scaffold::Extractor::Command(
-            artifact::parse(&command).context("--command must be a JSON array of strings")?,
-        )),
+        (None, Some(command), _) => Some(scaffold::Extractor::Command(command_argv(&command)?)),
         (None, None, Some(language)) => Some(scaffold::Extractor::Starter(Some(match language {
             Language::Node => scaffold::Language::Node,
             Language::Python => scaffold::Language::Python,
@@ -461,7 +460,7 @@ pub fn validate(args: Validate) -> Result<()> {
         )
     };
     let value = artifact::parse(std::str::from_utf8(&bytes).context("The document must be UTF-8")?)?;
-    let mut result = match value["format"].as_str() {
+    let result = match value["format"].as_str() {
         Some("projections.extraction") => {
             artifact::validate_extraction(&value)?;
             json!({"valid": true, "format": "projections.extraction"})
@@ -472,8 +471,15 @@ pub fn validate(args: Validate) -> Result<()> {
                 .as_ref()
                 .map(|path| artifact::read_artifact(path, artifact::MAX_DOCUMENT_BYTES))
                 .transpose()?;
-            artifact::validate_comparison_with(&value, rules.as_deref())?;
-            json!({"valid": true, "format": "projections.comparison"})
+            let (validated, reproduced) = artifact::checked_comparison(&value, rules.as_deref())?;
+            let mut result = json!({"valid": true, "format": "projections.comparison"});
+            if !reproduced {
+                result["reproduced"] = json!(false);
+                if validated["notices"].as_array().is_some_and(|notices| !notices.is_empty()) {
+                    result["notices"] = validated["notices"].clone();
+                }
+            }
+            result
         }
         Some("projections.scenarios") => {
             let file = file.context("Scenarios name files relative to themselves, so validate them from a file, not standard input")?;
@@ -488,28 +494,35 @@ pub fn validate(args: Validate) -> Result<()> {
             json!({"valid": true, "format": "extraction"})
         }
     };
-    if result["format"] == "projections.comparison" && args.comparator.is_none() {
-        let custom = value["comparator"]["id"].as_str().is_some_and(|id| id != "default");
-        if custom {
-            result["reproduced"] = json!(false);
-        }
-    }
     if args.quiet {
         return Ok(());
     }
     if args.json {
-        return output(&result, None, 1024);
+        return output(&result, None, VALIDATION_BYTES);
     }
     let mut text = format!("Valid {}", result["format"].as_str().unwrap_or_default());
     if let Some(count) = result["scenarios"].as_u64() {
         text.push_str(&format!(" ({count} scenarios)"));
     }
     if result["reproduced"] == false {
-        text.push_str(". Its custom comparator wasn't reproduced: pass --comparator FILE to check that it gives this comparison");
+        // A built-in comparator is embedded, so only a repository's comparator file needs supplying.
+        if artifact::custom_comparator(&value["before"]["provenance"]["definition"]).is_some() {
+            text.push_str(". Its custom comparator wasn't reproduced: pass --comparator FILE to check that it gives this comparison");
+        } else {
+            for notice in result["notices"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+                text.push_str(&format!(". {}", notice.trim_end_matches('.')));
+            }
+        }
     }
     println!("{text}");
     Ok(())
 }
+
+/// The most bytes `validate --json` prints: its own fields, and the notices of a comparison it didn't reproduce, each
+/// character of which JSON may escape into as many as [`JSON_ESCAPE_BYTES`].
+const VALIDATION_BYTES: usize = 1024 + artifact::MAX_NOTICES * artifact::MAX_NOTICE_CHARS * JSON_ESCAPE_BYTES;
+/// The most bytes JSON writes for one character: a control character's `\u0000` escape.
+const JSON_ESCAPE_BYTES: usize = 6;
 
 /// `check`: verifies projections end to end.
 pub async fn check(directory: &Path, args: Check) -> Result<()> {

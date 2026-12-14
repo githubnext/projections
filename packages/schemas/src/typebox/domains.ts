@@ -1,6 +1,15 @@
 import Type, {type TSchema} from 'typebox'
 import {domainSchemas, vocabularyNames, type DomainSchema, type Vocabulary} from '../constants.js'
-import {dataRules, domainDescriptions, vocabularies, type DataRule, type FieldRule, type PrimitiveType, type Shape} from '../domains.js'
+import {
+  dataRules,
+  domainDescriptions,
+  vocabularies,
+  type DataRule,
+  type FieldRule,
+  type PrimitiveType,
+  type Shape,
+  type VocabularyDefinition,
+} from '../domains.js'
 import {ExtractionSchema, Text} from './extraction.js'
 import {annotated, define} from './support.js'
 
@@ -33,13 +42,12 @@ function shapeSchema(shape: Shape, schema: DomainSchema): TSchema {
       return {type: 'array', items: shapeSchema(shape.items, schema)}
     case 'record': {
       const key = `${schema}#${shape.name}`
-      if (!records.has(key)) {
-        records.set(
-          key,
-          define(domainDocument(schema), shape.name, Type.Unsafe({description: shape.about, ...fieldsSchema(shape.fields, schema)})),
-        )
+      let record = records.get(key)
+      if (!record) {
+        record = define(domainDocument(schema), shape.name, Type.Unsafe({description: shape.about, ...fieldsSchema(shape.fields, schema)}))
+        records.set(key, record)
       }
-      return records.get(key)!
+      return record
     }
     case 'text':
     case 'string':
@@ -88,7 +96,20 @@ function dataSchema(rule: DataRule) {
 }
 
 function itemsSchema(rules: DataRule[]) {
-  return {type: 'array', items: rules.length === 1 ? dataSchema(rules[0]!) : {type: 'object', allOf: rules.map(dataSchema)}}
+  const [only, ...others] = rules
+  return {type: 'array', items: only && !others.length ? dataSchema(only) : {type: 'object', allOf: rules.map(dataSchema)}}
+}
+
+/** Whether `found` has a value for each of `keys`. */
+const hasEvery = <K extends string, V>(found: Partial<Record<K, V>>, keys: readonly K[]): found is Record<K, V> =>
+  keys.every(key => found[key] !== undefined)
+
+/** An object with a value for each of `keys`, in their order: a key `value` misses fails here, not where it is read. */
+function byKey<K extends string, V>(keys: readonly K[], value: (key: K) => V): Record<K, V> {
+  const found: Partial<Record<K, V>> = {}
+  for (const key of keys) found[key] = value(key)
+  if (!hasEvery(found, keys)) throw new Error(`No value for ${keys.filter(key => found[key] === undefined).join(', ')}`)
+  return found
 }
 
 function refinementOf(rules: DataRule[], schema: object, description: string) {
@@ -102,39 +123,56 @@ function refinementOf(rules: DataRule[], schema: object, description: string) {
 const rules = dataRules as readonly DataRule[]
 
 /** What each domain schema adds to the envelope, as its document's `refinement` definition. */
-export const domainRefinements = Object.fromEntries(
-  domainSchemas.map(schema => [
-    schema,
-    define(
-      domainDocument(schema),
-      'refinement',
-      refinementOf(
-        rules.filter(rule => rule.schema === schema && !rule.vocabulary),
-        {const: schema},
-        `What \`${schema}\` adds to the extraction envelope.`,
-      ),
+export const domainRefinements: Record<DomainSchema, TSchema> = byKey(domainSchemas, schema =>
+  define(
+    domainDocument(schema),
+    'refinement',
+    refinementOf(
+      rules.filter(rule => rule.schema === schema && !rule.vocabulary),
+      {const: schema},
+      `What \`${schema}\` adds to the extraction envelope.`,
     ),
-  ]),
-) as unknown as Record<DomainSchema, TSchema>
+  ),
+)
 
 /** What each vocabulary adds to an extraction that declares it, including the schemas it applies to. */
-export const vocabularyRefinements = Object.fromEntries(
-  vocabularyNames.map(vocabulary => {
-    const {schemas} = vocabularies[vocabulary]
+export const vocabularyRefinements: Record<Vocabulary, TSchema> = byKey(vocabularyNames, vocabulary =>
+  define(
+    vocabularyDocument(vocabulary),
+    'refinement',
+    refinementOf(
+      rules.filter(rule => rule.vocabulary === vocabulary),
+      {enum: [...vocabularies[vocabulary].schemas]},
+      `What \`${vocabulary}\` adds to an extraction that declares it.`,
+    ),
+  ),
+)
+
+/**
+ * The relationship kinds each vocabulary names (`VocabularyDefinition.relationshipKinds`), as its document's
+ * `relationshipKind` definition: one `const` per kind, its `title` the label renderers draw where they must tell kinds
+ * apart, and its `description` what the kind means. An annotation: it restricts no extraction.
+ */
+export const vocabularyRelationshipKinds = Object.fromEntries(
+  vocabularyNames.flatMap(vocabulary => {
+    const definition: VocabularyDefinition = vocabularies[vocabulary]
+    const kinds = Object.entries(definition.relationshipKinds ?? {})
+    if (!kinds.length) return []
     return [
-      vocabulary,
-      define(
-        vocabularyDocument(vocabulary),
-        'refinement',
-        refinementOf(
-          rules.filter(rule => rule.vocabulary === vocabulary),
-          {enum: [...schemas]},
-          `What \`${vocabulary}\` adds to an extraction that declares it.`,
+      [
+        vocabulary,
+        define(
+          vocabularyDocument(vocabulary),
+          'relationshipKind',
+          Type.Unsafe({
+            description: `A relationship kind \`${vocabulary}\` names: its label (\`title\`), as renderers draw it where two cards are joined by more than one kind, and its meaning.`,
+            anyOf: kinds.map(([kind, {label, description}]) => ({const: kind, title: label, description})),
+          }),
         ),
-      ),
+      ],
     ]
   }),
-) as unknown as Record<Vocabulary, TSchema>
+) as Partial<Record<Vocabulary, TSchema>>
 
 /** Each domain schema's document: the extraction envelope with its schema's refinement. */
 export const domainSchemaDocuments = [

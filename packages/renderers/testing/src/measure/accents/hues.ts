@@ -1,7 +1,7 @@
 // The hue families of the theme's change and accent colors, and the hued paints of an element (probe call `accents`).
 import type {AccentFamily} from '../../types.js'
 import {normalizeColors, px} from '../paint.js'
-import {leastChroma, hueTolerance, paintedAlpha} from '../../constants.js'
+import {blueSector, channelMax, fullTurn, hexRadix, hueSectors, hueTolerance, leastChroma, paintedAlpha, sectorDegrees} from '../../constants.js'
 
 type Rgba = [number, number, number, number]
 /** One hued paint: its family and the property that paints it. */
@@ -15,10 +15,10 @@ function rgba(color: string): Rgba | undefined {
   const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})?$/iu.exec(color.trim())
   if (hex) {
     return [
-      Number.parseInt(hex[1]!, 16),
-      Number.parseInt(hex[2]!, 16),
-      Number.parseInt(hex[3]!, 16),
-      hex[4] ? Number.parseInt(hex[4], 16) / 255 : 1,
+      Number.parseInt(hex[1]!, hexRadix),
+      Number.parseInt(hex[2]!, hexRadix),
+      Number.parseInt(hex[3]!, hexRadix),
+      hex[4] ? Number.parseInt(hex[4], hexRadix) / channelMax : 1,
     ]
   }
   const match = /rgba?\(([^)]*)\)/u.exec(color)
@@ -37,8 +37,13 @@ function hue(color: Rgba): number | undefined {
     min = Math.min(r, g, b)
   const chroma = max - min
   if (chroma * a < leastChroma) return undefined
-  const h = max === r ? ((g - b) / chroma) % 6 : max === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4
-  return (h * 60 + 360) % 360
+  // The hue's sector (six of them, of 60 degrees) and where in it, from whichever channel is largest.
+  const sector = () => {
+    if (max === r) return ((g - b) / chroma) % hueSectors
+    return max === g ? (b - r) / chroma + 2 : (r - g) / chroma + blueSector
+  }
+  const h = sector()
+  return (h * sectorDegrees + fullTurn) % fullTurn
 }
 
 /** Whether a color paints anything: it parses and isn't (nearly) transparent. */
@@ -47,7 +52,7 @@ export function isPainted(color: string): boolean {
   return value !== undefined && value[3] > paintedAlpha
 }
 
-const hueDistance = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b))
+const hueDistance = (a: number, b: number) => Math.min(Math.abs(a - b), fullTurn - Math.abs(a - b))
 
 /** Each family's hue in this document, from its emphasis token. */
 export function familyHues(): Map<AccentFamily, number> {

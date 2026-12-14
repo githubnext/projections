@@ -368,8 +368,8 @@ test('generic measurements draw each entity’s data.value in its unit, with onl
   const [fact] = codeStatisticsFacts({init: {mode: 'comparison'}, model, controls: {}, rendererName: 'code-statistics'})
   assert.deepEqual(
     {count: fact.count, added: fact.added, noun: fact.noun},
-    {count: 46, added: 3, noun: {singular: 'method', plural: 'methods'}},
-    'the summary bar totals the shared unit',
+    {count: 46, added: 3, noun: {singular: 'methods', plural: 'methods'}},
+    'the summary bar totals the shared unit, as written: no singular is derived from it',
   )
   const mixed = structuredClone(pair.after)
   mixed.entities[0].data.unit = 'ms'

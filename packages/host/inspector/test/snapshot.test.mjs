@@ -26,6 +26,10 @@ test('snapshot settings come from the query string, with light theme, the card f
   assert.equal(snapshotSettings('?frame=card&matte=%230d1117').matte, '#0d1117')
   // --png gives a hugging card's stage the content's own height when its renderer asks for less.
   assert.equal(snapshotSettings('?frame=card&hug=1&tall=1284').tall, 1284)
+  // An exact --height: the hugging box fills the page; --frame none hugs as a card does.
+  assert.equal(snapshotSettings('?frame=card&hug=1&fill=1').fill, true)
+  assert.equal(snapshotSettings('?frame=none&hug=1').hug, true)
+  assert.equal(snapshotSettings('?frame=card&hug=1&room=3').room, 3)
   assert.equal(snapshotSettings('?direction=backward').direction, -1)
   assert.equal(snapshotSettings('?direction=forward').direction, 1)
   assert.equal(snapshotSettings('?turn=80').turnFrameMs, 80)
@@ -80,6 +84,9 @@ test('snapshot settings reject anything the CLI never sends', () => {
   assert.throws(() => snapshotSettings('?frame=none&matte=%23fff'), /matte/u)
   for (const tall of ['0', '-5', '1.5', '', 'tall']) assert.throws(() => snapshotSettings(`?hug=1&tall=${tall}`), /stage height/u)
   assert.throws(() => snapshotSettings('?tall=900'), /stage height/u)
+  assert.throws(() => snapshotSettings('?fill=1'), /fills the page height/u)
+  for (const room of ['0', '1.5', '']) assert.throws(() => snapshotSettings(`?room=${room}`), /room/u)
+  assert.throws(() => snapshotSettings('?frame=page&hug=1'), /hug their content/u)
   assert.throws(() => snapshotSettings('?direction=sideways'), /direction/u)
   for (const turn of ['0', '', 'NaN', '1001']) assert.throws(() => snapshotSettings(`?turn=${turn}`), /turn/u)
 })
@@ -211,6 +218,22 @@ test("a hugging card's renderers ask for the page width their content takes wher
   )
 })
 
+test("a hugging image is as wide as its renderers' content at its own size, and only when every renderer says", async () => {
+  const {naturalWidth} = await import('../dist/ui/snapshot/hug.js')
+  // One pane whose frame is 1278 px of a 1280 px page, its content 640 px at its own size: the page loses what it spares.
+  assert.equal(naturalWidth({current: 1280, panes: [{natural: 640, actual: 1278}], columns: false}), 642)
+  assert.equal(naturalWidth({current: 1280, panes: [{natural: 2000, actual: 1278}], columns: false}), 2002, 'or grows by what it lacks')
+  // Side by side, each column gets half of what the page changes by, for the pane that lacks most.
+  const panes = [
+    {natural: 700, actual: 620},
+    {natural: 500, actual: 620},
+  ]
+  assert.equal(naturalWidth({current: 1280, panes, columns: true}), 1440)
+  // A renderer whose content fills whatever width it is given reports none: the page has no width of its own.
+  assert.equal(naturalWidth({current: 1280, panes: [{natural: undefined, actual: 1278}], columns: false}), undefined)
+  assert.equal(naturalWidth({current: 1280, panes: [], columns: false}), undefined)
+})
+
 test('a snapshot of a change that adds what the projection describes says so in its summary bar, not as every item added', async () => {
   const {readFileSync} = await import('node:fs')
   const {createElement} = await import('react')
@@ -267,4 +290,10 @@ test("a snapshot measures its picture by the largest pane's drawn size, and not 
   assert.deepEqual(snapshotDrawn([{drawn: {items: 30, changes: 4}}, {drawn: {items: 31, changes: 4}}]), {items: 31, changes: 4})
   assert.equal(snapshotDrawn([{drawn: {items: 30, changes: 4}}, {}]), undefined)
   assert.equal(snapshotDrawn([{}]), undefined)
+  // Opened on an item: framed on it when a pane draws it, not when every pane says it draws nothing the ID names, and
+  // unknown when a pane doesn't say.
+  const framed = snapshotDrawn([{drawn: {items: 3, changes: 0, focused: false}}, {drawn: {items: 4, changes: 0, focused: true}}])
+  assert.deepEqual(framed, {items: 4, changes: 0, focused: true})
+  assert.equal(snapshotDrawn([{drawn: {items: 3, changes: 0, focused: false}}]).focused, false)
+  assert.equal(snapshotDrawn([{drawn: {items: 3, changes: 0, focused: false}}, {drawn: {items: 4, changes: 0}}]).focused, undefined)
 })

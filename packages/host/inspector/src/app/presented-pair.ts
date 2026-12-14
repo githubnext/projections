@@ -3,6 +3,7 @@ import {overriddenDefinition, type PartOverrides} from '../parts/model.js'
 import type {InspectorDefinitionList, InspectorRevision} from '../types.js'
 import type {Marks} from './pairs.js'
 import {workingTree, type RevisionRow} from './revisions.js'
+import {isoDateLength, shortCommit} from '../constants.js'
 
 /** A pair presented whole, held while a newly chosen one extracts. */
 export interface HeldPair {
@@ -29,7 +30,7 @@ export function historyRows({
   const head = revisions.find(item => item.ref !== workingTree)
   const list: RevisionRow[] = [
     {ref: workingTree, label: 'Working tree', detail: working?.dirty ? 'Uncommitted changes' : 'No uncommitted changes'},
-    {ref: 'HEAD', label: 'HEAD', ...(head ? {detail: `${head.title} · ${head.commit.slice(0, 8)}`} : {})},
+    {ref: 'HEAD', label: 'HEAD', ...(head ? {detail: `${head.title} · ${head.commit.slice(0, shortCommit)}`} : {})},
   ]
   const listed = (ref: string) => list.some(row => row.ref === ref)
   for (const ref of [marked.a, marked.b]) if (ref && !listed(ref)) list.push({ref, label: ref, detail: 'Chosen ref'})
@@ -41,8 +42,8 @@ export function historyRows({
     if (item.ref === workingTree || listed(item.commit)) continue
     list.push({
       ref: item.commit,
-      label: item.title || item.commit.slice(0, 8),
-      detail: `${item.commit.slice(0, 8)}${item.date ? ` · ${item.date.slice(0, 10)}` : ''}`,
+      label: item.title || item.commit.slice(0, shortCommit),
+      detail: `${item.commit.slice(0, shortCommit)}${item.date ? ` · ${item.date.slice(0, isoDateLength)}` : ''}`,
     })
   }
   return list
@@ -94,8 +95,9 @@ export function presentedSides({
 }): {before: string; after: string | undefined} {
   if (holding) return {before: holding.before, after: holding.after}
   if (live && pending) return {before: '', after: undefined}
-  const liveAfter = has(marked.b) ? marked.b : has(marked.a) ? marked.a : undefined
-  const after = live ? liveAfter : pairMarks.b && has(pairMarks.b) ? pairMarks.b : lastChoice
+  const liveAfter = [marked.b, marked.a].find(key => has(key))
+  const chosenAfter = pairMarks.b && has(pairMarks.b) ? pairMarks.b : lastChoice
+  const after = live ? liveAfter : chosenAfter
   const before = pairMarks.a && pairMarks.a !== after && has(pairMarks.a) && (!live || has(marked.b)) ? pairMarks.a : ''
   return {before, after}
 }

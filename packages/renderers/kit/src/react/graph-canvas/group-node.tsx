@@ -4,6 +4,7 @@ import {classifyChange, mixedChange} from '../../emphasis.js'
 import type {TransitionNode} from '../../graph-transition.js'
 import {SvgChangeStatus} from '../components.js'
 import {displayed, groupHeading} from './cards.js'
+import {plainBorderProps} from './card-change.js'
 import {CardIcon} from './card-icon.js'
 import {cardIconRoom, hasIcon} from '../../card-icons.js'
 import type {Drawing} from './drawing.js'
@@ -44,6 +45,7 @@ export function GroupNode({node, drawing, holdsChanges = false}: {node: Transiti
         height={node.height}
         rx="8"
         style={{fill: 'none', strokeDasharray: '1.5 3', strokeLinecap: 'round'}}
+        {...plainBorderProps(classifyChange(node), emphasis)}
       />
       {isDrawn(emphasis) && (
         <rect
@@ -63,7 +65,7 @@ export function GroupNode({node, drawing, holdsChanges = false}: {node: Transiti
         x={node.x - node.width / 2 + 16 + (hasIcon(node, props.icon) ? cardIconRoom : 0)}
         y={node.y - node.height / 2 + 28}
       >
-        {groupHeading(kindOf(entity), entity.kind, diff)}
+        {groupHeading(kindOf(entity), entity.kind, diff, props.kindLabel?.(entity.kind))}
         <tspan {...identifier}>{entity.label}</tspan>
       </text>
       {/* The boundary's bottom padding is its status footer. */}

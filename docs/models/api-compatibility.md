@@ -88,7 +88,10 @@ comparator, split along the existing architecture:
 2. **The comparator applies the official rules** across the two contracts.
    `api-compatibility` is a regular comparator file
    ([`api-compatibility.comparator.yaml`](../../packages/comparators/api-compatibility/api-compatibility.comparator.yaml))
-   loaded with no special privileges. It layers classifications onto the default
+   loaded with no special privileges. It ships with the CLI as a built-in
+   comparator, which a definition names by ID
+   (`"comparator": "api-compatibility"`) and explore proposes for the Go, .NET,
+   TypeScript and Rust extractors. It layers classifications onto the default
    baseline without altering correspondence or ordering.
 
 Why not hash each declaration into binary- and source-relevant **fingerprints**?
@@ -235,6 +238,13 @@ Contract (`dotnet`):
 | `value` | constants, enum members | The constant value as text |
 | `attributes` | all, parameters, return values (`returnAttributes`) | Each attribute as Roslyn writes it |
 | `native.virtual`, `native.override`, `native.sealed` | members (`sealed` on types too) | The modifiers, which CP0012, CP0013, CP0018, CP0021 and CP0009's reason distinguish |
+| `native.generated` | records | The members the compiler generated for it, each as a declaration would be: its `id`, `kind`, a `label` of its name and parameter types (without nullable annotations) and its contract |
+
+A record's compiler-generated members (`Equals`, `GetHashCode`, `ToString`,
+`==`, `!=`, `Deconstruct`, `<Clone>$`, `PrintMembers`, `EqualityContract` and
+the copy constructor) aren't declarations: the record implies them, and its
+type's `native.generated` names them. Its implicit parameterless constructor is
+listed, as a class's is, and so are members it writes by hand.
 
 Nullable reference annotations stay in `data.signature` for display but are
 stripped from types and parameters: changing them only causes compiler warnings,
@@ -275,6 +285,8 @@ Additional rules come from the
 | A parameter's `ref`, `out` or `in` changes (`ref-kind`) | `breaking` (source) |
 | A parameter loses its default value or `params` (`parameter-default`); gains one: `additive`; a default's value changes: `compatible` | `breaking` (source) |
 | A field becomes `readonly`, or a property `required` (`readonly`, `required`) | `breaking` (source) |
+| A record loses a compiler-generated member (CP0002), such as a no longer positional record's `Deconstruct`; gains one (`generated`): `additive` | `breaking` (binary, source) |
+| A generated member a record keeps, writes by hand instead or no longer writes by hand: judged by the member rules above (CP0017 for a parameter renamed) | as those rules say; `compatible` (`generated`) when a caller sees no change |
 | Only nullable annotations or formatting change (`annotations`) | `compatible` |
 
 Not reproduced: assembly identity (CP0003) and package-level checks (PKV), which

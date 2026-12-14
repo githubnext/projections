@@ -60,6 +60,23 @@ export function setRendererDocuments(opener: RendererDocumentOpener | undefined)
   opensFirst = false
 }
 
+/** Whether a frame on this page may load a renderer's URL itself (`setRendererLoadCheck`). */
+export type RendererLoadCheck = (url: URL) => Promise<boolean>
+
+let pageCheck: RendererLoadCheck | undefined
+
+/**
+ * Sets what renderer frames on this page ask before loading a renderer's URL themselves: a frame sets its `src` only
+ * once `check` allows it, and fails when it doesn't. `undefined` stops. A page whose renderer URLs carry a secret uses
+ * it to load them only from the server it expects.
+ */
+export function setRendererLoadCheck(check: RendererLoadCheck | undefined): void {
+  pageCheck = check
+}
+
+/** The page's renderer load check, if it set one. */
+export const rendererLoadCheck = () => pageCheck
+
 /** The page's opener, and whether frames should use it from the start. */
 export const pageRendererDocuments = () => ({opener: pageOpener, first: opensFirst})
 

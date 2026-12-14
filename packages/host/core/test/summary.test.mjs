@@ -39,22 +39,23 @@ const comparison = {
   steps: [{changes: ['c-old', 'c-new', 'c-edge', 'c-lib']}],
 }
 const subject = {mode: 'comparison', before, after, comparison}
-const words = figures => figures.map(figure => [figure.noun.plural, figure.count, figure.added, figure.removed, figure.modified])
+const words = figures =>
+  figures.map(figure => [figure.noun?.plural ?? figure.kinds[0]?.kind, figure.count, figure.added, figure.removed, figure.modified])
 
-test('without a renderer summary, the bar words every kind from its name and counts it', () => {
+test('without a renderer summary, the bar counts every kind and writes it as written', () => {
   assert.deepEqual(words(summaryFigures(subject)), [
-    ['workspaces', 2, 1, 1, 0],
-    ['external packages', 1, 0, 0, 1],
-    ['dependencies', 1, 0, 0, 0],
-    ['dev dependencies', 1, 1, 0, 0],
+    ['workspace', 2, 1, 1, 0],
+    ['external-package', 1, 0, 0, 1],
+    ['depends-on', 1, 0, 0, 0],
+    ['devDependencies', 1, 1, 0, 0],
   ])
   assert.equal(
     figuresSentence(summaryFigures(subject), true, 'en-US'),
-    '2 workspaces +1 \u22121 · 1 external package ~1 · 1 dependency · 1 dev dependency +1',
+    'workspace (2) +1 \u22121 · external-package (1) ~1 · depends-on (1) · devDependencies (1) +1',
   )
   assert.equal(
     figuresSentence(summaryFigures({mode: 'extraction', extraction: before}), false, 'en-US'),
-    '2 workspaces · 1 external package · 1 dependency',
+    'workspace (2) · external-package (1) · depends-on (1)',
   )
 })
 
@@ -147,9 +148,12 @@ test('the Default UI bar draws each figure with its changes as filter toggles', 
   const controller = probe({})
   const html = renderToStaticMarkup(createElement(SummaryBar, {projection: controller}))
   assert.match(html, /aria-label="Summary"/u)
-  assert.match(html, /data-sentence="2 workspaces \+1 \u22121 · 1 external package ~1 · 1 dependency · 1 dev dependency \+1"/u)
+  assert.match(
+    html,
+    /data-sentence="workspace \(2\) \+1 \u22121 · external-package \(1\) ~1 · depends-on \(1\) · devDependencies \(1\) \+1"/u,
+  )
   assert.match(html, /data-summary-delta="added"[^>]*><span class="ph-cap">\+1</u)
-  assert.match(html, /aria-label="1 workspace removed"/u)
+  assert.match(html, /aria-label="workspace \(1\) removed"/u)
 })
 
 test('a renderer fact is a figure of its own: its count as sent, its icon and tone, and a filter by the items it names', () => {
@@ -162,7 +166,7 @@ test('a renderer fact is a figure of its own: its count as sent, its icon and to
   assert.deepEqual(
     figures.map(figure => [figure.type, figure.key, figure.count]),
     [
-      ['count', 'workspaces', 2],
+      ['count', 'noun:workspaces', 2],
       ['fact', 'fact:fresh', 1],
       ['fact', 'fact:note', 3],
     ],
@@ -233,7 +237,7 @@ test('a kind a renderer counts by key keeps its counts in the bar, and filters t
   const figures = summaryFigures(keyed, items)
   assert.deepEqual(words(figures), [
     ['teams', 1, 0, 1, 1],
-    ['external packages', 1, 0, 0, 1],
+    ['external-package', 1, 0, 0, 1],
   ])
   const rows = subjectRows(keyed)
   assert.deepEqual(
@@ -260,16 +264,16 @@ test('a comparison that adds or removes what the projection describes says so on
   }
   // Every figure totals the side that has it, with no changes: the lead says the change added it.
   assert.deepEqual(words(summaryFigures(adding)), [
-    ['workspaces', 2, 0, 0, 0],
-    ['external packages', 1, 0, 0, 0],
-    ['dependencies', 1, 0, 0, 0],
-    ['dev dependencies', 1, 0, 0, 0],
+    ['workspace', 2, 0, 0, 0],
+    ['external-package', 1, 0, 0, 0],
+    ['depends-on', 1, 0, 0, 0],
+    ['devDependencies', 1, 0, 0, 0],
   ])
   const controller = probe({subject: adding})
   assert.equal(controller.presence.change, 'added')
   assert.equal(
     figuresSentence(controller.summary, true, 'en-US', controller.presence),
-    'Added in this change · 2 workspaces · 1 external package · 1 dependency · 1 dev dependency',
+    'Added in this change · workspace (2) · external-package (1) · depends-on (1) · devDependencies (1)',
   )
   const html = renderToStaticMarkup(createElement(SummaryBar, {projection: controller}))
   assert.match(html, /data-summary-presence="added"[^>]*><span class="[^"]*pj:text-added[^"]*"[^>]*>Added in this change</u)
@@ -279,8 +283,8 @@ test('a comparison that adds or removes what the projection describes says so on
   const removing = {mode: 'comparison', before: present, after: absent, comparison: {protocolVersion: 0, changes: removed, steps: []}}
   const gone = probe({subject: removing})
   assert.deepEqual(
-    words(gone.summary).find(([noun]) => noun === 'workspaces'),
-    ['workspaces', 2, 0, 0, 0],
+    words(gone.summary).find(([noun]) => noun === 'workspace'),
+    ['workspace', 2, 0, 0, 0],
   )
   assert.match(figuresSentence(gone.summary, true, 'en-US', gone.presence), /^Removed in this change · /u)
   assert.doesNotMatch(figuresSentence(gone.summary, true, 'en-US', gone.presence), /\u2212/u)
@@ -294,4 +298,19 @@ test('a comparison that adds or removes what the projection describes says so on
   assert.equal(probe({subject: {...adding, before: legacy}}).presence.change, 'added')
   // Present throughout: no lead.
   assert.doesNotMatch(renderToStaticMarkup(createElement(SummaryBar, {projection: probe({})})), /data-summary-presence/u)
+})
+
+test('a kind without words never shares a figure with a kind whose declared plural reads like its key', () => {
+  const one = {mode: 'extraction', extraction: extraction([entity('a', 'workspace'), entity('lib', 'external-package')])}
+  const figures = summaryFigures(one, [
+    {type: 'count', collection: 'entities', kind: 'workspace', count: 1},
+    {type: 'count', kind: 'external-package', noun: {singular: 'odd', plural: 'kind:entities:workspace'}, count: 1},
+  ])
+  assert.deepEqual(
+    figures.map(figure => [figure.key, figure.count]),
+    [
+      ['kind:entities:workspace', 1],
+      ['noun:kind:entities:workspace', 1],
+    ],
+  )
 })

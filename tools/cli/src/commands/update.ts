@@ -7,6 +7,8 @@ import {type Problem, tail} from '../lib/problems.ts'
 import {display, run, type Command} from '../lib/repo.ts'
 import {PrerequisiteError} from './install.ts'
 import {UsageError} from './work/change-set.ts'
+import {registryCommitLength} from '../constants.ts'
+import {arrayOf, either, isBoolean, isNumber, isString, oneOf, optional, shape, type Guard} from '../lib/guards.ts'
 
 export const SHADCN_SCRIPT = 'packages/host/core/scripts/shadcn/update.mjs'
 const COMPONENTS = 'packages/host/core/src/ui/components'
@@ -39,6 +41,25 @@ type ScriptResult =
     }
   | {error: {kind: 'usage' | 'prerequisite'; message: string; hint?: string}}
 
+/** The update script's result line: a summary of what it did, or the error that stopped it. */
+const isScriptResult: Guard<ScriptResult> = either(
+  shape({
+    status: oneOf('pass', 'fail'),
+    mode: oneOf('check', 'dry-run', 'update'),
+    style: isString,
+    ours: isString,
+    upstream: isString,
+    registry: shape({
+      repository: isString,
+      head: isString,
+      moved: arrayOf(shape({sha: isString, message: isString, path: isString})),
+    }),
+    components: arrayOf(shape({name: isString, status: isString, conflicts: optional(isNumber), line: optional(isNumber)})),
+    written: isBoolean,
+  }),
+  shape({error: shape({kind: oneOf('usage', 'prerequisite'), message: isString, hint: optional(isString)})}),
+)
+
 export function shadcnCommand(options: ShadcnOptions): Command {
   return {
     argv: [
@@ -54,12 +75,13 @@ export function shadcnCommand(options: ShadcnOptions): Command {
   }
 }
 
-/** The script's one JSON line, the last line of its output that parses. */
+/** The script's one JSON line: the last line of its output that parses as a result. */
 export function parseScriptResult(output: string): ScriptResult | undefined {
   for (const line of output.trimEnd().split('\n').toReversed()) {
     if (!line.startsWith('{')) continue
     try {
-      return JSON.parse(line) as ScriptResult
+      const parsed: unknown = JSON.parse(line)
+      if (isScriptResult(parsed)) return parsed
     } catch {
       continue
     }
@@ -76,6 +98,26 @@ function again(options: ShadcnOptions, ...flags: string[]): string {
     ...(options.unreleased ? ['--unreleased'] : []),
     ...(options.components ?? []),
   ].join(' ')
+}
+
+/**
+ * What to do after updating the shadcn components: a check that found changes previews and applies them, a preview
+ * applies them, and an update resolves its conflicts, then reviews and tests what it changed.
+ */
+function shadcnNext(
+  mode: Exclude<ScriptResult, {error: unknown}>['mode'],
+  changed: boolean,
+  problems: Problem[],
+  options: ShadcnOptions,
+): string[] {
+  if (mode === 'check') return changed ? [again(options, '--dry-run'), again(options)] : []
+  if (mode === 'dry-run') return changed ? [again(options)] : []
+  return [
+    ...(problems.length ? [`Resolve the conflicts in ${problems.map(problem => problem.file).join(', ')}`] : []),
+    'git diff --stat',
+    `${TOOLS} test host`,
+    `${TOOLS} check --affected`,
+  ]
 }
 
 export function shadcnSummary(result: Exclude<ScriptResult, {error: unknown}>, options: ShadcnOptions) {
@@ -96,29 +138,21 @@ export function shadcnSummary(result: Exclude<ScriptResult, {error: unknown}>, o
     }
   }
   const changed = result.components.some(component => component.status !== 'unchanged')
-  const next =
-    result.mode === 'check'
-      ? changed
-        ? [again(options, '--dry-run'), again(options)]
-        : []
-      : result.mode === 'dry-run'
-        ? changed
-          ? [again(options)]
-          : []
-        : [
-            ...(problems.length ? [`Resolve the conflicts in ${problems.map(problem => problem.file).join(', ')}`] : []),
-            'git diff --stat',
-            `${TOOLS} test host`,
-            `${TOOLS} check --affected`,
-          ]
+  const next = shadcnNext(result.mode, changed, problems, options)
   return {
     status: result.status,
     mode: result.mode,
     ours: result.ours,
     upstream: result.upstream,
-    registry: `${result.registry.repository} main@${result.registry.head.slice(0, 7)}`,
+    registry: `${result.registry.repository} main@${result.registry.head.slice(0, registryCommitLength)}`,
     ...(result.registry.moved.length
-      ? {moved: result.registry.moved.map(change => ({sha: change.sha.slice(0, 7), message: change.message, path: change.path}))}
+      ? {
+          moved: result.registry.moved.map(change => ({
+            sha: change.sha.slice(0, registryCommitLength),
+            message: change.message,
+            path: change.path,
+          })),
+        }
       : {}),
     components: result.components.map(({name, status, conflicts}) => ({
       name,

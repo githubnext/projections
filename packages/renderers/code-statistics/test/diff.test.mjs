@@ -12,11 +12,19 @@ import {compared} from './engine.mjs'
 import {loadPair} from './fixtures.mjs'
 import {plain} from '../../kit/test/markup.mjs'
 
+/** A change status as an accessible name says it. */
+const statusWords = {added: 'Added', removed: 'Removed', modified: 'Modified', renamed: 'Renamed'}
+
 const noop = () => undefined
 
 /** Diff mode as the shell presents it: one static frame at progress 1 with no schedule. */
 async function renderDiff(scenario, overrides = {}) {
   const {before, after} = loadPair(scenario)
+  return renderPair(before, after, overrides)
+}
+
+/** Diff mode of a pair of extractions, as `renderDiff` draws a scenario's. */
+async function renderPair(before, after, overrides = {}) {
   const {model, comparison} = await compared(before, after)
   const highlighting = overrides.highlighting ?? 1
   const html = renderToStaticMarkup(
@@ -129,7 +137,7 @@ test('every language of either revision keeps one row with its Before count stru
       }
       // The change is stated in words, not color alone.
       if (status !== 'unchanged') {
-        assert.match(row, new RegExp(`aria-label="Inspect [^"]*, ${status[0].toUpperCase()}${status.slice(1)}"`))
+        assert.match(row, new RegExp(`aria-label="Inspect [^"]*, ${statusWords[status]}"`))
         assert.match(row, new RegExp(`data-change-status="${status}"`))
       }
     }
@@ -138,6 +146,16 @@ test('every language of either revision keeps one row with its Before count stru
   assert.match(html, /aria-label="Inspect Ruby, was 120 lines of code, −120, Removed"/u)
   assert.match(html, /aria-label="Inspect TypeScript, 1,400 lines of code, was 1,000, \+400, Modified"/u)
   assert.match(html, /aria-label="Inspect Python, 300 lines of code, \+300, Added"/u)
+})
+
+test("a renamed row's old label breaks like its new one: a long word is set whole, cut in its column", async () => {
+  const {before, after} = loadPair('languages')
+  before.entities[0].label = 'typescriptlanguageserverimplementation'
+  const {html} = await renderPair(before, after)
+  const was = html.match(/<del class="stat-was-label">(.*?)<\/del>/u)?.[1] ?? ''
+  assert.match(was, /^<span class="pk-breakable">/u)
+  assert.match(was, /pk-unbreakable/u)
+  assert.equal(plain(was), 'typescriptlanguageserverimplementation')
 })
 
 test('highlighting off draws diff mode plain but keeps every count and row', async () => {
@@ -181,16 +199,18 @@ test('the share rings: a modified row whose count held says what changed, alike 
       .find(part => part.includes(`data-statistics-id="language:${id}"`)) ?? ''
   // TSX (22 to 22, only its bytes changed) and Markdown (0 to 0, two more comment lines) are modified: marked, with a
   // status, no Before count, and a note in place of the change their count doesn't show.
-  // The note shows what changed as old and new values: TSX's size, Markdown's comment lines.
+  // The note shows what changed as old and new values: TSX's size, Markdown's comment lines, the kit's arrow between
+  // them (`ChangeArrow`, a glyph, not text).
   for (const [id, note, shown] of [
-    ['TSX', 'bytes 1,301 to 1,358', 'bytes 1,301→1,358'],
-    ['Markdown', 'comment lines 10 to 12', 'comment lines 10→12'],
+    ['TSX', 'bytes 1,301 to 1,358', 'bytes 1,3011,358'],
+    ['Markdown', 'comment lines 10 to 12', 'comment lines 1012'],
   ]) {
     assert.match(row(id), /data-change="modified"/u, id)
     assert.match(row(id), /data-change-status="modified"/u, id)
     assert.doesNotMatch(row(id), /stat-was|stat-diff-delta/u, id)
     const noted = /<span class="stat-note" aria-hidden="true">(.*?)<\/span><\/span><\/span>/u.exec(row(id))?.[1] ?? ''
     assert.match(noted, /data-projections-changed-value=""/u, id)
+    assert.match(noted, /class="pk-change-arrow /u, id)
     assert.equal(plain(noted).replaceAll(/was |, now /gu, ''), shown, id)
     assert.match(row(id), new RegExp(`aria-label="Inspect ${id}, [^"]*, Modified, ${note.replace('+', '\\+')}"`, 'u'), id)
   }
@@ -198,7 +218,7 @@ test('the share rings: a modified row whose count held says what changed, alike 
   // With highlighting off the status goes, but the note the row still shows is still in its name.
   const quiet = (await renderDiff('checkout', {controls: {chart: 'share'}, highlighting: 0})).html
   assert.match(quiet, /aria-label="Inspect TSX, 22 lines of code, bytes 1,301 to 1,358"/u)
-  assert.match(quiet, /<span class="stat-note" aria-hidden="true"><span>bytes <span class="pk-value-change"/u)
+  assert.match(quiet, /<span class="stat-note" aria-hidden="true"><span>bytes <span class="pk-replacement pk-value-change"/u)
   // TSX is drawn as TypeScript, so its own row takes a palette color instead of TypeScript's.
   const fill = id =>
     html.match(new RegExp(`stat-ring-slice after"[^>]*data-projections-category="language:${id}" fill="([^"]+)"`, 'u'))?.[1]

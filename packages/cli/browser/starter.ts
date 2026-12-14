@@ -4,13 +4,14 @@ import {execFileSync, spawn} from 'node:child_process'
 import {existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join, resolve} from 'node:path'
+import {checked, cliPath, isRecord} from './support.js'
 
 // `projections init --renderer custom` scaffolds the renderer package every
 // custom renderer starts from. Built the way an author builds it (npm install,
 // npm run build), it must pass the checks every built-in renderer is held to.
 // It installs @githubnext/projections-sdk from this workspace's npm pack tarball
 // (build it first: npm run build), as a renderer built from a submodule does.
-const cli = process.env.PROJECTIONS_CLI!
+const cli = cliPath()
 const workspace = resolve(import.meta.dirname, '../../..')
 const packages = mkdtempSync(join(tmpdir(), 'projections-packages-'))
 // The npm that runs these tests, so they work whatever is on PATH.
@@ -40,7 +41,7 @@ export const renderer = join(repository, '.github/projections/service-map/render
 // With the versions this workspace's lockfile installed rather than whatever the registry newly lists for the
 // scaffold's ranges (a release its mirror hasn't caught up with fails the install: `ETARGET No matching version`).
 // JSON read as plain records, checked where it matters.
-const readJson = (path: string) => JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
+const readJson = (path: string) => checked(JSON.parse(readFileSync(path, 'utf8')), isRecord, path)
 const scaffold = readJson(join(renderer, 'package.json'))
 for (const field of ['dependencies', 'devDependencies'] as const) {
   const ranges = scaffold[field]

@@ -1,20 +1,28 @@
 // Pure helpers for the Projections GitHub Action. No dependencies; Node 20 or later.
 import {createHash} from 'node:crypto'
+import {join as joinPath} from 'node:path'
+import {artifactManifest, artifactPath, artifactProblems, artifactVersion, place, projectionId, writerProfile} from './artifact.mjs'
 import {extractionPresence, extractionSize} from './presence.mjs'
 import {proseSpans} from './prose.mjs'
 import {verificationMarkdown, withVerification} from './verification.mjs'
 
-export const artifactManifest = 'projections.artifact.json'
+export {artifactManifest, artifactPath, artifactProblems, projectionId, readProfile, writerProfile} from './artifact.mjs'
 export const commentMarker = '<!-- projections:sticky-comment -->'
-export const maxProjections = 60
-// As the CLI reads a saved document back.
-export const maxDocumentBytes = 320 * 1024 * 1024
-const projectionId = /^[a-zA-Z0-9][\w.-]{0,99}$/u
-const commitSha = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u
+export const commitSha = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u
 /** The diagnostic the CLI reports when a definition's build outputs aren't on disk: nothing in this job produced them. */
 export const buildOutputsUnavailable = 'BUILD_OUTPUTS_UNAVAILABLE'
 
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
+/**
+ * A step output as `$GITHUB_OUTPUT` reads it. A value with a line break goes between `delimiter` lines (pass a random
+ * one), so its lines can't set other outputs.
+ */
+export function githubOutput(name, value, delimiter) {
+  const text = String(value)
+  if (!/[\r\n]/u.test(text)) return `${name}=${text}\n`
+  if (text.includes(delimiter)) throw new Error(`The ${name} output contains its own delimiter`)
+  return `${name}<<${delimiter}\n${text}\n${delimiter}\n`
+}
 export {expectedDigest, isMajorTag, newestInMajor, releaseAsset, releaseTag} from './release.mjs'
 export {extractionPresence} from './presence.mjs'
 
@@ -48,25 +56,6 @@ export function eventSubject(eventName, event, ref, {sha} = {}) {
   throw new Error(
     `Projections runs on pull_request and push events, not ${eventName}. pull_request_target is refused because it would run pull request code with the base repository's secrets.`,
   )
-}
-
-/**
- * The CLI arguments for a subject, as argv (never a shell string): every projection of the commit the job checked
- * out, extracted in place (`--in-place`), so extractors read what the job installed and built, and, with `sarif`, its
- * structural verification written there as SARIF.
- */
-export function cliArguments(subject, {trust, output, sarif}) {
-  return [
-    'show',
-    '--all',
-    subject.revision,
-    '--json',
-    '--output',
-    output,
-    ...(trust ? ['--trust'] : []),
-    '--in-place',
-    ...(sarif ? ['--sarif', sarif] : []),
-  ]
 }
 
 /**
@@ -117,14 +106,16 @@ function decodeBatch(value, operation) {
 }
 
 /**
- * Splits a CLI batch document into one file per projection plus the artifact
- * manifest. Returns the files to write, relative to the artifact root.
+ * Splits a CLI batch document into one file per document plus the artifact manifest, each at the path the artifact
+ * contract gives its role, never two at one path. Returns the files to write, relative to the artifact root, once
+ * they fit the Action's own limits (`writerProfile`) and, with `profile`, a destination's (`artifact-profile`): an
+ * artifact that doesn't is an error naming what exceeds which limit, before anything is uploaded.
  * @param {unknown} parsed The batch document the CLI wrote, parsed.
  */
-export function splitBatch(parsed, {subject, repository, run, cli, action, trust}) {
+export function splitBatch(parsed, {subject, repository, run, cli, action, trust, profile}) {
   const batch = decodeBatch(parsed, 'show')
-  if (batch.results.length > maxProjections) {
-    throw new Error(`At most ${maxProjections} projections fit in one artifact; this run produced ${batch.results.length}`)
+  if (batch.results.length > writerProfile.projections) {
+    throw new Error(`At most ${writerProfile.projections} projections fit in one artifact; this run produced ${batch.results.length}`)
   }
   const files = new Map()
   const projections = []
@@ -150,15 +141,14 @@ export function splitBatch(parsed, {subject, repository, run, cli, action, trust
     const document = item.extraction
     if (document?.format !== 'projections.extraction') throw new Error(`Projection ${id} has status extracted but no extraction document`)
     const bytes = Buffer.from(`${JSON.stringify(document)}\n`)
-    if (bytes.length > maxDocumentBytes) throw new Error(`Projection ${id}'s document exceeds ${maxDocumentBytes} bytes`)
-    const path = `projections/${id}.json`
-    files.set(path, bytes)
-    const verification = withVerification(id, item, files)
+    const path = artifactPath(id, 'extraction')
+    place(files, path, bytes)
+    const verification = withVerification(id, item, (file, contents) => place(files, file, contents))
     projections.push({id, status: item.status, path, sha256: sha256(bytes), ...notices(item.notices), ...verification})
   }
   const manifest = {
     format: 'projections.artifact',
-    version: 0,
+    version: artifactVersion,
     protocolVersion: 0,
     producer: {cli: truncate(cli, 100), ...(action ? {action: truncate(action, 200)} : {})},
     repository: {provider: 'github', id: repository.id, owner: repository.owner, name: repository.name},
@@ -170,7 +160,13 @@ export function splitBatch(parsed, {subject, repository, run, cli, action, trust
     trust: Boolean(trust),
     projections,
   }
-  files.set(artifactManifest, Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`))
+  place(files, artifactManifest, Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`))
+  const exceeded = artifactProblems(manifest, files, writerProfile)
+  if (exceeded.length) throw new Error(`This run's artifact exceeds what the Action writes: ${exceeded.join('; ')}`)
+  const rejected = profile ? artifactProblems(manifest, files, profile.limits) : []
+  if (rejected.length) {
+    throw new Error(`This run's artifact exceeds the artifact profile ${profile.name}, so it isn't uploaded: ${rejected.join('; ')}`)
+  }
   return {manifest, files}
 }
 
@@ -217,6 +213,10 @@ function code(value) {
   const pad = text.startsWith('`') || text.endsWith('`') ? ' ' : ''
   return `${fence}${pad}${text}${pad}${fence}`
 }
+
+/** Escapers for repository text in Markdown, for the compare and comment commands (pull-request/). */
+export {plain as markdownText, code as markdownCode, html as htmlText}
+
 const count = (number, one, many) => `${number} ${number === 1 ? one : many}`
 const short = sha => code(String(sha ?? '').slice(0, 7))
 
@@ -382,6 +382,28 @@ export function snapshotName(id, theme) {
 }
 
 /**
+ * Draws `id` in every theme (`snapshotThemes`) into `directory`, each image at its `snapshotName`, by calling `run` with
+ * the `show` options that say what to draw where: once with `--theme light,dark`, which lays the image out once and
+ * draws it in each theme (writing `--png <id>.png` as each theme's `snapshotName`), or, with a CLI from before that
+ * (it refuses the value before doing anything), once for each theme. Returns each run's `{themes, result}`.
+ */
+export async function drawThemes(directory, id, run) {
+  const both = await run(['--png', joinPath(directory, `${id}.png`), '--theme', snapshotThemes.join(',')])
+  if (!predatesBothThemes(both)) return [{themes: snapshotThemes, result: both}]
+  console.log('This CLI draws one theme a run, so each theme is drawn on its own')
+  const runs = []
+  for (const theme of snapshotThemes) {
+    runs.push({themes: [theme], result: await run(['--png', joinPath(directory, snapshotName(id, theme)), '--theme', theme])})
+  }
+  return runs
+}
+
+/** Whether a CLI run refused `--theme light,dark`, as a CLI from before it does (see `drawThemes`). */
+export function predatesBothThemes(result) {
+  return result.status === 2 && /invalid value '[a-z,]+' for '--theme/u.test(String(result.stderr ?? ''))
+}
+
+/**
  * The notes and warnings the CLI printed while drawing a snapshot (`projections: note: …` and `projections: warning: …`
  * on stderr), such as that the image draws the content too small to read: `{severity, message}` in the order printed.
  */
@@ -409,50 +431,6 @@ export function snapshotPlan(manifest, ids) {
     else renders.push({id, path: entry.path})
   }
   return {renders, skipped}
-}
-
-/** A directory in the repository for committed snapshots, such as `.github/projections/snapshots`. */
-export function repositoryDirectory(text) {
-  const value = String(text ?? '')
-    .trim()
-    .replaceAll(/^\/+|\/+$/gu, '')
-  const parts = value.split('/')
-  if (!value || value.length > 200 || parts.some(part => !/^[\w.-]+$/u.test(part) || part === '.' || part === '..' || part === '.git')) {
-    throw new Error(`snapshots-path must be a relative directory such as .github/projections/snapshots, not ${JSON.stringify(text)}`)
-  }
-  return value
-}
-
-const branchName = /^(?!-|\/|.*(?:\.\.|\/\/|\.lock$|\/$|@\{))[\w./-]{1,100}$/u
-
-/**
- * Where the snapshots of this run are committed, if anywhere: on a push to the
- * default branch with `snapshots-commit`, into `snapshots-path` on that branch;
- * on a pull request from this repository with `snapshots-branch`, under
- * `pull/<number>/` on that branch (created without history when missing).
- */
-export function snapshotTarget(subject, event, {commit, path, branch, message}, repository) {
-  if (subject.kind === 'push') {
-    if (!commit) return {reason: 'snapshots-commit is not true'}
-    const defaultBranch = event?.repository?.default_branch
-    if (typeof defaultBranch !== 'string' || subject.ref !== `refs/heads/${defaultBranch}`) {
-      return {reason: `snapshots are committed only for pushes to the default branch${defaultBranch ? ` (${defaultBranch})` : ''}`}
-    }
-    return {
-      branch: defaultBranch,
-      directory: repositoryDirectory(path),
-      expected: subject.revision,
-      message: message || 'Update Projections snapshots',
-    }
-  }
-  if (!branch) return {reason: 'snapshots-branch is not set'}
-  if (!branchName.test(branch)) throw new Error(`snapshots-branch ${JSON.stringify(branch)} is not a valid branch name`)
-  const pull = event?.pull_request
-  if (branch === pull?.base?.ref || branch === pull?.head?.ref || branch === event?.repository?.default_branch) {
-    throw new Error('snapshots-branch must be a dedicated branch, not the pull request base, head or default branch')
-  }
-  if (pull?.head?.repo?.full_name !== repository) return {reason: 'pull requests from forks get a read-only token'}
-  return {branch, directory: `pull/${subject.number}`, orphan: true, message: `Projections snapshots for #${subject.number}`}
 }
 
 /** Git's blob ID of some bytes, to tell whether a committed file already has them. */

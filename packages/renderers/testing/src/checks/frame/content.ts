@@ -3,6 +3,7 @@ import type {ComparisonMode} from '@githubnext/projections-renderer-sdk/protocol
 import type {ContentTop, IdentifierMeasurement, OverflowMeasurement, StageSubject} from '../../types.js'
 import type {CheckDriver} from '../catalog.js'
 import {Skip, progressModes, primaryMode, limit, label, type Checks} from '../support.js'
+import {besideAcknowledgementMs, contentTopSlack, midProgress} from '../../constants.js'
 
 type ContentCheck = 'legend' | 'phone-overflow' | 'stage-overflow' | 'relationships' | 'content-top' | 'identifiers'
 
@@ -10,7 +11,7 @@ export const contentChecks: Pick<Checks, ContentCheck> = {
   async legend(driver, subject, {modes}) {
     const mode = primaryMode(subject, modes)
     // A renderer presented as a diff has no progress to scrub.
-    const progresses = subject.mode === 'comparison' && !mode.comparisonMode ? [0, 0.5, 1] : [1]
+    const progresses = subject.mode === 'comparison' && !mode.comparisonMode ? [0, midProgress, 1] : [1]
     await driver.load(subject, {progress: progresses[0]!, ...mode})
     const failures: string[] = []
     const sent: [number, string][] = []
@@ -18,11 +19,11 @@ export const contentChecks: Pick<Checks, ContentCheck> = {
       if (progresses.length > 1) await driver.seek(progress)
       await driver.measure('settle')
       // The legend message travels beside the paint acknowledgement; give it a moment.
-      await driver.sleep(50)
+      await driver.sleep(besideAcknowledgementMs)
       const found = await driver.measure<string[]>('legends')
       if (found.length) {
         failures.push(
-          `At ${label(progress)}, the renderer draws ${found.length} legend${found.length === 1 ? '' : 's'} in its frame (${found.join(', ')}); send it to the host instead, which draws it once beside every pane.`,
+          `At ${label(progress)}, the renderer draws ${found.length} ${found.length === 1 ? 'legend' : 'legends'} in its frame (${found.join(', ')}); send it to the host instead, which draws it once beside every pane.`,
         )
       }
       sent.push([progress, JSON.stringify((await driver.state()).legend ?? null)])
@@ -70,7 +71,7 @@ export const contentChecks: Pick<Checks, ContentCheck> = {
     }
     if (expected.some(link => drawn.has(link.id))) return []
     return [
-      `The extraction has ${expected.length} relationship${expected.length === 1 ? '' : 's'} between drawn entities (for example "${expected[0]!.id}"), but no element is marked as one: put the relationship's ID in data-entity-id on what draws it, or declare capabilities.drawsRelationships: false if the renderer deliberately draws none.`,
+      `The extraction has ${expected.length} ${expected.length === 1 ? 'relationship' : 'relationships'} between drawn entities (for example "${expected[0]!.id}"), but no element is marked as one: put the relationship's ID in data-entity-id on what draws it, or declare capabilities.drawsRelationships: false if the renderer deliberately draws none.`,
     ]
   },
 
@@ -80,7 +81,7 @@ export const contentChecks: Pick<Checks, ContentCheck> = {
       await driver.load(subject, {progress: 1, ...primaryMode(subject, modes), ...(width !== undefined && width !== 0 ? {width} : {})})
       await driver.measure('settle')
       const top = await driver.measure<ContentTop>('contentTop')
-      if (Number.isFinite(top.top) && top.top > top.allowance + 0.5) {
+      if (Number.isFinite(top.top) && top.top > top.allowance + contentTopSlack) {
         failures.push(
           `${width !== undefined && width !== 0 ? `At ${width}px` : 'At full width'}, the content starts ${top.top}px below the frame top (${top.element}); keep it within the stage padding, ${top.allowance}px.`,
         )
@@ -159,7 +160,7 @@ async function overflowAt(
 /** The progresses a frame is measured at: the animation's start, middle and end, or a two-pane mode's endpoints. */
 function overflowProgresses(subject: StageSubject, modes: readonly ComparisonMode[]): number[] {
   if (subject.mode !== 'comparison') return [1]
-  if (modes.includes('animated')) return [0, 0.5, 1]
+  if (modes.includes('animated')) return [0, midProgress, 1]
   if (modes.some(mode => progressModes.includes(mode))) return [0, 1]
   return []
 }

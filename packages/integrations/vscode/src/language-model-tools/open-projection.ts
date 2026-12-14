@@ -9,6 +9,7 @@ import {pairLabel, type RevisionPair} from '../projections/pairs.js'
 import type {Sidebar} from '../sidebar.js'
 import {sleep, toolFolder} from './folders.js'
 import type {ToolInput} from './types.js'
+import {modePollMs, modeWaitMs, tabOpenPollMs, tabOpenWaitMs} from '../constants.ts'
 
 const text = (value: unknown) => (typeof value === 'string' ? value : undefined)
 
@@ -25,47 +26,55 @@ function requested(input: ToolInput, model: FolderModel): {chosen?: {id: string}
     const reason = unavailableReason(chosen, model.facts())
     if (reason) throw new Error(`${model.describe(chosen, undefined).name} doesn't apply here: ${reason}`)
   }
-  const pair: RevisionPair | undefined = after
-    ? {...(before ? {before} : {}), after}
-    : chosen
-      ? resolveChoice(chosen, model.facts())
-      : undefined
+  const pair: RevisionPair | undefined = after ? {...(before ? {before} : {}), after} : chosen && resolveChoice(chosen, model.facts())
   return {...(chosen ? {chosen} : {}), ...(pair ? {pair} : {})}
 }
 
 /** The projection's tab, once it has opened. */
 async function openedTab(id: string, folder: vscode.WorkspaceFolder): Promise<ProjectionTab> {
-  const deadline = Date.now() + 20_000
+  const deadline = Date.now() + tabOpenWaitMs
   let tab: ProjectionTab | undefined
   while (!(tab = [...ProjectionTab.tabs].toReversed().find(item => item.projection === id && item.folder === folder))) {
     if (Date.now() > deadline) throw new Error(`The ${id} tab didn't open`)
-    await sleep(100)
+    await sleep(tabOpenPollMs)
   }
   return tab
 }
 
 /** Sets a mode once the comparison is shown and its renderer's modes are known; whether it could. */
 async function setMode(tab: Pick<ProjectionTab, 'control'>, mode: string): Promise<boolean> {
-  for (const end = Date.now() + 15_000; Date.now() < end;) {
+  for (const end = Date.now() + modeWaitMs; Date.now() < end;) {
     const page = (await tab.control({op: 'currentView'}).catch(() => undefined)) as PageView | undefined
     if (page?.modes?.includes(mode)) {
       await tab.control({op: 'view', action: 'setMode', value: mode}).catch(() => undefined)
       return true
     }
     if (page?.status === 'ok' && page.modes && !page.modes.includes(mode)) return false
-    await sleep(250)
+    await sleep(modePollMs)
   }
   return false
 }
 
 /** Selects an entity once the comparison, which loads after the tab, shows it; whether it could. */
 async function selectEntity(tab: Pick<ProjectionTab, 'control'>, entity: string): Promise<boolean> {
-  for (const end = Date.now() + 15_000; Date.now() < end;) {
+  for (const end = Date.now() + modeWaitMs; Date.now() < end;) {
     const selected = Boolean(await tab.control({op: 'selectEntity', entity}).catch(() => false))
     if (selected) return true
-    await sleep(250)
+    await sleep(modePollMs)
   }
   return false
+}
+
+/** What an opened tab says of the mode asked for: that it shows it, or that `subject` doesn't offer it. */
+function modeNote(mode: string | undefined, moded: boolean, subject: string): string {
+  if (!mode) return ''
+  return moded ? `, in ${mode}` : `; ${subject} doesn't offer ${mode}`
+}
+
+/** What an opened tab says of the item asked for: that it is selected, or that the tab doesn't show it. */
+function selectionNote(entity: string | undefined, selected: boolean): string {
+  if (!entity) return ''
+  return selected ? `, with ${entity} selected` : `; it doesn't show ${entity}, so nothing is selected`
 }
 
 /** What `open_projection` did, in words. */
@@ -76,9 +85,7 @@ function openedText(
   done: {scenario?: string; mode?: string; moded: boolean; entity?: string; selected: boolean},
 ): string {
   const {scenario, mode, moded, entity, selected} = done
-  return `Opened ${tab.title} (${id}) in ${where}${scenario ? `, showing the scenario ${scenario}` : ''}${mode ? (moded ? `, in ${mode}` : `; its renderer doesn't offer ${mode}`) : ''}${
-    entity ? (selected ? `, with ${entity} selected` : `; it doesn't show ${entity}, so nothing is selected`) : ''
-  }.`
+  return `Opened ${tab.title} (${id}) in ${where}${scenario ? `, showing the scenario ${scenario}` : ''}${modeNote(mode, moded, 'its renderer')}${selectionNote(entity, selected)}.`
 }
 
 /**
@@ -96,9 +103,7 @@ async function openDocument(folder: vscode.WorkspaceFolder, input: ToolInput, pa
   const moded = mode && panel ? await setMode(panel, mode) : false
   const entity = text(input.entity)
   const selected = entity && panel ? await selectEntity(panel, entity) : false
-  const done = `${mode ? (moded ? `, in ${mode}` : `; it doesn't offer ${mode}`) : ''}${
-    entity ? (selected ? `, with ${entity} selected` : `; it doesn't show ${entity}, so nothing is selected`) : ''
-  }`
+  const done = `${modeNote(mode, moded, 'it')}${selectionNote(entity, selected)}`
   return `Opened the saved document ${vscode.workspace.asRelativePath(file)} in its own Inspector${done}. Nothing is extracted or compared. VS Code draws saved documents with the built-in renderer for their schema${
     typeof input.projections === 'string' ? ', so it ignores projections' : ''
   }; projections view show --document draws one with its custom renderer.`
@@ -126,8 +131,8 @@ export function openProjectionTool(
     }
     const {chosen, pair} = requested(input, model)
     const pin = input.pin === true
-    if (chosen && !pin) model.choose(chosen)
-    else if (pair && !pin) model.setPair(pair)
+    if (chosen && !pin) await model.choose(chosen)
+    else if (pair && !pin) await model.setPair(pair)
     await openProjection(folder.uri, id, {preview: false})
     const tab = await openedTab(id, folder)
     if (pair && pin) await tab.pinTo({...(chosen ?? model.identify(pair)), pair})

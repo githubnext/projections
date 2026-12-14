@@ -96,6 +96,8 @@ try {
     // Shared chunks are named after their modules, generated ones included.
     /^dist\/[a-z-]+(\.generated)?\.(js|d\.ts)$/u,
     /^dist\/engine\/(browser|node)\.js$/u,
+    // The built-in extractors' libraries (`./extractors/*`).
+    /^dist\/extractors\/[a-z-]+\.(js|d\.ts)$/u,
     /^dist\/(renderer\/icons|renderer\/fonts|kit\/base|kit\/react)\.css$/u,
     /^vendor\/linguist\/(languages\.js|languages\.d\.ts|LICENSE|vendor\.json)$/u,
     /^vendor\/fonts\/(projector-(sans|mono)\.woff2|LICENSE-Projector-(Sans|Mono)\.txt|README\.md|vendor\.json)$/u,
@@ -321,7 +323,7 @@ export const build: RendererBuildOptions = {entry: 'src/main.ts', name: 'x', tit
   else rmSync(scratch, {recursive: true, force: true})
 }
 if (failures.length) {
-  console.error(`\n${failures.length} problem${failures.length === 1 ? '' : 's'}:`)
+  console.error(`\n${failures.length} ${failures.length === 1 ? 'problem' : 'problems'}:`)
   for (const failure of failures) console.error(`  ✗ ${failure}`)
   process.exit(1)
 }

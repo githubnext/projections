@@ -45,6 +45,9 @@ export const CliViewSchema = define(
             title: Type.String(),
             choice: Passed('How the revisions were chosen.'),
             compared: Type.String(),
+            description: Passed(
+              'What is shown, described once for every surface: the choice, both sides, the definition applied (GET /api/view).',
+            ),
             before: Nullable(Side),
             after: Side,
             scenario: Passed('The scenario shown, for fixtures.'),

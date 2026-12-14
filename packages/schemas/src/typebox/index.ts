@@ -36,6 +36,8 @@ export interface SchemaDocument {
   name: string
   title: string
   schema: TSchema
+  /** Its major version, `<name>/v<version>.json`; absent for version 0. */
+  version?: number
 }
 
 /** Every published document. Shared definitions are found from the `define` markers. */
@@ -46,7 +48,8 @@ export const schemaDocuments: SchemaDocument[] = [
   {name: 'extraction-document', title: 'Projections saved extraction', schema: documents.ExtractionDocumentSchema},
   {name: 'comparison-document', title: 'Projections saved comparison', schema: documents.ComparisonDocumentSchema},
   {name: 'extractor-request', title: 'Projections extractor stdin', schema: documents.ExtractorRequestSchema},
-  {name: 'artifact', title: 'Projections CI artifact manifest', schema: documents.ArtifactManifestSchema},
+  {name: 'artifact', title: 'Projections CI artifact manifest', schema: documents.ArtifactManifestV0Schema},
+  {name: 'artifact', title: 'Projections CI artifact manifest', schema: documents.ArtifactManifestSchema, version: 1},
   {name: 'scenarios', title: 'Projections scenarios', schema: scenarios.ScenariosDocumentSchema},
   {name: 'environment', title: 'Projections environment', schema: environment.EnvironmentSchema},
   {name: 'comparator', title: 'Projections comparator file', schema: comparatorFile.ComparatorFileSchema},

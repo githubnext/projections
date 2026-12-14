@@ -11,6 +11,10 @@ const bar = (page: Page) => page.getByRole('group', {name: 'Summary'})
 const figures = (page: Page) => bar(page).locator('.ph-summary-figures > [data-summary-figure]')
 const frame = (page: Page) => page.locator('iframe.ph-frame').first().contentFrame()
 
+/**
+ * Opens a story once its renderer is ready. Until then the bar counts in the host's words, then in the renderer's once
+ * its catalog loads, and re-centres: a press aimed at the bar before that can land beside its target.
+ */
 async function open(page: Page, id: string) {
   await page.goto(story(`default-ui-projection-view--${id}`))
   await expect(view(page)).toHaveAttribute('data-renderer-status', 'ready', {timeout: 30_000})
@@ -18,9 +22,11 @@ async function open(page: Page, id: string) {
 
 test.use({viewport: {width: 1280, height: 800}})
 
-test('one revision: the bar floats at the stage foot and counts each kind in the renderer words, with no changes', async ({page}) => {
+test('one revision: the bar floats at the stage foot and counts each kind in the renderer words, in count order, with no changes', async ({
+  page,
+}) => {
   await open(page, 'summary-bar-extraction')
-  await expect(bar(page)).toHaveAttribute('data-sentence', /^3 workspaces · \d+ packages · \d+ dependencies/u)
+  await expect(bar(page)).toHaveAttribute('data-sentence', /^\d+ packages · 3 workspaces · \d+ dependencies/u)
   await expect(bar(page).locator('[data-summary-delta]')).toHaveCount(0)
   // The last row of the stage's foot, which floats 12px above the view's bottom inside its 1px edge.
   const foot = page.locator('.ph-stage-foot')
@@ -39,7 +45,7 @@ test('a comparison: totals with their changes in the change colors, then the upg
   await open(page, 'summary-bar')
   await expect(bar(page)).toHaveAttribute(
     'data-sentence',
-    /workspaces.* · \d+ packages \+\d+ \u2212\d+ ~\d+ · \d+ dependencies \+\d+ \u2212\d+/u,
+    /^\d+ packages \+\d+ \u2212\d+ ~\d+ · \d+ workspaces[^·]* · \d+ dependencies \+\d+ \u2212\d+/u,
   )
   const colors = await bar(page).evaluate(element => {
     const probe = (name: string) => {
@@ -238,7 +244,7 @@ test('at a narrow width the figures that do not fit move into a popover', async 
 test('a change that adds what the projection describes says so before the figures, which count no changes', async ({page}) => {
   // The host draws the bar whether or not this Storybook bundles the workflow's renderer.
   await page.goto(story('default-ui-projection-view--summary-bar-added'))
-  await expect(bar(page)).toHaveAttribute('data-sentence', /^Added in this change · 3 jobs · /u, {timeout: 30_000})
+  await expect(bar(page)).toHaveAttribute('data-sentence', /^Added in this change · job \(3\) · /u, {timeout: 30_000})
   const lead = bar(page).locator('[data-summary-presence="added"]')
   await expect(lead).toHaveText('Added in this change')
   await expect(bar(page).locator('[data-summary-delta]')).toHaveCount(0)
@@ -269,7 +275,7 @@ test('a change that adds what the projection describes says so before the figure
 test('structural rules: violating items are marked and counted as a filter, and the details and the panel say the rules', async ({
   page,
 }) => {
-  await page.goto(story('default-ui-projection-view--structural-rules'))
+  await open(page, 'structural-rules')
   await expect(bar(page).locator('[data-verification]')).toHaveAttribute('data-verification', 'fail')
   const toggle = bar(page).locator('.ph-violations-toggle')
   await expect(toggle).toHaveText(/^\d+ rule violations?$/u)
@@ -294,7 +300,7 @@ test('structural rules: violating items are marked and counted as a filter, and 
 })
 
 test('structural rules: the panel shows each item a violation names, opening its details every time', async ({page}) => {
-  await page.goto(story('default-ui-projection-view--structural-rules'))
+  await open(page, 'structural-rules')
   const rules = bar(page).getByRole('button', {name: 'Structural rules', exact: true})
   const panel = page.getByRole('dialog', {name: 'Structural rules'})
   const card = page.locator('[data-detail-card]')
@@ -315,7 +321,7 @@ test('structural rules: the panel shows each item a violation names, opening its
 })
 
 test('structural rules: a violation marker is a diamond, excepted ones too, its count upright on a turned square', async ({page}) => {
-  await page.goto(story('default-ui-projection-view--structural-rules'))
+  await open(page, 'structural-rules')
   const markers = page.locator('.ph-annotation')
   await expect(markers.first()).toBeVisible()
   for (const tone of ['attention', 'subtle']) {

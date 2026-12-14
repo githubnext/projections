@@ -116,9 +116,10 @@ test('explore, sweep and adopt print their documents', async () => {
   assert.ok(candidate, 'a candidate to adopt')
   conforms('cli/adopt', await ok(root, ['adopt', candidate.id, '--dry-run', '--json', '--bookmarks', '1', '--last', '2']))
   conforms('cli/adopt', await ok(root, ['adopt', candidate.id, '--json', '--bookmarks', '0']))
-  // A requested ID that names no projection is a failed row that keeps it.
-  const unknown = conforms('cli/sweep', (await run(root, ['explore', '--sweep', '-p', 'bad/id', '--json', '--last', '2'])).stdout)
-  assert.equal(unknown.projections[0].status, 'failed')
+  // A requested ID that names no projection fails the sweep before it starts, with the error document.
+  const unknown = await run(root, ['explore', '--sweep', '-p', 'bad/id', '--json', '--last', '2'])
+  assert.equal(unknown.failed, true)
+  assert.match(conforms('cli/error', unknown.stdout).error.message, /^bad\/id is neither a projection/u)
 })
 
 test('check, doctor, prepare, the workspaces and the caches print their documents', async () => {

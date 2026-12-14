@@ -44,12 +44,14 @@ export function drawnScale(element: HTMLElement): number {
 export function paddingBox(element: HTMLElement, style: CSSStyleDeclaration): Edges {
   const box = element.getBoundingClientRect()
   const scale = drawnScale(element)
-  const margin = style.overflowY === 'clip' ? px(/[\d.]+px/u.exec(style.getPropertyValue('overflow-clip-margin'))?.[0] ?? '0') * scale : 0
+  // A clip margin lets a box that clips (`overflow: clip`) draw past its edge, on each axis it clips.
+  const margin = px(/[\d.]+px/u.exec(style.getPropertyValue('overflow-clip-margin'))?.[0] ?? '0') * scale
+  const [across, down] = [style.overflowX === 'clip' ? margin : 0, style.overflowY === 'clip' ? margin : 0]
   return {
-    top: box.top + px(style.borderTopWidth) * scale - margin,
-    bottom: box.bottom - px(style.borderBottomWidth) * scale + margin,
-    left: box.left + px(style.borderLeftWidth) * scale,
-    right: box.right - px(style.borderRightWidth) * scale,
+    top: box.top + px(style.borderTopWidth) * scale - down,
+    bottom: box.bottom - px(style.borderBottomWidth) * scale + down,
+    left: box.left + px(style.borderLeftWidth) * scale - across,
+    right: box.right - px(style.borderRightWidth) * scale + across,
   }
 }
 

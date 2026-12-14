@@ -11,6 +11,7 @@ import {
   affordanceFailures,
   nestedAccents,
   unremovedDashes,
+  dashUnderlays,
   offCentreLabels,
   offPixelChildren,
   paneMarks,
@@ -19,6 +20,7 @@ import {
   subjectIconPlacements,
   changedValues,
   labelLines,
+  textCuts,
   hiddenLines,
   clickBackground,
   clickEntity,
@@ -60,6 +62,7 @@ import {
   visibleEntities,
 } from './measure.js'
 import type {ProbeCall, ProbeLayoutAnswer, ProbeLayoutRequest, SharedLayouts} from './types.js'
+import {alertLength} from './constants.js'
 
 const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   samples: () => entitySamples(),
@@ -96,8 +99,10 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   revealed: args => revealed(String(args)),
   headerCounts: () => headerCounts(),
   viewport: () => ({width: innerWidth, height: innerHeight}),
+  frameState: () => frameState(),
   accents: () => nestedAccents(),
   dashes: () => unremovedDashes(),
+  dashUnderlays: () => dashUnderlays(),
   frames: () => [...coveredFrames(), ...claimedOverlays()],
   insets: () => flushText(),
   labels: () => offCentreLabels(),
@@ -113,6 +118,24 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   subjectIcons: () => subjectIconPlacements(),
   changedValues: args => changedValues(Array.isArray(args) ? args.filter((id): id is string => typeof id === 'string') : []),
   labelLines: () => labelLines(),
+  textCuts: () => textCuts(),
+}
+
+/**
+ * What the renderer's document shows and how big it is, for a stage that waits for it to arrive at a height: its
+ * viewport, its document's size, whether it is visible, and whether it shows a kit state (waiting, a failure) or cards.
+ */
+function frameState() {
+  const root = document.documentElement
+  const alert = document.querySelector('[role="alert"]')
+  return {
+    viewport: {width: innerWidth, height: innerHeight},
+    document: {height: root.clientHeight, scrollHeight: root.scrollHeight},
+    visibility: document.visibilityState,
+    waiting: document.querySelector('.pk-waiting, [aria-busy="true"]') !== null,
+    alert: alert?.textContent.slice(0, alertLength) ?? null,
+    entities: document.querySelectorAll('[data-entity-id]').length,
+  }
 }
 
 declare global {

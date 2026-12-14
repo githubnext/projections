@@ -9,7 +9,7 @@
 import Type, {type Static} from 'typebox'
 import {CliDiagnosticSchema, type CliErrorReportSchema, CliErrorSchema, Count, Document, InvalidDefinitionSchema} from './cli-common.js'
 import {
-  type CandidateSchema,
+  CandidateSchema,
   CliAdoptSchema,
   CliExploreSchema,
   CliSweepLineSchema,
@@ -58,6 +58,10 @@ export const CliListSchema = define(
           renderer: RendererReference,
           requiresTrust: Type.Boolean({description: 'Whether its extractor runs repository code.'}),
           rendererRequiresTrust: Type.Boolean({description: 'Whether its custom renderer needs explicit trust.'}),
+          source: Type.Union([Type.Literal('defined'), Type.Literal('default')], {
+            description:
+              'Where it comes from: `defined`, a definition file in the repository, or `default`, a built-in default that stands in while the listed revision has no definition files.',
+          }),
           definition: DefinitionSchema,
         }),
       ),
@@ -65,6 +69,12 @@ export const CliListSchema = define(
       defaults: Type.Boolean({
         description: 'Whether the projections are the built-in defaults, because the working tree defines none of its own.',
       }),
+      builtIns: Type.Optional(
+        Type.Array(CandidateSchema, {
+          description:
+            "For the working tree, the built-in projections that apply to the repository but aren't among `projections`, as `projections explore --list` proposes them: none is defined, and adopting one (`projections adopt <id>`) writes its definition.",
+        }),
+      ),
     },
     {description: 'The projections a revision defines, read without running anything (`projections list --json`).'},
   ),
@@ -245,7 +255,15 @@ export const CliValidationSchema = define(
       }),
       scenarios: Type.Optional(annotated(Count, {description: 'The scenarios, for `projections.scenarios`.'})),
       reproduced: Type.Optional(
-        Type.Literal(false, {description: "A comparison by a custom comparator, which wasn't recomputed without `--comparator`."}),
+        Type.Literal(false, {
+          description:
+            "A comparison its comparator wasn't rerun to reproduce, only checked against its extractions: a custom comparator's without `--comparator`, or another CLI version's default or built-in comparator's.",
+        }),
+      ),
+      notices: Type.Optional(
+        Type.Array(Type.String(), {
+          description: "A comparison not reproduced: its notices, which say why when another CLI version's comparator made it.",
+        }),
       ),
     },
     {description: 'A valid saved extraction, comparison or scenarios document (`projections validate --json`).'},

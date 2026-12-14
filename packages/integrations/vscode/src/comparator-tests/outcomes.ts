@@ -50,6 +50,15 @@ export function diagnosticsText(items: readonly TestDiagnostic[]): string | unde
   return items.map(item => (item.location ? `${item.message} (line ${item.location.line})` : item.message)).join('\n')
 }
 
+/** A case's status as the Testing view takes it. */
+const caseStatuses: Record<CaseResult['status'], 'passed' | 'failed' | 'skipped'> = {pass: 'passed', fail: 'failed', skip: 'skipped'}
+
+/** A case's messages: a failure's, or why it was skipped; a pass has none. */
+function caseMessages(item: CaseResult, prefix: string): OutcomeMessage[] {
+  if (item.status === 'fail') return failureMessages(item, prefix)
+  return item.status === 'skip' && item.message ? [{message: `${prefix}${item.message}`}] : []
+}
+
 /** Each file's outcome, merging the runs of the projections that use its comparator. */
 export function outcomes(results: readonly FileResult[]): Map<string, FileOutcome> {
   const runs = new Map<string, number>()
@@ -64,13 +73,8 @@ export function outcomes(results: readonly FileResult[]): Map<string, FileOutcom
     file.written.push(...result.written.filter(path => !file.written.includes(path)))
     for (const item of result.cases) {
       const previous = file.cases.get(item.id)
-      const status = item.status === 'fail' ? 'failed' : item.status === 'pass' ? 'passed' : 'skipped'
-      const messages =
-        item.status === 'fail'
-          ? failureMessages(item, prefix)
-          : item.status === 'skip' && item.message
-            ? [{message: `${prefix}${item.message}`}]
-            : []
+      const status = caseStatuses[item.status]
+      const messages = caseMessages(item, prefix)
       if (!previous) {
         file.cases.set(item.id, {status, ...(item.durationMs !== undefined ? {durationMs: item.durationMs} : {}), messages})
         continue

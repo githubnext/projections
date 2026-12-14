@@ -368,6 +368,13 @@ export interface DrawnSize {
    * draws, which is read at the items it joins. At most `items`.
    */
   changes: number
+  /**
+   * Whether the picture opened on the item the host's focus names (`RendererFocus.id`): `true` when it draws the item,
+   * or what holds it, and frames the view on it; `false` when the ID names nothing it draws, so it opened as it would
+   * without the request. Absent without such a request, and from a renderer that doesn't say. A host that crops an
+   * image to the item it opened on (`projections show --entity`) does so only when this is `true`.
+   */
+  focused?: boolean
 }
 
 /**
@@ -394,6 +401,13 @@ export type RendererMessage =
    * side or stacked) for the larger fitted scale. Optional; renderers whose content adapts to any stage omit it.
    */
   | {type: 'aspect'; ratio: number}
+  /**
+   * The frame width, CSS px, at which the renderer draws its content whole at its own size, with the room it keeps
+   * around it (the union of every frame of the transition, so it doesn't change while scrubbing). A host that sizes
+   * its box to the content, such as an image that hugs it (`projections show --png`), gives the frame this width.
+   * Optional; renderers whose content fills whatever width they are given omit it. At most `rendererLimits.maxWidth`.
+   */
+  | {type: 'width'; px: number}
   /**
    * Progress values where the host may hold during playback, and optionally how many step slots the presentation
    * spans (`slots`, see `timelineSlots`): more than the steps when some take extra time, such as reading what a step

@@ -9,6 +9,7 @@ import {loadUnits} from '../lib/packages.ts'
 import {newestMtime, onPath, probe, readText, type Command} from '../lib/repo.ts'
 import {availableMemory, gigabytes, playwrightBrowsers} from '../lib/machine.ts'
 import {nightly, toolchains, type Status} from '../lib/toolchains.ts'
+import {lockfileSlackMs, lowMemoryBytes, unbuiltListed} from '../constants.ts'
 
 export interface Finding {
   check: string
@@ -101,7 +102,7 @@ export function buildFindings(root: string): Finding[] {
     findings.push({
       check: 'workspace builds',
       status: 'warn',
-      detail: `${unbuilt.length} workspaces not built (${unbuilt.slice(0, 4).join(', ')}${unbuilt.length > 4 ? ', …' : ''})`,
+      detail: `${unbuilt.length} workspaces not built (${unbuilt.slice(0, unbuiltListed).join(', ')}${unbuilt.length > unbuiltListed ? ', …' : ''})`,
       fix: 'npm run build',
     })
   }
@@ -109,6 +110,33 @@ export function buildFindings(root: string): Finding[] {
     findings.push({check: 'workspace builds', status: 'ok', detail: 'every built workspace is newer than its src'})
   }
   return findings
+}
+
+/** How to fix a missing or mismatched toolchain: the pinned Node, rustup's toolchain for this directory, or else install it. */
+function toolFix(name: string, required: string | undefined): string {
+  if (name === 'node') return 'use the Node version in .node-version'
+  if (name === 'rust') return 'rustup toolchain install (in this directory)'
+  return `install ${name} ${required ?? ''}`.trim()
+}
+
+/** The doctor's verdict: failing if any finding fails, else warning if any warns, else ok. */
+function worstStatus(findings: readonly Finding[]): Status {
+  if (findings.some(finding => finding.status === 'fail')) return 'fail'
+  return findings.some(finding => finding.status === 'warn') ? 'warn' : 'ok'
+}
+
+/** Whether gh can file feedback issues: installed and signed in, it can; otherwise feedback falls back to a URL. */
+function ghFinding(root: string): Finding {
+  if (!onPath('gh')) return {check: 'gh', status: 'warn', detail: 'not installed; tools feedback --submit falls back to a URL'}
+  if (probe(root, ['gh', 'auth', 'status']) !== undefined) {
+    return {check: 'gh', status: 'ok', detail: 'installed and authenticated (tools feedback --submit can file issues)'}
+  }
+  return {
+    check: 'gh',
+    status: 'warn',
+    detail: 'installed but not authenticated; tools feedback --submit falls back to a URL',
+    fix: 'gh auth login',
+  }
 }
 
 export function doctorReport(root: string) {
@@ -121,12 +149,7 @@ export function doctorReport(root: string) {
       ...(tool.status === 'ok'
         ? {}
         : {
-            fix:
-              tool.name === 'node'
-                ? 'use the Node version in .node-version'
-                : tool.name === 'rust'
-                  ? 'rustup toolchain install (in this directory)'
-                  : `install ${tool.name} ${tool.required ?? ''}`.trim(),
+            fix: toolFix(tool.name, tool.required),
           }),
     })
   }
@@ -156,7 +179,7 @@ export function doctorReport(root: string) {
   )
   const lock = join(root, 'node_modules/.package-lock.json')
   if (!existsSync(lock)) findings.push({check: 'dependencies', status: 'fail', detail: 'node_modules is not installed', fix: 'npm ci'})
-  else if (statSync(join(root, 'package-lock.json')).mtimeMs > statSync(lock).mtimeMs + 1000) {
+  else if (statSync(join(root, 'package-lock.json')).mtimeMs > statSync(lock).mtimeMs + lockfileSlackMs) {
     findings.push({check: 'dependencies', status: 'warn', detail: 'package-lock.json changed since the last install', fix: 'npm ci'})
   } else findings.push({check: 'dependencies', status: 'ok', detail: 'node_modules matches package-lock.json; npm ci is not needed'})
   findings.push(...registryFindings(root, probe(root, ['npm', 'config', 'get', 'registry'])))
@@ -177,7 +200,7 @@ export function doctorReport(root: string) {
   }
   const memory = availableMemory()
   findings.push(
-    memory.available < 4 * 1024 ** 3
+    memory.available < lowMemoryBytes
       ? {
           check: 'memory',
           status: 'warn',
@@ -186,26 +209,10 @@ export function doctorReport(root: string) {
         }
       : {check: 'memory', status: 'ok', detail: `${gigabytes(memory.available)} available of ${gigabytes(memory.total)}`},
   )
-  const gh = onPath('gh')
-  findings.push(
-    gh
-      ? probe(root, ['gh', 'auth', 'status']) !== undefined
-        ? {check: 'gh', status: 'ok', detail: 'installed and authenticated (tools feedback --submit can file issues)'}
-        : {
-            check: 'gh',
-            status: 'warn',
-            detail: 'installed but not authenticated; tools feedback --submit falls back to a URL',
-            fix: 'gh auth login',
-          }
-      : {check: 'gh', status: 'warn', detail: 'not installed; tools feedback --submit falls back to a URL'},
-  )
+  findings.push(ghFinding(root))
   findings.push(...linkFindings(root))
-  const status: Status = findings.some(finding => finding.status === 'fail')
-    ? 'fail'
-    : findings.some(finding => finding.status === 'warn')
-      ? 'warn'
-      : 'ok'
-  const fixes = findings.filter(finding => finding.status === 'fail' && !!finding.fix).map(finding => finding.fix!)
+  const status = worstStatus(findings)
+  const fixes = findings.flatMap(finding => (finding.status === 'fail' && finding.fix ? [finding.fix] : []))
   return {status, findings, next: fixes.length ? fixes : [`${TOOLS} context`]}
 }
 

@@ -11,6 +11,7 @@ export interface Package {
   directory: string
   manifest: Record<string, unknown>
 }
+/** TypeScript compiler state and shared input model for API extraction steps. */
 export interface Project {
   context: ExtractorContext
   root: string
@@ -24,6 +25,7 @@ export interface Project {
   libraries: string
 }
 export const sourceExtension = /\.[cm]?[jt]sx?$/u
+/** Convert a native filesystem path to POSIX separators. */
 export const slash = (value: string): string => value.split(path.sep).join('/')
 /** Raw tool text (compiler diagnostics) as protocol prose: backticks and backslashes escaped. */
 export const escape = (text: string): string => text.replaceAll(/[\\\x60]/gu, character => `\\${character}`)
@@ -31,10 +33,12 @@ export const escape = (text: string): string => text.replaceAll(/[\\\x60]/gu, ch
 export const code = (text: string): string => `\`${escape(text)}\``
 /** TypeScript spells file names with `/` on every platform; this is the native path. */
 export const native = (fileName: string): string => path.resolve(fileName)
+/** Encode identifier parts into a stable colon-delimited ID. */
 export const id = (...parts: string[]): string => parts.map(encodeURIComponent).join(':')
 /** A member's ID: its parent's, as it is, then its own parts encoded, so the parent's ID isn't encoded a second time. */
 export const child = (parent: string, ...parts: string[]): string => `${parent}:${id(...parts)}`
 export const sort = <T extends {id: string}>(items: T[]): T[] => items.toSorted((a, b) => compareIds(a.id, b.id))
+/** Read configured inputs from the projection definition. */
 export const inputs = (context: ExtractorContext): Record<string, Json> => context.input.projection.definition.inputs ?? {}
 /** `value` as a nonempty array of nonempty strings, or an error naming the input `label`. */
 export function strings(value: unknown, label: string): string[] {
@@ -44,26 +48,43 @@ export function strings(value: unknown, label: string): string[] {
   return value as string[]
 }
 
+/** One package's `inputs.entrypoints`: each subpath with its source path, or `null`, which excludes the subpaths it owns. */
+export type EntryMap = [string, string | null][]
+
 /**
- * `inputs.entrypoints` as `[subpath, file]` pairs: an array's paths under `"."` and its subpath-to-path objects (one
- * per package, so several packages can each name `"."`) as they are, or one subpath-to-path object.
+ * `inputs.entrypoints` as one `EntryMap` per package: an array's paths each under `"."` and its subpath-to-path objects
+ * (so several packages can each name `"."`) as they are, or one subpath-to-path object. A subpath may map to `null`
+ * instead of a path, as in `package.json` `exports`: no entry point, and the subpaths a pattern beside it would reach
+ * that Node would resolve through it (`subpathKey`) are left out.
  */
-export function entryMappings(explicit: unknown): [string, string][] {
+export function entryMaps(explicit: unknown): EntryMap[] {
   const label = 'inputs.entrypoints'
-  const file = (value: unknown): string => {
-    if (typeof value !== 'string' || !value.trim()) throw new Error(`${code(label)} values must be repository-relative filenames`)
+  const file = (value: unknown): string | null => {
+    if (value === null) return null
+    if (typeof value !== 'string' || !value.trim()) {
+      throw new Error(`${code(label)} values must be repository-relative filenames, or \`null\` to exclude a subpath`)
+    }
     return value
   }
-  const mapping = (value: unknown): [string, string][] => {
+  const mapping = (value: unknown): EntryMap => {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) {
       throw new Error(`${code(label)} must be an array of paths and subpath-to-path objects, or one subpath-to-path object`)
     }
     return Object.entries(value).map(([subpath, target]) => [subpath, file(target)])
   }
-  const mappings = Array.isArray(explicit)
-    ? explicit.flatMap((item: unknown) => (typeof item === 'string' ? [['.', file(item)] as [string, string]] : mapping(item)))
-    : mapping(explicit)
-  if (!mappings.length) throw new Error(`${code(label)} must not be empty`)
+  return Array.isArray(explicit)
+    ? explicit.map((item: unknown) => {
+        if (typeof item !== 'string') return mapping(item)
+        if (!item.trim()) throw new Error(`${code(label)} values must be repository-relative filenames`)
+        return [['.', item]]
+      })
+    : [mapping(explicit)]
+}
+
+/** `inputs.entrypoints` as the `[subpath, file]` pairs that name a source, of every package (`entryMaps`). */
+export function entryMappings(explicit: unknown): [string, string][] {
+  const mappings = entryMaps(explicit).flatMap(map => map.filter((pair): pair is [string, string] => pair[1] !== null))
+  if (!mappings.length) throw new Error(`${code('inputs.entrypoints')} must name at least one source path`)
   return mappings
 }
 

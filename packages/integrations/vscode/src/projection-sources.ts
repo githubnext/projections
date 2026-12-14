@@ -6,6 +6,7 @@ import {parseScenarios, scenariosFor} from './develop-model.js'
 import type {BundledDocs} from './docs.js'
 import type {QuickPicks} from './pickers.js'
 import type {Sidebar} from './sidebar.js'
+import {filesFound} from './constants.ts'
 
 /** How the workspace's file system reads a folder's project, for `definition-layout.ts`. */
 function workspaceReader(folder: vscode.WorkspaceFolder): LayoutReader {
@@ -47,7 +48,7 @@ async function rendererScenarios(folder: vscode.WorkspaceFolder, definition: Par
   for (const uri of await vscode.workspace.findFiles(
     new vscode.RelativePattern(folder, '**/scenarios.json'),
     '**/{node_modules,.git,dist}/**',
-    50,
+    filesFound,
   )) {
     const text = await vscode.workspace.fs.readFile(uri).then(
       bytes => new TextDecoder().decode(bytes),
@@ -70,6 +71,26 @@ async function rendererScenarios(folder: vscode.WorkspaceFolder, definition: Par
     }
   }
   return found
+}
+
+/** Go to Source…'s buttons: open in this group, and open documentation in VS Code or on GitHub. */
+interface SourceButtons {
+  here: vscode.QuickInputButton
+  read: vscode.QuickInputButton
+  github: vscode.QuickInputButton
+}
+
+/** An entry's buttons: a file opens in this group; Configure… reads its docs; a built-in's docs open here or on GitHub. */
+function sourceButtons(item: SourceItem, {here, read, github}: SourceButtons): vscode.QuickInputButton[] {
+  if (item.file) return [here]
+  if (item.command) return item.docs ? [read, github] : []
+  return item.docs ? [here, github] : []
+}
+
+/** An entry's codicon: a file's, Configure…'s gear, or a built-in's book. */
+function sourceIcon(item: SourceItem): string {
+  if (item.file) return 'file'
+  return item.command ? 'settings-gear' : 'book'
 }
 
 /** What is behind a projection: the Definition view's model of it, and Go to Source…, which opens its files. */
@@ -180,9 +201,9 @@ export class ProjectionSources {
     const entries: Entry[] = []
     for (const item of items) {
       if (entries.at(-1)?.item?.group !== item.group) entries.push({label: item.group, kind: vscode.QuickPickItemKind.Separator})
-      const buttons = item.file ? [here] : item.command ? (item.docs ? [read, github] : []) : item.docs ? [here, github] : []
+      const buttons = sourceButtons(item, {here, read, github})
       entries.push({
-        label: `$(${item.file ? 'file' : item.command ? 'settings-gear' : 'book'}) ${item.label}`,
+        label: `$(${sourceIcon(item)}) ${item.label}`,
         ...(item.description ? {description: item.description} : {}),
         ...(buttons.length ? {buttons} : {}),
         item,

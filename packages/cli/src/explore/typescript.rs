@@ -30,6 +30,8 @@ mod runtime;
 pub(super) use prepare::steps as prepare_steps;
 pub(super) mod tsconfig;
 
+use super::policies::{Outcome, Policy};
+use super::steps::Toolchain;
 pub(super) use builds::unbuilt_package;
 use group::{Proposed, group};
 pub(super) use imports::Reader;
@@ -40,6 +42,24 @@ use projections_extractor_catalog::candidacy::typescript_public_api::types_versi
 pub(super) use runtime::Mode;
 
 pub(super) const EXTRACTOR: &str = "typescript-public-api";
+
+/// Proposed per package, grouped where packages build together ([`candidates`]).
+pub(super) const POLICIES: &[Policy] = &[Policy::template(EXTRACTOR)
+    .propose(|scan, matched| {
+        let pattern = matched.first().map_or("", |(pattern, _)| *pattern);
+        let listing = scan.listing;
+        Outcome::of(candidates(
+            scan.root,
+            scan.descriptor,
+            listing.files,
+            listing.every,
+            scan.committed,
+            scan.authored,
+            pattern,
+            matched.len(),
+        ))
+    })
+    .toolchain(Toolchain::Node)];
 
 /// The proposals for `files` (paths relative to the project in the repository at `root`), which the descriptor's
 /// detection `pattern` matched `count` of; `tracked` is every file Git lists, generated and vendored ones too. The
@@ -69,8 +89,15 @@ pub(super) fn candidates(
                 .collect::<Vec<_>>(),
         });
         let mut proposal = candidate(descriptor, EXTRACTOR, basis, adopted(authored), descriptor["template"].clone());
-        let mut needs = vec![json!({"kind": "configuration", "message":
-            "no package declares its public API (exports, types or typings) beside a tsconfig.json: set inputs.tsconfig, or inputs.entrypoints"})];
+        let mut need = json!({"kind": "configuration", "message":
+            "no package declares its public API (exports, types or typings) beside a tsconfig.json: set inputs.tsconfig, or inputs.entrypoints"});
+        // With no manifest declaring one at all, every extraction of the working tree fails as the extractor can't
+        // identify it; one that declares it may still extract (a private package, say). Older revisions may declare one,
+        // so a sweep still tries it, and the extractor fails fast where none does.
+        if !declares_api(&project, tracked) {
+            need["fails"] = json!(true);
+        }
+        let mut needs = vec![need];
         needs.extend(installed(&project, "", committed, &proposal["definition"]));
         proposal["needs"] = json!(needs);
         found.push(proposal);
@@ -261,6 +288,21 @@ fn unique(seen: &mut std::collections::BTreeSet<String>, name: String, directory
 
 /// The text of the JSON file (a package manifest, a tsconfig) at `path`, as Node and the TypeScript compiler read it:
 /// without a leading byte order mark. `None` when it can't be read as UTF-8.
+/// Whether any package manifest of `tracked` (project-relative), outside `node_modules`, declares a public API
+/// (`exports`, `types` or `typings`), as the extractor judges before building any program (`declaresApi`). One that
+/// isn't a JSON object counts as declaring one, as there, so its own error is reported.
+fn declares_api(project: &Path, tracked: &[String]) -> bool {
+    tracked
+        .iter()
+        .filter(|file| file.rsplit('/').next() == Some("package.json") && !file.split('/').any(|part| part == "node_modules"))
+        .any(
+            |manifest| match json_text(&project.join(manifest)).and_then(|text| serde_json::from_str::<Value>(&text).ok()) {
+                Some(Value::Object(fields)) => ["exports", "types", "typings"].iter().any(|field| fields.contains_key(*field)),
+                _ => true,
+            },
+        )
+}
+
 fn json_text(path: &Path) -> Option<String> {
     std::fs::read_to_string(path).ok().map(|text| without_bom(&text).to_owned())
 }

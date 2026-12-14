@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {parseRendererMessage, rendererLimits} from '@githubnext/projections-renderer-sdk/protocol'
-import {rendererSummary, summaryChange} from '../dist/index.js'
+import {declaredKindNoun, refinedNouns, rendererSummary, summaryChange} from '../dist/index.js'
 
 const valid = summary => parseRendererMessage({projections: 0, channel: 'c', type: 'summary', ...summary}, 'c')
 const extraction = (entities, relationships = []) => ({protocolVersion: 0, schema: 'graph/v0', entities, relationships})
@@ -37,23 +37,24 @@ const comparison = {
   steps: [{changes: ['x1', 'x2', 'x3', 'x4']}],
 }
 
-test('a kit renderer summarizes every kind with the counts the host checks, in the host words without nouns', () => {
+test('a kit renderer summarizes every kind with the counts the host checks, without words where it names none', () => {
   const summary = rendererSummary({...base, mode: 'extraction', extraction: before})
   assert.deepEqual(summary, {
     items: [
-      {type: 'count', collection: 'entities', kind: 'service', count: 2, noun: {singular: 'service', plural: 'services'}},
-      {type: 'count', collection: 'relationships', kind: 'calls', count: 1, noun: {singular: 'call', plural: 'calls'}},
+      {type: 'count', collection: 'entities', kind: 'service', count: 2},
+      {type: 'count', collection: 'relationships', kind: 'calls', count: 1},
     ],
   })
   assert.deepEqual(valid(summary), {type: 'summary', ...summary})
 })
 
-test('the renderer nouns word its kinds and order them; a comparison adds its changes per kind', () => {
+test('the renderer nouns word its kinds, in count order; a comparison adds its changes per kind', () => {
   const summary = rendererSummary(
     {...base, mode: 'comparison', before, after, comparison},
     {calls: {singular: 'call site', plural: 'call sites'}, cache: false},
   )
   assert.deepEqual(summary.items, [
+    {type: 'count', collection: 'entities', kind: 'service', count: 1, removed: 1},
     {
       type: 'count',
       collection: 'relationships',
@@ -63,7 +64,6 @@ test('the renderer nouns word its kinds and order them; a comparison adds its ch
       added: 1,
       noun: {singular: 'call site', plural: 'call sites'},
     },
-    {type: 'count', collection: 'entities', kind: 'service', count: 1, removed: 1, noun: {singular: 'service', plural: 'services'}},
   ])
   assert.ok(valid(summary))
 })
@@ -116,7 +116,7 @@ test("the definition's nouns (presentation.kinds) word its kinds over the render
   const plain = rendererSummary(subject, {calls: {singular: 'call site', plural: 'call sites'}})
   assert.deepEqual(nouns(plain, 'cache'), {singular: 'cache tier', plural: 'cache tiers'})
   assert.deepEqual(nouns(plain, 'calls'), {singular: 'request', plural: 'requests'})
-  assert.deepEqual(nouns(plain, 'service'), {singular: 'service', plural: 'services'}, 'a kind with only a color keeps the host words')
+  assert.equal(nouns(plain, 'service'), undefined, 'a kind with only a color has no words')
   assert.deepEqual(
     plain.items.map(item => item.kind),
     rendererSummary({...subject, projection: base.projection}, {calls: {singular: 'call site', plural: 'call sites'}}).items.map(
@@ -180,4 +180,37 @@ test("a renderer's nouns are a new value when a kind's key function is", async (
   assert.equal(nounsKey({tool: {noun, distinct: name}}), nounsKey({tool: {noun, distinct: name}}))
   assert.notEqual(nounsKey({tool: {noun, distinct: name}}), nounsKey({tool: {noun, distinct: label}}))
   assert.equal(nounsKey({tool: noun}), JSON.stringify({tool: noun}))
+})
+
+test("a document's nouns refine the renderer's static ones kind by kind, and keep what they don't name", () => {
+  const declared = {
+    package: {singular: 'package', plural: 'packages'},
+    'entities:index': {singular: 'index', plural: 'indexes'},
+    trigger: {singular: 'trigger', plural: 'triggers', summary: false},
+    contains: {singular: 'containment link', plural: 'containment links'},
+  }
+  // A refinement as an object, and as a function that names only some kinds.
+  for (const refinement of [
+    {package: {singular: 'workspace', plural: 'workspaces'}, contains: false},
+    (kind, collection) => {
+      if (kind === 'package' && collection === 'entities') return {singular: 'workspace', plural: 'workspaces'}
+      return kind === 'contains' ? false : undefined
+    },
+  ]) {
+    const nouns = refinedNouns(declared, refinement)
+    // The refinement wins where it names a kind, `false` included.
+    assert.deepEqual(nouns('package', 'entities'), {singular: 'workspace', plural: 'workspaces'})
+    assert.equal(nouns('contains', 'relationships'), false)
+    // Every other kind keeps the static words, a collection's own key and \`summary: false\` included.
+    assert.deepEqual(nouns('index', 'entities'), {singular: 'index', plural: 'indexes'})
+    assert.equal(nouns('index', 'relationships'), undefined)
+    assert.deepEqual(nouns('trigger', 'entities'), {singular: 'trigger', plural: 'triggers', summary: false})
+    assert.equal(nouns('service', 'entities'), undefined)
+    // The kit's cards count in the refined words, and a kind drawn but left out of the summary is still named.
+    assert.deepEqual(declaredKindNoun('trigger', undefined, nouns), {singular: 'trigger', plural: 'triggers'})
+    assert.deepEqual(declaredKindNoun('package', undefined, nouns), {singular: 'workspace', plural: 'workspaces'})
+  }
+  // Either alone is itself.
+  assert.equal(refinedNouns(declared, undefined), declared)
+  assert.equal(refinedNouns(undefined, declared), declared)
 })

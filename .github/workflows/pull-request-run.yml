@@ -1,0 +1,108 @@
+# One pull request run's comparison, for the pull request workflow (pull-request.yml), which calls it for each run its
+# plan names: compare joins that run's artifact with the base branch's and draws what changed, publish commits the
+# images and comment posts them, each in a job with only the permissions it needs. Its artifacts are named after the
+# run, so the comparisons of one plan don't overwrite each other.
+name: Projections pull request run
+on:
+  workflow_call:
+    inputs:
+      run-id:
+        description: The pull request run to compare
+        type: string
+        required: true
+      expected-base:
+        description: The base branch commit whose run's completion planned it, which its merge commit must merge into
+        type: string
+        default: ''
+      artifact-name:
+        description: The artifact the Projections Action uploads (its artifact-name)
+        type: string
+        default: projections
+      snapshots-branch:
+        description: The dedicated branch to commit the images to; empty links the comparison artifact instead
+        type: string
+        default: projections-snapshots
+      retention-days:
+        description: Days to keep the comparison artifact (0 uses the repository default)
+        type: number
+        default: 0
+      html:
+        description: Also export each projection the pull request changes as a self-contained interactive viewer
+        type: boolean
+        default: false
+    outputs:
+      html:
+        description: With html, a JSON array of the viewers exported, [{id, path}], each path in the html artifact
+        value: ${{ jobs.compare.outputs.html }}
+      html-artifact-url:
+        description: With html, URL of the viewers' artifact
+        value: ${{ jobs.compare.outputs.html-artifact-url }}
+permissions: {}
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      skip: ${{ steps.compare.outputs.skip }}
+      number: ${{ steps.compare.outputs.number }}
+      notable: ${{ steps.compare.outputs.notable }}
+      artifact-url: ${{ steps.compare.outputs.artifact-url }}
+      html: ${{ steps.compare.outputs.html }}
+      html-artifact-url: ${{ steps.compare.outputs.html-artifact-url }}
+    steps:
+      - id: compare
+        uses: $/compare
+        with:
+          run-id: ${{ inputs.run-id }}
+          expected-base: ${{ inputs.expected-base }}
+          artifact-name: ${{ inputs.artifact-name }}
+          comparison-artifact-name: projections-comparison-${{ inputs.run-id }}
+          retention-days: ${{ inputs.retention-days }}
+          html: ${{ inputs.html }}
+  publish:
+    needs: compare
+    if: needs.compare.outputs.skip == 'false' && needs.compare.outputs.notable == 'true' && inputs.snapshots-branch != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # The compared run, when a base branch's run triggered the comparison.
+      actions: read
+      contents: write
+      # Which pull request a run from a fork ran for: its open pull requests.
+      pull-requests: read
+    outputs:
+      images: ${{ steps.publish.outputs.images }}
+    steps:
+      - id: publish
+        uses: $/publish
+        with:
+          artifact-name: projections-comparison-${{ inputs.run-id }}
+          branch: ${{ inputs.snapshots-branch }}
+          run-id: ${{ inputs.run-id }}
+  comment:
+    needs: [compare, publish]
+    # Without images when publish was skipped or failed: the comment links the artifact instead.
+    if: ${{ !cancelled() && needs.compare.outputs.skip == 'false' }}
+    # One comment job per pull request at a time, whichever run triggered it, so each reads the comment the last wrote;
+    # the others queue rather than replace one another.
+    concurrency:
+      group: projections-pull-request-comment-${{ github.repository }}-${{ needs.compare.outputs.number }}
+      cancel-in-progress: false
+      queue: max
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # The compared run, when a base branch's run triggered the comparison.
+      actions: read
+      pull-requests: write
+    steps:
+      - uses: $/comment
+        with:
+          artifact-name: projections-comparison-${{ inputs.run-id }}
+          images: ${{ needs.publish.outputs.images }}
+          artifact-url: ${{ needs.compare.outputs.artifact-url }}
+          html-artifact-url: ${{ needs.compare.outputs.html-artifact-url }}

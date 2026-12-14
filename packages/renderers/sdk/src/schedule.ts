@@ -1,6 +1,16 @@
 // Placing presented steps on the progress axis: windows, holds, reading time and emphasis.
 import type {PresentedStep} from './steps.js'
-import {EDGE_HEADROOM, EMPHASIS_RISE, READ_RISE, STEP_GAP, stepHoldShare, timelineMiddle} from './constants.js'
+import {
+  EDGE_HEADROOM,
+  EMPHASIS_RISE,
+  READ_RISE,
+  STEP_GAP,
+  stepHoldShare,
+  timelineMiddle,
+  lengthPrecision,
+  smoothstepCoefficient,
+  timePrecision,
+} from './constants.js'
 import {windowProgress} from './timing.js'
 export {stepHoldShare} from './constants.js'
 
@@ -107,7 +117,7 @@ const adds = (step: PresentedStep) => step.adds ?? step.kind === 'add'
 export function timelineSlots(schedule: readonly Pick<ScheduledStep, 'hold' | 'lead' | 'tail'>[]): number {
   const gap = (schedule[0]?.hold ?? 0) / stepHoldShare
   const reading = gap > 0 ? schedule.reduce((sum, step) => sum + ((step.lead ?? 0) + (step.tail ?? 0)) / gap, 0) : 0
-  return Math.round((schedule.length + reading) * 1e6) / 1e6
+  return Math.round((schedule.length + reading) * lengthPrecision) / lengthPrecision
 }
 
 /**
@@ -151,8 +161,12 @@ export function emphasisRise(step: Timed | undefined, progress: number): number 
   const reading = Math.max(0, (backward ? step.tail : step.lead) ?? 0)
   const length = reading > 0 ? reading * READ_RISE : 2 * motionWindow(step).radius * EMPHASIS_RISE
   const entered = backward ? step.time + step.radius - t : t - (step.time - step.radius)
-  const share = length > 0 ? Math.max(0, Math.min(1, entered / length)) : entered < 0 || (entered === 0 && backward) ? 0 : 1
-  return share * share * (3 - 2 * share)
+  const enteredShare = () => {
+    if (length > 0) return Math.max(0, Math.min(1, entered / length))
+    return entered < 0 || (entered === 0 && backward) ? 0 : 1
+  }
+  const share = enteredShare()
+  return share * share * (smoothstepCoefficient - 2 * share)
 }
 
 /**
@@ -165,7 +179,7 @@ export function emphasisRise(step: Timed | undefined, progress: number): number 
 export function stepEnds(schedule: readonly Pick<ScheduledStep, 'time' | 'radius' | 'hold'>[], direction: 1 | -1 = 1): number[] {
   const ends = schedule
     .map(step => (direction === 1 ? step.time + step.radius + step.hold / 2 : step.time - step.radius - step.hold / 2))
-    .map(value => Math.round(value * 1e9) / 1e9)
+    .map(value => Math.round(value * timePrecision) / timePrecision)
     .filter(value => value > 0 && value < 1)
   return [...new Set(ends)].toSorted((a, b) => a - b)
 }

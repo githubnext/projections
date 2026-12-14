@@ -21,9 +21,9 @@ export interface RendererSummary {
  * A count item (`type` `count` or absent) names a non-empty `kind` once per collection (`collection`, optional); a
  * fact item (`type` `fact`) has a distinct non-empty `id`, an optional `icon` name, an optional `tone`, at most
  * `rendererLimits.summaryFactIds` non-empty `ids`, optional `added`, `removed` and `modified` counts and an optional
- * `description` (non-empty, at most `rendererLimits.summaryDescription` characters). Both have a `noun` of exactly
- * `singular` and `plural` (non-empty, at most `rendererLimits.summaryNoun` characters) and non-negative integer
- * counts. An item of an unknown `type` is dropped and the rest kept, so later types stay additive; anything else
+ * `description` (non-empty, at most `rendererLimits.summaryDescription` characters). A fact has a `noun` of exactly
+ * `singular` and `plural` (non-empty, at most `rendererLimits.summaryNoun` characters), and a count item may (without
+ * one, hosts write its kind as written); both have non-negative integer counts. An item of an unknown `type` is dropped and the rest kept, so later types stay additive; anything else
  * invalid refuses the whole summary.
  */
 export function parseSummaryItems(value: unknown): SummaryItem[] | undefined {

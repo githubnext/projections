@@ -2,7 +2,8 @@ import {useLayoutEffect, useRef, useState, type RefObject} from 'react'
 import {rendererLimits} from '@githubnext/projections-renderer-sdk/protocol'
 import {fitPadding, fitPaddingDown, fitScale, type Fit, type FitOptions} from '../fit.js'
 import {openingZoom} from '../zoom.js'
-import {useContentAspect, useFrameFill, useFrameSizing, usePaintHold, useStageHeightCap} from './shell/frame.js'
+import {stageFit} from './stage-fit.js'
+import {useContentAspect, useContentWidth, useFrameFill, useFrameSizing, usePaintHold, useStageHeightCap} from './shell/frame.js'
 import {arrivalTimeout, pixelTolerance} from '../constants.js'
 
 /**
@@ -31,6 +32,8 @@ export function useFitScale(
     width: number
     height: number
     chrome: number | undefined
+    /** The frame's width less the stage's: what sits beside the stage, such as a scrollbar. */
+    beside: number
   }
   const [measured, setMeasured] = useState<Measured>()
   const hold = usePaintHold()
@@ -56,11 +59,12 @@ export function useFitScale(
       const fill = element.closest<HTMLElement>('[data-fill]')
       if (fill && fill !== observedFill) watcher.observe((observedFill = fill))
       const chrome = fill ? chromeAround(element, fill) : undefined
+      const beside = Math.max(0, element.ownerDocument.documentElement.clientWidth - width)
       const previous = latest.current
-      if (previous?.width === width && previous.height === height && previous.chrome === chrome) return
+      if (previous?.width === width && previous.height === height && previous.chrome === chrome && previous.beside === beside) return
       // A resize observed outside React renders later: the frame painted until then is drawn at the old scale.
       held.current ??= hold()
-      latest.current = {width, height, chrome}
+      latest.current = {width, height, chrome, beside}
       setMeasured(latest.current)
     }
     const observer = new ResizeObserver((_entries, self) => measure(self))
@@ -93,21 +97,7 @@ export function useFitScale(
     },
     [],
   )
-  let fit =
-    !measured || !size || size.width <= 0 || size.height <= 0
-      ? undefined
-      : // A stage with no width (a hidden frame) has nothing to fit to: content keeps its own size until it is shown.
-        measured.width <= 0
-        ? {scale: maxScale, widthFirst: maxScale}
-        : // A host that gives the frame the height it reports will make room for the content at its width's fit: fit to
-          // that from the first paint, not to the height the frame has before the host answers.
-          sizing === 'content'
-          ? fitScale(size, {width: measured.width, height: rendererLimits.maxHeight}, {padding, maxScale})
-          : // A stage with no height yet (an offscreen frame laid out before its pane, whose resize arrives only once
-            // it is shown) fits the width, never collapsing the content to nothing.
-            measured.height <= down
-            ? (({widthFirst}) => ({scale: widthFirst, widthFirst}))(fitScale(size, measured, {padding, maxScale}))
-            : fitScale(size, measured, {padding, maxScale})
+  let fit = stageFit(size, measured, sizing === 'content', down, {padding, maxScale})
   // Content scaled down to the width already spans the stage, so it gets exactly its height, never a margin above it.
   const least = fit && fit.widthFirst < maxScale ? 0 : minHeight
   // A view that opens at the text floor rather than the width's fit takes the content's height at that floor.
@@ -132,6 +122,9 @@ export function useFitScale(
   useFrameFill(reported)
   useArrivedHeight(stage, sizing === 'content' ? reported : undefined, hold)
   useContentAspect(aspect ?? (size && size.width > 0 && size.height > 0 ? (size.width + 2 * pad.x) / (size.height + down) : undefined))
+  // The whole content at the most it is drawn at, with its padding and what sits beside the stage: the frame width a
+  // host that hugs the content gives it.
+  useContentWidth(size && size.width > 0 && measured ? size.width * maxScale + 2 * pad.x + measured.beside : undefined)
   return {scale: fit?.scale ?? 0, width: measured?.width ?? 0, height: measured?.height ?? 0}
 }
 

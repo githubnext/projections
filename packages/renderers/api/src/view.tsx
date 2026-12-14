@@ -24,6 +24,7 @@ import {
   Identifier,
   Notice,
   Prose,
+  Replacement,
   type RendererProps,
   useDrawnItem,
   useScopeKept,
@@ -72,14 +73,21 @@ function Identity({ids, labels}: {ids: string[]; labels: string[]}) {
   return (
     <code className="semantic-id" {...identifier}>
       {ids.length > 1 && ids[0] !== ids[1] ? (
-        <>
-          <del>
-            <BreakableText text={ids[0] ?? ''} />
-          </del>
-          <span aria-hidden="true"> → </span>
-          <span className="sr-only"> now </span>
-          <BreakableText text={ids[1] ?? ''} />
-        </>
+        // The kit's replacement in text: `old → new` where they fit, the new one under the old (↳) where not.
+        <Replacement
+          text
+          was={
+            <del>
+              <BreakableText text={ids[0] ?? ''} />
+            </del>
+          }
+          now={
+            <span>
+              <span className="sr-only"> now </span>
+              <BreakableText text={ids[1] ?? ''} />
+            </span>
+          }
+        />
       ) : (
         <BreakableText text={ids.at(-1) ?? ''} />
       )}
@@ -394,6 +402,15 @@ export function ApiView(props: RendererProps<typeof accepts>) {
       </Declaration>
     )
   }
+  // What a view without declarations to list says: no breaking changes when that is all it shows, else no declarations.
+  const emptyNotice = () => {
+    if (breakingOnly) return <EmptyDomain title="No breaking changes">No declaration in this comparison breaks its consumers.</EmptyDomain>
+    return (
+      <EmptyDomain title="No declarations">
+        {comparing ? 'Neither revision exports declarations.' : 'This revision exports no declarations.'}
+      </EmptyDomain>
+    )
+  }
   return (
     <div
       ref={root}
@@ -409,36 +426,28 @@ export function ApiView(props: RendererProps<typeof accepts>) {
         </div>
       )}
       {/* Folded wholly (a pane whose declarations are all context elsewhere), a pane still lists its folds. */}
-      {!(shownScope ? all.length : rows.length) ? (
-        breakingOnly ? (
-          <EmptyDomain title="No breaking changes">No declaration in this comparison breaks its consumers.</EmptyDomain>
-        ) : (
-          <EmptyDomain title="No declarations">
-            {comparing ? 'Neither revision exports declarations.' : 'This revision exports no declarations.'}
-          </EmptyDomain>
-        )
-      ) : (
-        // A section per kind of declaration, led by its subject. Without a classification, a comparison's status is a
-        // column beside the signature, not a line under it.
-        groups.map(({section, entries: sectionEntries, count, prefix}) => (
-          <Group
-            key={section.id}
-            title={sectionTitle(section.title, prefix)}
-            icon={section.icon}
-            count={count}
-            className="api-section"
-            flush
-          >
-            <div
-              className="api-declarations"
-              {...(comparing && !compatibility ? {'data-status-column': ''} : {})}
-              {...(compact ? {'data-density': 'compact'} : {})}
+      {!(shownScope ? all.length : rows.length)
+        ? emptyNotice()
+        : // A section per kind of declaration, led by its subject. Without a classification, a comparison's status is a
+          // column beside the signature, not a line under it.
+          groups.map(({section, entries: sectionEntries, count, prefix}) => (
+            <Group
+              key={section.id}
+              title={sectionTitle(section.title, prefix)}
+              icon={section.icon}
+              count={count}
+              className="api-section"
+              flush
             >
-              {sectionEntries.map(row)}
-            </div>
-          </Group>
-        ))
-      )}
+              <div
+                className="api-declarations"
+                {...(comparing && !compatibility ? {'data-status-column': ''} : {})}
+                {...(compact ? {'data-density': 'compact'} : {})}
+              >
+                {sectionEntries.map(row)}
+              </div>
+            </Group>
+          ))}
     </div>
   )
 }

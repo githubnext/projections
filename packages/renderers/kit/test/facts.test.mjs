@@ -110,7 +110,7 @@ test("each value's font is the caller's to choose: words by default, code with f
   assert.match(card({}), /<span class="pk-entity-card-subtitle pk-type-meta">GET \/api\/embeds<\/span>/u)
   assert.match(
     card({subtitleFont: 'code'}),
-    /<span class="pk-entity-card-subtitle pk-type-meta" data-projections-identifier=""><span class="pk-breakable">GET <span class="pk-wbr"><\/span>\/<span class="pk-wbr"><\/span>api\/<span class="pk-wbr"><\/span>embeds<\/span><\/span>/u,
+    /<span class="pk-entity-card-subtitle pk-type-meta" data-projections-identifier=""><span class="pk-breakable">GET <span class="pk-wbr"><\/span><span class="pk-token">\/<span class="pk-wbr"><\/span>api\/<span class="pk-wbr"><\/span>embeds<\/span><\/span><\/span>/u,
   )
 })
 
@@ -147,7 +147,7 @@ test('a value list is text: changed items marked inline with their sign, none bo
     /<ins class="pk-value-mark" data-change="added" data-projections-changed-value=""><span class="sr-only">Added: <\/span><span class="pk-value-sign" aria-hidden="true">\+<\/span><span class="pk-code-value" data-projections-identifier=""><span class="pk-breakable">setup-<span class="pk-wbr"><\/span><span class="pk-unbreakable" title="setup-node@v5"><span class="pk-unbreakable-text">node@v5<\/span><span class="pk-value-separator" aria-hidden="true" data-projections-context="">,<\/span><\/span><\/span><\/span><\/ins>/u,
   )
   assert.match(markup, /<del class="pk-value-mark" data-change="removed">/u)
-  assert.equal(plain(markup), 'checkout@v5,Added: +setup-node@v5,Removed: −cache@v3,Modified: was upload@v3→, now upload@v4')
+  assert.equal(plain(markup), 'checkout@v5,Added: +setup-node@v5,Removed: −cache@v3,Modified: was upload@v3, now upload@v4')
 })
 
 test('a value list follows the emphasis around it unless given its own, and can be chips', () => {
@@ -215,13 +215,16 @@ test('a selectable value is a part of its unit', () => {
 
 test('a value change as text has no pills', () => {
   const markup = html(createElement(ValueChange, {before: '8.x', after: '10.x', variant: 'text', code: true}))
-  assert.match(html(createElement(ValueChange, {before: 'a', after: 'b', variant: 'text', className: 'x'})), /class="pk-value-change x"/u)
+  assert.match(
+    html(createElement(ValueChange, {before: 'a', after: 'b', variant: 'text', className: 'x'})),
+    /class="pk-replacement pk-value-change x"/u,
+  )
   assert.match(
     markup,
-    /^<span class="pk-value-change" data-variant="text" data-projections-changed-value=""><del class="pk-value-mark" data-change="removed">/u,
+    /^<span class="pk-replacement pk-value-change" data-replacement="text" data-variant="text" data-projections-changed-value=""><del class="pk-value-mark" data-change="removed">/u,
   )
   assert.doesNotMatch(markup, /pk-change-pill/u)
-  assert.equal(plain(markup), 'was 8.x→, now 10.x')
+  assert.equal(plain(markup), 'was 8.x, now 10.x')
 })
 
 test('one value marks its own change, or is the value alone', () => {
@@ -367,7 +370,10 @@ test('code breaks only at its break opportunities, and a long word is cut withou
   const markup = html(createElement(BreakableText, {text: 'f(): abcdefghijkl\nf(x: number): abcdefghijkl'}))
   // The line break stays outside the nonwrapping word, so a `pre-wrap` signature keeps its lines, with no break
   // opportunity after it: CSS would remove a collapsible line break beside its zero-width space.
-  assert.match(markup, /<span class="pk-unbreakable" title="[^"]*"><span class="pk-unbreakable-text">abcdefghijkl<\/span><\/span>\nf/u)
+  assert.match(
+    markup,
+    /<span class="pk-unbreakable" title="[^"]*"><span class="pk-unbreakable-text">abcdefghijkl<\/span><\/span>\n(?:<span class="pk-token">)?f/u,
+  )
   assert.equal(plain(markup), 'f(): abcdefghijkl\nf(x: number): abcdefghijkl')
   // Nor after a short word's line break, or at the end of a run that ends in one.
   assert.doesNotMatch(html(createElement(BreakableText, {text: 'follows the\nteam'})), /\n<span class="pk-wbr">/u)
@@ -379,6 +385,31 @@ test('code breaks only at its break opportunities, and a long word is cut withou
   const scoped = html(createElement(BreakableText, {text: 'GET /notifications', title: 'GET (/locale/:locale)/notifications'}))
   assert.match(scoped, /<span class="pk-unbreakable" title="GET \(\/locale\/:locale\)\/notifications">/u)
   assert.equal(plain(scoped), 'GET /notifications')
+  // A hash in mixed case is set whole as a hash, not split at its capitals.
+  assert.match(html(createElement(BreakableText, {text: 'aAbB'.repeat(16)})), /pk-hash/u)
+})
+
+test("a hash in a list keeps room beside it for its separator's characters, and none after the last item", () => {
+  const hash = 'aAbB'.repeat(16)
+  const items = [
+    {key: 'a', label: hash},
+    {key: 'b', label: hash},
+  ]
+  const suffixes = separator =>
+    [...html(createElement(ValueList, {label: 'x', separator, items})).matchAll(/--pk-hash-suffix:(\d+)ch/gu)].map(([, length]) => length)
+  assert.deepEqual(suffixes('comma'), ['1', '0'])
+  assert.deepEqual(suffixes('dot'), ['2', '0'])
+})
+
+test('the token rule: a token of several segments moves to the next line whole, breaking inside only alone', () => {
+  // pydantic trial F-9c5358ce04be: `function: WithInfoValidatorFunction` broke at its hump, not before it.
+  const markup = html(createElement(BreakableText, {text: 'function: WithInfoValidatorFunction, schema: CoreSchema'}))
+  assert.match(markup, /<span class="pk-token">With<span class="pk-wbr"><\/span>Info<span class="pk-wbr"><\/span>Validator/u)
+  // The space after a token is outside it, where the line may break.
+  assert.match(markup, /Function,<\/span> <span class="pk-wbr"><\/span>schema: /u)
+  assert.equal(plain(markup), 'function: WithInfoValidatorFunction, schema: CoreSchema')
+  // Text of one token keeps its break opportunities as they were, with no token around them.
+  assert.doesNotMatch(html(createElement(BreakableText, {text: 'WithInfoValidatorFunction'})), /pk-token/u)
 })
 
 test('a run of a longer value breaks after itself only where the whole value may', () => {

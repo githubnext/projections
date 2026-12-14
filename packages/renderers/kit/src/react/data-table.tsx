@@ -14,6 +14,8 @@ import {unitProgress} from '../motion.js'
 import {stepProgress, type ScheduledStep} from '../timeline.js'
 import type {Tone} from '../tone.js'
 import {surfaceMark} from '../surfaces.js'
+import {LineLimitedText} from './line-limit.js'
+import {tableHeadingLines} from '../constants.js'
 
 /** One column of a `DataTable`: its heading, what its cells show and how it sorts. */
 export interface DataTableColumn<T> extends SortableColumn<T> {
@@ -31,6 +33,8 @@ export interface DataTableColumn<T> extends SortableColumn<T> {
   font?: 'text' | 'code' | ((item: T) => 'text' | 'code')
   /** The cells' alignment: `end` for numbers (the default for a numeric `sort`), else `start`. */
   align?: 'start' | 'end'
+  /** This column's heading's most lines, over the table's (`DataTableProps.headingLines`); `null` for no limit. */
+  headingLines?: number | null
   /**
    * `fill` takes the width the table has to spare (the first column's default); `fit` (the others') fits the content,
    * up to `--pk-table-fit-max` (24rem), past which its cells wrap between their words. Where the frame has less room, a
@@ -90,6 +94,12 @@ export interface DataTableProps<T> {
    * says nothing about a row, and a row in a change's hue keeps its own surface.
    */
   striped?: boolean
+  /**
+   * The most lines a heading wraps onto before it ends in an ellipsis, its whole text its tooltip and, as ever, its
+   * accessible name: three by default (`tableHeadingLines`); `null` for no limit, every heading whole however many
+   * lines it takes. A column's own `headingLines` overrides it.
+   */
+  headingLines?: number | null
   /**
    * The Changes scope (`RendererProps.scope`): each run of rows it doesn't show, in the sorted order, folds into one row
    * that opens in place.
@@ -244,6 +254,7 @@ export function DataTable<T>({
   locale,
   frozen = true,
   striped = true,
+  headingLines = tableHeadingLines,
   scope,
   noun = 'rows',
   group,
@@ -295,18 +306,28 @@ export function DataTable<T>({
                 >
                   {onSortChange && isSortable(column) ? (
                     <button type="button" className="pk-table-sort" onClick={() => onSortChange(nextSort(sorted, column))}>
-                      <span className="pk-table-text">{column.label}</span>
+                      <LineLimitedText
+                        className="pk-table-text"
+                        label
+                        text={column.label}
+                        lines={column.headingLines === undefined ? headingLines : column.headingLines}
+                      />
                       <SortMark direction={direction} />
                     </button>
                   ) : (
-                    <span className="pk-table-text">{column.label}</span>
+                    <LineLimitedText
+                      className="pk-table-text"
+                      label
+                      text={column.label}
+                      lines={column.headingLines === undefined ? headingLines : column.headingLines}
+                    />
                   )}
                 </div>
               )
             })}
             {comparing && (
               <div role="columnheader" className="pk-table-cell pk-table-heading pk-table-status">
-                <span className="pk-table-text">Change</span>
+                <span className="pk-table-text pk-label">Change</span>
               </div>
             )}
           </div>
@@ -439,7 +460,8 @@ export function useTableProps(props: TablePropsSource, id = 'sort') {
     const t = unitProgress(progress)
     return (row: TableRow<unknown>) => {
       const step = stepOf.get(row.id)
-      return step ? stepProgress(step, t) : t < 1 ? 0 : 1
+      if (step) return stepProgress(step, t)
+      return t < 1 ? 0 : 1
     }
   }, [schedule, stepOf, progress])
   return {

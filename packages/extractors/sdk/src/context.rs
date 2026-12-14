@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use subject::Subject;
 
+mod missing;
 mod subject;
 mod tokens;
 
@@ -18,6 +19,9 @@ pub const MAX_REQUEST_BYTES: usize = 2 * 1024 * 1024;
 pub const MAX_UPSTREAM_BYTES: usize = 2 * 128 * 1024 * 1024;
 /// Diagnostics stay short: the runner shows the start and end of a longer stderr.
 const MAX_DIAGNOSTIC_BYTES: usize = 32 * 1024;
+/// The variable in which the runner lists, comma-separated, the toolchain cache variables it pointed at caches
+/// Projections keeps (`GOCACHE,GOMODCACHE`), so an extractor can tell them from a cache the user set and granted.
+pub const TOOLCHAIN_CACHES: &str = "PROJECTIONS_TOOLCHAIN_CACHES";
 
 /// The revision's own files the runner listed in `listing`: a JSON array of
 /// repository-relative paths. Sorted by bytes, as [`Reader::list`] sorts them.
@@ -423,43 +427,22 @@ impl Context {
         Ok(self.repository_files()?.binary_search(&normalized).is_ok() || self.is_repository_dir(&normalized)?)
     }
 
-    /// Whether the declared input `relative` (a file or folder an input names)
-    /// exists at the examined revision. One that doesn't is recorded as missing:
-    /// the revision predates it, or it was removed, so the extraction describes the
-    /// revision without it and says so ([`Context::finish`]) rather than failing.
-    pub fn input_exists(&self, relative: &str) -> Result<bool> {
-        let exists = self.exists(relative)?;
-        if !exists {
-            self.missing_input(relative);
-        }
-        Ok(exists)
-    }
-
-    /// Records a declared input the examined revision lacks: a path that doesn't
-    /// exist, or a glob that matches no file.
-    pub fn missing_input(&self, input: &str) {
-        let input = input.trim_start_matches("./").trim_end_matches('/');
-        self.missing.lock().expect("missing inputs lock").insert(input.to_owned());
-    }
-
-    /// The declared inputs recorded as missing, in byte order.
-    pub fn missing_inputs(&self) -> Vec<String> {
-        self.missing.lock().expect("missing inputs lock").iter().cloned().collect()
-    }
-
-    /// `extraction` with the missing inputs recorded during the run, as its
-    /// `missingInputs`, and, when the extractor checked its subject's anchors
-    /// ([`Context::subject_exists`]) and doesn't report `presence` itself, its
-    /// `presence`: `absent` when none exists, else `present`. Fails when none
-    /// exists but the extractor returned items: an absent subject has none.
-    /// [`crate::serve`] applies it to what an extractor returns.
+    /// `extraction` with the missing inputs recorded during the run added to
+    /// its `missingInputs` (their union with those it gives, in byte order, as
+    /// the TypeScript, Python and Go helpers add them), and, when the extractor
+    /// checked its subject's anchors ([`Context::subject_exists`]) and doesn't
+    /// report `presence` itself, its `presence`: `absent` when none exists, else
+    /// `present`. A `missingInputs` that isn't an array of strings is left as
+    /// given, for the runner to report. Fails when none exists but the extractor
+    /// returned items: an absent subject has none. [`crate::serve`] applies it
+    /// to what an extractor returns.
     pub fn finish(&self, mut extraction: Value) -> Result<Value> {
         let missing = self.missing_inputs();
         let Some(object) = extraction.as_object_mut() else {
             return Ok(extraction);
         };
         if !missing.is_empty() {
-            object.insert("missingInputs".to_owned(), Value::from(missing));
+            missing::add(object, missing);
         }
         self.report_presence(object)?;
         Ok(extraction)
@@ -560,9 +543,10 @@ impl Context {
             ("TZ".into(), "UTC".into()),
         ]);
         // The toolchain caches the runner gives every extractor (Projections' own, kept to
-        // a budget) are part of the base too: so far Go's build cache, `GOCACHE`.
-        let base = ["PATH", "SystemRoot", "TMPDIR", "TMP", "TEMP", "GOCACHE"];
-        for name in base.into_iter().chain(names.iter().map(String::as_str)) {
+        // a budget) are part of the base too: Go's build cache, `GOCACHE`, and module cache,
+        // `GOMODCACHE`, and the list of those the runner set ([`TOOLCHAIN_CACHES`]).
+        let base = ["PATH", "SystemRoot", "TMPDIR", "TMP", "TEMP", "GOCACHE", "GOMODCACHE"];
+        for name in base.into_iter().chain([TOOLCHAIN_CACHES]).chain(names.iter().map(String::as_str)) {
             if let Some(value) = self.environment.get(name) {
                 environment.insert(name.into(), value.clone());
             }

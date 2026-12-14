@@ -27,6 +27,9 @@ import {flushClass, GroupBody} from './group-body.js'
 import type {TextFont} from './type.js'
 import {titleClass} from './card-title.js'
 
+/** The status a member's region says: renamed where it was renamed, else its change's status. */
+const statusOf = (change: {renamed?: boolean | undefined; status: Status}) => (change.renamed ? 'renamed' : change.status)
+
 interface StatusChange {
   status: Status
   renamed?: boolean | undefined
@@ -63,7 +66,10 @@ export interface GroupProps {
    * group holds before reading. Give every group of a view one, or none.
    */
   icon?: IconName | undefined
-  /** Secondary text after the title, muted: a qualifier such as a source or a kind. */
+  /**
+   * Secondary text after the title, muted: a qualifier such as a source or a kind. Text wraps between its words beside
+   * the title where the band is too narrow for it on one line (the wrap-before-truncating rule), never cut short.
+   */
   meta?: ReactNode
   /**
    * How many items the group lists, shown muted after the title (before any `meta`), counted from the entries its rows
@@ -157,9 +163,11 @@ export function Group({
   const code = titleFont === 'code' ? identifierAttributes : {}
   const marks = mark !== undefined ? changeMark(mark) : {}
   useDrawnGroup({id, change, mark, holdsChanges})
-  // A text title shows whole as the tooltip of a title that truncates.
+  // The wrap-before-truncating rule: a text title wraps between its words (`BreakableText`), the band growing to hold
+  // its lines, and only a word longer than the band is cut, whole in the title's tooltip. Text meta wraps so too.
   const text = typeof title === 'string' ? title : undefined
-  const label = join('pk-group-label', 'pk-label', 'pk-truncate', marks['data-change'] !== undefined && 'pk-diff-text')
+  const shown = breakable(title)
+  const label = join('pk-group-label', 'pk-label', marks['data-change'] !== undefined && 'pk-diff-text')
   const selectable = useSelectable()
   return (
     <section
@@ -173,23 +181,26 @@ export function Group({
     >
       <header className="pk-group-header" {...surfaceMark('band')}>
         <Heading className="pk-group-title pk-type-heading" id={heading}>
-          {/* The icon sits in a line of its own, so it shares the title's baseline in every engine. */}
-          {icon !== undefined && (
-            <span className="pk-group-icon">
-              <Icon name={icon} />
-            </span>
-          )}
-          {id !== undefined && onSelect && selectable ? (
-            <button type="button" className={label} {...code} title={text} aria-pressed={selected} onClick={() => onSelect(id)}>
-              {title}
-            </button>
-          ) : (
-            <span className={label} {...code} title={text}>
-              {title}
-            </span>
-          )}
+          {/* The icon and the title stay on one line together, the title wrapping beside the icon (layout.css). */}
+          <span className="pk-group-name">
+            {/* The icon sits in a line of its own, so it shares the title's baseline in every engine. */}
+            {icon !== undefined && (
+              <span className="pk-group-icon">
+                <Icon name={icon} />
+              </span>
+            )}
+            {id !== undefined && onSelect && selectable ? (
+              <button type="button" className={label} {...code} title={text} aria-pressed={selected} onClick={() => onSelect(id)}>
+                {shown}
+              </button>
+            ) : (
+              <span className={label} {...code} title={text}>
+                {shown}
+              </span>
+            )}
+          </span>
           <GroupCountLabel count={count} />
-          {meta !== undefined && <span className="pk-group-meta pk-label">{meta}</span>}
+          {meta !== undefined && <span className="pk-group-meta pk-label">{breakable(meta)}</span>}
         </Heading>
         {actions !== undefined && <div className="pk-group-actions">{actions}</div>}
         {change && <ChangeStatus className="pk-group-status" change={change} emphasis={emphasis} />}
@@ -342,7 +353,7 @@ export function EntityCard({
       {...listedMark()}
       {...place?.slot}
       hidden={folded}
-      data-status={mark === undefined && change && region !== undefined ? (change.renamed ? 'renamed' : change.status) : undefined}
+      data-status={mark === undefined && change && region !== undefined ? statusOf(change) : undefined}
       {...(region !== undefined ? changeMark(region) : {})}
       {...cardMemberMark(mark, pane)}
       style={style as CSSProperties}

@@ -129,8 +129,9 @@ export function Chip({
   const declared = use(DeclaredChipFontContext)
   const slack = useGrowSlack(growth !== undefined)
   // What assistive technology hears: the status tab's words when there is one (it is hidden from it), else the change.
-  const said =
-    shownStatus && classifyChange(shownStatus) !== 'unchanged' ? describeChange(shownStatus) : changed ? statusLabels[change] : undefined
+  // A shown status says its change; else a changed chip says its own.
+  const statusSays = shownStatus && classifyChange(shownStatus) !== 'unchanged' ? describeChange(shownStatus) : undefined
+  const said = statusSays ?? (changed ? statusLabels[change] : undefined)
   const painted = changed && paint
   const classes = ['pk-chip', id !== undefined && !unit && 'pk-part', selected && 'selected', className].filter(Boolean).join(' ')
   // The chip's own emphasis, else the item's around it.

@@ -7,6 +7,9 @@ import {typeRoleClass, type TypeRole} from '../type-roles.js'
 import {inFont} from './breakable.js'
 import {declaredFontOf} from './value-font.js'
 
+/** The colour token secondary text takes: muted, or subtler still. */
+const secondaryColors = {muted: 'fg-muted', subtle: 'fg-subtle'} as const satisfies Record<'muted' | 'subtle', string>
+
 const join = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
 
 /**
@@ -39,7 +42,7 @@ export function Text({
   tone?: Tone | 'muted' | 'subtle'
   as?: ElementType
 }) {
-  const color = tone === 'muted' ? token.color('fg-muted') : tone === 'subtle' ? token.color('fg-subtle') : undefined
+  const color = tone === 'muted' || tone === 'subtle' ? token.color(secondaryColors[tone]) : undefined
   // Without a role, plain text is the body size at normal weight, as before roles.
   const fontSize = size ?? (variant === undefined ? 'md' : undefined)
   const fontWeight = weight ?? (variant === undefined ? 'normal' : undefined)

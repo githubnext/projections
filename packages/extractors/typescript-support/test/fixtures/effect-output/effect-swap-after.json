@@ -1,0 +1,147 @@
+{
+  "status": 0,
+  "stdout": {
+    "protocolVersion": 0,
+    "schema": "architecture/v0",
+    "entities": [
+      {
+        "id": "implementation:app.ts:DatabaseTest:app.ts:refresh:1:1",
+        "kind": "implementation",
+        "label": "DatabaseTest",
+        "data": {
+          "factory": "DatabaseTest"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 8,
+              "column": 29
+            }
+          }
+        ]
+      },
+      {
+        "id": "implementation:app.ts:DatabaseTest:app.ts:serve:1:1",
+        "kind": "implementation",
+        "label": "DatabaseTest",
+        "data": {
+          "factory": "DatabaseTest"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 8,
+              "column": 29
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:orders%2FDatabase",
+        "kind": "service",
+        "label": "Database",
+        "data": {
+          "type": "Database",
+          "token": "orders/Database",
+          "tokenKind": "effect-tag"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 3,
+              "column": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:refresh:1:1",
+        "kind": "registration",
+        "label": "refresh",
+        "data": {
+          "lifetime": "scoped",
+          "scope": "memoized per run",
+          "module": "app.ts",
+          "ordinal": 1,
+          "registrationKind": "factory",
+          "implementation": "DatabaseTest"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 11,
+              "column": 24
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:serve:1:1",
+        "kind": "registration",
+        "label": "serve",
+        "data": {
+          "lifetime": "scoped",
+          "scope": "memoized per run",
+          "module": "app.ts",
+          "ordinal": 1,
+          "registrationKind": "factory",
+          "implementation": "DatabaseTest"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 10,
+              "column": 22
+            }
+          }
+        ]
+      }
+    ],
+    "relationships": [
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:refresh:1:1:binds",
+        "kind": "registration",
+        "from": "service:orders%2FDatabase",
+        "to": "service:orders%2FDatabase:registration:app.ts:refresh:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:refresh:1:1:implements",
+        "kind": "implements",
+        "from": "service:orders%2FDatabase:registration:app.ts:refresh:1:1",
+        "to": "implementation:app.ts:DatabaseTest:app.ts:refresh:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:serve:1:1:binds",
+        "kind": "registration",
+        "from": "service:orders%2FDatabase",
+        "to": "service:orders%2FDatabase:registration:app.ts:serve:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:serve:1:1:implements",
+        "kind": "implements",
+        "from": "service:orders%2FDatabase:registration:app.ts:serve:1:1",
+        "to": "implementation:app.ts:DatabaseTest:app.ts:serve:1:1",
+        "confidence": "derived"
+      }
+    ],
+    "metadata": {
+      "ecosystem": "effect"
+    },
+    "vocabularies": [
+      "dependency-injection/v0"
+    ]
+  }
+}

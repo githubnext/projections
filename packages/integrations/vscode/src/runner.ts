@@ -2,6 +2,7 @@ import {spawn, type ChildProcess} from 'node:child_process'
 import {createInterface} from 'node:readline'
 import {createRpcClient} from './runner/rpc.ts'
 import {noop} from './noop.ts'
+import {msPerSecond, serveStartMs, serveStopMs, unexpectedQuoted} from './constants.ts'
 
 // The JSON-RPC client and the CLI's location and compatibility; this module starts the backend and reads its answers.
 // Its modules import each other with `.ts` specifiers, which Node loads from source (unit tests, scripts/tools.mjs).
@@ -68,11 +69,37 @@ export interface Runner {
   tools: (signal?: AbortSignal) => Promise<ToolDescription[]>
   /** Calls an agent tool (`tools/call`); aborting `signal` cancels it in the backend. */
   callTool: (name: string, args: Record<string, unknown>, signal?: AbortSignal) => Promise<ToolResult>
+  /**
+   * A tool's input with what it omits taken from the view a host shows (`tools/defaults`): the CLI's one defaults pass,
+   * the host naming its surface in `view` and what its notes say when it shows none (`absent`).
+   */
+  toolDefaults: (
+    name: string,
+    args: Record<string, unknown>,
+    view: unknown,
+    absent: ToolAbsent,
+  ) => Promise<{input: Record<string, unknown>; note?: string}>
   /** The backend's notifications, such as `changes` (`{generation, changes, complete}`). */
   onNotification: (listener: (method: string, params: unknown) => void) => () => void
   readonly exited: Promise<number | null>
   /** Closes the backend's standard input, which stops it; it is killed if it hasn't exited after a few seconds. */
   stop: () => void
+}
+
+/** What a host's tool notes say when it shows no view: why there's no projection to take, and why revisions are suggested. */
+export interface ToolAbsent {
+  missing: string
+  suggested: string
+}
+
+/** Validates a `tools/defaults` result. */
+export function parseToolDefaults(value: unknown): {input: Record<string, unknown>; note?: string} {
+  if (!isRecord(value) || !isRecord(value.input)) throw new Error('projections serve answered tools/defaults without an input')
+  return {input: value.input, ...(typeof value.note === 'string' ? {note: value.note} : {})}
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /** Validates `initialize`'s result. */
@@ -87,7 +114,9 @@ export function parseInfo(value: unknown): RunnerInfo {
     typeof info.trusted !== 'boolean' ||
     typeof info.explore !== 'boolean'
   ) {
-    throw new Error(`projections serve speaks an unsupported protocol: ${(JSON.stringify(value) as string | undefined)?.slice(0, 200)}`)
+    throw new Error(
+      `projections serve speaks an unsupported protocol: ${(JSON.stringify(value) as string | undefined)?.slice(0, unexpectedQuoted)}`,
+    )
   }
   return info as RunnerInfo
 }
@@ -142,7 +171,7 @@ export async function startRunner({
   repository,
   trust,
   log,
-  timeoutMs = 20_000,
+  timeoutMs = serveStartMs,
   check,
   args: extra = [],
 }: {
@@ -179,14 +208,14 @@ export async function startRunner({
     child.stdin!.end()
     const kill = setTimeout(() => {
       child.kill('SIGTERM')
-    }, 3000)
+    }, serveStopMs)
     void exited.then(() => clearTimeout(kill))
   }
   try {
     const initialized = await Promise.race([
       client.call('initialize'),
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error(`projections serve did not start within ${timeoutMs / 1000} seconds`)), timeoutMs)
+        timer = setTimeout(() => reject(new Error(`projections serve did not start within ${timeoutMs / msPerSecond} seconds`)), timeoutMs)
       }),
     ])
     const info = parseInfo(initialized.result)
@@ -206,6 +235,8 @@ export async function startRunner({
       tools: async signal => parseTools((await client.call('tools/list', undefined, signal)).result),
       callTool: async (name, toolArguments, signal) =>
         parseToolResult((await client.call('tools/call', {name, arguments: toolArguments}, signal)).result),
+      toolDefaults: async (name, toolArguments, view, absent) =>
+        parseToolDefaults((await client.call('tools/defaults', {name, arguments: toolArguments, view: view ?? null, absent})).result),
     }
   } catch (error) {
     stop()

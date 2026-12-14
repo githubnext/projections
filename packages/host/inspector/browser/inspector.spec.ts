@@ -814,9 +814,10 @@ test('the built-in renderer presents a saved review in a sandboxed frame', async
   await expect(frames).toHaveCount(2)
   for (const frame of await frames.all()) await expect(frame).toHaveAttribute('sandbox', 'allow-scripts')
   await expect(page.locator('iframe.ph-frame').first().contentFrame().getByText('Inventory worker').first()).toBeVisible()
-  // Animated presents both in one frame; Home on the transition slider shows the before revision.
+  // Animated presents both in one frame (the before pane is kept, hidden); Home on the transition slider shows the
+  // before revision.
   await chooseMode(page, 'Animated')
-  await expect(frames).toHaveCount(1)
+  await expect(frames.filter({visible: true})).toHaveCount(1)
   // Playback joins the toolbar, which replans over a few frames; a key pressed while the slider moves is retried.
   await expect(async () => {
     await page.getByRole('group', {name: 'Comparison playback'}).getByRole('slider', {name: 'Transition'}).press('Home')
@@ -846,6 +847,17 @@ test('the snapshot page presents the served document chrome-free and marks when 
   // By default one card frames the stage, the legend and the summary bar, on no page background.
   await expect(page.locator('#snapshot[data-frame="card"] .pi-snapshot-card [data-summary-bar]')).toBeVisible()
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
+  // Ready in the theme it draws in, which a capture switches in place (`--theme light,dark`): it marks itself ready again
+  // in the new one, its frames as they were.
+  await expect(html).toHaveAttribute('data-projections-snapshot-theme', 'dark')
+  const switched = await page.evaluate(() =>
+    dispatchEvent(new CustomEvent('projections-snapshot-theme', {detail: 'light', cancelable: true})),
+  )
+  expect(switched).toBe(false)
+  await expect(html).toHaveAttribute('data-projections-snapshot-theme', 'light')
+  await expect(html).toHaveAttribute('data-projections-snapshot', 'ready')
+  await expect(page.locator('.pj-root.pi-snapshot')).toHaveAttribute('data-color-mode', 'light')
+  await expect(page.locator('iframe.ph-frame')).toHaveCount(2)
   // --frame none: the renderer's content alone.
   await page.goto(snapshot('frame=none'))
   await expect(html).toHaveAttribute('data-projections-snapshot', 'ready')
@@ -863,6 +875,40 @@ test('the snapshot page presents the served document chrome-free and marks when 
   // What can't be shown fails with a reason instead of an image.
   await page.goto(snapshot('progress=2'))
   await expect(html).toHaveAttribute('data-projections-snapshot-error', /progress/u)
+})
+
+test("a hugging snapshot marks its content's own width and wraps its summary bar rather than hide figures", async ({page, app}) => {
+  const snapshot = (query: string) => app.reviewUrl.replace('/#', `/?view=snapshot&${query}#`)
+  const html = page.locator('html')
+  const bar = page.getByRole('group', {name: 'Summary'})
+  const stage = page.locator('#snapshot [data-requested-height]')
+  // Narrower than the summary bar's two figures on one line.
+  await page.setViewportSize({width: 120, height: 800})
+  await page.goto(snapshot('mode=diff&hug=1'))
+  await expect(html).toHaveAttribute('data-projections-snapshot', 'ready')
+  // The graph renderer reports its content's own width, and the page the width the bar takes on one line, wider than
+  // the page.
+  await expect(stage).toHaveAttribute('data-natural-width', /^\d+$/u)
+  await expect(stage).toHaveAttribute('data-summary-width', /^\d+$/u)
+  expect(Number(await stage.getAttribute('data-summary-width'))).toBeGreaterThan(120)
+  // And the least it wraps to, its widest figure: less than the bar on one line.
+  const least = Number(await stage.getAttribute('data-summary-least'))
+  expect(least).toBeGreaterThan(0)
+  expect(least).toBeLessThan(Number(await stage.getAttribute('data-summary-width')))
+  // Every figure shows, on more than one line, and none hides behind "…", which an image can't open.
+  await expect(bar).toHaveAttribute('data-wrap', '')
+  await expect(bar.locator('.ph-summary-more')).toHaveCount(0)
+  const figures = bar.locator('.ph-summary-figures > [data-summary-figure]')
+  await expect(figures).toHaveCount(await bar.locator('[data-summary-measure] [data-summary-figure]').count())
+  expect((await bar.boundingBox())?.height ?? 0).toBeGreaterThan(40)
+  // Without hugging, the bar keeps one line and moves what doesn't fit into "…".
+  await page.goto(snapshot('mode=diff'))
+  await expect(html).toHaveAttribute('data-projections-snapshot', 'ready')
+  await expect(bar.locator('.ph-summary-more')).toHaveCount(1)
+  // --frame none hugs as a card does: a bare box the capture crops to.
+  await page.goto(snapshot('frame=none&hug=1'))
+  await expect(html).toHaveAttribute('data-projections-snapshot', 'ready')
+  await expect(page.locator('#snapshot[data-frame="none"] [data-snapshot-box] [data-requested-height]')).toHaveCount(1)
 })
 
 test('a renderer that never becomes ready is reported and the built-in views remain usable', async ({page, app}) => {

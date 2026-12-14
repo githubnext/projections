@@ -1,11 +1,9 @@
 import {createRequire} from 'node:module'
 import path from 'node:path'
 import {fileURLToPath, pathToFileURL} from 'node:url'
-import type {Extraction} from '../types.js'
 import type {ResolvedPackage} from '../toolchain.js'
-import {compose} from './compose.js'
 import type {Format} from './loader.js'
-import {describe, slash, type NestModule, type SerializedGraph} from './model.js'
+import {describe, slash, type Graph, type NestModule, type SerializedGraph} from './model.js'
 
 const LIMITATIONS = 'https://github.com/githubnext/projections/blob/main/docs/builtins/extractors/nestjs-di.md#limitations'
 
@@ -33,6 +31,31 @@ export interface Application {
   loaded: string[]
 }
 
+/** The container Nest composed for the application, as the library reads it. */
+export interface Container {
+  /** The project root the definition's paths are relative to. */
+  root: string
+  /** The root module's class name. */
+  rootName: string
+  /** The bootstrap file the root module was found from, when it wasn't named. */
+  entry: string | undefined
+  /** `application` or `all`, as `inputs.include` says. */
+  include: string
+  /** The repository's `@nestjs/core` version. */
+  nestVersion: string
+  /** The serialized graph Nest's devtools read: the injections it resolved. */
+  graph: Graph
+  /** Every module of the container, in the order Nest scanned them. */
+  modules: NestModule[]
+  /** Nest's own providers every module has (`ModuleRef`, `ApplicationConfig`). */
+  coreProviders: Set<unknown>
+  /**
+   * The exports of each repository source, and each package file, loaded as an ES module, which CommonJS's module cache
+   * doesn't hold.
+   */
+  esModules: Map<string, unknown>
+}
+
 /** Whether loading failed because Node ran code as a native ES module, not for an unrelated reason such as a missing package. */
 function esModuleFailure(error: unknown): boolean {
   const code = error instanceof Error && 'code' in error ? error.code : undefined
@@ -54,16 +77,10 @@ function typeImport(error: unknown): string {
 }
 
 /** Loads the root module, composes it in preview mode with the repository's `@nestjs/core`, and reads its container. */
-export async function composeApplication({
-  root,
-  core,
-  moduleFile,
-  moduleName,
-  entry,
-  include,
-  format,
-  loaded,
-}: Application): Promise<Extraction> {
+export async function composeApplication<T>(
+  {root, core, moduleFile, moduleName, entry, include, format, loaded}: Application,
+  read: (container: Container) => T | Promise<T>,
+): Promise<T> {
   const load = createRequire(path.join(core.directory, 'package.json'))
   const nest = load(core.directory) as NestCore
   const relative = slash(path.relative(root, moduleFile))
@@ -121,7 +138,7 @@ export async function composeApplication({
       continue
     }
   }
-  return compose({
+  return read({
     root,
     rootName: moduleName,
     entry,

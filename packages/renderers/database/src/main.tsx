@@ -9,6 +9,7 @@ import {DatabaseRenderer} from './view.js'
 import {databaseFacts} from './facts.js'
 import {accepts} from './accepts.js'
 import {databaseContext} from './scope.js'
+import {declaredNouns} from './declared-nouns.js'
 
 mountRenderer(DatabaseRenderer, {
   name: 'database',
@@ -18,30 +19,11 @@ mountRenderer(DatabaseRenderer, {
   accepts,
   // What a schema projection describes: "No schema changes" in the Changes scope of a comparison without any.
   subjectNoun: 'schema',
+  subjectLabel: 'Schema',
   capabilities: {changeHighlighting: 'supported', comparisonModes: ['side-by-side', 'animated', 'swipe', 'diff']},
   // The schema's own words, cards first; the relationships that only attach columns, keys and enums to a table, or a
   // key to the table it references, are structure. Foreign keys are `foreign-key` or `relation` relationships.
-  nouns: {
-    table: {singular: 'table', plural: 'tables'},
-    column: {singular: 'column', plural: 'columns'},
-    'primary-key': {singular: 'primary key', plural: 'primary keys'},
-    'relationships:foreign-key': {singular: 'foreign key', plural: 'foreign keys'},
-    relation: {singular: 'foreign key', plural: 'foreign keys'},
-    'entities:index': {singular: 'index', plural: 'indexes'},
-    'entities:constraint': {singular: 'constraint', plural: 'constraints'},
-    'unique-key': {singular: 'unique key', plural: 'unique keys'},
-    'check-constraint': {singular: 'check constraint', plural: 'check constraints'},
-    'many-to-many': {singular: 'many-to-many relationship', plural: 'many-to-many relationships'},
-    enum: {singular: 'enum', plural: 'enums'},
-    references: false,
-    'relationships:index': false,
-    'relationships:constraint': false,
-    contains: false,
-    constrains: false,
-    'enum-type': false,
-    'index-column': false,
-    'key-column': false,
-  },
+  nouns: declaredNouns,
   // What the kind counts can't say: type and nullability changes, renames and the enums' values.
   facts: ({model}) => databaseFacts(model),
   // A table card's header is its name bar, tinted in its change's hue in the diff; the kit has no primitive for a table's

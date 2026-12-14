@@ -179,6 +179,36 @@ test('a view builds into the bundle with renderer.json from the same config', as
   }
 })
 
+test("a renderer's declared nouns go into renderer.json and, unless its view words kinds itself, to the kit", async () => {
+  const nouns = JSON.parse(
+    '{"service": {"singular": "service", "plural": "services"}, "relationships:contains": false, "__proto__": false}',
+  )
+  const root = stubRenderer({'src/view.js': 'export default function View() { return "view" }\n'})
+  try {
+    const kit = join(root, 'kit').replaceAll('\\', '/')
+    await build({
+      ...rendererConfig({view: 'src/view.js', name: 'nouns', title: 'Nouns', nouns, kit}),
+      root,
+      configFile: false,
+      logLevel: 'silent',
+    })
+    assert.deepEqual(JSON.parse(readFileSync(join(root, 'dist/renderer.json'), 'utf8')).nouns, nouns)
+    const html = readFileSync(join(root, 'dist/index.html'), 'utf8')
+    // eslint-disable-next-line no-new-func -- Runs the built bundle's script, as the renderer document would.
+    new Function(html.slice(html.lastIndexOf('<script>') + '<script>'.length, html.lastIndexOf('</script>')))()
+    assert.deepEqual(globalThis.mounted.options.nouns, nouns)
+    // A kind named `__proto__` reaches the kit as an entry, never as the nouns' prototype.
+    assert.equal(Object.hasOwn(globalThis.mounted.options.nouns, '__proto__'), true)
+    assert.throws(
+      () => rendererConfig({view: 'src/view.js', name: 'nouns', title: 'Nouns', nouns: {service: {singular: 'service'}}}),
+      /nouns/u,
+    )
+  } finally {
+    delete globalThis.mounted
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
 test("a renderer inside a repository builds with its own PostCSS configuration, never the repository's", async () => {
   // The repository's root configures PostCSS with a plugin it installs and the renderer doesn't, as Tailwind is.
   const repository = stubRenderer({
@@ -246,7 +276,13 @@ test('the development server serves the generated entry, and makes a mounting en
     const generated = await serve({view: 'src/view.js', kit: join(root, 'kit').replaceAll('\\', '/')})
     try {
       const page = await generated.text('/')
-      assert.match(page, /<script type="module" src="\/@id\/__x00__virtual:projections-renderer-entry"><\/script>/u)
+      // The renderer starts once a local Inspector's check probe has loaded, so the probe listens before the renderer
+      // says it's ready.
+      assert.match(
+        page,
+        /<script type="module">await window\.projectionsDevProbeLoaded;await import\("\/@id\/__x00__virtual:projections-renderer-entry"\)<\/script>/u,
+      )
+      assert.match(page, /s\.onload=s\.onerror=function\(\)\{done\(\)\}/u)
       const entry = await generated.text('/@id/__x00__virtual:projections-renderer-entry')
       assert.match(entry, /src\/view\.js/u)
       assert.match(entry, /mountRenderer\(component/u)

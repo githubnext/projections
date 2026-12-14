@@ -51,10 +51,11 @@ presentations of this bundle, and their scenarios live in `scenarios.json` here.
   colors), **Relationships** (`relationships`: `all` or one kind) draws one kind
   of relationship, and **Relationship colors** (`relationshipColors`, offered
   when two or more relationship kinds are drawn, on by default only when two
-  cards are linked by relationships of different kinds) colors each relationship
-  kind. The host legend lists the colors and what width means. Only fields the
-  document has are offered (`src/facts.ts`); the kit's `GraphCanvas` draws them
-  (`subtitle`, `icon`, `weight`, `badges`, `accent`).
+  cards are linked by relationships of different kinds that no declared
+  vocabulary labels) colors each relationship kind. The host legend lists the
+  colors and what width means. Only fields the document has are offered
+  (`src/facts.ts`); the kit's `GraphCanvas` draws them (`subtitle`, `icon`,
+  `weight`, `badges`, `accent`).
 - `architecture` uses compound mode: an unambiguous, containment-only `module`
   becomes a dashed boundary around its children instead of `contains` arrows.
   Boundaries are ELK compound nodes, laid out with their children, and
@@ -117,22 +118,24 @@ relationship (such as a toolset's tools that all require one scope) wrap into a
 block instead of one wide row: a captioned tray of cards in lines that ELK
 places as a single node, with one route from each source and one to each target
 (the kit's `GraphLayout.blocks`). A graph's cards share the width its longest
-card text needs, from 112 to 216 units (longer text ends in an ellipsis and the
-card's tooltip has it whole), and one revision's cards leave out the status
-footer a comparison reserves, so typical graphs open fitted with their text at
-full size. Comparisons animate in the comparison's own step order with the
-[renderer kit](../kit/README.md)'s staged graph canvas: Before and After keep
-the layers and order of the union of both revisions, the first step makes room
-for every arrival, the steps between hold still while entities fade in and out
-where they belong, and the last step closes the gaps. Every step keeps the
-union's boundaries, so a module emptied by removals stays a boundary, and when a
-revision's own layout would move a card or boundary through another, that end
-keeps the union's places instead. Removals fade before their gap closes,
-additions get room before they fade in, relationships fade with the endpoint
-that brings or takes them and crossfade when rewired between survivors, and
-routes morph with their cards. Framing covers every layout and never changes
-while scrubbing. Change emphasis follows the host's `highlighting` and is absent
-at both endpoints. Step boundaries are reported with `client.steps`.
+card text needs, from 112 to 216 units (a longer label wraps between its words
+onto up to three lines, the card growing to hold them, and only a label longer
+still is cut, keeping its end, with the card's tooltip holding it whole), and
+one revision's cards leave out the status footer a comparison reserves, so
+typical graphs open fitted with their text at full size. Comparisons animate in
+the comparison's own step order with the [renderer kit](../kit/README.md)'s
+staged graph canvas: Before and After keep the layers and order of the union of
+both revisions, the first step makes room for every arrival, the steps between
+hold still while entities fade in and out where they belong, and the last step
+closes the gaps. Every step keeps the union's boundaries, so a module emptied by
+removals stays a boundary, and when a revision's own layout would move a card or
+boundary through another, that end keeps the union's places instead. Removals
+fade before their gap closes, additions get room before they fade in,
+relationships fade with the endpoint that brings or takes them and crossfade
+when rewired between survivors, and routes morph with their cards. Framing
+covers every layout and never changes while scrubbing. Change emphasis follows
+the host's `highlighting` and is absent at both endpoints. Step boundaries are
+reported with `client.steps`.
 
 Every presentation also has a **Diff** mode: one static union of both revisions,
 laid out once (the union layout the animation passes through, so it stays close
@@ -205,24 +208,35 @@ the structure that explains a change and summarizes the rest:
   count differs between revisions is marked modified, and steps referencing
   folded packages map to their owners' summary cards.
 - **Summarized:** every other package belongs to the first shown package that
-  pulls it in, nearest the roots first, and that package gets one summary card
-  ("12 more packages"). Selecting a summary expands its owner by one level, and
-  the card stays in its place as "Collapse 12 packages" (the same ID, so it
-  keeps focus and moves rather than reappearing), which closes the group again
-  and clears a selection it hides. Packages expanded inside a collapsed group
-  open again with it. The host-drawn **All packages** toggle shows everything
-  (up to the canvas's entity limit) and no collapse cards. Summaries are
-  presentation only: they carry `data-graph-synthetic`, never a selection ID,
-  and arrive and leave in the step of the package that owns them, so they look
-  changed at either endpoint only when folded churn changes their count.
+  pulls it in, nearest the roots first, and that package gets one summary card.
+  A summary that counts no change is a compact card, one line with the package
+  icon, "12 transitive packages" and an expander, like the Changes scope's
+  neighbour groups (`isCompactSummary`, the kit's `GraphCanvasProps.compact`); a
+  changed one (added, removed, or counting a change) keeps its full card, with
+  its "Transitive" kind line, "12 more packages" and its status band. Selecting
+  a summary expands its owner by one level, and the card stays in its place on
+  screen (the same ID and, compact, the same words and size, so it keeps focus
+  and stays put while the packages it counts fade in around it; a full card
+  reads "Collapse 12 packages"), which closes the group again and clears a
+  selection it hides. Packages expanded inside a collapsed group open again with
+  it. The host-drawn **All packages** toggle shows everything (up to the
+  canvas's entity limit) and no collapse cards. Summaries are presentation only:
+  they carry `data-graph-synthetic`, never a selection ID, and arrive and leave
+  in the step of the package that owns them, so they look changed at either
+  endpoint only when folded churn changes their count.
 - **Edges:** a shared package (`debug`, required by five others) would pull an
-  edge from each of its dependents across the graph, so each shown package keeps
-  the edge from the package that first pulls it in (its primary path,
-  breadth-first from the roots in ID order) and every dependency added or
-  removed; its other dependents are counted on its kind line ("Package · +3
-  dependents"). Only unchanged edges and version-range updates are left out, and
-  the package's own card shows its new version, so no change is hidden. The
-  host-drawn **Every dependency** toggle draws them all again.
+  edge from each of its dependents across the graph, so in All each shown
+  package keeps the edge from the package that first pulls it in (its primary
+  path, breadth-first from the roots in ID order) and every dependency added or
+  removed. Only unchanged edges and version-range updates are left out, and the
+  package's own card shows its new version, so no change is hidden. The
+  host-drawn **Every dependency** toggle draws them all again. The Changes scope
+  draws every edge between two cards it draws: it already chose which packages
+  to draw. A package's kind line counts its dependents that aren't visibly
+  connected to it ("Package · +3 dependents"): those not drawn as cards (folded
+  into a summary card, or left out of the Changes scope) and, in All, those
+  drawn as cards whose edges primary paths leave out. A dependent whose edge is
+  drawn is never counted.
 - **Focus:** selecting a package brings forward everything that depends on it
   and everything it depends on, drawn edge or not, and recedes the rest; the
   footer says how many ("3 packages depend on debug; it depends on 1 package").
@@ -245,10 +259,11 @@ the structure that explains a change and summarizes the rest:
   theme's monospace font; a version change crossfades with the card's step. A
   long name wraps after its dots onto up to three lines (the kit's
   `GraphCanvasProps.labelLines`), so NuGet's dotted IDs show whole on cards no
-  wider than their widest line needs. While emphasized, a version change reads
-  Upgraded or Downgraded, beside the `upgraded` or `downgraded` icon, in the
-  card's reserved status footer (Modified when the versions can't be ordered),
-  and its accessible name says so; the summary label is sans.
+  wider than their widest line needs. While emphasized, a version change names
+  the part that moved (Major upgrade, Patch downgrade), as Diff mode's footer
+  does, beside the `upgraded` or `downgraded` icon, in the card's reserved
+  status footer (Modified when the versions can't be ordered), and its
+  accessible name says so; the summary label is sans.
 - **Declared ranges:** a package with no resolved version in either revision (no
   lockfile, or one that doesn't record it) shows the ranges its dependents
   declare (`^1.2`, or `^1.2, ~1.4` when they differ) where a version would be,
@@ -257,6 +272,15 @@ the structure that explains a change and summarizes the rest:
   modified with it: its card reads `^1.2 → ^1.3`, it is counted with the
   upgrades and downgrades (or as changed otherwise), and it changes in the first
   step that changes one of its declarations (`src/dependencies/ranges.ts`).
+- **Aliases:** a package a dependency installs under another name (an npm alias,
+  `"web-vitals-soft-navs": "npm:web-vitals@6.2.1"`, or a pnpm or Bun workspace
+  alias), whose dependency records that name as `data.alias`, says it under its
+  name: `imported as web-vitals-soft-navs`, or `also imported as …` when another
+  dependent imports it under its own name. So a package installed both as itself
+  and under an alias doesn't read as one package installed twice. The names are
+  its dependents', from the whole comparison like declared ranges, so a package
+  isn't modified when only they change: its subtitle changes in the step of the
+  dependency that changes them (`src/dependencies/import-names.ts`).
 - NuGet's `resolved` relationships (target membership of every package) are not
   dependencies and aren't drawn; `direct-dependency` and `depends-on` are.
 - **Indirect requirements:** a relationship from a root with `data.indirect`

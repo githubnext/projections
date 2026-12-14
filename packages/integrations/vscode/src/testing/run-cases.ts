@@ -3,6 +3,7 @@ import {outcomes} from '../comparator-tests/outcomes.js'
 import {parseResults, refusalMessage} from '../comparator-tests/parse.js'
 import {runPath} from '../comparator-tests/wire.js'
 import {type Cases, type TestState, testMessage} from './state.js'
+import {statusOk} from '../constants.ts'
 
 type FileOutcome = NonNullable<ReturnType<ReturnType<typeof outcomes>['get']>>
 
@@ -61,7 +62,7 @@ export async function runCases(state: TestState, run: vscode.TestRun, entry: Cas
   try {
     const runner = await watched.lease.current()
     const response = await runner.request({method: 'POST', path: runPath, body}, signal)
-    if (response.status !== 200) {
+    if (response.status !== statusOk) {
       fail(refusalMessage(response.status, response.body))
       return
     }

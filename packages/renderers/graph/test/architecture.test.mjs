@@ -6,9 +6,12 @@ import {comparisonModel, createGraphTransition, extractionModel, moduleGroups, s
 import {
   architectureBoundaryKinds,
   architectureView,
+  besideFirstReach,
   collapseAbove,
+  foldKey,
   oneRevisionCollapseAbove,
 } from '../node_modules/.cache/test/architecture/collapse.js'
+import {reachOnSide, reachTable} from '../node_modules/.cache/test/architecture/reach.js'
 import {aspireSubtitle} from '../node_modules/.cache/test/architecture/conditions.js'
 import {colorValue} from '../node_modules/.cache/test/facts/fields.js'
 
@@ -376,4 +379,188 @@ test('in the diff, an Aspire card whose condition change is listed says no when;
   const subtitle = aspireSubtitle(other, true)
   assert.equal(subtitle(changed.entities.find(row => row.id === 'src/AppHost:dbserver [UseSqlServer]')), 'when UseSqlServer')
   assert.equal(subtitle(changed.entities.find(row => row.id === 'src/AppHost:AppDb [else]')), 'when !UseSqlServer')
+})
+
+const requestFlows = async () => {
+  const before = fixture('request-flows-reach-before'),
+    after = fixture('request-flows-reach-after')
+  return comparisonModel(before, after, await engine.compare(before, after))
+}
+const rows = (table, kind) => table.groups.find(([group]) => group === kind)[1]
+
+test('a large kind of component outside every boundary folds into one card, which opens it', async () => {
+  const model = await requestFlows()
+  const view = architectureView(model, new Set(), new Set())
+  // The quiet flags, routes and tools fold; the changed ones stay drawn beside their fold.
+  assert.deepEqual(
+    [...view.folds.values()].map(fold => [fold.kind, fold.open]),
+    [
+      ['flag', false],
+      ['route', false],
+      ['tool', false],
+    ],
+  )
+  assert.ok(shows(view, 'route:POST /api/exports') && shows(view, 'tool:list_orders_2'))
+  assert.ok(!shows(view, 'route:GET /api/carts'))
+  assert.equal(view.hidden.get('route:GET /api/carts'), foldKey('route'))
+  const opened = architectureView(model, new Set([foldKey('route')]), new Set())
+  assert.ok(shows(opened, 'route:GET /api/carts'))
+  assert.equal(opened.folds.get('kind-fold:route').open, true)
+})
+
+test("whether a card is the view's own is the view's to say, not its ID's prefix", async () => {
+  const view = architectureView(await requestFlows(), new Set(), new Set())
+  // The extraction's boundary entities start as a summary card's ID does, and are drawn as themselves.
+  assert.ok(shows(view, 'boundary:payments:write'))
+  assert.ok(!view.synthetic.has('boundary:payments:write'))
+  assert.ok(view.synthetic.has('kind-fold:route'))
+})
+
+test('links between cards keep only those that first reach each card, breadth first from outside them', () => {
+  const link = (from, to, kinds = ['calls']) => [`${from}->${to}`, {from, to, kinds}]
+  const joined = new Map([
+    link('route', 'a'),
+    link('a', 'b'),
+    link('a', 'c'),
+    link('b', 'c'),
+    link('c', 'b'),
+    link('a', 'x', ['contains']),
+    // A cycle no card outside it enters is a tree of its own.
+    link('p', 'q'),
+    link('q', 'p'),
+  ])
+  const isCard = id => id !== 'route'
+  assert.deepEqual(besideFirstReach(joined, isCard), ['b->c', 'c->b', 'q->p'])
+  // Containment isn't a reach: an open module's packages keep the calls that chain them.
+  const nested = new Map([
+    link('module', 'a', ['contains']),
+    link('module', 'b', ['contains']),
+    link('module', 'c', ['contains']),
+    link('a', 'b'),
+    link('b', 'c'),
+  ])
+  assert.deepEqual(
+    besideFirstReach(nested, id => id !== 'module'),
+    [],
+  )
+})
+
+test("a comparison's reach table lists each entry point's reach by kind, and what gained or lost one", async () => {
+  const table = reachTable(await requestFlows())
+  assert.deepEqual(
+    table.groups.map(([kind, entries]) => [kind, entries.length]),
+    [
+      ['background', 6],
+      ['route', 41],
+      ['tool', 24],
+    ],
+  )
+  // Columns with changes come first, then those the most entry points reach.
+  assert.deepEqual(
+    table.columns
+      .slice(0, 3)
+      .map(column => column.key)
+      .toSorted(),
+    ['Blobs', 'Payments', 'Search index'],
+  )
+  const count = key => table.groups.flatMap(([, entries]) => entries).filter(entry => entry.cells.has(key)).length
+  const rest = table.columns.slice(3).map(column => count(column.key))
+  assert.deepEqual(
+    rest,
+    rest.toSorted((a, b) => b - a),
+  )
+  const changed = table.groups.flatMap(([, entries]) => entries.filter(entry => entry.changed).map(entry => entry.id))
+  assert.deepEqual(changed, ['route:POST /api/exports', 'tool:list_orders_2'])
+  const tool = rows(table, 'tool').find(entry => entry.id === 'tool:list_orders_2')
+  assert.equal(tool.change, 'unchanged')
+  // It newly writes to Payments, through the relationship that says so.
+  const payments = tool.cells.get('Payments')
+  assert.deepEqual([payments.change, payments.writes], ['added', {after: true}])
+  assert.deepEqual(payments.ids, {after: 'reaches:tool:list_orders_2->boundary:payments:write'})
+  assert.equal(rows(table, 'route').find(entry => entry.id === 'route:POST /api/exports').change, 'added')
+  // A new explanation of the same reach (its volatile `via` and `path`) isn't a change.
+  assert.ok(!rows(table, 'route').find(entry => entry.id === 'route:GET /api/items').changed)
+})
+
+test("each pane's reach table is its own revision's, marks kept", async () => {
+  const table = reachTable(await requestFlows())
+  const ids = side =>
+    reachOnSide(table, side)
+      .groups.flatMap(([, entries]) => entries)
+      .map(entry => entry.id)
+  assert.ok(!ids('before').includes('route:POST /api/exports'))
+  assert.ok(ids('after').includes('route:POST /api/exports') && ids('diff').includes('route:POST /api/exports'))
+  // Before draws nothing that arrives, After nothing that leaves.
+  const drawn = side => reachOnSide(table, side).groups.flatMap(([, entries]) => entries)
+  const changes = side => drawn(side).flatMap(entry => [entry.change, ...[...entry.cells.values()].map(cell => cell.change)])
+  assert.ok(!changes('before').includes('added'))
+  assert.ok(!changes('after').includes('removed'))
+})
+
+test("a boundary's data says whether it is written, and a reach that starts to write is modified", async () => {
+  const before = fixture('request-flows-reach-before')
+  // Mail's calls become writes, with no other change to the boundary's ID or label.
+  const written = {
+    ...before,
+    entities: before.entities.map(entity =>
+      entity.id === 'boundary:mail:call' ? {...entity, data: {...entity.data, write: true}} : entity,
+    ),
+  }
+  const table = reachTable(comparisonModel(before, written, await engine.compare(before, written)))
+  const cells = table.groups.flatMap(([, entries]) => entries.map(entry => entry.cells.get('Mail'))).filter(Boolean)
+  assert.ok(cells.length > 0 && cells.every(cell => cell.change === 'modified' && cell.writes.after === true))
+})
+
+test("each revision's reach is read from what it has, relationships or metadata, and they meet at the system", async () => {
+  const before = fixture('request-flows-reach-before')
+  const listed = {...before, relationships: before.relationships.filter(row => row.kind !== 'reaches')}
+  const after = fixture('request-flows-reach-before')
+  const table = reachTable(comparisonModel(listed, after, await engine.compare(listed, after)))
+  // The routes reach the same systems either way, and metadata doesn't say what is written: no change. Before's
+  // cells name no relationship, After's theirs.
+  assert.ok(rows(table, 'route').every(entry => !entry.changed))
+  const cells = rows(table, 'route').flatMap(entry => [...entry.cells.values()])
+  assert.ok(cells.every(cell => cell.ids.before === undefined && cell.ids.after !== undefined && cell.writes.before === undefined))
+})
+
+test('a route listed as reaching nothing is a row, its cells vacant', () => {
+  const document = fixture('go-request-flows-after')
+  const empty = Object.entries(document.metadata.reaches).find(([, systems]) => systems.length === 0)
+  assert.ok(empty, 'the fixture lists a route that reaches nothing')
+  const row = rows(reachTable(extractionModel(document)), 'route').find(entry => entry.id === empty[0])
+  assert.equal(row.cells.size, 0)
+})
+
+test('a comparison whose Before lists no reach reached nothing then', async () => {
+  const strip = document => ({...document, relationships: document.relationships.filter(row => row.kind !== 'reaches')})
+  const before = strip(fixture('request-flows-reach-before')),
+    after = strip(fixture('request-flows-reach-after'))
+  const {reaches: _, ...metadata} = before.metadata
+  const unlisted = {...before, metadata}
+  const table = reachTable(comparisonModel(unlisted, after, await engine.compare(unlisted, after)))
+  const route = rows(table, 'route').find(entry => entry.id === 'route:GET /api/items')
+  assert.ok([...route.cells.values()].every(cell => cell.change === 'added'))
+})
+
+test('without reaches relationships, the reach table is the routes metadata.reaches lists, and nothing without it', async () => {
+  const strip = document => ({...document, relationships: document.relationships.filter(row => row.kind !== 'reaches')})
+  const document = strip(fixture('request-flows-reach-after'))
+  const table = reachTable(extractionModel(document))
+  assert.deepEqual(
+    table.groups.map(([kind]) => kind),
+    ['route'],
+  )
+  const exports = rows(table, 'route').find(entry => entry.id === 'route:POST /api/exports')
+  assert.deepEqual([...exports.cells.keys()].toSorted(), document.metadata.reaches['route:POST /api/exports'])
+  assert.equal(reachTable(await large()), undefined)
+})
+
+test('a kind the reach view lists folds from two quiet components, its changed ones staying drawn', async () => {
+  const model = await requestFlows()
+  const view = architectureView(model, new Set(), new Set(), undefined, undefined, undefined, new Set(['boundary']))
+  const fold = view.folds.get(foldKey('boundary'))
+  assert.ok(fold && fold.count >= 2, 'the unchanged boundaries fold')
+  // Those an entry point newly reaches are changes, drawn as themselves.
+  for (const id of ['boundary:blobs:write', 'boundary:payments:write', 'boundary:search-index:write']) assert.ok(shows(view, id), id)
+  assert.equal(view.hidden.get('boundary:mail:call'), foldKey('boundary'))
 })

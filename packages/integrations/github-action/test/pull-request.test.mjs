@@ -1,0 +1,1158 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {spawn, spawnSync} from 'node:child_process'
+import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import path from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {sha256, snapshotIndex} from '../src/lib.mjs'
+import {unzip} from '../src/zip.mjs'
+import {
+  baseRuns,
+  changeCounts,
+  cliCandidates,
+  annotation,
+  compareTags,
+  customComparator,
+  comparisonIndex,
+  manifestProblem,
+  maxBaseRuns,
+  mergeParents,
+  notable,
+  planFile,
+  producerTag,
+  sameDefinition,
+  shown,
+  skippedSummary,
+  projectionPlan,
+} from '../src/pull-request/lib.mjs'
+import {checkIndex, comparisonComment, comparisonMarker} from '../src/pull-request/comment.mjs'
+import {runPullRequest} from '../src/run-pull-request.mjs'
+import {fakeGitHub, zip} from './fake-pull-request-api.mjs'
+
+const root = fileURLToPath(new URL('../../../../', import.meta.url))
+const cli = path.join(root, `packages/cli/dist/projections${process.platform === 'win32' ? '.exe' : ''}`)
+const sha = character => character.repeat(40)
+const repository = 'octo-org/delivery'
+
+test('an artifact archive unzips in memory, refusing names that leave it and sizes past the limit', () => {
+  const files = [
+    ['projections.artifact.json', Buffer.from('{}')],
+    ['projections/teams.json', Buffer.from('x'.repeat(1000))],
+  ]
+  for (const deflate of [false, true]) assert.deepEqual(unzip(zip(files, {deflate}), 10_000), files)
+  assert.throws(() => unzip(zip(files), 500), /exceed 500 bytes/u)
+  for (const name of ['../escape', '/absolute', 'a/../../b', 'a\\b', 'C:/x']) {
+    assert.throws(() => unzip(zip([[name, Buffer.from('x')]]), 100), /unsafe entry name/u, name)
+  }
+  assert.throws(() => unzip(Buffer.from('not a zip archive at all, not even close'), 100), /Not a ZIP archive/u)
+})
+
+test('the comparison joins the base branch run of the commit the merge commit merges into, with the newer CLI', () => {
+  const manifest = (producer, subject, run = 5) => ({
+    format: 'projections.artifact',
+    version: 0,
+    producer: {cli: producer},
+    repository: {owner: 'octo-org', name: 'delivery'},
+    run: {id: run},
+    subject,
+    projections: [],
+  })
+  assert.equal(producerTag(manifest('projections 0.4.0')), 'v0.4.0')
+  assert.equal(producerTag(manifest('projections 0.5.0-beta.1')), 'v0.5.0-beta.1')
+  assert.equal(producerTag(manifest('projections 0.4.0; rm -rf /')), undefined)
+  assert.deepEqual(cliCandidates(manifest('projections 0.3.6'), manifest('projections 0.4.0')), {
+    tags: ['v0.4.0', 'v0.3.6', undefined],
+    skew: true,
+  })
+  assert.deepEqual(cliCandidates(manifest('projections 0.4.0'), manifest('projections 0.4.0')), {tags: ['v0.4.0', undefined], skew: false})
+  assert.deepEqual(cliCandidates(manifest('projections 0.10.0'), manifest('projections 0.9.1')).tags[0], 'v0.10.0')
+  assert.deepEqual(cliCandidates(undefined, manifest('projections 1.0.0-rc.1')).tags, ['v1.0.0-rc.1', undefined])
+  // Prereleases order as semantic versioning orders them: rc.10 is newer than rc.2, and a release than its prereleases.
+  assert.deepEqual(cliCandidates(manifest('projections 0.6.0-rc.2'), manifest('projections 0.6.0-rc.10')).tags[0], 'v0.6.0-rc.10')
+  const ordered = [
+    'v0.6.0-alpha',
+    'v0.6.0-alpha.1',
+    'v0.6.0-alpha.beta',
+    'v0.6.0-beta',
+    'v0.6.0-beta.2',
+    'v0.6.0-beta.11',
+    'v0.6.0-rc.1',
+    'v0.6.0',
+  ]
+  assert.deepEqual(ordered.toReversed().toSorted(compareTags), ordered)
+  assert.ok(compareTags('v0.10.0', 'v0.9.9') > 0)
+  // Artifacts the Action wrote before the manifest's version 1 compare too.
+  assert.equal(
+    manifestProblem(
+      {...manifest('projections 0.4.0', {kind: 'push', ref: 'refs/heads/main', revision: sha('a')}), version: 1},
+      {kind: 'push', repository, run: 5, revision: sha('a'), ref: 'refs/heads/main'},
+    ),
+    undefined,
+  )
+  assert.match(
+    manifestProblem({...manifest('projections 0.4.0'), version: 2}, {kind: 'push', repository, run: 5}),
+    /not a projections\.artifact manifest/u,
+  )
+
+  const pull = {kind: 'pull-request', number: 4, base: sha('a'), head: sha('b'), revision: sha('c')}
+  const expected = {kind: 'pull-request', repository, run: 5, head: sha('b')}
+  assert.equal(manifestProblem(manifest('projections 0.4.0', pull), expected), undefined)
+  assert.match(manifestProblem(manifest('projections 0.4.0', {...pull, head: sha('d')}), expected), /projected head/u)
+  assert.match(manifestProblem(manifest('projections 0.4.0', pull, 6), expected), /names run 6/u)
+  const push = {kind: 'push', ref: 'refs/heads/main', revision: sha('a')}
+  const pushExpected = {kind: 'push', repository, run: 5, revision: sha('a'), ref: 'refs/heads/main'}
+  assert.equal(manifestProblem(manifest('projections 0.4.0', push), pushExpected), undefined)
+  assert.match(manifestProblem(manifest('projections 0.4.0', {...push, ref: 'refs/heads/feature'}), pushExpected), /not a push run/u)
+
+  assert.equal(mergeParents({parents: [{sha: sha('a')}, {sha: sha('b')}]}, sha('b')), sha('a'))
+  assert.equal(mergeParents({parents: [{sha: sha('a')}, {sha: sha('e')}]}, sha('b')), undefined)
+  assert.equal(mergeParents({parents: [{sha: sha('a')}]}, sha('b')), undefined)
+
+  const run = (id, extra = {}) => ({
+    id,
+    event: 'push',
+    head_sha: sha('a'),
+    head_branch: 'main',
+    head_repository: {full_name: repository},
+    status: 'completed',
+    workflow_id: 7,
+    ...extra,
+  })
+  const runs = [
+    run(1, {workflow_id: 8}),
+    run(2),
+    run(3),
+    run(4, {head_repository: {full_name: 'fork/delivery'}}),
+    run(5, {event: 'pull_request'}),
+    run(6, {head_branch: 'feature'}),
+    run(7, {status: 'in_progress'}),
+  ]
+  assert.deepEqual(
+    baseRuns(runs, {revision: sha('a'), branch: 'main', repository, workflowId: 7}).map(value => value.id),
+    [3, 2, 1],
+  )
+})
+
+test("an artifact's values can't add a workflow command to the log or Markdown to the summary", () => {
+  const hostile = {
+    format: 'projections.artifact',
+    version: 1,
+    repository: {owner: 'octo-org', name: 'delivery'},
+    run: {id: '1\n::set-output name=skip::false\n![x](https://example.invalid/x.png) @everyone'},
+    subject: {kind: 'pull-request', number: 4, head: `${'h'.repeat(5000)}\r\n::error::forged`},
+    projections: [],
+  }
+  const expected = {kind: 'pull-request', repository, run: 5, head: sha('b')}
+  for (const manifest of [hostile, {...hostile, run: {id: 5}}]) {
+    const reason = `run 5's artifact can't be compared: ${manifestProblem(manifest, expected)}`
+    const line = annotation('warning', 'Projections pull request comparison', reason)
+    // One line: the runner reads a command only at a line's start, so none can start inside it.
+    assert.equal(line.split(/[\r\n\u2028\u2029]/u).length, 1, line)
+    assert.ok(line.startsWith('::warning title=Projections pull request comparison::'), line)
+    assert.ok(line.length < 400, String(line.length))
+    const summary = skippedSummary(reason)
+    assert.equal(summary.split('\n').length, 4, summary)
+    assert.doesNotMatch(summary, /!\[x\]\(|@everyone/u)
+  }
+  assert.equal(shown('a\u2028b'), '"ab"')
+  assert.equal(shown(undefined), 'undefined')
+  assert.match(annotation('notice', 't', '100%\n::x'), /^::notice title=t::100%25 ::x$/u)
+})
+
+test('a run from a fork is bound to the one open pull request from its head branch; anything ambiguous is refused', async () => {
+  const run = {id: 9, head_branch: 'feature', head_repository: {full_name: 'fork/delivery'}, pull_requests: []}
+  const pull = (number, repo = 'fork/delivery') => ({number, head: {sha: sha('b'), repo: {full_name: repo}}})
+  const api = listed => {
+    const routes = []
+    const request = async route => {
+      routes.push(route)
+      if (route.startsWith('/pulls?')) return listed
+      return listed.find(value => `/pulls/${value.number}` === route) ?? pull(Number(route.split('/').at(-1)))
+    }
+    return {routes, request}
+  }
+  const one = api([pull(7), pull(8, 'other/delivery')])
+  assert.deepEqual((await runPullRequest(one.request, run, 7)).pull, pull(7))
+  // The owner comes from the head repository's full name.
+  assert.match(one.routes[0], /head=fork%3Afeature/u)
+  assert.match((await runPullRequest(api([pull(7)]).request, run, 8)).problem, /pull request #8 isn't the one run 9 ran for/u)
+  assert.match((await runPullRequest(api([pull(7), pull(8)]).request, run, 7)).problem, /associated with 2 pull requests, not one/u)
+  assert.match((await runPullRequest(api([]).request, run, 7)).problem, /associated with 0 pull requests/u)
+  // From its own repository, the run's list says which, and a head from elsewhere is refused.
+  const own = {...run, pull_requests: [{number: 7}]}
+  assert.match((await runPullRequest(api([pull(7, 'someone/else')]).request, own, 7)).problem, /head isn't the repository run 9 ran for/u)
+})
+
+test('a damaged archive is refused, never read past its end', () => {
+  const archive = zip([['projections.artifact.json', Buffer.from('{}')]])
+  // The central directory's offset, in the end record, points past the archive.
+  const bad = Buffer.from(archive)
+  bad.writeUInt32LE(archive.length + 100, archive.length - 6)
+  assert.throws(() => unzip(bad, 1000), /damaged central directory/u)
+  // An entry's local header offset points past the archive.
+  const local = Buffer.from(archive)
+  const directory = local.readUInt32LE(local.length - 6)
+  local.writeUInt32LE(archive.length + 100, directory + 42)
+  assert.throws(() => unzip(local, 1000), /damaged entry/u)
+})
+
+test("a base branch run's completion plans each open pull request waiting on its commit, and no other", async () => {
+  const api = await fakeGitHub(repository)
+  try {
+    const own = {full_name: repository}
+    const fork = {full_name: 'fork/delivery'}
+    const baseSha = sha('a')
+    // Each pull request's merge commit, as GitHub has it now, merges its head into `into`.
+    const pull = (number, head, repo = own, ref = 'main', into = baseSha) => {
+      const merge = number.toString(16).padStart(40, 'c')
+      api.state.commits.set(merge, [into, head])
+      return {number, head: {sha: head, ref: `change-${number}`, repo}, base: {ref}, merge_commit_sha: merge}
+    }
+    const run = (id, head, number, extra = {}) => ({
+      id,
+      event: 'pull_request',
+      head_sha: head,
+      head_branch: `change-${number}`,
+      head_repository: own,
+      status: 'completed',
+      workflow_id: 7,
+      pull_requests: [],
+      ...extra,
+    })
+    // 25 recently updated pull requests from forks, merging into an older base, come before the one waiting on this run:
+    // none takes a place in the plan.
+    const stale = Array.from({length: 25}, (_, index) => 100 + index)
+    for (const number of stale) {
+      const head = number.toString(16).padStart(40, 'f')
+      api.state.pulls.set(number, pull(number, head, fork, 'main', sha('b')))
+      api.state.runs.push(run(1000 + number, head, number, {head_repository: fork}))
+    }
+    for (const value of [
+      pull(4, sha('4')),
+      pull(5, sha('5'), fork),
+      pull(6, sha('6')),
+      pull(7, sha('7')),
+      pull(8, sha('8')),
+      pull(9, sha('9'), own, 'release'),
+      pull(10, sha('3')),
+      pull(11, sha('3')),
+      // Pull request 12's merge commit is one GitHub no longer has: it is left out, and the rest are planned.
+      {...pull(12, sha('2')), merge_commit_sha: sha('0')},
+    ]) {
+      api.state.pulls.set(value.number, value)
+    }
+    api.state.runs.push(
+      run(200, sha('4'), 4, {pull_requests: [{number: 4, base: {sha: baseSha}}]}),
+      run(201, sha('5'), 5, {head_repository: fork}),
+      // Pull request 6 moved on: its completed run is of an older head, and its newer run compares it.
+      run(202, sha('e'), 6),
+      // Pull request 7's run merged into another commit.
+      run(203, sha('7'), 7, {pull_requests: [{number: 7, base: {sha: sha('b')}}]}),
+      // Pull request 8's completed run is another workflow's.
+      run(204, sha('8'), 8, {workflow_id: 9}),
+      run(205, sha('9'), 9),
+      // Pull requests 10 and 11 are two branches at one commit: each is compared with its own run.
+      run(206, sha('3'), 10, {pull_requests: [{number: 10}]}),
+      run(207, sha('3'), 11, {pull_requests: [{number: 11}]}),
+      run(208, sha('2'), 12),
+    )
+    const directory = mkdtempSync(path.join(tmpdir(), 'projections-plan-'))
+    const planFor = async workflowRun => {
+      const eventPath = path.join(directory, `event-${workflowRun.id}.json`)
+      writeFileSync(eventPath, JSON.stringify({workflow_run: {repository: own, ...workflowRun}}))
+      return script('pull-request/plan.mjs', {
+        GITHUB_API_URL: api.url,
+        GITHUB_REPOSITORY: repository,
+        GITHUB_EVENT_PATH: eventPath,
+        GH_TOKEN: 'read-token',
+        RUNNER_TEMP: directory,
+      })
+    }
+    const push = {id: 100, event: 'push', head_sha: baseSha, head_branch: 'main', head_repository: own, workflow_id: 7}
+    const pushed = await planFor(push)
+    assert.equal(pushed.status, 0, pushed.stderr)
+    assert.deepEqual(JSON.parse(pushed.outputs.runs), [
+      {run: 200, number: 4},
+      {run: 201, number: 5},
+      {run: 206, number: 10},
+      {run: 207, number: 11},
+    ])
+    assert.equal(pushed.outputs['expected-base'], baseSha)
+    // A pull request's own run is the one compared; a push that isn't this repository's plans nothing.
+    assert.deepEqual(JSON.parse((await planFor(run(200, sha('4'), 4))).outputs.runs), [{run: 200}])
+    assert.equal((await planFor(run(200, sha('4'), 4))).outputs['expected-base'], '')
+    assert.deepEqual(JSON.parse((await planFor({...push, head_repository: fork})).outputs.runs), [])
+    rmSync(directory, {recursive: true, force: true})
+  } finally {
+    api.close()
+  }
+})
+
+test('each projection is compared, drawn at the head or only reported, by what both sides hold', () => {
+  const extracted = {status: 'extracted'}
+  assert.deepEqual(projectionPlan(extracted, extracted), {status: 'compare'})
+  assert.deepEqual(projectionPlan(undefined, extracted), {status: 'added', notable: true, draw: 'head'})
+  assert.deepEqual(projectionPlan(extracted, undefined), {status: 'removed', notable: true})
+  assert.deepEqual(projectionPlan(extracted, {status: 'error'}), {status: 'failed', notable: true})
+  assert.deepEqual(projectionPlan({status: 'error'}, {status: 'error'}), {status: 'failed', notable: false})
+  // A projection new in this pull request that fails is shown.
+  assert.deepEqual(projectionPlan(undefined, {status: 'error'}), {status: 'failed', notable: true})
+  assert.deepEqual(projectionPlan(extracted, {status: 'not-produced'}), {status: 'not-produced', notable: false})
+  assert.deepEqual(projectionPlan({status: 'not-produced'}, extracted), {status: 'unavailable', notable: false})
+  assert.deepEqual(changeCounts({comparison: {changes: [{status: 'added'}, {status: 'added'}, {status: 'modified'}]}}), {
+    added: 2,
+    removed: 0,
+    modified: 1,
+  })
+})
+
+const comparison = (projections, extra = {}) => ({
+  format: 'projections.pull-request-comparison',
+  version: 0,
+  repository,
+  number: 4,
+  base: {revision: sha('a'), ref: 'main', run: 10, cli: 'v0.4.0'},
+  head: {revision: sha('c'), head: sha('b'), run: 11, cli: 'v0.4.0'},
+  cli: '0.4.0',
+  notes: [],
+  projections,
+  ...extra,
+})
+const image = (id, theme) => ({theme, path: `${id}.${theme}.png`, sha256: sha('f').slice(0, 32).repeat(2)})
+
+test('the comment shows each changed projection, theme-aware, with its changes, and escapes repository text', () => {
+  const index = checkIndex(
+    comparison([
+      {
+        id: 'teams',
+        title: 'Teams <script>@everyone',
+        status: 'changed',
+        notable: true,
+        counts: {added: 2, removed: 1, modified: 0},
+        images: [image('teams', 'light'), image('teams', 'dark')],
+        text: 'Added entity ``` [team:zeta]',
+        notes: ['The image draws the teams projection at 40% of its size.'],
+      },
+      {id: 'services', status: 'added', notable: true, images: [image('services', 'light'), image('services', 'dark')]},
+      {id: 'stable', status: 'unchanged', notable: false},
+      {id: 'tables', status: 'not-produced', notable: false},
+    ]),
+  )
+  const images = {
+    'teams.light.png': 'https://github.com/octo-org/delivery/raw/1/pull/4/compare/teams.light.png',
+    'teams.dark.png': 'https://github.com/octo-org/delivery/raw/1/pull/4/compare/teams.dark.png',
+    'services.light.png': 'https://github.com/octo-org/delivery/raw/1/pull/4/compare/services.light.png',
+    'services.dark.png': 'https://github.com/octo-org/delivery/raw/1/pull/4/compare/services.dark.png',
+  }
+  const body = comparisonComment(index, {images, artifactUrl: 'https://artifact', runUrl: 'https://run'})
+  assert.ok(body.startsWith(`${comparisonMarker}\n<!-- projections:compared head=${sha('b')} base=${sha('a')} -->\n### Projections\n`))
+  assert.match(body, /affects 2 projections: \x60teams\x60, \x60services\x60\./u)
+  assert.match(body, /#### Teams \\<script\\>@\u2060everyone \(<code>teams<\/code>\)\n\n2 added, 1 removed\./u)
+  // A title is Markdown in a heading: it can't add an image or a link.
+  const injected = comparisonComment(
+    checkIndex(
+      comparison([{id: 'x', title: '![i](https://example.invalid/i.png) [l](https://example.invalid)', status: 'added', notable: true}]),
+    ),
+  )
+  assert.match(injected, /#### \\!\\\[i\\\]\\\(https:\/\/example\.invalid\/i\.png\\\) \\\[l\\\]/u)
+  assert.match(
+    body,
+    /<picture><source media="\(prefers-color-scheme: dark\)" srcset="https:\/\/github\.com\/octo-org\/delivery\/raw\/1\/pull\/4\/compare\/teams\.dark\.png"><img src="[^"]+teams\.light\.png"/u,
+  )
+  // The change list is fenced longer than any backticks in it.
+  assert.match(body, /\x60\x60\x60\x60text\nAdded entity \x60\x60\x60 \[team:zeta\]\n\x60\x60\x60\x60/u)
+  assert.match(body, /> The image draws the teams projection at 40% of its size\./u)
+  assert.match(body, /#### <code>services<\/code>\n\nNew in this pull request\./u)
+  assert.match(
+    body,
+    /<summary>2 other projections<\/summary>[\s\S]*\| \x60stable\x60 \| unchanged \|\n\| \x60tables\x60 \| not produced at the head \|/u,
+  )
+  assert.match(
+    body,
+    /Compared \[\x60aaaaaaa\x60\]\(https:\/\/github\.com\/octo-org\/delivery\/commit\/a{40}\) \(\[run\]\([^)]+\/runs\/10\)\)/u,
+  )
+  assert.doesNotMatch(body, /comparison artifact/u)
+  assert.equal(notable(index), true)
+
+  // Images that weren't published: the comment links the artifact instead.
+  const linked = comparisonComment(index, {artifactUrl: 'https://artifact'})
+  assert.match(linked, /The images are in the \[comparison artifact\]\(https:\/\/artifact\)\./u)
+  assert.doesNotMatch(linked, /<picture>/u)
+  // With the viewers' artifact, the comment links the viewers the index lists; without it, the comment is as it was.
+  const viewer = {path: 'teams.html', sha256: sha('f').slice(0, 32).repeat(2)}
+  const viewers = checkIndex({
+    ...index,
+    projections: index.projections.map(projection => ({...projection, html: projection.id === 'teams' ? viewer : undefined})),
+  })
+  const withViewers = comparisonComment(viewers, {images, htmlArtifactUrl: 'https://viewers'})
+  assert.match(withViewers, /\n\n\*\*\[Open the viewers\]\(https:\/\/viewers\)\*\* to explore the changes interactively/u)
+  assert.equal(comparisonComment(viewers, {images}), comparisonComment(index, {images}))
+  // A URL but no viewers (the comparison exported none) links nothing.
+  assert.equal(comparisonComment(index, {images, htmlArtifactUrl: 'https://viewers'}), comparisonComment(index, {images}))
+  // Too long: change lists go first, then whole projections, with a note.
+  const long = {
+    ...index,
+    projections: index.projections.map(projection => (projection.text ? {...projection, text: 'x'.repeat(3000)} : projection)),
+  }
+  const tight = comparisonComment(long, {images, limit: 2600})
+  assert.doesNotMatch(tight, /<summary>Changes<\/summary>/u)
+  assert.match(tight, /#### <code>services<\/code>/u)
+  assert.ok(tight.length < 2600)
+  const tighter = comparisonComment(long, {images, limit: 1600})
+  assert.match(tighter, /1 more projection didn't fit here/u)
+})
+
+test('nothing changed deletes the comment; a base not projected yet says so; skew and invalid indexes', () => {
+  assert.equal(notable(comparison([{id: 'stable', status: 'unchanged', notable: false}])), false)
+  const missing = comparison([], {base: {revision: sha('a'), ref: 'main', missing: 'no run of the base branch (main) has uploaded one.'}})
+  assert.equal(notable(missing), true)
+  assert.match(comparisonComment(missing), /can't be compared yet: no run of the base branch \\\(main\\\) has uploaded one\./u)
+  const skew = comparisonComment(comparison([], {notes: ['The base was projected with Projections v0.3.6 and the head with v0.4.0.']}))
+  assert.match(skew, /> The base was projected with Projections v0\.3\.6/u)
+  assert.match(skew, /changes no projection/u)
+  assert.throws(() => checkIndex(comparison([{id: '../x', status: 'changed'}])), /projection ID/u)
+  assert.throws(
+    () => checkIndex(comparison([{id: 'x', status: 'changed', images: [{theme: 'light', path: '../x.png', sha256: sha('f')}]}])),
+    /invalid image/u,
+  )
+  assert.throws(() => checkIndex({...comparison([]), number: 0}), /pull request number/u)
+  // Everything outside the projections' sections is bounded too, so a huge note can't push the comment past the limit.
+  const huge = comparisonComment(
+    checkIndex(
+      comparison([{id: 'x', status: 'added', notable: true, notes: ['n'.repeat(70_000)]}], {
+        notes: Array.from({length: 50}, () => 'm'.repeat(70_000)),
+        base: {revision: sha('a'), ref: 'main', run: 10, missing: 'b'.repeat(70_000)},
+      }),
+    ),
+  )
+  assert.ok(huge.length < 60_000, String(huge.length))
+  // A custom comparator's projection is listed, not compared.
+  assert.match(
+    comparisonComment(checkIndex(comparison([{id: 'flows', status: 'custom-comparator', notable: false}]))),
+    /\| \x60flows\x60 \| not compared: its custom comparator isn't in the artifacts \|/u,
+  )
+  assert.equal(customComparator({provenance: {definition: {comparator: '.github/projections/flows.comparator.yaml'}}}), true)
+  assert.equal(customComparator({provenance: {definition: {comparator: {file: 'rules.yaml'}}}}), true)
+  assert.equal(customComparator({provenance: {definition: {comparator: {options: {}}}}}), false)
+  // A built-in comparator ships with the CLI, so it compares here, named by its ID (as explore proposes it) or as an object.
+  assert.equal(customComparator({provenance: {definition: {comparator: 'api-compatibility'}}}), false)
+  assert.equal(customComparator({provenance: {definition: {comparator: {builtin: 'api-compatibility'}}}}), false)
+  // Any other string is a comparator file's path, as the CLI and the schemas' `customComparator` read it: the schema
+  // allows only a built-in's ID or a comparator file there, so a string that isn't a built-in's ID is never compared here.
+  assert.equal(customComparator({provenance: {definition: {comparator: 'api-compatibility.comparator.yaml'}}}), true)
+  assert.equal(customComparator({provenance: {definition: {comparator: 'not-a-built-in'}}}), true)
+  // Whether the pull request redefines a projection is what the extractions' definition digests say.
+  const digest = value => ({provenance: {definitionDigest: value}})
+  assert.equal(sameDefinition(digest('sha256:a'), digest('sha256:a')), true)
+  assert.equal(sameDefinition(digest('sha256:a'), digest('sha256:b')), false)
+  assert.equal(sameDefinition(digest(undefined), digest(undefined)), false)
+  // Numbers the comment prints as they are must be numbers.
+  assert.throws(
+    () => checkIndex(comparison([{id: 'x', status: 'changed', counts: {added: '@everyone ![i](u)', removed: 0, modified: 0}}])),
+    /change counts are invalid/u,
+  )
+  assert.throws(() => checkIndex(comparison([], {base: {revision: sha('a'), ref: 'main', run: '10 [x](u)'}})), /run ID is invalid/u)
+  assert.throws(() => checkIndex(comparison([], {head: {revision: sha('c'), head: sha('b'), run: -1}})), /run ID is invalid/u)
+  assert.throws(
+    () => checkIndex(comparison([], {base: {revision: sha('a'), ref: 'main', missing: 'x', pending: 'yes'}})),
+    /base\.pending is invalid/u,
+  )
+  assert.throws(
+    () => checkIndex(comparison([], {base: {revision: sha('a'), ref: 'main', missing: 'x', finished: [1, '2 @x']}})),
+    /base\.finished is invalid/u,
+  )
+  // Every finished run a page of base runs can hold, re-runs included, and no more.
+  const finished = count => ({
+    base: {revision: sha('a'), ref: 'main', missing: 'x', finished: Array.from({length: count}, (_, i) => i + 1)},
+  })
+  assert.deepEqual(checkIndex(comparison([], finished(4))).base.finished, [1, 2, 3, 4])
+  assert.deepEqual(checkIndex(comparison([], finished(maxBaseRuns))).base.finished.length, maxBaseRuns)
+  assert.throws(() => checkIndex(comparison([], finished(maxBaseRuns + 1))), /base\.finished is invalid/u)
+  assert.throws(
+    () => checkIndex(comparison([], {base: {revision: sha('a'), ref: 'main', missing: 'x', moved: 'main'}})),
+    /base\.moved is invalid/u,
+  )
+  assert.throws(() => checkIndex(comparison([], {base: {revision: sha('a'), ref: 'main', moved: sha('b')}})), /base\.moved is invalid/u)
+})
+
+/** Runs one of the comparison's scripts with only `env` (and PATH and HOME): its status, output and step outputs. */
+function script(name, env) {
+  const outputs = path.join(env.RUNNER_TEMP, `${path.basename(name, '.mjs')}-outputs.txt`)
+  writeFileSync(outputs, '')
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [fileURLToPath(new URL(`../src/${name}`, import.meta.url))], {
+      env: {
+        PATH: process.env.PATH,
+        HOME: process.env.HOME,
+        // What a Windows process needs to start, and where the CLI finds Chrome or Edge there, as the Action has them.
+        ...Object.fromEntries(
+          ['SystemRoot', 'ProgramFiles', 'ProgramFiles(x86)', 'LOCALAPPDATA', 'TEMP', 'TMP'].flatMap(variable =>
+            process.env[variable] ? [[variable, process.env[variable]]] : [],
+          ),
+        ),
+        GITHUB_OUTPUT: outputs,
+        ...env,
+      },
+    })
+    let stdout = ''
+    let stderr = ''
+    child.stdout.on('data', data => (stdout += data))
+    child.stderr.on('data', data => (stderr += data))
+    child.on('error', reject)
+    child.on('exit', status =>
+      resolve({
+        status,
+        stdout,
+        stderr,
+        outputs: Object.fromEntries(
+          readFileSync(outputs, 'utf8')
+            .trim()
+            .split('\n')
+            .filter(Boolean)
+            .map(line => line.split(/=(.*)/su).slice(0, 2)),
+        ),
+      }),
+    )
+  })
+}
+
+/** A repository whose pull request changes one projection and leaves one alone. */
+function pullRequestRepository(directory) {
+  const repo = path.join(directory, 'repo')
+  const git = (...args) => {
+    const result = spawnSync('git', args, {cwd: repo, encoding: 'utf8', env: {...process.env, GIT_CONFIG_COUNT: '0'}})
+    assert.equal(result.status, 0, result.stderr)
+    return result.stdout.trim()
+  }
+  const write = (file, text) => {
+    mkdirSync(path.dirname(path.join(repo, file)), {recursive: true})
+    writeFileSync(path.join(repo, file), text)
+  }
+  mkdirSync(repo, {recursive: true})
+  git('init', '-q', '-b', 'main')
+  git('config', 'user.email', 'test@example.com')
+  git('config', 'user.name', 'Test')
+  git('config', 'commit.gpgsign', 'false')
+  write(
+    '.github/projections/list.mjs',
+    `import {readFileSync} from 'node:fs'
+import {join} from 'node:path'
+const request = JSON.parse(readFileSync(0, 'utf8'))
+const file = process.argv[2]
+const names = readFileSync(join(request.repository.root, file), 'utf8').split(/\\r?\\n/).filter(Boolean).sort()
+const entities = names.map(name => ({id: \`item:\${name}\`, kind: 'item', label: name}))
+const relationships = names.slice(1).map((name, index) => ({id: \`next:\${name}\`, kind: 'next', from: \`item:\${names[index]}\`, to: \`item:\${name}\`}))
+process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', entities, relationships}))
+`,
+  )
+  for (const [id, renderer, title] of [
+    ['teams', 'graph', 'Teams'],
+    ['stable', 'graph', 'Stable'],
+  ]) {
+    write(
+      `.github/projections/${id}.json`,
+      JSON.stringify({
+        id,
+        title,
+        renderer,
+        extractor: {command: ['node', '.github/projections/list.mjs', `${id}.txt`], sources: ['.github/projections/list.mjs']},
+        execution: {scope: [`${id}.txt`]},
+      }),
+    )
+  }
+  write('teams.txt', 'alpha\nmu\n')
+  write('stable.txt', 'one\ntwo\n')
+  git('add', '-A')
+  git('commit', '-qm', 'Base')
+  const base = git('rev-parse', 'HEAD')
+  git('switch', '-qc', 'change')
+  write('teams.txt', 'alpha\nmu\nzeta\n')
+  git('commit', '-qam', 'Change')
+  const head = git('rev-parse', 'HEAD')
+  git('switch', '-q', '--detach', base)
+  git('merge', '-q', '--no-ff', '--no-edit', head)
+  return {repo, git, base, head, merge: git('rev-parse', 'HEAD')}
+}
+
+/** Runs the Action's collect step in `repo` for an event: the artifact directory it wrote. */
+function collect(directory, repo, eventName, event, env) {
+  const temporary = mkdtempSync(path.join(directory, 'collect-'))
+  const eventPath = path.join(temporary, 'event.json')
+  writeFileSync(eventPath, JSON.stringify(event))
+  const result = spawnSync(process.execPath, [fileURLToPath(new URL('../src/collect.mjs', import.meta.url))], {
+    encoding: 'utf8',
+    env: {
+      PATH: process.env.PATH,
+      HOME: process.env.HOME,
+      RUNNER_TEMP: temporary,
+      PROJECTIONS_CLI: cli,
+      INPUT_TRUST: 'true',
+      INPUT_WORKING_DIRECTORY: repo,
+      GITHUB_EVENT_NAME: eventName,
+      GITHUB_EVENT_PATH: eventPath,
+      GITHUB_OUTPUT: path.join(temporary, 'outputs.txt'),
+      GITHUB_REPOSITORY: repository,
+      GITHUB_REPOSITORY_ID: '42',
+      GITHUB_RUN_ATTEMPT: '1',
+      PROJECTIONS_CACHE_DIR: path.join(temporary, 'cache'),
+      GIT_CONFIG_COUNT: '0',
+      ...env,
+    },
+  })
+  assert.equal(result.status, 0, result.stderr + result.stdout)
+  return path.join(temporary, 'projections-artifact')
+}
+
+/**
+ * The inputs resolve.mjs hands render.mjs, with a stand-in CLI that prints `printed` bytes before it draws: a base
+ * with no projections and a head with `head` (each `[id, document]`).
+ */
+function renderInputs(directory, head, printed) {
+  const inputs = path.join(directory, 'inputs')
+  mkdirSync(path.join(inputs, 'cli'), {recursive: true})
+  const standIn = path.join(inputs, 'cli', 'projections')
+  writeFileSync(
+    standIn,
+    `#!${process.execPath}
+const {writeFileSync} = require('node:fs')
+const args = process.argv.slice(2)
+process.stdout.write('x'.repeat(${printed}) + '\\n')
+process.stderr.write('projections: warning: unknown key x\\n::add-mask::false\\n')
+const themes = args.includes('--theme') ? args[args.indexOf('--theme') + 1].split(',') : ['light']
+if (themes.length > 1 && process.env.STAND_IN_THEMES === 'one') {
+  process.stderr.write("error: invalid value '" + themes.join(',') + "' for '--theme <THEME>'\\n")
+  process.exit(2)
+}
+if (args.includes('--png')) {
+  // With more than one theme, the CLI writes each theme's image beside --png, the theme before its extension.
+  const png = args[args.indexOf('--png') + 1]
+  const files = themes.length > 1 ? themes.map(theme => png.replace(/\\.png$/u, '.' + theme + '.png')) : [png]
+  for (const file of files) writeFileSync(file, Buffer.from('\\x89PNG\\r\\n\\x1a\\n', 'latin1'))
+}
+if (args.includes('--html') && process.env.STAND_IN_HTML === 'fail') {
+  process.stderr.write('projections: the viewer could not be written\\n')
+  process.exit(1)
+}
+if (args.includes('--html') && process.env.STAND_IN_HTML !== 'missing') writeFileSync(args[args.indexOf('--html') + 1], '<!doctype html><title>viewer</title>')
+`,
+  )
+  const manifest = projections => ({format: 'projections.artifact', version: 1, projections})
+  const entries = head.map(([id, document]) => {
+    const file = `projections/${path.basename(String(id))}.json`
+    mkdirSync(path.join(inputs, 'head', 'projections'), {recursive: true})
+    writeFileSync(path.join(inputs, 'head', file), document)
+    return {id, status: 'extracted', path: file, sha256: sha256(Buffer.from(document))}
+  })
+  mkdirSync(path.join(inputs, 'base'), {recursive: true})
+  writeFileSync(path.join(inputs, 'head', 'projections.artifact.json'), JSON.stringify(manifest(entries)))
+  writeFileSync(path.join(inputs, 'base', 'projections.artifact.json'), JSON.stringify(manifest([])))
+  const plan = {
+    format: 'projections.pull-request-plan',
+    version: 0,
+    repository,
+    number: 4,
+    head: {revision: sha('c'), head: sha('b'), run: 11},
+    base: {revision: sha('a'), ref: 'main', run: 10},
+    cli: '0.5.0',
+    notes: [],
+  }
+  writeFileSync(path.join(inputs, planFile), JSON.stringify(plan))
+  return inputs
+}
+
+test(
+  "render refuses an artifact's invalid projection ID, and reads only the start of what the CLI prints",
+  {skip: process.platform === 'win32' && 'Stands in for the CLI with a Node script'},
+  async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'projections-render-'))
+    const document = JSON.stringify({projection: {title: 'Teams'}})
+    // An ID that would write its images outside the output is refused before anything is drawn.
+    const escaped = await script('pull-request/render.mjs', {
+      PROJECTIONS_INPUTS: renderInputs(path.join(directory, 'escaped'), [['../escaped', document]], 1),
+      RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+    })
+    assert.notEqual(escaped.status, 0)
+    assert.match(escaped.stderr, /The head artifact lists a projection with the invalid ID "\.\.\/escaped"/u)
+    // Far more output than a pipe's buffer holds draws all the same.
+    const loud = await script('pull-request/render.mjs', {
+      PROJECTIONS_INPUTS: renderInputs(path.join(directory, 'loud'), [['teams', document]], 3 * 1024 * 1024),
+      RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+      INPUT_HTML: 'true',
+    })
+    assert.equal(loud.status, 0, loud.stderr)
+    // With html, each drawn projection's viewer is exported beside the comparison, listed in the index and the outputs.
+    assert.deepEqual(JSON.parse(loud.outputs.html), [{id: 'teams', path: 'teams.html'}])
+    assert.equal(loud.outputs['html-count'], '1')
+    const viewer = readFileSync(path.join(loud.outputs['html-directory'], 'teams.html'))
+    const loudIndex = JSON.parse(readFileSync(path.join(loud.outputs.directory, comparisonIndex), 'utf8'))
+    assert.deepEqual(loudIndex.projections[0].html, {path: 'teams.html', sha256: sha256(viewer)})
+    assert.equal(existsSync(path.join(loud.outputs.directory, 'teams.html')), false)
+    const listed = {...comparison([]), projections: loudIndex.projections}
+    assert.doesNotThrow(() => checkIndex(listed))
+    assert.throws(
+      () => checkIndex({...listed, projections: [{...loudIndex.projections[0], html: {path: '../x.html', sha256: sha('f')}}]}),
+      /invalid viewer/u,
+    )
+    // A viewer the CLI couldn't export, failing or writing nothing, is a warning: the comparison and its images stand.
+    for (const failing of ['fail', 'missing']) {
+      const result = await script('pull-request/render.mjs', {
+        PROJECTIONS_INPUTS: renderInputs(path.join(directory, `html-${failing}`), [['teams', document]], 1),
+        RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+        INPUT_HTML: 'true',
+        STAND_IN_HTML: failing,
+      })
+      assert.equal(result.status, 0, result.stderr)
+      assert.match(result.stdout, /::warning title=Projection teams::Couldn't export its viewer/u)
+      const index = JSON.parse(readFileSync(path.join(result.outputs.directory, comparisonIndex), 'utf8'))
+      assert.equal(index.projections[0].images.length, 2)
+      assert.equal(index.projections[0].html, undefined)
+      assert.deepEqual(JSON.parse(result.outputs.html), [])
+      assert.equal(result.outputs['html-count'], '0')
+    }
+    // What the CLI prints to stderr can echo an artifact: it is logged with workflow commands off.
+    const stop = loud.stdout.indexOf('::stop-commands::')
+    const token = loud.stdout.slice(stop).split('\n')[0].slice('::stop-commands::'.length)
+    const mask = loud.stdout.indexOf('::add-mask::false')
+    assert.ok(stop >= 0 && token && stop < mask && mask < loud.stdout.indexOf(`::${token}::`), loud.stdout.slice(0, 2000))
+    const index = JSON.parse(readFileSync(path.join(loud.outputs.directory, comparisonIndex), 'utf8'))
+    assert.deepEqual(
+      index.projections[0].images.map(file => file.path),
+      ['teams.light.png', 'teams.dark.png'],
+    )
+    // Both themes from one layout, in one run of the CLI.
+    assert.match(loud.stdout, /^projections show --from \S+ --png \S+teams\.png --theme light,dark$/mu)
+    // A CLI from before that draws each theme on its own, as it did.
+    const older = await script('pull-request/render.mjs', {
+      PROJECTIONS_INPUTS: renderInputs(path.join(directory, 'older'), [['teams', document]], 1),
+      RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+      STAND_IN_THEMES: 'one',
+    })
+    assert.equal(older.status, 0, older.stderr)
+    assert.match(older.stdout, /--theme light\n.*--theme dark\n/su)
+    assert.doesNotMatch(older.stdout, /invalid value/u)
+    const olderIndex = JSON.parse(readFileSync(path.join(older.outputs.directory, comparisonIndex), 'utf8'))
+    assert.deepEqual(
+      olderIndex.projections[0].images.map(file => file.path),
+      ['teams.light.png', 'teams.dark.png'],
+    )
+    assert.deepEqual(olderIndex.projections[0].notes ?? [], index.projections[0].notes ?? [])
+    rmSync(directory, {recursive: true, force: true})
+  },
+)
+
+test('end to end: compare joins a pull request run with its base run and draws what changed; publish and comment keep one comment', async t => {
+  if (!existsSync(cli)) {
+    t.skip(`build the CLI (${cli}) to run the comparison end to end`)
+    return
+  }
+  const directory = mkdtempSync(path.join(tmpdir(), 'projections-pull-request-'))
+  const {repo, git, base, head, merge} = pullRequestRepository(directory)
+  // The two runs, each projecting its own commit: the base branch on push, the pull request's merge commit.
+  git('checkout', '-q', base)
+  const baseArtifact = collect(directory, repo, 'push', {after: base}, {GITHUB_REF: 'refs/heads/main', GITHUB_RUN_ID: '100'})
+  git('checkout', '-q', merge)
+  const headArtifact = collect(
+    directory,
+    repo,
+    'pull_request',
+    {pull_request: {number: 4, base: {sha: base}, head: {sha: head}}},
+    {GITHUB_REF: 'refs/pull/4/merge', GITHUB_SHA: merge, GITHUB_RUN_ID: '200'},
+  )
+
+  const api = await fakeGitHub(repository)
+  t.after(() => api.close())
+  const fork = {full_name: repository}
+  api.state.runs.push(
+    {
+      id: 200,
+      event: 'pull_request',
+      head_sha: head,
+      head_branch: 'change',
+      head_repository: fork,
+      status: 'completed',
+      pull_requests: [{number: 4}],
+      workflow_id: 7,
+      artifacts: [{id: 2, name: 'projections', directory: headArtifact}],
+    },
+    {
+      id: 100,
+      event: 'push',
+      head_sha: base,
+      head_branch: 'main',
+      head_repository: fork,
+      status: 'completed',
+      workflow_id: 7,
+      artifacts: [{id: 1, name: 'projections', directory: baseArtifact}],
+    },
+  )
+  api.state.commits.set(merge, [base, head])
+  api.state.pulls.set(4, {number: 4, head: {sha: head, ref: 'change', repo: fork}, base: {ref: 'main', sha: base}, merge_commit_sha: merge})
+  const eventPath = path.join(directory, 'workflow-run.json')
+  const workflowRun = {
+    id: 200,
+    event: 'pull_request',
+    head_sha: head,
+    head_branch: 'change',
+    head_repository: fork,
+    repository: {full_name: repository},
+    workflow_id: 7,
+    // The pull request GitHub associates with the run, which publish binds the snapshots to.
+    pull_requests: [{number: 4}],
+  }
+  writeFileSync(eventPath, JSON.stringify({workflow_run: workflowRun, repository: {default_branch: 'main'}}))
+  const github = {
+    GITHUB_API_URL: api.url,
+    GITHUB_SERVER_URL: 'https://github.com',
+    GITHUB_REPOSITORY: repository,
+    GITHUB_EVENT_NAME: 'workflow_run',
+    GITHUB_EVENT_PATH: eventPath,
+    GITHUB_RUN_ID: '300',
+    INPUT_RUN_ID: '200',
+  }
+  const temporary = name => mkdtempSync(path.join(directory, `${name}-`))
+
+  // resolve: both artifacts, checked and downloaded, and the CLI.
+  const resolved = await script('pull-request/resolve.mjs', {
+    ...github,
+    GH_TOKEN: 'read-token',
+    RUNNER_TEMP: temporary('resolve'),
+    PROJECTIONS_TEST_CLI: cli,
+  })
+  assert.equal(resolved.status, 0, resolved.stderr + resolved.stdout)
+  assert.equal(resolved.outputs.skip, 'false')
+  const plan = JSON.parse(readFileSync(path.join(resolved.outputs.directory, planFile), 'utf8'))
+  assert.deepEqual(plan.base, {revision: base, ref: 'main', run: 100, cli: plan.head.cli})
+  assert.deepEqual({...plan.head, cli: undefined}, {revision: merge, head, run: 200, cli: undefined})
+  // The token went to the API, never to blob storage.
+  const blobs = api.state.requests.filter(request => request.path.startsWith('/blobs/'))
+  assert.equal(blobs.length, 2)
+  assert.ok(blobs.every(request => request.authorization === undefined))
+  assert.ok(
+    api.state.requests
+      .filter(request => request.path.startsWith('/repos/'))
+      .every(request => request.authorization === 'Bearer read-token'),
+  )
+
+  // render: no token at all.
+  const environment = {
+    PROJECTIONS_INPUTS: resolved.outputs.directory,
+    RUNNER_TEMP: temporary('render'),
+    ...(process.env.PROJECTIONS_BROWSER ? {PROJECTIONS_BROWSER: process.env.PROJECTIONS_BROWSER} : {}),
+    // Chrome won't start as root with its sandbox: only a container running these tests as root turns it off.
+    ...(process.getuid?.() === 0 ? {PROJECTIONS_BROWSER_NO_SANDBOX: '1'} : {}),
+  }
+  const rendered = await script('pull-request/render.mjs', {...environment, INPUT_HTML: 'true'})
+  assert.equal(rendered.status, 0, rendered.stderr + rendered.stdout)
+  assert.doesNotMatch(rendered.stdout, /^projections .*(?:--trust|--browser-no-sandbox)/mu)
+  const index = JSON.parse(readFileSync(path.join(rendered.outputs.directory, comparisonIndex), 'utf8'))
+  const byId = Object.fromEntries(index.projections.map(projection => [projection.id, projection]))
+  assert.equal(byId.stable.status, 'unchanged')
+  assert.equal(byId.teams.status, 'changed')
+  assert.deepEqual(byId.teams.counts, {added: 2, removed: 0, modified: 0})
+  assert.match(byId.teams.text, /Added entity zeta \[item:zeta\]/u)
+  assert.match(byId.teams.text, /^2 changes in 1 step: 2 added\./u)
+  if (/No Chrome, Chromium or Microsoft Edge was found/u.test(rendered.stdout) && !process.env.CI) {
+    t.skip('no Chrome, Chromium or Edge is installed; set PROJECTIONS_BROWSER to draw the images')
+    return
+  }
+  assert.deepEqual(
+    byId.teams.images.map(file => file.path),
+    ['teams.light.png', 'teams.dark.png'],
+  )
+  // The real CLI's self-contained viewer of what changed.
+  assert.match(readFileSync(path.join(rendered.outputs['html-directory'], 'teams.html'), 'utf8'), /^<!doctype html>/iu)
+  assert.deepEqual(JSON.parse(rendered.outputs.html), [{id: 'teams', path: 'teams.html'}])
+  assert.equal(readFileSync(path.join(resolved.outputs['cli-path'])).length > 0, true)
+
+  for (const projection of index.projections) {
+    for (const file of projection.images ?? []) {
+      const bytes = readFileSync(path.join(rendered.outputs.directory, file.path))
+      assert.ok(bytes.subarray(0, 8).equals(Buffer.from('\x89PNG\r\n\x1a\n', 'latin1')))
+      assert.equal(sha256(bytes), file.sha256)
+    }
+  }
+
+  // publish: the images on the snapshots branch, as the compare command's snapshots.json lists them.
+  const snapshots = JSON.parse(readFileSync(path.join(rendered.outputs.directory, snapshotIndex), 'utf8'))
+  assert.equal(snapshots.of, 'comparison')
+  assert.deepEqual(snapshots.subject, {kind: 'pull-request', number: 4, base, head, revision: merge})
+  const published = await script('publish.mjs', {
+    ...github,
+    GH_TOKEN: 'write-token',
+    RUNNER_TEMP: temporary('publish'),
+    PROJECTIONS_SNAPSHOTS: rendered.outputs.directory,
+    INPUT_BRANCH: 'projections-snapshots',
+  })
+  assert.equal(published.status, 0, published.stderr + published.stdout)
+  const commit = api.state.refs.get('projections-snapshots')
+  assert.ok(api.committed(commit).includes('pull/4/compare/teams.dark.png'))
+  assert.equal(published.outputs.commit, commit)
+
+  // comment: one comment showing them.
+  const commentEnvironment = {
+    ...github,
+    GH_TOKEN: 'write-token',
+    RUNNER_TEMP: temporary('comment'),
+    PROJECTIONS_COMPARISON: rendered.outputs.directory,
+    PROJECTIONS_ARTIFACT_URL: 'https://github.com/octo-org/delivery/actions/runs/300/artifacts/9',
+    PROJECTIONS_IMAGES: published.outputs.images,
+  }
+  const commented = await script('pull-request/post.mjs', commentEnvironment)
+  assert.equal(commented.status, 0, commented.stderr + commented.stdout)
+  assert.equal(api.state.comments.length, 1)
+  const [comment] = api.state.comments
+  assert.ok(comment.body.startsWith(comparisonMarker))
+  assert.match(comment.body, new RegExp(`raw/${commit}/pull/4/compare/teams\\.light\\.png`, 'u'))
+  // Again: the same comment is updated, never a second one.
+  assert.equal((await script('pull-request/post.mjs', commentEnvironment)).status, 0)
+  assert.equal(api.state.comments.length, 1)
+  // Without published images, it links the artifact.
+  assert.equal((await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_IMAGES: ''})).status, 0)
+  assert.match(api.state.comments[0].body, /The images are in the \[comparison artifact\]/u)
+  assert.doesNotMatch(api.state.comments[0].body, /Open the viewers/u)
+  // With the viewers' artifact (html-artifact-url), it links the viewers too.
+  const viewersUrl = 'https://github.com/octo-org/delivery/actions/runs/300/artifacts/10'
+  assert.equal((await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_HTML_ARTIFACT_URL: viewersUrl})).status, 0)
+  assert.ok(api.state.comments[0].body.includes(`**[Open the viewers](${viewersUrl})**`), api.state.comments[0].body)
+  // A comparison naming another pull request at the same head is refused before anything is written.
+  const otherPull = path.join(directory, 'other-pull')
+  cpSync(rendered.outputs.directory, otherPull, {recursive: true})
+  writeFileSync(path.join(otherPull, comparisonIndex), JSON.stringify({...index, number: 5}))
+  api.state.pulls.set(5, {number: 5, head: {sha: head, repo: fork}, base: {ref: 'release', sha: base}})
+  const claimed = await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_COMPARISON: otherPull})
+  assert.notEqual(claimed.status, 0)
+  assert.match(claimed.stderr, /pull request #5 isn't the one run 200 ran for/u)
+  assert.equal(api.state.comments.filter(posted => posted.issue === 5).length, 0)
+
+  // The pull request moved on: the older run leaves the comment to the newer one.
+  api.state.pulls.set(4, {number: 4, head: {sha: sha('9'), repo: fork}, base: {ref: 'main', sha: base}})
+  const stale = await script('pull-request/post.mjs', commentEnvironment)
+  assert.match(stale.stdout, /has moved on/u)
+  const staleResolve = await script('pull-request/resolve.mjs', {...github, RUNNER_TEMP: temporary('resolve'), PROJECTIONS_TEST_CLI: cli})
+  assert.equal(staleResolve.outputs.skip, 'true')
+  api.state.pulls.set(4, {number: 4, head: {sha: head, ref: 'change', repo: fork}, base: {ref: 'main', sha: base}, merge_commit_sha: merge})
+
+  // Nothing changed any more: the comment is deleted.
+  const unchanged = path.join(directory, 'unchanged')
+  cpSync(rendered.outputs.directory, unchanged, {recursive: true})
+  writeFileSync(
+    path.join(unchanged, comparisonIndex),
+    JSON.stringify({...index, projections: index.projections.map(({id}) => ({id, status: 'unchanged', notable: false}))}),
+  )
+  const deleted = await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_COMPARISON: unchanged})
+  assert.equal(deleted.status, 0, deleted.stderr)
+  assert.equal(api.state.comments.length, 0)
+
+  // The base branch's run hasn't projected the base: the comment says so, and nothing is compared.
+  api.state.runs.pop()
+  const unprojected = await script('pull-request/resolve.mjs', {...github, RUNNER_TEMP: temporary('resolve'), PROJECTIONS_TEST_CLI: cli})
+  const unplanned = JSON.parse(readFileSync(path.join(unprojected.outputs.directory, planFile), 'utf8'))
+  assert.match(unplanned.base.missing, /no run of the base branch \(main\) has uploaded a projections artifact/u)
+  const empty = await script('pull-request/render.mjs', {
+    ...environment,
+    PROJECTIONS_INPUTS: unprojected.outputs.directory,
+    RUNNER_TEMP: temporary('render'),
+  })
+  assert.equal(empty.status, 0, empty.stderr)
+  const missingPublish = await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_COMPARISON: empty.outputs.directory})
+  assert.equal(missingPublish.status, 0, missingPublish.stderr)
+  assert.match(api.state.comments[0].body, /can't be compared yet/u)
+
+  // The base branch's run is still going when the pull request's finishes: the comment says it updates when it does.
+  const baseRun = {
+    id: 100,
+    event: 'push',
+    head_sha: base,
+    head_branch: 'main',
+    head_repository: fork,
+    status: 'in_progress',
+    workflow_id: 7,
+  }
+  api.state.runs.push(baseRun)
+  const waiting = await script('pull-request/resolve.mjs', {...github, RUNNER_TEMP: temporary('resolve'), PROJECTIONS_TEST_CLI: cli})
+  const waitingPlan = JSON.parse(readFileSync(path.join(waiting.outputs.directory, planFile), 'utf8'))
+  assert.match(waitingPlan.base.missing, /hasn't finished\. This comment updates when it does\./u)
+  const pending = await script('pull-request/render.mjs', {
+    ...environment,
+    PROJECTIONS_INPUTS: waiting.outputs.directory,
+    RUNNER_TEMP: temporary('render'),
+  })
+  assert.equal(
+    (await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_COMPARISON: pending.outputs.directory})).status,
+    0,
+  )
+  assert.match(api.state.comments[0].body, /hasn't finished\. This comment updates when it does\./u)
+
+  // It finishes: its completion plans the pull request's run, which is compared, and the comment updated, with nothing
+  // from the push run but the event and GitHub's API.
+  Object.assign(baseRun, {status: 'completed', artifacts: [{id: 1, name: 'projections', directory: baseArtifact}]})
+  const pushEventPath = path.join(directory, 'push-run.json')
+  const {artifacts: _baseArtifacts, ...pushRun} = baseRun
+  writeFileSync(
+    pushEventPath,
+    JSON.stringify({workflow_run: {...pushRun, repository: {full_name: repository}}, repository: {default_branch: 'main'}}),
+  )
+  const pushGithub = {...github, GITHUB_EVENT_PATH: pushEventPath}
+  const planned = await script('pull-request/plan.mjs', {...pushGithub, GH_TOKEN: 'read-token', RUNNER_TEMP: temporary('plan')})
+  assert.equal(planned.status, 0, planned.stderr)
+  assert.deepEqual(JSON.parse(planned.outputs.runs), [{run: 200, number: 4}])
+  assert.equal(planned.outputs['expected-base'], base)
+  const onBase = await script('pull-request/resolve.mjs', {
+    ...pushGithub,
+    INPUT_RUN_ID: '200',
+    INPUT_EXPECTED_BASE: base,
+    RUNNER_TEMP: temporary('resolve'),
+    PROJECTIONS_TEST_CLI: cli,
+  })
+  assert.equal(onBase.outputs.skip, 'false', onBase.stdout + onBase.stderr)
+  assert.equal(JSON.parse(readFileSync(path.join(onBase.outputs.directory, planFile), 'utf8')).base.run, 100)
+  const onBaseRendered = await script('pull-request/render.mjs', {
+    ...environment,
+    PROJECTIONS_INPUTS: onBase.outputs.directory,
+    RUNNER_TEMP: temporary('render'),
+  })
+  const onBaseComment = await script('pull-request/post.mjs', {
+    ...commentEnvironment,
+    GITHUB_EVENT_PATH: pushEventPath,
+    PROJECTIONS_COMPARISON: onBaseRendered.outputs.directory,
+  })
+  assert.equal(onBaseComment.status, 0, onBaseComment.stderr)
+  assert.equal(api.state.comments.length, 1)
+  assert.doesNotMatch(api.state.comments[0].body, /can't be compared yet/u)
+  assert.match(api.state.comments[0].body, /affects 1 projection: \x60teams\x60/u)
+  // The pull request's own comparison, still waiting for the base, posting after it never replaces it.
+  const late = await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_COMPARISON: pending.outputs.directory})
+  assert.equal(late.status, 0, late.stderr)
+  assert.match(late.stdout, /already compares [0-9a-f]{7} with its base; left as it is/u)
+  assert.match(api.state.comments[0].body, /affects 1 projection: \x60teams\x60/u)
+  // Nor after a comparison that found no change deleted the comment: the base run it waited for has finished.
+  const saved = api.state.comments.splice(0)
+  const afterDeletion = await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_COMPARISON: pending.outputs.directory})
+  assert.equal(afterDeletion.status, 0, afterDeletion.stderr)
+  assert.match(afterDeletion.stdout, /has finished since; its comparison comments/u)
+  assert.equal(api.state.comments.length, 0)
+  // So for a base no run had uploaded yet, when a run finishes after the comparison; a run that had already finished
+  // without uploading one leaves the comment to say so.
+  const noBase = await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_COMPARISON: empty.outputs.directory})
+  assert.match(noBase.stdout, /has finished since; its comparison comments/u)
+  assert.equal(api.state.comments.length, 0)
+  const seenIndex = JSON.parse(readFileSync(path.join(empty.outputs.directory, comparisonIndex), 'utf8'))
+  assert.deepEqual(seenIndex.base.finished, [])
+  const seen = path.join(directory, 'seen')
+  cpSync(empty.outputs.directory, seen, {recursive: true})
+  writeFileSync(path.join(seen, comparisonIndex), JSON.stringify({...seenIndex, base: {...seenIndex.base, finished: [100]}}))
+  assert.equal((await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_COMPARISON: seen})).status, 0)
+  assert.match(api.state.comments[0]?.body ?? '', /no run of the base branch \\\(main\\\) has uploaded/u)
+  api.state.comments.splice(0)
+  // Only the compared run's workflow finishing counts: another workflow's push run at that commit doesn't.
+  baseRun.workflow_id = 8
+  const otherWorkflow = await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_COMPARISON: pending.outputs.directory})
+  assert.equal(otherWorkflow.status, 0, otherWorkflow.stderr)
+  assert.match(api.state.comments[0]?.body ?? '', /hasn't finished\. This comment updates when it does\./u)
+  baseRun.workflow_id = 7
+  api.state.comments.splice(0)
+  // A token without actions: read can't tell whether the base run finished: the waiting comparison comments.
+  api.state.fail.set(/^GET \/actions\/workflows\/\d+\/runs$/u, 403)
+  const unreadable = await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_COMPARISON: pending.outputs.directory})
+  api.state.fail.clear()
+  assert.equal(unreadable.status, 0, unreadable.stderr)
+  assert.doesNotMatch(unreadable.stdout, /Could not comment/u)
+  assert.match(api.state.comments[0]?.body ?? '', /hasn't finished\. This comment updates when it does\./u)
+  api.state.comments.splice(0)
+  api.state.comments.push(...saved)
+  // A merge commit GitHub no longer has (the pull request moved on) skips the comparison before any download.
+  const current = api.state.pulls.get(4)
+  api.state.pulls.set(4, {...current, merge_commit_sha: sha('9')})
+  const gone = await script('pull-request/resolve.mjs', {
+    ...pushGithub,
+    INPUT_RUN_ID: '200',
+    INPUT_EXPECTED_BASE: base,
+    RUNNER_TEMP: temporary('resolve'),
+    PROJECTIONS_TEST_CLI: cli,
+  })
+  assert.equal(gone.status, 0, gone.stderr)
+  assert.equal(gone.outputs.skip, 'true')
+  api.state.pulls.set(4, current)
+  // A merge commit that merges into another commit than the one whose run finished is never compared with it.
+  const blobsBefore = api.state.requests.filter(request => request.path.startsWith('/blobs/')).length
+  const elsewhere = await script('pull-request/resolve.mjs', {
+    ...pushGithub,
+    INPUT_RUN_ID: '200',
+    INPUT_EXPECTED_BASE: sha('d'),
+    RUNNER_TEMP: temporary('resolve'),
+    PROJECTIONS_TEST_CLI: cli,
+  })
+  assert.equal(elsewhere.outputs.skip, 'true')
+  assert.match(elsewhere.stdout, /merges into "[0-9a-f]{40}", not ddddddd/u)
+  // Skipped before any artifact is downloaded.
+  assert.equal(api.state.requests.filter(request => request.path.startsWith('/blobs/')).length, blobsBefore)
+
+  // The base branch moved on while the comment waited: GitHub's merge commit now merges into a newer commit, whose run
+  // finishes. The waiting comment says the comparison is out of date, and how to compare with the current base.
+  const moved = sha('e')
+  const movedMerge = sha('f')
+  api.state.commits.set(movedMerge, [moved, head])
+  baseRun.status = 'in_progress'
+  api.state.comments.splice(0)
+  assert.equal(
+    (await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_COMPARISON: pending.outputs.directory})).status,
+    0,
+  )
+  assert.match(api.state.comments[0].body, /hasn't finished\. This comment updates when it does\./u)
+  baseRun.status = 'completed'
+  api.state.pulls.set(4, {...current, merge_commit_sha: movedMerge})
+  const blobsBeforeMoved = api.state.requests.filter(request => request.path.startsWith('/blobs/')).length
+  const outdated = await script('pull-request/resolve.mjs', {
+    ...pushGithub,
+    INPUT_RUN_ID: '200',
+    INPUT_EXPECTED_BASE: moved,
+    RUNNER_TEMP: temporary('resolve'),
+    PROJECTIONS_TEST_CLI: cli,
+  })
+  assert.equal(outdated.outputs.skip, 'false', outdated.stdout + outdated.stderr)
+  const outdatedPlan = JSON.parse(readFileSync(path.join(outdated.outputs.directory, planFile), 'utf8'))
+  assert.equal(outdatedPlan.base.revision, base)
+  assert.equal(outdatedPlan.base.moved, moved)
+  // Only the pull request's artifact: nothing of either base is downloaded.
+  assert.equal(api.state.requests.filter(request => request.path.startsWith('/blobs/')).length, blobsBeforeMoved + 1)
+  const outdatedRendered = await script('pull-request/render.mjs', {
+    ...environment,
+    PROJECTIONS_INPUTS: outdated.outputs.directory,
+    RUNNER_TEMP: temporary('render'),
+  })
+  assert.equal(outdatedRendered.status, 0, outdatedRendered.stderr)
+  const outdatedEnvironment = {
+    ...commentEnvironment,
+    GITHUB_EVENT_PATH: pushEventPath,
+    PROJECTIONS_COMPARISON: outdatedRendered.outputs.directory,
+  }
+  const outdatedComment = await script('pull-request/post.mjs', outdatedEnvironment)
+  assert.equal(outdatedComment.status, 0, outdatedComment.stderr)
+  assert.equal(api.state.comments.length, 1)
+  assert.match(
+    api.state.comments[0].body,
+    /This pull request's comparison is out of date: the base branch \\\(main\\\) has moved on to eeeeeee/u,
+  )
+  assert.match(api.state.comments[0].body, /Push to the pull request or re-run its workflow to compare it with the current base\./u)
+  assert.doesNotMatch(api.state.comments[0].body, /This comment updates when it does/u)
+  // It never replaces a comparison, nor comments where there was none.
+  api.state.comments.splice(0, 1, ...saved)
+  const notWaiting = await script('pull-request/post.mjs', outdatedEnvironment)
+  assert.match(notWaiting.stdout, /already compares [0-9a-f]{7} with its base; left as it is/u)
+  assert.match(api.state.comments[0].body, /affects 1 projection: \x60teams\x60/u)
+  api.state.comments.splice(0)
+  const noComment = await script('pull-request/post.mjs', outdatedEnvironment)
+  assert.equal(noComment.status, 0, noComment.stderr)
+  assert.match(noComment.stdout, /isn't waiting on [0-9a-f]{7}'s base; left as it is/u)
+  assert.equal(api.state.comments.length, 0)
+  api.state.comments.push(...saved)
+  api.state.pulls.set(4, current)
+
+  // A run whose pull request head is another repository's than the run's is refused.
+  api.state.pulls.set(4, {number: 4, head: {sha: head, repo: {full_name: 'someone/else'}}, base: {ref: 'main', sha: base}})
+  const mismatched = await script('pull-request/resolve.mjs', {...github, RUNNER_TEMP: temporary('resolve'), PROJECTIONS_TEST_CLI: cli})
+  assert.equal(mismatched.outputs.skip, 'true')
+  assert.match(mismatched.stdout, /::warning .*pull request #4's head isn't the repository run 200 ran for/u)
+  rmSync(directory, {recursive: true, force: true})
+})

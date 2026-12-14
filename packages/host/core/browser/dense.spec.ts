@@ -60,7 +60,7 @@ for (const [name, size] of [
   ] as const) {
     // Animated playback takes a second row with a full-width slider, on a phone and on desktop. Otherwise one row.
     const rows = mode === 'animated' ? 2 : 1
-    test(`at ${name} the ${mode} toolbar has ${rows} planned row${rows > 1 ? 's' : ''} and the stage takes at least 80% of the view's height`, async ({
+    test(`at ${name} the ${mode} toolbar has ${rows} planned ${rows > 1 ? 'rows' : 'row'} and the stage takes at least 80% of the view's height`, async ({
       page,
     }) => {
       await open(page, query, size)

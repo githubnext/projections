@@ -10,12 +10,13 @@ import {projectionViewType} from './decorations.js'
 import type {FolderModel} from './folder-model.js'
 import type {Sidebar} from './sidebar.js'
 import {coalesce} from './updates.js'
-import {pairFileCount} from './refs.js'
+import {changedFiles} from './cli-facts.js'
 import type {RevisionPair} from './projections/pairs.js'
 import {runningIndicator, type Running} from '@githubnext/projections-host-vscode/running'
+import {statusBarPriority} from './constants.ts'
 
 export class StatusBar implements vscode.Disposable {
-  private readonly item = vscode.window.createStatusBarItem('projections.pair', vscode.StatusBarAlignment.Left, 50)
+  private readonly item = vscode.window.createStatusBarItem('projections.pair', vscode.StatusBarAlignment.Left, statusBarPriority)
   /** How many files differ in the shown pair: its folder and pair, the `changes` generation it was counted at, and the count. */
   private files: {pair: string; generation: number; count?: number | undefined} | undefined
   /** Whether the item is shown, for tests. */
@@ -137,11 +138,15 @@ export class StatusBar implements vscode.Disposable {
     if (this.files?.pair === key && this.files.generation === generation) return this.files.count
     const count = this.files?.pair === key ? this.files.count : undefined
     this.files = {pair: key, generation, count}
-    void pairFileCount(model.folder.uri.fsPath, pair.before, pair.after).then(files => {
-      if (this.files?.pair !== key || this.files.generation !== generation) return
-      this.files.count = files
-      this.update()
-    })
+    const before = pair.before
+    void model
+      .runner()
+      .then(runner => changedFiles(runner, before, pair.after))
+      .then(files => {
+        if (this.files?.pair !== key || this.files.generation !== generation) return
+        this.files.count = files?.files.length
+        this.update()
+      })
     return count
   }
 

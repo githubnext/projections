@@ -6,6 +6,9 @@ use serde_json::{Value, json};
 
 pub use projections_extractor_sdk::{Program, Trust};
 
+mod phrases;
+pub use phrases::{FIELD_PHRASES, FieldPhrase, field_phrases};
+
 /// Each built-in extractor's candidacy rules, by extractor: what it accepts and how it selects its inputs, for callers
 /// that propose definitions without running it (`projections explore`). They are the extractor's own rules, exposed by
 /// its crate, so a caller calls them rather than restating them and can't drift from the extractor.
@@ -191,6 +194,60 @@ pub const VERSION_ATTRIBUTES: &[(&str, &[&str])] = &[
     ("typescript-public-api", &["value"]),
 ];
 
+/// What a built-in extractor's projection tracks, `(singular, plural)`, where the noun is plain: the default
+/// `presentation.noun` of a definition that names the extractor and declares none, so a comparison without changes
+/// says "No request flow changes" rather than naming the projection's title. A definition's own noun replaces it.
+/// Extractors not listed have no default noun, and their definitions name their title.
+pub const NOUNS: &[(&str, (&str, &str))] = &[
+    ("go-request-flows", ("request flow", "request flows")),
+    ("github-actions-jobs", ("workflow", "workflows")),
+    // The database renderer's schemas, which its pane called "No schema changes".
+    ("django-migrations", ("schema", "schemas")),
+    ("django-schema", ("schema", "schemas")),
+    ("ecto-schema", ("schema", "schemas")),
+    ("efcore-schema", ("schema", "schemas")),
+    ("go-orm-schema", ("schema", "schemas")),
+    ("jpa-schema", ("schema", "schemas")),
+    ("prisma-schema", ("schema", "schemas")),
+    ("rails-schema", ("schema", "schemas")),
+    // Dependency graphs.
+    ("bundler-dependencies", ("dependency", "dependencies")),
+    ("cargo-dependencies", ("dependency", "dependencies")),
+    ("composer-dependencies", ("dependency", "dependencies")),
+    ("go-dependencies", ("dependency", "dependencies")),
+    ("mix-dependencies", ("dependency", "dependencies")),
+    ("nuget-dependencies", ("dependency", "dependencies")),
+    ("python-dependencies", ("dependency", "dependencies")),
+    ("swift-package-dependencies", ("dependency", "dependencies")),
+    ("workspace-dependencies", ("dependency", "dependencies")),
+    // Public APIs and the HTTP APIs a specification or router declares.
+    ("dotnet-public-api", ("API", "APIs")),
+    ("go-public-api", ("API", "APIs")),
+    ("python-public-api", ("API", "APIs")),
+    ("rust-public-api", ("API", "APIs")),
+    ("swift-public-api", ("API", "APIs")),
+    ("typescript-public-api", ("API", "APIs")),
+    ("openapi-spec", ("API", "APIs")),
+    ("phoenix-routes", ("route", "routes")),
+    ("rails-routes", ("route", "routes")),
+];
+
+/// The default noun of the built-in extractor `id`, `(singular, plural)` ([`NOUNS`]), or `None` when it has none.
+pub fn noun(id: &str) -> Option<(&'static str, &'static str)> {
+    NOUNS.iter().find(|(extractor, _)| *extractor == id).map(|(_, noun)| *noun)
+}
+
+/// The built-in comparator each extractor's template names, written into every definition explore proposes for it so
+/// the definition shows which comparator applies. `api-compatibility` classifies public-API changes as breaking,
+/// additive or compatible by the ecosystem's own rules, which the CLI ships; its classifications inform review and
+/// never gate CI. Extractors not listed use the default comparator.
+pub const COMPARATORS: &[(&str, &str)] = &[
+    ("dotnet-public-api", "api-compatibility"),
+    ("go-public-api", "api-compatibility"),
+    ("rust-public-api", "api-compatibility"),
+    ("typescript-public-api", "api-compatibility"),
+];
+
 fn template(descriptor: &Descriptor) -> Value {
     let mut template = json!({"id":descriptor.id,"title":descriptor.title,"extractor":descriptor.id,"renderer":descriptor.renderer});
     if let Some(inputs) = &descriptor.template_inputs {
@@ -201,6 +258,9 @@ fn template(descriptor: &Descriptor) -> Value {
     }
     if let Some((_, attributes)) = VERSION_ATTRIBUTES.iter().find(|(id, _)| *id == descriptor.id) {
         template["presentation"] = json!({"versionAttributes": attributes});
+    }
+    if let Some((_, comparator)) = COMPARATORS.iter().find(|(id, _)| *id == descriptor.id) {
+        template["comparator"] = json!(comparator);
     }
     template
 }
@@ -486,6 +546,12 @@ pub fn jpa_discovers(path: &str) -> bool {
     projections_extractor_jpa_schema::discovers(path)
 }
 
+/// Whether a configuration key is a host setting, which `dotnet-di`'s `inputs.appConfiguration` refuses: explore
+/// proposes no placeholder for one.
+pub fn dotnet_di_host_setting(key: &str) -> bool {
+    projections_extractor_dotnet_di::host_setting(key)
+}
+
 /// Whether Go source registers a model with xorm or GORM, read as `go-orm-schema` reads registrations: explore
 /// proposes that extractor only where a file does.
 pub fn registers_go_orm_models(source: &str) -> bool {
@@ -618,5 +684,25 @@ mod tests {
         assert_eq!(default_timeout_ms("dotnet-di"), Some(300_000));
         assert_eq!(default_timeout_ms("github-actions-jobs"), Some(STATIC_TIMEOUT_MS));
         assert_eq!(default_timeout_ms("no-such-extractor"), None);
+    }
+
+    #[test]
+    fn public_api_templates_name_the_api_compatibility_comparator() {
+        let catalog = catalog();
+        let comparator = |id: &str| {
+            catalog["extractors"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|extractor| extractor["id"] == id)
+                .unwrap()["template"]["comparator"]
+                .clone()
+        };
+        for id in ["dotnet-public-api", "go-public-api", "rust-public-api", "typescript-public-api"] {
+            assert_eq!(comparator(id), "api-compatibility", "{id}");
+        }
+        // Only the ecosystems the comparator has rules for.
+        assert!(comparator("swift-public-api").is_null());
+        assert!(comparator("workspace-dependencies").is_null());
     }
 }

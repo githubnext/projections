@@ -2,6 +2,7 @@ import type {Diagnostic, ExtractionDocument, Verification} from '@githubnext/pro
 import {formatRevisionLabel, revisionAge, type ExtractionChoice} from '@githubnext/projections-host'
 import type {InspectorResultIdentity} from '../control.js'
 import type {InspectorRevision} from '../types.js'
+import {shortCommit} from '../constants.js'
 
 export const workingTree = 'working-tree'
 
@@ -33,11 +34,12 @@ export function choiceLabel(
   if (ref === workingTree || revision.kind === 'working-tree') return `Working tree${revision.dirty ? ' · uncommitted changes' : ''}`
   // The working tree's entry carries HEAD's commit too, but not its subject.
   const known = revisions.find(item => item.commit === revision.commit && item.ref !== workingTree && item.kind !== 'working-tree')
-  const commit = revision.commit.slice(0, 8)
+  const commit = revision.commit.slice(0, shortCommit)
   const name = namesCommit(ref, revision.commit) ? commit : ref
   const when = age(known?.date, now)
   // Without the commit's subject, a named ref keeps its commit beside it.
-  const detail = known?.title ? `"${known.title}"` : name === commit ? undefined : commit
+  const beside = name === commit ? undefined : commit
+  const detail = known?.title ? `"${known.title}"` : beside
   return formatRevisionLabel({name, detail, when})
 }
 const suppliedPrefix = 'Supplied as extractor output in '
@@ -69,7 +71,7 @@ export function revisionLabel(document: ExtractionDocument): string {
   const supplied = suppliedFile(document)
   if (supplied) return supplied
   if (revision.kind === 'working-tree') return 'Working tree'
-  const commit = revision.commit.slice(0, 8)
+  const commit = revision.commit.slice(0, shortCommit)
   return namesCommit(revision.ref, revision.commit) ? commit : `${revision.ref} · ${commit}`
 }
 export function limitations(choices: readonly ExtractionChoice[]): Diagnostic[] {
@@ -84,7 +86,7 @@ export function limitations(choices: readonly ExtractionChoice[]): Diagnostic[] 
 }
 export function revisionOption(revision: InspectorRevision): string {
   if (revision.ref === workingTree) return `Working tree${revision.dirty ? ' (uncommitted changes)' : ''}`
-  return `${revision.title} · ${revision.commit.slice(0, 8)}`
+  return `${revision.title} · ${revision.commit.slice(0, shortCommit)}`
 }
 
 /** A revision in the sidebar: the working tree, HEAD, a recent commit, or a ref someone added. */
@@ -112,8 +114,11 @@ export interface RowState {
   definition?: string
 }
 
-/** How a ref reads in the Explorer and status line. */
-export const refName = (ref: string) => (ref === workingTree ? 'Working tree' : /^[0-9a-f]{40}$/iu.test(ref) ? ref.slice(0, 8) : ref)
+/** How a ref reads in the Explorer and status line: the working tree by name, a full commit hash shortened, else as written. */
+export function refName(ref: string): string {
+  if (ref === workingTree) return 'Working tree'
+  return /^[0-9a-f]{40}$/iu.test(ref) ? ref.slice(0, shortCommit) : ref
+}
 export const symbolic = (ref: string) => ref !== workingTree && !/^[0-9a-f]{40}$/iu.test(ref)
 
 /** The shown pair's extractions as a host reads them: each side's job and the result's identity. */

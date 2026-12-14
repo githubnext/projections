@@ -11,6 +11,7 @@ import {ruleProblems} from '../src/lib/ci-rules-check.ts'
 import {FULL, loadCiRules, reach, type CiRules} from '../src/lib/ci-rules.ts'
 import {CiRules as Schema} from '../src/lib/ci-rules.schema.ts'
 import {CiPlanCases, type CiPlanCase} from '../src/lib/ci-plan-cases.schema.ts'
+import {firstGroups, isRecord, parseJson, present, recordOf, shape} from '../src/lib/guards.ts'
 
 // The plan is checked against this repository's own graph and rules, which it exists to read.
 const root = fileURLToPath(new URL('../../../', import.meta.url))
@@ -25,7 +26,8 @@ function check(plan: CiPlan, expect: CiPlanCase['expect'], label: string) {
   if (expect.full !== undefined) assert.equal(plan.full.length > 0, expect.full, `${label}: full (${plan.full.join('; ')})`)
   if (expect.docsOnly !== undefined) assert.equal(plan.docsOnly, expect.docsOnly, `${label}: docsOnly`)
   for (const [job, value] of Object.entries(expect.jobs ?? {})) assert.deepEqual(plan.jobs[job], value, `${label}: ${job}`)
-  for (const os of expect.productIncludes ?? []) assert.ok((plan.jobs['public-product'] as string[]).includes(os), `${label}: ${os}`)
+  const products = plan.jobs['public-product']
+  for (const os of expect.productIncludes ?? []) assert.ok(Array.isArray(products) && products.includes(os), `${label}: ${os}`)
   if (expect.renderers) assert.deepEqual(plan.renderers, expect.renderers, `${label}: renderers`)
   if (expect.browser) assert.deepEqual(names(plan.browser), expect.browser, `${label}: browser`)
   if (expect.macos) assert.deepEqual(names(plan.browserMacos), expect.macos, `${label}: browser-macos`)
@@ -54,14 +56,16 @@ function check(plan: CiPlan, expect: CiPlanCase['expect'], label: string) {
   }
 }
 
-const table = JSON.parse(readFileSync(new URL('ci-plan.cases.json', import.meta.url), 'utf8')) as CiPlanCases
+const table: unknown = JSON.parse(readFileSync(new URL('ci-plan.cases.json', import.meta.url), 'utf8'))
+// A table that doesn't match its schema fails the next test, and runs no cases.
+const cases = Value.Check(CiPlanCases, table) ? table.cases : []
 test('the table of cases matches its schema', () => {
   assert.deepEqual(
     [...Value.Errors(CiPlanCases, table)].map(error => `${error.instancePath} ${error.message}`),
     [],
   )
 })
-for (const item of table.cases) {
+for (const item of cases) {
   test(item.name, () => {
     const changes = item.each ? item.files.map(file => [file]) : [item.files]
     for (const events of item.events ?? ['pull_request']) {
@@ -97,15 +101,9 @@ test('the rules checks catch references to groups, conditions and suites that do
   assert.throws(() => ciPlan(facts, broken, {paths: []}), /no condition nope/u)
 })
 
-test('the rules checks catch a merge queue that names a job that does not exist, or an event that runs everything', () => {
-  const broken = structuredClone<CiRules>(rules)
-  broken.queue = {description: 'x', events: ['merge_group', 'push'], jobs: ['merge-queue', 'nope']}
-  assert.deepEqual(ruleProblems(broken, suites), ['queue.jobs: no job nope', "queue.events: push is also a full run's event"])
-})
-
 test('the workflow gates each job on the rules decision of the same name', () => {
   const workflow = readFileSync(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8')
-  const gated = new Set([...workflow.matchAll(/needs\.changes\.outputs\.([\w-]+)/gu)].map(match => match[1]!))
+  const gated = new Set(firstGroups(workflow, /needs\.changes\.outputs\.([\w-]+)/gu))
   const mapped = new Set(
     [...workflow.matchAll(/^ {6}([\w-]+): \$\{\{ steps\.plan\.outputs\.([\w-]+) \}\}$/gmu)].filter(m => m[1] === m[2]).map(m => m[1] ?? ''),
   )
@@ -117,7 +115,7 @@ test('the workflow gates each job on the rules decision of the same name', () =>
 
 test("public-product's output is the workflow's matrix.include: each chosen entry's name, runner and part", () => {
   const include = (paths: string[], event = 'pull_request') =>
-    JSON.parse(planOutputs(ciPlan(facts, rules, {paths, event}))['public-product']!) as unknown
+    JSON.parse(present(planOutputs(ciPlan(facts, rules, {paths, event}))['public-product'], 'The public-product output')) as unknown
   const linux = [
     {name: 'ubuntu-latest, checks', os: 'ubuntu-latest', part: 'checks'},
     {name: 'ubuntu-latest, Node', os: 'ubuntu-latest', part: 'node'},
@@ -135,51 +133,16 @@ test("public-product's output is the workflow's matrix.include: each chosen entr
   assert.equal(planOutputs(ciPlan(facts, rules, {paths: ['README.md']})).docs, 'true')
 })
 
-test("a merge group runs the queue's subset whatever it merges, as the workflow's matrix.include, and nothing else", () => {
-  const include = [
-    {name: 'checks', part: 'checks'},
-    {name: 'Node', part: 'node'},
-    {name: 'Rust', part: 'rust-tests'},
-    {name: 'Rust checks', part: 'rust-checks'},
-    {name: 'browser', part: 'browser'},
-  ]
-  // In CI the merge group has no changed files; a change that would run everything elsewhere changes nothing here.
-  for (const paths of [[], ['.github/workflows/ci.yml'], ['packages/engine/src/lib.rs'], ['README.md']]) {
-    const plan = ciPlan(facts, rules, {paths, event: 'merge_group', labels: ['ci:full']})
-    const outputs = planOutputs(plan)
-    assert.deepEqual(plan.full, [], paths.join(', '))
-    assert.equal(plan.queue.length, 1)
-    assert.equal(outputs.queue, 'true')
-    assert.deepEqual(JSON.parse(outputs['merge-queue'] ?? ''), include)
-    for (const job of ['public-product', 'windows-integration', 'browser', 'browser-macos']) assert.equal(outputs[job], '[]', job)
-    for (const job of ['docs', 'verus', 'windows', 'windows-node', 'package', 'coverage', 'actions-lock']) {
-      assert.equal(outputs[job], 'false', job)
-    }
-    assert.deepEqual(
-      executions(plan, rules).map(item => item.check),
-      include.map(item => `merge-queue (${item.name})`),
-    )
-  }
-  // And nothing else runs the queue's job: not a pull request, not a full run.
-  for (const event of ['pull_request', 'push', 'schedule', 'workflow_dispatch']) {
-    const plan = ciPlan(facts, rules, {paths: ['packages/engine/src/lib.rs'], event})
-    assert.deepEqual(plan.jobs['merge-queue'], [], event)
-    assert.deepEqual(plan.queue, [], event)
-  }
-})
-
-test('the workflow runs for merge groups, never cancels one, and ci-ok needs every job', () => {
+test("the workflow cancels only a pull request's older run, and ci-ok needs every job", () => {
   const workflow = readFileSync(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8')
   const [triggers = '', body = ''] = workflow.split(/^jobs:$/mu)
-  assert.match(triggers, /^ {2}merge_group:/mu)
-  // A pull request's newer commit cancels its older run; nothing else is cancelled, and a merge group has its own group.
+  // A pull request's newer commit cancels its older run; nothing else is cancelled.
   assert.match(triggers, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/u)
-  assert.match(triggers, /group: \$\{\{ github\.workflow \}\}-\$\{\{ github\.event_name == 'merge_group' && github\.ref \|\|/u)
+  assert.match(triggers, /group: \$\{\{ github\.workflow \}\}-\$\{\{ github\.event\.pull_request\.number \|\| github\.sha \}\}/u)
   const jobs = [...body.matchAll(/^ {2}([\w-]+):$/gmu)].map(match => match[1] ?? '')
   // ci-ok's `needs`, one job a line: a job left out of it would fail without failing ci-ok.
   const okNeeds = /^ {2}ci-ok:\n(?: {4}.*\n)*? {4}needs:\n((?: {6}- [\w-]+\n)+)/mu.exec(body)?.[1] ?? ''
   const needs = [...okNeeds.matchAll(/- ([\w-]+)/gu)].map(match => match[1] ?? '')
-  assert.ok(jobs.includes('merge-queue'))
   assert.deepEqual(needs.toSorted(), jobs.filter(job => job !== 'ci-ok' && job !== 'ci-miss').toSorted())
 })
 
@@ -226,10 +189,10 @@ test('a full run says why, and a run following the change gives each job its rea
 
 test("a lockfile change runs the jobs for what its changed packages reach; the root's own tooling, everything", () => {
   const lock = readFileSync(new URL('../../../package-lock.json', import.meta.url), 'utf8')
-  const packages = (JSON.parse(lock) as {packages: Record<string, {version?: string; dependencies?: object}>}).packages
+  const packages = parseJson(lock, shape({packages: recordOf(isRecord)}), 'package-lock.json').packages
   const bump = (key: string) => {
     const changed = structuredClone(packages)
-    ;(changed[key] as {version?: string}).version = '999.0.0'
+    present(changed[key], `package-lock.json's ${key}`).version = '999.0.0'
     return JSON.stringify({...JSON.parse(lock), packages: changed})
   }
   const plan = (after: string, before: string | undefined) =>
@@ -239,7 +202,7 @@ test("a lockfile change runs the jobs for what its changed packages reach; the r
   assert.deepEqual(vscode.full, [])
   assert.deepEqual(vscode.changed, ['packages/integrations/vscode'])
   assert.deepEqual(plan(bump('node_modules/eslint'), lock).full.length, 1)
-  assert.match(plan(lock, undefined).full[0]!, /no earlier version/u)
+  assert.match(present(plan(lock, undefined).full[0], 'Why it runs everything'), /no earlier version/u)
 })
 
 test('a unit is reached through what it depends on, not through a crate whose tests alone read the change', () => {
@@ -249,7 +212,7 @@ test('a unit is reached through what it depends on, not through a crate whose te
     {path: 'c', dependsOn: ['b']},
     {path: 't', dependsOn: ['a']},
     {path: 'u', dependsOn: ['t']},
-  ] as unknown as Parameters<typeof reach>[0]
+  ]
   assert.deepEqual(Object.fromEntries(reach(units, ['a'], new Set())), {a: 'a', b: 'a', t: 'a', c: 'b', u: 't'})
   // Only t's tests read the change: t's suites run, u is not reached.
   assert.deepEqual(Object.fromEntries(reach(units, ['t'], new Set(['t']))), {t: 't'})

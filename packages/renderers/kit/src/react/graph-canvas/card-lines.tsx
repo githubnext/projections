@@ -18,6 +18,7 @@ import {cardIconRoom, hasIcon} from '../../card-icons.js'
 import {KindLine} from './cards.js'
 import type {Drawing} from './drawing.js'
 import {relabelRise, minimumKind, minimumNote} from '../../constants.js'
+import {rollRounded, versionColumns, versionRollRuns, type VersionColumn} from '../../version-roll.js'
 
 /** What comes between a kind line and its note (see `KindLine`). */
 const noteSeparator = ' · '
@@ -72,7 +73,7 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
   const labelFont = prose ? {} : identifier
   const details = [node.before, node.after].map(side => (side ? props.detail?.(side) : undefined))
   const shownDetails = details.map(text => (text ? detailText(text) : undefined))
-  const kindLine = kindOf(entity) ?? entityKindLine(entity.kind)
+  const kindLine = kindOf(entity) ?? entityKindLine(entity.kind, props.kindLabel?.(entity.kind))
   const fullNote = kindNote(kindOf(entity), entity.confidence === 'inferred')
   // The kind line never runs into the detail at its right: the detail keeps room for the kind's shortest form, the
   // kind takes what is left beside it, and the note the rest. The kind is the more important label: when it doesn't
@@ -93,9 +94,17 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
   // fit, the rest (`Inferred`) is shown as it would be without it, and it is left out.
   const context = contextLength(kindLine)
   const rest = context ? fullNote.slice(context + noteSeparator.length) : fullNote
-  const fitted = (text: string) => (text.length <= noteRoom ? text : noteRoom >= minimumNote ? cutText(text, noteRoom) : '')
-  const note = !kindWhole ? '' : fullNote.length <= noteRoom ? fullNote : fitted(rest || fullNote)
-  const noteContext = note === fullNote ? context : rest ? 0 : note.length
+  // A note fits whole, else cut to its room where that leaves enough of it to read, else is left out.
+  const fitted = (text: string) => {
+    if (text.length <= noteRoom) return text
+    return noteRoom >= minimumNote ? cutText(text, noteRoom) : ''
+  }
+  // The whole note when it fits, else what follows its context (or all of it) fitted; none beside a kind cut short.
+  const shownNote = fullNote.length <= noteRoom ? fullNote : fitted(rest || fullNote)
+  const note = kindWhole ? shownNote : ''
+  // Its context: all of it with the whole note, none once only what follows it is left, else whatever a cut leaves.
+  const cutContext = rest ? 0 : note.length
+  const noteContext = note === fullNote ? context : cutContext
   // Text longer than the card holds ends in an ellipsis, and the card's tooltip has it whole. A file has no kind line,
   // so its detail sits at the right of its path, which leaves it room.
   const besideLabel = fileNode && detailWidth ? cardTextMetrics.detailGap + detailWidth : 0
@@ -135,13 +144,13 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
   }
 }
 
-export function CardLines({node, text}: {node: TransitionNode; text: CardLinesLayout}) {
+export function CardLines({node, text, reducedMotion = false}: {node: TransitionNode; text: CardLinesLayout; reducedMotion?: boolean}) {
   const {fileNode, textLeft, kindLeft, kindY, labelY, labelFont, shown, labels, kindLine, kindShown, note, noteContext} = text
   const relabeled = node.before && node.after && node.before.label !== node.after.label
   return (
     <>
       {!fileNode && <KindLine kind={kindLine} text={kindShown} note={note} context={noteContext} x={kindLeft} y={kindY} />}
-      <CardDetail node={node} text={text} />
+      <CardDetail node={node} text={text} reducedMotion={reducedMotion} />
       {relabeled ? (
         // The old name rises out as the new one rises in.
         (['before', 'after'] as const).map((side, index) => (
@@ -183,10 +192,19 @@ function LabelLines({lines, x, wrap}: {lines: readonly string[]; x: number; wrap
   ))
 }
 
-/** The detail at the right of a card's kind line (a file's path line); when it differs between revisions, the two crossfade. */
-function CardDetail({node, text}: {node: TransitionNode; text: CardLinesLayout}) {
+/**
+ * The detail at the right of a card's kind line (a file's path line). When it differs between revisions, the two
+ * crossfade, except a version (`versionColumns`) shown whole, which rolls while the card's step runs
+ * (`VersionRoll`), never wider than the wider revision; with reduced motion it crossfades too.
+ */
+function CardDetail({node, text, reducedMotion}: {node: TransitionNode; text: CardLinesLayout; reducedMotion: boolean}) {
   const {textRight, kindY, details, shownDetails} = text
-  return details[0] !== details[1] && node.before && node.after
+  const [was, now] = details
+  const whole = shownDetails[0] === was && shownDetails[1] === now
+  const rolling = !reducedMotion && whole && node.local > 0 && node.local < 1 && was !== undefined && now !== undefined
+  const columns = rolling ? versionColumns(was, now) : undefined
+  if (columns) return <VersionRoll columns={columns} progress={node.local} x={textRight} y={kindY} />
+  return was !== now && node.before && node.after
     ? shownDetails.map((shown, index) =>
         shown ? (
           <text
@@ -207,4 +225,39 @@ function CardDetail({node, text}: {node: TransitionNode; text: CardLinesLayout})
           {shownDetails[1] ?? shownDetails[0]}
         </text>
       )
+}
+
+/**
+ * A version change mid-roll (`versionRollRuns`), right-aligned at `x` on baseline `y`: the old characters' run, then
+ * the new ones', each laid out by the browser as the plain text is, so the characters that hold still sit exactly where
+ * it draws them in whatever monospace font the host gives the detail. A rolling character moves up or down by `dy`.
+ * One that moves sideways while room opens or closes does so by the space after the character before it
+ * (`letter-spacing`, in `ch`, the font's own advance): right-aligned, the first character's place follows from the
+ * rest, and the space after the last is the run's `shift`, moving it all.
+ */
+function VersionRoll({columns, progress, x, y}: {columns: readonly VersionColumn[]; progress: number; x: number; y: number}) {
+  const {before, after, shift} = versionRollRuns(columns, progress)
+  return (
+    <g className="node-detail" {...identifier} data-version-roll="" transform={`translate(${x} ${y})`}>
+      {[before, after].map((run, side) => (
+        <text key={side ? 'after' : 'before'} textAnchor="end" {...(side ? {'aria-hidden': true} : {})}>
+          {run.map((glyph, index) => {
+            const space = rollRounded(index === run.length - 1 ? -shift : (run[index + 1]?.dx ?? 0))
+            return (
+              <tspan
+                // A run's characters are its version's columns, which never reorder between frames.
+                key={`column-${String(index)}`}
+                dy={rollRounded(glyph.rise - (run[index - 1]?.rise ?? 0)) || undefined}
+                fillOpacity={glyph.opacity}
+                style={space ? {letterSpacing: `${space}ch`} : undefined}
+                data-version-glyph={glyph.role}
+              >
+                {glyph.text}
+              </tspan>
+            )
+          })}
+        </text>
+      ))}
+    </g>
+  )
 }

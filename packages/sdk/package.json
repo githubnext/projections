@@ -1,6 +1,6 @@
 {
   "name": "@githubnext/projections-sdk",
-  "version": "0.4.0",
+  "version": "0.6.0",
   "description": "Write Projections renderers: the frame protocol client, the renderer kit (framework-free, React and CSS), the Vite build, renderer checks and the document types; and helpers for extractors",
   "license": "MIT",
   "repository": {
@@ -60,6 +60,22 @@
       "types": "./dist/extractor.d.ts",
       "import": "./dist/extractor.js"
     },
+    "./decomposition": {
+      "types": "./dist/decomposition.d.ts",
+      "import": "./dist/decomposition.js"
+    },
+    "./decomposition/testing": {
+      "types": "./dist/decomposition-testing.d.ts",
+      "import": "./dist/decomposition-testing.js"
+    },
+    "./extractors/effect-di": {
+      "types": "./dist/extractors/effect-di.d.ts",
+      "import": "./dist/extractors/effect-di.js"
+    },
+    "./extractors/nestjs-di": {
+      "types": "./dist/extractors/nestjs-di.d.ts",
+      "import": "./dist/extractors/nestjs-di.js"
+    },
     "./package.json": "./package.json"
   },
   "imports": {
@@ -92,6 +108,7 @@
     "@playwright/test": "^1.55.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "typescript": ">=5.0.0",
     "vite": "^7.1.0"
   },
   "peerDependenciesMeta": {
@@ -104,15 +121,19 @@
     "react-dom": {
       "optional": true
     },
+    "typescript": {
+      "optional": true
+    },
     "vite": {
       "optional": true
     }
   },
   "devDependencies": {
-    "@githubnext/projections-renderer-kit": "0.4.0",
-    "@githubnext/projections-renderer-sdk": "0.4.0",
-    "@githubnext/projections-renderer-testing": "0.4.0",
-    "@githubnext/projections-schemas": "0.4.0",
+    "@githubnext/projections-renderer-kit": "0.6.0",
+    "@githubnext/projections-renderer-sdk": "0.6.0",
+    "@githubnext/projections-renderer-testing": "0.6.0",
+    "@githubnext/projections-schemas": "0.6.0",
+    "@githubnext/projections-typescript-support": "0.6.0",
     "@playwright/test": "^1.55.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",

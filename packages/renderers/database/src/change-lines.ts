@@ -11,6 +11,11 @@ export interface ChangeLine {
   /** `label`, `type`, `nullable`, `columns`, `order` or `fields`, or a key's `on-delete` or `on-update`. */
   key: string
   word: string
+  /**
+   * `word` as it follows another word, written out: a key's line under its column's marker reads `Foreign key columns
+   * changed`. Absent, `word` as written.
+   */
+  phrase?: string
   before?: string
   after?: string
   /**
@@ -91,14 +96,27 @@ export function keyChanges(row: EntityChange<Entity>): ChangeLine[] {
   const {before, after} = row
   if (!before || !after) return []
   const lines: ChangeLine[] = []
-  if (keyName(before) !== keyName(after)) lines.push({key: 'label', word: 'Renamed', before: keyName(before), after: keyName(after)})
+  if (keyName(before) !== keyName(after)) {
+    lines.push({key: 'label', word: 'Renamed', phrase: 'renamed', before: keyName(before), after: keyName(after)})
+  }
   const columns = [keyColumnNames(before).join(', '), keyColumnNames(after).join(', ')] as const
   const ordered = [keyColumnsShown(before).join(', '), keyColumnsShown(after).join(', ')] as const
   if (columns[0] !== columns[1]) {
     const list = listChange(keyColumnsShown(before), keyColumnsShown(after))
-    lines.push({key: 'columns', word: 'Columns changed', before: ordered[0], after: ordered[1], ...(list ? {list} : {})})
-  } else if (ordered[0] !== ordered[1]) lines.push({key: 'order', word: 'Sort order changed', before: ordered[0], after: ordered[1]})
-  if (keyType(before) !== keyType(after)) lines.push({key: 'type', word: 'Kind changed', before: keyType(before), after: keyType(after)})
+    lines.push({
+      key: 'columns',
+      word: 'Columns changed',
+      phrase: 'columns changed',
+      before: ordered[0],
+      after: ordered[1],
+      ...(list ? {list} : {}),
+    })
+  } else if (ordered[0] !== ordered[1]) {
+    lines.push({key: 'order', word: 'Sort order changed', phrase: 'sort order changed', before: ordered[0], after: ordered[1]})
+  }
+  if (keyType(before) !== keyType(after)) {
+    lines.push({key: 'type', word: 'Kind changed', phrase: 'kind changed', before: keyType(before), after: keyType(after)})
+  }
   for (const [field, key, word] of actions) {
     const from = before.data?.[field],
       to = after.data?.[field]
@@ -125,7 +143,7 @@ export function markerChanges(row: EntityChange<Entity>, title: string): ChangeL
   return keyChanges(row).map(line =>
     line.key === 'on-delete' || line.key === 'on-update'
       ? line
-      : {...line, key: `key-${line.key}`, word: `${title} ${line.word.charAt(0).toLowerCase()}${line.word.slice(1)}`},
+      : {...line, key: `key-${line.key}`, word: `${title} ${line.phrase ?? line.word}`},
   )
 }
 

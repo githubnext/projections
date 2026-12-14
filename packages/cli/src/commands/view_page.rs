@@ -18,11 +18,11 @@ pub async fn screenshot(
     json_output: bool,
 ) -> Result<()> {
     let name = viewer_name(viewer).map_err(anyhow::Error::msg)?;
-    let record = registry::live(root, Duration::from_secs(5)).await.context(
+    let record = registry::live(root, Duration::from_secs(5)).await?.context(
         "No viewer is running for this repository: start one with projections view, or show a projection with projections view show",
     )?;
     let defaults = client::request(
-        &record.url,
+        record.endpoint(),
         "GET",
         &format!("control/defaults?viewer={name}"),
         None,

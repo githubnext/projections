@@ -2,6 +2,7 @@ import type {ComparisonMode} from '@githubnext/projections-host'
 import type {RendererFocus} from '@githubnext/projections-renderer-sdk/protocol'
 import {snapshotFrameSettings, type SnapshotFrameSettings} from './frame-settings.js'
 import {snapshotPlaybackSettings, type SnapshotPlaybackSettings} from './playback-settings.js'
+import {maxCustomRendererBase} from '../constants.js'
 
 /**
  * `?view=snapshot`: the chrome-free page `projections snapshot` captures. It
@@ -86,7 +87,9 @@ export function snapshotSettings(search: string): SnapshotSettings {
 export function customRendererPrefix(value: unknown, origin: string): string | undefined {
   const base = (value as {customRendererBase?: unknown} | null)?.customRendererBase
   if (base === undefined || base === null) return undefined
-  if (typeof base !== 'string' || base.length > 1024) throw new Error('The runner returned an invalid custom renderer base')
+  if (typeof base !== 'string' || base.length > maxCustomRendererBase) {
+    throw new Error('The runner returned an invalid custom renderer base')
+  }
   const url = new URL(base, origin)
   if (url.origin !== new URL(origin).origin || url.search || url.hash || !url.pathname.endsWith('/')) {
     throw new Error('The custom renderer base must be a same-origin directory')

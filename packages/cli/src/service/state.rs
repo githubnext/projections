@@ -232,14 +232,18 @@ pub(super) async fn build(options: InspectorOptions) -> Result<(Router, Arc<Serv
     // Repository mode watches the working tree for live previews.
     let (workspace, initial_workspace) = if fixtures.is_none() && options.document.is_none() {
         let root = repo.clone();
-        let initial = tokio::task::spawn_blocking(move || crate::workspace::state(&Runner::new(root.clone(), false), &root)).await?;
+        // Shared with the watcher, which reads the default branch again only once the refs change.
+        let default_branch = Arc::new(crate::workspace::DefaultBranch::default());
+        let shared = default_branch.clone();
+        let initial =
+            tokio::task::spawn_blocking(move || crate::workspace::state(&Runner::new(root.clone(), false), &root, &shared)).await?;
         (
             Some(watch::Sender::new(WorkspaceChanges {
                 generation: 1,
                 log: VecDeque::new(),
                 tree: None,
             })),
-            Some(initial),
+            Some((initial, default_branch)),
         )
     } else {
         (None, None)
@@ -279,8 +283,8 @@ pub(super) async fn build(options: InspectorOptions) -> Result<(Router, Arc<Serv
     if let Some(fingerprint) = fingerprint {
         tokio::spawn(watch_fixtures(Arc::downgrade(&state), fingerprint));
     }
-    if let Some(initial) = initial_workspace {
-        tokio::spawn(watch_workspace(Arc::downgrade(&state), initial));
+    if let Some((initial, default_branch)) = initial_workspace {
+        tokio::spawn(watch_workspace(Arc::downgrade(&state), initial, default_branch));
     }
     let router = Router::new().fallback(route).with_state(state.clone());
     Ok((router, state))

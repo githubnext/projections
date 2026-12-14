@@ -1,9 +1,9 @@
 import {runningText, type Running} from '@githubnext/projections-host-vscode/running'
 import type {SideLabel} from '../labels.js'
 import type {RevisionPair} from '../projections/pairs.js'
-import {plural} from '../plural.ts'
+import {countWords, plural} from '../plural.ts'
 import type {Choice, RepositoryFacts} from './model.ts'
-import {branchDetail, choiceName} from './names.ts'
+import {choiceName, choiceSize} from './names.ts'
 import {escapeMarkdown} from './recent.ts'
 import {markIcon, outOfDateIcon, pairName, runningIcon, sideDetail, statusName} from './status-names.ts'
 
@@ -58,7 +58,9 @@ export function statusItem(input: StatusInput): {text: string; tooltip: string; 
   const front = running ? undefined : input.front
   const others = input.others ?? []
   // A commit subject could hold `$(…)`, which the status bar would draw as an icon. The icons follow the tab in front.
-  const icon = running ? ` ${runningIcon(running.still)}` : front ? ` ${outOfDateIcon}` : ''
+  const outOfDate = front ? ` ${outOfDateIcon}` : ''
+  const frontNote = front ? ', out of date' : ''
+  const icon = running ? ` ${runningIcon(running.still)}` : outOfDate
   const text = `${markIcon} ${name.replaceAll('$(', '\\$(')}${icon}`
   const full =
     choice.id === 'custom' || (choice.id.startsWith('pair:') && !choice.title) ? pairName(pair, labels) : choiceName(choice, facts)
@@ -66,11 +68,10 @@ export function statusItem(input: StatusInput): {text: string; tooltip: string; 
     ? `${sideDetail(pair.before, labels?.before)} → ${sideDetail(pair.after, labels?.after)}`
     : `${sideDetail(pair.after, labels?.after)}${pair.after === 'working-tree' ? ', as they are now' : ''}`
   const size = [
-    ...(choice.id === 'uncommitted' && facts.changes !== undefined && facts.changes !== 0
-      ? [`${plural(facts.changes, 'file')} uncommitted`]
+    ...(choice.id === 'uncommitted' || choice.id === 'branch'
+      ? [choiceSize(facts)].filter((value): value is string => Boolean(value))
       : []),
-    ...(choice.id === 'branch' ? [branchDetail(facts)] : []),
-    ...(pair.before && input.files !== undefined ? [`${plural(input.files, 'file')} changed`] : []),
+    ...(pair.before && input.files !== undefined ? [`${plural(input.files, countWords.file)} changed`] : []),
   ]
   const pullTitle = choice.id.startsWith('pr:') && choice.title ? choice.title.replace(/^#\d+\s*/u, '') : undefined
   const tooltip = [
@@ -81,18 +82,18 @@ export function statusItem(input: StatusInput): {text: string; tooltip: string; 
     ...(size.length ? ['', size.join(' · ')] : []),
     ...(running ? ['', `${escapeMarkdown(running.title)}: ${runningText(running.kind)}`] : []),
     ...(others.length
-      ? ['', `${plural(others.length, 'other tab')} ${others.every(kind => kind === 'comparing') ? 'comparing' : 'extracting'}.`]
+      ? ['', `${plural(others.length, countWords.otherTab)} ${others.every(kind => kind === 'comparing') ? 'comparing' : 'extracting'}.`]
       : []),
     ...(front
       ? [
           '',
-          `${escapeMarkdown(front.title)} is out of date${front.files !== undefined && front.files !== 0 ? `: ${plural(front.files, 'file')} changed since its result` : ''}. Click to refresh it.`,
+          `${escapeMarkdown(front.title)} is out of date${front.files !== undefined && front.files !== 0 ? `: ${plural(front.files, countWords.file)} changed since its result` : ''}. Click to refresh it.`,
         ]
       : []),
     ...(stale
       ? [
           '',
-          `${plural(stale, 'projection')} ${stale === 1 ? 'is' : 'are'} out of date: the files changed since ${stale === 1 ? 'its' : 'their'} result. Refresh ${stale === 1 ? 'its tab' : 'their tabs'} to update ${stale === 1 ? 'it' : 'them'}.`,
+          `${plural(stale, countWords.projection)} ${stale === 1 ? 'is' : 'are'} out of date: the files changed since ${stale === 1 ? 'its' : 'their'} result. Refresh ${stale === 1 ? 'its tab' : 'their tabs'} to update ${stale === 1 ? 'it' : 'them'}.`,
         ]
       : []),
     ...(input.pinned
@@ -104,12 +105,12 @@ export function statusItem(input: StatusInput): {text: string; tooltip: string; 
   return {
     text,
     tooltip,
-    accessibility: `Projections: viewing ${full}${running ? `, ${running.kind}` : front ? ', out of date' : ''}`,
+    accessibility: `Projections: viewing ${full}${running ? `, ${running.kind}` : frontNote}`,
   }
 }
 
 /** The Viewing quick pick's first item while the tab in front is out of date: `$(refresh) Refresh · 19 files changed`. */
 export function refreshPickLabel(front: {files?: number | undefined} | undefined): string | undefined {
   if (!front) return undefined
-  return `$(refresh) Refresh${front.files !== undefined && front.files !== 0 ? ` · ${plural(front.files, 'file')} changed` : ''}`
+  return `$(refresh) Refresh${front.files !== undefined && front.files !== 0 ? ` · ${plural(front.files, countWords.file)} changed` : ''}`
 }

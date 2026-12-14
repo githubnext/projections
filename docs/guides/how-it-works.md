@@ -192,10 +192,10 @@ without understanding the domain itself.
 
 ### Trust
 
-Projections only runs code from your repository when it has already been
-reviewed or you explicitly trust it. One rule governs every component: **code
-from the revision you review runs freely; code that only a pull request's head
-supplies needs explicit trust.**
+Projections only runs code from your repository when you explicitly trust it.
+One rule governs every component: **Projections' own code and declarative data
+run freely; repository code needs explicit trust, whichever revision supplies
+it.**
 
 <!-- prettier-ignore -->
 | Component | Runs | Needs trust |
@@ -203,8 +203,7 @@ supplies needs explicit trust.**
 | Built-in extractor that only reads files | Projections' own code | Never |
 | Custom extractor, or a built-in one that runs your toolchain | Repository code, with access to your files | Always: `--trust` covers both revisions |
 | Custom comparators (comparator files) | Data, interpreted in a sandbox with no files, network, clock or randomness | Never |
-| Custom renderer identical to the default branch's | A sandboxed frame | No |
-| Any other custom renderer, including the working tree's and a checked-out pull request's | A sandboxed frame | Yes, like a custom extractor |
+| Custom renderer, on any revision (the default branch's included) | A sandboxed frame | Always, like a custom extractor |
 
 You might wonder why renderers need trust if they already run in a sandboxed
 frame (`sandbox="allow-scripts"`, plus a content security policy with no origin
@@ -215,12 +214,8 @@ sandboxed frame from navigating itself. A malicious renderer could encode
 extraction data into a URL and navigate there.
 
 For that reason, a custom renderer is treated as repository code, just like a
-custom extractor, and requires trust before it runs. The one exception is a
-bundle that is byte-identical to the version on the repository's default branch
-(at the revision's merge base with `origin/HEAD`): maintainers already reviewed
-and merged it, and it only ever sees data derived from the same repository. A
-pull request that adds or edits a renderer still needs trust even after you
-check it out locally.
+custom extractor, and requires trust before it runs, whichever revision supplies
+it: the working tree, a checked-out pull request, or the default branch.
 
 When a custom renderer isn't trusted, Projections falls back to the built-in
 renderer for the extraction's schema (or its table and text views) and explains
@@ -229,10 +224,9 @@ why. In practice:
 - `projections list --json` includes `rendererRequiresTrust` for each projection
   so you can see which custom renderers need trust.
 - The Inspector, the viewer, `show`/`compare --png`, and `check`'s renderer
-  checks only run a modified custom renderer when `--trust` is passed (or in a
-  trusted workspace in VS Code, which passes `--trust` to its backend). Your own
-  uncommitted renderer edits count as modified too, so authoring a renderer
-  requires trust.
+  checks only run a custom renderer when `--trust` is passed (or in a trusted
+  workspace in VS Code, which passes `--trust` to its backend), so authoring a
+  renderer requires trust too.
 - Hosted views never load custom renderers from artifacts.
 
 ### Determinism

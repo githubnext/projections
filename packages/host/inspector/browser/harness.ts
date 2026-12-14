@@ -153,10 +153,7 @@ export async function startHarness(context: BrowserContext, args: string[]): Pro
     if (!message.result) return route.fulfill({status: 502, body: message.error?.message ?? 'The backend failed'}).catch(noop)
     const {status, contentType, body: answer} = message.result
     const base64 = (answer as {base64?: unknown} | null)?.base64
-    const bytes =
-      typeof base64 === 'string'
-        ? Buffer.from(base64, 'base64')
-        : Buffer.from(typeof answer === 'string' ? answer : answer === null ? '' : JSON.stringify(answer))
+    const bytes = typeof base64 === 'string' ? Buffer.from(base64, 'base64') : Buffer.from(answerText(answer))
     // Renderer bundles keep the renderer policy the backend sends with them over HTTP-like hosts.
     const headers: Record<string, string> = {'content-type': contentType || 'application/octet-stream'}
     if (!url.pathname.startsWith('/api/')) headers['content-security-policy'] = rendererPolicy
@@ -181,4 +178,10 @@ export async function startHarness(context: BrowserContext, args: string[]): Pro
       if (!windows) await rm(tools, {recursive: true, force: true})
     },
   }
+}
+
+/** A mocked API answer as a response body: text as it is, `null` as nothing, else JSON. */
+function answerText(answer: unknown): string {
+  if (typeof answer === 'string') return answer
+  return answer === null ? '' : JSON.stringify(answer)
 }

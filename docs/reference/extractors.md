@@ -133,7 +133,7 @@ A definition to start from:
 
 | Input | Meaning |
 |---|---|
-| `entrypoints` | Source paths, an export subpath-to-source map, or several packages' maps in an array. |
+| `entrypoints` | Source paths, an export subpath-to-source map (null excludes a subpath, as in exports), or several packages' maps in an array. |
 | `tsconfig` | tsconfig.json path. |
 | `tsconfigs` | Several tsconfig.json paths, instead of tsconfig. |
 
@@ -141,6 +141,7 @@ A definition to start from:
 
 ```json
 {
+  "comparator": "api-compatibility",
   "extractor": "typescript-public-api",
   "id": "typescript-public-api",
   "presentation": {
@@ -179,6 +180,7 @@ A definition to start from:
 
 ```json
 {
+  "comparator": "api-compatibility",
   "execution": {
     "environment": [
       "HOME",
@@ -222,6 +224,7 @@ A definition to start from:
 
 ```json
 {
+  "comparator": "api-compatibility",
   "execution": {
     "environment": [
       "HOME",
@@ -891,6 +894,7 @@ A definition to start from:
 
 ```json
 {
+  "comparator": "api-compatibility",
   "execution": {
     "environment": [
       "HOME",
@@ -925,6 +929,7 @@ A definition to start from:
 
 | Input | Meaning |
 |---|---|
+| `appConfiguration` | Object of placeholder configuration values (key to string) the application requires to build its host, which is never started; the lowest-priority configuration source, so the application's own settings win. |
 | `assembly` | Application assembly; default the project's build output. |
 | `dotnet` | The dotnet executable path, not a shell command; default dotnet on PATH. |
 | `environment` | Context environment; default Development. |
@@ -1369,6 +1374,7 @@ A definition to start from:
 
 | Input | Meaning |
 |---|---|
+| `exclude` | Directories or files of Go source not to read, such as migrations that sync snapshots of tables the models already declare. |
 | `inferForeignKeys` | Set false to draw only the foreign keys GORM associations declare, without those inferred from <table>_id column names; default true. |
 | `paths` | Directories or files of Go source to read models from; otherwise every .go file but tests, vendor and testdata. |
 

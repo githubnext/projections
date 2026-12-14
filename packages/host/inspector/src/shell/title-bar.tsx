@@ -32,6 +32,7 @@ import {Ellipsis, Monitor, Moon, PanelBottom, PanelLeft, PanelRight, Settings, S
 import {shortcutLabel} from './controls.js'
 import type {Layout} from './layout.js'
 import type {ThemePreference} from './theme.js'
+import {clockMs, justNowSeconds, msPerSecond, secondsPerHour, secondsPerMinute} from '../constants.js'
 
 /**
  * How condensed the title bar is. It is planned from its own width (`useFitPlan`), never wrapped or clipped: each
@@ -63,8 +64,6 @@ const TitleBarContext = createContext<TitleBarState>({level: 0, place: 'bar'})
 /** The title bar's level and where the calling item renders. */
 export const useTitleBar = () => use(TitleBarContext)
 
-/** How often the status line's relative times move on. */
-const clockMs = 5000
 const clockNow = () => Math.floor(Date.now() / clockMs) * clockMs
 const stopped = () => 0
 function subscribeClock(tick: () => void) {
@@ -80,11 +79,11 @@ function useClock(running: boolean): number {
 
 /** How long ago `at` was, in words that stay short: "just now", "12 s ago", "3 min ago", "2 h ago". */
 export function relativeTime(at: number, now = Date.now()): string {
-  const seconds = Math.max(0, Math.round((now - at) / 1000))
-  if (seconds < 5) return 'just now'
-  if (seconds < 60) return `${seconds} s ago`
-  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`
-  return `${Math.floor(seconds / 3600)} h ago`
+  const seconds = Math.max(0, Math.round((now - at) / msPerSecond))
+  if (seconds < justNowSeconds) return 'just now'
+  if (seconds < secondsPerMinute) return `${seconds} s ago`
+  if (seconds < secondsPerHour) return `${Math.floor(seconds / secondsPerMinute)} min ago`
+  return `${Math.floor(seconds / secondsPerHour)} h ago`
 }
 
 /**

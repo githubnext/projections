@@ -19,6 +19,14 @@
   flex-direction: column;
   background-color: var(--graph-bg);
 }
+/* The stage the drawing scrolls on, which the footer strip floats over (see `.graph-footer`). */
+.graph-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 /*
  * The dot grid behind zoomable content, on its scroll container: the grid scrolls with the content (`local`), and
  * zoom.ts (`useDotGrid`, part of `useStageZoom`) spaces it by the zoom, keeps it on the content and fades it out
@@ -178,7 +186,8 @@
 .graph-link.receded,
 .graph-link-raised.receded,
 .graph-edge-origin.receded,
-.graph-edge-origin-ring.receded {
+.graph-edge-origin-ring.receded,
+.pk-edge-label.receded {
   filter: opacity(0.28);
 }
 .node-label {
@@ -189,6 +198,19 @@
 .node-subtitle {
   fill: var(--muted);
   font-size: var(--projections-font-size-xs);
+}
+/* A compact card (GraphCanvas `compact`, such as a group of unchanged neighbours): quieter than the cards around it, on
+   a fill halfway between the stage's and a card's with its label in muted regular text, but bordered like a card and
+   brought to the text color when hovered or focused, as it opens. */
+.graph-node.pk-compact .node-surface {
+  fill: var(--raised-soft);
+}
+.node-compact-label {
+  fill: var(--muted);
+  font-size: var(--projections-font-size-xs);
+}
+.graph-node.pk-compact:is(:hover, :focus-visible) .node-compact-label {
+  fill: var(--text);
 }
 /* The expander of a card that opens or closes a group: muted until the card is hovered or focused. */
 .node-expander {
@@ -318,10 +340,25 @@
   fill: none;
   cursor: pointer;
 }
+.edge-hit-pill {
+  cursor: pointer;
+}
 .edge-hit:focus-visible {
   outline: none;
 }
+/*
+ * The footer strip floats over the stage's foot, above what the host overlays there (`stage-inset-bottom`): the stage
+ * runs under both to the frame's bottom edge, and the drawing scrolls under them, keeping its last row clear of them
+ * (`LaidOutGraph` pads its foot by the strip's reach, see `useGraphPadding`; while the strip is blank, the drawing is
+ * centred across its band). Only its controls and a truncated caption take the pointer; elsewhere it falls through to
+ * the drawing.
+ */
 .graph-footer {
+  position: absolute;
+  inset-inline: 0;
+  bottom: var(--projections-stage-inset-bottom, 0px);
+  z-index: 1;
+  pointer-events: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -350,6 +387,11 @@
 }
 .shared-routes {
   position: relative;
+  pointer-events: auto;
+}
+/* A caption cut short takes the pointer too, so its title shows the whole of it on hover. */
+.graph-footer > span[data-truncated] {
+  pointer-events: auto;
 }
 .shared-routes > button {
   min-height: var(--projections-control-height-sm);
@@ -371,6 +413,11 @@
   border-radius: var(--projections-radius-lg);
   box-shadow: var(--projections-shadow-lg);
 }
+/* The relationships of an edge label's arrow open from the footer's right edge, where the list is anchored. */
+.picked-routes .shared-routes-list {
+  right: 0;
+  left: auto;
+}
 .shared-routes-list button {
   width: 100%;
   justify-content: flex-start;
@@ -386,21 +433,21 @@
   }
 }
 /*
- * A graph's notice (`Notice`, saying what a capped graph left out) sits under the drawing, so the drawing starts at the
- * frame's top: its rule is above it, and the footer strip's rule, when one is drawn, under it. With no strip drawn, it
- * keeps clear of what the host overlays at the frame's foot (`stage-inset-bottom`) as the strip would.
+ * A graph's notice (`Notice`, saying what a capped graph left out) sits under the stage, so the drawing starts at the
+ * frame's top: its rule is above it, and it keeps clear of what the host overlays at the frame's foot
+ * (`stage-inset-bottom`). The footer strip then floats at the stage's foot, just above it.
  */
-.graph-scroll + .graph-notice {
+.graph-stage + .graph-notice {
   border-bottom: none;
   border-top: var(--projections-border-width) solid var(--border);
-}
-.graph-scroll + .graph-notice:has(+ .sr-only) {
   margin-bottom: var(--projections-stage-inset-bottom, 0px);
 }
-/* The strip sits below the scrolling drawing, so scrolling can't bring it out from under what the host overlays at the
-   frame's foot (`stage-inset-bottom`): it reserves that room under its own content. */
-.graph-footer {
-  padding-bottom: calc(var(--projections-space-2) + var(--projections-stage-inset-bottom, 0px));
+.graph-stage:has(+ .graph-notice) > .graph-footer {
+  bottom: 0;
+}
+/* A view opened on one item keeps its notice's band when the notice has nothing to say, so the stage never resizes. */
+.graph-notice-reserved {
+  visibility: hidden;
 }
 @media (prefers-reduced-motion: reduce) {
   .pk *,
@@ -483,4 +530,59 @@
 .graph-node:is(:focus-visible, :has(:focus-visible), [data-projections-ring-hover], [data-projections-ring-selected]) .node-accent-rim,
 :where(:root:not([data-selectable='false'])) .graph-node:hover .node-accent-rim {
   visibility: hidden;
+}
+
+/*
+ * Edge labels (`EdgeLabelLayer`): a pill on the stage's color, so the line breaks around it, its text muted, or in its
+ * relationship's change hue on that neutral backing (change hues never stack on another strong color).
+ */
+/*
+ * A relationship an edge label's arrow draws (`data-merged-into`) lies on the arrow with the arrow's own route and
+ * paint, transparent, so the arrow is painted once; ringed (hovered, selected or focused), its line and head show, over
+ * the arrow. Transparent rather than hidden, it paints as it does where its pair isn't merged.
+ */
+:is(.graph-link, .graph-link-raised, .graph-link-head)[data-merged-into]:not(
+    [data-projections-ring-hover],
+    [data-projections-ring-selected],
+    [data-projections-ring-focus]
+  )
+  :is(.graph-edge, .graph-arrowhead) {
+  stroke-opacity: 0;
+  fill-opacity: 0;
+}
+.pk-edge-labels {
+  /* Decoration over the lines: the pointer reaches the relationship under a label. */
+  pointer-events: none;
+}
+.pk-edge-label-back {
+  fill: var(--graph-bg);
+}
+.pk-edge-label-text {
+  font-size: var(--projections-font-size-xs);
+  font-family: var(--projections-font-family);
+  pointer-events: none;
+}
+.pk-edge-label-muted {
+  fill: var(--muted);
+}
+.pk-edge-label-added {
+  fill: var(--green);
+}
+.pk-edge-label-removed {
+  fill: var(--red);
+}
+.pk-edge-label-modified {
+  fill: var(--amber);
+}
+.pk-edge-label-renamed {
+  fill: var(--violet);
+}
+.pk-edge-label-note {
+  /* One line whatever it says, so its band keeps one height as the count changes. */
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: var(--projections-space-1) var(--projections-space-3);
+  color: var(--muted);
+  font-size: var(--projections-font-size-xs);
 }

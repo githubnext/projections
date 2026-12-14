@@ -43,7 +43,14 @@ export class Stage {
   /** Diff mode: one static comparison, no progress. */
   private diff = false
   private highlightingMode: StageHighlighting = 'auto'
-  private environment: PresentedEnvironment = {colorMode: 'light', reducedMotion: false, locale: 'en-US', pane: null, selectable: true}
+  private environment: PresentedEnvironment = {
+    colorMode: 'light',
+    reducedMotion: false,
+    locale: 'en-US',
+    pane: null,
+    selectable: true,
+    tokens: {},
+  }
   private waiters: {progress: number; resolve: (state: StageState) => void; reject: (error: Error) => void}[] = []
   private readiness: {resolve: () => void; reject: (error: Error) => void} | undefined
   /** The open frame's bundle URL, and whether it was loaded with `reuse`. */
@@ -339,16 +346,32 @@ export class Stage {
       if (height === undefined) return
       const {height: inner} = await this.probe.measure<{width: number; height: number}>('viewport')
       if (Math.abs(inner - height) <= 1) break
-      if (performance.now() > deadline)
+      if (performance.now() > deadline) {
         throw new Error(
-          `The renderer's frame is ${inner}px tall ${arrivalLimitMs / 1000} s after it was given ${height}px; nothing is measured at the height before.`,
+          `The renderer's frame is ${inner}px tall ${arrivalLimitMs / 1000} s after it was given ${height}px; nothing is measured at the height before. ${await this.arrivalReport()}`,
         )
+      }
       late = true
       await new Promise(resolve => setTimeout(resolve, 50))
     }
     if (!late) return
     // The renderer lays out again at its new height and acknowledges that paint, if it held one for it.
     await this.nextPaint(1000)
+  }
+
+  /**
+   * What the stage knows about a frame that didn't arrive at its height, to say why: the frame's sizing
+   * (`RendererFrame.sizeReport`), its container's, the stage's state and what the renderer's document shows.
+   */
+  private async arrivalReport(): Promise<string> {
+    const {height, display} = this.container.style
+    const shown = await this.probe.measure('frameState').catch((error: unknown) => (error instanceof Error ? error.message : String(error)))
+    return `Diagnostics: ${JSON.stringify({
+      frame: this.frame?.sizeReport(),
+      container: {height, display, client: this.container.clientHeight},
+      stage: {filling: this.filling, status: this.current.status, height: this.current.height, reusable: this.reusable},
+      renderer: shown,
+    })}`
   }
 
   /** The renderer's next paint acknowledgement of the current progress, or `timeoutMs`, whichever comes first. */

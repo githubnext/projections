@@ -15,6 +15,7 @@ import {unit} from './controllable.js'
 import type {Memos} from './memo.js'
 import type {PaneKey, ProjectionOptions} from './types.js'
 import {playbackDuration} from './timing.js'
+import {progressEpsilon} from '../constants.js'
 
 export interface PlaybackPositionInput {
   options: ProjectionOptions
@@ -69,7 +70,7 @@ export function createPlaybackPosition({memo}: Memos) {
         ? unit(options.position)
         : // A controlled progress keeps the slider where it is while that position still shows it, for example across a hold.
           options.progress !== undefined
-          ? Math.abs(toProgress(internalPosition) - unit(options.progress)) < 1e-9
+          ? Math.abs(toProgress(internalPosition) - unit(options.progress)) < progressEpsilon
             ? internalPosition
             : toPosition(unit(options.progress))
           : unit(internalPosition)

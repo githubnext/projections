@@ -10,11 +10,11 @@ so that it is reported without failing the step.
 
 This page specifies the three documents involved:
 
-| Document     | File                                            | Format                     | Schema                                                                        |
-| ------------ | ----------------------------------------------- | -------------------------- | ----------------------------------------------------------------------------- |
-| Rules file   | `.github/projections/<id>/rules.yaml`           | `projections.rules`        | [`rules/v0.json`](../../packages/schemas/schemas/rules/v0.json)               |
-| Rule tests   | `.github/projections/<id>/rules.test.yaml`      | `projections.rule-tests`   | [`rule-tests/v0.json`](../../packages/schemas/schemas/rule-tests/v0.json)     |
-| Verification | `<id>.verification.json`, beside the extraction | `projections.verification` | [`verification/v0.json`](../../packages/schemas/schemas/verification/v0.json) |
+| Document     | File                                       | Format                     | Schema                                                                        |
+| ------------ | ------------------------------------------ | -------------------------- | ----------------------------------------------------------------------------- |
+| Rules file   | `.github/projections/<id>/rules.yaml`      | `projections.rules`        | [`rules/v0.json`](../../packages/schemas/schemas/rules/v0.json)               |
+| Rule tests   | `.github/projections/<id>/rules.test.yaml` | `projections.rule-tests`   | [`rule-tests/v0.json`](../../packages/schemas/schemas/rule-tests/v0.json)     |
+| Verification | `verifications/<id>.json` in a CI artifact | `projections.verification` | [`verification/v0.json`](../../packages/schemas/schemas/verification/v0.json) |
 
 [Structural verification](../guides/structural-verification.md) is the guide:
 writing a first rule, running it locally and enforcing it in CI. The design and
@@ -407,12 +407,12 @@ witnesses nothing. `projections check -p <id>` runs a projection's rule tests.
   fails like the projection's enforcement.
 - `projections show --all`, which the GitHub Action runs, carries each
   projection's verification document in its batch, and the Action writes it to
-  `projections/<id>.verification.json` in the artifact, records it in the
-  manifest, and fails the job when one fails (its `enforce` input).
+  `verifications/<id>.json` in the artifact, records it in the manifest, and
+  fails the job when one fails (its `enforce` input).
 
 ## The verification document
 
-The projection step writes a verification document beside each extraction it
+The projection step writes a verification document with each extraction it
 enforces rules on:
 
 ```json

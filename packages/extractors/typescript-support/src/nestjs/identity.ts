@@ -4,6 +4,7 @@ import {declaredImportsOf} from './metadata.js'
 import {className, generatedTokens, isMixin, moduleName, packaged, withoutRandomParts} from './generated.js'
 import type {NestModule, Token} from './model.js'
 
+/** Each token's ID (`tokenId`), label (`tokenLabel`) and kind (`tokenKind`): `class`, `string` or `symbol`. */
 export type TokenIdentities = ReturnType<typeof tokenIdentities>
 
 /**
@@ -53,7 +54,10 @@ export function tokenIdentities(modules: NestModule[], origins: ClassOrigins, ke
     if (typeof token === 'string') return `string:${tokenLabel(token)}`
     return ordinaryId(token)
   }
-  const tokenKind = (token: Token): string => (typeof token === 'function' ? 'class' : typeof token === 'symbol' ? 'symbol' : 'string')
+  const tokenKind = (token: Token): string => {
+    if (typeof token === 'function') return 'class'
+    return typeof token === 'symbol' ? 'symbol' : 'string'
+  }
   return {tokenLabel, tokenId, tokenKind}
 }
 

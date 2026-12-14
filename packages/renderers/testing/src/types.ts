@@ -26,8 +26,11 @@ export interface StageLoad {
   /** Definition renderer name, matched against the served bundles exactly as hosts do. */
   renderer: string
   subject: StageSubject
-  /** The projection `init` names; `kinds` is the definition's kind presentation (`presentation.kinds`). */
-  projection?: {id: string; title: string; kinds?: NonNullable<RendererProjection['kinds']>}
+  /**
+   * The projection `init` names; `kinds` is the definition's kind presentation (`presentation.kinds`), and `noun` what
+   * it tracks (`presentation.noun`).
+   */
+  projection?: {id: string; title: string} & Pick<RendererProjection, 'kinds' | 'noun'>
   /**
    * The comparison mode to announce in `init`. `'diff'` presents one static
    * comparison: the stage sends no `progress`, and `seek` only waits for a
@@ -61,6 +64,11 @@ export interface StageLoad {
   selectable?: boolean
   /** Frame width in CSS pixels; the page width by default. */
   width?: number
+  /**
+   * Theme tokens the host adds to its default theme, by name without `--projections-`: for example the
+   * `stage-inset-bottom` and `stage-cover` a host sends for what it overlays at the frame's foot.
+   */
+  tokens?: Record<string, string>
   /**
    * Frame height in CSS pixels: the frame fills it, as a host that sizes its frames does (a tab, a pane). By default
    * the frame follows the height the renderer asks for, as a content-sized host does.
@@ -191,6 +199,7 @@ export type ProbeCall =
   | 'headerCounts'
   | 'accents'
   | 'dashes'
+  | 'dashUnderlays'
   | 'frames'
   | 'insets'
   | 'labels'
@@ -206,7 +215,9 @@ export type ProbeCall =
   | 'subjectIcons'
   | 'changedValues'
   | 'labelLines'
+  | 'textCuts'
   | 'viewport'
+  | 'frameState'
 
 /** An entity element as painted: its box, effective opacity, paint and visible text. */
 export interface EntitySample {
@@ -526,6 +537,16 @@ export interface WordBreak {
   apart?: number
 }
 
+/** Text cut short with an ellipsis where it had room to wrap (probe call `textCuts`). */
+export interface TextCut {
+  /** The entity (or element) holding the text, described. */
+  element: string
+  /** The text as drawn, its ellipsis included. */
+  text: string
+  /** How many lines the text takes: 1 for a box cut on one line, else its wrapped lines. */
+  lines: number
+}
+
 /** A name drawn beside its value but off the value's first line (probe call `labelLines`). */
 export interface LabelLine {
   /** The entity (or element) holding the name, described. */
@@ -580,6 +601,14 @@ export interface UnremovedDash {
   property: string
   /** Its longest dash, in CSS px (a border's `dashed` style is a dash of about three widths). */
   dash: number
+}
+
+/** A dashed edge drawn over another stroke along the same outline, which shows in its gaps (probe call `dashUnderlays`). */
+export interface DashUnderlay {
+  /** The dashed shape (`describe`). */
+  element: string
+  /** The shape under it whose stroke shows between its dashes. */
+  under: string
 }
 
 /** A change or accent color drawn inside another's surface (probe call `accents`). */
@@ -776,6 +805,7 @@ export type CheckId =
   | 'subject-icons'
   | 'changes-shown'
   | 'label-lines'
+  | 'wrap-before-cut'
   | 'drawn-reported'
 
 /**
@@ -795,10 +825,12 @@ export interface CheckResult {
 
 /**
  * How a check run the stage started (`StageApi.startChecks`) is going, for a caller that can't wait on its promise,
- * such as `projections check` holding it to a time: the first render's time once it's known, the checks that have
- * finished, the one running and for how long, and whether the run has ended (or why it threw).
+ * such as `projections check` holding it to a time: how many checks it runs, the first render's time once it's known,
+ * the checks that have finished, the one running and for how long, and whether the run has ended (or why it threw).
  */
 export interface CheckProgress {
+  /** How many checks the run runs (`selectedChecks`), which with the first render sets the time a caller allows it. */
+  checks: number
   /** How long the subject's first load took, once it has (`CheckOptions.onLoaded`). */
   firstRenderMs: number | null
   finished: CheckResult[]

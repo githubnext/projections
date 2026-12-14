@@ -1,6 +1,7 @@
 import type {Pair} from '@githubnext/projections-schemas/runner'
 import type {RefNames} from '../labels.js'
 import {record} from './definitions.ts'
+import {shortCommitDigits} from '../constants.ts'
 
 /** A Before → After pair (or one revision, `after`): the revisions of a pair the runner suggests. */
 export type RevisionPair = Pick<Pair, 'before' | 'after'>
@@ -25,7 +26,7 @@ export interface PairList {
 /** A revision as people read it: the working tree, a short commit, or the ref as it is. */
 export function refLabel(value: string): string {
   if (value === 'working-tree') return 'Working tree'
-  return /^[0-9a-f]{40}$/u.test(value) ? value.slice(0, 8) : value
+  return /^[0-9a-f]{40}$/u.test(value) ? value.slice(0, shortCommitDigits) : value
 }
 
 /** `main → HEAD`, or one revision alone. */

@@ -4,6 +4,7 @@
 
 pub mod apart;
 mod context;
+pub mod database;
 mod descriptor;
 mod entry;
 mod generation;
@@ -18,7 +19,9 @@ pub mod testing;
 mod values;
 mod yaml;
 
-pub use context::{ComparisonRequest, Context, Invocation, MAX_REQUEST_BYTES, MAX_UPSTREAM_BYTES, execute, execute_reporting, run};
+pub use context::{
+    ComparisonRequest, Context, Invocation, MAX_REQUEST_BYTES, MAX_UPSTREAM_BYTES, TOOLCHAIN_CACHES, execute, execute_reporting, run,
+};
 pub use descriptor::{Access, Descriptor, Determinism, Program, Trust};
 pub use entry::{main, serve};
 pub use generation::{Basis, Generations, MAX_BASIS_PART_BYTES, MAX_BASIS_PARTS, basis_digest, sha256};

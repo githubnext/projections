@@ -1,6 +1,7 @@
 // How a zoomable canvas opens: fitted, or at the readable text floor.
 import type {OpeningCanvas, OpeningMeasurement} from '../types.js'
 import {visuallyHidden, effectiveOpacity, visible, describe} from './paint.js'
+import {openingListed} from '../constants.js'
 
 /**
  * The zoomable canvases the renderer draws (scroll containers marked `data-zoom`), as they are now: for each, whether
@@ -52,7 +53,7 @@ export function opening(root: Element = document.body, relationships: readonly s
         entities: drawn.length,
         area,
         content: content ? (content.map(round) as OpeningCanvas['content']) : null,
-        outside: outside.slice(0, 5),
+        outside: outside.slice(0, openingListed),
         changes,
         scrolls: element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1,
         smallestText: smallestText(element),
@@ -88,20 +89,18 @@ function contentStart(drawn: Element[], area: OpeningCanvas['area'], relationshi
   // the view reaches across: the cards it overlaps.
   const reached = outer.filter(({rect}) => rect.left < area[2] + 1 && rect.right > area[0] - 1)
   const reachedTop = reached.length ? Math.min(...reached.map(({rect}) => rect.top)) : top
+  // Which corner the view opens at: the first card's top left, the top centre, the drawing's top left, the top left of
+  // what the view reaches across, or none of them.
+  const openingCorner = () => {
+    if (!down(top)) return across(leftmost) && down(reachedTop) ? 'reached-top-left' : false
+    if (across(first.rect.left)) return 'top-left'
+    if (across(middle)) return 'top-centre'
+    return across(leftmost) ? 'drawing-top-left' : false
+  }
   return {
     element: describe(first.entity),
     corner: [Math.round(first.rect.left * 10) / 10, Math.round(top * 10) / 10],
-    inView: down(top)
-      ? across(first.rect.left)
-        ? 'top-left'
-        : across(middle)
-          ? 'top-centre'
-          : across(leftmost)
-            ? 'drawing-top-left'
-            : false
-      : across(leftmost) && down(reachedTop)
-        ? 'reached-top-left'
-        : false,
+    inView: openingCorner(),
   }
 }
 
@@ -131,7 +130,7 @@ function cutAtStart(drawn: Element[], area: OpeningCanvas['area'], relationships
         (down && rect.left < area[0] - 1 && rect.right > area[0] + 1) || (across && rect.top < area[1] - 1 && rect.bottom > area[1] + 1)
       )
     })
-    .slice(0, 5)
+    .slice(0, openingListed)
     .map(({entity, rect}) => `${describe(entity)} at [${[rect.left, rect.top, rect.right, rect.bottom].map(Math.round).join(', ')}]`)
 }
 

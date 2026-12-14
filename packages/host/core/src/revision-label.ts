@@ -1,6 +1,8 @@
 // How hosts name a revision in one line: `main · "Add auth" · 2 days ago`. Pair pickers, pane labels and chips read
 // these parts back, so the format and its parsing live here, once.
 
+import {msPerSecond, secondsPerDay, secondsPerHour, secondsPerMinute, secondsPerMonth, secondsPerYear} from './constants.js'
+
 /** A revision label's parts: its name (an identifier: a branch, tag, commit or `HEAD~1`), its detail, and its age. */
 export interface RevisionLabelParts {
   name: string
@@ -37,17 +39,17 @@ export const revisionLabelName = (label: string): string => parseRevisionLabel(l
 export function revisionAge(date: string | undefined, now = Date.now()): string | undefined {
   const time = date ? Date.parse(date) : NaN
   if (!Number.isFinite(time)) return undefined
-  const seconds = Math.max(0, Math.round((now - time) / 1000))
-  const units: [string, number][] = [
-    ['year', 31_536_000],
-    ['month', 2_592_000],
-    ['day', 86_400],
-    ['hour', 3600],
-    ['minute', 60],
+  const seconds = Math.max(0, Math.round((now - time) / msPerSecond))
+  const units: [string, string, number][] = [
+    ['year', 'years', secondsPerYear],
+    ['month', 'months', secondsPerMonth],
+    ['day', 'days', secondsPerDay],
+    ['hour', 'hours', secondsPerHour],
+    ['minute', 'minutes', secondsPerMinute],
   ]
-  for (const [unit, size] of units) {
+  for (const [one, other, size] of units) {
     const count = Math.floor(seconds / size)
-    if (count >= 1) return `${count} ${unit}${count === 1 ? '' : 's'} ago`
+    if (count >= 1) return `${count} ${count === 1 ? one : other} ago`
   }
   return 'just now'
 }

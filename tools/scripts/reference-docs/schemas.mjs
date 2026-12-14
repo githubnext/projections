@@ -38,10 +38,8 @@ export async function schemas() {
   )
   const byId = new Map(loaded.map(entry => [entry.schema.$id, entry]))
   const title = schema => {
-    const text = String(schema.title ?? '')
-      .replace(/^Projections\s+/u, '')
-      .replace(/\s+v\d+$/u, '')
-    return text.charAt(0).toUpperCase() + text.slice(1)
+    // The schema's own title, as written, without its version: no casing is derived from it.
+    return String(schema.title ?? '').replace(/\s+v\d+$/u, '')
   }
   const pages = {}
   for (const entry of loaded) {
@@ -77,17 +75,17 @@ export async function schemas() {
       const parts = []
       if (value.pattern) parts.push(`Pattern ${code(value.pattern)}.`)
       if (value.format) parts.push(`Format ${code(value.format)}.`)
-      const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`
+      const plural = (count, [one, other]) => `${count} ${count === 1 ? one : other}`
       for (const [keyword, label] of [
-        ['minLength', count => `At least ${plural(count, 'character')}`],
-        ['maxLength', count => `At most ${plural(count, 'character')}`],
+        ['minLength', count => `At least ${plural(count, ['character', 'characters'])}`],
+        ['maxLength', count => `At most ${plural(count, ['character', 'characters'])}`],
         ['minimum', count => `At least ${count}`],
         ['maximum', count => `At most ${count}`],
         ['exclusiveMinimum', count => `More than ${count}`],
-        ['minItems', count => `At least ${plural(count, 'item')}`],
-        ['maxItems', count => `At most ${plural(count, 'item')}`],
-        ['minProperties', count => `At least ${plural(count, 'property').replace('propertys', 'properties')}`],
-        ['maxProperties', count => `At most ${plural(count, 'property').replace('propertys', 'properties')}`],
+        ['minItems', count => `At least ${plural(count, ['item', 'items'])}`],
+        ['maxItems', count => `At most ${plural(count, ['item', 'items'])}`],
+        ['minProperties', count => `At least ${plural(count, ['property', 'properties'])}`],
+        ['maxProperties', count => `At most ${plural(count, ['property', 'properties'])}`],
       ]) {
         if (value[keyword] !== undefined) parts.push(`${label(value[keyword])}.`)
       }

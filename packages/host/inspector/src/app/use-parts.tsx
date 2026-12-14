@@ -1,11 +1,12 @@
 import {useCallback, useMemo, type Dispatch, type SetStateAction} from 'react'
 import type {ComparisonPair, RendererEntry} from '@githubnext/projections-host'
+import {builtinComparator} from '@githubnext/projections-schemas'
 import {CircleAlert, CircleCheck, Radio} from 'lucide-react'
 import type {InspectorApi} from '../client/api.js'
 import {DefaultOrder} from '../parts/default-order.js'
 import type {DefinitionWriter, PartName, PartOverrides, PartRow} from '../parts/model.js'
 import type {InspectorDefinitionList, InspectorPolicy} from '../types.js'
-import {partPath} from './definitions.js'
+import {defaultComparatorOrder, partPath} from './definitions.js'
 import {comparatorOptions, dataFields, extractorOptions, rendererOptions} from './part-options.js'
 import {workingTree} from './revisions.js'
 import type {Rows} from './use-extractions.js'
@@ -94,13 +95,9 @@ export function useParts({
     const renderers = rendererOptions(ownDefinition, others, builtins, pair.document, policy)
     const parts = overrides[projection] ?? {}
     const comparatorValue = parts.comparator ?? 'own'
-    const defaultComparator = comparatorValue === 'default' || (comparatorValue === 'own' && !ownRules)
-    const comparisonStatus =
-      pair.outcome.status === 'compared'
-        ? {kind: 'ok', text: 'OK', icon: <CircleCheck className="pj:text-added" />}
-        : pair.outcome.status === 'failed'
-          ? {kind: 'failed', text: 'Failed', icon: <CircleAlert className="pj:text-destructive" />}
-          : undefined
+    const ownBuiltin = builtinComparator(ownDefinition.comparator)
+    const defaultComparator = comparatorValue === 'default' || (comparatorValue === 'own' && !ownRules && !ownBuiltin)
+    const comparisonStatus = comparisonStatusOf(pair.outcome.status)
     return [
       {
         part: 'extractor',
@@ -124,12 +121,7 @@ export function useParts({
         extra: defaultComparator ? (
           <DefaultOrder
             dataFields={dataFields(pair.document)}
-            order={
-              parts.order ??
-              (comparatorValue === 'own' && typeof ownDefinition.comparator === 'object' && !('file' in ownDefinition.comparator)
-                ? ownDefinition.comparator.options?.order
-                : undefined)
-            }
+            order={parts.order ?? (comparatorValue === 'own' ? defaultComparatorOrder(ownDefinition.comparator) : undefined)}
             onOrder={order =>
               setOverrides(current => {
                 const next: PartOverrides = {...current[projection], comparator: 'default', order}
@@ -174,4 +166,10 @@ export function useParts({
     rendererPolicy,
   ])
   return {allDefinitions, ownDefinition, resetParts, writer, partRows}
+}
+
+/** The comparison's status beside the Comparator part: OK once compared, Failed when it failed, else none. */
+function comparisonStatusOf(status: ComparisonPair['outcome']['status']): PartRow['status'] {
+  if (status === 'compared') return {kind: 'ok', text: 'OK', icon: <CircleCheck className="pj:text-added" />}
+  return status === 'failed' ? {kind: 'failed', text: 'Failed', icon: <CircleAlert className="pj:text-destructive" />} : undefined
 }

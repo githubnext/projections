@@ -28,7 +28,7 @@ const NOTHING_SHOWN: &str = "Nothing is shown: no viewer is running for this rep
 /// Where the viewer runs.
 enum Target {
     Local(Arc<Shared>),
-    Remote(String),
+    Remote(registry::Record),
 }
 
 /// The viewer for one repository's service, started on demand.
@@ -65,16 +65,18 @@ impl Views {
         // A viewer this process started that was asked to stop (`projections view stop`, or one started with
         // --trust replacing it) is gone: another may answer for the repository now.
         if let Some(viewer) = local.take_if(|viewer| viewer.closing()) {
-            registry::remove(&root, viewer.url());
+            registry::remove(&root, viewer.url(), std::process::id());
             viewer.close().await;
         }
         if let Some(viewer) = local.as_ref() {
             return Ok(Some(Target::Local(viewer.shared.clone())));
         }
-        if let Some(record) = registry::live(&root, Duration::from_secs(3)).await
+        if let Some(record) = registry::live(&root, Duration::from_secs(3))
+            .await
+            .map_err(|error| error.to_string())?
             && record.pid != std::process::id()
         {
-            return Ok(Some(Target::Remote(record.url)));
+            return Ok(Some(Target::Remote(record)));
         }
         if !start {
             return Ok(None);
@@ -92,6 +94,7 @@ impl Views {
         .map_err(|error| format!("The viewer didn't start: {error:#}"))?;
         let record = registry::Record {
             url: viewer.url().to_owned(),
+            control: Some(viewer.control_key().to_owned()),
             pid: std::process::id(),
             trust: self.service.trusted(),
         };
@@ -112,8 +115,16 @@ impl Views {
         };
         match target {
             Target::Local(shared) => answer(&shared, name, input).await,
-            Target::Remote(url) => {
-                match client::request(&url, "POST", &format!("control/tool/{name}"), Some(input), Duration::from_secs(180)).await {
+            Target::Remote(record) => {
+                match client::request(
+                    record.endpoint(),
+                    "POST",
+                    &format!("control/tool/{name}"),
+                    Some(input),
+                    Duration::from_secs(180),
+                )
+                .await
+                {
                     Ok(response) if response.status == 200 => match response.json() {
                         Ok(value) => Outcome::from_json(&value),
                         Err(error) => Outcome::failure(format!("{error:#}")),
@@ -134,9 +145,11 @@ impl Views {
                 let view = shared.views.get(Some(name.as_str())).ok()?;
                 defaults(&shared, &view).await
             }
-            Target::Remote(url) => {
+            Target::Remote(record) => {
                 let path = format!("control/defaults?viewer={name}");
-                let response = client::request(&url, "GET", &path, None, Duration::from_secs(10)).await.ok()?;
+                let response = client::request(record.endpoint(), "GET", &path, None, Duration::from_secs(10))
+                    .await
+                    .ok()?;
                 parse_defaults(&response.json().ok()?)
             }
         }
@@ -145,7 +158,7 @@ impl Views {
     /// Stops the viewer this process started.
     pub async fn close(&self) {
         if let Some(viewer) = self.local.lock().await.take() {
-            registry::remove(self.service.repository(), viewer.url());
+            registry::remove(self.service.repository(), viewer.url(), std::process::id());
             viewer.close().await;
         }
     }
@@ -159,11 +172,12 @@ pub(super) fn defaults_json(defaults: &ViewDefaults) -> Value {
         "scenario": defaults.scenario,
         "parts": defaults.parts, "mode": defaults.mode, "progress": defaults.progress, "theme": defaults.theme,
         "width": defaults.width, "height": defaults.height, "definitionRevision": defaults.definition_revision,
-        "document": defaults.document, "documentBundle": defaults.document_bundle,
+        "document": defaults.document, "documentBundle": defaults.document_bundle, "surface": defaults.surface,
     })
 }
 
-fn parse_defaults(value: &Value) -> Option<ViewDefaults> {
+/// The defaults a host sends as `control/defaults` carries them (VS Code's `tools/defaults`).
+pub fn parse_defaults(value: &Value) -> Option<ViewDefaults> {
     Some(ViewDefaults {
         projection: value["projection"].as_str()?.to_owned(),
         title: value["title"].as_str().unwrap_or_default().to_owned(),
@@ -181,12 +195,13 @@ fn parse_defaults(value: &Value) -> Option<ViewDefaults> {
         definition_revision: value["definitionRevision"].as_str().map(str::to_owned),
         document: value["document"].as_str().map(str::to_owned),
         document_bundle: value["documentBundle"].as_str().map(str::to_owned),
+        surface: value["surface"].as_str().map(str::to_owned),
     })
 }
 
-/// The definition the viewer's projection has in the working tree.
-async fn definition(shared: &Shared, projection: &str) -> Value {
-    super::get(&shared.service, "/api/definitions?ref=working-tree")
+/// The definition the viewer's projection has at `revision`, the one the view applies.
+async fn definition(shared: &Shared, projection: &str, revision: &str) -> Value {
+    super::get(&shared.service, &format!("/api/definitions?ref={}", super::show::encode(revision)))
         .await
         .ok()
         .and_then(|list| {
@@ -206,7 +221,10 @@ pub(super) async fn defaults(shared: &Shared, view: &NamedView) -> Option<ViewDe
     let document = view.document();
     let definition = match &document {
         Some(opened) => crate::document_renderer::definition(&opened.document).clone(),
-        None => definition(shared, &projection).await,
+        None => {
+            let revision = state["description"]["definition"]["revision"].as_str().unwrap_or("working-tree");
+            definition(shared, &projection, revision).await
+        }
     };
     let page = &control["page"];
     let shown = page["summary"]["projection"]["id"] == projection.as_str();
@@ -231,6 +249,7 @@ pub(super) async fn defaults(shared: &Shared, view: &NamedView) -> Option<ViewDe
             .as_ref()
             .and_then(|opened| opened.bundle.as_ref())
             .map(|bundle| bundle.display().to_string()),
+        surface: None,
         projection,
     })
 }
@@ -326,6 +345,7 @@ async fn refresh(shared: &Shared, view: &NamedView) -> Outcome {
             return Outcome::failure(message);
         }
     } else {
+        super::show::redescribe(shared, view).await;
         view.state.send_modify(ViewState::refresh);
     }
     let pages = settled(shared, view, Duration::from_secs(120)).await;

@@ -35,9 +35,24 @@ fn split(url: &str) -> Result<(String, String)> {
     Ok((address.to_owned(), format!("/{path}")))
 }
 
-/// Sends one request to `path` under the viewer at `url`, within `limit`.
-pub async fn request(url: &str, method: &str, path: &str, body: Option<&Value>, limit: Duration) -> Result<Response> {
-    let (address, prefix) = split(url)?;
+/// A viewer as a client reaches it: its URL, and the key its control endpoints need (see
+/// [`super::CONTROL_KEY_SCHEME`]), which a page's own requests don't carry.
+#[derive(Clone, Copy)]
+pub struct Endpoint<'a> {
+    pub url: &'a str,
+    pub control: Option<&'a str>,
+}
+
+impl<'a> Endpoint<'a> {
+    /// The viewer at `url`, for requests a page makes too: without its control key.
+    pub fn page(url: &'a str) -> Self {
+        Self { url, control: None }
+    }
+}
+
+/// Sends one request to `path` under the viewer at `endpoint`, within `limit`; with its control key, when it has one.
+pub async fn request(endpoint: Endpoint<'_>, method: &str, path: &str, body: Option<&Value>, limit: Duration) -> Result<Response> {
+    let (address, prefix) = split(endpoint.url)?;
     let body = body.map(serde_json::to_vec).transpose()?;
     timeout(limit, async {
         let mut stream = TcpStream::connect(&address)
@@ -45,6 +60,9 @@ pub async fn request(url: &str, method: &str, path: &str, body: Option<&Value>, 
             .with_context(|| format!("No viewer answers at {address}"))?;
         let mut head =
             format!("{method} {prefix}{path} HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\nAccept: application/json, image/png\r\n");
+        if let Some(key) = endpoint.control {
+            head.push_str(&format!("Authorization: {} {key}\r\n", super::CONTROL_KEY_SCHEME));
+        }
         if let Some(body) = &body {
             head.push_str(&format!("Content-Type: application/json\r\nContent-Length: {}\r\n", body.len()));
         } else {
@@ -64,6 +82,32 @@ pub async fn request(url: &str, method: &str, path: &str, body: Option<&Value>, 
     })
     .await
     .context("The viewer didn't answer in time")?
+}
+
+/// The most a proof's answer is read to: a status line, a few headers and a digest's hex.
+const PROOF_RESPONSE_BYTES: u64 = 4 * 1024;
+
+/// Whether the server at `url`'s address proves it holds `token` (`GET /proof`, [`super::address::proof`]), asked
+/// without the token or the control key, so they go only to a server that does: a stale record's port may have been
+/// taken by another process, another user's included.
+pub async fn proves(url: &str, token: &str, limit: Duration) -> bool {
+    let Ok((address, _)) = split(url) else {
+        return false;
+    };
+    let challenge = super::address::new_challenge();
+    let answer = timeout(limit, async {
+        let mut stream = TcpStream::connect(&address).await.ok()?;
+        let head = format!("GET /proof?challenge={challenge} HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n");
+        stream.write_all(head.as_bytes()).await.ok()?;
+        let mut bytes = Vec::new();
+        (&mut stream).take(PROOF_RESPONSE_BYTES).read_to_end(&mut bytes).await.ok()?;
+        parse(&bytes).ok()
+    })
+    .await
+    .ok()
+    .flatten();
+    let expected = super::address::proof(token, &challenge);
+    answer.is_some_and(|answer| answer.status == 200 && std::str::from_utf8(&answer.body).ok().map(str::trim) == expected.as_deref())
 }
 
 fn parse(bytes: &[u8]) -> Result<Response> {
@@ -140,5 +184,49 @@ mod tests {
         let chunked = parse(b"HTTP/1.1 404 Not Found\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n").unwrap();
         assert_eq!((chunked.status, chunked.body.as_slice()), (404, b"abcde".as_slice()));
         assert!(parse(b"garbage").is_err());
+    }
+
+    /// A server on a free port that answers one request with what `answer` makes of its head, and hands the head back.
+    async fn answering(answer: fn(&str) -> String) -> (String, tokio::task::JoinHandle<String>) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let served = tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let mut head = vec![0; 1024];
+            let read = stream.read(&mut head).await.unwrap();
+            let head = String::from_utf8_lossy(&head[..read]).into_owned();
+            let body = answer(&head);
+            let response = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{body}", body.len());
+            stream.write_all(response.as_bytes()).await.unwrap();
+            head
+        });
+        (format!("http://127.0.0.1:{port}/{}/", "a".repeat(64)), served)
+    }
+
+    fn challenge_in(head: &str) -> &str {
+        let query = head.split_once("challenge=").unwrap().1;
+        query.split_once(' ').unwrap().0
+    }
+
+    #[tokio::test]
+    async fn only_a_server_holding_the_token_proves_it_and_neither_secret_is_sent() {
+        let token = "a".repeat(64);
+        let limit = Duration::from_secs(5);
+        let (url, served) = answering(|head| super::super::address::proof(&"a".repeat(64), challenge_in(head)).unwrap()).await;
+        assert!(proves(&url, &token, limit).await);
+        let head = served.await.unwrap();
+        assert!(head.starts_with("GET /proof?challenge="), "{head}");
+        assert!(!head.contains(&token), "the token is not sent: {head}");
+        assert!(
+            !head.to_ascii_lowercase().contains("control"),
+            "the control key is not sent: {head}"
+        );
+        // A process on the port without the token answers, but can't prove it holds it.
+        let (url, served) = answering(|head| super::super::address::proof(&"b".repeat(64), challenge_in(head)).unwrap()).await;
+        assert!(!proves(&url, &token, limit).await);
+        served.await.unwrap();
+        let (url, served) = answering(|_| "ok".to_owned()).await;
+        assert!(!proves(&url, &token, limit).await);
+        served.await.unwrap();
     }
 }

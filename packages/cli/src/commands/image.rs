@@ -1,4 +1,4 @@
-//! The image options of `show` and `compare` (`--png`, `--frames` and how they draw), and drawing a document with
+//! The image options of `show` and `compare` (`--png`, `--frames`, `--apng` and how they draw), and drawing a document with
 //! its real renderer in a headless browser; and `--html`, the document as one self-contained interactive page.
 
 use std::{
@@ -12,12 +12,12 @@ use clap::{Args, ValueEnum};
 use serde_json::{Value, json};
 
 use crate::{
-    assets, browser, html_export,
+    apng, assets, browser, html_export,
     runtime::{DefinitionSource, Runner},
     snapshot,
 };
 
-#[derive(Clone, Copy, ValueEnum)]
+#[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum Theme {
     Light,
     Dark,
@@ -41,9 +41,9 @@ pub enum ImageMode {
 
 #[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum ImageFrame {
-    /// One rounded card with a hairline border holding the renderer's content, its legend and the summary bar, transparent outside its corners; the image is as tall as the card, which hugs the content up to --height (without it, as tall as the content needs, up to 4096 CSS and 8192 device pixels); see --width for its width
+    /// One rounded card with a hairline border holding the renderer's content, its legend and the summary bar, transparent outside its corners; the image is the card's border box, sized as --width and --height say
     Card,
-    /// The renderer's content alone, edge to edge, without the legend or the summary bar
+    /// The renderer's content alone, edge to edge, without the legend or the summary bar, sized as --width and --height say
     None,
 }
 
@@ -55,20 +55,63 @@ pub enum FocusOn {
     All,
 }
 
+impl Theme {
+    fn name(self) -> &'static str {
+        match self {
+            Theme::Light => "light",
+            Theme::Dark => "dark",
+        }
+    }
+
+    fn snapshot(self) -> snapshot::Theme {
+        match self {
+            Theme::Light => snapshot::Theme::Light,
+            Theme::Dark => snapshot::Theme::Dark,
+        }
+    }
+}
+
+/// Where `--png FILE` writes the image in `theme` when it draws more than one: FILE's name with the theme before its
+/// extension, or at its end without one (`files.png` in dark is `files.dark.png`).
+fn themed_path(path: &Path, theme: Theme) -> PathBuf {
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    let name = match path.extension() {
+        Some(extension) => format!("{stem}.{}.{}", theme.name(), extension.to_string_lossy()),
+        None => format!("{stem}.{}", theme.name()),
+    };
+    path.with_file_name(name)
+}
+
 impl Png {
-    /// The viewport width: `--width`, else the narrowest a fitted snapshot is.
-    fn width(&self) -> u32 {
-        self.width.unwrap_or(snapshot::NARROWEST)
+    /// The image's size: each axis exact (`--width`, `--height`), capped (`--max-width`, `--max-height`) or hugging its
+    /// content; an error when an axis is given both ways.
+    fn size(&self) -> Result<snapshot::Size> {
+        Ok(snapshot::Size {
+            width: snapshot::Extent::given(self.width, self.max_width, "width")?,
+            height: snapshot::Extent::given(self.height, self.max_height, "height")?,
+        })
     }
 
-    /// The viewport height: `--height`, else 800.
-    fn height(&self) -> u32 {
-        self.height.unwrap_or(800)
+    /// The images `--png` writes: one for each `--theme`, in its order, at FILE itself for one theme, else at
+    /// `themed_path`.
+    fn images(&self) -> Vec<(Theme, PathBuf)> {
+        let Some(path) = &self.png else {
+            return Vec::new();
+        };
+        match self.theme.as_slice() {
+            [theme] => vec![(*theme, path.clone())],
+            themes => themes.iter().map(|theme| (*theme, themed_path(path, *theme))).collect(),
+        }
     }
 
-    /// Whether it writes anything with the document's renderer: an image, frames or a page.
+    /// Whether it writes anything with the document's renderer: an image, frames, an animation or a page.
     pub fn draws(&self) -> bool {
-        self.png.is_some() || self.frames.is_some() || self.html.is_some()
+        self.png.is_some() || self.plays() || self.html.is_some()
+    }
+
+    /// Whether it records the playback of a comparison: as frames, an animated PNG or both.
+    fn plays(&self) -> bool {
+        self.frames.is_some() || self.apng.is_some()
     }
 
     /// The focus `--focus`, `--entity` and `--fit` ask for.
@@ -85,34 +128,57 @@ impl Png {
 }
 
 #[derive(Args)]
-#[command(next_help_heading = "Image", group(clap::ArgGroup::new("image").args(["png", "frames"])))]
+#[command(
+    next_help_heading = "Image",
+    group(clap::ArgGroup::new("image").args(["png", "frames", "apng"]).multiple(true)),
+    group(clap::ArgGroup::new("playback").args(["frames", "apng"]).multiple(true))
+)]
 pub struct Png {
     /// Also draw it with its real renderer in a headless browser, to a new PNG FILE
-    #[arg(long, value_name = "FILE", conflicts_with = "frames")]
+    #[arg(long, value_name = "FILE", conflicts_with_all = ["frames", "apng"])]
     pub png: Option<PathBuf>,
     /// Also write it to a new self-contained HTML FILE that presents it with its real renderer, interactively, from file:// with no server or network. The image options don't apply to it
     #[arg(long, value_name = "FILE")]
     pub html: Option<PathBuf>,
-    /// Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, as PNG frames in the new directory DIR with frames.json, which lists each frame's file, progress, direction and duration; a hold is one frame
+    /// Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, to a new animated PNG FILE that loops forever and shows each frame for its duration; a hold is one frame. Browsers and GitHub play it; a viewer without animated PNG support shows its first frame
+    #[arg(long, value_name = "FILE", conflicts_with_all = ["progress", "side"])]
+    pub apng: Option<PathBuf>,
+    /// Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, as PNG frames in the new directory DIR with frames.json, which lists each frame's file, progress, direction and duration; a hold is one frame. --apng writes the same playback as one animated PNG
     #[arg(long, value_name = "DIR", conflicts_with_all = ["progress", "side"])]
     pub frames: Option<PathBuf>,
-    /// Frames a second that --frames samples playback at
-    #[arg(long, value_name = "FPS", default_value_t = 12.0, requires = "frames")]
+    /// Frames a second that --apng and --frames sample playback at
+    #[arg(long, value_name = "FPS", default_value_t = 12.0, requires = "playback")]
     pub fps: f64,
-    #[arg(long, value_enum, default_value = "light", requires = "image")]
-    pub theme: Theme,
+    /// The theme to draw in, or both, comma-separated (light,dark): both lays the image out once, in the first, and
+    /// redraws it in the second at the same size rather than drawing it again from scratch; --png FILE then writes one
+    /// image for each, the theme before FILE's extension (--png files.png writes files.light.png and files.dark.png)
+    #[arg(
+        long,
+        value_enum,
+        value_name = "THEME",
+        value_delimiter = ',',
+        default_value = "light",
+        requires = "image"
+    )]
+    pub theme: Vec<Theme>,
     /// How the image frames the renderer's content
     #[arg(long, value_enum, default_value = "card", requires = "image")]
     pub frame: ImageFrame,
     /// Fill outside the card's rounded corners with this #rgb or #rrggbb COLOR instead of transparency, for formats without alpha such as GIF
     #[arg(long, value_name = "COLOR", value_parser = snapshot::matte, requires = "image")]
     pub matte: Option<String>,
-    /// Viewport width in CSS pixels [default: 1280; with --frame card, content 1280 cuts off is drawn as wide as it is, up to 4000 CSS and 8192 device pixels, wider content scaled down to fit, with a warning when its text may be too small to read]; a given width is kept, with a warning when it cuts the content off
+    /// The image's width, exactly, in CSS pixels, including the card's border. Narrower content sits where its renderer puts it; wider content is scaled down to fit, on both axes, with a warning when its text may be too small to read [default: as wide as the content, up to 4000 CSS and 8192 device pixels; content that fills any width gets 1280]
     #[arg(long, requires = "image")]
     pub width: Option<u32>,
-    /// Viewport height in CSS pixels [default: 800]; with --frame card, the most the image is: --png crops it to the card, which hugs the renderer's content. Without it, a card grows to fit content that is taller, or that its renderer cuts off at its top or bottom, up to 4096 CSS and 8192 device pixels; with it, a warning says when that is cut off
+    /// The most the image's width is, in CSS pixels: it hugs the content up to this, scaling wider content down to fit. The summary bar wraps rather than hide counts
+    #[arg(long, value_name = "WIDTH", requires = "image")]
+    pub max_width: Option<u32>,
+    /// The image's height, exactly, in CSS pixels, including the card's border: the card fills it. Taller content is scaled down to fit, the same on both axes [default: as tall as the content, up to 4096 CSS and 8192 device pixels]
     #[arg(long, requires = "image")]
     pub height: Option<u32>,
+    /// The most the image's height is, in CSS pixels: it hugs the content up to this, scaling taller content down to fit
+    #[arg(long, value_name = "HEIGHT", requires = "image")]
+    pub max_height: Option<u32>,
     /// Device pixels per CSS pixel; 2 for high-density displays
     #[arg(long, default_value_t = 1.0, requires = "image")]
     pub scale: f64,
@@ -184,6 +250,14 @@ impl Drawn {
             .into()),
         }
     }
+
+    /// What drawing this and then `next` saved: the first incomplete image, if either is.
+    fn and(self, next: Drawn) -> Drawn {
+        match self {
+            Drawn::Complete => next,
+            incomplete => incomplete,
+        }
+    }
 }
 
 /// Writes an image to `path`, saying it did, and that it is incomplete when it isn't a `complete` capture.
@@ -225,7 +299,7 @@ pub(super) async fn draw_with(
             },
         )?;
     }
-    if png.png.is_none() && png.frames.is_none() {
+    if png.png.is_none() && !png.plays() {
         return Ok(Drawn::Complete);
     }
     let timeout = png.timeout.map_or_else(|| snapshot::paint_timeout(&document), Duration::from_secs);
@@ -252,44 +326,59 @@ pub(super) async fn draw_with(
         }),
         progress: png.progress,
         focus: png.focus(),
-        theme: match png.theme {
-            Theme::Light => snapshot::Theme::Light,
-            Theme::Dark => snapshot::Theme::Dark,
-        },
+        theme: png.theme[0].snapshot(),
         frame: match png.frame {
             ImageFrame::Card => snapshot::Frame::Card,
             ImageFrame::None => snapshot::Frame::None,
         },
         matte: png.matte.clone(),
-        width: png.width(),
-        height: png.height(),
+        size: png.size()?,
         scale: png.scale,
-        grow: png.height.is_none(),
-        fit_width: png.width.is_none() && png.frame == ImageFrame::Card,
         browser: browser::find(png.browser.as_deref())?,
         transport: browser::Transport::default(),
         sandbox: browser::Sandbox::chosen(png.browser_no_sandbox),
         timeout,
         cancel,
     };
-    if let Some(directory) = &png.frames {
+    if png.plays() {
         let recording = snapshot::record(request, 1000.0 / png.fps).await?;
         for notice in &recording.notices {
             eprintln!("projections: note: {notice}");
         }
-        write_frames(directory, &recording.frames)?;
-        eprintln!("Wrote {} frames to {}", recording.frames.len(), directory.display());
+        for warning in &recording.warnings {
+            eprintln!("projections: warning: {warning}");
+        }
+        if let Some(directory) = &png.frames {
+            write_frames(directory, &recording.frames)?;
+            eprintln!("Wrote {} frames to {}", recording.frames.len(), directory.display());
+        }
+        if let Some(path) = &png.apng {
+            write_apng(path.clone(), recording.frames).await?;
+        }
         return Ok(Drawn::Complete);
     }
-    let path = png.png.as_ref().expect("an image output");
-    let rendered = snapshot::render(request).await?;
-    for notice in &rendered.notices {
+    let images = png.images();
+    let also: Vec<snapshot::Theme> = images[1..].iter().map(|(theme, _)| theme.snapshot()).collect();
+    let rendered = snapshot::render_themes(request, &also, &browser::Pool::single_use()).await?;
+    // Every theme's image has the first's notices and warnings: only what differs is said again.
+    let (first, _) = rendered.split_first().expect("an image for each theme");
+    for notice in &first.notices {
         eprintln!("projections: note: {notice}");
     }
-    for warning in rendered.warnings.iter().chain(&rendered.incomplete) {
+    for warning in &first.warnings {
         eprintln!("projections: warning: {warning}");
     }
-    save(path, &rendered.png, rendered.incomplete.is_none())
+    let mut drawn = Drawn::Complete;
+    for ((_, path), image) in images.iter().zip(&rendered) {
+        for notice in image.notices.iter().filter(|notice| !first.notices.contains(notice)) {
+            eprintln!("projections: note: {notice}");
+        }
+        if let Some(incomplete) = &image.incomplete {
+            eprintln!("projections: warning: {incomplete}");
+        }
+        drawn = drawn.and(save(path, &image.png, image.incomplete.is_none())?);
+    }
+    Ok(drawn)
 }
 
 /// Writes the HTML export of `request` to the new file `path`, saying how large it is.
@@ -328,27 +417,51 @@ fn write_frames(directory: &Path, frames: &[snapshot::PlaybackFrame]) -> Result<
     crate::create_file(&directory.join("frames.json"), &manifest)
 }
 
+/// Writes recorded frames to the new animated PNG `path`, saying how many frames and bytes it holds.
+async fn write_apng(path: PathBuf, frames: Vec<snapshot::PlaybackFrame>) -> Result<()> {
+    let recorded = frames.len();
+    let animation = tokio::task::spawn_blocking(move || {
+        let frames: Vec<_> = frames
+            .iter()
+            .map(|frame| apng::Frame {
+                png: &frame.png,
+                duration_ms: frame.duration_ms,
+            })
+            .collect();
+        apng::encode(&frames, apng::FOREVER)
+    })
+    .await
+    .context("Animated PNG encoding task failed")??;
+    crate::create_file(&path, &animation.bytes)?;
+    eprintln!(
+        "Wrote {} ({} frames of {recorded} recorded, {})",
+        path.display(),
+        animation.frames,
+        html_export::size(animation.bytes.len())
+    );
+    Ok(())
+}
+
 /// Fails when the image options are out of range or don't apply.
 fn check_drawing(png: &Png, comparison: bool) -> Result<()> {
-    snapshot::validate_settings(
-        png.width(),
-        png.height(),
-        png.scale,
-        png.progress,
-        Duration::from_secs(png.timeout.unwrap_or(60)),
-    )?;
+    snapshot::validate_settings(png.size()?, png.scale, png.progress, Duration::from_secs(png.timeout.unwrap_or(60)))?;
     ensure!(
-        comparison || (png.mode.is_none() && png.progress.is_none() && png.side.is_none() && png.frames.is_none()),
-        "--mode, --progress, --side and --frames apply to comparisons"
+        comparison || (png.mode.is_none() && png.progress.is_none() && png.side.is_none() && !png.plays()),
+        "--mode, --progress, --side, --frames and --apng apply to comparisons"
     );
     ensure!(
-        png.frames.is_none() || matches!(png.mode, None | Some(ImageMode::Animated)),
-        "--frames draws the animated playback, not --mode side-by-side or diff"
+        !png.plays() || matches!(png.mode, None | Some(ImageMode::Animated)),
+        "--frames and --apng draw the animated playback, not --mode side-by-side or diff"
     );
     ensure!(
         png.fps.is_finite() && (1.0..=60.0).contains(&png.fps),
         "--fps must be between 1 and 60"
     );
+    ensure!(
+        png.theme.len() == 1 || (png.theme.len() == 2 && png.theme[0] != png.theme[1]),
+        "--theme names light or dark, or both once each"
+    );
+    ensure!(png.theme.len() == 1 || !png.plays(), "--frames and --apng draw one --theme");
     ensure!(
         comparison || !matches!(png.focus, Some(FocusOn::Changes)),
         "--focus changes applies to comparisons"
@@ -370,20 +483,35 @@ pub(super) fn ready_to_draw(png: &Png, comparison: Option<bool>) -> Result<()> {
             path.display()
         );
         ensure!(
-            png.png.as_ref() != Some(path) && png.frames.as_ref() != Some(path),
+            png.images().iter().all(|(_, image)| image != path) && ![&png.frames, &png.apng].contains(&&Some(path.clone())),
             "--html and the image need different paths"
         );
     }
-    if let Some(path) = png.png.as_ref().or(png.frames.as_ref()) {
-        if let Some(comparison) = comparison {
-            check_drawing(png, comparison)?;
-        }
+    let images: Vec<PathBuf> = png
+        .images()
+        .into_iter()
+        .map(|(_, path)| path)
+        .chain(png.frames.clone())
+        .chain(png.apng.clone())
+        .collect();
+    if images.is_empty() {
+        return Ok(());
+    }
+    png.size()?;
+    ensure!(
+        png.frames.is_none() || png.frames != png.apng,
+        "--frames and --apng need different paths"
+    );
+    if let Some(comparison) = comparison {
+        check_drawing(png, comparison)?;
+    }
+    for path in &images {
         ensure!(
             std::fs::symlink_metadata(path).is_err(),
             "{} already exists; images never overwrite files",
             path.display()
         );
-        browser::find(png.browser.as_deref())?;
     }
+    browser::find(png.browser.as_deref())?;
     Ok(())
 }

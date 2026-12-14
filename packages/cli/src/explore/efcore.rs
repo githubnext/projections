@@ -7,10 +7,18 @@ use std::path::Path;
 
 mod connection;
 
+use super::policies::Policy;
+use super::steps::Toolchain;
 use connection::Code;
 pub(super) use connection::{Connection, Read, SecretsId, Source};
 
 const EXTRACTOR: &str = "efcore-schema";
+
+/// Proposed for each project's contexts ([`super::dotnet::candidates`]).
+pub(super) const POLICIES: &[Policy] = &[Policy::template(EXTRACTOR)
+    .detect(|scan, matched| contexts(scan.id, scan.root, matched))
+    .propose(super::dotnet::projects)
+    .toolchain(Toolchain::DotNet)];
 
 /// The files of `matched` that declare a context class when `extractor` is
 /// `efcore-schema`, else `matched` unchanged.
@@ -22,7 +30,7 @@ pub(super) fn contexts<'a>(extractor: &str, root: &Path, matched: Vec<(&'a str, 
     let class = declaration();
     matched
         .into_iter()
-        .filter(|(_, file)| super::tetragon::read(&project.join(file)).is_some_and(|text| declares_context(&class, &text)))
+        .filter(|(_, file)| super::files::read(&project.join(file)).is_some_and(|text| declares_context(&class, &text)))
         .collect()
 }
 
@@ -103,7 +111,7 @@ fn body_end(source: &str, from: usize) -> usize {
 /// C# `text` with its comments and string and character literals (regular, verbatim, interpolated and raw) blanked,
 /// so only declarations are left to match. Each blanked character becomes as many spaces as its bytes, and lines are
 /// kept, so an index into it is the same index into `text`.
-fn code(text: &str) -> String {
+pub(super) fn code(text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
     let at = |index: usize| chars.get(index).copied();
     let mut code = String::with_capacity(text.len());

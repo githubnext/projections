@@ -17,9 +17,10 @@ import {identifier, keyed, variedBeyond, variedBeyondLabel, type EntityChange} f
 import {arrowHead, arrowHeadLength, arrowHeadStyle} from '../arrowhead.js'
 import {LegendContext} from './legend-context.js'
 import {surfaceMark} from '../surfaces.js'
-import {statusLabels, statusParts, type StatusPart} from '../emphasis.js'
+import {shownStatusParts, statusLabels, statusParts, type StatusPart} from '../emphasis.js'
 import {Icon, SvgIcon} from './icons.js'
 import {svgIcon, svgIconGap, svgPartGap, svgWordAdvance, type StatusChange} from '../svg-status.js'
+import {textAnchorShare} from '../constants.js'
 import {useDrawnPart} from './drawn-report.js'
 import {nothingDrawn} from '../drawn.js'
 import {isAnnounced, isDrawn} from '../policy/emphasis.js'
@@ -85,14 +86,32 @@ export function VariedMarker({emphasis = 1, change}: {emphasis?: number; change?
 /**
  * A change's status as an icon and a word per part (Added, Renamed and
  * Modified, …), tinted with the change color, so status never rests on color
- * alone. Fades with `emphasis` and is empty at 0. `boxed` gives each word its
- * own box (`.pk-status-word`), which a footer strip can end in an ellipsis.
+ * alone. Fades with `emphasis` and is empty at 0 (laid out unseen with `reserve`). `boxed` gives each word its
+ * own box (`.pk-status-word`), which a footer strip ends in an ellipsis where its parts don't fit, the whole status
+ * its tooltip.
  */
-function StatusText({change, emphasis, boxed = false}: {change: StatusChange; emphasis: number; boxed?: boolean}) {
-  const parts = isDrawn(emphasis) ? statusParts(change) : []
+function StatusText({
+  change,
+  emphasis,
+  boxed = false,
+  reserve = false,
+}: {
+  change: StatusChange
+  emphasis: number
+  boxed?: boolean
+  reserve?: boolean
+}) {
+  const {parts, drawn} = shownStatusParts(change, emphasis, reserve)
   if (!parts.length) return null
   return (
-    <span className="pk-status-text" style={{opacity: Math.min(1, emphasis)}} aria-hidden={!isAnnounced(emphasis)}>
+    <span
+      className="pk-status-text"
+      // Reserved while not drawn: laid out unseen, so a status that wraps keeps its height as it fades.
+      style={drawn ? {opacity: Math.min(1, emphasis)} : {visibility: 'hidden'}}
+      aria-hidden={!drawn || !isAnnounced(emphasis)}
+      // A footer's words may end in an ellipsis (status.css): its whole status is its tooltip.
+      {...(boxed && drawn ? {title: parts.map(part => part.label).join(', ')} : {})}
+    >
       {parts.map(part => (
         <span key={part.status} className={`pk-status-part ${part.status}`} data-change-status={part.status}>
           <Icon name={part.icon} />
@@ -139,7 +158,8 @@ export function ChangeFooter({
 export function ChangeStatus({change, emphasis, className}: {change: StatusChange; emphasis: number; className?: string}) {
   return (
     <span className={`pk-change-status${className ? ` ${className}` : ''}`} data-change-footer="" {...surfaceMark('status')}>
-      <StatusText change={change} emphasis={emphasis} />
+      {/* Its parts wrap where its holder grows (status.css), so they're laid out even while not drawn. */}
+      <StatusText change={change} emphasis={emphasis} reserve />
     </span>
   )
 }
@@ -300,7 +320,7 @@ export function SvgChangeStatus({
   )
   const spans = words.map(text => svgIcon + svgIconGap + width(text))
   const total = line(words)
-  const start = anchor === 'end' ? x - total : anchor === 'middle' ? x - total / 2 : x
+  const start = x - total * textAnchorShare[anchor]
   // Each part's left edge, its icon then its word, one after another.
   const lefts: number[] = []
   let cursor = start

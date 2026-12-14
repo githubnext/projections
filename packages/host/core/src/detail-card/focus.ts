@@ -1,7 +1,8 @@
 import {useCallback, useEffect, useRef, type RefObject} from 'react'
 import type {Row} from '../model.js'
-import type {Side} from '../modes.js'
+import {keptPaneSelector, type Side} from '../modes.js'
 import type {ProjectionController} from '../projection.js'
+import {keyboardSelectionMs} from '../constants.js'
 
 /** The element the card's opening focuses: its title. */
 const focusTarget = (card: HTMLElement) => card.querySelector<HTMLElement>('[data-detail-card-title]') ?? card
@@ -39,7 +40,14 @@ export function useCardFocus({projection, container, view, card, row, key, setDi
   const returnFocus = useCallback(() => {
     if (!card?.contains(document.activeElement)) return
     const back = focus.current.returnTo
-    if (back instanceof HTMLElement && back.isConnected && back !== document.body && !card.contains(back)) {
+    // Not into the before pane the stage keeps, hidden, while one frame shows: it takes no focus.
+    if (
+      back instanceof HTMLElement &&
+      back.isConnected &&
+      back !== document.body &&
+      !card.contains(back) &&
+      !back.closest(keptPaneSelector)
+    ) {
       back.focus({preventScroll: true})
       return
     }
@@ -114,7 +122,7 @@ export function useCardFocus({projection, container, view, card, row, key, setDi
     const state = focus.current
     const active = document.activeElement
     const keyboard =
-      performance.now() - state.keyboardAt < 1000 &&
+      performance.now() - state.keyboardAt < keyboardSelectionMs &&
       active instanceof HTMLElement &&
       active.tagName !== 'IFRAME' &&
       Boolean(container.current?.contains(active))

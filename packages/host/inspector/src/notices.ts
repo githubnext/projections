@@ -1,13 +1,11 @@
 import {extractionPresence, presenceChange, type ExtractionDocument} from '@githubnext/projections-schemas'
+import {noticeNamed, shortCommit} from './constants.js'
 
 /**
  * Notices for declared inputs a revision lacks (an extraction's `missingInputs`), worded exactly as the CLI words them
  * (`artifact::missing_input_notices`), so a comparison computed here and one the CLI saved say the same thing once.
  * `packages/schemas/fixtures/missing-input-notices.json` holds both to it.
  */
-
-/** At most this many missing inputs are named in a notice. */
-const maxNamed = 5
 
 /** `text` as an inline code span of protocol prose. */
 function code(text: string): string {
@@ -17,7 +15,7 @@ function code(text: string): string {
 /** How notices name an extraction's revision: `the working tree`, or the commit's first eight hex digits as code. */
 export function revisionName(document: ExtractionDocument): string {
   const revision = document.provenance.revision
-  return revision.kind === 'working-tree' ? 'the working tree' : code(revision.commit.slice(0, 8))
+  return revision.kind === 'working-tree' ? 'the working tree' : code(revision.commit.slice(0, shortCommit))
 }
 
 /** The declared inputs an extraction records as missing at its revision. */
@@ -27,7 +25,7 @@ export function missingInputs(document: ExtractionDocument | undefined): string[
 
 /** Missing inputs of one kind, as a notice names them: paths, which don't exist, or patterns (`src/*.ts`), which match no files. */
 interface Missing {
-  /** `a`, `a` and `b`, or `a`, `b` and `c`, and how many more past {@link maxNamed}, as code spans. */
+  /** `a`, `a` and `b`, or `a`, `b` and `c`, and how many more past {@link noticeNamed}, as code spans. */
   named: string
   one: boolean
   pattern: boolean
@@ -72,8 +70,8 @@ function missing(inputs: readonly string[]): Missing[] {
   return [false, true].flatMap(pattern => {
     const group = inputs.filter(input => isPattern(input) === pattern)
     if (!group.length) return []
-    const names = group.slice(0, maxNamed).map(code)
-    if (group.length > maxNamed) names.push(`${group.length - maxNamed} more`)
+    const names = group.slice(0, noticeNamed).map(code)
+    if (group.length > noticeNamed) names.push(`${group.length - noticeNamed} more`)
     const named = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '')
     return [{named, one: group.length === 1, pattern}]
   })

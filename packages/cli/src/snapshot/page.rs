@@ -28,7 +28,7 @@ pub struct PageRequest {
 
 /// Captures the viewer's page once it shows the view settled.
 pub async fn page(request: PageRequest) -> Result<Snapshot> {
-    validate_settings(request.width, request.height, 1.0, None, request.timeout)?;
+    validate_settings(super::Size::exact(request.width, request.height), 1.0, None, request.timeout)?;
     let separator = if request.url.contains('?') { '&' } else { '?' };
     let options = Capture {
         url: format!("{}{separator}capture", request.url),
@@ -45,10 +45,21 @@ pub async fn page(request: PageRequest) -> Result<Snapshot> {
         zoom: 1.0,
         projection: String::new(),
         hug: false,
-        grow: false,
-        fit_width: false,
+        size: super::Size::exact(request.width, request.height),
+        widened: None,
+        image: None,
+        bound: None,
+        fills: false,
+        grow_limit: None,
         focusable: false,
+        whole: false,
+        entity: None,
+        framed: false,
+        missed: false,
         snapshot: false,
+        also: Vec::new(),
+        themed: Vec::new(),
+        lent: Duration::ZERO,
         timeout: request.timeout,
         cancel: Arc::new(AtomicBool::new(false)),
     };

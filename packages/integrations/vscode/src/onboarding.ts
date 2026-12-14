@@ -3,6 +3,7 @@ import {decodeRunnerResponse} from '@githubnext/projections-schemas/runner'
 import type {Runner} from './runner.js'
 import {byTitle} from './projections/definitions.js'
 import {parseWrite, refusal, type ExploreCandidate, type OnboardingArguments, type OnboardingFile, type OnboardingWrite} from './writes.js'
+import {keptPreviews, statusConflict, statusOk} from './constants.ts'
 
 /** The scheme of the preview documents a diff shows: the files' current and proposed contents, read-only. */
 export const previewScheme = 'projections-preview'
@@ -22,7 +23,9 @@ export class PreviewDocuments implements vscode.TextDocumentContentProvider {
   add(folder: vscode.Uri, files: readonly OnboardingFile[]): [vscode.Uri, vscode.Uri, vscode.Uri][] {
     const preview = this.next++
     // Previews are small; only the latest few are kept.
-    for (const key of [...this.contents.keys()].filter(candidate => Number(vscode.Uri.parse(candidate).path.split('/')[1]) < preview - 8)) {
+    for (const key of [...this.contents.keys()].filter(
+      candidate => Number(vscode.Uri.parse(candidate).path.split('/')[1]) < preview - keptPreviews,
+    )) {
       this.contents.delete(key)
     }
     return files.map(file => {
@@ -39,7 +42,7 @@ export class PreviewDocuments implements vscode.TextDocumentContentProvider {
 /** The repository's candidates not yet adopted. */
 async function candidates(runner: Pick<Runner, 'request'>): Promise<ExploreCandidate[]> {
   const response = await runner.request({method: 'GET', path: '/api/explore'})
-  if (response.status !== 200) throw new Error(`Could not list the candidates: ${refusal(response)}`)
+  if (response.status !== statusOk) throw new Error(`Could not list the candidates: ${refusal(response)}`)
   return decodeRunnerResponse('explore', response.body).candidates.filter(candidate => !candidate.adopted)
 }
 
@@ -68,7 +71,7 @@ async function previewAndWrite({
 }): Promise<OnboardingWrite | undefined> {
   for (;;) {
     const response = await runner.request({method: 'POST', path, body: {...body, dryRun: true}})
-    if (response.status !== 200) throw new Error(refusal(response))
+    if (response.status !== statusOk) throw new Error(refusal(response))
     const preview = parseWrite(response.body)
     const changed = preview.files.filter(file => file.changed)
     if (!changed.length) {
@@ -85,7 +88,7 @@ async function previewAndWrite({
     )
     if (choice !== 'Write') return undefined
     const written = await runner.request({method: 'POST', path, body: {...body, digest: preview.digest}})
-    if (written.status === 409) {
+    if (written.status === statusConflict) {
       const again = await vscode.window.showWarningMessage(
         `Projections: the files changed since the preview, so nothing was written.`,
         {modal: true},
@@ -94,7 +97,7 @@ async function previewAndWrite({
       if (again === 'Preview Again') continue
       return undefined
     }
-    if (written.status !== 200) throw new Error(refusal(written))
+    if (written.status !== statusOk) throw new Error(refusal(written))
     return parseWrite(written.body)
   }
 }
@@ -144,7 +147,7 @@ export async function adopt(
     title: `Adopt ${ids.join(', ')}`,
     detail: preview =>
       preview.bookmarked?.length !== undefined && preview.bookmarked.length > 0
-        ? `Bookmarks ${preview.bookmarked.length} change${preview.bookmarked.length === 1 ? '' : 's'} from the latest sweep.`
+        ? `Bookmarks ${preview.bookmarked.length} ${preview.bookmarked.length === 1 ? 'change' : 'changes'} from the latest sweep.`
         : '',
     write: args.write !== false,
   })

@@ -1,4 +1,4 @@
-import {customComparator} from '@githubnext/projections-schemas'
+import {builtinComparator, customComparator} from '@githubnext/projections-schemas'
 import type {ProjectionFailure} from '../protocol.js'
 import type {DefinitionPolicy, InvalidDefinition, Definition} from './definitions.ts'
 
@@ -59,6 +59,9 @@ export function changeCount(summary: TabSummary): number | undefined {
     .reduce((total, [, count]) => total + (Number.isFinite(count) ? count : 0), 0)
 }
 
+/** What a row says of one revision by its tab's status: extracted, or extracting; any other, not extracted. */
+const singleStates: Partial<Record<NonNullable<TabSummary['status']>, string>> = {ok: 'extracted', extracting: 'extracting…'}
+
 /**
  * What a projection's row says: "3 changes", "no change", "needs trust", "failed", or "not compared" before a tab
  * compares it. On one revision (Now: no comparison) it says "extracted" once a tab showed it, else "not extracted".
@@ -79,9 +82,9 @@ export function statusText({
   if (invalid) return 'failed'
   if (summary?.status === 'failed' || summary?.error) return 'failed'
   if (summary?.status === 'trust' || (policy?.requiresTrust && !executionAuthorized)) return 'needs trust'
-  if (single) return summary?.status === 'ok' ? 'extracted' : summary?.status === 'extracting' ? 'extracting…' : 'not extracted'
+  if (single) return singleStates[summary?.status ?? 'idle'] ?? 'not extracted'
   const count = summary ? changeCount(summary) : undefined
-  if (count !== undefined) return count === 0 ? 'no change' : `${count} change${count === 1 ? '' : 's'}`
+  if (count !== undefined) return count === 0 ? 'no change' : `${count} ${count === 1 ? 'change' : 'changes'}`
   if (summary?.status === 'extracting') return 'comparing…'
   return 'not compared'
 }
@@ -99,9 +102,10 @@ export function parts(definition: Definition): {part: 'extractor' | 'comparator'
             : {}),
         }
   const comparatorFile = customComparator(definition.comparator)?.file
+  const builtin = builtinComparator(definition.comparator)?.builtin
   const comparator = comparatorFile
     ? {part: 'comparator' as const, label: comparatorFile, file: comparatorFile}
-    : {part: 'comparator' as const, label: 'default'}
+    : {part: 'comparator' as const, label: builtin ?? 'default'}
   const renderer =
     typeof definition.renderer === 'string'
       ? {part: 'renderer' as const, label: definition.renderer}

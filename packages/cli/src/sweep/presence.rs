@@ -18,6 +18,13 @@ pub fn of(before: &Value, after: &Value) -> Option<&'static str> {
     matches!(change, Transition::Added | Transition::Removed | Transition::Absent).then(|| change.name())
 }
 
+/// Whether one revision's extraction lacks what the projection describes: it reports it `absent`, or names missing
+/// inputs and has no items ([`projections_engine::presence::read_side`]).
+pub fn lacks(side: &Value) -> bool {
+    projections_engine::presence::read_side(&side["extraction"], "")
+        .is_ok_and(|side| side.presence == projections_engine::SidePresence::Absent)
+}
+
 /// Sets a cell's `presence` ([`of`]), when its change isn't one with what the projection describes on both sides.
 pub fn mark(cell: &mut Value, before: &Value, after: &Value) {
     if let Some(presence) = of(before, after) {

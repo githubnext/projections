@@ -4,7 +4,19 @@
     "noEmit": true,
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["node"],
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    // Built-ins' libraries (./extractors/*) and their tests use these exports by their public names: this package's
+    // source. The TypeScript helper's loader and facts, which ./extractors/* bundle, are source too, so declarations of
+    // them are emitted rather than read as an installed package's.
+    "paths": {
+      "@githubnext/projections-sdk/decomposition": ["./src/decomposition.ts"],
+      "@githubnext/projections-sdk/decomposition/testing": ["./src/decomposition-testing.ts"],
+      "@githubnext/projections-sdk/extractor": ["./src/extractor.ts"],
+      "@githubnext/projections-sdk/extractors/effect-di": ["./src/extractors/effect-di.ts"],
+      "@githubnext/projections-sdk/extractors/nestjs-di": ["./src/extractors/nestjs-di.ts"],
+      "@githubnext/projections-typescript-support/effect": ["../extractors/typescript-support/src/effect/index.ts"],
+      "@githubnext/projections-typescript-support/nestjs": ["../extractors/typescript-support/src/nestjs/index.ts"]
+    }
   },
   "include": ["src/**/*.ts", "tsdown.config.ts"]
 }

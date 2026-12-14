@@ -1,7 +1,11 @@
 import type {Extraction} from './types.js'
 import {record} from './shared.js'
 
-export const compareIds = (left: string, right: string): number => (left < right ? -1 : left > right ? 1 : 0)
+/** IDs in code-unit order. */
+export function compareIds(left: string, right: string): number {
+  if (left < right) return -1
+  return left > right ? 1 : 0
+}
 
 /** Stable domain-value identity spelling, not extraction canonicalization or hashing. */
 export function stableJson(value: unknown): string {

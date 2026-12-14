@@ -376,6 +376,33 @@ fn a_development_build_outside_its_checkout_has_no_sdk_to_give_a_renderer() {
     );
 }
 
+/// A pack directory's tarball for a development build is the one packed with the build's own version when there is
+/// one, so each build's SDK has a name of its own and a lockfile written against an earlier build's can't fail its
+/// integrity check; else the one `npm pack` names for the package's version. As init finds it, so do doctor and check.
+#[test]
+fn a_development_build_prefers_the_tarball_packed_with_its_own_version() {
+    let development = "0.4.1-dev.95b0822";
+    let packs = tempfile::tempdir().unwrap();
+    let released = packs.path().join(format!("githubnext-projections-sdk-{VERSION}.tgz"));
+    let own = packs.path().join(format!("githubnext-projections-sdk-{development}.tgz"));
+    fs::write(&released, b"packed").unwrap();
+    assert_eq!(package::directory_tarball(packs.path(), development), released);
+    fs::write(&own, b"packed").unwrap();
+    assert_eq!(package::directory_tarball(packs.path(), development), own);
+    assert_eq!(package::directory_tarball(packs.path(), VERSION), released);
+    let executable = tempfile::tempdir().unwrap();
+    let shipped = executable.path().join(SHIPPED_PACKAGES);
+    fs::create_dir(&shipped).unwrap();
+    fs::rename(&own, shipped.join(format!("githubnext-projections-sdk-{development}.tgz"))).unwrap();
+    assert_eq!(
+        matching_sdk(development, None, Some(executable.path()), None),
+        MatchingSdk::Local {
+            tarball: shipped.join(format!("githubnext-projections-sdk-{development}.tgz")),
+            found: LocalSdk::Shipped,
+        }
+    );
+}
+
 #[test]
 fn a_renderer_on_another_sdk_is_told_the_matching_tarball_this_machine_has() {
     let file = format!("githubnext-projections-sdk-{VERSION}.tgz");
@@ -657,6 +684,53 @@ fn a_new_custom_extractors_definition_pins_the_newest_token_estimator() {
     assert_eq!(custom["tokens"], json!({"estimator": projections_tokens::latest()}));
     let builtin = init_with("deps", Extractor::Builtin("workspace-dependencies".into()));
     assert!(builtin.get("tokens").is_none(), "{builtin}");
+}
+
+#[test]
+fn a_built_in_comparator_follows_the_extractor_and_a_repository_comparator_stays() {
+    let repository = tempfile::tempdir().unwrap();
+    let options = |extractor: Extractor| Options {
+        root: repository.path().to_path_buf(),
+        id: Some("api".into()),
+        title: None,
+        extractor: Some(extractor),
+        renderer: None,
+        comparator: false,
+        definition_directory: ".github/projections".into(),
+        checkout: None,
+        skills: Default::default(),
+    };
+    let path = repository.path().join(".github/projections/api.json");
+    let definition = || serde_json::from_str::<Value>(&fs::read_to_string(&path).unwrap()).unwrap();
+    let write = |comparator: &str| {
+        fs::write(
+            &path,
+            format!(r#"{{"id": "api", "extractor": "go-public-api", "renderer": "api", "comparator": {comparator}}}"#),
+        )
+        .unwrap();
+    };
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+
+    // A command or starter extractor writes no api/v0 facts for it to read.
+    for extractor in [
+        Extractor::Command(json!(["node", "x.mjs"])),
+        Extractor::Starter(Some(Language::Node)),
+    ] {
+        write(r#""api-compatibility""#);
+        init(options(extractor)).unwrap();
+        assert!(definition().get("comparator").is_none(), "{}", definition());
+    }
+    // Another public-API extractor names it again; one without it leaves the default comparator.
+    write(r#"{"builtin": "api-compatibility", "options": {"ecosystem": "go"}}"#);
+    init(options(Extractor::Builtin("rust-public-api".into()))).unwrap();
+    assert_eq!(definition()["comparator"], "api-compatibility");
+    write(r#""api-compatibility""#);
+    init(options(Extractor::Builtin("workspace-dependencies".into()))).unwrap();
+    assert!(definition().get("comparator").is_none(), "{}", definition());
+    // A comparator file is the repository's own.
+    write(r#""tools/api.comparator.yaml""#);
+    init(options(Extractor::Builtin("rust-public-api".into()))).unwrap();
+    assert_eq!(definition()["comparator"], "tools/api.comparator.yaml");
 }
 
 #[test]

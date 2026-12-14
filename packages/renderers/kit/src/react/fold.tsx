@@ -4,9 +4,10 @@ import {ChevronsDownUp, ChevronsUpDown} from 'lucide'
 import {foldList, keptBeyondScope, type ChangesScope, type Folded} from '../scope.js'
 import {useScopeKept} from './shell/scope.js'
 import {surfaceMark} from '../surfaces.js'
-import {listedMark} from '../counts.js'
+import {kindCountText, listedMark} from '../counts.js'
 import {useDrawnItem} from './drawn-report.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
+import type {SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
 import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
 
 /** Which folds the person opened (`useFoldState`), until the scope's shown items change, and how to open or close one. */
@@ -69,6 +70,8 @@ export function useFolds<T>(
 export function Fold({
   count,
   noun,
+  singular,
+  kind,
   open = false,
   onToggle,
   as: Element = 'div',
@@ -76,13 +79,9 @@ export function Fold({
   className,
   id,
   presents,
+  label: said,
 }: {
   count: number
-  /**
-   * The bare plural noun for the folded items, for example `declarations`. The fold adds "unchanged" itself: passing
-   * `unchanged declarations` would read "12 unchanged unchanged declarations".
-   */
-  noun: string
   /** Whether the run is open, its items listed after the fold. */
   open?: boolean | undefined
   onToggle: () => void
@@ -93,11 +92,15 @@ export function Fold({
   id?: string | undefined
   /** The IDs of the items it folds, presented while it is closed (with `id`). */
   presents?: readonly string[] | undefined
-}) {
+  /**
+   * What the fold says in place of "12 unchanged declarations", for a run that isn't of unchanged items, such as one
+   * revision's items past a list's limit ("95 more tools"). Open, the fold reads "Hide " before it.
+   */
+  label?: string | undefined
+} & FoldWords) {
   // Closed, it is one thing drawn in the place of the run it folds; open, its items are, and it is their control.
   useDrawnItem(false, !open)
-  warnUnchangedNoun(noun)
-  const label = `${open ? 'Hide ' : ''}${count.toLocaleString()} unchanged ${noun}`
+  const label = said === undefined ? foldWords(count, open, noun, kind, singular) : `${open ? 'Hide ' : ''}${said}`
   const button = (
     <button type="button" className="pk-fold-button" onClick={onToggle} aria-expanded={open} title={open ? label : `Show ${label}`}>
       <FoldGlyph open={open} />
@@ -147,6 +150,37 @@ export function FoldGlyph({open}: {open: boolean}) {
 
 const warned = new Set<string>()
 /** Warns once per noun that already starts with "unchanged", since the fold adds it itself. */
+/**
+ * How a fold names what it folds: the bare plural noun for them (`noun`), for example `declarations`, with its declared
+ * `singular` for a fold of one (never derived: without it, one is said in the plural), or, with none declared for them,
+ * their `kind` exactly as written, which it counts as `declaration (12) unchanged` (`kindCountText`).
+ * The fold adds "unchanged" itself: a `noun` of `unchanged declarations` would read "12 unchanged unchanged declarations".
+ */
+export type FoldWords =
+  | {noun: string; singular?: string | undefined; kind?: undefined}
+  | {kind: string; noun?: undefined; singular?: undefined}
+
+/** How a band names cards of `kinds`: one kind's declared plural, else that kind as written; cards of several, `items`. */
+export function bandWords(kinds: ReadonlySet<string>, noun: (kind: string) => SummaryNoun | undefined): FoldWords {
+  const [kind, ...others] = kinds
+  if (kind === undefined || others.length) return {noun: 'items'}
+  const words = noun(kind)
+  return words ? {noun: words.plural, singular: words.singular} : {kind}
+}
+
+/**
+ * A fold's label: `12 unchanged declarations` (`1 unchanged declaration` with a declared `singular`), else
+ * `declaration (12) unchanged`; open, `Hide 12 unchanged declarations` or `Hide unchanged declaration (12)`.
+ */
+function foldWords(count: number, open: boolean, noun: string | undefined, kind: string | undefined, singular?: string): string {
+  if (noun === undefined) {
+    const counted = kindCountText(count, kind ?? '', undefined)
+    return open ? `Hide unchanged ${counted}` : `${counted} unchanged`
+  }
+  warnUnchangedNoun(noun)
+  return `${open ? 'Hide ' : ''}${count.toLocaleString()} unchanged ${count === 1 && singular ? singular : noun}`
+}
+
 function warnUnchangedNoun(noun: string) {
   if (!/^unchanged\b/iu.test(noun.trim()) || warned.has(noun)) return
   warned.add(noun)

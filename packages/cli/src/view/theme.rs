@@ -70,11 +70,39 @@ const CHATGPT: &str = r##"{
   }
 }"##;
 
+/// T3 Code's in-app browser, in its default theme, sampled from the app's own
+/// window: the canvas the chat and the browser panel share, its primary and
+/// muted text and the rules between its panes (each also its source's value:
+/// zinc and neutral greys, and white at 8% on black). Its primary blue, which
+/// a screenshot doesn't show, comes from its source. The families are the
+/// system ones its fonts fall back to, since a seed loads none. Light or dark
+/// follows the app, which tells the pane which it shows.
+const T3CODE: &str = r##"{
+  "light": {
+    "background": "#fcfcfc",
+    "text": "#18181b",
+    "muted": "#71717b",
+    "border": "#e4e4e7",
+    "accent": "#1b4ed8",
+    "sans": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif",
+    "mono": "ui-monospace, \"SF Mono\", \"SFMono-Regular\", Menlo, Consolas, \"Liberation Mono\", monospace"
+  },
+  "dark": {
+    "background": "#000000",
+    "text": "#f5f5f5",
+    "muted": "#a1a1a1",
+    "border": "#141414",
+    "accent": "#346bf1",
+    "sans": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif",
+    "mono": "ui-monospace, \"SF Mono\", \"SFMono-Regular\", Menlo, Consolas, \"Liberation Mono\", monospace"
+  }
+}"##;
+
 /// The built-in seeds, by name: apps that show the viewer but can't give it
 /// their colors.
-pub const PRESETS: &[(&str, &str)] = &[("claude", CLAUDE), ("chatgpt", CHATGPT)];
+pub const PRESETS: &[(&str, &str)] = &[("claude", CLAUDE), ("chatgpt", CHATGPT), ("t3code", T3CODE)];
 
-/// A theme seed from `--theme`: a built-in seed's name (`claude`, `chatgpt`), inline JSON
+/// A theme seed from `--theme`: a built-in seed's name (`claude`, `chatgpt`, `t3code`), inline JSON
 /// (starting with `{`), else a JSON file's path (a file named like a built-in
 /// seed is `./claude`). Returns its compact JSON, the value of the page's
 /// `?theme=`.
@@ -268,6 +296,8 @@ mod tests {
         let seed: Value = serde_json::from_str(&read("claude").unwrap()).unwrap();
         assert_eq!(seed["dark"]["background"], "#191919");
         assert_eq!(seed["light"]["background"], "#ffffff");
+        let seed: Value = serde_json::from_str(&read("t3code").unwrap()).unwrap();
+        assert_eq!(seed["dark"]["background"], "#000000");
         // Every built-in seed is one the page accepts, in both modes.
         for (name, _) in PRESETS {
             let seed: Value = serde_json::from_str(&read(name).unwrap()).unwrap();

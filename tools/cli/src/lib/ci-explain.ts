@@ -4,6 +4,7 @@
 import type {RepoFacts} from './ci-facts.ts'
 import {executions, type CiPlan, type Execution} from './ci-plan.ts'
 import {changes, holds, resolveGroups, type CiRules, type Context, type When} from './ci-rules.ts'
+import {changedPathsShown, fewItems} from '../constants.ts'
 
 export interface Trace {
   holds: boolean
@@ -13,7 +14,6 @@ export interface Trace {
 
 export interface Explanation {
   full: string[]
-  queue: string[]
   files: {path: string; class: string; rule: string}[]
   touched: string[]
   /** Each reached workspace or crate that isn't touched, with the chain of dependencies back to a touched one. */
@@ -25,14 +25,23 @@ export interface Explanation {
   checks: Execution[]
 }
 
-const few = (items: readonly string[], limit = 4) =>
+const few = (items: readonly string[], limit = fewItems) =>
   items.length > limit ? `${items.slice(0, limit).join(', ')} and ${items.length - limit} more` : items.join(', ')
+
+/** Whether a matrix job's entry runs: the plan lists the entries it runs, and a job it doesn't plan runs none. */
+const matrixRuns = (planned: boolean | string[] | undefined, entry: string) => Array.isArray(planned) && planned.includes(entry)
 
 /** The chain from a reached unit back to the touched one it depends on: [unit, via, …, touched]. */
 function chain(plan: CiPlan, unit: string): string[] {
   const path = [unit]
   for (let via = plan.dependants[unit]; via !== undefined; via = plan.dependants[via]) path.push(via)
   return path
+}
+
+/** What a change to the files a fact names is, by the fact. */
+const changedFacts: Record<'coverage' | 'mutants', string> = {
+  coverage: 'changes a file a coverage gate watches',
+  mutants: 'changes a file a cargo-mutants configuration examines',
 }
 
 export function planContext(plan: CiPlan, rules: CiRules, facts: RepoFacts): Context {
@@ -64,11 +73,7 @@ export function trace(when: When, context: Context, plan: CiPlan): Trace {
     }
   }
   if ('changes' in when) {
-    const what = Array.isArray(when.changes)
-      ? `changes ${few(when.changes, 6)}`
-      : when.changes.facts === 'coverage'
-        ? 'changes a file a coverage gate watches'
-        : 'changes a file a cargo-mutants configuration examines'
+    const what = Array.isArray(when.changes) ? `changes ${few(when.changes, changedPathsShown)}` : changedFacts[when.changes.facts]
     const hits = context.paths.filter(path => changes(when.changes, context, path))
     return leaf(hits.length ? `${what}: ${few(hits)}` : what)
   }
@@ -91,26 +96,24 @@ export function traceLines(item: Trace, depth = 0): string[] {
 export function explain(plan: CiPlan, rules: CiRules, facts: RepoFacts): Explanation {
   const context = planContext(plan, rules, facts)
   const full = plan.full.length ? [`Everything runs: ${plan.full.join('; ')}`] : undefined
-  // A merge queue run: the queue's jobs by their own `when`, everything else left out.
-  const outside = plan.queue.length ? [`✗ not in the merge queue's subset: ${plan.queue.join('; ')}`] : undefined
   // A job limited to other events never runs for this one, full run or not, whatever its `when`.
   const traced = (job: string, when: When) => {
     const events = rules.jobs[job]?.events
     if (events && !events.includes(plan.event)) return [`✗ runs for ${events.join(', ')} only, not ${plan.event}`]
-    return full ?? (outside && !rules.queue?.jobs.includes(job) ? outside : traceLines(trace(when, context, plan)))
+    return full ?? traceLines(trace(when, context, plan))
   }
   const jobs = Object.entries(rules.jobs).flatMap(([job, definition]) =>
     'when' in definition
       ? [{check: job, runs: plan.jobs[job] === true, why: traced(job, definition.when)}]
       : definition.matrix.map(entry => ({
           check: `${job} (${entry.name})`,
-          runs: (plan.jobs[job] as string[]).includes(entry.name),
+          runs: matrixRuns(plan.jobs[job], entry.name),
           why: traced(job, entry.when),
         })),
   )
   const suites = facts.browserSuites.map(({path, uses}) => {
     const runs = plan.suites.includes(path)
-    if (full ?? outside) return {suite: path, runs, why: full ?? outside ?? []}
+    if (full) return {suite: path, runs, why: full}
     const why: string[] = []
     const reachedBy = [path, ...uses].filter(unit => context.reached.has(unit))
     for (const unit of reachedBy) {
@@ -128,7 +131,6 @@ export function explain(plan: CiPlan, rules: CiRules, facts: RepoFacts): Explana
   })
   return {
     full: plan.full,
-    queue: plan.queue,
     files: plan.files.map(({path, class: fileClass, rule}) => ({path, class: fileClass, rule})),
     touched: plan.changed,
     reached: Object.keys(plan.dependants).map(unit => ({unit, through: chain(plan, unit).slice(1)})),

@@ -26,20 +26,32 @@ below.
 
 - **A Git repository** with some history—merged pull requests, or at least a few
   commits.
-- **[GitHub CLI](https://cli.github.com)** (`gh`), signed in (`gh auth status`),
-  so you can download and verify the CLI binary.
+- **[GitHub CLI](https://cli.github.com)** (`gh`), to verify the CLI binary's
+  attestation, and `curl` to download it.
 
 ## Step 1: Install the CLI
 
 Your coding agent, your terminal, and CI all run the same self-contained
-`projections` CLI. Download the release asset for your platform, verify its
-attestation, and place it on your `PATH`:
+`projections` CLI. Download the release asset for your platform with its
+`.sha256` and its attestation bundle, verify it, and place it on your `PATH`, as
+[Install the CLI](install.md#download-and-verify) shows:
 
 ```sh
-gh release download --repo githubnext/projections --pattern 'gh-projections-darwin-arm64*'
-gh attestation verify gh-projections-darwin-arm64 --repo githubnext/projections
-install -m 755 gh-projections-darwin-arm64 ~/.local/bin/projections
-projections --version
+asset=gh-projections-darwin-arm64
+repo=https://github.com/githubnext/projections
+tag=$(curl -fsS -o /dev/null -w '%{redirect_url}' "$repo/releases/latest")
+tag=${tag##*/}
+for file in "$asset" "$asset.sha256" "$asset.sigstore.json"; do
+  curl -fsSL -o "$file" "$repo/releases/download/$tag/$file"
+done
+shasum -a 256 --check "$asset.sha256" &&
+  gh attestation verify "$asset" --hostname github.com --repo githubnext/projections \
+    --bundle "$asset.sigstore.json" --source-ref "refs/tags/$tag" \
+    --cert-identity "$repo/.github/workflows/release-approval.yml@refs/tags/$tag" \
+    --format json > verified.json &&
+  jq -e 'length > 0 and all(.[]; .verificationResult.signature.certificate.sourceRepositoryIdentifier == "1457238537")' verified.json &&
+  install -m 755 "$asset" ~/.local/bin/projections &&
+  projections --version
 ```
 
 See [Install the CLI](install.md) for every platform's asset, installer scripts,
@@ -126,7 +138,9 @@ Each projection gets one of these signals, listed best first:
 A projection whose every extraction failed, counting the changes outside its
 relevance hints, gets no signal: its status is `blocked`, with its first error.
 It can't run here as defined, whether or not explore predicted what it needs, so
-it is never `ready` and `quiet`, and `adopt` skips it.
+it is never `ready` and `quiet`, and `adopt` skips it. A projection that fails
+the same way on 3 consecutive revisions has the rest of its revisions skipped,
+and the sweep says so in a note.
 
 In a busy repository, the last 20 changes might cover only a few hours, so every
 projection looks quiet. Pass `--since` to widen the window:

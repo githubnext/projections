@@ -89,7 +89,7 @@ export async function agents() {
       'This file guides you, a coding agent, to install the Projections CLI on this machine for the person you are helping.',
       [
         'Check whether it is already installed: `projections --version`. If it prints a version, you are done.',
-        'Download and verify the release asset for this platform as described below. Never skip verification. If `gh` fails with HTTP 403, follow “When `gh` gets a 403” to download and verify without a token.',
+        'Download the release asset for this platform, its `.sha256` and its `.sigstore.json` bundle with `curl` and no token, and verify it as described below: the checksum, then `gh attestation verify --bundle` with the exact signer, the tag and the repository ID. Never skip verification, and never use the GitHub API to download or verify it.',
         'Put it on the PATH as `projections`, in a directory in the person’s home directory unless they ask otherwise.',
         'Verify: `projections --version` prints a version.',
       ],
@@ -101,8 +101,10 @@ ${await agentBody('docs/setup/install.md')}`,
       'This file guides you, a coding agent, to find the projections that apply to this repository, try them on its recent pull requests, and help the person choose which to keep and add to CI. You work with the Projections tools or the `projections` CLI, and show the person the projections yourself in the Projections viewer, a page on this machine that you drive and they watch. Nothing is written until they choose.',
       [
         'Prefer the Projections tools when you have them: in VS Code’s agent the Projections extension offers them, and an MCP client gets them from `projections mcp` (an MCP server over standard input and output; add it as a stdio server run in this repository). They do each step below and answer in short text; writes preview first and write only once confirmed (over MCP, call again with the preview’s `confirm` token after the person agrees). Otherwise use the CLI commands below.',
-        `Check the CLI: \`projections --version\`. If it is missing, install it by following ${install}.`,
-        "Propose: the `explore` tool, or `projections explore --list --json`, lists the projections whose built-in extractors apply here, each with the files that suggested it and what it `needs` first (configuration, an install such as the repository's own TypeScript, a build of a package it imports, or the network it downloads from as it extracts): do that, or leave it out.",
+        `Check the CLI before you run \`projections\` yourself (a command, the viewer or an MCP server; the VS Code extension's tools use the CLI it bundles): \`projections --version\`, and use that installed \`projections\`; never build Projections from source to set up or view projections (only when you're working on Projections itself does its \`AGENTS.md\` say when a source build is needed). If it is missing, install it by following ${install}.`,
+        'Propose: the `explore` tool, or `projections explore --list --json`, lists the projections whose built-in extractors apply here, each with the files that suggested it and what it `needs` first ' +
+          "(configuration, an install such as the repository's own TypeScript, a build of a package it imports, or the network it downloads from as it extracts): do that, or leave it out. " +
+          "A candidate whose files a projection of the repository's own command already reads, by that projection's `execution.scope`, is listed in `notProposed` instead, naming it: `projections adopt <id>` still adopts it.",
         'Sweep: the `sweep` tool, or `projections explore --sweep --json-lines`, runs each one on the last 20 changes into this branch (its first-parent commits, each merge or squash one change; `--last N` for more). ' +
           'In a busy repository those may span only hours, leaving every projection `quiet`: check the changes’ dates and sweep again with `--since 30d`, which spreads the changes across that window. Projections that run repository code are skipped unless you pass `--trust`; ask the person first. ' +
           'Each projection sweeps its own sample: of the window’s changes (`window`), those that touch the files it reads (`touching`: the paths its `execution.scope` names; ' +
@@ -130,6 +132,7 @@ ${await agentBody('docs/setup/install.md')}`,
           'A candidate whose every extraction failed, those outside its relevance hints included, has `status` `blocked` and no `signal`: ' +
           'it can’t run here as defined, whatever explore predicted (a repository’s own code generation, a package it never installed). ' +
           'Report its `error`, the first of them, never as ready or quiet; `adopt` skips it, and `-p <id>` sweeps it again once that’s fixed. ' +
+          'A projection that fails the same way on 3 consecutive revisions has its other revisions skipped, and the sweep says so in a note. ' +
           'A candidate whose `needs` explore already reports as unmet (an install, such as the repository’s own TypeScript, or a need marked `blocking`) isn’t swept at all: its row is `blocked` with those `needs`, its `error` saying what meets them. ' +
           'Report what it needs and the command that meets it, and offer to run that and sweep it with `-p <id>`, which sweeps it anyway; and the pull requests where several changed. ' +
           'A change Renovate, Dependabot or a release bot made is marked `bot` and counts a quarter as much in the ranking (the sweep says how many there were). ' +
@@ -157,7 +160,7 @@ ${await agentBody('docs/setup/quick-start.md')}`,
       ['projections help authoring (packages/cli/templates/SKILL.md)'],
       'This file guides you, a coding agent, to build a Projections projection for this repository: an extractor that reads the system the person described, presented by a renderer that fits it. The person’s request says what the projection should show.',
       [
-        `Check the CLI: \`projections --version\`. If it is missing, install it by following ${install}.`,
+        `Check the CLI before you run \`projections\` yourself (a command, the viewer or an MCP server; the VS Code extension's tools use the CLI it bundles): \`projections --version\`, and use that installed \`projections\`; never build Projections from source to set up or view projections (only when you're working on Projections itself does its \`AGENTS.md\` say when a source build is needed). If it is missing, install it by following ${install}.`,
         'Scaffold: `projections init <id>`, with a short ID for what the person wants to see (for example `service-map`). ' +
           'It writes the definition, a starter extractor in this project’s toolchain and the projections skill, which holds the guide below, in the skills directory the repository already uses (else `.agents/skills/`), and prints where. ' +
           'Tell the person where it went; if the repository keeps its skills somewhere else, pass `--skills-dir DIR`, and if they don’t want the skill, `--no-skill`. ' +

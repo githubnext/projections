@@ -56,17 +56,26 @@ function beside(anchor: Element, rect: DOMRect, {width, box, room, clampX, clamp
   const menu = anchor.closest('.phv-overlay')?.getBoundingClientRect() ?? rect
   const right = menu.right - 2
   const left = menu.left - box.width + 2
-  const inPlace = right + box.width > width - margin && left < margin
-  const x = inPlace ? menu.left : right + box.width <= width - margin ? right : left
+  const fitsRight = right + box.width <= width - margin
+  const inPlace = !fitsRight && left < margin
+  // Beside the menu, to its right when that fits, else to its left; over it when neither side fits.
+  const side = fitsRight ? right : left
+  const x = inPlace ? menu.left : side
   // The first item level with the item it opens from (the menu's padding and border above it).
   const y = inPlace ? menu.top : rect.top - 5
   return {style: {left: clampX(x), top: clampY(y), maxHeight: room}, inPlace}
 }
 
+/** Where a menu under its anchor starts: aligned to the anchor's end, centred on it, or else aligned to its start. */
+function alignedX(rect: DOMRect, placement: Placement, width: number): number {
+  if (placement === 'below-end') return rect.right - width
+  if (placement === 'below-center') return rect.left + (rect.width - width) / 2
+  return rect.left
+}
+
 /** Under the anchor, or over it when there is more room there. */
 function belowOrAbove(rect: DOMRect, placement: Placement, {height, box, natural, clampX}: Frame): Placed {
-  const x =
-    placement === 'below-end' ? rect.right - box.width : placement === 'below-center' ? rect.left + (rect.width - box.width) / 2 : rect.left
+  const x = alignedX(rect, placement, box.width)
   const gap = 2
   const below = Math.max(0, height - margin - rect.bottom - gap)
   const above = Math.max(0, rect.top - gap - margin)

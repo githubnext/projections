@@ -1,0 +1,14 @@
+{
+  "name": "@githubnext/projections-example-mermaid",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "A script that draws a comparison's changes as a Mermaid flowchart",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

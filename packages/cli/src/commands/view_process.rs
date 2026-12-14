@@ -5,10 +5,11 @@ use std::{path::Path, time::Duration};
 
 use anyhow::{Context, Result, bail, ensure};
 
-use crate::view::{client, registry};
+use crate::view::{client, handover, registry};
 
-/// The viewer running for the repository at `root`, if one answers; a stale record is removed.
-pub(super) async fn running_viewer(root: &Path) -> Option<registry::Record> {
+/// The viewer running for the repository at `root`, if one answers; a stale record is removed, and one an earlier
+/// version started is an error (`registry::live`).
+pub(super) async fn running_viewer(root: &Path) -> Result<Option<registry::Record>> {
     registry::live(root, Duration::from_secs(5)).await
 }
 
@@ -26,16 +27,16 @@ pub(super) fn same_port(record: &registry::Record, port: Option<u16>) -> Result<
     Ok(())
 }
 
-/// Stops the viewer `record` names and waits until its URL no longer answers, so its port is free.
+/// Stops the viewer `record` names and waits until it no longer proves it holds its token at its URL, so its port is
+/// free. The wait asks without the token or the control key (`client::proves`): once the viewer has let the port go,
+/// another process may have it.
 pub(super) async fn stop_viewer(root: &Path, record: &registry::Record) -> Result<()> {
-    let response = client::request(&record.url, "POST", "control/stop", None, Duration::from_secs(10)).await?;
+    let (_, token) = record.address().context("The viewer's record names no token")?;
+    let response = client::request(record.endpoint(), "POST", "control/stop", None, Duration::from_secs(10)).await?;
     ensure!(response.status == 200, "The viewer refused to stop ({})", response.status);
     for _ in 0..100 {
-        if client::request(&record.url, "GET", "control/state", None, Duration::from_secs(1))
-            .await
-            .is_err()
-        {
-            registry::remove(root, &record.url);
+        if !client::proves(&record.url, &token, Duration::from_secs(1)).await {
+            registry::remove(root, &record.url, record.pid);
             return Ok(());
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
@@ -43,10 +44,67 @@ pub(super) async fn stop_viewer(root: &Path, record: &registry::Record) -> Resul
     bail!("The viewer at {} didn't stop", record.url)
 }
 
+/// A viewer this process replaces in place (`view --trust` replacing one running without trust), and its listening
+/// socket, when it handed it over.
+pub(super) struct Replaced {
+    record: registry::Record,
+    handover: Option<handover::Handover>,
+}
+
+/// The first step of replacing the viewer `record` names, if any, in place: it hands over its listening socket and
+/// keeps serving on it until [`stop_replaced`], so its port is never free and its token stays only its own (see
+/// [`handover`]). Taken before this process starts anything else (its service's watchers and builds), so no process it
+/// starts can inherit the socket. A viewer that can't hand it over (an earlier version's) is replaced without it;
+/// one that already handed it to another replacement is left to that one.
+pub(super) async fn take_socket(record: Option<registry::Record>) -> Result<Option<Replaced>> {
+    let Some(record) = record else {
+        return Ok(None);
+    };
+    eprintln!("Replacing the viewer running without trust.");
+    let handover = match handover::take(&record).await {
+        Ok(handover) => Some(handover),
+        Err(error) if error.is::<handover::HandedOver>() => bail!(
+            "Another projections view --trust is already replacing the viewer running without trust: use the one it starts (projections view current)"
+        ),
+        Err(error) => {
+            eprintln!("projections: the viewer running without trust didn't hand over its port, so the new one has a new link: {error:#}");
+            None
+        }
+    };
+    Ok(Some(Replaced { record, handover }))
+}
+
+/// The second step, once this process is ready to serve: stops the viewer [`take_socket`] took the socket of, and
+/// gives the socket and token to serve on. A viewer that didn't hand over is stopped too, and the answer is `None`:
+/// once its port has been free, whoever took it meanwhile may have caught the token, so the replacement has a new one.
+pub(super) async fn stop_replaced(root: &Path, replaced: Option<Replaced>) -> Result<Option<handover::Handover>> {
+    let Some(Replaced { record, handover }) = replaced else {
+        return Ok(None);
+    };
+    if let Some(handover) = handover {
+        // It still serves, on the socket both now hold, until it is told to stop.
+        let stopped = client::request(record.endpoint(), "POST", "control/stop", None, Duration::from_secs(10)).await;
+        if stopped.is_ok_and(|response| response.status == 200) {
+            registry::remove(root, &record.url, record.pid);
+            return Ok(Some(handover));
+        }
+        // Dropped, the handed-over socket leaves the port to the viewer, as it was.
+        eprintln!("projections: the viewer running without trust didn't stop as it handed over its port");
+    }
+    // It may have stopped meanwhile (its idle exit).
+    if let Some(running) = running_viewer(root).await?.filter(|running| running.pid == record.pid) {
+        stop_viewer(root, &running).await?;
+    }
+    Ok(None)
+}
+
 /// Starts `projections view` in the background for this project of `root`,
 /// stopping itself when idle, and returns its URL once it is recorded and
-/// answers. With `trust`, it replaces a viewer running without trust. It listens on `port`, else the project's kept one.
-pub(super) async fn start_viewer(root: &Path, trust: bool, port: Option<u16>) -> Result<String> {
+/// answers, with the record that says how to reach it. With `trust`, it replaces a viewer running without trust. It
+/// listens on `port`, else the project's kept one.
+pub(super) async fn start_viewer(root: &Path, trust: bool, port: Option<u16>) -> Result<registry::Record> {
+    // Said here, since the viewer's own output goes nowhere.
+    crate::view::frame_ancestors_from_environment()?;
     let mut command = std::process::Command::new(std::env::current_exe()?);
     // The same project as this command's, which a viewer started at the repository's root wouldn't find again.
     let project = crate::project::prefix();
@@ -80,11 +138,11 @@ pub(super) async fn start_viewer(root: &Path, trust: bool, port: Option<u16>) ->
     keep_standard_handles();
     let mut child = command.spawn().context("Cannot start the viewer")?;
     for _ in 0..300 {
-        if let Some(record) = running_viewer(root).await
+        if let Some(record) = running_viewer(root).await?
             && record.pid == child.id()
         {
             eprintln!("Started the Projections viewer: {}", record.url);
-            return Ok(record.url);
+            return Ok(record);
         }
         if let Some(status) = child.try_wait()? {
             bail!("The viewer stopped as it started ({status})");
@@ -113,8 +171,10 @@ fn keep_standard_handles() {
     }
 }
 
-/// Opens `url` in the default browser.
+/// Opens `url` in the default browser, through a launch page ([`crate::view::launch::write`]): the URL, with its token, is in no process's arguments
+/// (another user can read those: `/proc` on Linux, `ps` elsewhere), neither the opener's nor a browser it starts.
 pub(super) fn open_browser(url: &str) -> Result<()> {
+    let page = crate::view::launch::write(&crate::cache::base()?, url)?;
     let mut command = if cfg!(target_os = "macos") {
         std::process::Command::new("open")
     } else if cfg!(windows) {
@@ -125,7 +185,7 @@ pub(super) fn open_browser(url: &str) -> Result<()> {
         std::process::Command::new("xdg-open")
     };
     command
-        .arg(url)
+        .arg(&page)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())

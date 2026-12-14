@@ -1,6 +1,7 @@
 use crate::configuration::configures_root;
 use crate::expressions::{references, text};
-use crate::values::sensitive_name;
+use crate::values::{sensitive_name, values};
+use std::collections::BTreeMap;
 
 fn paths(source: &str) -> Vec<String> {
     let expression = hcl::edit::parser::parse_expr(source).unwrap();
@@ -70,4 +71,59 @@ fn only_secret_sounding_names_are_sensitive() {
     ] {
         assert!(!sensitive_name(name), "{name}");
     }
+}
+
+fn block_values(source: &str) -> BTreeMap<String, String> {
+    let body = hcl::edit::parser::parse_body(source).unwrap();
+    let mut out = BTreeMap::new();
+    values(&body, "", &mut out);
+    out
+}
+
+fn pairs(entries: &[(&str, &str)]) -> BTreeMap<String, String> {
+    entries
+        .iter()
+        .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+        .collect()
+}
+
+#[test]
+fn a_lone_nested_block_keeps_its_keys_when_a_second_is_added() {
+    let one = block_values("ingress {\n  from_port = 443\n}\n");
+    assert_eq!(one, pairs(&[("ingress[0].from_port", "443")]));
+    let two = block_values("ingress {\n  from_port = 443\n}\ningress {\n  from_port = 80\n}\n");
+    assert_eq!(two, pairs(&[("ingress[0].from_port", "443"), ("ingress[1].from_port", "80")]));
+    // Every key the lone block had is still there, unchanged: only the new block's are added.
+    assert!(one.iter().all(|(key, value)| two.get(key) == Some(value)));
+    // Nested and labelled blocks are numbered the same way, lone or not.
+    assert_eq!(
+        block_values("dynamic \"route\" {\n  for_each = var.routes\n  content {\n    cidr_block = route.value\n  }\n}\n"),
+        pairs(&[
+            ("dynamic.route[0].for_each", "var.routes"),
+            ("dynamic.route[0].content[0].cidr_block", "route.value"),
+        ])
+    );
+}
+
+#[test]
+fn removing_or_reordering_unnamed_blocks_shifts_the_later_ones() {
+    let three = block_values("ingress {\n  from_port = 22\n}\ningress {\n  from_port = 80\n}\ningress {\n  from_port = 443\n}\n");
+    // Removing the middle block: the last one takes its number, so it reads as the middle one modified and the last removed.
+    let without_middle = block_values("ingress {\n  from_port = 22\n}\ningress {\n  from_port = 443\n}\n");
+    assert_eq!(
+        without_middle,
+        pairs(&[("ingress[0].from_port", "22"), ("ingress[1].from_port", "443")])
+    );
+    assert_eq!(three["ingress[0].from_port"], without_middle["ingress[0].from_port"]);
+    assert!(!without_middle.contains_key("ingress[2].from_port"));
+    // Reordering: each block takes its new position's number, so the same blocks read as modified.
+    let reordered = block_values("ingress {\n  from_port = 443\n}\ningress {\n  from_port = 22\n}\ningress {\n  from_port = 80\n}\n");
+    assert_eq!(
+        reordered,
+        pairs(&[
+            ("ingress[0].from_port", "443"),
+            ("ingress[1].from_port", "22"),
+            ("ingress[2].from_port", "80"),
+        ])
+    );
 }

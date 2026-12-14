@@ -3,15 +3,16 @@ import type {Affected} from './affected.ts'
 import {TOOLS} from './invocation.ts'
 import {cliBinary, unmet} from './needs.ts'
 import {linkProblems} from './links.ts'
-import {inDependencyOrder, readmeProblems, type Unit} from './packages.ts'
+import {crateName, inDependencyOrder, npmName, readmeProblems, type Unit, unitsAt} from './packages.ts'
 import {parseConsidered, parseFormatCheck, parseProblems, parseStalePages, tail, type Problem} from './problems.ts'
 import {display, onPath, posix, run, type Command} from './repo.ts'
 import {fastTypecheck, lintPlan, npm} from './typed-gates.ts'
 import {versionProblems} from './release-check.ts'
-import {changelogProblems} from './changelog.ts'
+import {changelogProblems, fragmentDirectory, fragmentFiles} from './changelog.ts'
+import {releaseSince} from './release-fragments.ts'
 import {spawnSync} from 'node:child_process'
 import {existsSync} from 'node:fs'
-import {goToolOutputBytes} from '../constants.ts'
+import {filesShownPerCommand, gateProblemLimit, goToolOutputBytes} from '../constants.ts'
 import {join} from 'node:path'
 
 export {TOOLS}
@@ -23,6 +24,8 @@ export interface GateContext {
   files?: readonly string[] | undefined
   /** `check --fast`: only what changed, without building it or its dependants. */
   fast?: boolean | undefined
+  /** The commit the change is compared with (`--since`, else the merge base), when there is one. */
+  base?: string | undefined
 }
 
 /** Commands to run (`note` says what they leave out), a reason to skip, or a check done in process. */
@@ -48,15 +51,13 @@ function affectedWorkspaces(context: GateContext, script: string): Unit[] {
   const affected = context.affected
   if (!affected) return []
   const paths = inDependencyOrder(context.units, [...affected.changed, ...affected.dependants])
-  return paths
-    .map(path => context.units.find(unit => unit.path === path)!)
-    .filter(unit => unit.kinds.includes('npm') && unit.scripts.includes(script))
+  return unitsAt(context.units, paths).filter(unit => unit.kinds.includes('npm') && unit.scripts.includes(script))
 }
 
 function workspaceCommands(context: GateContext, script: string): Plan {
   const units = affectedWorkspaces(context, script)
   return units.length
-    ? {commands: units.map(unit => npm('run', script, '--workspace', unit.names[0]!))}
+    ? {commands: units.map(unit => npm('run', script, '--workspace', npmName(unit)))}
     : {skip: `no affected workspace has a ${script} script`}
 }
 
@@ -67,11 +68,26 @@ const affectedCrates = (context: GateContext, changedOnly = false) =>
         unit.kinds.includes('crate') &&
         [...(context.affected?.changed ?? []), ...(changedOnly ? [] : (context.affected?.dependants ?? []))].includes(unit.path),
     )
-    .map(unit => unit.names.at(-1)!)
+    .map(crateName)
 
 /** The Go modules to check: every one, or those the change touches. */
 const goModules = (context: GateContext) =>
   context.units.filter(unit => unit.kinds.includes('go') && (!context.affected || context.affected.changed.includes(unit.path)))
+
+/** A release (the release version differs from the base's) leaves no fragment in changelog.d/; any other change passes. */
+function releaseFragmentsPlan(context: GateContext): Plan {
+  if (!context.base) return {skip: 'no base commit to compare the release version with'}
+  const release = releaseSince(context.root, context.base)
+  if (!release) return {skip: 'not a release: the release version is unchanged'}
+  return {
+    internal: () =>
+      fragmentFiles(context.root).map(file => ({
+        file,
+        line: undefined,
+        message: `This change releases ${release.to} (from ${release.from}), but this fragment is still in ${fragmentDirectory}/: it merged after the release's bump, so its change would ship in ${release.to} without its note. Run ${TOOLS} version ${release.to} again on the release branch to fold it into CHANGELOG.md`,
+      })),
+  }
+}
 
 /** gofmt and go vet over each Go module, as problems; without Go, a problem in CI and a skip elsewhere. */
 function goPlan(context: GateContext): Plan {
@@ -183,6 +199,19 @@ export const gates: Gate[] = [
     fix: 'node tools/scripts/check-machines.mjs --update',
   },
   {
+    name: 'built-ins',
+    fast: true,
+    description:
+      'Each built-in is a thin composition of public, typed utilities, or still pending in .built-ins.yaml, which only shrinks (npm run check:built-ins)',
+    // The base revision is what pending may only shrink from.
+    plan: context => ({
+      commands: [
+        {argv: ['node', '--test', 'tools/scripts/check-built-ins.test.mjs']},
+        {argv: ['node', 'tools/scripts/check-built-ins.mjs', ...(context.base ? ['--base', context.base] : [])]},
+      ],
+    }),
+  },
+  {
     name: 'tsdoc',
     description: 'Every public TypeScript symbol has a documentation comment (npm run check:tsdoc)',
     plan: context =>
@@ -227,6 +256,14 @@ export const gates: Gate[] = [
       'Every changelog fragment in changelog.d/ names a section and holds one-line list items, and CHANGELOG.md has no Unreleased section (npm run check:changelog)',
     plan: context => ({internal: () => changelogProblems(context.root)}),
     fix: `${TOOLS} changelog`,
+  },
+  {
+    name: 'release-fragments',
+    fast: true,
+    description:
+      'A change to the release version (a release) leaves no fragment in changelog.d/, so none merged after its bump misses its notes (npm run check:release-fragments)',
+    plan: releaseFragmentsPlan,
+    fix: `${TOOLS} version <version>`,
   },
   {
     name: 'format',
@@ -298,12 +335,10 @@ export const gates: Gate[] = [
     fast: true,
     description: 'Unfiltered TypeScript in every workspace (npm run typecheck); with --fast, only the changed workspaces',
     after: ['build'],
-    plan: context =>
-      context.fast
-        ? fastTypecheck(context)
-        : context.affected
-          ? workspaceCommands(context, 'typecheck')
-          : {commands: [npm('run', 'typecheck')]},
+    plan: context => {
+      if (context.fast) return fastTypecheck(context)
+      return context.affected ? workspaceCommands(context, 'typecheck') : {commands: [npm('run', 'typecheck')]}
+    },
   },
   {
     name: 'lint',
@@ -409,7 +444,7 @@ export function bound(problems: readonly Problem[], limit: number): {problems: P
 }
 
 /** A command for display, with long file lists shortened. */
-export function abbreviate(command: Command, keep = 4): string {
+export function abbreviate(command: Command, keep = filesShownPerCommand): string {
   const files = command.argv.filter(word => /\.\w+$/u.test(word) && !word.startsWith('-'))
   if (files.length <= keep) return display(command)
   const shown = new Set(files.slice(0, keep))
@@ -431,7 +466,7 @@ export async function runGate(
       gate: gate.name,
       status: problems.length ? 'fail' : 'pass',
       durationMs: Date.now() - started,
-      ...(problems.length ? bound(problems, options.limit ?? 5) : {}),
+      ...(problems.length ? bound(problems, options.limit ?? gateProblemLimit) : {}),
     }
   }
   const commands: string[] = []
@@ -448,7 +483,7 @@ export async function runGate(
         status: 'fail',
         durationMs: Date.now() - started,
         commands,
-        ...bound(problems, options.limit ?? 5),
+        ...bound(problems, options.limit ?? gateProblemLimit),
         ...(problems.length ? {} : {tail: tail(ran.output)}),
         ...(gate.fix ? {fix: gate.fix} : {}),
         ...(plan.note ? {reason: plan.note} : {}),

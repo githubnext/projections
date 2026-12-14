@@ -334,7 +334,7 @@ impl<'a> GitHub<'a> {
         }
         let target = base.join(id.to_string());
         crate::cache::private_directory(base)?;
-        if !target.join(super::MANIFEST).is_file() {
+        if !target.join(&super::CONTRACT.manifest).is_file() {
             let staging = tempfile::Builder::new().prefix(".staging-").tempdir_in(base)?;
             let directory = staging.path().to_string_lossy().into_owned();
             let repository = format!("{}/{}", self.host, self.repository);
@@ -357,9 +357,9 @@ impl<'a> GitHub<'a> {
         }
         // A run with no artifact is `None`; an artifact without its manifest is broken, not absent.
         ensure!(
-            target.join(super::MANIFEST).is_file(),
+            target.join(&super::CONTRACT.manifest).is_file(),
             "Run {id}'s projections artifact has no {}: it isn't a Projections CI artifact, or it didn't download whole",
-            super::MANIFEST
+            super::CONTRACT.manifest
         );
         // The record, not the artifact's own manifest, says whose run it is,
         // and on what basis its workflow was accepted.

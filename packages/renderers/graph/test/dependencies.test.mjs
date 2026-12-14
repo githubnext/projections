@@ -8,6 +8,7 @@ import {
   createGraphTransition,
   followContext,
   extractionModel,
+  fieldLines,
   isChanged,
   sampleSpline,
   scheduleSteps,
@@ -15,10 +16,19 @@ import {
   stepEnds,
 } from '@githubnext/projections-renderer-kit'
 import {compareVersions, shownVersionOf, versionStatus} from '../node_modules/.cache/test/dependencies/versions.js'
-import {dependencyFacts} from '../node_modules/.cache/test/dependencies/facts.js'
 import {dependencyView} from '../node_modules/.cache/test/dependencies/model.js'
 import {dependencyContext} from '../node_modules/.cache/test/dependencies/scope.js'
 import {reachNote} from '../node_modules/.cache/test/dependencies/view.js'
+import {packageFields} from '../node_modules/.cache/test/dependencies/package-fields.js'
+import {importNote} from '../node_modules/.cache/test/dependencies/import-names.js'
+import {displayKind, isCompactSummary} from '../node_modules/.cache/test/dependencies/kinds.js'
+import {dependencyFacts, dependencyNouns} from '../node_modules/.cache/test/dependencies/facts.js'
+import {drawnNouns} from '../node_modules/.cache/test/dependencies/drawn-nouns.js'
+import {foldLabel} from '@githubnext/projections-renderer-kit/policy'
+import {namedGroups} from '../node_modules/.cache/test/dependencies/groups.js'
+import {isNeighbourGroup} from '../../kit/dist/scope-neighbourhood.js'
+import {subsetContext} from '../../kit/dist/scope-context.js'
+import {transitionTiming} from '../../kit/dist/graph-transition/timing.js'
 
 const engine = createNativeEngine()
 const fixture = name => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'))
@@ -36,7 +46,8 @@ test('one revision shows the roots and their direct dependencies, with transitiv
   assert.ok(!view.direct.has('workspace:@shop/web'), 'a workspace member stays a root')
   assert.ok(!ids(view).includes('package:body-parser'))
   const express = viewRow(view, 'transitive:package:express')
-  assert.match(express.after.label, /^\d+ more packages$/u)
+  // Counting no change, it is compact and says they are transitive in its label (`isCompactSummary`).
+  assert.match(express.after.label, /^\d+ transitive packages$/u)
   assert.equal(express.status, 'unchanged')
   // Every installed package is either a card or counted in exactly one summary.
   const external = extraction.entities.filter(entity => entity.kind === 'external-package').length
@@ -65,7 +76,8 @@ test('expanding a package shows what it pulls in; all shows every package and no
   // The summary's card stays, with the same ID and edge, to collapse what it counted.
   const summary = viewRow(closed, 'transitive:package:express').after
   const collapse = viewRow(expanded, 'transitive:package:express').after
-  assert.equal(collapse.label, `Collapse ${summary.data.count} packages`)
+  // An unchanged one says the same, open or closed, so its compact card keeps its size; its expander says it folds.
+  assert.equal(collapse.label, summary.label)
   assert.deepEqual(collapse.data, {count: summary.data.count, expanded: true})
   assert.ok(expanded.model.relationships.some(edge => edge.after?.from === 'package:express' && edge.after.to === collapse.id))
   assert.ok(!summaries(closed).some(item => item.after.data.expanded), 'no collapse card until expanded')
@@ -83,7 +95,7 @@ test('collapsing an expanded package hides what it showed, and expanding it agai
   const nested = dependencyView(model, [], new Set(['package:express', 'package:body-parser']))
   const inner = ids(nested).find(id => id.startsWith('package:') && !ids(express).includes(id))
   assert.ok(inner, 'an expanded package inside an expanded one shows its packages')
-  assert.match(viewRow(nested, 'transitive:package:body-parser').after.label, /^Collapse \d+ packages?$/u)
+  assert.deepEqual(viewRow(nested, 'transitive:package:body-parser').after.data.expanded, true)
   // Collapsing express hides body-parser and everything it showed, back to express's summary.
   const collapsed = dependencyView(model, [], new Set(['package:body-parser']))
   assert.deepEqual(ids(collapsed), ids(closed))
@@ -554,8 +566,14 @@ test('version changes read as upgrades and downgrades in icon and word', () => {
     after: {id: 'p', kind: 'package', label: 'p', data: {version: after}},
     ...extra,
   })
-  assert.deepEqual(versionStatus(change('1.0.0', '2.0.0')), [{status: 'modified', glyph: '↑', icon: 'upgraded', label: 'Upgraded'}])
-  assert.deepEqual(versionStatus(change('2.0.0', '1.0.0')), [{status: 'modified', glyph: '↓', icon: 'downgraded', label: 'Downgraded'}])
+  assert.deepEqual(versionStatus(change('1.0.0', '2.0.0')), [{status: 'modified', glyph: '↑', icon: 'upgraded', label: 'Major upgrade'}])
+  assert.deepEqual(versionStatus(change('2.0.0', '1.0.0')), [
+    {status: 'modified', glyph: '↓', icon: 'downgraded', label: 'Major downgrade'},
+  ])
+  assert.deepEqual(
+    versionStatus(change('1.0.0-rc.1', '1.0.0'))?.map(part => part.label),
+    ['Prerelease upgrade'],
+  )
   assert.equal(versionStatus(change('1.0.0', '1.0.0')), undefined)
   assert.equal(versionStatus(change('1.0.0', '2.0.0', {renamed: true})), undefined)
 })
@@ -618,7 +636,7 @@ test('without a lockfile, a package shows its declared range, and a range update
   }
   const left = viewRow(view, 'package:left-pad')
   assert.deepEqual(shownRanges('package:left-pad'), ['modified', '^1.2', '^1.3'])
-  assert.deepEqual(versionStatus(left), [{status: 'modified', glyph: '↑', icon: 'upgraded', label: 'Upgraded'}])
+  assert.deepEqual(versionStatus(left), [{status: 'modified', glyph: '↑', icon: 'upgraded', label: 'Minor upgrade'}])
   assert.deepEqual(shownRanges('package:zod'), ['modified', '^3', '^3, ^3.1'])
   assert.deepEqual(shownRanges('package:ms'), ['modified', '^1.2, ^1.3', '^1.2, ^1.3'])
   assert.deepEqual(shownRanges('package:debug'), ['modified', '^4.1', '^4.3'])
@@ -641,6 +659,88 @@ test('without a lockfile, a package shows its declared range, and a range update
   const scoped = {...model, relationships: relationships.filter(row => !row.id.includes('"api"'))}
   const scopedView = dependencyView(scoped, scoped.steps, new Set(), 'all', model)
   assert.equal(shownVersionOf(viewRow(scopedView, 'package:ms').after), '^1.2, ^1.3')
+})
+
+test('a package installed under an npm alias says the name it is imported as under its own', async () => {
+  // `"web-vitals": "^6.2.1"` beside `"web-vitals-soft-navs": "npm:web-vitals@6.2.1"`, as workspace-dependencies reads
+  // it: two copies of web-vitals, the alias's key on its dependency.
+  const pkg = (id, version) => ({
+    id,
+    kind: 'external-package',
+    label: 'web-vitals',
+    data: {name: 'web-vitals', version},
+  })
+  const declare = (key, range, to) => ({
+    id: `dependency:[".","dependencies","${key}"]`,
+    kind: 'dependencies',
+    from: 'workspace-root',
+    to,
+    label: range,
+    data: {type: 'dependencies', version: range, ...(key === 'web-vitals' ? {} : {alias: key})},
+  })
+  const extraction = (relationships, copies) => ({
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [
+      {id: 'workspace-root', kind: 'package', label: 'alias-repro', data: {workspaceMember: true, name: 'alias-repro'}},
+      ...copies,
+    ],
+    relationships,
+  })
+  const aliased = pkg('package:web-vitals', '6.2.1'),
+    real = pkg('package:web-vitals@6.2.3', '6.2.3')
+  const both = extraction(
+    [declare('web-vitals', '^6.2.1', real.id), declare('web-vitals-soft-navs', 'npm:web-vitals@6.2.1', aliased.id)],
+    [aliased, real],
+  )
+  const view = dependencyView(extractionModel(both), [], new Set())
+  const note = id => importNote(viewRow(view, id).after)
+  assert.equal(note('package:web-vitals'), 'imported as web-vitals-soft-navs')
+  assert.equal(note('package:web-vitals@6.2.3'), undefined)
+  assert.equal(note('workspace-root'), undefined)
+  // One copy both imports share (pnpm's, or no lockfile's) is also imported under its own name.
+  const shared = extraction(
+    [declare('web-vitals', '^6.2.1', aliased.id), declare('web-vitals-soft-navs', 'npm:web-vitals@6.2.1', aliased.id)],
+    [aliased],
+  )
+  assert.equal(
+    importNote(viewRow(dependencyView(extractionModel(shared), [], new Set()), 'package:web-vitals').after),
+    'also imported as web-vitals-soft-navs',
+  )
+  // Adding or removing the alias changes the dependency, not the package: its card stays unchanged and lists no field
+  // for it, and its subtitle changes in the dependency's step, so it has changed by the end.
+  const alone = extraction([declare('web-vitals', '^6.2.1', aliased.id)], [aliased])
+  const alias = 'dependency:[".","dependencies","web-vitals-soft-navs"]'
+  for (const [from, to, after] of [
+    [alone, shared, 'also imported as web-vitals-soft-navs'],
+    [shared, alone, undefined],
+  ]) {
+    const model = await compare(from, to)
+    const changed = dependencyView(model, scheduleSteps(model), new Set())
+    const row = viewRow(changed, 'package:web-vitals')
+    assert.equal(row.status, 'unchanged')
+    assert.equal(importNote(row.after), after)
+    assert.deepEqual(packageFields({...row, status: 'modified'}), [])
+    for (const steps of [changed.schedule, changed.model.steps, changed.model.reverseSteps ?? []]) {
+      for (const step of steps.filter(candidate => candidate.relationships.includes(alias))) assert.ok(step.entities.includes(row.id))
+    }
+    const timing = transitionTiming(changed.model, changed.schedule, new Map(changed.model.entities.map(item => [item.id, item])))
+    assert.equal(importNote(timing.displayed(row, 1)), after)
+  }
+  // A range update on the package in an earlier step leaves its subtitle to the alias's step.
+  const range = 'dependency:[".","dependencies","web-vitals"]'
+  const updated = extraction(
+    [declare('web-vitals', '^6.2.2', aliased.id), declare('web-vitals-soft-navs', 'npm:web-vitals@6.2.1', aliased.id)],
+    [aliased],
+  )
+  const model = await compare(alone, updated)
+  const [first] = scheduleSteps(model)
+  const separate = [range, alias].map((id, index) => ({...first, index, entities: [], relationships: [id]}))
+  const stepped = dependencyView(model, separate, new Set())
+  assert.deepEqual(
+    stepped.schedule.map(step => step.entities.includes('package:web-vitals')),
+    [false, true],
+  )
 })
 
 /** Relationships drawn through a card other than their own endpoints, at each progress. */
@@ -712,7 +812,7 @@ test('while scrubbing a dependency graph, no visible relationship passes through
   }
 })
 
-test('primary paths: each package keeps the edge that pulls it in and every added or removed dependency; the rest are counted on its card', async () => {
+test('primary paths: each package keeps the edge that pulls it in and every added or removed dependency; a card counts the dependents not connected to it', async () => {
   for (const [beforeFixture, afterFixture] of [
     ['npm-workspace-v1', 'npm-workspace-v2'],
     ['npm-workspace-v2', 'npm-workspace-v3'],
@@ -729,20 +829,28 @@ test('primary paths: each package keeps the edge that pulls it in and every adde
     const dropped = every.model.relationships.filter(row => !kept.has(row.id))
     // Never a structural change: what's left out is unchanged or a version-range update.
     for (const row of dropped) assert.ok(row.status === 'unchanged' || row.status === 'modified', `${row.id} is ${row.status}`)
-    // Each left-out edge is counted on its package, and the counts are exactly those left out.
     const pairs = row =>
       ['before', 'after']
         .filter(side => row[side])
         .map(side => ({from: model.entityRow[side].get(row[side].from), to: model.entityRow[side].get(row[side].to)}))
+    // A card counts the dependents not connected to it: those it doesn't draw as cards, whichever edges are drawn, and
+    // those whose edges primary paths leave out. Never one whose edge is drawn.
     const drawn = new Set(primary.model.relationships.flatMap(row => pairs(row).map(({from, to}) => `${from}>${to}`)))
-    const targets = new Map()
+    const expected = new Map([...every.hiddenDependents].map(([id, dependents]) => [id, new Set(dependents)]))
     for (const row of dropped) {
-      for (const {from: source, to: id} of pairs(row)) {
-        if (!drawn.has(`${source}>${id}`)) targets.set(id, new Set([...(targets.get(id) ?? []), source]))
+      for (const {from, to} of pairs(row)) {
+        if (!drawn.has(`${from}>${to}`)) expected.set(to, new Set([...(expected.get(to) ?? []), from]))
       }
     }
-    for (const [id, sources] of targets) assert.deepEqual(new Set(primary.otherDependents.get(id)), sources, id)
-    assert.equal(primary.otherDependents.size, targets.size)
+    assert.deepEqual(new Map([...primary.hiddenDependents].map(([id, dependents]) => [id, new Set(dependents)])), expected)
+    const cards = new Set(ids(primary))
+    for (const [id, dependents] of every.hiddenDependents) {
+      assert.ok(cards.has(id), id)
+      for (const from of dependents) assert.ok(!cards.has(every.folded.get(from) ?? from), `${id} counts ${from}, a card`)
+    }
+    for (const [id, dependents] of primary.hiddenDependents) {
+      for (const from of dependents) assert.ok(!drawn.has(`${from}>${id}`), `${id} counts ${from}, whose edge is drawn`)
+    }
     // Every shown package but the roots still has a drawn edge into it.
     const into = new Set(primary.model.relationships.flatMap(row => pairs(row).map(({to}) => to)))
     for (const row of primary.model.entities) {
@@ -769,7 +877,7 @@ test("primary paths keep a package's edges when leaving them out would leave it 
     view.model.relationships.map(row => row.id).toSorted(),
     relationships.map(row => row.id),
   )
-  assert.equal(view.otherDependents.size, 0, 'no package counts a dependent whose edge is drawn')
+  assert.equal(view.hiddenDependents.size, 0, 'no package counts a dependent whose edge is drawn')
   // Each revision on its own: an edge the second member gains (or loses) in one revision never stands in for the edge
   // it needs in the other.
   const graph = edges => ({
@@ -789,7 +897,7 @@ test("primary paths keep a package's edges when leaving them out would leave it 
       compared.model.relationships.some(row => row.id === 'workspace:b>package:shared'),
       'the edge the second member needs where it has no other is kept',
     )
-    assert.equal(compared.otherDependents.size, 0)
+    assert.equal(compared.hiddenDependents.size, 0)
   }
 })
 
@@ -933,6 +1041,105 @@ test('the Changes scope of a shared package bump draws the path to the fold that
   assert.equal(dependencyView(model, scheduleSteps(model), new Set(), 'primary').reach.size, 0)
 })
 
+/**
+ * A comparison of two synthetic dependency graphs, with each changed row its own step, and the dependency view of its
+ * Changes scope (as the kit's shell narrows it, with the renderer's context) and of All.
+ */
+function sharedChildViews(before, after) {
+  const changed = (id, collection) => {
+    const [a, b] = [before, after].map(graph => JSON.stringify(graph[collection].find(row => row.id === id)))
+    return a !== b
+  }
+  const changes = ['entities', 'relationships'].flatMap(collection =>
+    after[collection]
+      .filter(row => changed(row.id, collection))
+      .map(row => ({id: row.id, collection, before: [row.id], after: [row.id], status: 'modified', correspondence: 'exact'})),
+  )
+  const model = comparisonModel(before, after, {protocolVersion: 0, changes, steps: changes.map(change => ({changes: [change.id]}))})
+  const scope = changesScope(model, {query: '', changesOnly: true, ids: null})
+  const scoped = scopedModel(model, new Set([...scope.shown, ...dependencyContext(model, scope.changes)])).model
+  const pairs = view => view.model.relationships.map(row => `${(row.after ?? row.before).from}>${(row.after ?? row.before).to}`).toSorted()
+  return {
+    changes: dependencyView(scoped, scheduleSteps(scoped), new Set(), 'primary', model),
+    all: dependencyView(model, scheduleSteps(model), new Set(), 'primary'),
+    pairs,
+  }
+}
+
+test('the Changes scope draws the edge from each drawn dependent of a shared package, and counts only those it leaves out', async () => {
+  // As a Composer bump of brick/math that the framework, its database and its validation components each widen their
+  // constraint for: each is drawn for its own change, and once drew no edge to math, which said `+2 dependents`.
+  const project = {id: 'project:app', kind: 'project', label: 'app'}
+  const pkg = id => ({id: `pkg:${id}`, kind: 'external-package', label: id, data: {version: '1.0.0'}})
+  const requires = (from, to, constraint) => ({id: `${from}>${to}`, kind: 'depends-on', from, to, data: {constraint}})
+  const [database, validation, other, math] = ['database', 'validation', 'other', 'math'].map(pkg)
+  const graph = constraint => ({
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [project, database, validation, other, math],
+    relationships: [
+      ...[database, validation, other].map(item => requires(project.id, item.id, '^1')),
+      ...[project, database, validation].map(item => requires(item.id, math.id, constraint)),
+      // A dependent of math with no change of its own, which the Changes scope leaves out.
+      requires(other.id, math.id, '^0.20'),
+    ],
+  })
+  const {changes, all, pairs} = sharedChildViews(graph('^0.20'), graph('^0.20 || ^1.0'))
+  assert.deepEqual(changes.model.entities.map(row => row.id).toSorted(), ['pkg:database', 'pkg:math', 'pkg:validation', 'project:app'])
+  // Both ends drawn, so the edge is: every changed constraint, from each component that widens it.
+  assert.deepEqual(pairs(changes), [
+    'pkg:database>pkg:math',
+    'pkg:validation>pkg:math',
+    'project:app>pkg:database',
+    'project:app>pkg:math',
+    'project:app>pkg:validation',
+  ])
+  // The card counts only the dependent it leaves out.
+  assert.deepEqual([...changes.hiddenDependents], [['pkg:math', ['pkg:other']]])
+  // All keeps primary paths (the Every dependency toggle draws the rest): math counts the drawn dependents whose edges
+  // it leaves out, so none reads as unrelated to it.
+  for (const from of ['database', 'other', 'validation']) assert.ok(!pairs(all).includes(`pkg:${from}>pkg:math`), from)
+  assert.deepEqual([...all.hiddenDependents], [['pkg:math', ['pkg:database', 'pkg:other', 'pkg:validation']]])
+  // The edges it now draws route around the cards while the comparison plays, not only at its ends.
+  const transition = await createGraphTransition(changes.model, changes.schedule, {orientation: 'horizontal'})
+  assert.deepEqual(
+    crossings(
+      transition,
+      Array.from({length: 101}, (_, index) => index / 100),
+    ),
+    [],
+  )
+})
+
+test("a shared package's unchanged second parent keeps its edge in the Changes scope, and All counts it with the dependents it folds", () => {
+  // As a Python bump of virtualenv that pre-commit uses: pre-commit is drawn for its own bump, but its unchanged
+  // dependency on virtualenv isn't on virtualenv's primary path.
+  const project = {id: 'project:app', kind: 'project', label: 'app'}
+  const pkg = (id, version) => ({id: `pkg:${id}`, kind: 'external-package', label: id, data: {version}})
+  const uses = (from, to) => ({id: `${from}>${to}`, kind: 'depends-on', from, to})
+  const graph = version => ({
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [project, pkg('build', '1.0.0'), pkg('pre-commit', version), pkg('tool', '1.0.0'), pkg('virtualenv', version)],
+    relationships: [
+      ...['build', 'pre-commit', 'virtualenv'].map(id => uses(project.id, `pkg:${id}`)),
+      uses('pkg:build', 'pkg:virtualenv'),
+      uses('pkg:pre-commit', 'pkg:virtualenv'),
+      // A transitive package, folded into build's summary card, that uses virtualenv too.
+      uses('pkg:build', 'pkg:tool'),
+      uses('pkg:tool', 'pkg:virtualenv'),
+    ],
+  })
+  const {changes, all, pairs} = sharedChildViews(graph('20.0.0'), graph('21.0.0'))
+  assert.deepEqual(changes.model.entities.map(row => row.id).toSorted(), ['pkg:pre-commit', 'pkg:virtualenv', 'project:app'])
+  assert.ok(pairs(changes).includes('pkg:pre-commit>pkg:virtualenv'), pairs(changes).join(', '))
+  assert.deepEqual([...changes.hiddenDependents], [['pkg:virtualenv', ['pkg:build', 'pkg:tool']]])
+  // All draws build and pre-commit without their edges to virtualenv, and folds tool into build's summary: all three
+  // are counted.
+  assert.ok(!pairs(all).includes('pkg:pre-commit>pkg:virtualenv'))
+  assert.deepEqual([...all.hiddenDependents], [['pkg:virtualenv', ['pkg:build', 'pkg:pre-commit', 'pkg:tool']]])
+})
+
 test("a changed package's path keeps its NuGet framework's project, and one no root reaches keeps its dependents", () => {
   const entity = (id, kind, label = id) => ({id, kind, label, data: {version: '1.0.0'}})
   const relate = (kind, from, to) => ({id: `${kind}:${from}>${to}`, kind, from, to})
@@ -970,6 +1177,10 @@ test("a changed package's path keeps its NuGet framework's project, and one no r
   // No root reaches it, so it never folds: it keeps everything that depends on it.
   const unreached = [...dependencyContext(model, new Set(['ref:Native']))].filter(id => !id.includes('>')).toSorted()
   assert.deepEqual(unreached, ['ref:Core', 'ref:Host'])
+  // The project folded onto its framework's card is connected to it: the card counts no dependent.
+  const {changes} = sharedChildViews(graph('1.0.0'), graph('1.0.1'))
+  assert.equal(changes.folded.get('project:App'), 'target:net9.0')
+  assert.deepEqual([...changes.hiddenDependents], [])
 })
 
 test("a fold's note names its changed package when the name fits, and counts alone when it doesn't", () => {
@@ -977,4 +1188,143 @@ test("a fold's note names its changed package when the name fits, and counts alo
   assert.equal(reachNote({labels: ['stringio'], dependents}, 'en'), 'stringio: +2 dependents')
   assert.equal(reachNote({labels: ['@opentelemetry/instrumentation-http'], dependents}, 'en'), '+2 dependents')
   assert.equal(reachNote({labels: ['stringio', 'msgpack'], dependents}, 'en'), '+2 dependents')
+})
+
+test('a summary card whose count changes says so in its label, in words, never as a raw count field', async () => {
+  const {scenarios} = JSON.parse(readFileSync(new URL('../scenarios.json', import.meta.url), 'utf8'))
+  const name = path => path.replace(/^fixtures\//u, '').replace(/\.json$/u, '')
+  let seen = 0
+  for (const scenario of scenarios.filter(
+    item => item.renderer === 'dependencies' && typeof item.before === 'string' && typeof item.after === 'string',
+  )) {
+    const model = await compare(fixture(name(scenario.before)), fixture(name(scenario.after)))
+    const view = dependencyView(model, scheduleSteps(model), new Set())
+    for (const summary of summaries(view)) {
+      if (!summary.before || !summary.after || summary.before.data.count === summary.after.data.count) continue
+      seen++
+      assert.match(summary.after.label, /^\d+ more packages?$/u, summary.id)
+      // Its data differs only in the count, which the kit would list as a field (`count 8 → 10`) but the card doesn't.
+      assert.deepEqual(
+        fieldLines(summary).map(line => line.key),
+        ['count'],
+      )
+      assert.equal(packageFields(summary), undefined, `${scenario.id}: ${summary.id} lists no fields`)
+    }
+  }
+  assert.ok(seen > 0, 'a scenario has a summary card whose count changes')
+})
+
+test('a summary card counting no change is compact and says so in words; a changed one keeps its full card', async () => {
+  const model = await compare(fixture('npm-workspace-v2'), fixture('npm-workspace-v3'))
+  const statuses = new Set()
+  for (const expansion of [new Set(), new Set(['package:express'])]) {
+    for (const summary of summaries(dependencyView(model, scheduleSteps(model), expansion))) {
+      statuses.add(summary.status)
+      const open = summary.after?.data?.expanded === true
+      const compact = summary.status === 'unchanged'
+      assert.equal(isCompactSummary(summary), compact, summary.id)
+      for (const side of [summary.before, summary.after].filter(Boolean)) {
+        if (compact) assert.match(side.label, /^\d+ transitive packages?$/u, summary.id)
+        else assert.match(side.label, open ? /^Collapse \d+ packages?$/u : /^\d+ more packages?$/u, summary.id)
+      }
+    }
+  }
+  // The scenario has both kinds: unchanged summaries, and react-dom's, which counts the scheduler's bump.
+  assert.ok(statuses.has('unchanged') && statuses.has('modified'), [...statuses].join(', '))
+  assert.equal(isCompactSummary({id: 'package:react', status: 'unchanged'}), false, 'only summary cards are compact')
+})
+
+/** The frame's declared words, as the dependency renderer declares them for a document (`dependencyNouns`). */
+const declared = model => kind => {
+  const noun = dependencyNouns(model)[kind]
+  return typeof noun === 'object' ? noun : undefined
+}
+
+test('an npm neighbour group counts its members as the graph names them, packages, not external packages', () => {
+  for (const count of [1, 3]) {
+    const members = Array.from({length: count}, (_, index) => ({
+      after: {kind: 'external-package', id: `package:p${index}`, label: `p${index}`},
+    }))
+    // The graph names each member by the kind it draws it as (`displayKind`), in its words (`drawnNouns`), with the
+    // kit's `foldLabel`.
+    const model = {entities: members}
+    const nouns = drawnNouns(model, declared(model))
+    assert.equal(foldLabel(members, displayKind, nouns), `${count} unchanged ${count === 1 ? 'package' : 'packages'}`)
+    // With no words declared, the kind as written: never a plural derived from it.
+    assert.equal(foldLabel(members, displayKind), `package (${count}) unchanged`)
+    assert.equal(foldLabel(members), `external-package (${count}) unchanged`, 'by default, as extracted')
+  }
+})
+
+test('a workspace member whose own version changes groups its unchanged dependencies as packages and a workspace', async () => {
+  const {scenarios} = JSON.parse(readFileSync(new URL('../scenarios.json', import.meta.url), 'utf8'))
+  const scenario = scenarios.find(item => item.id === 'npm-workspace-member-version')
+  const name = path => path.replace(/^fixtures\//u, '').replace(/\.json$/u, '')
+  const all = await compare(fixture(name(scenario.before)), fixture(name(scenario.after)))
+  const scope = changesScope(all, {query: '', changesOnly: true, ids: null})
+  const {ids: context, groups} = subsetContext(all, scope, dependencyContext, 'dependencies', 'omit', true)
+  // The kit labels the group with the kinds as extracted; the graph relabels it with its own (`namedGroups`).
+  const scoped = namedGroups(
+    scopedModel(all, new Set([...scope.shown, ...context]), 'omit', new Set(), groups).model,
+    {all, groups},
+    drawnNouns(all, declared(all)),
+  )
+  const view = dependencyView(scoped, scheduleSteps(scoped), new Set(), 'primary', all)
+  const cards = view.model.entities.filter(row => isNeighbourGroup(row.id)).map(row => [row.after.kind, row.after.label])
+  // express and zod are packages; @shop/web, a workspace member, is a workspace.
+  assert.deepEqual(cards, [['package', 'Unchanged: 2 packages and 1 workspace']])
+  // Its link is named from the revisions, in the same words.
+  const group = view.model.entities.find(row => isNeighbourGroup(row.id))
+  assert.equal(scoped.after.entities.find(entity => entity.id === group.id)?.label, 'Unchanged: 2 packages and 1 workspace')
+})
+
+test('an opened summary that counts a changed package stays a full modified card, its link modified too', async () => {
+  const model = await compare(fixture('npm-workspace-v2'), fixture('npm-workspace-v3'))
+  const id = 'transitive:package:react-dom'
+  const closed = viewRow(dependencyView(model, scheduleSteps(model), new Set()), id)
+  const view = dependencyView(model, scheduleSteps(model), new Set(['package:react-dom']))
+  const opened = viewRow(view, id)
+  // It counts the scheduler, which React DOM's bump moves; opening it reveals the scheduler but changes nothing it counts.
+  assert.ok(ids(view).includes('package:scheduler'))
+  assert.equal(closed.status, 'modified')
+  assert.equal(opened.status, 'modified')
+  assert.equal(isCompactSummary(opened), false)
+  assert.deepEqual(
+    [opened.before.data, opened.after.data],
+    [
+      {count: 1, expanded: true},
+      {count: 1, expanded: true},
+    ],
+  )
+  assert.equal(view.model.relationships.find(row => row.id === 'transitive-edge:package:react-dom')?.status, 'modified')
+})
+
+test('the graph counts the kinds it draws in their own words, never in those of the kind the summary bar renames', () => {
+  const rows = entities => ({entities: entities.map(entity => ({id: entity.id, before: entity, after: entity}))})
+  const frameOf =
+    (model, definition = {}) =>
+    kind =>
+      definition[kind] ?? (typeof dependencyNouns(model)[kind] === 'object' ? dependencyNouns(model)[kind] : undefined)
+  // workspace-dependencies: one member, a `package` the summary bar calls a workspace, and installed `external-package`s.
+  const npm = rows([
+    {id: 'workspace-root', kind: 'package', label: 'app', data: {workspaceMember: true}},
+    {id: 'package:vite', kind: 'external-package', label: 'vite'},
+  ])
+  assert.deepEqual(dependencyNouns(npm).package, {singular: 'workspace', plural: 'workspaces'})
+  const npmNouns = drawnNouns(npm, frameOf(npm))
+  assert.deepEqual(npmNouns('package'), {singular: 'package', plural: 'packages'})
+  assert.deepEqual(npmNouns('workspace'), {singular: 'workspace', plural: 'workspaces'})
+  // A definition's noun for the extracted kind is the drawn kind's.
+  const named = drawnNouns(npm, frameOf(npm, {'external-package': {singular: 'npm package', plural: 'npm packages'}}))
+  assert.deepEqual(named('package'), {singular: 'npm package', plural: 'npm packages'})
+  // cargo-dependencies: one `package` kind drawn as both, so each takes the graph's own words.
+  const cargo = rows([
+    {id: 'cargo:app', kind: 'package', label: 'app', data: {workspaceMember: true}},
+    {id: 'cargo:serde', kind: 'package', label: 'serde', data: {workspaceMember: false}},
+  ])
+  const cargoNouns = drawnNouns(cargo, frameOf(cargo, {package: {singular: 'crate', plural: 'crates'}}))
+  assert.deepEqual(cargoNouns('workspace'), {singular: 'workspace', plural: 'workspaces'})
+  assert.deepEqual(cargoNouns('package'), {singular: 'package', plural: 'packages'})
+  // A kind drawn as extracted keeps the frame's words: none, where nothing declares them.
+  assert.equal(cargoNouns('project'), undefined)
 })

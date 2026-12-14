@@ -12,7 +12,7 @@ import {ChangeStatus} from './components.js'
 import type {DataTableColumn} from './data-table.js'
 import {codeCell, wrapping} from './data-table-font.js'
 import {absentAt, rowPresence} from './data-table-presence.js'
-import {CellChange, CellReserve, ValuePill, wrapMark} from './data-table-cell.js'
+import {CellChange, CellReserve, ValuePill, plainText, wrapMark} from './data-table-cell.js'
 
 const join = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
 
@@ -104,10 +104,19 @@ export function Row<T>({
         // pill's label), so the capitals it centres are the ones drawn.
         const code = codeCell(column, item)
         const identifier = code ? identifierAttributes : {}
-        // A cell's own text is a label, centred on its capitals with whole line heights (table.css); a column's
-        // rendered content keeps its own lines, which a label would set with none.
-        const textLabel = column.render === undefined
-        const read = (version: T) => (column.render ? column.render(version) : formatted(column.value?.(version), locale))
+        // Each version's content, rendered once for the cell: what it is, what it shows and what it reserves read it.
+        const rendered = new Map<T, ReactNode>()
+        const read = (version: T): ReactNode => {
+          if (!rendered.has(version)) {
+            rendered.set(version, column.render ? column.render(version) : formatted(column.value?.(version), locale))
+          }
+          return rendered.get(version)
+        }
+        // A cell's own text is a label, centred on its capitals with whole line heights (table.css): its value, or the
+        // plain text (or nothing) its column's `render` returns for every version (`plainText`). Rendered content (a `ValueList`, a
+        // link) keeps its own lines, which a label would set with none.
+        const textLabel =
+          column.render === undefined || [row.before, row.after].every(version => version === undefined || plainText(read(version)))
         // Each version in its own tone, so a cell's reserved width holds when the tone changes with the version.
         // Shown as plain text, a pill or a reserve, it wraps as a changed value does (`wrapping`); in the diff,
         // `ValueChange` breaks it itself.
@@ -144,13 +153,26 @@ export function Row<T>({
         // emphasis draws them, so a value that wraps keeps the row's height whether or not it is marked.
         if (!diff) {
           const other = (side === 'before' ? row.after : row.before) ?? item
+          // A version with no value reserves nothing: an empty label isn't trimmed to capitals it lacks, so it would
+          // stand taller than the text and make its row taller, off the whole pixels its pills are centred on.
+          const has = (version: T) => {
+            const value = read(version)
+            return shown(value) && value !== ''
+          }
           content = (
             <CellReserve
               shown={content}
-              other={toned(other, true)}
+              other={has(other) ? toned(other, true) : undefined}
               otherCode={codeCell(column, other)}
               label={textLabel}
-              pills={differs ? [pill(item, side, true), pill(other, side === 'before' ? 'after' : 'before', true)] : undefined}
+              pills={
+                differs
+                  ? [
+                      has(item) ? pill(item, side, true) : undefined,
+                      has(other) ? pill(other, side === 'before' ? 'after' : 'before', true) : undefined,
+                    ]
+                  : undefined
+              }
             />
           )
         }

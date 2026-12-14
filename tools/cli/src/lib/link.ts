@@ -4,6 +4,7 @@ import {existsSync, readFileSync, readdirSync} from 'node:fs'
 import {homedir} from 'node:os'
 import {dirname, join} from 'node:path'
 import {canonical, shellQuote} from './install.ts'
+import {isString, optional, parseJson, shape} from './guards.ts'
 
 export const LINK_NAME = 'projections-tools'
 /** In every launcher this writes; a file at the link's path without it is someone else's and is never replaced. */
@@ -31,7 +32,8 @@ export function linkFileName(platform: Platform = process.platform): string {
 /** Whether `directory` is a Projections workspace root: it holds this tools package. */
 export function isCheckout(directory: string): boolean {
   try {
-    const manifest = JSON.parse(readFileSync(join(directory, 'tools/cli/package.json'), 'utf8')) as {name?: string}
+    const path = join(directory, 'tools/cli/package.json')
+    const manifest = parseJson(readFileSync(path, 'utf8'), shape({name: optional(isString)}), path)
     return manifest.name === PACKAGE_NAME && existsSync(join(directory, 'tools/cli/src/bin.ts'))
   } catch {
     return false

@@ -48,6 +48,11 @@ function listed(directory: string): string[] {
   })
 }
 
+/** A revision's files when the runner gave no listing: a copy's walked, or Git's list of a checkout's. */
+function unlistedFiles(mode: string | undefined, root: string): string[] {
+  return mode === 'materialized' ? walk(root) : listed(root)
+}
+
 /** The revision's own files the runner listed in `file` (`repository.files.file`): a JSON array of paths. */
 function listedBefore(file: string): string[] {
   const names: unknown = JSON.parse(readFileSync(file, 'utf8'))
@@ -139,7 +144,7 @@ export class Request {
     // Listed from the repository's root, so a revision from before a nested project existed has no files in it.
     const root = this.repositoryRoot
     const listing = this.repository.files?.file
-    const own = listing ? listedBefore(listing) : this.repository.mode === 'materialized' ? walk(root) : listed(root)
+    const own = listing ? listedBefore(listing) : unlistedFiles(this.repository.mode, root)
     const names = [...own, ...(this.repository.buildOutputs ?? [])]
     const scope = this.repository.scope
     const prefix = this.project ? `${this.project}/` : ''

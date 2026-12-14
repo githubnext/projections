@@ -1,5 +1,5 @@
 import {
-  customComparator,
+  rulesComparator,
   type ComparisonDocument,
   type Definition,
   type Diagnostic,
@@ -7,11 +7,13 @@ import {
   type ProjectionEngine,
 } from '@githubnext/projections-schemas'
 import {validateComparisonDocument, validateExtractionDocument, type SchemaValidator} from './validators.js'
+import {artifactByteLimit} from '../constants.js'
+import {EngineError} from '../transport.js'
 
 /** A saved artifact `loadArtifact` has verified: an extraction or a comparison, told apart by `format`. */
 export type ArtifactDocument = ExtractionDocument | ComparisonDocument
 /** The largest raw artifact `loadArtifact` accepts, in UTF-8 bytes: 320 MiB, as `limits.artifactBytes`. */
-export const maxArtifactBytes = 320 * 1024 * 1024
+export const maxArtifactBytes = artifactByteLimit
 
 /**
  * Why `loadArtifact` rejected a saved artifact: oversized or non-string input (`ARTIFACT_SIZE`, `ARTIFACT_INPUT`), an
@@ -55,6 +57,18 @@ function assertSchema<T>(value: unknown, validate: SchemaValidator<T>): asserts 
   )
 }
 
+/** The engine's rule between a saved revision's fields (`engine.validateRevision`), reported as provenance. */
+async function verifyRevision(document: ExtractionDocument, engine: ProjectionEngine, prefix: string): Promise<void> {
+  try {
+    await engine.validateRevision(document.provenance.revision)
+  } catch (error) {
+    if (!(error instanceof EngineError)) throw error
+    const [diagnostic] = error.diagnostics
+    const field = diagnostic?.path.replace(/^\/revision/u, '') ?? ''
+    throw new ArtifactError('ARTIFACT_PROVENANCE', `${prefix}/provenance/revision${field}`, diagnostic?.message ?? error.message)
+  }
+}
+
 async function verifyExtraction(document: ExtractionDocument, engine: ProjectionEngine, prefix: string): Promise<ExtractionDocument> {
   const definition = document.provenance.definition
   if (
@@ -68,6 +82,7 @@ async function verifyExtraction(document: ExtractionDocument, engine: Projection
       'Projection identity, title and renderer must match the recorded definition',
     )
   }
+  await verifyRevision(document, engine, prefix)
   const extractor = typeof definition.extractor === 'string' ? definition.extractor : 'executable'
   if (document.provenance.extractor.id !== extractor) {
     throw new ArtifactError(
@@ -121,14 +136,14 @@ async function verifyComparison(value: ComparisonDocument, engine: ProjectionEng
   const before = await verifyExtraction(value.before, engine, '/before')
   const after = await verifyExtraction(value.after, engine, '/after')
   const comparator = before.provenance.definition.comparator
-  const custom = customComparator(comparator)
+  const custom = rulesComparator(comparator)
   if (custom && rules) return rerunCustom(value, engine, [before, after], custom, rules)
   if (custom) {
-    if (value.comparator.id !== custom.file) {
+    if (value.comparator.id !== custom.id) {
       throw new ArtifactError(
         'ARTIFACT_COMPARATOR',
         '/comparator/id',
-        `The comparison names ${value.comparator.id}, but its definition uses the comparator file ${custom.file}`,
+        `The comparison names ${value.comparator.id}, but its definition uses the comparator ${custom.id}`,
       )
     }
     return asSaved(value, engine, [before, after])
@@ -170,14 +185,14 @@ async function rerunCustom(
   value: ComparisonDocument,
   engine: ProjectionEngine,
   [before, after]: [ExtractionDocument, ExtractionDocument],
-  custom: NonNullable<ReturnType<typeof customComparator>>,
+  custom: NonNullable<ReturnType<typeof rulesComparator>>,
   rules: ArtifactRules,
 ): Promise<ComparisonDocument> {
-  if (value.comparator.id !== custom.file) {
+  if (value.comparator.id !== custom.id) {
     throw new ArtifactError(
       'ARTIFACT_COMPARATOR',
       '/comparator/id',
-      `The comparison names ${value.comparator.id}, but its definition uses the comparator file ${custom.file}`,
+      `The comparison names ${value.comparator.id}, but its definition uses the comparator ${custom.id}`,
     )
   }
   // The file supplied must be the comparator file that produced the comparison: its digest covers its meaning and the interpreter.
@@ -188,14 +203,14 @@ async function rerunCustom(
     throw new ArtifactError(
       'ARTIFACT_RULES',
       '/comparator',
-      `The comparator file ${custom.file} is invalid: ${error instanceof Error ? error.message : String(error)}`,
+      `The comparator ${custom.id} is invalid: ${error instanceof Error ? error.message : String(error)}`,
     )
   }
   if (digest !== value.comparator.digest) {
     throw new ArtifactError(
       'ARTIFACT_COMPARATOR',
       '/comparator/digest',
-      `The comparison was produced by another comparator than ${custom.file} (${digest})`,
+      `The comparison was produced by another comparator than ${custom.id} (${digest})`,
     )
   }
   let output: unknown
@@ -209,7 +224,7 @@ async function rerunCustom(
     throw new ArtifactError(
       'ARTIFACT_RULES',
       '/comparator',
-      `The comparator file ${custom.file} failed: ${error instanceof Error ? error.message : String(error)}`,
+      `The comparator ${custom.id} failed: ${error instanceof Error ? error.message : String(error)}`,
     )
   }
   const comparison = await engine.validateComparison(before.extraction, after.extraction, output)

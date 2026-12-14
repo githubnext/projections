@@ -3,6 +3,7 @@
 import type {ControlIcon, RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Highlighting, ProjectionController} from './projection.js'
 import {choiceDetail, rendererOptionMenus, submenuGroups} from './settings/renderer-options.js'
+import {slowestSpeed, speedEpsilon} from './constants.js'
 
 /** The settings a host offers; each defaults on (the hosts' feature flags of the same names). */
 export interface SettingsFeatures {
@@ -90,7 +91,7 @@ export const zoomControlGroup = 'zoom'
 
 /** Playback speeds offered under "Playback". */
 export const playbackSpeeds: readonly {label: string; factor: number}[] = [
-  {label: '0.5×', factor: 0.5},
+  {label: '0.5×', factor: slowestSpeed},
   {label: '1×', factor: 1},
   {label: '2×', factor: 2},
 ]
@@ -162,7 +163,7 @@ function playbackEntries(p: ProjectionController, features: SettingsFeatures | u
     )
   }
   if (on(features, 'speed')) {
-    const known = playbackSpeeds.some(option => Math.abs(option.factor - p.speed) < 1e-6)
+    const known = playbackSpeeds.some(option => Math.abs(option.factor - p.speed) < speedEpsilon)
     playback.push({
       type: 'choice',
       id: 'speed',
@@ -170,7 +171,7 @@ function playbackEntries(p: ProjectionController, features: SettingsFeatures | u
       options: [...(known ? [] : [{label: `${p.speed}×`, factor: p.speed}]), ...playbackSpeeds].map(option => ({
         id: `speed-${option.factor}`,
         label: option.label,
-        checked: Math.abs(option.factor - p.speed) < 1e-6,
+        checked: Math.abs(option.factor - p.speed) < speedEpsilon,
         select: () => p.setSpeed(option.factor),
       })),
     })

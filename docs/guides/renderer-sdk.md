@@ -68,7 +68,11 @@ scrolling synchronized between them.
   every pane so both sides of a side-by-side view keep the same layout. The SDK
   sets `data-selectable="false"` on the document root, so the SDK's ring
   stylesheet draws no hover or selection rings. Keyboard focus rings still
-  appear on controls that take focus. The kit handles the rest for you.
+  appear on controls that take focus. The kit handles the rest for you. Once
+  your handlers have handled an `init` or `environment`, the SDK marks the root
+  `data-handled-color-mode` with its color mode, which
+  `--png --theme light,dark` waits for before capturing your frame in the new
+  theme.
 - `action` carries the `id` of a triggered `action` control.
 - `filter` (capability `filter`) carries `query`, `changesOnly`, `ids` (matching
   selection IDs, or `null`), and `scope` (what to lay out in Changes scope). Lay
@@ -105,6 +109,11 @@ scrolling synchronized between them.
   content across the whole transition, 0.01–100) so hosts can stack wide
   side-by-side panes vertically; the kit's `useFitScale` sends this
   automatically.
+- `width` optionally reports `px`, the frame width that draws the content whole
+  at its own size with the room around it, across the whole transition, so a
+  host that sizes its box to the content (an image that hugs it) can give the
+  frame that width; the kit's `useFitScale` sends this automatically. Renderers
+  whose content fills whatever width they are given omit it.
 - `steps` reports `ends` (increasing progress values in 0..1 where playback can
   hold) and optional `slots` (total step slots including reading time,
   `timelineSlots`) so the host can compute default playback pacing.
@@ -152,13 +161,14 @@ count per extraction kind (`12 workspaces · 18 dependencies`) and, in
 comparisons, color-coded deltas (`12 workspaces +1 −1 · 18 dependencies +2`).
 Clicking any figure filters the view to those items.
 
-Your renderer owns the wording. Send a `summary` message listing each kind in
-the order you want it displayed, with singular and plural forms in `noun`. The
-`/presentation` helper `summaryItems(init, nouns)` builds these figures for you
-from an `InitPayload` (or host subject). Pass `nouns` as
+Your renderer owns the wording. Send a `summary` message listing each kind, with
+singular and plural forms in `noun`; the summary bar shows kinds in count order.
+The `/presentation` helper `summaryItems(init, nouns)` builds these figures for
+you from an `InitPayload` (or host subject). Pass `nouns` as
 `{kind: {singular, plural}}`—use `false` to hide a kind, or prefix with
-`relationships:kind` or `entities:kind` to target one collection. Listed kinds
-appear first, and any remaining kinds fall back to `humanizeKind`:
+`relationships:kind` or `entities:kind` to target one collection. A kind with no
+noun is sent without one, and hosts write it as written with its count,
+`service (3)` (`kindCountText`): nothing derives a plural from a kind's name.
 
 ```ts
 client.summary({items: summaryItems(init, {package: {singular: 'workspace', plural: 'workspaces'}, resolved: false})})
@@ -168,9 +178,7 @@ A projection definition can also supply its own kind names and colors via
 `presentation.kinds` (see [definitions](../contracts/definitions.md)), which the
 host forwards as `init.projection.kinds` (`{kind: {color?, noun?}}`). Definition
 nouns should take precedence over yours—kit renderers handle this automatically
-via `rendererSummary`. `humanizeKind` leaves adjective kinds unpluralized
-(`24 hidden`, `5 not patchable`) and preserves hyphenated prefixes
-(`6 pre-releases`).
+via `rendererSummary`.
 
 Every summary item has a `type`. A count (`type: 'count'`, the default emitted
 by `summaryItems`) reports a kind's `count` (its total in `after` for a
@@ -433,7 +441,8 @@ and keeps change colors and the categorical palette consistent:
   `label-height`, `label-padding-x`, and `label-radius`.
 
 In the kit, these are aliased to `--stage`, `--raised`, `--band`, `--inset`,
-`--divider`, and `--{green,red,amber,violet}-border`. Change regions use
+`--divider`, and `--{green,red,amber,violet}-border`; `--raised-soft`, halfway
+between `--stage` and `--raised`, is a quieter card's fill. Change regions use
 `pk-region` with `data-change` (scaling both fill and edge by `--emphasis`), and
 vacant space uses `--pk-vacant` hatching.
 

@@ -63,12 +63,20 @@ In most repositories, it works out of the box with no extra configuration:
   revision a comparison reads installs its own packages from its lockfile, so
   `explore` and `doctor` also judge these by the versions the last commit's
   `package.json` files and lockfile install: an upgrade made only in the working
-  tree stays a need until it is committed. Source files are transpiled as they
-  load using the compiler options from `tsconfig` (defaulting to the nearest one
-  to the root module), and each loads as Node runs it: as CommonJS, or as a
-  native ES module in a package whose `package.json` sets `"type": "module"` (or
-  as an `.mts` file), keeping `import.meta` and top-level `await`. Loading an
-  application that runs as native ES modules needs Node.js 22.15 or newer.
+  tree stays a need until it is committed. Source files (`.ts`, `.tsx`, `.mts`
+  and `.cts`) are transpiled as they load using the compiler options from
+  `tsconfig` (defaulting to the nearest one to the root module), and each loads
+  as Node runs it: as CommonJS, or as a native ES module in a package whose
+  `package.json` sets `"type": "module"` (or as an `.mts` file), keeping
+  `import.meta` and top-level `await`. Loading an application that runs as
+  native ES modules, or an `.mts` source in one that runs as CommonJS, needs
+  Node.js 22.15 or newer.
+- **JSX in `.tsx` files** compiles as the tsconfig's `jsx`, `jsxImportSource`,
+  `jsxFactory` and `jsxFragmentFactory` say, so `jsx` must be `react-jsx`,
+  `react-jsxdev` or `react`, and the runtime they name must be installed.
+  `preserve` and `react-native` leave JSX for another tool, as does a tsconfig
+  without `jsx`: a `.tsx` file without JSX still loads, and one with JSX stops
+  the extraction with an error that names the file and the setting to change.
 - **The repository's own packages** the application imports load through their
   `package.json` entry points, as Node resolves them. When an entry point is
   build output that isn't committed (a `dist/` SDK, or a napi-rs package's
@@ -98,8 +106,9 @@ so adding a parameter to a base class many services inherit adds one dependency
 per service rather than changing every later one. Modules are also captured as
 entities with their declared `imports` and provided services. By default
 (`include: application`), the graph keeps your application's modules plus the
-framework providers they inject; set `include: all` to include every
-Nest-internal provider as well.
+framework providers they inject directly, but not what those inject in turn (an
+injected `@nestjs/bullmq` queue, but not its options or their configuration);
+set `include: all` to include every Nest-internal provider as well.
 
 ## Options
 
@@ -224,6 +233,16 @@ apps open at a readable size near the root with pan and zoom controls.
 See the [package README](../../../packages/extractors/nestjs-di/README.md) for
 details on preview mode and how each provider kind is modeled.
 
+## Extending it with your conventions
+
+The built-in is composable: it is composed from the public library
+`@githubnext/projections-sdk/extractors/nestjs-di`. When your application
+follows a convention Nest's container doesn't record, such as a decorator of
+your own that names the queue a worker consumes or the team that owns a module,
+write it as a pass of your own and assemble it with the built-in's passes in a
+small typed program, run as a custom extractor, without forking the built-in.
+See [Extending](../../../packages/extractors/nestjs-di/README.md#extending).
+
 ## Build your own
 
 Consider writing a custom extractor when Nest's container is not the composition
@@ -235,7 +254,8 @@ you need to review:
   renderer.
 - **Facts the container does not track**, like the HTTP routes each controller
   serves, which guards and interceptors apply to them, or team ownership per
-  module.
+  module, when you'd rather not
+  [extend the built-in](#extending-it-with-your-conventions).
 - **No code execution**, if CI cannot load your app under `--trust`. Export the
   graph from a test and load it via `snapshot`, or write a static extractor that
   reads module metadata from source.

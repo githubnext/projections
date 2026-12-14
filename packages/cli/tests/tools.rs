@@ -197,6 +197,15 @@ async fn read_only_tools_answer_from_the_repository() {
     );
     assert!(listed.text.contains("Repository code doesn't run here"), "{}", listed.text);
     assert_eq!(listed.structured["projections"].as_array().unwrap().len(), 2);
+    // Built-ins that apply but aren't adopted are named after the repository's own.
+    assert!(
+        listed.text.contains("Built-in projections that also apply here, not adopted: "),
+        "{}",
+        listed.text
+    );
+    let built_ins = listed.structured["builtIns"].as_array().unwrap();
+    assert!(built_ins.iter().any(|item| item["extractor"] == "prisma-schema"), "{built_ins:?}");
+    assert!(!built_ins.iter().any(|item| item["id"] == "map"), "{built_ins:?}");
 
     // The suggested pair is the last commit.
     let compared = call(&service, "compare", json!({"projection": "map"})).await;
@@ -213,7 +222,13 @@ async fn read_only_tools_answer_from_the_repository() {
             .any(|change| change["entities"].as_array().is_some_and(|ids| !ids.is_empty()))
     );
     let explicit = call(&service, "compare", json!({"projection": "map", "before": "HEAD", "after": "HEAD"})).await;
-    assert!(explicit.text.contains("No changes"), "{}", explicit.text);
+    assert!(
+        explicit
+            .text
+            .contains("No changes tracked by “Repository map”. Both revisions present the same items."),
+        "{}",
+        explicit.text
+    );
     let refused = call(
         &service,
         "compare",
@@ -271,6 +286,17 @@ async fn read_only_tools_answer_from_the_repository() {
 
     let described = call(&service, "describe_part", json!({"part": "extractor", "id": "repository-map"})).await;
     assert!(described.text.contains("[repository-map]"));
+
+    // A built-in that starts to apply during the session is listed at once.
+    fs::create_dir_all(root.join(".github/workflows")).unwrap();
+    fs::write(
+        root.join(".github/workflows/ci.yml"),
+        "name: CI\non: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n",
+    )
+    .unwrap();
+    let listed = call(&service, "list_projections", json!({})).await;
+    let built_ins = listed.structured["builtIns"].as_array().unwrap();
+    assert!(built_ins.iter().any(|item| item["id"] == "github-actions-jobs-ci"), "{built_ins:?}");
     service.close().await;
 }
 

@@ -250,6 +250,7 @@ touches its projection is marked out of date:
 | `extractor:<id>` | Every result of the projection |
 | `comparator:<id>` | Its comparison only |
 | `renderer:<id>` | Nothing: the renderer reloads, which is a view, not a result |
+| `default-branch` (its tip moved) | Nothing: the side bar and tabs ask the CLI to name Branch changes again |
 | A gap in the generations, or changes the backend couldn't classify | Everything |
 
 Any result whose `provenance.execution.fidelity` is `stale` (meaning the tree
@@ -407,20 +408,23 @@ backend picks it up and the tab reloads the renderer.
 - **Trust:** Because build scripts are repository code, nothing runs in an
   untrusted workspace. The row displays `needs trust` and a notification offers
   **Manage Workspace Trust**; once trusted, the build starts automatically.
-- **Lifecycle:** Opening a tab whose renderer sources are newer than its bundle
-  also triggers a build. The watcher stops automatically once no tabs for that
-  projection remain open.
+- **Lifecycle:** Opening a tab whose renderer sources changed since its last
+  build (or, before one, are newer than its bundle) also triggers a build. The
+  watcher stops automatically once no tabs for that projection remain open.
 - **Dependencies:** Run `npm install` once inside the renderer's folder; until
   dependencies are installed, the row reminds you.
 
 ## The choice
 
 Every tab in a repository shares one active choice rather than managing
-independent revision pairs. Each choice resolves to Before → After (or a single
-revision for Current state) via `GET /api/pairs` and git while preserving its
-own identity, so the **Viewing** view and the status bar show the friendly
-choice name rather than raw refs. Both the Viewing view and the status bar's
-quick pick are built from the same item model.
+independent revision pairs. The CLI resolves and names every choice
+(`GET /api/view`, opening on your own work: Branch changes when ahead, else
+Uncommitted changes with edits, else Current state), as it does for the viewer
+and the agent, so every surface names a view the same way; the extension runs no
+`git` or `gh` of its own. Each choice keeps its own identity, so the **Viewing**
+view and the status bar show the friendly choice name rather than raw refs. Both
+the Viewing view and the status bar's quick pick are built from the same item
+model.
 
 <!-- prettier-ignore -->
 | Choice | Compares | Its row in Viewing (and quick pick) | Its detail (row tooltip) |

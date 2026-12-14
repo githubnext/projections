@@ -3,6 +3,7 @@ import {execFile} from 'node:child_process'
 import type {NewProjectionHost} from '../new-projection.js'
 import {failureMessage} from '../new-projection-model.js'
 import {ensureExecutable, resolveCli} from '../runner/cli.js'
+import {wizardOutputBytes} from '../constants.ts'
 
 export const title = 'New projection'
 
@@ -57,7 +58,7 @@ export class Wizard {
     return new Promise<string>((resolve, reject) => {
       const executable = this.cli().path
       this.host.output.info(`projections ${args.map(arg => (/^[\w./@:-]+$/u.test(arg) ? arg : JSON.stringify(arg))).join(' ')}`)
-      execFile(executable, args, {cwd: folder.uri.fsPath, maxBuffer: 32 * 1024 * 1024}, (error, stdout, stderr) => {
+      execFile(executable, args, {cwd: folder.uri.fsPath, maxBuffer: wizardOutputBytes}, (error, stdout, stderr) => {
         if (!error) {
           resolve(stdout)
           return

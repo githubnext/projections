@@ -1,33 +1,19 @@
-import {spawn} from 'node:child_process'
-import {cp, mkdir, readFile, rm} from 'node:fs/promises'
-import {existsSync, rmSync} from 'node:fs'
-import {createRequire} from 'node:module'
+import {rm} from 'node:fs/promises'
+import {rmSync} from 'node:fs'
 import path from 'node:path'
-import {fileURLToPath} from 'node:url'
 import {createNativeEngine} from '@githubnext/projections-engine/native'
 import type {Comparison} from '@githubnext/projections-engine'
 import type {ExtractorContext} from '../src/shared.ts'
 import type {Extraction} from '../src/types.ts'
 import type {Diagnostic, Warned} from '../src/report.ts'
+import {installToolchain, packageRoot, runHelper} from './helper.ts'
+
+export {helper, installPackages, installToolchain, runHelper} from './helper.ts'
 
 /** A helper invocation; `checkout` is the repository checkout holding its installed packages. */
 export type HelperContext = Omit<ExtractorContext, 'toolchain'> & {checkout?: string}
 
-const packageRoot = fileURLToPath(new URL('../', import.meta.url))
-export const helper = path.join(packageRoot, 'dist/extractor.mjs')
-const require = createRequire(import.meta.url)
 const engine = createNativeEngine()
-
-/**
- * Installs the workspace's lockfile-pinned `typescript` into a repository checkout,
- * as the project's own package manager would.
- */
-export async function installToolchain(checkout: string): Promise<string> {
-  await mkdir(path.join(checkout, 'node_modules'), {recursive: true})
-  const source = path.dirname(require.resolve('typescript/package.json'))
-  await cp(source, path.join(checkout, 'node_modules/typescript'), {recursive: true})
-  return checkout
-}
 
 // Test files run in separate processes, so each process installs its own checkout.
 const sharedCheckout = path.join(packageRoot, `test/fixtures/.toolchain-${process.pid}`)
@@ -44,30 +30,6 @@ export function toolchain(): Promise<string> {
     return sharedCheckout
   })()
   return prepared
-}
-
-/** Runs the bundled helper as the native CLI does: request on stdin, extraction on stdout. */
-export async function runHelper(
-  id: string,
-  input: unknown,
-  checkout: string,
-  {node = process.execPath, args = [], options = []}: {node?: string; args?: string[]; options?: string[]} = {},
-): Promise<{status: number | null; stdout: string; stderr: string}> {
-  const child = spawn(node, [...args, helper, id, checkout, ...options], {stdio: ['pipe', 'pipe', 'pipe']})
-  let stdout = ''
-  let stderr = ''
-  child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
-    stdout += chunk
-  })
-  child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
-    stderr += chunk
-  })
-  child.stdin.end(JSON.stringify(input))
-  const status = await new Promise<number | null>((resolve, reject) => {
-    child.once('error', reject)
-    child.once('close', resolve)
-  })
-  return {status, stdout, stderr}
 }
 
 /** A helper's failure: its stderr, and the failure report it wrote on stdout, if it wrote one. */
@@ -114,29 +76,3 @@ export const modifiedLabels = (comparison: Comparison, after: Extraction): Set<s
       .filter(change => change.collection === 'entities' && change.status === 'modified')
       .flatMap(change => change.after.map(id => after.entities.find(entity => entity.id === id)?.label)),
   )
-
-/**
- * Installs workspace packages and their runtime dependency closure into a checkout's
- * flat `node_modules`, as the project's own package manager would, so nothing
- * resolves from the workspace above the checkout.
- */
-export async function installPackages(checkout: string, names: string[]): Promise<string> {
-  const pending: [name: string, from: string][] = names.map(name => [name, packageRoot])
-  const installed = new Set<string>()
-  while (pending.length) {
-    const [name, from] = pending.shift() as [string, string]
-    if (installed.has(name)) continue
-    installed.add(name)
-    // Not every package exports its manifest, so it is found the way Node walks `node_modules`.
-    const manifest = createRequire(path.join(from, 'package.json'))
-      .resolve.paths(name)
-      ?.map(directory => path.join(directory, name, 'package.json'))
-      .find(file => existsSync(file))
-    if (!manifest) throw new Error(`${name} is not installed in the workspace`)
-    const source = path.dirname(manifest)
-    await cp(source, path.join(checkout, 'node_modules', name), {recursive: true, dereference: true})
-    const {dependencies = {}} = JSON.parse(await readFile(manifest, 'utf8')) as {dependencies?: Record<string, string>}
-    for (const dependency of Object.keys(dependencies)) pending.push([dependency, source])
-  }
-  return checkout
-}

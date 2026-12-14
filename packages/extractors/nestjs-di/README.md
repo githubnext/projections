@@ -40,13 +40,16 @@ The extractor runs in the Node helper shipped with Projections
 project's own toolchain:
 
 1. The repository's own `typescript` reads the bootstrap file to find the root
-   module, and transpiles application sources as they load, with the legacy
-   decorators and decorator metadata Nest requires; tsconfig `paths` and
-   `baseUrl` aliases and `.js` specifiers resolve to sources, in the bootstrap
-   file's import of the root module too. Each source loads as Node runs it: as
-   CommonJS, or, in a package whose `package.json` sets `"type": "module"` (or
-   as an `.mts` file), as a native ES module that keeps `import.meta` and
-   top-level `await`, imported through `module.registerHooks`.
+   module, and transpiles application sources (`.ts`, `.tsx`, `.mts` and `.cts`)
+   as they load, with the legacy decorators and decorator metadata Nest requires
+   and JSX as the tsconfig's `jsx` settings say (`react-jsx`, `react-jsxdev` or
+   `react`; JSX that `preserve`, `react-native` or no `jsx` setting leaves as
+   written is an error naming the file); tsconfig `paths` and `baseUrl` aliases
+   and `.js` specifiers resolve to sources, in the bootstrap file's import of
+   the root module too. Each source loads as Node runs it: as CommonJS, or, in a
+   package whose `package.json` sets `"type": "module"` (or as an `.mts` file),
+   as a native ES module that keeps `import.meta` and top-level `await`,
+   imported through `module.registerHooks`.
 2. The root module is loaded and composed with
    `NestFactory.createApplicationContext(root, {preview: true, snapshot: true})`.
    **Preview mode** scans every module and resolves every dependency, exactly as
@@ -104,6 +107,79 @@ are numbered `#1`, `#2` in the order the module registers them, and one is
 numbered on whenever its ID is already another token's in a module that
 registers it (a class declared with a mixin's name, say).
 
+## Extending
+
+nestjs-di is built from its public, typed library,
+`@githubnext/projections-sdk/extractors/nestjs-di`, which composes named passes
+with the SDK's
+[pass primitives](../../sdk/README.md#composing-extractor-libraries). The
+built-in is `defaults()` run over `analyze()`: its entry,
+[`src/nestjs.ts`](src/nestjs.ts), which the TypeScript helper runs, imports only
+that library. A team composes its own convention on top in a custom extractor,
+without forking or patching the built-in.
+
+- **Facts.** `analyze(context)` loads the application and composes its container
+  once, as described above: every module (`analysis.modules`), each provider and
+  controller (`analysis.registrations`, with each one's service and registration
+  IDs and Nest's wrapper), the injections Nest resolved (`analysis.links`), what
+  the extraction keeps (`analysis.kept`) and each token's ID
+  (`analysis.tokens`). The application stays loaded, so a pass reads the
+  metadata your decorators set on a class with `getMetadata(key, class)`. `main`
+  and `extract` run the passes before the application's environment is put back
+  (`withAnalysis`): its working directory is current and what it prints goes to
+  stderr.
+- **Passes.** `defaults(options)` is `modules` (`PASS_MODULES`), then
+  `registrations` (`PASS_REGISTRATIONS`), then `dependencies`
+  (`PASS_DEPENDENCIES`). Put a pass of your own before or after one of them, or
+  replace or remove one, with `before`, `after`, `replace` and `without`.
+- **Helpers.** `drawModule(flow, module)`, `register(flow, registration)` and
+  `depend(flow, link)` draw what the built-in draws for one module, registration
+  or injection; `moduleId`, `implementationOf` and `dependencyOf` give their IDs
+  and relationships without drawing them.
+- **Identity.** The built-in's IDs start with `module:`, `service:`
+  (registrations are under their service) and `implementation:`. Draw your items
+  in a namespace of your own with `flow.graph.draw`; the library rejects the
+  built-in's.
+
+Here the shop's workers name the queue each consumes with a decorator of its
+own, `@Consumes('orders')` (Nest's `SetMetadata('shop:queue', 'orders')`), and
+the extension draws each queue beside the built-in's items:
+
+```ts
+import {defaults, getMetadata, main, PASS_REGISTRATIONS, type NestPass} from '@githubnext/projections-sdk/extractors/nestjs-di'
+
+const queues: NestPass = {
+  name: 'queues',
+  run(flow) {
+    for (const registration of flow.analysis.kept.registrations) {
+      const worker = registration.wrapper.metatype
+      // A value provider (`useValue`) has no class to read.
+      const name = typeof worker === 'function' ? getMetadata('shop:queue', worker) : undefined
+      if (typeof name !== 'string') continue
+      flow.graph.draw({id: `queue:${name}`, kind: 'queue', label: name, data: {name}})
+      flow.graph.connect({kind: 'consumes', from: registration.service, to: `queue:${name}`})
+    }
+  },
+}
+
+await main(options => defaults(options).after(PASS_REGISTRATIONS, queues))
+```
+
+Declare the script and its sources as a custom extractor run with `node`, with
+the SDK installed, and run it with `--trust`: like the built-in, it loads the
+application with the repository's own `typescript` and `@nestjs/core`, and takes
+the same inputs except `snapshot`. `main` declares the built-in's vocabulary,
+and returns an empty, absent extraction when a declared `entry`, `module` or
+`tsconfig` is missing from the examined revision, so comparisons can add or
+remove an application.
+
+Its extraction keeps every item nestjs-di draws and adds `queue:orders` with
+`consumes` from `service:OrdersModule:class:OrdersWorker`.
+[`queues.ts`](../../sdk/test/nestjs-di/queues.ts) is the same convention, and
+[`nestjs-di.test.ts`](../../sdk/test/nestjs-di.test.ts) checks it with the
+conformance harness: it keeps the built-in's extraction and adds only its own
+items.
+
 ## Requirements
 
 - Node.js 20 or newer, the repository's own `typescript` (5.x or 6.x) and
@@ -137,3 +213,5 @@ gateway) runs against the workspace's lockfile-pinned NestJS 11 in
 `npm test --workspace @githubnext/projections-typescript-support`
 ([`test/nestjs.test.ts`](../typescript-support/test/nestjs.test.ts)).
 `tests/fixtures/nestjs.json` is its extraction, imported by the Rust tests.
+[`test/nestjs-output.test.ts`](../typescript-support/test/nestjs-output.test.ts)
+holds the helper's output on each fixture, byte for byte.

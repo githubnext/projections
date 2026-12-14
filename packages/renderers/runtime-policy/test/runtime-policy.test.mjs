@@ -226,9 +226,9 @@ test('a modified rule and policy show old and new values in place', async () => 
   const markup = renderToStaticMarkup(createElement(RuntimePolicyView, props(comparisonModel(after, monitor, comparison), init)))
   assert.match(
     markup,
-    /mode <span class="pk-value-change rp-change" data-layout="inline" data-projections-changed-value=""><del class="pk-change-pill" data-change="removed">.*?<code class="pk-code" data-projections-identifier="">enforce<\/code><\/span><\/del>.*?<ins class="pk-change-pill" data-change="added">.*?<code class="pk-code" data-projections-identifier="">monitor<\/code><\/span><\/ins>/u,
+    /mode <span class="pk-replacement pk-value-change rp-change" data-layout="inline" data-projections-changed-value=""><del class="pk-change-pill" data-change="removed">.*?<code class="pk-code" data-projections-identifier="">enforce<\/code><\/span><\/del>.*?<ins class="pk-change-pill" data-change="added">.*?<code class="pk-code" data-projections-identifier="">monitor<\/code><\/span><\/ins>/u,
   )
-  assert.match(plain(markup), /was Kill \(Sigkill\)→, now Kill \(Sigkill\) \(elided in monitor mode\)/u)
+  assert.match(plain(markup), /was Kill \(Sigkill\), now Kill \(Sigkill\) \(elided in monitor mode\)/u)
   assert.match(plain(markup), /Mode changed/u)
   assert.match(plain(markup), /Enforcement elided/u)
 })
@@ -294,7 +294,7 @@ test('each section is a titled panel: a heading in the UI font, then one table, 
   // Each title follows its subject's icon, decorative since the title names it.
   const titles = [
     ...markup.matchAll(
-      /<h2 class="pk-group-title pk-type-heading" id="[^"]+"><span class="pk-group-icon"><span class="pk-icon" data-icon="([a-z]+)" aria-hidden="true"><\/span><\/span><span class="pk-group-label pk-label pk-truncate" title="([^"]+)">/gu,
+      /<h2 class="pk-group-title pk-type-heading" id="[^"]+"><span class="pk-group-name"><span class="pk-group-icon"><span class="pk-icon" data-icon="([a-z]+)" aria-hidden="true"><\/span><\/span><span class="pk-group-label pk-label" title="([^"]+)">/gu,
     ),
   ]
   assert.deepEqual(

@@ -1,6 +1,6 @@
 import type {AnchorRect} from '@githubnext/projections-renderer-sdk/protocol'
 import type {RendererFrame} from '../frame.js'
-import type {Side} from '../modes.js'
+import {keptPaneSelector, type Side} from '../modes.js'
 import type {Row, ViewSubject} from '../model.js'
 import {rowTargets, type resolveTarget, type ProjectionSelection, type ProjectionTarget} from '../targets/target.js'
 import type {Anchors, Pinned} from './interaction.js'
@@ -111,7 +111,8 @@ export function anchorOf(
   for (const pane of order) {
     const rect = anchors[pane][rowId]
     const iframe = frames.current[pane]?.iframe
-    if (!rect || !iframe?.isConnected) continue
+    // A kept pane isn't shown, so nothing in it is on screen.
+    if (!rect || !iframe?.isConnected || iframe.closest(keptPaneSelector)) continue
     const anchor = visibleAnchor(rect, iframe, pane)
     if (anchor) return anchor
   }

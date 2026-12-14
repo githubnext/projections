@@ -1,8 +1,6 @@
 import {useEffect, useState} from 'react'
 import {usePrefersReducedMotion, type LoadingStatusProps} from '@githubnext/projections-host'
-
-/** How long a load runs before anything shows, so a fast one doesn't flash. */
-export const loadingDelay = 300
+import {loadingDelay} from './constants.js'
 
 /** The loads in progress in this document, newest last: one progress bar stands for all of them. */
 const loads: {label: string; still: boolean}[] = []

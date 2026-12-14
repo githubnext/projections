@@ -11,7 +11,7 @@ import {cardMarks} from './card-marks.js'
 import {useDrawnItem} from './drawn-report.js'
 import {useHeldPane} from './shell/frame.js'
 import {ChangeFooter} from './components.js'
-import {Fold, FoldGlyph} from './fold.js'
+import {bandWords, Fold, FoldGlyph, type FoldWords} from './fold.js'
 import {TouchedRows, useKindNoun} from './kind-nouns.js'
 
 /**
@@ -55,8 +55,10 @@ export interface GridFold {
   members: readonly string[]
   /** What it presents while closed (`data-entity-aliases`): its cards and every item drawn in them. */
   presents: readonly string[]
-  /** A mass fold's label (`48 jobs removed`); a band's plural noun (`jobs`), which `Fold` counts as unchanged. */
+  /** A mass fold's label (`48 jobs removed`, or with no noun declared, `Removed: job (48)`). */
   label: string
+  /** How a band names its cards (`FoldWords`), which `Fold` counts as unchanged: their plural noun, else their kind. */
+  words: FoldWords
   open: boolean
   /** How present its cards are: the most present of them, so it shows from the first step that brings one. */
   presence: number
@@ -129,10 +131,17 @@ function readGrid(element: Element): {key: string; entries: readonly GridEntry[]
 function gridFolds(
   read: {entries: readonly GridEntry[]; scoped: boolean},
   open: ReadonlySet<string>,
-  noun: (kind: string) => SummaryNoun,
+  noun: (kind: string) => SummaryNoun | undefined,
 ): Map<string, GridFold> {
   const byCard = new Map<string, GridFold>()
-  const fold = (id: string, type: GridFold['type'], status: GridFold['status'], cards: readonly GridCard[], label: string) => {
+  const fold = (
+    id: string,
+    type: GridFold['type'],
+    status: GridFold['status'],
+    cards: readonly GridCard[],
+    label: string,
+    words: FoldWords = {noun: label},
+  ) => {
     const result: GridFold = {
       id,
       type,
@@ -140,6 +149,7 @@ function gridFolds(
       members: cards.map(card => card.id),
       presents: [...new Set(cards.flatMap(card => card.ids))],
       label,
+      words,
       open: open.has(id),
       presence: Math.max(0, ...cards.map(card => card.presence)),
       emphasis: Math.max(0, ...cards.map(card => card.emphasis)),
@@ -158,7 +168,7 @@ function gridFolds(
     const [first] = cards
     if (first === undefined || cards.length < massFoldMinimum) continue
     const id = `${massFoldPrefix}${status}:${kind}:${first.id}`
-    fold(id, 'mass', status, cards, massFoldLabel(cards.length, status, noun(kind), open.has(id)))
+    fold(id, 'mass', status, cards, massFoldLabel(cards.length, status, kind, noun(kind), open.has(id)))
   }
   if (read.scoped) return byCard
   let run: GridCard[] = []
@@ -169,13 +179,7 @@ function gridFolds(
       const kinds = new Set(run.map(card => card.kind))
       // Named by the run it folds, its first and last cards: a band of other cards is another item, which an unchanged
       // comparison (where nothing holds a change, so its band runs longer) doesn't draw.
-      fold(
-        `${foldPrefix}grid:${JSON.stringify([first.id, last.id])}`,
-        'unchanged',
-        'unchanged',
-        run,
-        kinds.size === 1 ? noun(first.kind).plural : 'items',
-      )
+      fold(`${foldPrefix}grid:${JSON.stringify([first.id, last.id])}`, 'unchanged', 'unchanged', run, '', bandWords(kinds, noun))
     }
     run = []
   }
@@ -274,7 +278,7 @@ export function GridBand({fold, onToggle}: {fold: GridFold; onToggle: () => void
       as="li"
       className="pk-grid-band"
       count={fold.members.length}
-      noun={fold.label}
+      {...fold.words}
       open={fold.open}
       onToggle={onToggle}
       id={fold.id}

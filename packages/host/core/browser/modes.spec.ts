@@ -121,6 +121,10 @@ test('swipe stacks both revisions behind a divider moved by pointer and keyboard
   await page.mouse.move(swipe.x + swipe.width * 0.5, y, {steps: 4})
   await page.mouse.move(swipe.x + swipe.width * 0.25, y, {steps: 4})
   await page.mouse.up()
+  // React renders a pointer move in a later task than the event, so on a loaded runner the slider can trail the last
+  // move when `mouse.up` returns. The release clears `data-dragging` in a commit no earlier than that move's, so once
+  // it's gone the divider shows where the drag ended.
+  await expect(divider).not.toHaveAttribute('data-dragging', /./u)
   const value = Number(await divider.getAttribute('aria-valuenow'))
   expect(value).toBeGreaterThanOrEqual(23)
   expect(value).toBeLessThanOrEqual(27)
@@ -266,12 +270,143 @@ test('pane frames are named for assistive technology without a tooltip', async (
   await expect(page.locator('[data-side="before"] iframe.ph-frame')).toHaveAccessibleName('Graph renderer, before revision')
   await expect(page.locator('[data-side="after"] iframe.ph-frame')).toHaveAccessibleName('Graph renderer, after revision')
   for (const frame of await frames.all()) await expect(frame).not.toHaveAttribute('title')
-  // Back in animated mode the reused frame is renamed without reloading.
+  // Back in animated mode the reused frame is renamed without reloading; the before pane is kept, hidden.
   await chooseMode(page, 'Animated')
-  await expect(frames).toHaveCount(1)
-  await expect(frames).toHaveAccessibleName('Graph renderer')
-  await expect(frames).not.toHaveAttribute('title')
+  const shown = frames.filter({visible: true})
+  await expect(shown).toHaveCount(1)
+  await expect(shown).toHaveAccessibleName('Graph renderer')
+  await expect(shown).not.toHaveAttribute('title')
 })
+
+/**
+ * Records, on the page's body, each time the view or a pane says it is loading (`data-kept-loading`) and each size the
+ * before pane's frame takes (`data-kept-sizes`).
+ */
+async function watchBeforePane(page: Page) {
+  await page.locator('[data-side="before"] iframe.ph-frame').evaluate(frame => {
+    const record = document.body.dataset
+    record.keptLoading = '0'
+    const sizes: string[] = []
+    const root = frame.closest('.ph') ?? document.body
+    new MutationObserver(() => {
+      if (root.matches('[data-renderer-status="loading"]') || root.querySelector('[data-renderer-status="loading"]')) {
+        record.keptLoading = String(Number(record.keptLoading) + 1)
+      }
+    }).observe(root, {subtree: true, attributes: true, attributeFilter: ['data-renderer-status']})
+    new ResizeObserver(() => {
+      sizes.push(`${frame.clientWidth}x${frame.clientHeight}`)
+      record.keptSizes = sizes.join(' ')
+    }).observe(frame)
+  })
+}
+async function beforePaneWatch(page: Page) {
+  const body = page.locator('body')
+  return {
+    loading: Number(await body.getAttribute('data-kept-loading')),
+    sizes: ((await body.getAttribute('data-kept-sizes')) ?? '').split(' '),
+  }
+}
+
+test('returning to side by side or swipe shows the same before pane at once, brought up to date while hidden', async ({page}) => {
+  await open(page, 'mode=diff&before=v1&after=v3')
+  const section = page.locator('section[data-side="before"]')
+  const frame = section.locator('iframe.ph-frame')
+  await chooseMode(page, 'Side by side')
+  await expect(view(page)).toHaveAttribute('data-renderer-status', 'ready')
+  await expect(entity(pane(page, 'before'), 'legacy')).toBeVisible()
+  const opened = await frame.elementHandle()
+  await watchBeforePane(page)
+
+  await chooseMode(page, 'Diff')
+  await expect(view(page)).toHaveAttribute('data-comparison-mode', 'diff')
+  // Kept, but not shown: not painted, not in the accessibility tree and not focusable, by keyboard or by script.
+  await expect(section).toHaveAttribute('data-pane-kept', '')
+  await expect(frame).toBeHidden()
+  await expect(page.getByRole('region', {name: /^Before revision/u})).toHaveCount(0)
+  await expect(page.locator('iframe.ph-frame').filter({visible: true})).toHaveCount(1)
+  expect(
+    await frame.evaluate(element => {
+      element.focus()
+      return document.activeElement === element
+    }),
+  ).toBe(false)
+  for (let step = 0; step < 40; step++) {
+    await page.keyboard.press('Tab')
+    expect(await page.evaluate(() => Boolean(document.activeElement?.closest('[data-pane-kept]')))).toBe(false)
+  }
+  // While hidden, another pair, a theme change and a selection reach it.
+  await (await pairSelect(page, 'Compare from')).selectOption('v2')
+  await page.emulateMedia({colorScheme: 'dark'})
+  await expect(view(page)).toHaveAttribute('data-color-mode', 'dark')
+  const main = page.locator('iframe.ph-frame').filter({visible: true}).contentFrame()
+  await entity(main, 'payments').click()
+  await expect(page.getByLabel('Host selection', {exact: true})).toHaveText('payments')
+
+  await chooseMode(page, 'Side by side')
+  await expect(view(page)).toHaveAttribute('data-comparison-mode', 'side-by-side')
+  await expect(section).not.toHaveAttribute('data-pane-kept')
+  expect(await page.evaluate(([before, now]) => before === now, [opened, await frame.elementHandle()])).toBe(true)
+  await expect(page.getByRole('region', {name: /^Before revision: v2/u})).toBeVisible()
+  await expect(entity(pane(page, 'before'), 'payments')).toHaveClass(/selected/u)
+  await expect(pane(page, 'before').locator('[data-entity-id="legacy"]')).toHaveCount(0)
+  await expect(pane(page, 'before').locator('html')).toHaveAttribute('data-color-mode', 'dark')
+  // Never loading, and never laid out at another size.
+  const watched = await beforePaneWatch(page)
+  expect(watched.loading).toBe(0)
+  expect(new Set(watched.sizes).size).toBe(1)
+  // Swipe shows the same frame too.
+  await chooseMode(page, 'Diff')
+  await chooseMode(page, 'Swipe')
+  await expect(view(page)).toHaveAttribute('data-comparison-mode', 'swipe')
+  expect(await page.evaluate(([before, now]) => before === now, [opened, await frame.elementHandle()])).toBe(true)
+  expect((await beforePaneWatch(page)).loading).toBe(0)
+})
+
+test('a mode shown again gets its init with the theme as it is now', async ({page}) => {
+  await page.emulateMedia({colorScheme: 'light'})
+  await open(page, 'mode=diff&before=v1&after=v3')
+  const shown = () => page.locator('iframe.ph-frame').filter({visible: true}).contentFrame().locator('html')
+  await expect(shown()).toHaveAttribute('data-color-mode', 'light')
+  await chooseMode(page, 'Animated')
+  await page.emulateMedia({colorScheme: 'dark'})
+  await expect(view(page)).toHaveAttribute('data-color-mode', 'dark')
+  await chooseMode(page, 'Diff')
+  await expect(view(page)).toHaveAttribute('data-comparison-mode', 'diff')
+  await expect(view(page)).toHaveAttribute('data-renderer-status', 'ready')
+  await expect(shown()).toHaveAttribute('data-color-mode', 'dark')
+})
+
+for (const {query, mode} of [
+  {query: '', mode: 'Side by side'},
+  {query: '&fill=false', mode: 'Side by side'},
+  {query: '', mode: 'Swipe'},
+  {query: '&fill=false', mode: 'Swipe'},
+] as const) {
+  test(`a kept before pane shows again where it was, at its size (${mode}${query})`, async ({page}) => {
+    await open(page, `mode=diff&before=v1&after=v3${query}`)
+    const section = page.locator('section[data-side="before"]')
+    await chooseMode(page, mode)
+    await expect(view(page)).toHaveAttribute('data-renderer-status', 'ready')
+    await watchBeforePane(page)
+    const box = async () => {
+      const rect = await section.locator('iframe.ph-frame').boundingBox()
+      return rect && [rect.x, rect.y, rect.width, rect.height].map(Math.round)
+    }
+    const shown = await box()
+    for (const single of ['Diff', 'Animated']) {
+      await chooseMode(page, single)
+      await expect(section).toHaveAttribute('data-pane-kept', '')
+      // Out of the flow: the one frame lays out as it would without it.
+      await expect(page.locator('.ph-stage-body > :not([data-pane-kept])').filter({has: page.locator('iframe.ph-frame')})).toHaveCount(1)
+      await chooseMode(page, mode)
+      await expect(section).not.toHaveAttribute('data-pane-kept')
+      expect(await box()).toEqual(shown)
+    }
+    const watched = await beforePaneWatch(page)
+    expect(watched.loading).toBe(0)
+    expect(new Set(watched.sizes).size).toBe(1)
+  })
+}
 
 test('modes show in canonical order and open in diff, else side by side, when the renderer supports it', async ({page}) => {
   // The graph renderer declares all four: diff first and open.

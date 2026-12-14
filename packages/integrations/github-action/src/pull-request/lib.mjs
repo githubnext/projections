@@ -1,0 +1,192 @@
+// Pure helpers for the compare command (compare/action.yml): which artifacts it joins, which CLI compares them and
+// whether the pull request changed each projection (comment.mjs writes the comment command's comment). It compares
+// saved extractions only: CI runs project their own commits, and nothing here extracts or checks out the pull
+// request. No dependencies; Node 20 or later.
+import {builtinComparators} from '../builtin-comparators.generated.mjs'
+import {pageSize} from '../github.mjs'
+import {artifactManifest, commitSha, markdownText} from '../lib.mjs'
+import {compareTags} from '../release.mjs'
+
+export {artifactManifest, compareTags}
+/** The comparison's index, beside its images in the artifact the compare command uploads. */
+export const comparisonIndex = 'comparison.json'
+/** What resolve.mjs hands render.mjs, beside the two artifacts and the CLI. */
+export const planFile = 'plan.json'
+/** The most bytes of a downloaded artifact, zipped and unzipped: 60 projections' documents, with room to spare. */
+export const maxArtifactBytes = 1024 * 1024 * 1024
+/** Pages of a base branch commit's push runs, of the compared run's workflow, read: there is one, but for re-runs. */
+export const baseRunPages = 1
+/** The most finished base runs a comparison records: every run on those pages. */
+export const maxBaseRuns = baseRunPages * pageSize
+/**
+ * Pages of open pull requests into the pushed branch a base branch run's completion reads, most recently updated first:
+ * room for maxFanOut once those that don't merge into the pushed commit, or have no completed run at their head, are
+ * left out.
+ */
+export const openPullPages = 3
+/** The most pull requests one base branch run's completion compares: each is three jobs. */
+export const maxFanOut = 20
+/** The most projections drawn: the comment shows each one's images, and GitHub limits how many a comment may hold. */
+export const maxDrawn = 20
+/** The most bytes of the CLI's output read: its error, and the start of a change list, which the comment cuts shorter. */
+export const maxCliOutput = 4 * 1024 * 1024
+/** The most characters of one projection's change list the comment shows. */
+export const maxChangeText = 4000
+/** The most bytes of one image the comment shows; a larger one stays in the artifact. */
+export const maxImageBytes = 10 * 1024 * 1024
+/** The themes each changed projection is drawn in, the comment showing the reader's. */
+export const themes = ['light', 'dark']
+
+/** The artifact manifest versions the compare command reads: what the Action writes, and before it, version 0. */
+const artifactVersions = new Set([0, 1])
+
+const releaseVersion = /^projections (\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]{1,50})?$/u
+
+/** The CLI release a manifest's producer ran (`projections 0.4.0`), as a tag (`v0.4.0`); undefined when it isn't one. */
+export function producerTag(manifest) {
+  const match = releaseVersion.exec(String(manifest?.producer?.cli ?? '').trim())
+  return match ? `v${match.slice(1, 4).join('.')}${match[4] ?? ''}` : undefined
+}
+
+/**
+ * The CLI releases to try installing, in order, for comparing the two sides: the newer side's, then the other's, then
+ * the latest release (`undefined`). `skew` says the sides came from different releases.
+ */
+export function cliCandidates(baseManifest, headManifest) {
+  const tags = [producerTag(baseManifest), producerTag(headManifest)].filter(Boolean)
+  const ordered = [...new Set(tags)].toSorted((a, b) => compareTags(b, a))
+  const skew = new Set(tags).size > 1
+  return {tags: [...ordered, undefined], skew}
+}
+
+/** The most characters of an artifact's value the log or the job summary shows. */
+export const maxShownValue = 80
+// eslint-disable-next-line no-control-regex -- What these strip are the control characters.
+const controlCharacters = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/gu
+
+/** An artifact's value as text that can't break out of where it is shown: JSON, without control characters, capped. */
+export function shown(value) {
+  const text = (JSON.stringify(value) ?? String(value)).replaceAll(controlCharacters, '')
+  return text.length > maxShownValue ? `${text.slice(0, maxShownValue - 1)}…` : text
+}
+
+/**
+ * A workflow command annotation (`::warning title=…::message`) whose message is one line that can't start another
+ * command: control characters dropped and `%` escaped, as the runner reads it.
+ */
+export function annotation(level, title, message) {
+  return `::${level} title=${title}::${String(message).replaceAll(controlCharacters, ' ').replaceAll('%', '%25')}`
+}
+
+/** The job summary's account of a comparison that didn't happen, its reason escaped as Markdown. */
+export function skippedSummary(reason) {
+  return `### Projections\n\nNot compared: ${markdownText(reason)}\n`
+}
+
+/**
+ * Why `manifest`, downloaded from a run, isn't the artifact that run should have uploaded: a pull request run's
+ * projection of its merge commit (`kind: 'pull-request'`, with `head`), or a push run's of `revision` on `ref`
+ * (`kind: 'push'`). Undefined when it is.
+ */
+export function manifestProblem(manifest, expected) {
+  if (manifest?.format !== 'projections.artifact' || !artifactVersions.has(manifest.version)) {
+    return 'it is not a projections.artifact manifest'
+  }
+  if (`${manifest.repository?.owner}/${manifest.repository?.name}` !== expected.repository) return `it is not ${expected.repository}'s`
+  if (manifest.run?.id !== expected.run) return `it names run ${shown(manifest.run?.id)}, not ${expected.run}`
+  if (!Array.isArray(manifest.projections)) return 'it lists no projections'
+  const subject = manifest.subject
+  if (expected.kind === 'pull-request') {
+    if (subject?.kind !== 'pull-request' || !Number.isSafeInteger(subject.number) || subject.number < 1) {
+      return 'it is not a pull request run'
+    }
+    if (subject.head !== expected.head) return `it projected head ${shown(subject.head)}, not ${expected.head.slice(0, 12)}`
+    if (!commitSha.test(subject.revision ?? '') || !commitSha.test(subject.base ?? '')) return 'its subject names no merge commit'
+    return undefined
+  }
+  if (subject?.kind !== 'push' || subject.revision !== expected.revision || subject.ref !== expected.ref) {
+    return `it is not a push run of ${expected.revision.slice(0, 12)} on ${expected.ref}`
+  }
+  return undefined
+}
+
+/**
+ * The runs that may have projected the base commit, best first: completed push runs of `revision` on the base branch
+ * in this repository (never a fork's), the pull request's own workflow first, then the newest.
+ */
+export function baseRuns(runs, {revision, branch, repository, workflowId}) {
+  return runs
+    .filter(
+      run =>
+        run.event === 'push' &&
+        run.head_sha === revision &&
+        run.head_branch === branch &&
+        run.head_repository?.full_name === repository &&
+        run.status === 'completed',
+    )
+    .toSorted((a, b) => Number(b.workflow_id === workflowId) - Number(a.workflow_id === workflowId) || b.id - a.id)
+}
+
+/** The comparison's base: the base branch commit the merge commit merges into, its first parent; it must merge `head`. */
+export function mergeParents(commit, head) {
+  const parents = (commit?.parents ?? []).map(parent => parent?.sha)
+  if (parents.length !== 2 || parents[1] !== head || !commitSha.test(parents[0] ?? '')) return undefined
+  return parents[0]
+}
+
+/**
+ * What to do with a projection given its entries in the base and head manifests (either may be missing): `compare`
+ * both extractions, draw the head alone (`draw: 'head'`), or only report it. `notable` projections keep the comment.
+ */
+export function projectionPlan(base, head) {
+  if (!head) return {status: 'removed', notable: true}
+  // A failure is news unless the base failed too: a projection new in this pull request that fails is shown.
+  if (head.status === 'error') return {status: 'failed', notable: base?.status !== 'error'}
+  if (head.status === 'not-produced') return {status: 'not-produced', notable: false}
+  if (!base) return {status: 'added', notable: true, draw: 'head'}
+  if (base.status !== 'extracted') return {status: 'unavailable', notable: false}
+  return {status: 'compare'}
+}
+
+/** How many items a comparison adds, removes and modifies. */
+export function changeCounts(comparison) {
+  const counts = {added: 0, removed: 0, modified: 0}
+  for (const change of comparison?.comparison?.changes ?? []) if (change.status in counts) counts[change.status]++
+  return counts
+}
+
+/**
+ * Whether a saved extraction's definition compares with a custom comparator, whose rules the artifacts don't carry:
+ * the definition's `comparator` names a file, as the CLI reads it. A string that is a built-in comparator's ID
+ * (`"comparator": "api-compatibility"`) names a comparator that ships with the CLI, so it compares here.
+ */
+export function customComparator(document) {
+  const comparator = document?.provenance?.definition?.comparator
+  if (typeof comparator === 'string') return !builtinComparators.includes(comparator)
+  return typeof comparator?.file === 'string'
+}
+
+/** Whether two saved extractions come from one definition, as the digests they record say. */
+export function sameDefinition(a, b) {
+  const digest = document => document?.provenance?.definitionDigest
+  return typeof digest(a) === 'string' && digest(a) === digest(b)
+}
+
+/** The most characters of one note, or of the reason the base is missing, the comment shows. */
+export const maxNoteText = 1000
+/** The most notes about the whole comparison the comment shows. */
+export const maxNotes = 10
+
+/** Whether a comparison failed because the two sides were extracted with different definitions. */
+export const redefined = message => /different projection definitions/u.test(message ?? '')
+
+/** Whether the comparison has anything to show: else the sticky comment is deleted. */
+export function notable(index) {
+  return Boolean(index.base?.missing) || index.projections.some(projection => projection.notable)
+}
+
+/** A projection's interactive viewer, with html: `<id>.html`. */
+export const htmlName = id => `${id}.html`
+
+/** A projection's image in the artifact and on the snapshots branch: a snapshot's own name. */
+export {snapshotName as imageName} from '../lib.mjs'

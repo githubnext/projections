@@ -4,13 +4,17 @@ import {bundledFontFiles, bundleNotices} from '../build/notices.mjs'
 import {
   parseAccepts,
   parseComparisonModes,
+  parseDeclaredNouns,
   rendererMetaContentSecurityPolicy,
   type ComparisonMode,
+  type DeclaredNouns,
   type RendererAccepts,
   type RendererCapabilities,
   type RendererManifest,
 } from './protocol.js'
 import {lintRendererStyles} from './style-lint.js'
+import {devEntryScript, devProbeScript} from './vite-dev-probe.js'
+import {httpForbidden, shownWarnings, watchSettleMs} from './constants.js'
 
 /**
  * A renderer bundle's build. Give exactly one of `view` and `entry`:
@@ -55,6 +59,12 @@ export interface RendererBuildOptions {
    * renderer of any extraction.
    */
   accepts?: readonly RendererAccepts[]
+  /**
+   * The renderer's words for the kinds it draws (see `DeclaredNouns`), written to `renderer.json` and, with `view`,
+   * passed to `mountRenderer` unless the view's `options` give nouns of their own. With `entry`, pass the same object to
+   * `mountRenderer`, where function nouns may refine it.
+   */
+  nouns?: DeclaredNouns
   /**
    * With `view`: the renderer kit the generated entry mounts with (default `@githubnext/projections-sdk/kit`): it imports
    * `mountRenderer` from its `/react` entry and its styles from `/react.css`.
@@ -103,8 +113,11 @@ export function rendererBundlePlugin(options: Omit<RendererBuildOptions, 'entry'
         const script = bundle['renderer.js']
         if (script?.type !== 'chunk') throw new Error('The renderer build produced no renderer.js chunk')
         const style = bundle['renderer.css']
-        const css =
-          style?.type === 'asset' ? (typeof style.source === 'string' ? style.source : new TextDecoder().decode(style.source)) : ''
+        const cssText = () => {
+          if (style?.type !== 'asset') return ''
+          return typeof style.source === 'string' ? style.source : new TextDecoder().decode(style.source)
+        }
+        const css = cssText()
         const others = Object.keys(bundle).filter(name => !['renderer.js', 'renderer.css'].includes(name) && !name.endsWith('.map'))
         if (others.length) throw new Error(`Renderer bundles are a single document; inline these assets instead: ${others.join(', ')}`)
         const notices = bundleNotices(`Third-party software in the ${options.title} renderer bundle (${options.name}/index.html).`, [
@@ -140,6 +153,7 @@ ${inline(script.code, 'script')}</script>
           handles: options.handles ?? [],
           ...(options.comparisonModes ? {comparisonModes: [...options.comparisonModes]} : {}),
           ...(options.accepts ? {accepts: options.accepts.map(item => ({...item}))} : {}),
+          ...(options.nouns ? {nouns: {...options.nouns}} : {}),
         }
         this.emitFile({type: 'asset', fileName: 'index.html', source: html})
         this.emitFile({type: 'asset', fileName: 'renderer.json', source: `${JSON.stringify(manifest, null, 2)}\n`})
@@ -179,7 +193,7 @@ const component = View ?? fallback
 if (typeof component !== 'function')
   throw new Error(${json(`${options.view ?? path} exports no renderer component: export it as \`View\` or as the default export`)})
 const renderer = mountRenderer(component, {
-  ...viewOptions,
+  ${options.nouns ? `nouns: JSON.parse(${json(json(options.nouns))}),\n  ` : ''}...viewOptions,
   name: ${json(options.name)},
   ${options.accepts ? `accepts: ${json(options.accepts)},\n  ` : ''}capabilities: ${json(capabilities)},
 })
@@ -242,15 +256,6 @@ export const rendererDevServerFile = 'node_modules/.projections/renderer-dev-ser
 const loopback = /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/u
 
 /**
- * Loads the renderer check probe from a local Inspector (a loopback host
- * origin), as the Inspector injects it into the bundles it serves, so its
- * renderer checks also run against a development server.
- */
-const devProbeScript =
-  "try{var o=new URLSearchParams(location.hash.slice(1)).get('origin');" +
-  "if(o&&/^http:\\/\\/(localhost|127\\.0\\.0\\.1):\\d+$/.test(o)){var s=document.createElement('script');s.src=o+'/fixtures/probe.js';document.head.appendChild(s)}}catch(e){}"
-
-/**
  * The renderer policy for a development page served from `origin`: the same
  * as a bundle's, except that scripts, styles and assets may come from the
  * development server, the page may connect to it for hot updates, and a local
@@ -288,6 +293,7 @@ export function rendererDevServerPlugin(options: Omit<RendererBuildOptions, 'out
     handles: options.handles ?? [],
     ...(options.comparisonModes ? {comparisonModes: [...options.comparisonModes]} : {}),
     ...(options.accepts ? {accepts: options.accepts.map(item => ({...item}))} : {}),
+    ...(options.nouns ? {nouns: {...options.nouns}} : {}),
   })
   return {
     name: 'projections-renderer-dev-server',
@@ -302,7 +308,7 @@ export function rendererDevServerPlugin(options: Omit<RendererBuildOptions, 'out
         // the file's latest content, about 10 ms later. An author's own setting, or no watching, is kept.
         ...(user?.server?.watch === null || user?.server?.watch?.awaitWriteFinish !== undefined
           ? {}
-          : {watch: {awaitWriteFinish: {stabilityThreshold: 10, pollInterval: 10}}}),
+          : {watch: {awaitWriteFinish: {stabilityThreshold: watchSettleMs, pollInterval: watchSettleMs}}}),
       },
       optimizeDeps: {
         // Find dependencies from the entry at startup: optimizing one found later
@@ -361,7 +367,7 @@ export function rendererDevServerPlugin(options: Omit<RendererBuildOptions, 'out
         const host = request.headers.host ?? ''
         const origin = `http://${host}`
         if (!loopback.test(origin)) {
-          response.statusCode = 403
+          response.statusCode = httpForbidden
           response.end('Renderer development servers serve loopback hosts only')
           return
         }
@@ -380,7 +386,7 @@ export function rendererDevServerPlugin(options: Omit<RendererBuildOptions, 'out
 <script>${preInitScript}</script>
 <script>${devProbeScript}</script>
 <script type="module" src="/@vite/client"></script>
-<script type="module" src="${escape(entry)}"></script>
+<script type="module">${devEntryScript(entry)}</script>
 </head>
 <body>
 <div id="root"></div>
@@ -443,9 +449,9 @@ export function rendererStyleLintPlugin(): Plugin {
     },
     buildEnd() {
       if (!warnings.length) return
-      const shown = warnings.slice(0, 20)
+      const shown = warnings.slice(0, shownWarnings)
       this.warn(
-        `${warnings.length} style${warnings.length === 1 ? '' : 's'} bypass the theme; the renderer checks (npm test) measure them as painted. ` +
+        `${warnings.length} ${warnings.length === 1 ? 'style' : 'styles'} bypass the theme; the renderer checks (npm test) measure them as painted. ` +
           `Prefer the kit's components and token(…):\n${shown.join('\n')}${warnings.length > shown.length ? `\n… and ${warnings.length - shown.length} more` : ''}`,
       )
     },
@@ -490,6 +496,9 @@ export function rendererConfig(options: RendererBuildOptions): UserConfig {
   }
   if (options.accepts && !parseAccepts(options.accepts)) {
     throw new Error('Renderer accepts must be distinct domain schemas, each with an optional vocabulary')
+  }
+  if (options.nouns && !parseDeclaredNouns(options.nouns)) {
+    throw new Error('Renderer nouns must map kinds to a singular and plural noun, or to false')
   }
   return {
     publicDir: false,

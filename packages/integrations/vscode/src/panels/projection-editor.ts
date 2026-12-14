@@ -7,6 +7,7 @@ import type {Services} from '../services.js'
 import {projectionViewType} from '../decorations.js'
 import {ProjectionTab} from './projection-tab.js'
 import {noop} from '../noop.ts'
+import {nonceBytes} from '../constants.ts'
 
 /** The projection editor: a read-only custom editor on `projection:` resources, one projection per tab. */
 export function projectionEditor(services: Services): vscode.CustomReadonlyEditorProvider {
@@ -28,7 +29,7 @@ export function projectionEditor(services: Services): vscode.CustomReadonlyEdito
       }
       panel.webview.html = skeletonHtml({
         cspSource: panel.webview.cspSource,
-        nonce: randomBytes(18).toString('base64url'),
+        nonce: randomBytes(nonceBytes).toString('base64url'),
         // The tab's label: the projection URI's last path segment, its title.
         title: decodeURIComponent((document.uri.path.split('/').pop() ?? '') || parsed.id),
         codicons: panel.webview

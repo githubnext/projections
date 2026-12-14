@@ -1,9 +1,10 @@
 import type {ComparisonModel, SummaryFactContext, SummaryFactItem, SummaryNouns} from '@githubnext/projections-renderer-kit'
 import type {Entity} from '@githubnext/projections-schemas'
 import {diffLines, splitLines} from './diff.js'
+import {declaredNouns} from './declared-nouns.js'
 
 /** The summary bar's word for each entity: a captured output. */
-export const textDiffNouns: SummaryNouns = {output: {singular: 'output', plural: 'outputs'}}
+export const textDiffNouns: SummaryNouns = declaredNouns
 
 interface LineCount {
   count: number

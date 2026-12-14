@@ -21,6 +21,40 @@ export interface VersionReport {
   next: string[]
 }
 
+/** What a version check or bump found, for what to do next. */
+interface VersionOutcome {
+  set: string | undefined
+  tag: string | undefined
+  version: string | undefined
+  /** Whether the release's notes are too long for a GitHub release. */
+  notesTooLong: boolean
+  failed: boolean
+  changed: string[] | undefined
+  /** Whether changelog.d/ had fragments to assemble into the release's notes. */
+  noted: boolean
+}
+
+/**
+ * What to do after a version check or bump: shorten notes too long for the release, else set the version every
+ * manifest shares, else review the bump and commit it, else nothing.
+ */
+function versionNext(outcome: VersionOutcome): string[] {
+  const {set, tag, version, changed} = outcome
+  if (outcome.notesTooLong) {
+    return [`# Shorten CHANGELOG.md's notes as the problem says, then check again: npm run tools -- changelog ${set ?? ''}`]
+  }
+  if (outcome.failed) return [`npm run tools -- version ${tag ? tagVersion(tag) : (version ?? '<version>')}  # sets every shipped manifest`]
+  if (!(changed?.length !== undefined && changed.length > 0)) return []
+  return [
+    ...(set !== undefined && !outcome.noted
+      ? ['# changelog.d/ had no fragments, so CHANGELOG.md has no notes for this version']
+      : ['# Review and edit CHANGELOG.md: write an intro, and check each section reads well']),
+    'npm ci',
+    'cargo check --workspace --locked',
+    'git commit -am "Release <version>"',
+  ]
+}
+
 export function versionReport(root: string, options: {set?: string | undefined; tag?: string | undefined}): VersionReport {
   if (options.tag !== undefined && !tagVersion(options.tag)) throw new UsageError(`${options.tag} is not a release tag such as v0.1.0`)
   if (options.set !== undefined && !isVersion(options.set)) {
@@ -44,20 +78,15 @@ export function versionReport(root: string, options: {set?: string | undefined; 
   // The bump is the last step before tagging, so the place to find notes too long for a GitHub release.
   const notesProblems = options.set === undefined ? [] : releaseNotesReport(root, options.set).problems
   problems.push(...notesProblems.map(({file = changelogFile, line, message}) => ({file, ...(line === undefined ? {} : {line}), message})))
-  const next = notesProblems.length
-    ? [`# Shorten CHANGELOG.md's notes as the problem says, then check again: npm run tools -- changelog ${options.set ?? ''}`]
-    : problems.length
-      ? [`npm run tools -- version ${options.tag ? tagVersion(options.tag) : (version ?? '<version>')}  # sets every shipped manifest`]
-      : changed?.length !== undefined && changed.length > 0
-        ? [
-            ...(options.set !== undefined && !notes.length
-              ? ['# changelog.d/ had no fragments, so CHANGELOG.md has no notes for this version']
-              : ['# Review and edit CHANGELOG.md: write an intro, and check each section reads well']),
-            'npm ci',
-            'cargo check --workspace --locked',
-            'git commit -am "Release <version>"',
-          ]
-        : []
+  const next = versionNext({
+    set: options.set,
+    tag: options.tag,
+    version,
+    notesTooLong: notesProblems.length > 0,
+    failed: problems.length > 0,
+    changed,
+    noted: notes.length > 0,
+  })
   return {
     status: problems.length ? 'fail' : 'pass',
     version: version ?? 'none',

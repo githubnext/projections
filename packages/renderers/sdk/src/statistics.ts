@@ -41,7 +41,16 @@ export const codeStatisticsScopes: readonly {id: CodeStatisticsScope; label: str
 export function isCodeStatisticsScope(value: unknown): value is CodeStatisticsScope {
   return value === 'all' || value === 'tests' || value === 'other'
 }
-const testKey = (key: StatisticsKey) => `test${key[0]!.toUpperCase()}${key.slice(1)}`
+/** The `data` field that counts each measure in test files, as the code-statistics extractor names it. */
+const testKeys: Record<StatisticsKey, string> = {
+  code: 'testCode',
+  comment: 'testComment',
+  blank: 'testBlank',
+  lines: 'testLines',
+  files: 'testFiles',
+  value: 'testValue',
+}
+const testKey = (key: StatisticsKey) => testKeys[key]
 const count = (entity: Entity | undefined, key: string) => {
   const value = entity?.data?.[key]
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined
@@ -116,12 +125,21 @@ export interface StatisticsRow extends Quantity {
   node?: Presented<Entity>
 }
 
+/** What each line kind of a composition is called. */
+const compositionLabels = {code: 'Code', comment: 'Comments', blank: 'Blank'} as const
+
 /** A language's count at its own step (`node.local`), scoped; an arriving or leaving language scales with its presence. */
 function countAt(node: Presented<Entity>, key: CodeStatisticsMeasure, scope: CodeStatisticsScope): number | undefined {
   const {before, after} = node.change
   const a = statisticsCount(before, key, scope),
     b = statisticsCount(after, key, scope)
-  const value = !before ? b : !after ? a : a === undefined || b === undefined ? (showsAfter(node.local) ? b : a) : a + (b - a) * node.local
+  const countValue = () => {
+    if (!before) return b
+    if (!after) return a
+    if (a === undefined || b === undefined) return showsAfter(node.local) ? b : a
+    return a + (b - a) * node.local
+  }
+  const value = countValue()
   return value === undefined ? undefined : value * (!before || !after ? node.opacity : 1)
 }
 
@@ -150,7 +168,7 @@ export function statisticsRows(frame: PresentationFrame, options: CodeStatistics
   }
   return (['code', 'comment', 'blank'] as const).map(key => ({
     id: `composition:${key}`,
-    label: key === 'code' ? 'Code' : key === 'comment' ? 'Comments' : 'Blank',
+    label: compositionLabels[key],
     unit: 'lines',
     opacity: 1,
     value: sumQuantities(frame.nodes.map(node => countAt(node, key, options.scope))),

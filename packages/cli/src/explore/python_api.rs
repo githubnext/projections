@@ -14,9 +14,16 @@ use projections_extractor_catalog::candidacy::python_public_api as layout;
 use serde_json::{Value, json};
 use std::path::Path;
 
+use super::policies::{Outcome, Policy};
 use super::{candidate, slug};
 
 pub(super) const EXTRACTOR: &str = "python-public-api";
+
+/// Proposed per published project ([`candidates`]).
+pub(super) const POLICIES: &[Policy] = &[Policy::template(EXTRACTOR).propose(|scan, matched| {
+    let found = candidates(scan.root, scan.descriptor, &matched, scan.listing.files, scan.authored);
+    Outcome::or_template(found, matched)
+})];
 
 /// Libraries below the root proposed at most; a repository of many (a monorepo of plugins) lists the rest as not
 /// proposed, so a sweep doesn't try them all.

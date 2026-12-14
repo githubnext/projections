@@ -32,7 +32,7 @@ function FilesPreview({preview}: {preview: OnboardingWrite}) {
         <li key={file.path} className="pj:flex pj:flex-col pj:gap-1">
           <span className="pj:flex pj:flex-wrap pj:items-center pj:gap-2 pj:text-sm">
             <code className="pj:font-mono">{file.path}</code>
-            <Badge variant="outline">{!file.changed ? 'Unchanged' : file.created ? 'New file' : 'Updated'}</Badge>
+            <Badge variant="outline">{fileChange(file)}</Badge>
           </span>
           {file.changed && (
             <details open={preview.files.length <= 2}>
@@ -377,4 +377,10 @@ export function ExplorePage({api, sweepLabels}: {api: InspectorApi; sweepLabels?
       </main>
     </ScopedRoot>
   )
+}
+
+/** How a written file changes: not at all, newly created, else updated. */
+function fileChange(file: {changed: boolean; created?: boolean | undefined}): string {
+  if (!file.changed) return 'Unchanged'
+  return file.created ? 'New file' : 'Updated'
 }

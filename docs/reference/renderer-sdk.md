@@ -127,7 +127,7 @@ are rounded to hundredths of a pixel.
 | `declareOptions` | `declareOptions: (controls: Array<RendererControl>) => void` | Replaces the controls the host draws for this renderer (initially those in `capabilities.controls`). Throws if a declaration is invalid. |
 | `details` | `details: (details: RendererDetails) => void` | Gives the host the renderer's own presentation of a selected item (`RendererDetails`), which it shows in its details of the item instead of its raw data. Send it for the selection whenever the selection, the document or the options change what it says; no sections says the renderer has nothing of its own for the item. Text is cut to its limits and items past what fits one message dropped (`fittingDetails`). Hosts before it ignore it. |
 | `dispose` | `dispose: () => void` | Stops listening for host messages. |
-| `drawn` | `drawn: (size: DrawnSize) => void` | Tells the host how much the renderer draws now (`DrawnSize`): what it lays out after its folds and the Changes scope, and how much of that is drawn as a change. Required: call it for every document before acknowledging its first paint (`rendered`), and again whenever it changes; a picture that draws nothing says `{items: 0, changes: 0}`. Counts are rounded to whole numbers, none negative, with no more `changes` than `items`. |
+| `drawn` | `drawn: (size: DrawnSize) => void` | Tells the host how much the renderer draws now (`DrawnSize`): what it lays out after its folds and the Changes scope, and how much of that is drawn as a change. Required: call it for every document before acknowledging its first paint (`rendered`), and again whenever it changes; a picture that draws nothing says `{items: 0, changes: 0}`. Counts are rounded to whole numbers, none negative, with no more `changes` than `items`. Opened on an item (`RendererFocus.id`), say whether the picture draws it (`focused`). |
 | `error` | `error: (message: string) => void` | Reports a rendering failure. The host shows it and keeps its own views available. |
 | `height` | `height: (px: number) => void` | Requests a frame height in CSS pixels. The host clamps it. |
 | `hover` | `hover: (id: null \| string) => void` | Reports the entity under the pointer (capability `hover`). |
@@ -143,6 +143,7 @@ are rounded to hundredths of a pixel.
 | `subscribe` | `subscribe: (listener: (message: HostMessage) => void) => () => void` | Observes every valid host message after the handlers run. Returns a function that stops observing. |
 | `summary` | `summary: (summary: RendererSummary) => void` | Gives the host the words for its summary bar: a figure per extraction kind in the renderer's vocabulary (`SummaryItem`), in display order; an empty list returns the bar to the host's own words. Throws when the summary is invalid. |
 | `viewport` | `viewport: (position: ScrollPosition) => void` | Reports that the person scrolled a container (capability `scrollSync`). |
+| `width` | `width: (px: number) => void` | Reports the frame width, CSS px, at which the content is drawn whole at its own size, with the room kept around it, over the whole transition, so a host that sizes its box to the content (an image that hugs it) can give the frame that width. Omit it when the content fills whatever width it is given. Rounded up to a whole pixel and clamped to 1–`rendererLimits.maxWidth`; a host drops a width that isn't a number. |
 
 ### `RendererConnectionError`
 
@@ -433,14 +434,6 @@ The Linguist release the language table was generated from, for example `v9.7.0`
 
 ## Presentation (`@githubnext/projections-sdk/renderer`)
 
-### `adjectivalKind`
-
-```ts
-adjectivalKind(words: Array<string>): boolean
-```
-
-Whether a kind's words read as an adjective (`hidden`, `deprecated`, `not patchable`), which English counts without a plural.
-
 ### `BasisValue`
 
 ```ts
@@ -601,7 +594,7 @@ mirrors its timeline exactly.
 ### `ContainmentSource`
 
 ```ts
-type ContainmentSource = { entities: Entity[]; relationships: Relationship[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; }
+type ContainmentSource = { entities: Entity[]; relationships: Relationship[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; }
 ```
 
 The parts of an extraction `isContainment` reads.
@@ -843,19 +836,6 @@ hasTestCounts(entities: Iterable<Entity | undefined>): boolean
 
 Whether any of these entities carries test counts, so a test/non-test split is meaningful.
 
-### `humanizeKind`
-
-```ts
-humanizeKind(kind: string): SummaryNoun
-```
-
-The host's word for an extraction kind, when the renderer gives none: its words (`target-framework` → `target
-framework`), with a simple English plural (`workspace` → `workspaces`, `policy` → `policies`). A kind already in the
-plural keeps it and is made singular (`dependencies` → `dependency`, `imports` → `import`); a kind ending in a
-preposition reads the same in both (`applies to`), and so does an adjective (`24 hidden`, `5 not patchable`, `3
-deprecated`; see `adjectivalKind`); `depends-on` is a dependency. Common prefixes stay hyphenated (`pre-release` →
-`pre-releases`).
-
 ### `identifier`
 
 ```ts
@@ -950,6 +930,15 @@ Marks a card's kind label (the small line above its name: `Service`, `aws_db_ins
 (`…dency`) or cut while its note still shows: the kind is the more important label, so a note gives way first and a
 kind is cut at its end.
 
+### `kindCountText`
+
+```ts
+kindCountText(count: number, kind: string, noun: SummaryNoun | undefined, locale?: string): string
+```
+
+`count` items of `kind`, as every count of Projections says it: in the kind's declared words (`noun`), `3 packages`;
+else the kind exactly as written with the count after it, `service (3)`. Nothing derives a plural from a kind's name.
+
 ### `kindNoteAttribute`
 
 ```ts
@@ -957,14 +946,6 @@ kindNoteAttribute: "data-projections-kind-note"
 ```
 
 Marks the note after a card's kind label (`Inferred`, `Replace`), in the kind's parent element (see `kindAttribute`).
-
-### `kindWords`
-
-```ts
-kindWords(kind: string): Array<string>
-```
-
-A kind's words: camel case, kebab case and snake case split, capitalized words lowercased (`devDependencies` → `dev dependencies`).
 
 ### `matchesFilter`
 
@@ -984,6 +965,45 @@ motionWindow(step: Pick<ScheduledStep, "radius" | "time"> & Partial<Pick<Schedul
 
 The part of a step's window in which things move: all of it, less its
 reading lead and tail.
+
+### `NoChangesSubject`
+
+```ts
+interface NoChangesSubject
+```
+
+What a projection says about itself for the words of a comparison without changes.
+
+| Member | Signature | Description |
+|---|---|---|
+| `noun` | `noun?: ProjectionNoun \| undefined` | What it tracks (`presentation.noun`), when its definition declares it. |
+| `title` | `title: string` | The definition's title. |
+
+### `noChangesWords`
+
+```ts
+noChangesWords({ title, noun }: NoChangesSubject): NoChangesWords
+```
+
+What a comparison without changes says, scoped to what the projection tracks, so it never reads as the change
+changing nothing: "No request flow changes" with the definition's noun (`presentation.noun`), else "No changes
+tracked by “Go request flows”" with its title. Both are used as written. The kit's `NoChanges` pane and the host's
+summary say these words, and the CLI words `projections compare` alike
+(`packages/schemas/fixtures/no-changes-wording.json` holds both to them).
+
+### `NoChangesWords`
+
+```ts
+interface NoChangesWords
+```
+
+The words for a comparison without changes (`noChangesWords`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `detail` | `detail: string` | `Both revisions present the same items.`, whatever the projection tracks: it may track one or many. |
+| `heading` | `heading: string` | `No workflow changes`, or without a noun `No changes tracked by “CI”`. |
+| `sentence` | `sentence: string` | The heading and the detail as one line, for text: `No workflow changes. Both revisions present the same items.` |
 
 ### `openingFloorPx`
 
@@ -1009,14 +1029,6 @@ phaseProgress(local: number, phase: readonly [number, number]): number
 ```
 
 Progress through one phase of a step (see `stepPhases`), eased.
-
-### `pluralWord`
-
-```ts
-pluralWord(word: string): string
-```
-
-A word's English plural, by the simple rules: `class` → `classes`, `policy` → `policies`, `key` → `keys`.
 
 ### `presence`
 
@@ -1449,15 +1461,6 @@ scopeRows(presented: Pick<PresentedChanges, "entities" | "relationships">): Arra
 
 A presented comparison's rows (`presentComparison`) as `changeContext` reads them.
 
-### `sentenceCase`
-
-```ts
-sentenceCase(text: string): string
-```
-
-Text as it starts a sentence or a label: its first letter capitalized (`data source` → `Data source`), unless its
-first word is a name written in lowercase (`npm package` stays `npm package`; see `lowercaseNames`).
-
 ### `sharedUnit`
 
 ```ts
@@ -1661,10 +1664,11 @@ relationship kinds, each by count (largest first), then name. A kind only `befor
 ### `summaryCountText`
 
 ```ts
-summaryCountText(count: number, noun: SummaryNoun, locale?: string): string
+summaryCountText(count: number, noun: SummaryNoun, locale?: string): string; summaryCountText(count: number, noun: SummaryNoun | undefined, locale: string | undefined, kind: string): string
 ```
 
-A figure's total in words, in the locale's digits: `1 workspace`, `12 workspaces`.
+A figure's total in words, in the locale's digits: `1 workspace`, `12 workspaces`; a count figure without a noun,
+its `kind` as written, `service (3)` (`kindCountText`). A noun that may be absent needs the kind to write instead.
 
 ### `SummaryDelta`
 
@@ -1705,9 +1709,9 @@ summaryItems(subject: SummarySubject, nouns?: SummaryNouns): Array<SummaryItem>
 ```
 
 A subject's summary, as a renderer posts it: a count figure (`type: 'count'`) per kind and collection (`summaryCounts`), worded with `nouns` where it gives
-a noun and the host's words (`humanizeKind`) otherwise, leaving out the kinds it maps to `false` and counting by key
-the kinds it maps to a `SummaryKindCount` as a fact in the kind's place (`keyedFact`). The kinds an
-object of nouns lists come first, in its order. At most `rendererLimits.summaryItems` figures.
+a noun and without one otherwise (the host writes the kind as written, `kindCountText`), leaving out the kinds it maps to `false` and counting by key
+the kinds it maps to a `SummaryKindCount` as a fact in the kind's place (`keyedFact`). It leaves out the kinds
+whose noun says `summary: false` too. In count order, at most `rendererLimits.summaryItems` figures.
 
 ### `SummaryKindCount`
 
@@ -1716,29 +1720,30 @@ interface SummaryKindCount
 ```
 
 A kind counted by a key rather than item by item (see `SummaryNouns`): items that share a key count once, so a
-tool's several schemas, say, are one tool. Its words are `noun`, or the host's. The host counts kinds itself, so a
+tool's several schemas, say, are one tool. Its words are `noun`. The host counts kinds itself, so a
 kind counted by key is sent as a fact (`keyedFact`) in the kind's place, filtering to the items it counts.
 
 | Member | Signature | Description |
 |---|---|---|
 | `distinct` | `distinct: (item: Entity \| Relationship) => string \| undefined` | The key an item of the kind counts by; `undefined` leaves the item out of the count. |
-| `noun` | `noun?: SummaryNoun` | The kind's words; the host's words (`humanizeKind`) when absent. |
+| `noun` | `noun: SummaryNoun` | The kind's words. |
 
 ### `SummaryNouns`
 
 ```ts
-type SummaryNouns = ((kind: string, collection: "entities" | "relationships") => SummaryKindCount | SummaryNoun | false | undefined) | Readonly<Record<string, SummaryKindCount | SummaryNoun | false>>
+type SummaryNouns = ((kind: string, collection: "entities" | "relationships") => DeclaredNoun | SummaryKindCount | false | undefined) | Readonly<Record<string, DeclaredNoun | SummaryKindCount | false>>
 ```
 
-A renderer's words for kinds: a noun per kind, `false` to hide a kind's count (leave it out of the summary), or a
-`SummaryKindCount` to count a kind's items by a key, so items that share one count once. A key may name one
-collection's kind (`relationships:index`), which wins over the bare kind. As an object, the kinds it lists come
-first, in its order; as a function (given the kind and its collection), `undefined` keeps the host's words.
+A renderer's words for kinds: a noun per kind (`DeclaredNoun`, whose `summary: false` names a kind the summary leaves
+out), `false` to hide a kind's count (leave it out of the summary), or a `SummaryKindCount` to count a kind's items
+by a key, so items that share one count once. A key may name one collection's kind (`relationships:index`), which
+wins over the bare kind. As a function (given the kind and its collection), `undefined` keeps the host's words.
+Either way, the summary shows kinds in count order (`summaryCounts`), whatever order the nouns name them in.
 
 ### `summarySentence`
 
 ```ts
-summarySentence(items: Array<{ added?: number | undefined; count: number; modified?: number | undefined; noun: SummaryNoun; removed?: number | undefined }>, locale?: string): string
+summarySentence(items: Array<{ added?: number | undefined; count: number; kind?: string | undefined; modified?: number | undefined; noun?: SummaryNoun | undefined; removed?: number | undefined }>, locale?: string): string
 ```
 
 The summary as one sentence, the same words the summary bar shows: `12 workspaces · 18 dependencies` for one
@@ -1988,7 +1993,7 @@ Spread onto each line of a wrapped value: `<text {...wrapped('label')}>`.
 ### `AcceptedExtraction`
 
 ```ts
-type AcceptedExtraction<A extends Array<RendererAccepts>> = { [I in keyof A]: A[I] extends { schema: infer S extends "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabulary: infer V extends "agentic-workflows/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0"; } ? ExtractionOf<S, V> : A[I] extends { schema: infer S extends "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; } ? ExtractionOf<S, never> : never; }[number]
+type AcceptedExtraction<A extends Array<RendererAccepts>> = { [I in keyof A]: A[I] extends { schema: infer S extends "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabulary: infer V extends "agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0"; } ? ExtractionOf<S, V> : A[I] extends { schema: infer S extends "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; } ? ExtractionOf<S, never> : never; }[number]
 ```
 
 The typed extraction a renderer that accepts `A` receives: the union of what each entry guarantees.
@@ -2160,6 +2165,25 @@ controlValues(controls: Array<RendererControl>, options?: RendererOptions): Reco
 
 Each control's value from `options`, or its default when absent or invalid.
 
+### `DeclaredNoun`
+
+```ts
+type DeclaredNoun = SummaryNoun & { summary?: false }
+```
+
+A kind's declared noun: its words, and `summary: false` for a kind a renderer draws and names (a fold of them reads
+`14 triggers removed`) but never counts in the summary bar.
+
+### `DeclaredNouns`
+
+```ts
+type DeclaredNouns = Readonly<Record<string, DeclaredNoun | false>>
+```
+
+A renderer's static words for every kind it draws, by `kind` or `collection:kind` (`entities:index`): a
+`DeclaredNoun`, or `false` for a kind it never draws (a relationship or structure kind). Plain literals, so the
+built-ins projection reads them as source; a renderer's `nounsOf` only refines them for one document.
+
 ### `defaultComparisonMode`
 
 ```ts
@@ -2315,6 +2339,7 @@ packages into the cards that pull them in draws those cards, not three hundred.
 | Member | Signature | Description |
 |---|---|---|
 | `changes` | `changes: number` | Of `items`, those drawn as a change: in an added, removed or modified style, presenting changes folded into them (a fold of removed tables, a card that says `3 changes below`), or joined by a changed relationship the picture draws, which is read at the items it joins. At most `items`. |
+| `focused` | `focused?: boolean` | Whether the picture opened on the item the host's focus names (`RendererFocus.id`): `true` when it draws the item, or what holds it, and frames the view on it; `false` when the ID names nothing it draws, so it opened as it would without the request. Absent without such a request, and from a renderer that doesn't say. A host that crops an image to the item it opened on (`projections show --entity`) does so only when this is `true`. |
 | `items` | `items: number` | What the picture lays out to be read on its own: each card, row, group or band once, a fold or summary that stands for many items counting as one, and nothing it leaves out (folded away, outside the Changes scope or past the renderer's own limits). Relationships drawn between them aren't counted: they are read with what they join. |
 
 ### `Envelope`
@@ -2524,10 +2549,11 @@ Whether a value is valid for a control; actions have no value.
 ### `isDrawnSize`
 
 ```ts
-isDrawnSize(value: { changes: unknown; items: unknown }): value is DrawnSize
+isDrawnSize(value: { changes: unknown; focused?: unknown; items: unknown }): value is DrawnSize
 ```
 
-A valid `DrawnSize`: two counts, none of them negative, with no more `changes` than `items`.
+A valid `DrawnSize`: two counts, none of them negative, with no more `changes` than `items`, and `focused`, when
+present, a boolean.
 
 ### `isEnvelope`
 
@@ -2659,6 +2685,15 @@ Validates control declarations strictly: unique IDs, at most
 `rendererLimits.controls` controls and `rendererLimits.choices` choices each,
 known types and icons, defaults that are valid values.
 
+### `parseDeclaredNouns`
+
+```ts
+parseDeclaredNouns(value: unknown): Readonly<Record<string, DeclaredNoun | false>> | undefined
+```
+
+Validated declared nouns (see `DeclaredNouns`), or undefined: at most `protocolLimits.nouns` keys, each a kind or a
+collection and a kind, and each value `false` or a summary noun with an optional `summary: false`.
+
 ### `parseDetails`
 
 ```ts
@@ -2718,9 +2753,9 @@ Validates a summary's figures strictly (the `items` of a `summary` message): at 
 A count item (`type` `count` or absent) names a non-empty `kind` once per collection (`collection`, optional); a
 fact item (`type` `fact`) has a distinct non-empty `id`, an optional `icon` name, an optional `tone`, at most
 `rendererLimits.summaryFactIds` non-empty `ids`, optional `added`, `removed` and `modified` counts and an optional
-`description` (non-empty, at most `rendererLimits.summaryDescription` characters). Both have a `noun` of exactly
-`singular` and `plural` (non-empty, at most `rendererLimits.summaryNoun` characters) and non-negative integer
-counts. An item of an unknown `type` is dropped and the rest kept, so later types stay additive; anything else
+`description` (non-empty, at most `rendererLimits.summaryDescription` characters). A fact has a `noun` of exactly
+`singular` and `plural` (non-empty, at most `rendererLimits.summaryNoun` characters), and a count item may (without
+one, hosts write its kind as written); both have non-negative integer counts. An item of an unknown `type` is dropped and the rest kept, so later types stay additive; anything else
 invalid refuses the whole summary.
 
 ### `ProgressPayload`
@@ -2768,7 +2803,7 @@ vocabulary. Without `vocabulary`, any extraction in the schema matches, whatever
 | Member | Signature | Description |
 |---|---|---|
 | `schema` | `schema: "api/v0" \| "architecture/v0" \| "dag/v0" \| "database/v0" \| "graph/v0" \| "metrics/v0" \| "treemap/v0"` | The domain schema the extraction is in, for example `architecture/v0`. |
-| `vocabulary` | `vocabulary?: "agentic-workflows/v0" \| "dependency-injection/v0" \| "infrastructure/v0" \| "runtime-policy/v0" \| "scenarios/v0"` | A vocabulary the extraction must declare, for example `dependency-injection/v0`. |
+| `vocabulary` | `vocabulary?: "agentic-workflows/v0" \| "aspire/v0" \| "dependency-injection/v0" \| "infrastructure/v0" \| "runtime-policy/v0" \| "scenarios/v0"` | A vocabulary the extraction must declare, for example `dependency-injection/v0`. |
 
 ### `RendererCapabilities`
 
@@ -2858,7 +2893,7 @@ host would load it into its own frame, or why the host can't supply it. Exactly 
 ### `RendererEnvelope`
 
 ```ts
-type RendererEnvelope = Envelope & { capabilities: RendererCapabilities; type: "ready" } | Envelope & { context: Array<string>; type: "scope" } | Envelope & { controls: Array<RendererControl>; type: "controls" } | Envelope & { ends: Array<number>; slots?: number; type: "steps" } | Envelope & { generation?: number; progress: number; size?: FrameSize; type: "rendered" } | Envelope & { id: null | string; path?: string; type: "select" } | Envelope & { id: null | string; type: "hover" } | Envelope & { id: string; rect: AnchorRect | null; type: "anchor" } | Envelope & { id: string; type: "annotation" } | Envelope & { id: string; type: "control"; value: ControlValue } | Envelope & { line?: number; path: string; type: "open" } | Envelope & { message: string; type: "error" } | Envelope & { px: number; type: "height" } | Envelope & { ratio: number; type: "aspect" } | Envelope & { renderer: string; type: "document-request" } | Envelope & { type: "details" } & RendererDetails | Envelope & { type: "drawn" } & DrawnSize | Envelope & { type: "legend" } & RendererLegend | Envelope & { type: "summary" } & RendererSummary | Envelope & { type: "viewport" } & ScrollPosition
+type RendererEnvelope = Envelope & { capabilities: RendererCapabilities; type: "ready" } | Envelope & { context: Array<string>; type: "scope" } | Envelope & { controls: Array<RendererControl>; type: "controls" } | Envelope & { ends: Array<number>; slots?: number; type: "steps" } | Envelope & { generation?: number; progress: number; size?: FrameSize; type: "rendered" } | Envelope & { id: null | string; path?: string; type: "select" } | Envelope & { id: null | string; type: "hover" } | Envelope & { id: string; rect: AnchorRect | null; type: "anchor" } | Envelope & { id: string; type: "annotation" } | Envelope & { id: string; type: "control"; value: ControlValue } | Envelope & { line?: number; path: string; type: "open" } | Envelope & { message: string; type: "error" } | Envelope & { px: number; type: "height" } | Envelope & { px: number; type: "width" } | Envelope & { ratio: number; type: "aspect" } | Envelope & { renderer: string; type: "document-request" } | Envelope & { type: "details" } & RendererDetails | Envelope & { type: "drawn" } & DrawnSize | Envelope & { type: "legend" } & RendererLegend | Envelope & { type: "summary" } & RendererSummary | Envelope & { type: "viewport" } & ScrollPosition
 ```
 
 A renderer message as posted to the host: the message with the protocol version and channel.
@@ -2880,6 +2915,18 @@ The host's presentation context: theme, motion preference, locale and frame role
 | `selectable` | `selectable?: boolean` | `false` while nothing can be selected in the host's view, such as a read-only embed or a picture: the host sends no `select` or `hover`, and the renderer neither selects nor reports hover, and keeps no room for what a selection would show. The host sets it for the whole view, so every pane of a comparison receives the same value. Absent or `true`: selectable. The SDK marks a read-only view's document root `data-selectable="false"`. |
 | `sizing` | `sizing?: "content" \| "fill"` | How the host sizes the frame. `content`: it gives the frame the height the renderer reports (`height`, within `rendererLimits`), so content fitted to the frame need only fit its width, from the first paint on, rather than the height the frame has before the host answers. `fill`: it sizes the frame itself, as a tab or pane does, and content fits both dimensions. Absent from hosts that don't say: fit both dimensions. |
 | `theme` | `theme: RendererTheme` | The host's theme tokens and color mode. |
+
+### `RendererField`
+
+```ts
+interface RendererField
+```
+
+How the definition presents one data field of a kind's items (see `RendererKind.fields`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `phrase` | `phrase?: string` | The words joining a relationship's source to this field's change, such as `requires`. |
 
 ### `RendererFocus`
 
@@ -2919,6 +2966,7 @@ How the definition presents one extraction kind (see `RendererProjection.kinds`)
 | Member | Signature | Description |
 |---|---|---|
 | `color` | `color?: "amber" \| "blue" \| "citron" \| "cyan" \| "danger" \| "emerald" \| "green" \| "indigo" \| "info" \| "lime" \| "neutral" \| "orange" \| "pink" \| "purple" \| "red" \| "rose" \| "sky" \| "success" \| "teal" \| "violet" \| "warning"` | The kind's color: a meaning or a categorical hue, which renderers paint with theme tokens. |
+| `fields` | `fields?: Record<string, RendererField>` | How its items' data fields read, keyed by field name (`presentation.kinds.<kind>.fields`): a relationship field's `phrase`, such as `{version: {phrase: 'requires'}}`, joins the card it comes from to the field's change on the card it points to, exactly as declared: `@acme/web requires ^5.1.0 → ^5.2.0`. |
 | `noun` | `noun?: { plural: string; singular: string }` | The kind's noun for counts, for example `{singular: 'service', plural: 'services'}`. |
 
 ### `RendererLegend`
@@ -2937,7 +2985,7 @@ A renderer's legend: an optional title and its items; no items clears it.
 ### `rendererLimits`
 
 ```ts
-rendererLimits: { annotationCount: 1000000; annotationLabel: 64; annotations: 10000; aspect: { max: 100; min: 0.01 }; choices: 50; controls: 32; detailsItems: 200; detailsLabel: 80; detailsSections: 16; documentTimeoutMs: 10000; filterIds: 20000; legendItems: 24; legendLabel: 64; maxCoordinate: 1000000; maxHeight: 20000; messageBytes: number; messagesPerSecond: 240; minHeight: 120; paceStepMs: { max: 5000; min: 300 }; readyTimeoutMs: 10000; steps: 1000; summaryDescription: 256; summaryFactIds: 1000; summaryItems: 32; summaryKind: 256; summaryNoun: 64; textLength: 4096; themeTokens: 256; tokenLength: 512 }
+rendererLimits: { annotationCount: 1000000; annotationLabel: 64; annotations: 10000; aspect: { max: 100; min: 0.01 }; choices: 50; controls: 32; detailsItems: 200; detailsLabel: 80; detailsSections: 16; documentTimeoutMs: 10000; filterIds: 20000; legendItems: 24; legendLabel: 64; maxCoordinate: 1000000; maxHeight: 20000; maxWidth: 20000; messageBytes: number; messagesPerSecond: 240; minHeight: 120; paceStepMs: { max: 5000; min: 300 }; readyTimeoutMs: 10000; steps: 1000; summaryDescription: 256; summaryFactIds: 1000; summaryItems: 32; summaryKind: 256; summaryNoun: 64; textLength: 4096; themeTokens: 256; tokenLength: 512 }
 ```
 
 Bounds the host enforces on renderer-to-host messages.
@@ -2957,13 +3005,14 @@ Manifest each renderer bundle ships as `renderer.json` beside its `index.html`.
 | `format` | `format: "projections.renderer"` | Identifies the file as a renderer manifest. |
 | `handles` | `handles: Array<string>` | Definition renderer names this bundle presents, for example `["graph", "dag"]`. |
 | `name` | `name: string` | Bundle directory name, for example `basic`. |
+| `nouns` | `nouns?: Readonly<Record<string, DeclaredNoun \| false>>` | The renderer's words for the kinds it draws; absent means it declares none. See `DeclaredNouns`. |
 | `title` | `title: string` | The renderer's human-readable name, which hosts show in their messages and menus; 1 to 200 characters. |
 | `version` | `version: 0` | The manifest format version; hosts reject any other. |
 
 ### `RendererMessage`
 
 ```ts
-type RendererMessage = { capabilities: RendererCapabilities; type: "ready" } | { context: Array<string>; type: "scope" } | { controls: Array<RendererControl>; type: "controls" } | { ends: Array<number>; slots?: number; type: "steps" } | { generation?: number; progress: number; size?: FrameSize; type: "rendered" } | { id: null | string; path?: string; type: "select" } | { id: null | string; type: "hover" } | { id: string; rect: AnchorRect | null; type: "anchor" } | { id: string; type: "annotation" } | { id: string; type: "control"; value: ControlValue } | { line?: number; path: string; type: "open" } | { message: string; type: "error" } | { px: number; type: "height" } | { ratio: number; type: "aspect" } | { renderer: string; type: "document-request" } | { type: "details" } & RendererDetails | { type: "drawn" } & DrawnSize | { type: "legend" } & RendererLegend | { type: "summary" } & RendererSummary | { type: "viewport" } & ScrollPosition
+type RendererMessage = { capabilities: RendererCapabilities; type: "ready" } | { context: Array<string>; type: "scope" } | { controls: Array<RendererControl>; type: "controls" } | { ends: Array<number>; slots?: number; type: "steps" } | { generation?: number; progress: number; size?: FrameSize; type: "rendered" } | { id: null | string; path?: string; type: "select" } | { id: null | string; type: "hover" } | { id: string; rect: AnchorRect | null; type: "anchor" } | { id: string; type: "annotation" } | { id: string; type: "control"; value: ControlValue } | { line?: number; path: string; type: "open" } | { message: string; type: "error" } | { px: number; type: "height" } | { px: number; type: "width" } | { ratio: number; type: "aspect" } | { renderer: string; type: "document-request" } | { type: "details" } & RendererDetails | { type: "drawn" } & DrawnSize | { type: "legend" } & RendererLegend | { type: "summary" } & RendererSummary | { type: "viewport" } & ScrollPosition
 ```
 
 Every message a renderer sends its host, without its envelope (`RendererEnvelope`), as `parseRendererMessage`
@@ -3027,7 +3076,8 @@ The projection a renderer presents, as `init` names it.
 | Member | Signature | Description |
 |---|---|---|
 | `id` | `id: string` | The projection definition's ID, stable across documents of the same projection. |
-| `kinds` | `kinds?: Record<string, RendererKind>` | How the definition presents extraction kinds (`presentation.kinds`), keyed by kind: a color for renderers that color items by kind (a meaning or a categorical hue, painted with theme tokens) and the summary bar's noun. Hosts send it when the definition sets it; renderers ignore kinds they don't draw. |
+| `kinds` | `kinds?: Record<string, RendererKind>` | How the definition presents extraction kinds (`presentation.kinds`), keyed by kind: a color for renderers that color items by kind (a meaning or a categorical hue, painted with theme tokens), the summary bar's noun and how its data fields read. Hosts send it when the definition sets it; renderers ignore kinds they don't draw. |
+| `noun` | `noun?: { plural: string; singular: string }` | What the projection tracks (`presentation.noun`), when the definition declares it: the words a comparison without changes says (`noChangesWords`), "No workflow changes". Hosts send it when the definition sets it. |
 | `renderer` | `renderer: string` | The definition's renderer: its renderer name (for example `graph-horizontal`), or the bundle path of a custom renderer. A bundle that handles several names uses it to choose a variant. |
 | `title` | `title: string` | The definition's title, for headings and accessible names. |
 
@@ -3138,7 +3188,7 @@ interface SummaryCountItem
 ```
 
 A count figure of the summary bar the host draws along every projection view: how many items of an extraction
-`kind` (entity or relationship) there are, in the renderer's own word for them. `count` is the total in the
+`kind` (entity or relationship) there are, in the renderer's own word for them, or with none, the kind as written. `count` is the total in the
 extraction, or in `after` for a comparison; `added`, `removed` and `modified` count the comparison's changes of that
 status whose item has the kind (an added or modified change by its `after` item, a removed one by its `before` item),
 and are omitted for one extraction. The previous total ("was N") is `count − added + removed`, so it is never sent.
@@ -3153,7 +3203,7 @@ order, are the renderer's. `type` is optional and defaults to `count`.
 | `count` | `count: number` | Items of the kind in the extraction, or in `after` for a comparison; a non-negative integer. |
 | `kind` | `kind: string` | The extraction kind counted, 1 to `rendererLimits.summaryKind` characters; each kind once per collection. |
 | `modified` | `modified?: number` | In a comparison, modified items of the kind (by their `after` item). |
-| `noun` | `noun: SummaryNoun` | The renderer's word for items of the kind. |
+| `noun` | `noun?: SummaryNoun` | The renderer's word for items of the kind; absent when nothing declares one, and hosts write the kind as written with its count, `service (3)` (`kindCountText`). |
 | `removed` | `removed?: number` | In a comparison, removed items of the kind (by their `before` item). |
 | `type` | `type?: "count"` | Marks a count figure; the default when absent. |
 
@@ -3565,6 +3615,7 @@ A renderer bundle's build. Give exactly one of `view` and `entry`:
 | `handles` | `handles?: Array<string>` | Definition renderer names this bundle presents, for example `["graph", "dag"]`. |
 | `kit` | `kit?: string` | With `view`: the renderer kit the generated entry mounts with (default `@githubnext/projections-sdk/kit`): it imports `mountRenderer` from its `/react` entry and its styles from `/react.css`. |
 | `name` | `name: string` | Bundle name, a lowercase identifier; the host serves the bundle at `renderers/<name>/`. |
+| `nouns` | `nouns?: Readonly<Record<string, DeclaredNoun \| false>>` | The renderer's words for the kinds it draws (see `DeclaredNouns`), written to `renderer.json` and, with `view`, passed to `mountRenderer` unless the view's `options` give nouns of their own. With `entry`, pass the same object to `mountRenderer`, where function nouns may refine it. |
 | `outDir` | `outDir?: string` | Output directory (default `dist`). |
 | `title` | `title: string` | Human-readable title the host shows when this renderer is active. |
 | `view` | `view?: string` | The view module, for example `src/view.tsx`: the build generates the entry that mounts its `View` export. |

@@ -44,7 +44,7 @@ pub fn catalog() -> Vec<Tool> {
         Tool {
             name: "list_projections",
             title: "List projections",
-            description: "List the projections this repository defines (in .github/projections or .projections): each one's ID, title, extractor, renderer and comparator, whether it runs repository code (and so needs trust), and definition files that are invalid, with their errors. Call it first to learn the projection IDs the other tools take. Runs nothing.",
+            description: "List the projections this repository defines (in .github/projections or .projections): each one's ID, title, extractor, renderer and comparator, whether it runs repository code (and so needs trust), and definition files that are invalid, with their errors; then the built-in projections that apply here but aren't adopted (explore describes them). Call it first to learn the projection IDs the other tools take. Runs nothing.",
             input_schema: object(
                 json!({"ref": revision("The revision whose definitions to list: a branch, tag or commit; default working-tree (the files on disk)")}),
                 &[],
@@ -157,11 +157,11 @@ pub fn catalog() -> Vec<Tool> {
         Tool {
             name: "describe_part",
             title: "Describe a built-in part",
-            description: "Describe a built-in part a projection definition can use: an extractor (what it reads, its schema, its inputs, its default renderer, whether it runs repository code, and a definition template), a renderer (the schemas it accepts, the names it answers to and its comparison modes) or the comparator (the default one's options, and rules). Without id, lists the built-ins of that part.",
+            description: "Describe a built-in part a projection definition can use: an extractor (what it reads, its schema, its inputs, its default renderer, whether it runs repository code, and a definition template), a renderer (the schemas it accepts, the names it answers to and its comparison modes) or a comparator (the default one's options, custom comparator files, and the built-in api-compatibility). Without id, lists the built-ins of that part.",
             input_schema: object(
                 json!({
                     "part": {"type": "string", "enum": ["extractor", "renderer", "comparator"], "description": "Which part"},
-                    "id": {"type": "string", "minLength": 1, "maxLength": 100, "description": "The built-in's ID or name (for a comparator: default or custom); omit to list them"},
+                    "id": {"type": "string", "minLength": 1, "maxLength": 100, "description": "The built-in's ID or name (for a comparator: default, custom or api-compatibility); omit to list them"},
                 }),
                 &["part"],
             ),
@@ -227,8 +227,10 @@ pub fn catalog() -> Vec<Tool> {
                     "mode": {"type": "string", "enum": ["side-by-side", "animated", "diff"], "description": "How to present a comparison; default the current view's, else the renderer's"},
                     "progress": {"type": "number", "minimum": 0, "maximum": 1, "description": "Animated mode: the transition's progress, 0 (before) to 1 (after); default the current view's playback position"},
                     "theme": {"type": "string", "enum": ["light", "dark"], "description": "Default the current view's, else light"},
-                    "width": {"type": "integer", "minimum": 320, "maximum": 2560, "description": "Viewport width in CSS pixels; default the current view's, else 1280"},
-                    "height": {"type": "integer", "minimum": 240, "maximum": 1600, "description": "Viewport height in CSS pixels, the most the image is: it is as tall as its card, which hugs the content; default the current view's, else 800"},
+                    "width": {"type": "integer", "minimum": 320, "maximum": 2560, "description": "The image's width in CSS pixels, exactly: wider content is scaled down to fit; default the current view's, else as wide as the content. Not with maxWidth"},
+                    "maxWidth": {"type": "integer", "minimum": 320, "maximum": 2560, "description": "The most the image's width is, in CSS pixels: it hugs the content up to this. Not with width"},
+                    "height": {"type": "integer", "minimum": 240, "maximum": 1600, "description": "The image's height in CSS pixels, exactly: the card fills it, and taller content is scaled down to fit. Not with maxHeight"},
+                    "maxHeight": {"type": "integer", "minimum": 240, "maximum": 1600, "description": "The most the image's height is, in CSS pixels: it hugs the content up to this; default the current view's, else as tall as the content. Not with height"},
                     "definitionRevision": revision("The revision whose definition extracts every side; default the current view's, else working-tree"),
                     "focus": {"type": "string", "enum": ["changes", "all"], "description": "Open the image on a comparison's changes or on everything; default the renderer's choice (a diff opens on its changes when they don't all fit)"},
                     "entity": {"type": "string", "description": "Open the image on one item, by its ID, centred with what it connects to"},

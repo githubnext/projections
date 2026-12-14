@@ -1,9 +1,10 @@
-import {type Definition, type ExtractionDocument, domainSchemas} from '@githubnext/projections-schemas'
+import {builtinComparator, type Definition, type ExtractionDocument, domainSchemas} from '@githubnext/projections-schemas'
 import {rendererAccepts, type RendererEntry} from '@githubnext/projections-host'
 import {describeAccepts} from '@githubnext/projections-renderer-sdk/protocol'
 import type {PartOption} from '../parts/model.js'
 import type {InspectorPolicy} from '../types.js'
 import {partPath} from './definitions.js'
+import {orderingDataFields} from '../constants.js'
 
 /** A comparator file's short name: `X` for `X.comparator.yaml`, the folder's for a projection folder's `<id>/comparator.yaml`. */
 export function comparatorName(path: string): string {
@@ -56,6 +57,8 @@ export function comparatorOptions(
   rules: readonly string[] | undefined,
 ): PartOption[] {
   const ownRules = partPath(ownDefinition, 'comparator')
+  const ownBuiltin = builtinComparator(ownDefinition.comparator)?.builtin
+  const ownOrigin = ownRules ?? (ownBuiltin ? `Built-in · ${ownBuiltin}` : 'Default comparator')
   // Other projections' comparator files, by path: the same file serves each of them.
   const otherRules = new Map<string, Definition>()
   for (const item of others) {
@@ -63,8 +66,10 @@ export function comparatorOptions(
     if (path && path !== ownRules && !otherRules.has(path)) otherRules.set(path, item)
   }
   return [
-    {value: 'own', label: "This projection's comparator", origin: ownRules ?? 'Default comparator', group: 'Definition'},
-    ...(ownRules ? [{value: 'default', label: 'Default comparator', origin: 'Built-in, with its ordering', group: 'Built-in'}] : []),
+    {value: 'own', label: "This projection's comparator", origin: ownOrigin, group: 'Definition'},
+    ...(ownRules || ownBuiltin
+      ? [{value: 'default', label: 'Default comparator', origin: 'Built-in, with its ordering', group: 'Built-in'}]
+      : []),
     ...[...otherRules].map(([path, item]): PartOption => ({
       value: `file:${path}`,
       label: `${item.title ?? item.id}'s comparator`,
@@ -150,5 +155,5 @@ export function rendererOptions(
 
 /** The extraction's `data` fields the default comparator can order by, at most 12. */
 export function dataFields(document: ExtractionDocument | undefined): string[] {
-  return [...new Set((document?.extraction.entities ?? []).flatMap(entity => Object.keys(entity.data ?? {})))].slice(0, 12)
+  return [...new Set((document?.extraction.entities ?? []).flatMap(entity => Object.keys(entity.data ?? {})))].slice(0, orderingDataFields)
 }

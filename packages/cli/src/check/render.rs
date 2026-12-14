@@ -151,11 +151,12 @@ impl Checker<'_> {
                 theme: snapshot::Theme::Light,
                 frame: snapshot::Frame::Card,
                 matte: None,
-                width: 1280,
-                height: 800,
+                // 1280 px wide, as tall as the content up to 800 px.
+                size: snapshot::Size {
+                    width: snapshot::Extent::Exact(1280),
+                    height: snapshot::Extent::Max(800),
+                },
                 scale: 1.0,
-                fit_width: false,
-                grow: false,
                 browser: executable.to_path_buf(),
                 transport: browser::Transport::default(),
                 sandbox: self.options.sandbox,
@@ -417,7 +418,10 @@ mod tests {
                 checks: json!([{"id": "palette", "title": "Colors", "status": "pass", "details": []}]),
                 ran_out: Some(RanOut {
                     budget: super::super::budget::Budget::Measured,
-                    first_render: Some(std::time::Duration::from_millis(1_600)),
+                    measured: Some(super::super::budget::Measured {
+                        checks: 53,
+                        first_render: std::time::Duration::from_millis(400),
+                    }),
                     running: Some((
                         "relationships".into(),
                         "Relationships drawn".into(),
@@ -429,7 +433,7 @@ mod tests {
         assert_eq!(ran_out["status"], "fail");
         assert_eq!(
             ran_out["message"],
-            "1 passed, 1 failed, 0 skipped before the budget (120 s, the least) ran out; the checks after it weren't run"
+            "1 passed, 1 failed, 0 skipped before the budget (222 s, 53 checks × (3 s + 3 × the first render's 0.4 s)) ran out; the checks after it weren't run"
         );
         assert_eq!(
             ran_out["rerun"],

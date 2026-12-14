@@ -66,7 +66,8 @@ const rendererPackages = {
   // Package: allowed Projections production dependencies; development
   // dependencies may also use the public Engine and renderer testing tools.
   'packages/renderers/sdk': ['@githubnext/projections-schemas'],
-  'packages/renderers/kit': ['@githubnext/projections-renderer-sdk', '@githubnext/projections-schemas'],
+  // The kit's lifecycles are state machines (`@githubnext/projections-machine`), bundled into the SDK with it.
+  'packages/renderers/kit': ['@githubnext/projections-machine', '@githubnext/projections-renderer-sdk', '@githubnext/projections-schemas'],
   'packages/renderers/*': [
     '@githubnext/projections-renderer-sdk',
     '@githubnext/projections-renderer-kit',

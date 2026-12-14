@@ -11,5 +11,20 @@ export function snapshotDrawn(panes: readonly {drawn?: DrawnSize | undefined}[])
     if (!drawn) return undefined
     if (!largest || drawn.changes > largest.changes || (drawn.changes === largest.changes && drawn.items > largest.items)) largest = drawn
   }
-  return largest
+  if (!largest) return undefined
+  const focused = snapshotFocused(panes.map(pane => pane.drawn?.focused))
+  return focused === undefined
+    ? {items: largest.items, changes: largest.changes}
+    : {items: largest.items, changes: largest.changes, focused}
+}
+
+/**
+ * Whether the snapshot opened on the item its `--entity` names, from what each pane's renderer said (`focused`): when
+ * any pane draws it, the picture is framed on it; when every pane says it draws nothing the ID names, it isn't. Undefined
+ * when a pane doesn't say, since a renderer that doesn't say may have framed it.
+ */
+function snapshotFocused(said: readonly (boolean | undefined)[]): boolean | undefined {
+  if (said.includes(true)) return true
+  if (said.length && said.every(focused => focused === false)) return false
+  return undefined
 }

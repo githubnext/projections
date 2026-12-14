@@ -268,9 +268,9 @@ To run everything on a pull request, add the `ci:full` label, then push or
 re-run the workflow so the plan sees it (**Run workflow** runs everything too).
 
 `ci-ok`, the single required check, passes when `changes` succeeds and every
-other job passes or is skipped by the plan. A merge group in the
-[merge queue](docs/maintainers/ci-plan.md#the-merge-queue) runs the `queue` jobs
-alone, a fast subset. `dollarlint` runs on every change, outside the plan.
+other job passes or is skipped by the plan; `dollarlint` and `release-fragments`
+run on every change. Pull requests merge into `main` directly, with no merge
+queue, once their checks pass, and `main` then runs everything.
 
 ### Schemas for data files
 
@@ -333,15 +333,15 @@ repository.
 
 ## Invariants
 
-Every change must uphold these rules (you can print them anytime with
-`npm run tools -- context`):
+Every change must uphold these rules (`npm run tools -- context` prints them):
 
 - One Rust semantic implementation (the Engine) serves both native and Wasm
   hosts; never add a JavaScript semantic fallback.
 - Collection, acquisition, semantic processing (validation, matching, hashing),
   and presentation remain separate.
-- Extractor toolchains are optional. Anything that renders CI artifacts consumes
-  them as data and never executes repository extractors.
+- Extractor toolchains are optional. A CI job projects only its own commit;
+  consumers render and compare its artifacts as data, never extracting another
+  commit or running repository extractors ([AGENTS.md](AGENTS.md#invariants)).
 - Browser-safe packages (schemas, renderers, host, host-vscode) never import
   Node execution, authentication, extractors, or host-specific UI dependencies,
   and nothing depends on a design system (`npm run check:boundaries`).
@@ -350,8 +350,8 @@ Every change must uphold these rules (you can print them anytime with
   workspace may only import first-party packages it declares, and never reach
   into another workspace's shipped `src/` by path (see the layer table in
   `.github/projections/workspace-dependencies/rules.yaml`).
-- First-party extractors, comparators, and renderers use the same public SDKs as
-  third parties.
+- First-party extractors, comparators and renderers use the same public SDKs as
+  anyone; [built-ins are decomposable](docs/design/decomposable-built-ins.md).
 - Lifecycles in the hosts and integrations are modeled as explicit state
   machines (`packages/machine`), each backed by an `explore` test;
   `npm run check:machines` keeps implicit state from creeping back in.

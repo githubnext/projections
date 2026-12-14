@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.projections.githubnext.com/renderer/v0.json",
   "title": "Projections renderer manifest",
-  "description": "`renderer.json`, the manifest a renderer bundle ships beside its `index.html`: its name, the definition renderers it presents, and optionally the comparison modes and extractions it supports.",
+  "description": "`renderer.json`, the manifest a renderer bundle ships beside its `index.html`: its name, the definition renderers it presents, and optionally the comparison modes and extractions it supports and its words for the kinds it draws.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "version", "name", "title", "handles"],
@@ -46,13 +46,45 @@
             "enum": ["graph/v0", "dag/v0", "treemap/v0", "metrics/v0", "api/v0", "database/v0", "architecture/v0"]
           },
           "vocabulary": {
-            "enum": ["dependency-injection/v0", "infrastructure/v0", "runtime-policy/v0", "agentic-workflows/v0", "scenarios/v0"]
+            "enum": [
+              "dependency-injection/v0",
+              "infrastructure/v0",
+              "runtime-policy/v0",
+              "agentic-workflows/v0",
+              "aspire/v0",
+              "scenarios/v0"
+            ]
           }
         }
       },
       "minItems": 1,
       "maxItems": 32,
       "uniqueItems": true
+    },
+    "nouns": {
+      "description": "The renderer's words for the kinds it draws, keyed by kind or by collection and kind (`entities:index`): a singular and plural noun, or `false` for a kind it never draws.",
+      "type": "object",
+      "additionalProperties": {
+        "anyOf": [
+          {"type": "boolean", "const": false},
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["singular", "plural"],
+            "properties": {
+              "singular": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "\\S"},
+              "plural": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "\\S"},
+              "summary": {
+                "description": "The summary bar leaves the kind out, though the renderer names it.",
+                "type": "boolean",
+                "const": false
+              }
+            }
+          }
+        ]
+      },
+      "maxProperties": 256,
+      "propertyNames": {"pattern": "^(?:(?:entities|relationships):)?[\\s\\S]{1,256}$"}
     }
   }
 }

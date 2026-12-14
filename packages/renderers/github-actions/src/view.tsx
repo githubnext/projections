@@ -27,11 +27,13 @@ import {direction} from './direction.js'
 import {useGraph} from './graph.js'
 import {useChooser, useLayouts} from './layouts.js'
 import {comparisonSide} from '@githubnext/projections-renderer-sdk/crossover'
-import {centredAcross} from './constants.js'
+import {centredAcross, openingMargin} from './constants.js'
 import {hiddenNeeds} from './scope.js'
 
 /** What the projection describes, for a revision without it (`AbsentDomain`). */
 export const subjectNoun = 'workflow'
+/** `subjectNoun` as it starts a title: "Workflow not added yet". */
+export const subjectLabel = 'Workflow'
 
 /**
  * A GitHub Actions workflow, left to right as github.com draws a run, or top to bottom where only that fits the stage
@@ -100,8 +102,8 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
     const changed = focused.filter(box => named?.has(box.id))
     const align = orientation === 'horizontal' ? 'top-left' : 'centre'
     return focused.length
-      ? focusStart({cards: focused, changed}, area, drawnPadding, 12, align, orientation)
-      : contentStart(boxes, area, drawnPadding, 12, align)
+      ? focusStart({cards: focused, changed}, area, drawnPadding, openingMargin, align, orientation)
+      : contentStart(boxes, area, drawnPadding, openingMargin, align)
   }, [ready, drawnPadding, model, focus, side, orientation])
   const {zoom, scale} = useStageZoom(scroller, props.onAction, fit.scale, {floor, start})
   if (drawnScale !== scale) setDrawnScale(scale)
@@ -109,7 +111,7 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
     // A side without the workflow file says the change adds or removes it: it isn't a workflow without jobs.
     const shown = comparing && side !== 'diff' ? side : undefined
     if (side !== 'diff' && sideAbsent(props.presence, shown)) {
-      return <AbsentDomain presence={props.presence} side={shown} noun={subjectNoun} />
+      return <AbsentDomain presence={props.presence} side={shown} noun={subjectNoun} label={subjectLabel} />
     }
     return <EmptyDomain title="No jobs">This revision of the workflow declares no jobs.</EmptyDomain>
   }

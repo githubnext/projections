@@ -2,7 +2,7 @@
 import {defaultComparisonMode, type ComparisonMode, type RendererOptions} from '@githubnext/projections-renderer-sdk/protocol'
 import type {CheckId, EntitySample, StageSubject} from '../types.js'
 import type {CheckDriver} from './catalog.js'
-import {MS_PER_SECOND} from '../constants.js'
+import {MS_PER_SECOND, untilPollMs, untilTimeoutMs} from '../constants.js'
 export {limit} from '../constants.js'
 
 export class Skip extends Error {}
@@ -53,11 +53,11 @@ export function primaryMode(subject: StageSubject, modes: readonly ComparisonMod
   return subject.mode === 'comparison' && defaultComparisonMode(modes) === 'diff' ? {comparisonMode: 'diff'} : {}
 }
 
-export async function until(predicate: () => Promise<boolean>, driver: CheckDriver, timeoutMs = 1500): Promise<boolean> {
+export async function until(predicate: () => Promise<boolean>, driver: CheckDriver, timeoutMs = untilTimeoutMs): Promise<boolean> {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
     if (await predicate()) return true
-    await driver.sleep(30)
+    await driver.sleep(untilPollMs)
   }
   return predicate()
 }
@@ -67,7 +67,9 @@ export async function samples(driver: CheckDriver): Promise<Map<string, EntitySa
   return new Map((await driver.measure<EntitySample[]>('samples')).map(sample => [sample.key, sample]))
 }
 
-export const label = (progress: number) =>
-  progress === 0 ? 'Before (progress 0)' : progress === 1 ? 'After (progress 1)' : `progress ${progress}`
+export function label(progress: number): string {
+  if (progress === 0) return 'Before (progress 0)'
+  return progress === 1 ? 'After (progress 1)' : `progress ${progress}`
+}
 
 export type Checks = Record<CheckId, (driver: CheckDriver, subject: StageSubject, options: Settings) => Promise<string[]>>

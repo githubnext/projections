@@ -1,7 +1,7 @@
 // What lies beneath a paint, for the stacked-hue probe (`accents`): painted backgrounds and filled SVG shapes, and
 // whether one shape holds another.
 import type {AccentFamily} from '../../types.js'
-import {insideSlack, paintedAlpha} from '../../constants.js'
+import {paintedAlpha, roundingSlack} from '../../constants.js'
 import {colorsIn, familyOf, isPainted} from './hues.js'
 
 export const round = (element: Element) => element instanceof SVGCircleElement || element instanceof SVGEllipseElement
@@ -18,21 +18,21 @@ export function inside(inner: DOMRect, outer: DOMRect, outerRound: boolean, inne
       inner.left + inner.width / 2 - (outer.left + outer.width / 2),
       inner.top + inner.height / 2 - (outer.top + outer.height / 2),
     )
-    return distance + Math.max(inner.width, inner.height) / 2 <= Math.min(outer.width, outer.height) / 2 + insideSlack
+    return distance + Math.max(inner.width, inner.height) / 2 <= Math.min(outer.width, outer.height) / 2 + roundingSlack
   }
   if (!outerRound) {
     return (
-      inner.left >= outer.left - insideSlack &&
-      inner.top >= outer.top - insideSlack &&
-      inner.right <= outer.right + insideSlack &&
-      inner.bottom <= outer.bottom + insideSlack
+      inner.left >= outer.left - roundingSlack &&
+      inner.top >= outer.top - roundingSlack &&
+      inner.right <= outer.right + roundingSlack &&
+      inner.bottom <= outer.bottom + roundingSlack
     )
   }
   const [cx, cy, rx, ry] = [
     outer.left + outer.width / 2,
     outer.top + outer.height / 2,
-    outer.width / 2 + insideSlack,
-    outer.height / 2 + insideSlack,
+    outer.width / 2 + roundingSlack,
+    outer.height / 2 + roundingSlack,
   ]
   const corners: [number, number][] = [
     [inner.left, inner.top],

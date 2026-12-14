@@ -5,6 +5,7 @@ import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {createNativeEngine} from '@githubnext/projections-engine/native'
 import {comparisonModel, foldMassChanges, massFoldPrefix} from '@githubnext/projections-renderer-kit'
+import {KindNouns} from '@githubnext/projections-renderer-kit/react'
 // `npm test` compiles src/ (without the browser entry) to this cache directory first.
 import {createDatabaseDiff} from '../node_modules/.cache/test/diff.js'
 import {DatabaseRenderer} from '../node_modules/.cache/test/view.js'
@@ -16,7 +17,13 @@ const before = load('prisma-partners-before.json'),
   after = load('prisma-partners-after.json')
 const model = comparisonModel(before, after, await engine.compare(before, after))
 const fold = `${massFoldPrefix}removed:table:table:/Bounty`
-const noun = kind => ({singular: kind, plural: kind === 'index' ? 'indexes' : `${kind}s`})
+// The words the renderer declares for the kinds that fold (`nouns` in src/main.tsx).
+const nouns = {
+  table: {singular: 'table', plural: 'tables'},
+  column: {singular: 'column', plural: 'columns'},
+  index: {singular: 'index', plural: 'indexes'},
+}
+const noun = kind => nouns[kind]
 
 test('tables removed together are drawn as one header-only card, their foreign keys once from it', () => {
   const whole = createDatabaseDiff(model, {available: 1300}).frame
@@ -42,31 +49,36 @@ test('tables removed together are drawn as one header-only card, their foreign k
 
 const render = (props = {}) =>
   renderToStaticMarkup(
-    createElement(DatabaseRenderer, {
-      init: {},
-      model,
-      direction: 1,
-      onOpen: noop,
-      reportSteps: noop,
-      declareControls: noop,
-      onAction: () => noop,
-      viewport: undefined,
-      schedule: [],
-      progress: 1,
-      highlighting: 1,
-      emphasis: item => (item.status === 'unchanged' ? 0 : 1),
-      comparing: true,
-      diff: true,
-      selectedId: null,
-      hoveredId: null,
-      onSelect: noop,
-      controls: {},
-      options: {},
-      reducedMotion: true,
-      locale: 'en',
-      rendererName: 'database',
-      ...props,
-    }),
+    // In the frame the kit draws it in, which words each kind as the renderer declares it.
+    createElement(
+      KindNouns,
+      {value: noun},
+      createElement(DatabaseRenderer, {
+        init: {},
+        model,
+        direction: 1,
+        onOpen: noop,
+        reportSteps: noop,
+        declareControls: noop,
+        onAction: () => noop,
+        viewport: undefined,
+        schedule: [],
+        progress: 1,
+        highlighting: 1,
+        emphasis: item => (item.status === 'unchanged' ? 0 : 1),
+        comparing: true,
+        diff: true,
+        selectedId: null,
+        hoveredId: null,
+        onSelect: noop,
+        controls: {},
+        options: {},
+        reducedMotion: true,
+        locale: 'en',
+        rendererName: 'database',
+        ...props,
+      }),
+    ),
   )
 
 test("a fold's card presents its tables to the host, in the removed style, and opens as an action", () => {

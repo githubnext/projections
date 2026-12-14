@@ -35,6 +35,7 @@ const readOnly: ReadonlySet<ProbeCall> = new Set<ProbeCall>([
   'headerCounts',
   'accents',
   'dashes',
+  'dashUnderlays',
   'frames',
   'insets',
   'labels',
@@ -47,7 +48,9 @@ const readOnly: ReadonlySet<ProbeCall> = new Set<ProbeCall>([
   'kindLines',
   'subjectIcons',
   'labelLines',
+  'textCuts',
   'viewport',
+  'frameState',
 ])
 
 /**
@@ -60,6 +63,7 @@ const readOnly: ReadonlySet<ProbeCall> = new Set<ProbeCall>([
  */
 const settledReads: ReadonlyMap<ProbeCall, CheckId> = new Map<ProbeCall, CheckId>([
   ['textBreaks', 'text-breaks'],
+  ['textCuts', 'wrap-before-cut'],
   ['kindLines', 'kind-lines'],
   ['subjectIcons', 'subject-icons'],
   ['labelLines', 'label-lines'],

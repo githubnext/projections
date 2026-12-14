@@ -25,6 +25,7 @@ No other properties are allowed.
 | `kind` | `"configuration"` or `"install"` or `"build"` or `"environment"` or `"network"` | Yes | What it needs: `configuration` (inputs or execution to set), `install` (a program on this machine), `build` or `environment` (a prepare step in the environment file), `network` (network access while it extracts, without which it fails). |
 | `message` | string | Yes |  |
 | `blocking` | boolean |  | Whether the definition can't extract as proposed until it is met; `projections adopt` refuses such a candidate. |
+| `fails` | boolean |  | Whether every extraction of the working tree as proposed fails until it is met, though the definition can still be adopted to configure. Older revisions may still extract, so a sweep and `projections adopt` still try it. |
 | `prepare` | [`step`](environment.md#step) |  |  |
 
 No other properties are allowed.
@@ -56,7 +57,7 @@ A built-in projection that applies to the repository, as a trial definition.
 | `basis.packages` | array of object |  | The packages one candidate shows in one picture. |
 | `basis.reason` | string |  | Why the extractor applies, when explore checked more than a file matching: `python-public-api`’s `a library: pyproject.toml declares a [project] and publishes the package …`. |
 | `adopted` | string or null | Yes | The authored definition that already uses it, if any. |
-| `definition` | [Projection definition](definition.md) | Yes |  |
+| `definition` | [Projections projection definition](definition.md) | Yes |  |
 | `needs` | array of [`need`](#need) |  |  |
 
 No other properties are allowed.

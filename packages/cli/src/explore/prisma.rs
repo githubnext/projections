@@ -7,9 +7,16 @@
 use serde_json::{Value, json};
 use std::path::Path;
 
+use super::policies::{Outcome, Policy};
 use super::{candidate, slug};
 
 pub(super) const EXTRACTOR: &str = "prisma-schema";
+
+/// Proposed per independent schema ([`candidates`]).
+pub(super) const POLICIES: &[Policy] = &[Policy::template(EXTRACTOR).propose(|scan, matched| {
+    let found = candidates(scan.descriptor, scan.root, scan.listing.files, &matched, scan.authored);
+    Outcome::or_template(found, matched)
+})];
 
 /// One schema: the detected `.prisma` files it holds, and its own folder when it is all of that folder's files.
 #[derive(Debug, PartialEq)]

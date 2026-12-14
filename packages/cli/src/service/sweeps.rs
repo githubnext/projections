@@ -63,7 +63,7 @@ pub(super) struct SweepRun {
     pub(super) changes: Vec<Value>,
     /// The same changes, for bookmarking them.
     pub(super) swept: Vec<crate::sweep::Change>,
-    rows: Vec<Value>,
+    pub(super) rows: Vec<Value>,
     /// The candidates left out, as `explore --sweep` leaves them out ([`crate::explore::cap`]).
     not_swept: Vec<Value>,
     pub(super) cells: Vec<Value>,
@@ -236,7 +236,7 @@ pub(super) fn start_sweep(state: &Arc<ServiceState>, body: &Value) -> Result<Val
                     changes,
                     cache: &cache,
                     concurrency: crate::sweep::DEFAULT_CONCURRENCY,
-                    stop_on_timeouts: false,
+                    stop_early: false,
                     reuse: None,
                     sampling: None,
                 },
@@ -342,11 +342,8 @@ pub(super) async fn sweep_thumbnail(state: &Arc<ServiceState>, query: Option<&st
         frame: crate::snapshot::Frame::Page,
         matte: None,
         // A desktop-sized view, scaled down: the whole picture in a small image.
-        width: 960,
-        height: 600,
+        size: crate::snapshot::Size::exact(960, 600),
         scale: 0.5,
-        fit_width: false,
-        grow: false,
         browser: browser.clone(),
         transport: crate::browser::Transport::default(),
         sandbox: crate::browser::Sandbox::from_environment(),

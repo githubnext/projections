@@ -7,7 +7,7 @@ import {
   playButton,
   rovingIndex,
   scopeChoice,
-  summaryCountText,
+  figureText,
   summaryFilterable,
   summaryToggle,
   summaryToggleTitle,
@@ -99,7 +99,7 @@ function Summary({projection: p}: {projection: ProjectionController}): ReactNode
   return (
     <ul aria-label="Summary" style={{...row, listStyle: 'none', padding: 0}}>
       {p.summary.map(figure => {
-        const text = summaryCountText(figure.count, figure.noun)
+        const text = figureText(figure, figure.count)
         // A fact that doesn't name its items has nothing to filter to: it is only a figure.
         if (!summaryFilterable(figure)) return <li key={figure.key}>{text}</li>
         const {pressed, next} = summaryToggle(p.summaryFilter, figure)
@@ -134,6 +134,8 @@ function CustomHost({prepared, colorMode, mode}: {prepared: PreparedFixture; col
   const controls = viewControls(p, {view})
   const scope = scopeChoice(p)
   const play = playButton(p, 'Before', 'After')
+  // Which way playback goes when it plays: forward to the right, back to the left.
+  const playArrow = play.direction === 1 ? '▶' : '◀'
   const viewNames: Record<ViewKind, string> = {renderer: p.renderer?.title ?? 'Renderer', table: 'Table', text: 'Text'}
   const dark = colorMode === 'dark'
   return (
@@ -183,7 +185,7 @@ function CustomHost({prepared, colorMode, mode}: {prepared: PreparedFixture; col
         {controls.playback && (
           <>
             <button type="button" aria-label={play.label} title={play.label} onClick={p.togglePlayback}>
-              {play.action === 'pause' ? '❚❚' : play.direction === 1 ? '▶' : '◀'}
+              {play.action === 'pause' ? '❚❚' : playArrow}
             </button>
             <input
               type="range"

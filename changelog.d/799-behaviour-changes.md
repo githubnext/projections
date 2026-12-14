@@ -1,0 +1,5 @@
+---
+section: behaviour-changes
+---
+
+- **Driving, keeping and framing the viewer** (#799): a script that called `projections view`'s `TOKEN/control/…` endpoints with only the link gets 403; drive it with `projections view …` or `projections mcp` instead. A viewer's link now ends when the viewer stops (its idle exit, `projections view stop`, a crash or a reboot): the next viewer keeps the port but has a new token, so open tabs, panes and bookmarks need the new link (`projections view current`). Only a viewer started with `--trust` replacing a running one in place keeps its link. A host that relays the page's requests itself must send its `POST`s as `application/json`. An app that frames the viewer's page from a document that isn't on loopback sets `PROJECTIONS_VIEW_FRAME_ANCESTORS` to its origin or scheme. A viewer an earlier version started keeps running and isn't replaced: `projections view` commands stop with an error naming its process until it is stopped with that version's `projections view stop`, or ended.

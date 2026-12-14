@@ -179,6 +179,33 @@ Left out:
   different places (a comparison's midpoint, an emphasis that is visible, a
   percentage, milliseconds, a size in bytes), which is what a name says. Numbers
   inside strings (`'12px'`) aren't literals and aren't reported.
+- `words/no-derived-plurals` (`tools/scripts/words-rule.mjs`): no word is
+  derived from another, so nothing appends an ending to a value (`${noun}s`),
+  picks one in a conditional (`count === 1 ? '' : 's'`) or calls the word rules
+  it replaced (`humanizeKind`, `pluralWord`, `pluralKind`, `sentenceCase`, …).
+  Declare a count's words for one and for any other count instead: a renderer's
+  `declaredNouns`, a `{one, other}` pair, or both literals in a ternary
+  (`count === 1 ? 'file' : 'files'`). A kind nothing names is written as written
+  with its count, `service (3)` (`kindCountText`).
+- `words/no-derived-casing` (`tools/scripts/casing-rule.mjs`): no casing is
+  derived from text either, so nothing raises a string's first letter
+  (`text.charAt(0).toUpperCase()`, `text[0]?.toUpperCase()`,
+  `text.replace(/^./, letter => letter.toUpperCase())`). Write the word as it
+  starts a label as a literal or a declared label (`subjectLabel`,
+  `GraphCanvasProps.kindLabel`, a renderer's own table of words), or show the
+  text as written.
+- Local hosts ask the CLI (`eslint.config.js`'s `localHosts`: the VS Code
+  extension and the Copilot canvas). Every fact about the repository, its
+  revisions and GitHub comes from the CLI (`GET /api/view`, `/api/files`,
+  `/api/definition-edits`, `/api/pulls` and the like, through the host's
+  backend), so every surface shows the same facts. `no-restricted-imports` bans
+  `node:child_process` and `no-restricted-globals` bans `fetch` there, except in
+  an explicit allowlist: the files that launch the CLI (`launchesTheCli`:
+  `runner.ts`, New Projection's `wizard.ts`, the canvas's `extension.mjs`) and
+  the webview's loading of its own local resources (`fetchesLocalResources`).
+  `no-restricted-syntax` bans starting `git` or `gh` everywhere in them, the
+  allowlist included. When a host needs a new fact, add a CLI endpoint; when
+  surfaces should differ, make the difference an input to it.
 - `considered/regex-backtick` (`tools/scripts/considered-rule.mjs`): a backtick
   in a regular expression literal is written `\x60`. Considered's scc provider
   reads a bare one as the start of a template string and stops counting the
@@ -283,3 +310,4 @@ request.
 | `tools/scripts/check-machines/baseline.json` | `npm run check:machines`        | `node tools/scripts/check-machines.mjs --update` |
 | `.silent-failures.yaml`                      | `npm run check:silent-failures` | lowering or removing the entry by hand           |
 | The variances in `.considered.yaml`          | `npm run check:considered`      | `node tools/scripts/considered.mjs lower`        |
+| The `pending` built-ins in `.built-ins/`     | `npm run check:built-ins`       | removing a built-in once it is decomposed        |

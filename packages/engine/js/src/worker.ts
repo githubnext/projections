@@ -5,6 +5,7 @@ import {decodeResponse} from './decoding.js'
 import {encode} from './encoding.js'
 import {engine} from './engine.js'
 import {EngineTransportError} from './transport.js'
+import {defaultTimeoutMs, maxTimeoutMs} from './constants.js'
 
 export {EngineError, EngineTransportError, limits} from './transport.js'
 
@@ -32,6 +33,12 @@ interface Pending {
   timer: ReturnType<typeof setTimeout>
 }
 
+/** How the Worker loads a module: from the module itself when given, else from its URL as a string, else its packaged default. */
+function moduleSource<M>(source: {module?: M; url?: URL | string} | undefined): {module: M} | {url: string} | Record<string, never> {
+  if (source?.module !== undefined) return {module: source.module}
+  return source?.url === undefined ? {} : {url: String(source.url)}
+}
+
 /**
  * Creates the engine in a module Worker, so semantic work and comparisons run off the calling thread; encoding requests
  * and decoding results still happen on it. Resolves once the Worker has loaded both modules. Requests queue in order,
@@ -57,9 +64,9 @@ interface Pending {
  * ```
  */
 export async function createWorkerEngine(options: WorkerEngineOptions = {}): Promise<WorkerEngine> {
-  const timeoutMs = options.timeoutMs ?? 30_000
-  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 300_000) {
-    throw new RangeError('timeoutMs must be between 1 and 300000')
+  const timeoutMs = options.timeoutMs ?? defaultTimeoutMs
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > maxTimeoutMs) {
+    throw new RangeError(`timeoutMs must be between 1 and ${maxTimeoutMs}`)
   }
   const worker = new Worker(options.workerUrl ?? new URL('./worker-entry.js', import.meta.url), {type: 'module'})
   const pending = new Map<number, Pending>()
@@ -146,13 +153,8 @@ export async function createWorkerEngine(options: WorkerEngineOptions = {}): Pro
     const comparator = options.comparator
     worker.postMessage({
       type: 'init',
-      options: wasm?.module === undefined ? (wasm?.url === undefined ? {} : {url: String(wasm.url)}) : {module: wasm.module},
-      comparator:
-        comparator?.module === undefined
-          ? comparator?.url === undefined
-            ? {}
-            : {url: String(comparator.url)}
-          : {module: comparator.module},
+      options: moduleSource(wasm),
+      comparator: moduleSource(comparator),
     })
   } catch (cause) {
     stop(new EngineTransportError('Cannot initialize engine worker', {cause}))

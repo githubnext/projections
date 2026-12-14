@@ -63,8 +63,8 @@
       "kind": "registration",
       "label": "serve",
       "data": {
-        "lifetime": "singleton",
-        "scope": "memoized Layer",
+        "lifetime": "scoped",
+        "scope": "memoized per run",
         "module": "orders.ts",
         "ordinal": 1,
         "registrationKind": "factory",
@@ -107,8 +107,8 @@
       "kind": "registration",
       "label": "serve",
       "data": {
-        "lifetime": "singleton",
-        "scope": "memoized Layer",
+        "lifetime": "scoped",
+        "scope": "memoized per run",
         "module": "orders.ts",
         "ordinal": 1,
         "registrationKind": "factory",

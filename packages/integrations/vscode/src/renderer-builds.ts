@@ -15,6 +15,7 @@ import type {Runner} from './runner.js'
 import {isRendererSource, rendererPackage, type BuildPhase, type BuildState} from './renderer-build-model.js'
 import {RelayTerminal} from './renderer-builds/relay-terminal.js'
 import {noop} from './noop.ts'
+import {statusOk} from './constants.ts'
 
 export const rendererTaskType = 'projections-renderer'
 
@@ -143,7 +144,7 @@ export class RendererBuilds implements vscode.Disposable {
     try {
       const runner = await entry.lease.current()
       const response = await runner.request({method: 'POST', path: '/api/renderer-builds', body: {projection, event}})
-      if (response.status === 200) this.apply(entry, response.body)
+      if (response.status === statusOk) this.apply(entry, response.body)
       else this.output.warn(`${projection}: the backend refused the renderer build (${response.status})`)
     } catch (error) {
       this.output.warn(`${projection}: no renderer build: ${error instanceof Error ? error.message : String(error)}`)

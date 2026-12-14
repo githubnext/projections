@@ -1,3 +1,4 @@
+import {bookmarkStemLength, bookmarkTitleLength, shortCommitDigits} from './constants.ts'
 /*
  * What the Viewing view's Bookmarks and Recent changes read and write: a run over the recent commits (`/api/sweep`)
  * as it lists them, the bookmarks file, and the renderers' scenarios the Definition view lists. Nothing here imports
@@ -13,7 +14,7 @@ export function jsonText(value: unknown, existing?: string): string {
   return `${JSON.stringify(value, null, indent ?? 2)}\n`
 }
 
-const short = (ref: string) => (/^[0-9a-f]{40}$/u.test(ref) ? ref.slice(0, 8) : ref)
+const short = (ref: string) => (/^[0-9a-f]{40}$/u.test(ref) ? ref.slice(0, shortCommitDigits) : ref)
 /**
  * The bookmarks file with a bookmark of a pair added (`.projections-bookmarks.json`, as `projections` reads it): an
  * ID from the projection and the pair, unique in the file; the file's other bookmarks kept, sorted by ID, and its
@@ -31,12 +32,18 @@ export function addBookmark(
   }
   const bookmarks = file.bookmarks as {id?: unknown}[]
   const ids = new Set(bookmarks.map(item => String(item.id)))
-  const base = `${bookmark.projectionId}-${short(bookmark.after)}`.replaceAll(/[^\w.-]/gu, '-').slice(0, 90)
+  const base = `${bookmark.projectionId}-${short(bookmark.after)}`.replaceAll(/[^\w.-]/gu, '-').slice(0, bookmarkStemLength)
   let id = base
   for (let index = 2; ids.has(id); index++) id = `${base}-${index}`
   const next = [
     ...bookmarks,
-    {id, title: bookmark.title.slice(0, 1000) || id, projectionId: bookmark.projectionId, before: bookmark.before, after: bookmark.after},
+    {
+      id,
+      title: bookmark.title.slice(0, bookmarkTitleLength) || id,
+      projectionId: bookmark.projectionId,
+      before: bookmark.before,
+      after: bookmark.after,
+    },
   ].toSorted((a, b) => String(a.id).localeCompare(String(b.id)))
   return {text: jsonText({format: 'projections.bookmarks', version: 0, bookmarks: next}, text), id}
 }

@@ -5,8 +5,9 @@ import {endpointHoldMs, stepHoldMs, timelinePosition, type PlaybackTimeline} fro
 import type {SummaryFilter} from '../summary.js'
 import type {ProjectionOptions} from './types.js'
 import {defaultDuration} from './timing.js'
+import {defaultSwipePosition, minimumTravelMs, speedLimits} from '../constants.js'
 
-export const speedRange = (speed: number) => (Number.isFinite(speed) ? Math.min(10, Math.max(0.1, speed)) : 1)
+export const speedRange = (speed: number) => (Number.isFinite(speed) ? Math.min(speedLimits.max, Math.max(speedLimits.min, speed)) : 1)
 
 export const unit = (value: number) => Math.max(0, Math.min(1, value))
 
@@ -19,7 +20,7 @@ function initialTimeline(options: ProjectionOptions): PlaybackTimeline | undefin
   const steps = options.subject.mode === 'comparison' ? options.subject.comparison.steps.length : 0
   return {
     stops: [],
-    travelMs: Math.max(100, options.durationMs ?? options.presentation?.durationMs ?? defaultDuration(steps)),
+    travelMs: Math.max(minimumTravelMs, options.durationMs ?? options.presentation?.durationMs ?? defaultDuration(steps)),
     stepHoldMs,
     endpointHoldMs,
   }
@@ -39,7 +40,7 @@ export function initialSettings(options: ProjectionOptions) {
     holds: options.initialHolds ?? 'timeline',
     speed: speedRange(options.initialSpeed ?? 1),
     mode: options.initialMode ?? presentation?.mode,
-    swipePosition: unit(options.initialSwipePosition ?? 0.5),
+    swipePosition: unit(options.initialSwipePosition ?? defaultSwipePosition),
     highlighting: options.initialHighlighting ?? presentation?.highlighting ?? 'animated',
     // A comparison opens on its changes and their context unless the definition opts out.
     changesOnly: options.initialChangesOnly ?? presentation?.changesOnly ?? true,
@@ -78,9 +79,34 @@ export function requestedSettings<K extends keyof Settings>(
   return {...settings, [key]: next}
 }
 
+/**
+ * Each setting's `on…Change` handler, by name, written out: the type checks each against the options' own
+ * (`Controllable`), so none is missed or misspelled.
+ */
+const settingHandlers: {[K in SettingKey]: `on${Capitalize<K>}Change`} = {
+  position: 'onPositionChange',
+  holds: 'onHoldsChange',
+  playing: 'onPlayingChange',
+  loop: 'onLoopChange',
+  speed: 'onSpeedChange',
+  mode: 'onModeChange',
+  swipePosition: 'onSwipePositionChange',
+  highlighting: 'onHighlightingChange',
+  changesOnly: 'onChangesOnlyChange',
+  variedOnly: 'onVariedOnlyChange',
+  regeneratedOnly: 'onRegeneratedOnlyChange',
+  summaryFilter: 'onSummaryFilterChange',
+  connector: 'onConnectorChange',
+  search: 'onSearchChange',
+  selectedId: 'onSelectedIdChange',
+  rendererName: 'onRendererNameChange',
+  controlValues: 'onControlValuesChange',
+}
+
 /** Tells the embedder about a requested change, through the setting's `on…Change`, whether or not it controls it. */
 export function notifySetting<K extends keyof Settings>(options: ProjectionOptions, key: K, next: Settings[K]) {
-  const handler = (options as Record<string, unknown>)[`on${key[0]!.toUpperCase()}${key.slice(1)}Change`]
+  const name = (settingHandlers as Partial<Record<string, string>>)[key]
+  const handler = name === undefined ? undefined : (options as Record<string, unknown>)[name]
   if (typeof handler === 'function') (handler as (value: unknown) => void)(next)
 }
 

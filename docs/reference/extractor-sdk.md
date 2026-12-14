@@ -27,6 +27,22 @@ pub const RETRY_APART: &str = "retry-apart"
 The code of a failure's first diagnostic (`failure.first.code`) asking the runner to run the extractor again,
 reading apart.
 
+### `database::FOREIGN_KEY`
+
+```rust
+pub const FOREIGN_KEY: &str = "foreign-key"
+```
+
+A constraint's `type` for a foreign key.
+
+### `database::PRIMARY_KEY`
+
+```rust
+pub const PRIMARY_KEY: &str = "primary-key"
+```
+
+A constraint's `type` for a primary key.
+
 ### `DEFAULT_STDOUT`
 
 ```rust
@@ -93,6 +109,15 @@ pub const MAX_WARNINGS: usize = 20
 ```
 
 The most warnings one extraction reports; the rest are dropped.
+
+### `TOOLCHAIN_CACHES`
+
+```rust
+pub const TOOLCHAIN_CACHES: &str = "PROJECTIONS_TOOLCHAIN_CACHES"
+```
+
+The variable in which the runner lists, comma-separated, the toolchain cache variables it pointed at caches
+Projections keeps (`GOCACHE,GOMODCACHE`), so an extractor can tell them from a cache the user set and granted.
 
 ## Functions
 
@@ -179,6 +204,22 @@ wildcards under verbatim paths, so every path handed to a tool uses this.
 ```rust
 pub fn database_extraction(value: Value) -> Result<Value>
 ```
+
+### `database::column_id`
+
+```rust
+pub fn column_id(table: &str, column: &str) -> String
+```
+
+The ID of the column `column` of the table `table` (a table's ID): `column:<table>/<column>`.
+
+### `database::item_id`
+
+```rust
+pub fn item_id(kind: &str, parts: &[&str]) -> String
+```
+
+The ID of an item of `kind`: `<kind>:` and its percent-encoded `parts`, joined with `/`.
 
 ### `execute`
 
@@ -701,6 +742,70 @@ out of time says which part it was reading.
 | `RETRY_APART` | `pub const RETRY_APART: &str = "retry-apart"` | The code of a failure's first diagnostic (`failure.first.code`) asking the runner to run the extractor again, reading apart. |
 | `without_announcements` | `pub fn without_announcements(stderr: &str) -> String` | `stderr` without the lines announcing parts (`announce_part`): progress, never a reason a run failed. |
 
+### `database`
+
+```rust
+pub mod database
+```
+
+Build `database/v0` extractions: tables, columns and constraints joined by `contains`, `constrains`, `references`,
+`foreign-key` and `many-to-many` relationships, the graph the built-in schema extractors write.
+
+An `Emitter` collects the items and owns how they join: a constraint is contained by its table and constrains
+each of its columns the table has, and a foreign key references its target table and links each of its columns to
+the one it references, when both tables have them. An adapter resolves what it reads (which table a model maps,
+which columns a key names, what a constraint is called) and passes resolved IDs, evidence and confidence; the
+emitter never names or resolves anything itself.
+
+```rust
+use projections_extractor_sdk::database::{Constraint, Emitter, ForeignKey, Origin, Table, item_id};
+use serde_json::{Map, json};
+
+struct Card {
+    id: String,
+    columns: Vec<&'static str>,
+}
+
+impl Table for Card {
+    fn id(&self) -> &str {
+        &self.id
+    }
+    fn has_column(&self, name: &str) -> bool {
+        self.columns.contains(&name)
+    }
+}
+
+let users = Card { id: item_id("table", &["users"]), columns: vec!["id"] };
+let posts = Card { id: item_id("table", &["posts"]), columns: vec!["id", "user_id"] };
+let origin = Origin::new("my-schema", "schema.sql", 1);
+let mut emitter = Emitter::new();
+for table in [&users, &posts] {
+    emitter.entity("table", table.id.clone(), &table.id, json!({}), origin);
+    for name in &table.columns {
+        emitter.column(table, name, Map::from_iter([("type".into(), json!("integer"))]), origin);
+    }
+    emitter.constraint(table, Constraint::primary_key(&["id".to_owned()]), origin);
+}
+let (columns, references) = (["user_id".to_owned()], ["id".to_owned()]);
+emitter.foreign_key(&posts, ForeignKey::new(&columns, &references, Some(&users), users.id()), origin);
+let (entities, relationships) = emitter.finish();
+assert_eq!(entities.len(), 8);
+assert!(relationships.iter().any(|relationship| relationship["kind"] == "foreign-key"));
+```
+
+| Member | Signature | Description |
+|---|---|---|
+| `column_id` | `pub fn column_id(table: &str, column: &str) -> String` | The ID of the column `column` of the table `table` (a table's ID): `column:<table>/<column>`. |
+| `Confidence` | `pub enum Confidence` | How sure an extractor is of an item, as `database/v0` writes it. |
+| `Constraint` | `pub struct Constraint<'a> { .. }` | A constraint on a table's `columns`: a primary key, a unique key, an index or a check. Its ID is `constraint:<table>/<kind>/<discriminator…>`, each part percent-encoded, so `discriminator` is what tells two constraints of one kind on one table apart: a database name, or the columns (`stable`) when there's none. |
+| `Emitter` | `pub struct Emitter { .. }` | The items of a `database/v0` extraction, in the order they were added. An item whose ID is already there is never added twice: the first one stays, and the call that would add it returns `None`. |
+| `FOREIGN_KEY` | `pub const FOREIGN_KEY: &str = "foreign-key"` | A constraint's `type` for a foreign key. |
+| `ForeignKey` | `pub struct ForeignKey<'a> { .. }` | A foreign key from its table's `columns` to `target`'s `references`, paired by position. Its target is `None` when the table it names isn't in the extraction: the constraint is still drawn, linked to nothing. |
+| `item_id` | `pub fn item_id(kind: &str, parts: &[&str]) -> String` | The ID of an item of `kind`: `<kind>:` and its percent-encoded `parts`, joined with `/`. |
+| `Origin` | `pub struct Origin<'a> { .. }` | Where an item comes from: its evidence's kind (the extractor's name, say), the file and line it was read from, and how sure the extractor is of it. |
+| `PRIMARY_KEY` | `pub const PRIMARY_KEY: &str = "primary-key"` | A constraint's `type` for a primary key. |
+| `Table` | `pub trait Table` | A table as its constraints see it: its ID, and whether it has a column. A constraint constrains, and a foreign key links, only the columns their tables have. |
+
 ### `estimate_tokens`
 
 ```rust
@@ -774,6 +879,22 @@ pub use projections_tokens::TokensError;
 
 Token estimates, from the reference estimator: `estimate_tokens(text, version, family)`, the versions it ships and
 the newest of them. `Context::estimate_tokens` takes the version from the definition's `tokens`.
+
+## Traits
+
+### `database::Table`
+
+```rust
+pub trait Table
+```
+
+A table as its constraints see it: its ID, and whether it has a column. A constraint constrains, and a foreign key
+links, only the columns their tables have.
+
+| Member | Signature | Description |
+|---|---|---|
+| `has_column` | `fn has_column(&self, name: &str) -> bool;` | Whether the table has a column named `name`. |
+| `id` | `fn id(&self) -> &str;` | The table's item ID. |
 
 ## Types
 
@@ -849,7 +970,7 @@ same whoever starts it.
 | `exists` | `pub fn exists(&self, relative: &str) -> Result<bool>` | Whether `relative` is a file or directory of the examined revision: one of its files, or a directory some file is inside. A path Git ignores in a checkout isn't part of the revision. |
 | `extractor` | `pub fn extractor(&self) -> &str` | The name of the extractor this process runs. |
 | `files` | `pub fn files(&self) -> Result<&[String]>` | The project's files, as project-relative POSIX paths in byte order: the revision's own files, what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones it doesn't ignore), with the build outputs the definition declares; only those in the scope when one is declared. The runner lists them before any prepare step runs (`repository.files`), so they are the same in every workspace mode, and installed dependencies and generated files are never among them, though they stay on disk to read by path. Files outside the project aren't listed, but a scope that includes them lets them be read with `..` paths. |
-| `finish` | `pub fn finish(&self, extraction: Value) -> Result<Value>` | `extraction` with the missing inputs recorded during the run, as its `missingInputs`, and, when the extractor checked its subject's anchors (`Context::subject_exists`) and doesn't report `presence` itself, its `presence`: `absent` when none exists, else `present`. Fails when none exists but the extractor returned items: an absent subject has none. `crate::serve` applies it to what an extractor returns. |
+| `finish` | `pub fn finish(&self, extraction: Value) -> Result<Value>` | `extraction` with the missing inputs recorded during the run added to its `missingInputs` (their union with those it gives, in byte order, as the TypeScript, Python and Go helpers add them), and, when the extractor checked its subject's anchors (`Context::subject_exists`) and doesn't report `presence` itself, its `presence`: `absent` when none exists, else `present`. A `missingInputs` that isn't an array of strings is left as given, for the runner to report. Fails when none exists but the extractor returned items: an absent subject has none. `crate::serve` applies it to what an extractor returns. |
 | `generations` | `pub fn generations(&self) -> Generations` | The generation store's snapshot the runner handed this run (`request.generations.file`), or an empty one: the first run, `--regenerate`, or an unreadable file. Reuse a value for an equal basis with `crate::Generations::generate`. |
 | `granted` | `pub fn granted(&self) -> Result<Vec<String>>` | The names the definition grants through `execution.environment`. |
 | `helper` | `pub fn helper(&self, installed: &str, source: PathBuf) -> Result<PathBuf>` | Locates a helper file or directory: `installed` relative to the helper directory, or `source`, its location in a source checkout. |
@@ -887,6 +1008,101 @@ same whoever starts it.
 | `with_files` | `pub fn with_files(self, files: Vec<String>) -> Self` | Uses `files` (repository-relative) as the revision's files instead of walking the root. |
 | `with_helpers` | `pub fn with_helpers(self, resolve: impl Fn() -> Result<Option<PathBuf>> + Send + Sync + 'static) -> Self` | Locates the extractor's own helper files: `resolve` returns their directory, or `None` when they are in their source locations. It runs on each `Context::helper` lookup, so it can verify the files every time. |
 | `with_tools` | `pub fn with_tools(self, tools: impl Fn(&Invocation<'_>) -> Result<Output> + Send + Sync + 'static) -> Self` | Runs tools with `tools` instead of as child processes. |
+
+### `database::Confidence`
+
+```rust
+pub enum Confidence
+```
+
+How sure an extractor is of an item, as `database/v0` writes it.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Authoritative` | `Authoritative` | Read from what the source declares. |
+| `Derived` | `Derived` | Worked out from what it declares, such as a foreign key a column's name implies. |
+| `Inferred` | `Inferred` | Guessed. |
+| `name` | `pub fn name(self) -> &'static str` | The name an extraction writes: `authoritative`, `derived` or `inferred`. |
+
+### `database::Constraint`
+
+```rust
+pub struct Constraint<'a> { .. }
+```
+
+A constraint on a table's `columns`: a primary key, a unique key, an index or a check. Its ID is
+`constraint:<table>/<kind>/<discriminator…>`, each part percent-encoded, so `discriminator` is what tells two
+constraints of one kind on one table apart: a database name, or the columns (`stable`) when there's none.
+
+| Member | Signature | Description |
+|---|---|---|
+| `columns` | `pub columns: &'a [String]` |  |
+| `data` | `pub data: Map<String, Value>` | What its data holds besides its `table`, `type` and `columns`. |
+| `discriminator` | `pub discriminator: Vec<String>` |  |
+| `kind` | `pub kind: &'a str` |  |
+| `label` | `pub label: String` |  |
+| `new` | `pub fn new(kind: &'a str, discriminator: impl Into<String>, label: impl Into<String>, columns: &'a [String]) -> Self` | A constraint of `kind` on `columns`, told apart by `discriminator` and labelled `label`. |
+| `primary_key` | `pub fn primary_key(columns: &'a [String]) -> Self` | The primary key on `columns`, in order: `primary-key (<columns>)`, told apart by its columns. |
+| `with_data` | `pub fn with_data(self, data: Map<String, Value>) -> Self` | The same constraint, with `data` added to what its data holds. |
+
+### `database::Emitter`
+
+```rust
+pub struct Emitter { .. }
+```
+
+The items of a `database/v0` extraction, in the order they were added. An item whose ID is already there is never
+added twice: the first one stays, and the call that would add it returns `None`.
+
+| Member | Signature | Description |
+|---|---|---|
+| `column` | `pub fn column(&mut self, table: &dyn Table, name: &str, data: Map<String, Value>, origin: Origin<'_>) -> Option<String>` | Adds the column `name` of `table`, labelled with its name, its data `data` and its `table`, and the table's `contains` link to it; its ID when it's added. |
+| `constraint` | `pub fn constraint(&mut self, table: &dyn Table, constraint: Constraint<'_>, origin: Origin<'_>) -> Option<String>` | Adds `constraint` on `table`, the table's `contains` link to it and its `constrains` link to each of its columns the table has; its ID when it's added. |
+| `entity` | `pub fn entity(&mut self, kind: &str, id: String, label: &str, data: Value, origin: Origin<'_>) -> Option<String>` | Adds an entity of `kind` with `id`, `label` and `data`, unless an item has its ID; its ID when it's added. |
+| `finish` | `pub fn finish(self) -> (Vec<Value>, Vec<Value>)` | The entities and relationships, in the order they were added. |
+| `foreign_key` | `pub fn foreign_key(&mut self, table: &dyn Table, key: ForeignKey<'_>, origin: Origin<'_>) -> Option<String>` | Adds `key` on `table` as a `FOREIGN_KEY` constraint (`Emitter::constraint`) and, when its target is in the extraction, its `references` link to the target and a `foreign-key` link from each of its columns to the one it references, where both tables have them; the constraint's ID when it's added. |
+| `has` | `pub fn has(&self, id: &str) -> bool` | Whether an item has the ID `id`. |
+| `many_to_many` | `pub fn many_to_many(&mut self, a: &str, b: &str, through: &str, data: Map<String, Value>, origin: Origin<'_>) -> Option<String>` | Adds the `many-to-many` link between the tables `a` and `b` through `through` (a join table's name), from the one whose ID sorts first, so either side declaring it adds the same link; its ID when it's added. |
+| `new` | `pub fn new() -> Self` | No items yet. |
+| `relationship` | `pub fn relationship(&mut self, kind: &str, from: &str, to: &str, discriminator: &str, data: Map<String, Value>, origin: Origin<'_>) -> Option<String>` | Adds a relationship of `kind` from `from` to `to`, `<kind>:<from>/<to>/<discriminator>`, unless an item has its ID; its ID when it's added. Its `data` is written only when it holds something. |
+
+### `database::ForeignKey`
+
+```rust
+pub struct ForeignKey<'a> { .. }
+```
+
+A foreign key from its table's `columns` to `target`'s `references`, paired by position. Its target is `None` when
+the table it names isn't in the extraction: the constraint is still drawn, linked to nothing.
+
+| Member | Signature | Description |
+|---|---|---|
+| `columns` | `pub columns: &'a [String]` |  |
+| `data` | `pub data: Map<String, Value>` | What its data holds besides its `table`, `type`, `columns`, `target` and `references`. |
+| `discriminator` | `pub discriminator: Vec<String>` |  |
+| `label` | `pub label: String` |  |
+| `new` | `pub fn new(columns: &'a [String], references: &'a [String], target: Option<&'a dyn Table>, named: &str) -> Self` | A foreign key from `columns` to `target`'s `references`, labelled `foreign-key (<columns>)` and told apart by its columns and `named`, what it names as its target: the target's ID, or the name it gives a table the extraction lacks. |
+| `references` | `pub references: &'a [String]` |  |
+| `target` | `pub target: Option<&'a dyn Table>` |  |
+| `with_data` | `pub fn with_data(self, data: Map<String, Value>) -> Self` | The same foreign key, with `data` added to what its data holds. |
+
+### `database::Origin`
+
+```rust
+pub struct Origin<'a> { .. }
+```
+
+Where an item comes from: its evidence's kind (the extractor's name, say), the file and line it was read from, and
+how sure the extractor is of it.
+
+| Member | Signature | Description |
+|---|---|---|
+| `confidence` | `pub confidence: Confidence` |  |
+| `evidence` | `pub evidence: &'a str` |  |
+| `line` | `pub line: usize` |  |
+| `new` | `pub fn new(evidence: &'a str, source: &'a str, line: usize) -> Self` | An authoritative item read from `source` at `line`, with evidence of kind `evidence`. |
+| `source` | `pub source: &'a str` |  |
+| `with_confidence` | `pub fn with_confidence(self, confidence: Confidence) -> Self` | The same origin, with `confidence`. |
 
 ### `Descriptor`
 

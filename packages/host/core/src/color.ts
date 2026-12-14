@@ -1,5 +1,22 @@
 // sRGB color arithmetic for mapping a host's theme onto renderer theme tokens at the contrast the token set promises.
 
+import {
+  channelMax,
+  colorChannels,
+  colorChannelsWithAlpha,
+  contrastFlare,
+  contrastSteps,
+  hexRadix,
+  hexWithAlphaDigits,
+  luminanceWeights,
+  percentScale,
+  shortHexDigits,
+  srgbGamma,
+  srgbGammaOffset,
+  srgbLinearSlope,
+  srgbLinearThreshold,
+} from './constants.js'
+
 /** An sRGB color with alpha, channels 0–255 and alpha 0–1. */
 export interface Rgba {
   r: number
@@ -19,34 +36,39 @@ export function parseColor(value: string | undefined): Rgba | undefined {
   const text = value.trim().toLowerCase()
   const hex = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/u.exec(text)?.[1]
   if (hex) {
-    const full = hex.length <= 4 ? hex.replaceAll(/./gu, digit => digit + digit) : hex
-    const channel = (index: number) => Number.parseInt(full.slice(index * 2, index * 2 + 2), 16)
-    return {r: channel(0), g: channel(1), b: channel(2), a: full.length === 8 ? channel(3) / 255 : 1}
+    const full = hex.length <= shortHexDigits ? hex.replaceAll(/./gu, digit => digit + digit) : hex
+    const channel = (index: number) => Number.parseInt(full.slice(index * 2, index * 2 + 2), hexRadix)
+    return {r: channel(0), g: channel(1), b: channel(2), a: full.length === hexWithAlphaDigits ? channel(colorChannels) / channelMax : 1}
   }
   // One run of anything but `)`: the parts are split (and blanks dropped) below, so no backtracking between runs.
   const functional = /^rgba?\(([^)]+)\)$/u.exec(text)?.[1]
   if (functional) {
     const parts = functional.split(/[\s,/]+/u).filter(Boolean)
-    if (parts.length < 3 || parts.length > 4) return undefined
+    if (parts.length < colorChannels || parts.length > colorChannelsWithAlpha) return undefined
     const numbers = parts.map((part, index) =>
-      part.endsWith('%') ? (Number(part.slice(0, -1)) / 100) * (index < 3 ? 255 : 1) : Number(part),
+      part.endsWith('%') ? (Number(part.slice(0, -1)) / percentScale) * (index < colorChannels ? channelMax : 1) : Number(part),
     )
     if (numbers.some(number => !Number.isFinite(number))) return undefined
-    return {r: clamp(numbers[0]!, 0, 255), g: clamp(numbers[1]!, 0, 255), b: clamp(numbers[2]!, 0, 255), a: clamp(numbers[3] ?? 1, 0, 1)}
+    return {
+      r: clamp(numbers[0]!, 0, channelMax),
+      g: clamp(numbers[1]!, 0, channelMax),
+      b: clamp(numbers[2]!, 0, channelMax),
+      a: clamp(numbers[3] ?? 1, 0, 1),
+    }
   }
   if (text === 'transparent') return {r: 0, g: 0, b: 0, a: 0}
   return undefined
 }
 
 const hexByte = (value: number) =>
-  Math.round(clamp(value, 0, 255))
-    .toString(16)
+  Math.round(clamp(value, 0, channelMax))
+    .toString(hexRadix)
     .padStart(2, '0')
 
 /** `#rrggbb`, or `#rrggbbaa` when translucent. */
 export function formatColor(color: Rgba): string {
-  const alpha = Math.round(clamp(color.a, 0, 1) * 255)
-  return `#${hexByte(color.r)}${hexByte(color.g)}${hexByte(color.b)}${alpha === 255 ? '' : hexByte(alpha)}`
+  const alpha = Math.round(clamp(color.a, 0, 1) * channelMax)
+  return `#${hexByte(color.r)}${hexByte(color.g)}${hexByte(color.b)}${alpha === channelMax ? '' : hexByte(alpha)}`
 }
 
 /** `top` painted over `bottom` (source-over); the result is opaque when `bottom` is. */
@@ -67,21 +89,21 @@ export function mix(a: Rgba, b: Rgba, amount: number): Rgba {
 export const withAlpha = (color: Rgba, alpha: number): Rgba => ({...color, a: clamp(alpha, 0, 1)})
 
 function linear(channel: number): number {
-  const value = channel / 255
-  return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+  const value = channel / channelMax
+  return value <= srgbLinearThreshold ? value / srgbLinearSlope : ((value + srgbGammaOffset) / (1 + srgbGammaOffset)) ** srgbGamma
 }
 
 /** WCAG relative luminance of an opaque color. */
 export function luminance(color: Rgba): number {
-  return 0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b)
+  return luminanceWeights.r * linear(color.r) + luminanceWeights.g * linear(color.g) + luminanceWeights.b * linear(color.b)
 }
 
 /** The WCAG contrast ratio of `foreground` (composited over `background`) against the opaque `background`. */
 export function contrast(foreground: Rgba, background: Rgba): number {
-  const back = background.a < 1 ? composite(background, {r: 255, g: 255, b: 255, a: 1}) : background
+  const back = background.a < 1 ? composite(background, {r: channelMax, g: channelMax, b: channelMax, a: 1}) : background
   const front = foreground.a < 1 ? composite(foreground, back) : foreground
   const [light, dark] = [luminance(front), luminance(back)].toSorted((x, y) => y - x) as [number, number]
-  return (light + 0.05) / (dark + 0.05)
+  return (light + contrastFlare) / (dark + contrastFlare)
 }
 
 /**
@@ -92,8 +114,8 @@ export function ensureContrast(color: Rgba, against: readonly Rgba[], ratio: num
   const opaque = color.a < 1 ? composite(color, background) : color
   const enough = (candidate: Rgba) => against.every(surface => contrast(candidate, surface) >= ratio)
   if (enough(opaque)) return opaque
-  for (let step = 1; step <= 20; step++) {
-    const candidate = mix(toward, opaque, step / 20)
+  for (let step = 1; step <= contrastSteps; step++) {
+    const candidate = mix(toward, opaque, step / contrastSteps)
     if (enough(candidate)) return candidate
   }
   return toward

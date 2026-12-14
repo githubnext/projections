@@ -20,6 +20,8 @@ flate2 = "1"
 globset = "0.4"
 libc = "0.2"
 mime_guess = "2"
+# Writes --apng; tests also read images with it.
+png = "0.17"
 projections-comparator-runtime = { path = "../comparators/runtime" }
 projections-engine = { path = "../engine" }
 projections-extractor-catalog = { path = "../extractors/catalog" }
@@ -41,6 +43,7 @@ uuid = { version = "1", features = ["v4"] }
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
   "Win32_Foundation",
+  "Win32_Networking_WinSock",
   "Win32_Security",
   "Win32_Storage_FileSystem",
   "Win32_System_Diagnostics_ToolHelp",
@@ -53,7 +56,6 @@ windows-sys = { version = "0.61", features = [
 projections-comparator-default = { path = "../comparators/default" }
 projections-extractor-go-support = { path = "../extractors/go-support" }
 wat = "1"
-png = "0.17"
 
 # Released by dist (GitHub Releases and installers) even though no crate is published to crates.io.
 [package.metadata.dist]

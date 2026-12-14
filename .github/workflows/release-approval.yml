@@ -4,7 +4,9 @@ name: Release approval
 # release's assets attested, so neither a release nor its attestations exist without that approval. GitHub creates an
 # environment a job names that doesn't exist, without protection, so the check fails closed first: the environment
 # must exist, require a reviewer and let only v*.*.* tags deploy. Once approved, it drafts the release with its notes,
-# which dist's announce job publishes with the assets (create-release = false). See docs/maintainers/releasing.md.
+# which dist's announce job publishes with the assets (create-release = false). Before the approval attests the assets,
+# the checksum files dist writes are rewritten in sha256sum's format in their artifacts, which announce attaches. See
+# docs/maintainers/releasing.md.
 on:
   workflow_call:
     inputs:
@@ -61,9 +63,83 @@ jobs:
             "$scratch/policies.json" > /dev/null \
             || fail "Only $TAGS tags may deploy to the $ENVIRONMENT environment, but its deployment policies are $(jq -c '[.branch_policies[]? | {name, type}]' "$scratch/policies.json")."
           echo "$ENVIRONMENT requires a reviewer, and only $TAGS tags may deploy to it."
+  # dist (0.34.0) marks each checksum line binary and leaves a blank line after the last, which `shasum --check` reports
+  # as improperly formatted: each archive's .sha256, in its build's artifact, and sha256.sum, in the global one.
+  local-checksums:
+    name: Checksum files (${{ join(matrix.targets, ', ') }})
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(inputs.plan).ci.github.artifacts_matrix.include }}
+    env:
+      ARTIFACT: artifacts-build-local-${{ join(matrix.targets, '_') }}
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .node-version
+            tools/scripts/release-checksums.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version-file: .node-version
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: artifact
+      - name: Rewrite the checksum files in sha256sum's format
+        shell: bash
+        run: node tools/scripts/release-checksums.mjs artifact
+      # The same artifact, in its place: announce attaches what it holds.
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: artifact/
+          if-no-files-found: error
+          overwrite: true
+  global-checksums:
+    name: Checksum files (global)
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      ARTIFACT: artifacts-build-global
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .node-version
+            tools/scripts/release-checksums.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version-file: .node-version
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: artifact
+      - name: Rewrite the checksum files in sha256sum's format
+        shell: bash
+        run: node tools/scripts/release-checksums.mjs artifact
+      # The same artifact, in its place: announce attaches what it holds.
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: artifact/
+          if-no-files-found: error
+          overwrite: true
   approve:
     name: Approve and attest
-    needs: check
+    needs: [check, local-checksums, global-checksums]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     # Required reviewers on this environment are the release's human approval.
@@ -83,9 +159,64 @@ jobs:
         run: |
           rm -f artifacts/*-dist-manifest.json
           ls -l artifacts
-      - uses: actions/attest@v4.2.2
+      - id: attest
+        uses: actions/attest@v4.2.2
         with:
           subject-path: artifacts/*
+      # The one bundle covering every asset, attached beside each CLI executable as <asset>.sigstore.json, so an install
+      # without a token (the Action on GitHub Enterprise Cloud, *.ghe.com) verifies it from release downloads, with no
+      # GitHub API request: gh attestation verify <asset> --repo <repository> --bundle <asset>.sigstore.json. Sigstore
+      # signs the bundle, so it needs no checksum of its own. Prereleases run this job too (publish-prereleases), so
+      # every release after v0.4.0 attaches one.
+      - name: Attach the attestation bundle beside each CLI executable
+        shell: bash
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          mkdir bundles
+          # The Action's policy (install.mjs): exactly the approved job at this tag, in this repository's ID. The Action
+          # pins githubnext/projections's ID (projectionsRepositoryId in release.mjs), checked against the real one here.
+          repository_id=$GITHUB_REPOSITORY_ID
+          if [ "$GITHUB_REPOSITORY" = githubnext/projections ] && [ "$repository_id" != 1457238537 ]; then
+            echo "::error::The Action pins githubnext/projections's repository ID 1457238537, but it is $repository_id"
+            exit 1
+          fi
+          signer="https://github.com/$GITHUB_REPOSITORY/.github/workflows/release-approval.yml@$GITHUB_REF"
+          for asset in artifacts/gh-projections-*; do
+            case "$asset" in *.sha256 | *.sigstore.json) continue ;; esac
+            name=$(basename "$asset")
+            cp "$BUNDLE" "bundles/$name.sigstore.json"
+            # Verified as the Action verifies it without a token, before it's attached: gh's policy, then every verified
+            # certificate's exact identity, which doesn't rely on gh's --signer-workflow (a prefix match up to gh 2.101.0).
+            env -u GH_TOKEN -u GITHUB_TOKEN GH_CONFIG_DIR="$(mktemp -d)" gh attestation verify "$asset" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release-approval.yml" --source-ref "$GITHUB_REF" \
+              --bundle "bundles/$name.sigstore.json" --format json > verified.json
+            jq -e --arg signer "$signer" --arg ref "$GITHUB_REF" --arg id "$repository_id" \
+              'length > 0 and all(.[]; .verificationResult.signature.certificate
+                | .issuer == "https://token.actions.githubusercontent.com" and .subjectAlternativeName == $signer
+                  and .sourceRepositoryRef == $ref and (.sourceRepositoryIdentifier | tostring) == $id)' \
+              verified.json > /dev/null || {
+              echo "::error::$name's attestation isn't $signer in repository ID $repository_id: $(jq -c '[.[].verificationResult.signature.certificate | {subjectAlternativeName, sourceRepositoryRef, sourceRepositoryIdentifier}]' verified.json)"
+              exit 1
+            }
+          done
+          # Every executable the Action installs (releaseAsset in release.mjs) has its bundle: it installs no other way.
+          for name in gh-projections-linux-amd64 gh-projections-linux-arm64 gh-projections-darwin-amd64 \
+            gh-projections-darwin-arm64 gh-projections-windows-amd64.exe gh-projections-windows-arm64.exe; do
+            if [ ! -f "bundles/$name.sigstore.json" ]; then
+              echo "::error::No $name to attach an attestation bundle to, so the Action couldn't install this release there"
+              exit 1
+            fi
+          done
+          ls -l bundles
+      # announce attaches every artifacts-* artifact to the release.
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: artifacts-attestation-bundles
+          path: bundles/*.sigstore.json
+          if-no-files-found: error
   draft:
     name: Draft the release
     needs: approve

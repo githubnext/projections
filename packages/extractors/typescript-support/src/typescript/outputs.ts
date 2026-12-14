@@ -8,11 +8,16 @@ import {rules} from './rules.js'
 /** What the compiler writes, from a declaration file to a script: the extension a source's own replaces. */
 const OUTPUT_EXTENSION = /(?:\.d)?\.[cm]?[jt]sx?$/u
 
+/** The source extensions an ES module's (`m`) or a CommonJS module's (`c`) output may come from, its own first. */
+const sourcesByFlavor = new Map([
+  ['m', ['.mts', '.ts', '.tsx', '.cts']],
+  ['c', ['.cts', '.ts', '.tsx', '.mts']],
+])
+
 /** The extensions of the sources an output file may come from, the one whose output it is first (`.mts` for `.d.mts`). */
 function sourceExtensions(output: string): string[] {
   const flavor = /\.(?:d\.)?([cm]?)[jt]sx?$/u.exec(output)?.[1] ?? ''
-  const typed =
-    flavor === 'm' ? ['.mts', '.ts', '.tsx', '.cts'] : flavor === 'c' ? ['.cts', '.ts', '.tsx', '.mts'] : ['.ts', '.tsx', '.mts', '.cts']
+  const typed = sourcesByFlavor.get(flavor) ?? ['.ts', '.tsx', '.mts', '.cts']
   return [...typed, ...typed.map(extension => extension.replace('t', 'j'))]
 }
 

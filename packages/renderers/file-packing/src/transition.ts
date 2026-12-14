@@ -6,7 +6,7 @@ import type {PackSettings} from './pack/hierarchy.js'
 import {packSnapshot, type Packing, type Placement} from './pack/packing.js'
 import {sideSnapshot, stageSnapshot, unionSnapshot} from './snapshots.js'
 import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
-import {invisibleOpacity, invisibleRadius} from './constants.js'
+import {invisibleOpacity, invisibleRadius, goneOpacity, settlePasses} from './constants.js'
 
 /** A circle as drawn at one progress. */
 export interface Circle extends Placement {
@@ -48,7 +48,7 @@ export function settle(circles: Circle[]): void {
       kid.x += dx
       kid.y += dy
     }
-    const room = kids.filter(kid => kid.r > 0 && !(kid.opacity <= 0.01 && !kid.row.after))
+    const room = kids.filter(kid => kid.r > 0 && !(kid.opacity <= goneOpacity && !kid.row.after))
     const moving = room.map(kid => ({x: kid.x, y: kid.y, r: kid.r, key: kid.id}))
     const outer = parent === undefined ? undefined : byId.get(parent)
     const contain = () => {
@@ -64,7 +64,7 @@ export function settle(circles: Circle[]): void {
         }
       }
     }
-    for (let pass = 0; pass < 400; pass++) {
+    for (let pass = 0; pass < settlePasses; pass++) {
       const moved = separate(moving, 0)
       contain()
       if (!moved) break

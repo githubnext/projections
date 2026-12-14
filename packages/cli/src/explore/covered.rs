@@ -24,17 +24,24 @@ pub(super) fn split(candidates: Vec<Value>, authored: &[Value], ids: &[String]) 
 }
 
 /// The ID and repository-relative scope of a definition whose scope says which files its command handles: a custom
-/// extractor's declared `execution.scope`, unless it names the whole project (`.`), which says nothing about which.
-/// A built-in reads its own view of its files, so it never covers another built-in's candidate.
+/// extractor's declared `execution.scope`, unless it holds the whole project (`.`, or `..` from a nested project),
+/// which says nothing about which. A built-in reads its own view of its files, so it never covers another built-in's
+/// candidate.
 fn covering(definition: &Value) -> Option<(&str, Vec<String>)> {
-    if definition["extractor"].is_string() {
+    if definition["extractor"].is_string() || crate::runtime::definition_scope(definition)?.is_empty() {
         return None;
     }
-    let declared = crate::runtime::definition_scope(definition)?;
-    if declared.is_empty() || declared.iter().any(|path| path == ".") {
+    let scope = crate::runtime::effective_scope(definition)?;
+    if holds_project(&scope, crate::project::prefix()) {
         return None;
     }
-    Some((definition["id"].as_str()?, crate::runtime::effective_scope(definition)?))
+    Some((definition["id"].as_str()?, scope))
+}
+
+/// Whether `scope`, repository-relative, holds all of the project at `prefix`: the repository's root, the project's
+/// own directory or one around it, or a glob that matches either.
+fn holds_project(scope: &[String], prefix: &str) -> bool {
+    scope.iter().any(String::is_empty) || (!prefix.is_empty() && crate::runtime::scope::within(scope, prefix))
 }
 
 /// The first of `covering` whose scope holds every file `candidate` reads, unless it is adopted or asked for.
@@ -48,15 +55,21 @@ fn covered_by<'a>(candidate: &Value, covering: &'a [(&'a str, Vec<String>)], ids
         .find(|(_, scope)| reads.iter().all(|path| crate::runtime::scope::within(scope, path)))
 }
 
-/// What `candidate` reads, repository-relative: the project or file it was found in, else its definition's scope.
-/// `None` when it reads the whole project (the root module, say), which no narrower scope covers.
+/// What `candidate` reads, repository-relative: its definition's scope, declared or inferred from its built-in's
+/// inputs, else the project it was found in. Never the one file that suggested it, which may be one of several it
+/// reads (a multi-file schema's, a project's lockfiles). `None` when it reads the whole project (the root module,
+/// say), which no narrower scope covers, or when explore can't tell what it reads.
 fn reads(candidate: &Value) -> Option<Vec<String>> {
-    let paths = match crate::sweep::sample::scope(candidate) {
-        Some(path) => vec![crate::project::resolve(path).ok()?],
-        None => crate::runtime::effective_scope(&candidate["definition"])?,
+    let definition = &candidate["definition"];
+    let inferred = definition["extractor"]
+        .as_str()
+        .and_then(|builtin| crate::extractors::scope(builtin, &definition["inputs"]));
+    let paths = if crate::runtime::definition_scope(definition).is_some() || inferred.is_some() {
+        crate::runtime::effective_scope(definition)?
+    } else {
+        vec![crate::project::resolve(candidate["basis"]["project"].as_str()?).ok()?]
     };
-    let narrower = |path: &String| !path.is_empty() && *path != crate::project::prefix();
-    (!paths.is_empty() && paths.iter().all(narrower)).then_some(paths)
+    (!paths.is_empty() && !holds_project(&paths, crate::project::prefix())).then_some(paths)
 }
 
 /// The not-proposed entry for `candidate`, covered by the definition `by` with its scope.
@@ -83,7 +96,8 @@ mod tests {
     use super::*;
 
     fn candidate(id: &str, basis: Value) -> Value {
-        json!({"id": id, "extractor": "go-request-flows", "adopted": null, "basis": basis, "definition": {"id": id}})
+        json!({"id": id, "extractor": "go-request-flows", "adopted": null, "basis": basis,
+            "definition": {"id": id, "extractor": "go-request-flows"}})
     }
 
     fn composed(scope: Value) -> Value {
@@ -94,7 +108,9 @@ mod tests {
     fn a_candidate_whose_files_a_composed_command_reads_is_covered() {
         let server = candidate("flows-server", json!({"project": "server", "file": "server/main.go"}));
         let worker = candidate("flows-worker", json!({"project": "worker", "file": "worker/main.go"}));
-        let spec = candidate("spec", json!({"file": "api/openapi.yaml"}));
+        // An OpenAPI candidate reads the document its inputs name.
+        let spec = json!({"id": "spec", "extractor": "openapi-spec", "adopted": null, "basis": {"file": "api/openapi.yaml"},
+            "definition": {"id": "spec", "extractor": "openapi-spec", "inputs": {"document": "api/openapi.yaml"}}});
         let root = candidate("flows", json!({"project": "", "file": "main.go"}));
         let (proposed, covered) = split(
             vec![server, worker.clone(), spec, root.clone()],
@@ -135,6 +151,36 @@ mod tests {
         assert!(split(vec![adopted], &[composed(json!(["server"]))], &[]).1.is_empty());
         // A glob holds it too.
         assert!(!uncovered(&[composed(json!(["serv*"]))], &[]));
+    }
+
+    #[test]
+    fn a_candidate_known_only_by_the_file_that_suggested_it_is_never_covered() {
+        let stack = [composed(json!(["db/schema.prisma", "requirements.txt"]))];
+        // One of a project's lockfiles, which may read others the scope leaves out.
+        let python = json!({"id": "deps", "extractor": "python-dependencies", "adopted": null,
+            "basis": {"file": "requirements.txt", "projects": 2}, "definition": {"id": "deps", "extractor": "python-dependencies"}});
+        // One file of a multi-file schema, whose inputs name the folder it reads.
+        let prisma = json!({"id": "schema", "extractor": "prisma-schema", "adopted": null, "basis": {"file": "db/schema.prisma"},
+            "definition": {"id": "schema", "extractor": "prisma-schema", "inputs": {"schemas": ["db"]}}});
+        let (proposed, covered) = split(vec![python, prisma], &stack, &[]);
+        assert_eq!(proposed.len(), 2);
+        assert!(covered.is_empty());
+    }
+
+    #[test]
+    fn a_scope_that_climbs_out_of_a_nested_project_holds_the_whole_of_it() {
+        let holds = |scope: &[&str]| holds_project(&scope.iter().map(|path| (*path).to_owned()).collect::<Vec<_>>(), "apps/api");
+        // `.` and `..` from apps/api, the repository's root and a glob that matches the project.
+        assert!(holds(&["apps/api"]));
+        assert!(holds(&["apps"]));
+        assert!(holds(&[""]));
+        assert!(holds(&["apps/*"]));
+        assert!(holds(&["apps/api/server", "apps"]));
+        assert!(!holds(&["apps/api/server"]));
+        assert!(!holds(&["apps/web"]));
+        // At the repository's root, only the root itself does.
+        assert!(holds_project(&[String::new()], ""));
+        assert!(!holds_project(&["server".to_owned()], ""));
     }
 
     #[test]

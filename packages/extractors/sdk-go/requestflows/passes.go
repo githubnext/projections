@@ -23,7 +23,7 @@ const (
 	// PassCapabilities draws what each drawn function and literal reads, writes and calls (sinks) and the flags it
 	// checks.
 	PassCapabilities = "capabilities"
-	// PassRouteGroups groups routes that share their leading path segments in a boundary.
+	// PassRouteGroups draws each route in a boundary with the routes that share its leading path segments, even alone.
 	PassRouteGroups = "route-groups"
 	// PassDetail draws each package as one component when Options.Detail is DetailPackages.
 	PassDetail = "detail"

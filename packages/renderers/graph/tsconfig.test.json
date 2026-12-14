@@ -12,6 +12,7 @@
     "src/dependencies/**/*.tsx",
     "src/architecture/collapse.ts",
     "src/architecture/conditions.ts",
+    "src/architecture/lone-boundaries.ts",
     "src/architecture/reach.ts",
     "src/architecture/reach-sources.ts",
     "src/infrastructure/**/*.ts",

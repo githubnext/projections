@@ -138,6 +138,13 @@ control. A resource an `#if` branch adds says when it applies under its name
 (`when !UsePostgreSQL && UseSqlServer`), unless the **Subtitle** control names
 another field.
 
+A boundary drawn round a single card whose label already says the boundary's (a
+route group `/healthz` round only `GET /healthz`) has no frame: the card is
+drawn alone. That includes a boundary the Changes scope draws round one changed
+card. A comparison counts the cards of both revisions together, so the frame
+never comes and goes as the comparison plays. The boundary is still in the data,
+and selecting it selects its card.
+
 Single revisions with up to 60 components render fully expanded; larger graphs
 open at the 8 px text floor on the top row so you can scroll without clicking
 anything open. Above 40 components in a comparison (or 60 in a single revision,

@@ -306,6 +306,10 @@ fn native_go_request_flows_shop_flows_reach_storage_and_outside_services() {
             .map(|change| change["status"].as_str().unwrap().to_owned())
     };
     assert_eq!(status("route:GET /api/orders/{id}").as_deref(), Some("added"));
+    // The new route joins the group its prefix already had round POST /api/orders alone: the group is unchanged, never
+    // added round a route that was already there.
+    assert!(find(&before, "entities", "routes:/api/orders").is_some());
+    assert_eq!(status("routes:/api/orders").as_deref(), None);
     assert_eq!(status("sink:web-service:api.payments.example").as_deref(), Some("added"));
     // The route itself is unchanged: what changed is its handler's call, and what it reaches is derived from that.
     assert_eq!(status("route:POST /api/orders").as_deref(), None);

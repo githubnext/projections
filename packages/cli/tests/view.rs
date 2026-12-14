@@ -108,6 +108,7 @@ impl Fixture {
             service.clone(),
             ViewerOptions {
                 port: 0,
+                listener: None,
                 idle: None,
                 definition_revision: definition_revision.map(str::to_owned),
                 token: None,
@@ -416,6 +417,51 @@ async fn the_viewer_proves_it_holds_its_token_without_giving_it() {
         403
     );
     fixture.close().await;
+}
+
+#[tokio::test]
+async fn a_viewer_hands_its_listening_socket_to_the_one_replacing_it() {
+    let Fixture { root, viewer, service, .. } = Fixture::new().await;
+    let url = viewer.url().to_owned();
+    let record = registry::Record {
+        url: url.clone(),
+        control: Some(viewer.control_key().to_owned()),
+        pid: std::process::id(),
+        trust: false,
+    };
+    let (port, token) = record.address().unwrap();
+    let limit = Duration::from_secs(10);
+    // Only with the control key.
+    let refused = client::request(client::Endpoint::page(&url), "POST", "control/handover", Some(&json!({})), limit)
+        .await
+        .unwrap();
+    assert_eq!(refused.status, 403);
+    let handover = projections_cli::view::handover::take(&record).await.unwrap();
+    assert_eq!(handover.token, token);
+    assert_eq!(handover.listener.local_addr().unwrap().port(), port);
+    // It serves until it is stopped; stopped, its port stays bound by the socket it handed over.
+    assert!(client::proves(&url, &token, limit).await);
+    viewer.close().await;
+    assert!(std::net::TcpListener::bind(("127.0.0.1", port)).is_err(), "the port is never free");
+    let replacement = Viewer::start(
+        service.clone(),
+        ViewerOptions {
+            port: 0,
+            listener: Some(handover.listener),
+            idle: None,
+            definition_revision: None,
+            token: Some(handover.token),
+            frame_ancestors: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(replacement.url(), url, "the replacement serves at the same URL");
+    assert!(client::proves(&url, &token, limit).await);
+    // Once the replacement stops too, the port is free.
+    replacement.close().await;
+    assert!(std::net::TcpListener::bind(("127.0.0.1", port)).is_ok());
+    service.close().await;
+    let _ = fs::remove_dir_all(&root);
 }
 
 #[tokio::test]
@@ -915,12 +961,34 @@ fn a_stale_record_is_replaced_and_a_viewer_stops_or_is_replaced_with_trust() {
         String::from_utf8_lossy(&again.stderr)
     );
 
-    // Asked for trust, the untrusted viewer is replaced at its URL, so its open pages reconnect, and load afresh.
+    // Asked for trust, the untrusted viewer is replaced at its URL, so its open pages reconnect, and load afresh. It
+    // hands over its listening socket, so its port is never free for another process to take meanwhile.
     let untrusted = instance(&url);
+    let port = url
+        .trim_start_matches("http://127.0.0.1:")
+        .split('/')
+        .next()
+        .unwrap()
+        .parse::<u16>()
+        .unwrap();
+    let replaced = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let squatter = std::thread::spawn({
+        let replaced = replaced.clone();
+        move || {
+            let mut free = 0;
+            while !replaced.load(std::sync::atomic::Ordering::SeqCst) {
+                free += usize::from(std::net::TcpListener::bind(("127.0.0.1", port)).is_ok());
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            free
+        }
+    });
     let mut trusting = projections(&["view", "--trust"]).spawn().unwrap();
     exits(&mut first);
-    let (replaced, _, trusted) = wait_for("the trusted viewer", || record().filter(|(_, pid, _)| *pid == trusting.id()));
-    assert_eq!((replaced.as_str(), trusted), (url.as_str(), true));
+    let (replacement, _, trusted) = wait_for("the trusted viewer", || record().filter(|(_, pid, _)| *pid == trusting.id()));
+    replaced.store(true, std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(squatter.join().unwrap(), 0, "the port was free during the replacement");
+    assert_eq!((replacement.as_str(), trusted), (url.as_str(), true));
     assert_ne!(instance(&url), untrusted);
 
     let stopped = projections(&["view", "stop"]).output().unwrap();
@@ -930,6 +998,128 @@ fn a_stale_record_is_replaced_and_a_viewer_stops_or_is_replaced_with_trust() {
     assert!(record().is_none(), "a stopped viewer's record is removed");
     let none = projections(&["view", "stop"]).output().unwrap();
     assert!(String::from_utf8_lossy(&none.stdout).contains("No viewer is running"));
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_viewer_that_cant_hand_over_its_port_is_replaced_with_a_new_token() {
+    use projections_cli::view::address;
+    let root = std::env::current_dir()
+        .unwrap()
+        .join("target")
+        .join(format!("view-fallback-test-{}", Uuid::new_v4()));
+    let repo = root.join("repo");
+    assets(&root.join("assets"));
+    fs::create_dir_all(repo.join(".github/projections")).unwrap();
+    fs::write(repo.join("package.json"), r#"{"name": "root", "private": true}"#).unwrap();
+    fs::write(
+        repo.join(".github/projections/packages.json"),
+        r#"{"id": "packages", "title": "Package map", "extractor": "workspace-dependencies", "renderer": "dependencies"}"#,
+    )
+    .unwrap();
+    git(&repo, &["init", "--quiet", "--initial-branch=main"]);
+    git(&repo, &["add", "."]);
+    git(&repo, &["commit", "--quiet", "-m", "Start"]);
+    let top = projections_extractor_sdk::canonical(&repo).unwrap();
+    let cache = root.join("cache");
+
+    // A viewer an earlier version started, without trust: it proves its token, names its process and stops when asked,
+    // but can't hand over its socket.
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let listener = runtime.block_on(tokio::net::TcpListener::bind("127.0.0.1:0")).unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let token = address::new_token();
+    let url = format!("http://127.0.0.1:{port}/{token}/");
+    let stop = Arc::new(tokio::sync::Notify::new());
+    let earlier = {
+        let (token, asked) = (token.clone(), stop.clone());
+        let answer = move |request: axum::extract::Request| {
+            let (token, stop) = (token.clone(), asked.clone());
+            async move {
+                let path = request.uri().path().to_owned();
+                let query = request.uri().query().unwrap_or_default().to_owned();
+                let challenge = query.strip_prefix("challenge=").unwrap_or_default();
+                match path.strip_prefix(&format!("/{token}")) {
+                    _ if path == "/proof" => (200, address::proof(&token, challenge).unwrap_or_default()),
+                    Some("/control/state") => (200, json!({"pid": std::process::id()}).to_string()),
+                    Some("/control/stop") => {
+                        stop.notify_one();
+                        (200, json!({"stopped": true}).to_string())
+                    }
+                    _ => (404, "Not found".to_owned()),
+                }
+            }
+        };
+        let router = axum::Router::new().fallback(move |request| async move {
+            let (status, body) = answer(request).await;
+            (axum::http::StatusCode::from_u16(status).unwrap(), body)
+        });
+        runtime.spawn(async move {
+            axum::serve(listener, router)
+                .with_graceful_shutdown(async move { stop.notified().await })
+                .await
+        })
+    };
+    let private = |file: &Path, value: Value| {
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, value.to_string()).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(file, fs::Permissions::from_mode(0o600)).unwrap();
+        }
+    };
+    let record_file = registry::path_in(&cache, &top, "");
+    private(
+        &record_file,
+        registry::Record {
+            url: url.clone(),
+            control: Some(address::new_token()),
+            pid: std::process::id(),
+            trust: false,
+        }
+        .json(),
+    );
+    private(
+        &address::path_in(&cache, &top, ""),
+        json!({"format": "projections.viewer-address", "version": 1, "port": port, "token": token}),
+    );
+
+    // Asked for trust, it is stopped and replaced at its port, the kept one; but the port was free meanwhile, so the
+    // replacement has a new token, and the old link stops working.
+    let mut trusting = Command::new(env!("CARGO_BIN_EXE_projections"))
+        .arg("-C")
+        .arg(&repo)
+        .args(["view", "--trust"])
+        .env("PROJECTIONS_CACHE_DIR", &cache)
+        .env("PROJECTIONS_INSPECTOR_ASSETS", root.join("assets"))
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let replacement = wait_for("the trusted viewer", || {
+        let record: Value = serde_json::from_slice(&fs::read(&record_file).ok()?).ok()?;
+        (record["pid"].as_u64() == Some(u64::from(trusting.id()))).then(|| record["url"].as_str().unwrap().to_owned())
+    });
+    assert!(runtime.block_on(earlier).unwrap().is_ok(), "the earlier viewer was stopped");
+    let (replaced_port, replaced_token) = registry::Record {
+        url: replacement,
+        control: None,
+        pid: 0,
+        trust: false,
+    }
+    .address()
+    .unwrap();
+    assert_eq!(replaced_port, port, "at the kept port");
+    assert_ne!(replaced_token, token, "with a new token");
+    let _ = trusting.kill();
+    let output = trusting.wait_with_output().unwrap();
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("didn't hand over its port, so the new one has a new link"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let _ = fs::remove_dir_all(&root);
 }
 

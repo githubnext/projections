@@ -5,7 +5,7 @@ use std::{path::Path, time::Duration};
 
 use anyhow::{Context, Result, bail, ensure};
 
-use crate::view::{client, registry};
+use crate::view::{client, handover, registry};
 
 /// The viewer running for the repository at `root`, if one answers; a stale record is removed, and one an earlier
 /// version started is an error (`registry::live`).
@@ -36,12 +36,44 @@ pub(super) async fn stop_viewer(root: &Path, record: &registry::Record) -> Resul
     ensure!(response.status == 200, "The viewer refused to stop ({})", response.status);
     for _ in 0..100 {
         if !client::proves(&record.url, &token, Duration::from_secs(1)).await {
-            registry::remove(root, &record.url);
+            registry::remove(root, &record.url, record.pid);
             return Ok(());
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
     bail!("The viewer at {} didn't stop", record.url)
+}
+
+/// Takes over the viewer `record` names, if any, for this process to replace it in place (`view --trust` replacing a viewer
+/// running without trust): the viewer hands over its listening socket, then stops, so its port is never free and its
+/// token stays only its own, and this process serves both on (see [`handover`]). A viewer that can't hand its socket
+/// over (an earlier version's) is stopped instead, and the answer is `None`: once its port has been free, whoever took
+/// it meanwhile may have caught the token, so the replacement has a new one.
+pub(super) async fn take_over(root: &Path, record: Option<&registry::Record>) -> Result<Option<handover::Handover>> {
+    let Some(record) = record else {
+        return Ok(None);
+    };
+    eprintln!("Replacing the viewer running without trust.");
+    match handover::take(record).await {
+        Ok(handover) => {
+            // It still serves, on the socket both now hold, until it is told to stop.
+            let stopped = client::request(record.endpoint(), "POST", "control/stop", None, Duration::from_secs(10)).await;
+            if stopped.is_ok_and(|response| response.status == 200) {
+                registry::remove(root, &record.url, record.pid);
+                return Ok(Some(handover));
+            }
+            // Dropped, the handed-over socket leaves the port to the viewer, as it was.
+            eprintln!("projections: the viewer running without trust didn't stop as it handed over its port");
+        }
+        Err(error) => {
+            eprintln!("projections: the viewer running without trust didn't hand over its port, so the new one has a new link: {error:#}");
+        }
+    }
+    // It may have stopped meanwhile (its idle exit).
+    if let Some(running) = running_viewer(root).await?.filter(|running| running.pid == record.pid) {
+        stop_viewer(root, &running).await?;
+    }
+    Ok(None)
 }
 
 /// Starts `projections view` in the background for this project of `root`,

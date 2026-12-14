@@ -122,9 +122,10 @@ pub fn write_private_bytes(file: &Path, bytes: &[u8]) -> Result<()> {
     std::fs::rename(&temporary, file).with_context(|| format!("Cannot write {}", file.display()))
 }
 
-/// Removes the record for `root` when it is still `url`'s, as a viewer does when it stops.
-pub fn remove(root: &Path, url: &str) {
-    if read(root).is_some_and(|record| record.url == url)
+/// Removes the record for `root` when it is still the one of the viewer at `url` in the process `pid`, as a viewer
+/// does when it stops. A viewer that replaced it in place has its URL, but not its process.
+pub fn remove(root: &Path, url: &str, pid: u32) {
+    if read(root).is_some_and(|record| record.url == url && record.pid == pid)
         && let Ok(file) = path(root)
     {
         let _ = std::fs::remove_file(file);
@@ -169,7 +170,7 @@ pub async fn live(root: &Path, limit: Duration) -> Result<Option<Record>> {
     match verdict(&record, limit).await {
         Verdict::Live => Ok(Some(record)),
         Verdict::Stale => {
-            remove(root, &record.url);
+            remove(root, &record.url, record.pid);
             Ok(None)
         }
         Verdict::Earlier => {

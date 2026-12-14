@@ -19,6 +19,7 @@ pub mod address;
 pub mod client;
 pub mod documents;
 mod guard;
+pub mod handover;
 pub mod launch;
 pub mod modes;
 mod named;
@@ -175,6 +176,8 @@ const SHUTDOWN_GRACE: Duration = Duration::from_secs(2);
 pub struct ViewerOptions {
     /// 0 for any free port.
     pub port: u16,
+    /// A listening socket to serve on instead of binding `port`: one a viewer it replaces handed over ([`handover`]).
+    pub listener: Option<std::net::TcpListener>,
     /// Stop after this long with no page and no control call.
     pub idle: Option<Duration>,
     /// The revision whose definition extracts every side; the working tree's by default.
@@ -197,54 +200,59 @@ pub enum Port {
 /// How [`start_kept`] starts a viewer.
 pub struct Start {
     pub port: Port,
-    /// The address of a viewer this one replaces (one started with --trust replacing one without), tried first.
-    pub replacing: Option<(u16, String)>,
+    /// The listening socket and token of a viewer this one replaces in place (one started with --trust replacing one
+    /// without), handed over so its port was never free ([`handover`]).
+    pub replacing: Option<handover::Handover>,
     pub idle: Option<Duration>,
     pub definition_revision: Option<String>,
 }
 
 /// Starts a viewer for the project of the repository at `root` at its kept port unless that is taken (or another is
-/// asked for), with a new token unless it replaces a running viewer in place ([`address::token_for`]). Keeps the
-/// address it started at.
+/// asked for), with a new token; or, replacing a running viewer in place, on the listening socket and with the token
+/// that viewer handed over. Keeps the address it started at.
+///
+/// A token is reused only with its socket: the port was never free, so no other process could have caught it from a
+/// page reloaded or restored meanwhile. A viewer that starts at a port that was free, the kept one included, has a new
+/// one (see [`address`]).
 pub fn start_kept(service: Arc<Service>, root: &Path, start: Start) -> Result<Viewer> {
-    let kept = address::read(root);
-    let replacing = start.replacing.as_ref().map(|(port, token)| (*port, token.as_str()));
+    let Start {
+        port,
+        replacing,
+        idle,
+        definition_revision,
+    } = start;
     let frame_ancestors = frame_ancestors_from_environment()?;
-    // The token depends on the port it binds (see `address::token_for`): it is chosen for each port tried.
-    let start_at = |service: Arc<Service>, port: u16| -> Result<(Viewer, String)> {
-        let token = address::token_for(replacing, port);
+    let start_at = |service: Arc<Service>, port: u16, handover: Option<handover::Handover>| -> Result<(Viewer, String)> {
+        let (listener, token) = match handover {
+            Some(handover) => (Some(handover.listener), handover.token),
+            None => (None, address::new_token()),
+        };
         let viewer = Viewer::start(
             service,
             ViewerOptions {
                 port,
-                idle: start.idle,
-                definition_revision: start.definition_revision.clone(),
+                listener,
+                idle,
+                definition_revision: definition_revision.clone(),
                 token: Some(token.clone()),
                 frame_ancestors: Some(frame_ancestors.clone()),
             },
         )?;
         Ok((viewer, token))
     };
-    let (viewer, token) = match start.port {
-        Port::Exactly(port) if port != 0 => start_at(service, port)
+    let (viewer, token) = match (replacing, port) {
+        (Some(handover), _) => start_at(service, 0, Some(handover))?,
+        (None, Port::Exactly(port)) if port != 0 => start_at(service, port, None)
             .with_context(|| format!("Port {port} is taken: stop what uses it, or pass another --port (or none, for any free one)"))?,
-        Port::Exactly(_) => start_at(service, 0)?,
-        Port::Kept => {
-            let mut ports: Vec<u16> = start
-                .replacing
-                .iter()
-                .map(|(port, _)| *port)
-                .chain(kept.iter().map(|kept| kept.port))
-                .collect();
-            ports.retain(|port| *port != 0);
-            ports.dedup();
-            // The kept port may have been taken meanwhile: then the viewer has a new one, and keeps that.
-            let started = ports.into_iter().find_map(|port| start_at(service.clone(), port).ok());
-            match started {
-                Some(started) => started,
-                None => start_at(service, 0)?,
-            }
-        }
+        (None, Port::Exactly(_)) => start_at(service, 0, None)?,
+        // The kept port may have been taken meanwhile: then the viewer has a new one, and keeps that.
+        (None, Port::Kept) => match address::read(root).map(|kept| kept.port).filter(|port| *port != 0) {
+            Some(port) => match start_at(service.clone(), port, None) {
+                Ok(started) => started,
+                Err(_) => start_at(service, 0, None)?,
+            },
+            None => start_at(service, 0, None)?,
+        },
     };
     let address = Address {
         port: viewer.port(),
@@ -264,6 +272,9 @@ struct Shared {
     /// Who may frame its page: the `frame-ancestors` sources of its policy ([`viewer_csp`]).
     frame_ancestors: String,
     port: u16,
+    /// A second descriptor of its listening socket, to hand to a viewer replacing it in place ([`handover`]). Dropped
+    /// as it stops, so its port is free once its server ends.
+    listener: Mutex<Option<std::net::TcpListener>>,
     /// This server's own random name: a page that reconnects to another server at the same URL (one started with
     /// --trust replacing it) loads afresh, rather than keep what it learned from the last one.
     instance: String,
@@ -303,9 +314,13 @@ pub struct Viewer {
 impl Viewer {
     /// Serves the viewer for `service` on loopback, from within a Tokio runtime.
     pub fn start(service: Arc<Service>, options: ViewerOptions) -> Result<Self> {
-        let listener = std::net::TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, options.port)))
-            .with_context(|| format!("Cannot listen on 127.0.0.1:{}", options.port))?;
+        let listener = match options.listener {
+            Some(listener) => listener,
+            None => std::net::TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, options.port)))
+                .with_context(|| format!("Cannot listen on 127.0.0.1:{}", options.port))?,
+        };
         listener.set_nonblocking(true)?;
+        let spare = listener.try_clone().context("Cannot keep the listening socket to hand over")?;
         let listener = tokio::net::TcpListener::from_std(listener)?;
         let port = listener.local_addr()?.port();
         let token = options.token.clone().unwrap_or_else(address::new_token);
@@ -320,6 +335,7 @@ impl Viewer {
                 .clone()
                 .unwrap_or_else(|| DEFAULT_FRAME_ANCESTORS.to_owned()),
             port,
+            listener: Mutex::new(Some(spare)),
             instance: instance.iter().map(|byte| format!("{byte:02x}")).collect(),
             views: NamedViews::new(options.definition_revision.clone()),
             activity: Mutex::new(Instant::now()),
@@ -440,8 +456,9 @@ fn shown_projections(shared: &Shared) -> Vec<String> {
 }
 
 /// Stops the server, whether or not its shutdown is being awaited yet, and removes its launch pages
-/// ([`launch::forget`]): a page that never connected has no viewer to reach.
+/// ([`launch::forget`]): a page that never connected has no viewer to reach. It no longer hands its socket over.
 fn stop(shared: &Shared) {
+    drop(shared.listener.lock().unwrap_or_else(|e| e.into_inner()).take());
     if !shared.closing.send_replace(true) {
         launch::forget_cached(&shared.token);
     }

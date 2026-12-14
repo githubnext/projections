@@ -12,7 +12,7 @@ use clap::{Args, Subcommand, ValueEnum};
 use serde_json::{Value, json};
 
 use super::serve::repository_options;
-use super::view_process::{open_browser, running_viewer, same_port, start_viewer, stop_viewer};
+use super::view_process::{open_browser, running_viewer, same_port, start_viewer, stop_viewer, take_over};
 use super::{FocusOn, ImageMode, Sources, Theme};
 use crate::{
     assets, help_text,
@@ -451,20 +451,16 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
         seed.as_deref()
             .map_or_else(|| url.to_owned(), |seed| crate::view::theme::link(url, seed))
     };
-    // Asked for trust, a viewer running without it is replaced, at its URL when that is free, so its open pages
-    // (a browser tab, the Copilot app's canvas) reconnect to the new one.
-    let mut replacing = None;
+    // Asked for trust, a viewer running without it is replaced at its URL, once this one is ready to serve: it hands over
+    // its listening socket (`take_over`), so its open pages (a browser tab, the Copilot app's canvas) reconnect to the
+    // new one, and no other process can take its port meanwhile.
+    let mut replace = None;
     let running = running_viewer(&root).await?;
     if let Some(record) = &running {
         same_port(record, args.port)?;
     }
     match running {
-        Some(record) if args.trust && !record.trust => {
-            // The port is briefly unbound during replacement; see #1040.
-            stop_viewer(&root, &record).await?;
-            eprintln!("Replacing the viewer running without trust.");
-            replacing = record.address();
-        }
+        Some(record) if args.trust && !record.trust => replace = Some(record),
         Some(record) => {
             let mut url = record.url.clone();
             if asked {
@@ -501,6 +497,7 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
         }
     };
     let service = Arc::new(service::Service::new(options).await?);
+    let replacing = take_over(&root, replace.as_ref()).await?;
     // At the project's kept address, so a restarted viewer has the URL the last one had.
     let mut viewer = crate::view::start_kept(
         service.clone(),
@@ -545,7 +542,7 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
         result = signals.wait() => if let Err(error) = result { eprintln!("projections: {error:#}") },
         () = viewer.stopped() => {}
     }
-    registry::remove(&root, &url);
+    registry::remove(&root, &url, std::process::id());
     viewer.close().await;
     service.close().await;
     Ok(())

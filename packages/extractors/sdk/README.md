@@ -74,9 +74,10 @@ example with tests.
     `workspace` or `git-objects`, which has no directory);
   - `exists(path)` and `input_exists(path)`: whether a file or folder is part of
     the revision; `input_exists` records a declared input the revision lacks
-    (and `missing_input(glob)` one that matches nothing), which `serve` writes
-    to the extraction's `missingInputs`, so a revision from before the input was
-    added extracts as empty rather than failing;
+    (and `missing_input(glob)` one that matches nothing), which `serve` adds to
+    the extraction's `missingInputs` (with any it gives, as one sorted set), so
+    a revision from before the input was added extracts as empty rather than
+    failing;
   - `subject_exists(path)` and `subject_matches(glob, files)`: the same for an
     anchor of what the projection describes; `serve` writes `presence`, `absent`
     when no anchor checked exists and `present` otherwise.

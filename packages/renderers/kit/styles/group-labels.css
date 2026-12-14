@@ -36,3 +36,10 @@
 .pk-group-halo.renamed {
   --pk-halo: var(--violet-soft);
 }
+/*
+ * A tint whose boundary the host's filter recedes is drawn as the boundary draws it: at its emphasis, at the recede's
+ * opacity (`graph.css`) rather than the boundary's own.
+ */
+.pk svg .pk-group-halo[data-projections-filtered] {
+  opacity: calc(var(--pk-ground-emphasis) * var(--pk-recede));
+}

@@ -11,7 +11,7 @@ import {cardIconRoom, hasIcon} from '../../card-icons.js'
 import {groupHeadingAt, groupLabelHalo} from '../../constants.js'
 import {labelGrounds} from '../../graph-canvas/label-grounds.js'
 import {useFilteredWith} from './filtered-with.js'
-import {useRef} from 'react'
+import {useRef, type CSSProperties} from 'react'
 import type {Drawing} from './drawing.js'
 import {surfaceMark} from '../../surfaces.js'
 import {isDrawn} from '../../policy/emphasis.js'
@@ -84,6 +84,10 @@ export function GroupNode({node, drawing, holdsChanges = false}: {node: Transiti
 
 /** The id of the filter that spreads a heading's icon into its halo (`GroupLabels`). */
 const haloFilter = 'pk-group-label-halo'
+/** A tint's emphasis, which the host's filter recedes it by (`group-labels.css`). */
+function groundStyle(emphasis: number): CSSProperties & Record<'--pk-ground-emphasis', number> {
+  return {'--pk-ground-emphasis': emphasis}
+}
 /** A halo's letters: filled and stroked in its layer's ground (`--pk-halo`), inline, so no text style paints over it. */
 const haloText = {
   strokeWidth: 2 * groupLabelHalo,
@@ -131,9 +135,11 @@ export function GroupLabels({
   holding: ReadonlySet<string>
 }) {
   const layer = useRef<SVGGElement>(null)
-  useFilteredWith(layer, '[data-label-of]', (label, svg) =>
-    svg.querySelector(`.graph-group[data-entity-id="${CSS.escape(label.getAttribute('data-label-of') ?? '')}"]`),
-  )
+  // Each heading recedes with its boundary, and each tint under it with the boundary it is drawn in.
+  useFilteredWith(layer, '[data-label-of], [data-ground-of]', (piece, svg) => {
+    const id = piece.getAttribute('data-ground-of') ?? piece.getAttribute('data-label-of') ?? ''
+    return svg.querySelector(`.graph-group[data-entity-id="${CSS.escape(id)}"]`)
+  })
   if (!groups.length) return null
   const {props, mark} = drawing
   return (
@@ -152,7 +158,13 @@ export function GroupLabels({
               <GroupHeading node={node} drawing={drawing} halo />
             </g>
             {labelGrounds(node, groups, props.emphasis, holding).map(ground => (
-              <g key={ground.of} className={`pk-group-halo ${ground.change}`} opacity={ground.opacity}>
+              <g
+                key={ground.of}
+                className={`pk-group-halo ${ground.change}`}
+                data-ground-of={ground.of}
+                opacity={ground.opacity}
+                style={groundStyle(ground.emphasis)}
+              >
                 <GroupHeading node={node} drawing={drawing} halo />
               </g>
             ))}

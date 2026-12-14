@@ -9,6 +9,9 @@ export interface LabelGround {
   /** The boundary whose tint it is. */
   of: string
   change: Exclude<ChangeClassification, 'unchanged'>
+  /** The boundary's emphasis, which its tint is drawn at in the boundary. */
+  emphasis: number
+  /** The tint's opacity as drawn: its emphasis, faded with the boundary. */
   opacity: number
 }
 
@@ -22,14 +25,16 @@ const area = (box: Box) => (box.right - box.left) * (box.bottom - box.top)
 function tintOf(group: TransitionNode, emphasis: number, holding: ReadonlySet<string>): LabelGround | undefined {
   const change = classifyChange(group)
   if (change === 'unchanged' || !isDrawn(emphasis) || holding.has(group.id) || mixedChange(group)) return undefined
-  return {of: group.id, change, opacity: emphasis}
+  return {of: group.id, change, emphasis, opacity: emphasis * group.opacity}
 }
 
 /**
  * The tints under a boundary's heading, outermost first, each over the stage and the ones before it: every boundary
- * round it as present as it is drawn (its emphasis, faded with it), then its own (faded with the heading, which takes
- * the boundary's opacity). Painted in this order round the heading, its halo is the ground the boundaries draw there,
- * in light and dark, where a change hue may be translucent.
+ * round it, and then its own, as present as the boundary draws it (its emphasis, faded with the boundary). Painted in
+ * this order round the heading, its halo is the ground the boundaries draw there, in light and dark, where a change hue
+ * may be translucent. Its own tint is faded with the boundary too, though the heading fades with it again: faded by
+ * the same opacity over the boundary's faded tint, the halo's tint comes to that tint, as anything else's does (the
+ * host's filter recedes each tint with its boundary, `group-labels.css`).
  */
 export function labelGrounds(
   group: TransitionNode,
@@ -41,10 +46,5 @@ export function labelGrounds(
   const around = groups
     .filter(other => other.id !== group.id && area(boxOf(other)) > area(box) && inside(box, boxOf(other)))
     .toSorted((a, b) => area(boxOf(b)) - area(boxOf(a)))
-  const grounds = around.flatMap(other => {
-    const tint = tintOf(other, emphasis(other), holding)
-    return tint ? [{...tint, opacity: tint.opacity * other.opacity}] : []
-  })
-  const own = tintOf(group, emphasis(group), holding)
-  return own ? [...grounds, own] : grounds
+  return [...around, group].flatMap(boundary => tintOf(boundary, emphasis(boundary), holding) ?? [])
 }

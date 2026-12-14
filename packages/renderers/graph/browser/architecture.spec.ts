@@ -321,6 +321,50 @@ test("a relationship crosses a boundary's outline but passes behind its heading"
   await expect(label).toHaveAttribute('data-projections-filtered')
 })
 
+test("a changed boundary's tint under its heading is the tint it draws, as it plays and under the host's filter", async ({page}) => {
+  // go-request-flows's goldens, with the cache package's own data changed: it is modified, holding no change, so it is
+  // tinted, and calls into it cross its heading.
+  const cache = 'package:example.com/shop/internal/cache'
+  const after = fixture('go-request-flows-after')
+  const modified = {
+    ...after,
+    entities: after.entities.map(entity => (entity.id === cache ? {...entity, data: {...entity.data, version: 'v2'}} : entity)),
+  }
+  const renderer = await openRenderer(page, {
+    renderer: 'architecture',
+    before: fixture('go-request-flows-before'),
+    after: modified,
+    progress: 0,
+  })
+  // The tint's opacity under the heading, and the boundary's (its emphasis, as faded or receded as the boundary is).
+  const tints = () =>
+    renderer.frame.locator('svg.graph').evaluate((svg, id) => {
+      const group = svg.querySelector(`.graph-group[data-entity-id="${CSS.escape(id)}"]`)
+      const fill = group?.querySelector('.node-emphasis')
+      const ground = svg.querySelector(`.pk-group-label[data-label-of="${CSS.escape(id)}"] .pk-group-halo[data-ground-of]`)
+      const opacity = (element: Element | null | undefined) => (element ? Number(getComputedStyle(element).opacity) : 0)
+      return {heading: opacity(ground), boundary: opacity(fill) * opacity(group)}
+    }, cache)
+  const seen: {progress: number; heading: number; boundary: number}[] = []
+  await renderer.scrub(
+    Array.from({length: 21}, (_, index) => index / 20),
+    async progress => {
+      seen.push({progress, ...(await tints())})
+    },
+  )
+  // Seen at its most emphasized, then receded by the filter.
+  const strongest = seen.reduce((best, frame) => (frame.boundary > best.boundary ? frame : best))
+  expect(strongest.boundary).toBeGreaterThan(0)
+  await renderer.seek(strongest.progress)
+  await renderer.filter({query: '', changesOnly: false, ids: ['nothing'], scope: null})
+  await expect(renderer.frame.locator(`.pk-group-halo[data-ground-of="${cache}"]`)).toHaveAttribute('data-projections-filtered')
+  const filtered = await tints()
+  expect(filtered.boundary).toBeGreaterThan(0)
+  expect(filtered.boundary).toBeLessThan(strongest.boundary)
+  seen.push({progress: strongest.progress, ...filtered})
+  for (const {heading, boundary} of seen) expect(heading).toBeCloseTo(boundary, 3)
+})
+
 test('a namespace emptied by removals stays a boundary in every frame, never a card', async ({page}) => {
   const {before, after} = emptiedBoundaries()
   const renderer = await openRenderer(page, {renderer: 'architecture', before, after, progress: 0})

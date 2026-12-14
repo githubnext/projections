@@ -46,13 +46,16 @@ test("a boundary's heading stands on the tint of each boundary round it, outermo
   const beside = node('beside', 500, 0, 100, 100, 'removed', true)
   const groups = [inner, beside, middle, outer]
   const emphasis = row => (row.id === 'inner' ? 0.4 : 1)
-  // The outer tint fades with its boundary; an unchanged one draws none; a boundary beside it is no ground.
+  // Each tint fades with its boundary; an unchanged one draws none; a boundary beside it is no ground.
   assert.deepEqual(labelGrounds(inner, groups, emphasis, new Set()), [
-    {of: 'outer', change: 'modified', opacity: 0.5},
-    {of: 'inner', change: 'added', opacity: 0.4},
+    {of: 'outer', change: 'modified', emphasis: 1, opacity: 0.5},
+    {of: 'inner', change: 'added', emphasis: 0.4, opacity: 0.4},
   ])
+  // Its own tint too, as the boundary draws it: the heading, fading with it again, lays that tint over the same one.
+  const fading = {...inner, opacity: 0.5}
+  assert.deepEqual(labelGrounds(fading, [fading], emphasis, new Set()), [{of: 'inner', change: 'added', emphasis: 0.4, opacity: 0.2}])
   // A boundary drawn neutral (holding changes, or not yet emphasized) is no tint.
-  assert.deepEqual(labelGrounds(inner, groups, emphasis, new Set(['outer'])), [{of: 'inner', change: 'added', opacity: 0.4}])
+  assert.deepEqual(labelGrounds(inner, groups, emphasis, new Set(['outer'])), [{of: 'inner', change: 'added', emphasis: 0.4, opacity: 0.4}])
   assert.deepEqual(
     labelGrounds(inner, groups, () => 0, new Set()),
     [],

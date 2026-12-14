@@ -6,8 +6,8 @@ use anyhow::{Context, Result, ensure};
 use serde_json::Value;
 
 use super::{
-    Browser, Capture, Frame, Mode, Request, UNSETTLED, evaluate_string, hugging, navigate, open, prepare, query, raster, shoot, size,
-    wait_ready,
+    Browser, Capture, Frame, Mode, Request, UNSETTLED, evaluate_string, fitting, hugging, navigate, open, prepare, query, raster, shoot,
+    size, wait_ready,
 };
 
 /// One frame of recorded playback (`record`): its image, the progress and direction it shows, and how long.
@@ -23,7 +23,7 @@ pub struct PlaybackFrame {
 pub struct Recording {
     pub frames: Vec<PlaybackFrame>,
     pub notices: Vec<String>,
-    /// For example that the frames draw the content too small to read (`size::too_small`), as `Snapshot::warnings`.
+    /// For example that the frames draw the content too small to read (`fitting::too_small`), as `Snapshot::warnings`.
     pub warnings: Vec<String>,
 }
 
@@ -61,7 +61,7 @@ pub async fn record(request: Request, frame_ms: f64) -> Result<Recording> {
         let frames = record_frames(&mut browser, &page.session, &mut options, frame_ms, hug);
         browsers.give(browser, page)?;
         // What the size the frames were drawn at says of them, as a card's capture says it (`card::shoot`).
-        frames.map(|frames| (frames, size::too_small(&options)))
+        frames.map(|frames| (frames, fitting::too_small(&options)))
     })
     .await;
     host.close().await;
@@ -148,7 +148,7 @@ fn record_frames(
 }
 
 /// The frames of `plan` drawn on the page `options` sets, whether every capture settled, and when `measure`, what the
-/// content needs across all of them (`size::content`, as the page fills the box).
+/// content needs across all of them (`fitting::content`, as the page fills the box).
 #[allow(clippy::type_complexity)]
 fn draw_frames(
     browser: &mut Browser,
@@ -156,15 +156,15 @@ fn draw_frames(
     options: &Capture,
     plan: &[(f64, i8, f64)],
     measure: bool,
-) -> Result<(Vec<PlaybackFrame>, bool, Option<size::Needs>)> {
+) -> Result<(Vec<PlaybackFrame>, bool, Option<fitting::Needs>)> {
     let mut frames = Vec::with_capacity(plan.len());
     let mut settled = true;
-    let mut needs: Option<size::Needs> = None;
+    let mut needs: Option<fitting::Needs> = None;
     for &(progress, direction, duration_ms) in plan {
         let (png, stable) = shoot(browser, session, &at(&options.url, progress, direction), options)?;
         settled &= stable;
         if measure {
-            let content = size::content(browser, session, options, true, Instant::now() + options.timeout)?;
+            let content = fitting::content(browser, session, options, true, Instant::now() + options.timeout)?;
             needs = Some(needs.map_or(content, |needs| needs.and(content)));
         }
         frames.push(PlaybackFrame {
@@ -184,8 +184,8 @@ fn at(url: &str, progress: f64, direction: i8) -> String {
 }
 
 /// What the frame at `progress` played in `direction` needs, opened hugging its content (`hugging::open`) and measured
-/// (`size::content`): where an animation's size starts.
-fn first_needs(browser: &mut Browser, session: &str, options: &mut Capture, progress: f64, direction: i8) -> Result<size::Needs> {
+/// (`fitting::content`): where an animation's size starts.
+fn first_needs(browser: &mut Browser, session: &str, options: &mut Capture, progress: f64, direction: i8) -> Result<fitting::Needs> {
     let base = options.url.clone();
     hugging::hug(options, true);
     options.url = at(&options.url, progress, direction);
@@ -193,18 +193,18 @@ fn first_needs(browser: &mut Browser, session: &str, options: &mut Capture, prog
     let opened = hugging::open(browser, session, options, deadline);
     options.url = base;
     opened?;
-    size::content(browser, session, options, false, deadline)
+    fitting::content(browser, session, options, false, deadline)
 }
 
 /// The page every frame of an animation is drawn on, the shared size decision of `--frames` (and any animation drawn
 /// from them): the image laid out (`size::layout`) for what its content `needs` across the frames, so a hugging axis is
 /// one size that covers every frame, and the box filling it (`fill=1`) at the layout's page and zoom.
-fn sized(browser: &mut Browser, session: &str, options: &mut Capture, base: &str, needs: size::Needs) -> Result<()> {
+fn sized(browser: &mut Browser, session: &str, options: &mut Capture, base: &str, needs: fitting::Needs) -> Result<()> {
     let largest = raster::largest_page(options.scale);
     let laid = size::layout(options.size, options.size.limits(options.scale), needs.size, largest);
     options.widened = needs.widened;
     options.url = format!("{base}&hug=1&fill=1");
-    options.url = size::fitting(options, &laid, needs);
+    options.url = fitting::fitting(options, &laid, needs);
     options.hug = false;
     options.zoom = laid.zoom;
     options.image = Some(laid.image);
@@ -215,7 +215,7 @@ fn sized(browser: &mut Browser, session: &str, options: &mut Capture, base: &str
 
 /// Whether the frames drawn `needed` more than the size they were drawn at `had`: a pixel more on either side, or a
 /// width beyond the largest page.
-fn more(had: size::Needs, needed: size::Needs) -> bool {
+fn more(had: fitting::Needs, needed: fitting::Needs) -> bool {
     needed.size[0] > had.size[0] + 1.0 || needed.size[1] > had.size[1] + 1.0 || (needed.beyond && !had.beyond)
 }
 

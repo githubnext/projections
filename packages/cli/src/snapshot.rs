@@ -34,6 +34,7 @@ use crate::service::InspectorOptions;
 
 mod card;
 mod drawn;
+mod fitting;
 mod height;
 mod hugging;
 mod late;
@@ -381,14 +382,14 @@ struct Capture {
     zoom: f64,
     /// The projection, as warnings name it.
     projection: String,
-    /// Sizes the image to its content as `size` asks (the page's `hug`): the page fitted to the content (`size::fit`),
+    /// Sizes the image to its content as `size` asks (the page's `hug`): the page fitted to the content (`fitting::fit`),
     /// widened when the content is cut off (`width::fit`), and the capture cropped to the image.
     hug: bool,
     /// The image's size on each axis (see `size`).
     size: Size,
     /// The page width, CSS px, a capture that cut the content off widened the page to (`width::widen`).
     widened: Option<u32>,
-    /// The image's size, CSS px, once the page is fitted to it (`size::fit`): the capture's clip is this at `zoom`'s
+    /// The image's size, CSS px, once the page is fitted to it (`fitting::fit`): the capture's clip is this at `zoom`'s
     /// inverse. None for a capture of the whole page.
     image: Option<[u32; 2]>,
     /// The axis, and its limit, that drew the content smaller (`zoom` below 1), once the page is fitted.
@@ -397,7 +398,7 @@ struct Capture {
     /// than the zoom says (`width::widen`).
     fills: bool,
     /// The most the page grows to its content's height, CSS px, when less than the tallest page: content whose height
-    /// follows its width, at an exact width, is fitted to the box by its renderer, not drawn smaller (`size::fit`).
+    /// follows its width, at an exact width, is fitted to the box by its renderer, not drawn smaller (`fitting::fit`).
     grow_limit: Option<u32>,
     /// Whether the request asks for no `--focus` or `--fit` (see `hugging::unfocused`): a card the tallest snapshot cuts
     /// off may then suggest `--focus changes`, and one cut at its top or bottom is captured taller (`height`) unless the
@@ -545,7 +546,7 @@ fn capture_hugging(browser: &mut Browser, session: &str, options: &mut Capture) 
     let deadline = Instant::now() + options.timeout;
     let mut stages = || -> Result<(Vec<u8>, bool, Option<String>)> {
         let opened = hugging::open(browser, session, options, deadline)?;
-        let cropped = size::fit(browser, session, options, opened, deadline)?;
+        let cropped = fitting::fit(browser, session, options, opened, deadline)?;
         let (png, settled) = stable_capture(browser, session, options, deadline)?;
         let notice = cropped
             .map(|cropped| hugging::notice(browser, session, options, &cropped, deadline))

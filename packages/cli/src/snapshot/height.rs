@@ -5,7 +5,7 @@
 //! running into a frame's top or bottom edge (`width::measure`) is cut off there. The page is opened again with its stage as tall as the tallest page lets it be (`tall`), where
 //! the renderer draws the content whole, at the scale it opened at; the content's drawn height there, with room around
 //! it, is the stage's height (`TALL`) the card is captured at, which an image less tall than that draws smaller to fit
-//! (`size::fit`). A warning says when content is still cut off: past the tallest page.
+//! (`fitting::fit`). A warning says when content is still cut off: past the tallest page.
 
 use std::{
     sync::atomic::Ordering,

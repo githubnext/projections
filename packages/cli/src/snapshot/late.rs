@@ -7,7 +7,7 @@ use std::{
 
 use anyhow::{Context, Result, anyhow, ensure};
 
-use super::{Browser, Capture, browser, hugging, page_state, readiness, size};
+use super::{Browser, Capture, browser, fitting, hugging, page_state, readiness};
 
 /// How long capturing a page as it stands may take, once its time to paint has run out.
 const AS_IT_STANDS: Duration = Duration::from_secs(30);
@@ -15,11 +15,11 @@ const AS_IT_STANDS: Duration = Duration::from_secs(30);
 /// The page captured as it stands, without waiting for it to be ready or for its frames to settle (`paint::settle`,
 /// which a renderer still busy laying out never answers): what its renderers had drawn, as the compositor shows it,
 /// cropped to its card as a ready one is (`hugging::capture_parameters`), and no larger than the image may be
-/// (`size::as_it_stands`). A page that reported a failure meanwhile
+/// (`fitting::as_it_stands`). A page that reported a failure meanwhile
 /// fails it, as a ready one's capture does.
 pub(super) fn as_it_stands(browser: &mut Browser, session: &str, options: &mut Capture) -> Result<Vec<u8>> {
     let deadline = Instant::now() + AS_IT_STANDS;
-    size::as_it_stands(browser, session, options, deadline)?;
+    fitting::as_it_stands(browser, session, options, deadline)?;
     let parameters = hugging::capture_parameters(browser, session, options, deadline)?;
     let shot = browser.call("Page.captureScreenshot", parameters, Some(session), deadline)?;
     let png = browser::base64_decode(shot["data"].as_str().context("No screenshot data")?)?;

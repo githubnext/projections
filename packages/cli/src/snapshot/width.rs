@@ -14,8 +14,8 @@
 //! as the content at its own size, up to the largest page (`raster::largest_page`), and a page wider than the image may
 //! be (`size::layout`: the width given, else `widest`) is captured scaled down so the image is that wide
 //! (`Capture::zoom`; the page itself is always drawn at the image's density, see `hugging::metrics`): the content scaled
-//! down rather than cut off, with a warning below `READABLE` (`size::too_small`). Renderers that report their content's
-//! own width (`data-natural-width`) are given it before the first capture (`size::fit`), so this only catches what that
+//! down rather than cut off, with a warning below `READABLE` (`fitting::too_small`). Renderers that report their content's
+//! own width (`data-natural-width`) are given it before the first capture (`fitting::fit`), so this only catches what that
 //! misses.
 //! Content that fills even the largest page, where its renderer opens at its smallest readable text and cuts off the
 //! rest, is opened fitted to it.
@@ -472,7 +472,7 @@ fn needed(
 }
 
 /// After a hugging card is captured, when its content was cut off at its width: whether to capture it again on a page
-/// as wide as the content at its own size (and fitted, when it fills even the largest page), which `size::fit` then
+/// as wide as the content at its own size (and fitted, when it fills even the largest page), which `fitting::fit` then
 /// draws smaller to fit the image, set in `options`; or a warning that it is cut off when it can't be drawn wider, or
 /// this is the `last` time it may be.
 fn widen(
@@ -519,7 +519,7 @@ fn widen(
             )),
         ));
     }
-    // The page keeps the height it grew to, so the card isn't grown there again; `size::fit` sets the zoom.
+    // The page keeps the height it grew to, so the card isn't grown there again; `fitting::fit` sets the zoom.
     options.width = width;
     options.widened = Some(width);
     options.fills = fills;

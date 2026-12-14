@@ -1,7 +1,7 @@
 //! A card frame (or bare stage) that hugs the renderer's content: the page sizes the card to it (`hug=1`), or fills its
 //! height with it (`fill=1`, an exact `--height`), and the capture is cropped to the image (`size`). Content taller
 //! than the viewport grows it first, up to the largest page (`tallest_page`), and the page is opened again at that
-//! height (`open`); an image smaller than that draws it smaller to fit (`size::fit`). Past the largest page, the image
+//! height (`open`); an image smaller than that draws it smaller to fit (`fitting::fit`). Past the largest page, the image
 //! cuts the content off and says so, naming what opens on less of it: `--entity ID`, and `--focus changes` only where
 //! that opens on something else (see `focusable`).
 
@@ -18,7 +18,7 @@ pub(super) fn tallest(scale: f64) -> u32 {
 }
 
 /// The tallest page a card grows to, in CSS pixels: the largest page its renderers' frames rasterize
-/// (`raster::largest_page`). An image less tall than that draws it smaller to fit (`size::fit`).
+/// (`raster::largest_page`). An image less tall than that draws it smaller to fit (`fitting::fit`).
 pub(super) fn tallest_page(options: &Capture) -> u32 {
     raster::largest_page(options.scale)
 }

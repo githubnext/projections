@@ -3,7 +3,7 @@
 
 use anyhow::Result;
 
-use super::{Browser, Capture, capture_card, late, size, width};
+use super::{Browser, Capture, capture_card, fitting, late, width};
 
 /// A card's capture: the PNG, whether two consecutive captures matched, a notice when it cuts the content's height off,
 /// warnings when it draws the content too small to read or cuts it off at its width, top or bottom, and why it is not a
@@ -41,7 +41,7 @@ pub(super) fn shoot(browser: &mut Browser, session: &str, options: &mut Capture)
         cropped,
         warnings: missed(options)
             .into_iter()
-            .chain(size::too_small(options))
+            .chain(fitting::too_small(options))
             .chain(warnings)
             .chain(cut)
             .collect(),

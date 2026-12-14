@@ -9,14 +9,16 @@
 //! Claims and publications for one package are serialized by a lock file, across services too.
 //!
 //! Two builds of one package can overlap (two projections, or two services, sharing it), and then neither bundle can
-//! be trusted: either may have written last. Each build process holds an exclusive lock on its own writer file for as
-//! long as it runs, and a claim made while another package writer's file is locked is overlapped, which never
-//! publishes; the next view builds alone. A writer that died released its lock with it, so its file is stale and is
-//! removed. A record names the renderer package's absolute path and is written atomically; anything unreadable or in
+//! be trusted: either may have written last. The service locks a writer file for each build it runs, naming the
+//! build's process group, and a claim made while another of the package's writers is live is overlapped, which never
+//! publishes; the next view builds alone. A writer is live while its file is locked or, on Unix, while anything in its
+//! process group still runs, which can outlive npm and the service (on Windows a Job Object ends the build's processes
+//! with either). Otherwise its file is stale and is removed. A record names the renderer package's absolute path and is written atomically; anything unreadable or in
 //! another format is no record.
 
 use std::{
     fs::{File, TryLockError},
+    io::Write,
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
     time::SystemTime,
@@ -53,25 +55,69 @@ fn writer_file(directory: &Path, package: &Path, writer: &str) -> PathBuf {
     directory.join(format!("{}.{writer}.{WRITER_EXTENSION}", name(package)))
 }
 
-/// A build process writing a package's bundle, for as long as it lives: its writer file, locked.
+/// A build writing a package's bundle: its writer file, locked while this service runs it.
 pub(super) struct Writer {
-    _lock: File,
+    lock: Option<File>,
     path: PathBuf,
 }
 
-impl Drop for Writer {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.path);
+impl Writer {
+    /// Names the build's process group (its leader's id) in its file.
+    pub(super) fn adopt(&self, group: u32) {
+        if let Some(mut file) = self.lock.as_ref() {
+            let _ = file.write_all(group.to_string().as_bytes());
+        }
     }
 }
 
-/// Marks `writer` (unique among the package's writers) as writing the package's bundle until it's dropped.
+impl Drop for Writer {
+    /// Lets go of the lock, and removes the file unless something in the build's process group still runs.
+    fn drop(&mut self) {
+        drop(self.lock.take());
+        if !live(&self.path) {
+            let _ = std::fs::remove_file(&self.path);
+        }
+    }
+}
+
+/// Whether a writer file's build may still be writing: its file is locked, or, on Unix, its process group has a
+/// member. A file that can't be checked counts as live, so nothing is published from what its build may have written.
+fn live(path: &Path) -> bool {
+    match File::open(path).map(|file| file.try_lock()) {
+        Ok(Ok(())) => std::fs::read_to_string(path)
+            .ok()
+            .and_then(|group| group.trim().parse::<u32>().ok())
+            .is_some_and(group_running),
+        Ok(Err(TryLockError::WouldBlock | TryLockError::Error(_))) => true,
+        Err(_) => false,
+    }
+}
+
+/// Whether anything in the process group `group` still runs (a zombie-only group, which macOS reports as `EPERM`,
+/// counts until it's reaped).
+#[cfg(unix)]
+fn group_running(group: u32) -> bool {
+    let Ok(group) = i32::try_from(group) else {
+        return false;
+    };
+    unsafe { libc::kill(-group, 0) == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM) }
+}
+
+/// A Job Object ends the build's processes with its leader on Windows: an unlocked writer has none left.
+#[cfg(not(unix))]
+fn group_running(_group: u32) -> bool {
+    false
+}
+
+/// Marks `writer` (unique among the package's writers) as writing the package's bundle until it's dropped, under
+/// the package's lock, so no claim sees its file before it is locked.
 pub(super) fn writer(directory: &Path, package: &Path, writer: &str) -> std::io::Result<Writer> {
-    std::fs::create_dir_all(directory)?;
-    let path = writer_file(directory, package, writer);
-    let lock = File::create(&path)?;
-    lock.lock()?;
-    Ok(Writer { _lock: lock, path })
+    locked(directory, package, |_| {
+        let path = writer_file(directory, package, writer);
+        let lock = File::create(&path)?;
+        lock.lock()?;
+        Ok(Writer { lock: Some(lock), path })
+    })
 }
 
 /// Whether a writer other than `own` is writing the package's bundle; removes the files of writers that died.
@@ -89,14 +135,10 @@ fn others_writing(directory: &Path, package: &Path, own: &str) -> bool {
         if !theirs || path == own {
             continue;
         }
-        match File::open(&path).map(|file| file.try_lock()) {
-            Ok(Ok(())) => {
-                let _ = std::fs::remove_file(&path);
-            }
-            Ok(Err(TryLockError::WouldBlock)) => writing = true,
-            // Can't tell: count it, so nothing is published from what it may have written.
-            Ok(Err(TryLockError::Error(_))) => writing = true,
-            Err(_) => {}
+        if live(&path) {
+            writing = true;
+        } else {
+            let _ = std::fs::remove_file(&path);
         }
     }
     writing

@@ -156,6 +156,8 @@ pub struct RendererBuilds {
     sequence: watch::Sender<u64>,
     /// The processes started, for each run's [`Build::id`].
     starts: AtomicU64,
+    /// Held while a run's state changes with its record: a claim, an output line's transition, a publication.
+    transitions: Mutex<()>,
 }
 
 impl RendererBuilds {
@@ -175,6 +177,7 @@ impl RendererBuilds {
             failed: Mutex::new(HashSet::new()),
             sequence: watch::Sender::new(0),
             starts: AtomicU64::new(0),
+            transitions: Mutex::new(()),
         })
     }
 

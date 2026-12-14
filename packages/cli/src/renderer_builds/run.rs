@@ -9,6 +9,7 @@ use std::{
 use serde_json::Value;
 
 use super::{Build, BuildState, MAX_LINE, MAX_LINES, Ordering, Phase, RendererBuilds, build_script, read_build_line, renderer_sources};
+use crate::supervision::Group;
 
 impl RendererBuilds {
     /// Starts the renderer's watch (or build) script, or says why it can't.
@@ -82,15 +83,23 @@ impl RendererBuilds {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        #[cfg(unix)]
-        {
-            use std::os::unix::process::CommandExt;
-            // Its own process group, so stopping it stops the bundler npm started.
-            command.process_group(0);
-        }
+        // Its own process group (a Job Object on Windows, which ends it with this service), so stopping it stops the
+        // bundler npm started.
+        let mut group = match Group::new() {
+            Ok(group) => group,
+            Err(error) => {
+                self.set(projection, failed(format!("npm run {script} didn't start: {error:#}")));
+                return;
+            }
+        };
+        group.prepare(&mut command);
         // The bundle it writes is no longer the one the record says was built, and while it runs, it's writing it.
-        let writer = self.writer(id, package);
-        self.claim_record(projection, id, package);
+        let writer = {
+            let _transition = self.transitions.lock().unwrap_or_else(|e| e.into_inner());
+            let writer = self.writer(id, package);
+            self.claim_record(projection, id, package);
+            writer
+        };
         let mut child = match command.spawn() {
             Ok(child) => child,
             Err(error) => {
@@ -98,6 +107,14 @@ impl RendererBuilds {
                 return;
             }
         };
+        if let Err(error) = group.adopt(&mut child) {
+            self.set(projection, failed(format!("npm run {script} didn't start: {error:#}")));
+            return;
+        }
+        if let Some(writer) = &writer {
+            // Whatever it leaves running in its process group still writes, after it exits or this service does.
+            writer.adopt(child.id());
+        }
         {
             let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
             if let Some(build) = builds.get_mut(projection) {
@@ -130,7 +147,11 @@ impl RendererBuilds {
             for thread in threads {
                 let _ = thread.join();
             }
-            // It has exited: it writes nothing more, so the run its end starts again isn't overlapping it.
+            // It has exited, and on Windows its job ends what it left running: it writes nothing more, so the run its
+            // end starts again isn't overlapping it.
+            // On Unix a group is only its leader's id: dropping it ends nothing.
+            #[allow(clippy::drop_non_drop)]
+            drop(group);
             drop(writer);
             builds.ended(&projection, id, code, &definition, &package);
         });
@@ -150,6 +171,8 @@ impl RendererBuilds {
     }
 
     fn keep(&self, projection: &str, id: u64, line: &str, read: bool) {
+        // Its stdout and stderr are read at once: each line's transition, claim, rescan and publication happen together.
+        let _transition = self.transitions.lock().unwrap_or_else(|e| e.into_inner());
         let line: String = line.chars().take(MAX_LINE).collect();
         let sequence = self.bump();
         let (before, after, watch) = {
@@ -192,6 +215,7 @@ impl RendererBuilds {
                 .is_some_and(|build| build.state.phase != Phase::Failed && build.state.script.as_deref() != Some("watch"))
         };
         if saved {
+            let _transition = self.transitions.lock().unwrap_or_else(|e| e.into_inner());
             self.save_record(projection, id);
         }
         let again = {

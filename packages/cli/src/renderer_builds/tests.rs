@@ -642,3 +642,25 @@ fn a_build_run_again_after_a_save_publishes_its_record() {
     );
     builds.stop_all();
 }
+
+#[cfg(unix)]
+#[test]
+fn a_build_s_processes_hold_its_writer_lock_after_npm_exits() {
+    let root = tempfile::tempdir().unwrap();
+    let package = root.path().join("r");
+    let records = root.path().join("records");
+    std::fs::create_dir_all(package.join("node_modules")).unwrap();
+    // It leaves a process behind that writes for another two seconds.
+    let script = "node -e \"require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 2000)'], {stdio: 'ignore'}).unref(); console.log('built in 1ms')\"";
+    std::fs::write(package.join("package.json"), json!({"scripts": {"build": script}}).to_string()).unwrap();
+    let builds = builds(root.path(), true);
+    let definition = json!({"renderer": {"bundle": "r/dist"}});
+    builds.event("map", &definition, "saved").unwrap();
+    wait_for(&builds, |build| build["exit"].is_number());
+    let overlapped = record::claim(&records, &package, "another service").unwrap();
+    assert!(!record::publish(&records, &package, &overlapped, "sources", "bundle").unwrap());
+    std::thread::sleep(std::time::Duration::from_millis(2500));
+    let alone = record::claim(&records, &package, "another service").unwrap();
+    assert!(record::publish(&records, &package, &alone, "sources", "bundle").unwrap());
+    builds.stop_all();
+}

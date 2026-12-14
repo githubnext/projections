@@ -298,3 +298,41 @@ test('only a pair whose kinds a declared vocabulary all names is labelled, so on
   assert.equal(labelledPairs({...model(['references', 'calls']), ...aspire}), false)
   assert.equal(labelledPairs({...model(['references']), ...aspire}), false)
 })
+
+test("an arrow labelled with one kind beside its pair's other arrow is inspected directly, not through a list", async () => {
+  const {labelLinks} = await import('../dist/react/graph-canvas/labelled-links.js')
+  const {drawnEdge} = await import('../dist/graph-canvas/edges.js')
+  const node = (id, y) => ({id, x: 100, y, width: 100, height: 40, opacity: 1})
+  const web = node('web', 50),
+    api = node('api', 400)
+  const link = (key, kind, change, x) => {
+    const edge = {key, id: key, fromId: 'web', toId: 'api', opacity: 1, points: lineSpline({x, y: 70}, {x, y: 380})}
+    return {
+      edge,
+      arrow: drawnEdge(edge, web, api),
+      relationship: {kind},
+      name: `web → api, ${kind}`,
+      emphasis: 0,
+      change,
+      paint: {},
+      crosses: [],
+    }
+  }
+  // They changed differently: each keeps its own arrow and its own label.
+  const links = [link('r', 'references', 'unchanged', 60), link('w', 'waits-for', 'added', 140)]
+  const canvas = {
+    comparing: true,
+    model: aspire,
+    nodes: [web, api],
+    nodeById: new Map([web, api].map(each => [each.id, each])),
+    blocks: [],
+    blockOf: new Map(),
+    borders: {normal: 1, strong: 2},
+  }
+  const drawn = labelLinks(links, canvas)
+  assert.ok(drawn.placed.length > 0, 'labelled')
+  assert.ok(
+    drawn.links.every(each => each.members === undefined),
+    'no list for an arrow that draws one relationship',
+  )
+})

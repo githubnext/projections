@@ -112,7 +112,9 @@ function mergedLinks(label: EdgeLabel, byKey: ReadonlyMap<string, DrawnLink>, co
     name: members.map(member => member.name).join('; '),
     arrow,
     crosses,
-    members: members.map(member => ({id: member.edge.id, name: member.name})),
+    // Only an arrow that draws more than one relationship offers them to choose from; one that draws one (a lone kind's
+    // label, beside its pair's other arrow) is inspected directly, as any other arrow is.
+    ...(members.length > 1 ? {members: members.map(member => ({id: member.edge.id, name: member.name}))} : {}),
   }
   // Each other relationship keeps its own element on the route, so its selection, hover and annotations find it, drawn
   // in the arrow's paint, so what they share (the origin dot) is drawn as the arrow is.

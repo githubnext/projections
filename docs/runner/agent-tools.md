@@ -272,9 +272,12 @@ asking for the full link):
 }
 ```
 
-Include `--trust` in `runtimeArgs` only when the projection runs repository
-code, and keep `autoPort: false` so Claude does not reassign the server to a
-different port that the viewer wouldn't follow. Whether to commit or ignore
+Use this entry verbatim. Include `--trust` in `runtimeArgs` only when the
+projection runs repository code, and keep `autoPort: false` so Claude does not
+reassign the server to a different port that the viewer wouldn't follow. Keep
+`runtimeExecutable` the installed `projections` (its absolute path, from
+`command -v projections`, if the app's `PATH` lacks it) rather than a shell
+wrapper or a binary built from source. Whether to commit or ignore
 `.claude/launch.json` is up to the repository. Because the Preview pane blocks
 requests from sandboxed frames to loopback addresses—including the viewer's
 renderer frames—the viewer opens renderer documents directly inside the same

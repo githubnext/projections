@@ -34,6 +34,15 @@ it on a depth-1 checkout of a single commit.
 
 ## Working here
 
+To only view or check a projection here (this repository's own `self-topology`,
+say), you don't need to build anything: use the installed `projections` (check
+`projections --version`; [install](docs/agents/install.md) it if it's missing)
+from the repository root, for example
+`projections view show -p self-topology --trust`. If it's too old for this
+checkout's projections, install the latest release. Build the CLI from source
+(`tools build packages/cli`) only to test changes to it or to what it embeds,
+or when even the latest release can't read this checkout.
+
 Ask the repository rather than this file: `tools` is its command line for
 agents. Here `tools` means `npm run tools --`, run from the repository root
 (`npx tools` works too). If `tools link` has put `projections-tools` on `PATH`,

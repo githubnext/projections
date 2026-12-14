@@ -101,7 +101,7 @@ ${await agentBody('docs/setup/install.md')}`,
       'This file guides you, a coding agent, to find the projections that apply to this repository, try them on its recent pull requests, and help the person choose which to keep and add to CI. You work with the Projections tools or the `projections` CLI, and show the person the projections yourself in the Projections viewer, a page on this machine that you drive and they watch. Nothing is written until they choose.',
       [
         'Prefer the Projections tools when you have them: in VS Code’s agent the Projections extension offers them, and an MCP client gets them from `projections mcp` (an MCP server over standard input and output; add it as a stdio server run in this repository). They do each step below and answer in short text; writes preview first and write only once confirmed (over MCP, call again with the preview’s `confirm` token after the person agrees). Otherwise use the CLI commands below.',
-        `Check the CLI: \`projections --version\`. If it is missing, install it by following ${install}.`,
+        `Check the CLI: \`projections --version\`, and use that installed \`projections\` for every step below; never build Projections from source to set up or view projections (a source build is only for testing changes to Projections itself). If it is missing, install it by following ${install}.`,
         'Propose: the `explore` tool, or `projections explore --list --json`, lists the projections whose built-in extractors apply here, each with the files that suggested it and what it `needs` first ' +
           "(configuration, an install such as the repository's own TypeScript, a build of a package it imports, or the network it downloads from as it extracts): do that, or leave it out. " +
           "A candidate whose files a projection of the repository's own command already reads, by that projection's `execution.scope`, is listed in `notProposed` instead, naming it: `projections adopt <id>` still adopts it.",
@@ -160,7 +160,7 @@ ${await agentBody('docs/setup/quick-start.md')}`,
       ['projections help authoring (packages/cli/templates/SKILL.md)'],
       'This file guides you, a coding agent, to build a Projections projection for this repository: an extractor that reads the system the person described, presented by a renderer that fits it. The person’s request says what the projection should show.',
       [
-        `Check the CLI: \`projections --version\`. If it is missing, install it by following ${install}.`,
+        `Check the CLI: \`projections --version\`, and use that installed \`projections\` for every step below; never build Projections from source to set up or view projections (a source build is only for testing changes to Projections itself). If it is missing, install it by following ${install}.`,
         'Scaffold: `projections init <id>`, with a short ID for what the person wants to see (for example `service-map`). ' +
           'It writes the definition, a starter extractor in this project’s toolchain and the projections skill, which holds the guide below, in the skills directory the repository already uses (else `.agents/skills/`), and prints where. ' +
           'Tell the person where it went; if the repository keeps its skills somewhere else, pass `--skills-dir DIR`, and if they don’t want the skill, `--no-skill`. ' +

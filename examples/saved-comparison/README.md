@@ -31,10 +31,11 @@ To present the saved comparison again later:
 projections show --from comparison.json                    # the changes as text: an added service and dependency
 projections show --from comparison.json --html page.html   # another self-contained page
 projections show --from comparison.json --png preview.png  # an image, drawn in Chrome, Chromium or Edge
+projections show --from comparison.json --apng change.png  # its animated playback, as one looping PNG
 projections view --document comparison.json --open         # the viewer, on loopback, for a person on this machine
 ```
 
-`--png` and `--frames` need a browser (see `projections doctor`). The
+`--png`, `--apng` and `--frames` need a browser (see `projections doctor`). The
 `projections view` server listens on loopback only, for the person at this
 machine; it is not a server to host for others. To share an interactive view,
 publish the `--html` page. The

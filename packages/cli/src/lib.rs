@@ -1,3 +1,4 @@
+pub mod apng;
 pub mod artifact;
 pub mod assets;
 pub mod browser;

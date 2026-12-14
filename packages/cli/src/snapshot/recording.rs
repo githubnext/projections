@@ -1,4 +1,4 @@
-//! `--frames`: the animated comparison recorded as the viewer plays it, looping back and forth.
+//! `--frames` and `--apng`: the animated comparison recorded as the viewer plays it, looping back and forth.
 
 use std::time::Instant;
 
@@ -30,11 +30,11 @@ pub struct Recording {
 pub async fn record(request: Request, frame_ms: f64) -> Result<Recording> {
     ensure!(
         request.document["format"] == "projections.comparison",
-        "--frames draws the playback of a comparison (<BASE>..<HEAD>)"
+        "--frames and --apng draw the playback of a comparison (<BASE>..<HEAD>)"
     );
     ensure!(
         matches!(request.mode, None | Some(Mode::Animated)) && request.progress.is_none(),
-        "--frames draws the animated comparison's playback, so it takes no --mode or --progress"
+        "--frames and --apng draw the animated comparison's playback, so they take no --mode or --progress"
     );
     ensure!(
         frame_ms.is_finite() && (1.0..=1000.0).contains(&frame_ms),

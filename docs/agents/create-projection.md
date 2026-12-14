@@ -143,8 +143,9 @@ separate inspector to start.
   `projections` canvas, whose input is `open_projection`'s. It shows the same
   viewer in the app's theme, which a page in a browser tab doesn't get.
 - **In Claude Code's Preview pane** (the Claude app), `preview_start` takes
-  only a server named in `.claude/launch.json`, not a URL. Add exactly this
-  entry, keeping any other entries in the file:
+  only a server named in `.claude/launch.json`, not a URL. Write this file, or
+  if one exists, add or replace only its `projections-viewer` configuration,
+  keeping the others:
 
   ```json
   {
@@ -161,8 +162,9 @@ separate inspector to start.
   }
   ```
 
-  Change only the port, if 47470 is taken: pick another free one and put it
-  in both `runtimeArgs` and `port`. Never drop `"autoPort": false`: without it
+  Keep the configuration as it is but for the adjustments below that apply.
+  If 47470 is taken, pick another free port and put it in both `runtimeArgs`
+  and `port`. Never drop `"autoPort": false`: without it
   Claude may move the server to another port, which the viewer doesn't follow,
   and the pane shows nothing. Keep `runtimeExecutable` the installed
   `projections` itself, not a shell (`bash -c`), a version manager or a

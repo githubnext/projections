@@ -1939,9 +1939,6 @@
   "packages/machine/src/testing.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/renderers/agentic-workflows/browser/agentic-workflows.spec.ts": {

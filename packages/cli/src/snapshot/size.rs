@@ -20,6 +20,11 @@ const FIRST_HEIGHT: u32 = 800;
 /// layout at that size (`themes`).
 const SLACK: f64 = 4.0;
 
+/// The least width, CSS px, a hugging image gives its summary bar before the bar wraps: content narrower than this is
+/// widened for a bar on one line up to it, and the bar wraps at wider content's own width rather than widening the
+/// image past it (`content_width`). The width content that fills whatever width it is given opens at.
+const SUMMARY_ROOM: u32 = width::NARROWEST;
+
 /// The least and most a size given on either axis may be, CSS px.
 const SMALLEST: u32 = 64;
 const LARGEST: u32 = 4096;
@@ -233,18 +238,20 @@ pub struct Widths {
 
 /// The page width an image of `width`, at most `limit` CSS px wide, gives its content: the content's own width when its
 /// renderers report one, else the width given, or `width::NARROWEST` for content that fills whatever width it is given,
-/// as wide as it was widened to when that cut it off, and wide enough for the summary bar on one line up to the limit
-/// (it wraps beyond), and for its widest figure past it. An exact width is at least the width given (`layout`).
+/// as wide as it was widened to when that cut it off, and wide enough for the summary bar on one line up to the
+/// content's own width or `SUMMARY_ROOM`, whichever is wider, and the limit (it wraps beyond), and for its widest figure
+/// past it. An exact width is at least the width given (`layout`).
 pub fn content_width(width: Extent, limit: u32, widths: Widths) -> f64 {
     let first = f64::from(width.px().unwrap_or(width::NARROWEST));
+    let content = widths.natural.unwrap_or(first).max(widths.widened.map_or(0.0, f64::from));
     let own = match width {
-        Extent::Exact(_) => widths.natural.unwrap_or(first),
-        Extent::Max(_) | Extent::Hug => widths
-            .natural
-            .unwrap_or(first)
-            .max(widths.summary.unwrap_or(0.0).min(f64::from(limit))),
+        Extent::Exact(_) => content,
+        Extent::Max(_) | Extent::Hug => {
+            let room = content.max(f64::from(SUMMARY_ROOM)).min(f64::from(limit));
+            content.max(widths.summary.unwrap_or(0.0).min(room))
+        }
     };
-    own.max(widths.widened.map_or(0.0, f64::from)).max(widths.least.unwrap_or(0.0))
+    own.max(widths.least.unwrap_or(0.0))
 }
 
 /// The snapshot page's query parameter for the room, CSS px, around the card frame (its `room`).
@@ -441,6 +448,31 @@ mod tests {
     }
 
     #[test]
+    fn a_summary_bar_wider_than_the_content_wraps_at_the_content_s_width() {
+        // A bar of many kinds, 2,600 px on one line, under content 1,900 px wide: the image is the content's width, and
+        // the bar wraps there.
+        let wide = Widths {
+            natural: Some(1900.0),
+            summary: Some(2600.0),
+            widened: None,
+            least: Some(180.0),
+        };
+        assert_eq!(content_width(Extent::Hug, 4000, wide), 1900.0);
+        assert_eq!(content_width(Extent::Max(3000), 3000, wide), 1900.0);
+        // Content narrower than `SUMMARY_ROOM` gives the bar that much before it wraps.
+        let narrow = Widths {
+            natural: Some(600.0),
+            ..wide
+        };
+        assert_eq!(content_width(Extent::Hug, 4000, narrow), f64::from(SUMMARY_ROOM));
+        // A cap narrower than that wraps it at the cap.
+        assert_eq!(content_width(Extent::Max(900), 900, narrow), 900.0);
+        // Content that fills whatever width it is given opens at `SUMMARY_ROOM`, and its bar wraps there.
+        let fills = Widths { natural: None, ..wide };
+        assert_eq!(content_width(Extent::Hug, 4000, fills), f64::from(SUMMARY_ROOM));
+    }
+
+    #[test]
     fn a_hugging_width_is_the_content_s_own_at_least_the_summary_s() {
         let natural = Widths {
             natural: Some(612.0),
@@ -451,7 +483,7 @@ mod tests {
         assert_eq!(
             content_width(Extent::Hug, 4000, natural),
             700.0,
-            "the summary bar sets the least width"
+            "a bar that fits within `SUMMARY_ROOM` sets the least width, on one line"
         );
         // At a cap narrower than the summary, the bar wraps: it doesn't widen the content past the cap.
         assert_eq!(content_width(Extent::Max(480), 480, natural), 612.0);

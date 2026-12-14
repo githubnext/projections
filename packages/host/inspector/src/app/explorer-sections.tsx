@@ -14,6 +14,7 @@ import {errorText} from './errors.js'
 import {pairLabel, suggestedPairs, type Marks} from './pairs.js'
 import {RevisionItem} from './revision-item.js'
 import {workingTree, type RevisionRow, type RowState} from './revisions.js'
+import {shortDigest} from '../constants.js'
 
 /** A titled section of the Inspector's sidebar, named by `title` for assistive technology, with header `actions`. */
 export function SidebarSection({title, actions, children}: {title: string; actions?: ReactNode; children: ReactNode}) {
@@ -167,7 +168,7 @@ export function explorerSections({
             {artifact.choices.map(choice => (
               <RevisionItem
                 key={choice.key}
-                row={{ref: choice.key, label: choice.label, detail: choice.document.digest.slice(0, 19)}}
+                row={{ref: choice.key, label: choice.label, detail: choice.document.digest.slice(0, shortDigest)}}
                 state={{status: 'done', document: choice.document}}
                 selected={showing === 'artifact' && (choice.key === before || choice.key === after)}
                 mark={

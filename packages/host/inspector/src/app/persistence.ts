@@ -1,5 +1,6 @@
 import type {Marks} from './pairs.js'
 import type {InspectorOpenedOn} from './props.js'
+import {recentPairs} from '../constants.js'
 
 /** A projection and pair the Inspector was opened on: `initial` (a host without navigation), else the page's query. */
 export function openedOn(initial?: InspectorOpenedOn): {projection?: string; pair?: Marks} {
@@ -38,5 +39,5 @@ export function writeJson(key: string, value: unknown) {
 
 /** The recent pairs with `pair` first, as remembered: the five most recent, each once. */
 export function withRecent(recent: readonly Marks[] | undefined, pair: Marks): Marks[] {
-  return [pair, ...(recent ?? []).filter(item => item.a !== pair.a || item.b !== pair.b)].slice(0, 5)
+  return [pair, ...(recent ?? []).filter(item => item.a !== pair.a || item.b !== pair.b)].slice(0, recentPairs)
 }

@@ -7,6 +7,7 @@ import {symbolic, workingTree} from './revisions.js'
 import type {Rows} from './use-extractions.js'
 import {bumpedRenderers, bumpedScenarios, changeSet, withoutStale, type ChangeSet} from './change-set.js'
 import {sleep} from '../sleep.js'
+import {recentRevisions, replayWindowMs, watchRetryMs} from '../constants.js'
 
 type Versions = Record<string, number>
 
@@ -26,7 +27,7 @@ async function staleRefs(
   const refs = present.filter(ref => set.extractAgain(current.projection, ref, current.rows[current.projection]?.[ref]?.definition))
   if (!set.changed('working-tree') || !present.some(symbolic)) return refs
   const before = current.revisions.find(item => item.ref !== workingTree)?.commit
-  const list = await api.revisions(signal, 30).catch(() => undefined)
+  const list = await api.revisions(signal, recentRevisions).catch(() => undefined)
   if (!list) return refs
   setRevisions(list.revisions)
   if (list.revisions.find(item => item.ref !== workingTree)?.commit !== before) {
@@ -144,7 +145,9 @@ export function useLiveChanges({
         current.retry()
       }
       if (current.projection && complete && changes.includes(`renderer:${current.projection}`) && current.rows[current.projection]) {
-        setReplay(previous => (previous && Date.now() - previous.at < 1000 ? previous : {kinds: changes, complete, at: Date.now()}))
+        setReplay(previous =>
+          previous && Date.now() - previous.at < replayWindowMs ? previous : {kinds: changes, complete, at: Date.now()},
+        )
       }
       // Scenarios are made with the working tree's definition, so a new definition remakes them too.
       if (changed('definitions') || changedPart('scenarios') || changedPart('extractor')) {
@@ -161,7 +164,7 @@ export function useLiveChanges({
           // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the signal can abort during the await
           if (abort.signal.aborted) return
           setWatching(false)
-          await sleep(2000, abort.signal)
+          await sleep(watchRetryMs, abort.signal)
           continue
         }
         if (!result) return

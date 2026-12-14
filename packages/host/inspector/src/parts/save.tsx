@@ -7,6 +7,7 @@ import {lineDiff} from './line-diff.js'
 import {changedParts, type DefinitionWriter} from './model.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {noop} from '../noop.js'
+import {copiedSaveMs} from '../constants.js'
 
 /**
  * Save to definition: the definition file's exact edit for the overrides, written by the local runner (behind its
@@ -149,7 +150,7 @@ export function SaveToDefinition({
                 void copyText(host, json)
                   .then(() => setCopied(true))
                   .catch(noop)
-                setTimeout(() => setCopied(false), 2000)
+                setTimeout(() => setCopied(false), copiedSaveMs)
               }}
             >
               <Copy />

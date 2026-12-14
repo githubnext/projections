@@ -2,6 +2,7 @@ import {cn} from '@githubnext/projections-host/ui/components'
 import {CircleAlert, CircleCheck, GitCommitHorizontal, LoaderCircle, Play, RefreshCw} from 'lucide-react'
 import {iconButton} from '../shell/controls.js'
 import type {RevisionRow, RowState} from './revisions.js'
+import {msPerSecond} from '../constants.js'
 
 /** A revision's A/B marks and extraction status. */
 export function RevisionItem({
@@ -87,7 +88,7 @@ export function RevisionItem({
                   ? 'Queued'
                   : status === 'done'
                     ? state?.ms !== undefined && state.ms !== 0
-                      ? `Extracted in ${(state.ms / 1000).toFixed(1)} s`
+                      ? `Extracted in ${(state.ms / msPerSecond).toFixed(1)} s`
                       : (row.detail ?? 'Loaded')
                     : (row.detail ?? '')}
         </span>

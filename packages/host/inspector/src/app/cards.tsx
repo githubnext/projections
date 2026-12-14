@@ -9,6 +9,7 @@ import {failureMessage} from '../notices.js'
 import {refName} from './revisions.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {noop} from '../noop.js'
+import {copiedCardMs, failureDiagnosticsListed} from '../constants.js'
 
 /**
  * A dismissible one-line tip in its own row (never over content), remembered as dismissed under `storageKey`.
@@ -65,7 +66,7 @@ function CopyButton({text, label}: {text: string; label: string}) {
         void copyText(host, text)
           .then(() => {
             setCopied(true)
-            setTimeout(() => setCopied(false), 1500)
+            setTimeout(() => setCopied(false), copiedCardMs)
           })
           .catch(noop)
       }}
@@ -238,7 +239,7 @@ export function FailureCard({
       </div>
       {shown.length > 0 && (
         <ul className="pi-failure-diagnostics pj:flex pj:flex-col pj:gap-1">
-          {keyed(shown.slice(0, 8), diagnostic => `${diagnostic.code}:${diagnostic.path}:${diagnostic.message}`).map(
+          {keyed(shown.slice(0, failureDiagnosticsListed), diagnostic => `${diagnostic.code}:${diagnostic.path}:${diagnostic.message}`).map(
             ([key, diagnostic]) => (
               <li key={key} className="pj:flex pj:min-w-0 pj:flex-col">
                 <span className="pj:flex pj:flex-wrap pj:items-baseline pj:gap-x-2">
@@ -253,7 +254,9 @@ export function FailureCard({
               </li>
             ),
           )}
-          {shown.length > 8 && <li className="pj:text-muted-foreground">{shown.length - 8} more in the Diagnostics panel</li>}
+          {shown.length > failureDiagnosticsListed && (
+            <li className="pj:text-muted-foreground">{shown.length - failureDiagnosticsListed} more in the Diagnostics panel</li>
+          )}
         </ul>
       )}
     </section>

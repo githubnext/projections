@@ -10,6 +10,7 @@ import {readPanePinned, setPanePinned, usePaneShown} from './pane.js'
 import {paneFocusMachine, type PaneFocus, type PaneFocusEvent} from './pane-focus.js'
 import {ViewerTitle} from './title.js'
 import {usePaneRoom} from '@githubnext/projections-host'
+import {titleShortCommit} from '../constants.js'
 
 interface Snapshot {
   state: ViewerState | undefined
@@ -250,7 +251,7 @@ export function ViewerShown({store}: {store: Store}) {
 export function shownRevision(state: ViewerState): string | undefined {
   const after = state.after ?? 'working-tree'
   if (after === 'working-tree') return undefined
-  return /^[0-9a-f]{40}$/iu.test(after) ? after.slice(0, 7) : after
+  return /^[0-9a-f]{40}$/iu.test(after) ? after.slice(0, titleShortCommit) : after
 }
 
 /** The page before the agent shows a projection: the status line alone. The Inspector replaces it once mounted. */

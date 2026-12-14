@@ -4,6 +4,7 @@ import {describeAccepts} from '@githubnext/projections-renderer-sdk/protocol'
 import type {PartOption} from '../parts/model.js'
 import type {InspectorPolicy} from '../types.js'
 import {partPath} from './definitions.js'
+import {orderingDataFields} from '../constants.js'
 
 /** A comparator file's short name: `X` for `X.comparator.yaml`, the folder's for a projection folder's `<id>/comparator.yaml`. */
 export function comparatorName(path: string): string {
@@ -154,5 +155,5 @@ export function rendererOptions(
 
 /** The extraction's `data` fields the default comparator can order by, at most 12. */
 export function dataFields(document: ExtractionDocument | undefined): string[] {
-  return [...new Set((document?.extraction.entities ?? []).flatMap(entity => Object.keys(entity.data ?? {})))].slice(0, 12)
+  return [...new Set((document?.extraction.entities ?? []).flatMap(entity => Object.keys(entity.data ?? {})))].slice(0, orderingDataFields)
 }

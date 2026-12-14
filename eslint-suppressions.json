@@ -1171,9 +1171,6 @@
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
-    "constants/no-bare-numbers": {
-      "count": 1
-    },
     "no-nested-ternary": {
       "count": 1
     }
@@ -1181,9 +1178,6 @@
   "packages/host/inspector/src/app/cards.tsx": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 4
     },
     "no-nested-ternary": {
       "count": 4
@@ -1195,9 +1189,6 @@
     }
   },
   "packages/host/inspector/src/app/explorer-sections.tsx": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    },
     "no-nested-ternary": {
       "count": 4
     }
@@ -1205,9 +1196,6 @@
   "packages/host/inspector/src/app/extraction-coordinator.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/host/inspector/src/app/extraction-state.ts": {
@@ -1216,15 +1204,9 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/host/inspector/src/app/handle-summary.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    },
     "no-nested-ternary": {
       "count": 2
     }
@@ -1247,23 +1229,12 @@
       "count": 8
     }
   },
-  "packages/host/inspector/src/app/part-options.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
   "packages/host/inspector/src/app/persistence.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/host/inspector/src/app/presented-pair.ts": {
-    "constants/no-bare-numbers": {
-      "count": 4
-    },
     "no-nested-ternary": {
       "count": 2
     }
@@ -1274,9 +1245,6 @@
     }
   },
   "packages/host/inspector/src/app/revision-item.tsx": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    },
     "no-nested-ternary": {
       "count": 7
     }
@@ -1285,17 +1253,11 @@
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
     },
-    "constants/no-bare-numbers": {
-      "count": 4
-    },
     "no-nested-ternary": {
       "count": 2
     }
   },
   "packages/host/inspector/src/app/status-items.tsx": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    },
     "no-nested-ternary": {
       "count": 3
     }
@@ -1305,27 +1267,14 @@
       "count": 1
     }
   },
-  "packages/host/inspector/src/app/use-artifacts.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
-    }
-  },
   "packages/host/inspector/src/app/use-commands.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
-  "packages/host/inspector/src/app/use-comparison.ts": {
-    "constants/no-bare-numbers": {
       "count": 1
     }
   },
   "packages/host/inspector/src/app/use-live-changes.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 3
     }
   },
   "packages/host/inspector/src/app/use-pair-selection.ts": {
@@ -1346,19 +1295,6 @@
   "packages/host/inspector/src/app/use-repository.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
-  "packages/host/inspector/src/client/comparator.ts": {
-    "constants/no-bare-numbers": {
-      "count": 6
-    }
-  },
-  "packages/host/inspector/src/client/create.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/host/inspector/src/client/fixtures.ts": {
@@ -1366,27 +1302,14 @@
       "count": 1
     }
   },
-  "packages/host/inspector/src/client/guards.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
   "packages/host/inspector/src/client/renderers.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/host/inspector/src/explore.tsx": {
     "no-nested-ternary": {
       "count": 1
-    }
-  },
-  "packages/host/inspector/src/export/page.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/host/inspector/src/mount.tsx": {
@@ -1400,9 +1323,6 @@
   "packages/host/inspector/src/notices.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/host/inspector/src/parts/default-order.tsx": {
@@ -1431,7 +1351,7 @@
       "count": 1
     },
     "constants/no-bare-numbers": {
-      "count": 2
+      "count": 1
     },
     "no-nested-ternary": {
       "count": 2
@@ -1453,11 +1373,6 @@
       "count": 1
     }
   },
-  "packages/host/inspector/src/shell/shell.tsx": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
   "packages/host/inspector/src/shell/switcher.tsx": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
@@ -1471,7 +1386,7 @@
       "count": 2
     },
     "constants/no-bare-numbers": {
-      "count": 18
+      "count": 11
     }
   },
   "packages/host/inspector/src/snapshot/document.ts": {
@@ -1484,18 +1399,8 @@
       "count": 2
     }
   },
-  "packages/host/inspector/src/snapshot/marker.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
   "packages/host/inspector/src/snapshot/page.tsx": {
     "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "packages/host/inspector/src/snapshot/playback-settings.ts": {
-    "constants/no-bare-numbers": {
       "count": 1
     }
   },
@@ -1507,24 +1412,13 @@
   "packages/host/inspector/src/snapshot/settings.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 3
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/host/inspector/src/sweep/grid.tsx": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
     },
-    "constants/no-bare-numbers": {
-      "count": 4
-    },
     "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "packages/host/inspector/src/sweep/poll.ts": {
-    "constants/no-bare-numbers": {
       "count": 1
     }
   },
@@ -1532,17 +1426,11 @@
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
     },
-    "constants/no-bare-numbers": {
-      "count": 10
-    },
     "no-nested-ternary": {
       "count": 6
     }
   },
   "packages/host/inspector/src/sweep/thumbnails.tsx": {
-    "constants/no-bare-numbers": {
-      "count": 2
-    },
     "no-nested-ternary": {
       "count": 1
     }
@@ -1554,16 +1442,8 @@
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 3
     },
-    "constants/no-bare-numbers": {
-      "count": 1
-    },
     "no-nested-ternary": {
       "count": 2
-    }
-  },
-  "packages/host/inspector/src/transport/message-transport.ts": {
-    "constants/no-bare-numbers": {
-      "count": 3
     }
   },
   "packages/host/inspector/src/transport/messages.ts": {
@@ -1572,9 +1452,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 6
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/host/inspector/src/viewer/apply.ts": {
@@ -1589,32 +1466,18 @@
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
     },
-    "constants/no-bare-numbers": {
-      "count": 1
-    },
     "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "packages/host/inspector/src/viewer/lifecycle.ts": {
-    "constants/no-bare-numbers": {
       "count": 1
     }
   },
   "packages/host/inspector/src/viewer/mount.tsx": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/host/inspector/src/viewer/page.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/host/inspector/src/viewer/pane-focus.ts": {

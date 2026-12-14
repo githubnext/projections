@@ -1,11 +1,15 @@
 import type {InspectorComparator} from '../types.js'
 import {keys, record} from './guards.js'
+import {base64Group, maxComparatorBytes} from '../constants.js'
 
-/** Largest comparator file the Inspector accepts. */
-export const maxComparatorBytes = 16 * 1024 * 1024
+export {maxComparatorBytes}
 
 function decodeBase64(text: string, limit: number): Uint8Array {
-  if (text.length > Math.ceil(limit / 3) * 4 || text.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/u.test(text)) {
+  if (
+    text.length > Math.ceil(limit / base64Group.bytes) * base64Group.chars ||
+    text.length % base64Group.chars !== 0 ||
+    !/^[A-Za-z0-9+/]*={0,2}$/u.test(text)
+  ) {
     throw new Error('The local runner returned an invalid or oversized comparator file')
   }
   const binary = atob(text)

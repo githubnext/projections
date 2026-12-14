@@ -967,6 +967,18 @@ fn lockfile_only_transitive_churn_only_moves_versions() {
         &integrity(&before, "aaaa"),
         &integrity(&before, "bbbb")
     ));
+    // An integrity with more than the fingerprint's two fields is the projection's own data.
+    let checked = |graph: &serde_json::Value, verified: bool| {
+        let mut graph = graph.clone();
+        graph["extraction"]["entities"][2]["data"]["integrity"] =
+            json!({"algorithm": "sha512", "fingerprint": "aaaa", "verified": verified});
+        graph
+    };
+    assert!(!dependencies(
+        &bumped,
+        &checked(&before, true),
+        &checked(&graph("1.0.0", "2.1.0", &[]), false)
+    ));
     // Another projection's `integrity` is its own data, even beside a version that moved.
     let verified = |graph: &serde_json::Value, outcome: &str| {
         let mut graph = graph.clone();

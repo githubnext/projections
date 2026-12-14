@@ -277,9 +277,12 @@ the structure that explains a change and summarizes the rest:
   `Host new to this workspace`. The status part has the warning icon and comes
   before a version change's (`New source host · Patch upgrade`); the
   extraction's raw `source` and `integrity` values are never listed as fields.
-  Such a package is never transitive churn, so it is always drawn, and the
-  summary bar counts these first: `packages from a new host`, `sources changed`
-  and `packages with new contents at the same version`. An extraction without
+  An integrity hash gained or lost at the same version (both revisions recording
+  sources) is a line with the one fingerprint, `integrity sha512 9956e573`, not
+  a contents change, and keeps its package out of churn. Such a package is never
+  transitive churn, so it is always drawn, and the summary bar counts these
+  first: `packages from a new host`, `sources changed` and
+  `packages with new contents at the same version`. An extraction without
   sources (one from before they were recorded, or another extractor's, such as
   Cargo's `source` text, which is listed as a field like any other) shows none.
 - **Declared ranges:** a package with no resolved version in either revision (no

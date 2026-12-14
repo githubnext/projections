@@ -2,7 +2,7 @@ import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {ComparisonModel, FieldLine, StatusPart} from '@githubnext/projections-renderer-kit'
 import {versionOf} from './versions.js'
-import {shortFingerprintLength} from '../constants.js'
+import {integrityOf, integrityWord, shortIntegrity, type PackageIntegrity} from './integrity.js'
 
 /**
  * An installed package's source as workspace-dependencies records it (`data.source`): how it was fetched (`registry`,
@@ -11,12 +11,6 @@ import {shortFingerprintLength} from '../constants.js'
 export interface PackageSource {
   kind: string
   host?: string
-}
-
-/** An installed package's integrity (`data.integrity`): its hash's algorithm and a fingerprint of the hash. */
-interface PackageIntegrity {
-  algorithm: string
-  fingerprint: string
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -43,12 +37,6 @@ export function sourcesOf(entity: Entity | undefined): PackageSource[] {
   return source ? [source] : []
 }
 
-function integrityOf(entity: Entity | undefined): PackageIntegrity | undefined {
-  const integrity = entity?.data?.integrity
-  if (!isRecord(integrity) || typeof integrity.algorithm !== 'string' || typeof integrity.fingerprint !== 'string') return undefined
-  return {algorithm: integrity.algorithm, fingerprint: integrity.fingerprint}
-}
-
 /**
  * How a package's source changed: `host`, fetched from another server with the same kind of source; `kind`, fetched
  * another way (a registry package now from Git, a tarball or a file); `contents`, the same version from the same
@@ -68,6 +56,16 @@ export interface SourceChange {
   newHost?: string
   /** A contents change's integrity in each revision. */
   integrity?: {before: PackageIntegrity; after: PackageIntegrity}
+}
+
+/** Whether either revision of a package records where it came from. */
+export function recordsSources(row: EntityChange<Entity>): boolean {
+  return sourcesOf(row.before).length > 0 || sourcesOf(row.after).length > 0
+}
+
+/** Whether both revisions of a package record where it came from, as an extraction from before sources were doesn't. */
+export function bothRecordSources(row: EntityChange<Entity>): boolean {
+  return sourcesOf(row.before).length > 0 && sourcesOf(row.after).length > 0
 }
 
 /** Every host a revision's packages came from. */
@@ -135,7 +133,6 @@ const sourceStatusWords: Readonly<Record<SourceChangeKind | 'newHost', string>> 
 const sourceLineWords = {
   changed: 'Source changed',
   contents: 'Same version, different contents',
-  integrity: 'integrity',
   newHost: 'Host new to this workspace',
 } as const
 
@@ -185,8 +182,7 @@ export function sourceLines(change: SourceChange): FieldLine[] {
     const {integrity} = change
     if (!integrity) return [said]
     // The fingerprints, shortened as a commit is, show what changed: the extraction holds no hash to show.
-    const short = (value: PackageIntegrity) => `${value.algorithm} ${value.fingerprint.slice(0, shortFingerprintLength)}`
-    return [said, {key: sourceLineWords.integrity, before: short(integrity.before), after: short(integrity.after)}]
+    return [said, {key: integrityWord, before: shortIntegrity(integrity.before), after: shortIntegrity(integrity.after)}]
   }
   // A package whose copies gained or lost a source keeps the others: the line has only the side that has one.
   const text = (sources: PackageSource[]) => (sources.length ? sources.map(sourceText).join(sourceSeparator) : undefined)

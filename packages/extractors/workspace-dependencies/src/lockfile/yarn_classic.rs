@@ -101,7 +101,12 @@ pub(super) fn yarn_classic(text: &str, registries: &Registries) -> Result<Lockfi
             .or_else(|| entry.descriptors.first().and_then(|d| split_name(d)).map(|(_, range)| range));
         let origin = Origin {
             source: resolution.and_then(|resolution| classify(resolution, |host| registries.is_registry(host))),
-            integrity: entry.integrity.as_deref().and_then(Hash::sri),
+            // Without an `integrity` field, the SHA-1 an older Yarn records in the URL's fragment.
+            integrity: entry
+                .integrity
+                .as_deref()
+                .and_then(Hash::sri)
+                .or_else(|| entry.resolved.as_deref().and_then(Hash::url_sha1)),
         };
         let package = builder.add(name, version, origin);
         for descriptor in &entry.descriptors {

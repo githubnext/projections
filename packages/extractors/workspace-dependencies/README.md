@@ -145,12 +145,14 @@ the same version:
   sources, so a change to a nested copy alone shows; absent when they agree.
 - `integrity`: `{algorithm, fingerprint}` for the hash the lockfile records: the
   strongest of a Subresource Integrity string (`sha512`), or Yarn Berry's
-  `checksum` under its cache key (`yarn-cache-10c0`). The fingerprint is the
-  first 16 hex digits (64 bits) of the SHA-256 of the hash, so the extraction
-  never holds the hash itself, and making other contents with the same
-  fingerprint takes about 2⁶⁴ tries. A comparison tells contents that changed at
-  the same version by it. Copies that record different hashes share one
-  fingerprint of them all (their algorithms joined, `sha1+sha512`), which a
+  `checksum` under its cache key (`yarn-cache-10c0`), or, for an older Yarn
+  classic entry without `integrity`, the SHA-1 in its `resolved` URL's fragment
+  (as `sha1`, so it equals the same digest written `sha1-…`). The fingerprint is
+  the first 16 hex digits (64 bits) of the SHA-256 of the hash, so the
+  extraction never holds the hash itself, and making other contents with the
+  same fingerprint takes about 2⁶⁴ tries. A comparison tells contents that
+  changed at the same version by it. Copies that record different hashes share
+  one fingerprint of them all (their algorithms joined, `sha1+sha512`), which a
   change to any copy changes.
 
 Where a lockfile records a package's URL (npm's and Yarn classic's `resolved`,

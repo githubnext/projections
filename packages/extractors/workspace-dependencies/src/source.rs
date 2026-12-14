@@ -77,6 +77,22 @@ impl Hash {
         }
     }
 
+    /// The SHA-1 a tarball URL's fragment holds (`…/a-1.0.0.tgz#<40 hex digits>`), as Yarn classic records one
+    /// without an `integrity` field, written as Subresource Integrity writes it (base64), so it equals the same
+    /// digest recorded as `sha1-…`.
+    pub fn url_sha1(url: &str) -> Option<Self> {
+        let (_, fragment) = url.split_once('#')?;
+        let valid = fragment.len() == SHA1_HEX_DIGITS && fragment.bytes().all(|byte| byte.is_ascii_hexdigit());
+        if !valid {
+            return None;
+        }
+        let bytes: Vec<u8> = (0..fragment.len())
+            .step_by(2)
+            .filter_map(|at| u8::from_str_radix(&fragment[at..at + 2], 16).ok())
+            .collect();
+        Some(Self::new("sha1", &base64(&bytes)))
+    }
+
     /// A Subresource Integrity string's strongest hash (`sha512-…`, of `sha512-… sha1-…`), as npm, pnpm, Yarn classic
     /// and Bun record it; `None` without a hash of a known algorithm.
     pub fn sri(text: &str) -> Option<Self> {
@@ -87,6 +103,31 @@ impl Hash {
                 .map(|value| Self::new(algorithm, value))
         })
     }
+}
+
+/// Hex digits of a SHA-1 digest.
+const SHA1_HEX_DIGITS: usize = 40;
+
+/// The base64 alphabet (RFC 4648), as Subresource Integrity writes digests.
+const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/// `bytes` in padded base64.
+fn base64(bytes: &[u8]) -> String {
+    let mut text = String::new();
+    for chunk in bytes.chunks(3) {
+        let group = chunk
+            .iter()
+            .enumerate()
+            .fold(0u32, |group, (index, byte)| group | (u32::from(*byte) << (16 - 8 * index)));
+        for index in 0..4 {
+            if index <= chunk.len() {
+                text.push(char::from(BASE64[((group >> (18 - 6 * index)) & 0x3f) as usize]));
+            } else {
+                text.push('=');
+            }
+        }
+    }
+    text
 }
 
 /// An installed package's integrity: the algorithm of the hash the lockfile records and a fingerprint of it, so a
@@ -317,6 +358,15 @@ mod tests {
         assert_eq!(Hash::sri("sha1-abc=").unwrap(), Hash::new("sha1", "abc="));
         assert_eq!(Hash::sri("md5-abc"), None);
         assert_eq!(Hash::sri("sha512-"), None);
+        // Yarn classic's URL fragment is the same SHA-1 as its SRI form.
+        assert_eq!(
+            Hash::url_sha1("https://registry.yarnpkg.com/ms/-/ms-2.1.3.tgz#d40b9d6e40bc5fb1b0e7e2c7f6aedf4b4e8a1c0f"),
+            Hash::sri("sha1-1AudbkC8X7Gw5+LH9q7fS06KHA8=")
+        );
+        assert_eq!(base64(b"ab"), "YWI=");
+        assert_eq!(base64(b"a"), "YQ==");
+        assert_eq!(Hash::url_sha1("https://a/b.tgz#main"), None);
+        assert_eq!(Hash::url_sha1("https://a/b.tgz"), None);
         assert_eq!(of(&[]), None);
         // Copies that record different hashes have one fingerprint of them all, which a change to either changes.
         let copies = of(&[strongest.clone(), Hash::new("sha1", "abc=")]).unwrap();

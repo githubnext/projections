@@ -173,13 +173,11 @@ impl Settings {
     }
 }
 
-/// A registry setting's value as an origin; `None` when it names the environment (`${NPM_REGISTRY}`), which this
-/// can't read.
+/// A registry setting's value as an origin; `None` when its origin names the environment (`${NPM_REGISTRY}`), which
+/// this can't read. Environment references in the credentials (`https://ci:${NPM_TOKEN}@npm.example.net`) are dropped
+/// with them, so the host is still known.
 fn registry(value: &str) -> Registry {
-    if value.contains("${") {
-        return None;
-    }
-    origin(value)
+    origin(value).filter(|origin| !origin.contains("${"))
 }
 
 /// `.npmrc`'s `registry` and `@scope:registry` settings (ini `key = value` lines, `#` and `;` comments).
@@ -310,6 +308,12 @@ mod tests {
         assert_eq!(registries.host("is-number").as_deref(), Some("https://npm.example.net"));
         assert_eq!(registries.host("@acme/a").as_deref(), Some("https://acme.example.com"));
         assert_eq!(registries.host("@env/a"), None);
+        // An environment reference only in the credentials leaves the host known.
+        assert_eq!(
+            registry("https://ci:${NPM_TOKEN}@registry.example.com/npm/").as_deref(),
+            Some("https://registry.example.com")
+        );
+        assert_eq!(registry("https://${NPM_HOST}/npm/"), None);
         assert!(registries.is_registry("https://acme.example.com"));
         assert!(!format!("{registries:?}").contains("SECRET"));
         assert!(!format!("{registries:?}").contains("secret"));

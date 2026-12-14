@@ -4,7 +4,8 @@ import {fieldLines} from '@githubnext/projections-renderer-kit'
 import {isRootEntity, isTransitiveSummary} from './kinds.js'
 import {declaredRangeKey, shownVersionOf} from './versions.js'
 import {rootChanges} from './project-data.js'
-import {sourceChange, sourceLines, sourcesOf} from './sources.js'
+import {bothRecordSources, recordsSources, sourceChange, sourceLines} from './sources.js'
+import {integrityPresenceLine} from './integrity.js'
 import {importNamesKey} from './import-names.js'
 import {shortCommitLength} from '../constants.js'
 
@@ -22,10 +23,6 @@ export const versionEchoes = ['version', declaredRangeKey, 'resolved', 'integrit
  * such as Cargo's `registry+https://…` text, is a field like any other.
  */
 const sourceFields = ['source', 'sources', 'integrity']
-
-function recordsSource(row: EntityChange<Entity>): boolean {
-  return sourcesOf(row.before).length > 0 || sourcesOf(row.after).length > 0
-}
 
 function shortCommit(value: string | undefined): string | undefined {
   if (value === undefined || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u.test(value)) return value
@@ -47,12 +44,14 @@ export function packageFields(row: EntityChange<Entity>, baseHosts?: ReadonlySet
   if (entity && isRootEntity(entity)) return rootChanges(row)
   const versions = shownVersionOf(row.before) === shownVersionOf(row.after) ? ['version', declaredRangeKey] : versionEchoes
   // The names dependents import it under are its subtitle (`importNote`), not a field of its own.
-  const exclude = recordsSource(row) ? [...versions, importNamesKey, ...sourceFields] : [...versions, importNamesKey]
+  const exclude = recordsSources(row) ? [...versions, importNamesKey, ...sourceFields] : [...versions, importNamesKey]
   const change = sourceChange(row, baseHosts)
   const fields = fieldLines(row, {exclude}).map(line => ({
     ...line,
     before: shortCommit(line.before),
     after: shortCommit(line.after),
   }))
-  return change ? [...sourceLines(change), ...fields] : fields
+  if (change) return [...sourceLines(change), ...fields]
+  const integrity = bothRecordSources(row) ? integrityPresenceLine(row) : undefined
+  return integrity ? [integrity, ...fields] : fields
 }

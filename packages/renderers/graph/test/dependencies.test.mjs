@@ -1433,3 +1433,21 @@ test("a source change to one of a package's installed copies shows, and only the
   delete unknown.entities.find(entity => entity.id === 'package:ms').data.source.host
   assert.equal(sourceChange((await compare(before, unknown)).entities.find(item => item.id === 'package:ms')), undefined)
 })
+
+test('an integrity hash gained or lost at the same version shows on the card, is never churn, and is no contents change', async () => {
+  const before = fixture('npm-sources-before')
+  const after = structuredClone(before)
+  // ms, which only debug pulls in, loses its integrity hash; nothing else changes.
+  delete after.entities.find(entity => entity.id === 'package:ms').data.integrity
+  const model = await compare(before, after)
+  const row = model.entities.find(item => item.id === 'package:ms')
+  const kept = `sha512 ${row.before.data.integrity.fingerprint.slice(0, 8)}`
+  assert.equal(sourceChange(row, sourceHosts(model, 'before')), undefined)
+  assert.deepEqual(packageFields(row, sourceHosts(model, 'before')), [{key: 'integrity', before: kept}])
+  assert.ok(!dependencyFacts(model).some(fact => fact.id === 'contents'))
+  const view = dependencyView(model, scheduleSteps(model), new Set())
+  assert.equal(view.folded.get('package:ms'), undefined)
+  // And gained.
+  const gained = (await compare(after, before)).entities.find(item => item.id === 'package:ms')
+  assert.deepEqual(packageFields(gained, new Set()), [{key: 'integrity', after: kept}])
+})

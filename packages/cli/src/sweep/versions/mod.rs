@@ -93,10 +93,13 @@ pub(super) fn version_only(attributes: &[&str], comparison: &Value, before: &Val
 
 /// A package's integrity as workspace-dependencies records it, `{algorithm, fingerprint}`: a fingerprint of the hash
 /// its lockfile records, which is of each version's own contents, so it changes whenever the version does. Only this
-/// shape is an echo of the version: any other projection's `integrity` is its own data.
+/// shape, exactly these two fields, is an echo of the version: any other `integrity`, one with more fields included,
+/// is the projection's own data.
 fn integrity_fingerprint(item: &Value) -> bool {
     let integrity = &item["data"]["integrity"];
-    integrity["algorithm"].is_string() && integrity["fingerprint"].is_string()
+    integrity.as_object().is_some_and(|fields| fields.len() == 2)
+        && integrity["algorithm"].is_string()
+        && integrity["fingerprint"].is_string()
 }
 
 /// An item's two sides without their integrity fingerprints (see [`integrity_fingerprint`]) when one of their version

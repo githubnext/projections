@@ -601,7 +601,17 @@ const {writeFileSync} = require('node:fs')
 const args = process.argv.slice(2)
 process.stdout.write('x'.repeat(${printed}) + '\\n')
 process.stderr.write('projections: warning: unknown key x\\n::add-mask::false\\n')
-if (args.includes('--png')) writeFileSync(args[args.indexOf('--png') + 1], Buffer.from('\\x89PNG\\r\\n\\x1a\\n', 'latin1'))
+const themes = args.includes('--theme') ? args[args.indexOf('--theme') + 1].split(',') : ['light']
+if (themes.length > 1 && process.env.STAND_IN_THEMES === 'one') {
+  process.stderr.write("error: invalid value '" + themes.join(',') + "' for '--theme <THEME>'\\n")
+  process.exit(2)
+}
+if (args.includes('--png')) {
+  // With more than one theme, the CLI writes each theme's image beside --png, the theme before its extension.
+  const png = args[args.indexOf('--png') + 1]
+  const files = themes.length > 1 ? themes.map(theme => png.replace(/\\.png$/u, '.' + theme + '.png')) : [png]
+  for (const file of files) writeFileSync(file, Buffer.from('\\x89PNG\\r\\n\\x1a\\n', 'latin1'))
+}
 if (args.includes('--html') && process.env.STAND_IN_HTML === 'fail') {
   process.stderr.write('projections: the viewer could not be written\\n')
   process.exit(1)
@@ -692,6 +702,23 @@ test(
       index.projections[0].images.map(file => file.path),
       ['teams.light.png', 'teams.dark.png'],
     )
+    // Both themes from one layout, in one run of the CLI.
+    assert.match(loud.stdout, /^projections show --from \S+ --png \S+teams\.png --theme light,dark$/mu)
+    // A CLI from before that draws each theme on its own, as it did.
+    const older = await script('pull-request/render.mjs', {
+      PROJECTIONS_INPUTS: renderInputs(path.join(directory, 'older'), [['teams', document]], 1),
+      RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+      STAND_IN_THEMES: 'one',
+    })
+    assert.equal(older.status, 0, older.stderr)
+    assert.match(older.stdout, /--theme light\n.*--theme dark\n/su)
+    assert.doesNotMatch(older.stdout, /invalid value/u)
+    const olderIndex = JSON.parse(readFileSync(path.join(older.outputs.directory, comparisonIndex), 'utf8'))
+    assert.deepEqual(
+      olderIndex.projections[0].images.map(file => file.path),
+      ['teams.light.png', 'teams.dark.png'],
+    )
+    assert.deepEqual(olderIndex.projections[0].notes ?? [], index.projections[0].notes ?? [])
     rmSync(directory, {recursive: true, force: true})
   },
 )

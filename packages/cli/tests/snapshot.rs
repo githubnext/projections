@@ -272,6 +272,71 @@ fn snapshots_of_one_revision_are_identical_and_follow_size_scale_and_theme() {
     assert_eq!(fs::read(file("first.png")).unwrap(), first);
 }
 
+/// `--theme light,dark` lays the image out once and draws it in both themes, beside `--png`'s name: each image is the one
+/// drawn in its theme alone, the same size, for one revision, a comparison, and a workflow wider than the image, whose
+/// card is captured, measured and captured again wider (so its first capture's other theme is drawn before the page
+/// changes, and the image's from the page as it stands). Fitted to its content in dark alone, that workflow comes out a
+/// few pixels larger than in light, as the fit measures the drawn pixels; from one layout its dark image has the light
+/// one's size, and is the one drawn in dark at that size.
+#[test]
+fn both_themes_from_one_layout_are_each_the_image_drawn_alone() {
+    let Some(browser) = prerequisites("snapshot in both themes") else {
+        return;
+    };
+    let (repo, base, head) = repository();
+    jobs_projection(repo.path());
+    let output = tempfile::tempdir().unwrap();
+    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
+    let (before, after) = (file("before.json"), file("after.json"));
+    fs::write(&before, serde_json::to_vec(&workflow(60, 1)).unwrap()).unwrap();
+    fs::write(&after, serde_json::to_vec(&workflow(60, 2)).unwrap()).unwrap();
+    let range = format!("{base}..{head}");
+    let wide = [
+        "compare",
+        "--before-extraction",
+        &before,
+        "--after-extraction",
+        &after,
+        "-p",
+        "jobs",
+        "--focus",
+        "all",
+    ];
+    for (name, args, sized) in [
+        ("revision", &["show", &head, "-p", "files"][..], false),
+        ("comparison", &["compare", &range, "-p", "files"][..], false),
+        ("wide", &wide[..], true),
+    ] {
+        let both = cli(
+            repo.path(),
+            &browser,
+            &[args, &["--theme", "light,dark", "--png", &file(&format!("{name}.png"))]].concat(),
+        );
+        succeeded(&both);
+        assert!(!Path::new(&file(&format!("{name}.png"))).exists());
+        let read = |theme: &str| fs::read(file(&format!("{name}.{theme}.png"))).unwrap();
+        let (width, height) = dimensions(&read("light"));
+        assert_eq!(dimensions(&read("dark")), (width, height), "{name}");
+        let size = [width.to_string(), height.to_string()];
+        for theme in ["light", "dark"] {
+            let alone = file(&format!("{name}-{theme}-alone.png"));
+            let mut drawn = [args, &["--theme", theme, "--png", &alone]].concat();
+            if sized && theme == "dark" {
+                drawn.extend(["--width", &size[0], "--height", &size[1]]);
+            }
+            succeeded(&cli(repo.path(), &browser, &drawn));
+            if let Err(difference) = same_image(&read(theme), &fs::read(&alone).unwrap()) {
+                panic!("{name} in {theme} from one layout differs from it drawn alone: {difference}");
+            }
+        }
+        assert!(
+            same_image(&read("light"), &read("dark")).is_err(),
+            "{name}: the two themes are drawn alike"
+        );
+        assert_eq!(width > 1280, sized, "{name} is {width} px wide");
+    }
+}
+
 /// Waiting for a launch slot, while other processes start their browsers, doesn't spend the render's --timeout.
 #[test]
 fn waiting_for_a_launch_slot_leaves_the_render_its_whole_timeout() {
@@ -2249,6 +2314,8 @@ fn arguments_are_checked_before_any_work() {
     assert!(run(&["show", "HEAD", "-p", "files", "--fit"]).contains("--png"));
     assert!(run(&["show", "-p", "files", "--png", "x.png", "--matte", "white"]).contains("#rgb or #rrggbb"));
     assert!(run(&["show", "-p", "files", "--png", "x.png", "--frame", "none", "--matte", "#fff"]).contains("--frame card"));
+    assert!(run(&["show", "-p", "files", "--png", "x.png", "--theme", "light,light"]).contains("both once each"));
+    assert!(run(&["compare", "HEAD~1..HEAD", "-p", "files", "--frames", "x", "--theme", "light,dark"]).contains("one --theme"));
     assert!(
         run(&[
             "show",

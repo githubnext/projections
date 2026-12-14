@@ -63,8 +63,8 @@ guards.
 - `src/snapshot.mjs`: With `snapshots`, renders each listed projection from the
   collected documents with `projections snapshot --from` (no extractor runs
   again; no token in its environment): the projected commit's extractions, light
-  and dark, into `<id>.<theme>.png` plus a `snapshots.json` index. Failures are
-  warnings.
+  and dark from one layout (`--theme light,dark`), into `<id>.<theme>.png` plus
+  a `snapshots.json` index. Failures are warnings.
 - `src/publish.mjs`: The publish command. Checks each snapshot is the PNG its
   `snapshots.json` lists, then commits them through the Git database API (blobs,
   tree, commit, ref; never forced, no credentials on disk): a push to the
@@ -85,8 +85,8 @@ guards.
   producing CLI releases (ordered as semantic versioning orders them).
   `render.mjs` compares each projection's saved extractions
   (`compare --before-extraction --after-extraction`) and draws what changed,
-  light and dark, with the built-in renderer for its schema, outside any
-  repository; it writes `comparison.json` and a `snapshots.json`
+  light and dark from one layout, with the built-in renderer for its schema,
+  outside any repository; it writes `comparison.json` and a `snapshots.json`
   (`of: comparison`) for publish.
 - `src/pull-request/post.mjs`: The comment command. Checks `comparison.json`,
   skips a run the pull request has moved on from, and creates, updates or

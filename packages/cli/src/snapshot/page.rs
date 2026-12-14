@@ -52,6 +52,9 @@ pub async fn page(request: PageRequest) -> Result<Snapshot> {
         framed: false,
         missed: false,
         snapshot: false,
+        also: Vec::new(),
+        pending: None,
+        themed: Vec::new(),
         timeout: request.timeout,
         cancel: Arc::new(AtomicBool::new(false)),
     };

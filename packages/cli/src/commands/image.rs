@@ -17,7 +17,7 @@ use crate::{
     snapshot,
 };
 
-#[derive(Clone, Copy, ValueEnum)]
+#[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum Theme {
     Light,
     Dark,
@@ -55,7 +55,46 @@ pub enum FocusOn {
     All,
 }
 
+impl Theme {
+    fn name(self) -> &'static str {
+        match self {
+            Theme::Light => "light",
+            Theme::Dark => "dark",
+        }
+    }
+
+    fn snapshot(self) -> snapshot::Theme {
+        match self {
+            Theme::Light => snapshot::Theme::Light,
+            Theme::Dark => snapshot::Theme::Dark,
+        }
+    }
+}
+
+/// Where `--png FILE` writes the image in `theme` when it draws more than one: FILE's name with the theme before its
+/// extension, or at its end without one (`files.png` in dark is `files.dark.png`).
+fn themed_path(path: &Path, theme: Theme) -> PathBuf {
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    let name = match path.extension() {
+        Some(extension) => format!("{stem}.{}.{}", theme.name(), extension.to_string_lossy()),
+        None => format!("{stem}.{}", theme.name()),
+    };
+    path.with_file_name(name)
+}
+
 impl Png {
+    /// The images `--png` writes: one for each `--theme`, in its order, at FILE itself for one theme, else at
+    /// `themed_path`.
+    fn images(&self) -> Vec<(Theme, PathBuf)> {
+        let Some(path) = &self.png else {
+            return Vec::new();
+        };
+        match self.theme.as_slice() {
+            [theme] => vec![(*theme, path.clone())],
+            themes => themes.iter().map(|theme| (*theme, themed_path(path, *theme))).collect(),
+        }
+    }
+
     /// The viewport width: `--width`, else the narrowest a fitted snapshot is.
     fn width(&self) -> u32 {
         self.width.unwrap_or(snapshot::NARROWEST)
@@ -111,8 +150,18 @@ pub struct Png {
     /// Frames a second that --apng and --frames sample playback at
     #[arg(long, value_name = "FPS", default_value_t = 12.0, requires = "playback")]
     pub fps: f64,
-    #[arg(long, value_enum, default_value = "light", requires = "image")]
-    pub theme: Theme,
+    /// The theme to draw in, or both, comma-separated (light,dark): both lays the image out once, in the first, and
+    /// redraws it in the second at the same size rather than drawing it again from scratch; --png FILE then writes one
+    /// image for each, the theme before FILE's extension (--png files.png writes files.light.png and files.dark.png)
+    #[arg(
+        long,
+        value_enum,
+        value_name = "THEME",
+        value_delimiter = ',',
+        default_value = "light",
+        requires = "image"
+    )]
+    pub theme: Vec<Theme>,
     /// How the image frames the renderer's content
     #[arg(long, value_enum, default_value = "card", requires = "image")]
     pub frame: ImageFrame,
@@ -196,6 +245,14 @@ impl Drawn {
             .into()),
         }
     }
+
+    /// What drawing this and then `next` saved: the first incomplete image, if either is.
+    fn and(self, next: Drawn) -> Drawn {
+        match self {
+            Drawn::Complete => next,
+            incomplete => incomplete,
+        }
+    }
 }
 
 /// Writes an image to `path`, saying it did, and that it is incomplete when it isn't a `complete` capture.
@@ -264,10 +321,7 @@ pub(super) async fn draw_with(
         }),
         progress: png.progress,
         focus: png.focus(),
-        theme: match png.theme {
-            Theme::Light => snapshot::Theme::Light,
-            Theme::Dark => snapshot::Theme::Dark,
-        },
+        theme: png.theme[0].snapshot(),
         frame: match png.frame {
             ImageFrame::Card => snapshot::Frame::Card,
             ImageFrame::None => snapshot::Frame::None,
@@ -298,15 +352,28 @@ pub(super) async fn draw_with(
         }
         return Ok(Drawn::Complete);
     }
-    let path = png.png.as_ref().expect("an image output");
-    let rendered = snapshot::render(request).await?;
-    for notice in &rendered.notices {
+    let images = png.images();
+    let also: Vec<snapshot::Theme> = images[1..].iter().map(|(theme, _)| theme.snapshot()).collect();
+    let rendered = snapshot::render_themes(request, &also, &browser::Pool::single_use()).await?;
+    // Every theme's image has the first's notices and warnings: only what differs is said again.
+    let (first, _) = rendered.split_first().expect("an image for each theme");
+    for notice in &first.notices {
         eprintln!("projections: note: {notice}");
     }
-    for warning in rendered.warnings.iter().chain(&rendered.incomplete) {
+    for warning in &first.warnings {
         eprintln!("projections: warning: {warning}");
     }
-    save(path, &rendered.png, rendered.incomplete.is_none())
+    let mut drawn = Drawn::Complete;
+    for ((_, path), image) in images.iter().zip(&rendered) {
+        for notice in image.notices.iter().filter(|notice| !first.notices.contains(notice)) {
+            eprintln!("projections: note: {notice}");
+        }
+        if let Some(incomplete) = &image.incomplete {
+            eprintln!("projections: warning: {incomplete}");
+        }
+        drawn = drawn.and(save(path, &image.png, image.incomplete.is_none())?);
+    }
+    Ok(drawn)
 }
 
 /// Writes the HTML export of `request` to the new file `path`, saying how large it is.
@@ -392,6 +459,11 @@ fn check_drawing(png: &Png, comparison: bool) -> Result<()> {
         "--fps must be between 1 and 60"
     );
     ensure!(
+        png.theme.len() == 1 || (png.theme.len() == 2 && png.theme[0] != png.theme[1]),
+        "--theme names light or dark, or both once each"
+    );
+    ensure!(png.theme.len() == 1 || !png.plays(), "--frames and --apng draw one --theme");
+    ensure!(
         comparison || !matches!(png.focus, Some(FocusOn::Changes)),
         "--focus changes applies to comparisons"
     );
@@ -412,11 +484,17 @@ pub(super) fn ready_to_draw(png: &Png, comparison: Option<bool>) -> Result<()> {
             path.display()
         );
         ensure!(
-            ![&png.png, &png.frames, &png.apng].contains(&&Some(path.clone())),
+            png.images().iter().all(|(_, image)| image != path) && ![&png.frames, &png.apng].contains(&&Some(path.clone())),
             "--html and the image need different paths"
         );
     }
-    let images: Vec<&PathBuf> = [&png.png, &png.frames, &png.apng].into_iter().flatten().collect();
+    let images: Vec<PathBuf> = png
+        .images()
+        .into_iter()
+        .map(|(_, path)| path)
+        .chain(png.frames.clone())
+        .chain(png.apng.clone())
+        .collect();
     if images.is_empty() {
         return Ok(());
     }
@@ -427,7 +505,7 @@ pub(super) fn ready_to_draw(png: &Png, comparison: Option<bool>) -> Result<()> {
     if let Some(comparison) = comparison {
         check_drawing(png, comparison)?;
     }
-    for path in images {
+    for path in &images {
         ensure!(
             std::fs::symlink_metadata(path).is_err(),
             "{} already exists; images never overwrite files",

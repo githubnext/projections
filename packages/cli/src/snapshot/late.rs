@@ -22,9 +22,12 @@ pub(super) fn as_it_stands(browser: &mut Browser, session: &str, options: &Captu
     let shot = browser.call("Page.captureScreenshot", parameters, Some(session), deadline)?;
     let png = browser::base64_decode(shot["data"].as_str().context("No screenshot data")?)?;
     ensure!(png.starts_with(b"\x89PNG\r\n\x1a\n"), "The browser returned no PNG");
-    if let readiness::Readiness::Failed(message) =
-        readiness::readiness(&page_state(browser, session, deadline)?, options.width, options.height)
-    {
+    if let readiness::Readiness::Failed(message) = readiness::readiness(
+        &page_state(browser, session, deadline)?,
+        options.width,
+        options.height,
+        options.theme,
+    ) {
         return Err(readiness::PageFailed(message).into());
     }
     Ok(png)
@@ -52,7 +55,13 @@ pub(super) fn instead(browser: &mut Browser, session: &str, options: &Capture, e
 pub(super) fn past(error: anyhow::Error, options: &Capture, deadline: Instant) -> anyhow::Error {
     let past = Instant::now() >= deadline && !options.cancel.load(Ordering::SeqCst);
     readiness::out_of_time(error, past, || {
-        readiness::unready(&readiness::Mark::default(), options.width, options.height, options.timeout)
+        readiness::unready(
+            &readiness::Mark::default(),
+            options.width,
+            options.height,
+            options.theme,
+            options.timeout,
+        )
     })
 }
 
@@ -77,7 +86,15 @@ mod tests {
     /// one saying it was kept; cancelled, or with the page failed, it saves nothing.
     #[test]
     fn a_widening_out_of_time_keeps_the_narrower_image() {
-        let late = || readiness::unready(&readiness::Mark::default(), 2560, 800, Duration::from_secs(60));
+        let late = || {
+            readiness::unready(
+                &readiness::Mark::default(),
+                2560,
+                800,
+                super::super::Theme::Light,
+                Duration::from_secs(60),
+            )
+        };
         let resize_late = || {
             readiness::out_of_time(
                 anyhow::anyhow!("The browser did not answer Emulation.setDeviceMetricsOverride in time"),

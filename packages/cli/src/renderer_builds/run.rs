@@ -87,6 +87,8 @@ impl RendererBuilds {
             // Its own process group, so stopping it stops the bundler npm started.
             command.process_group(0);
         }
+        // The bundle it writes is no longer the one the record says was built.
+        self.forget_record(package);
         let mut child = match command.spawn() {
             Ok(child) => child,
             Err(error) => {
@@ -131,8 +133,9 @@ impl RendererBuilds {
         self.bump();
     }
 
-    /// One line of a run's output: kept, and read for the build's state. A build that starts again (a watcher's) is
-    /// building from its sources as they are now; one that built saves what it built from.
+    /// One line of a run's output: kept, and read for the build's state. A watcher that starts building again is
+    /// building from its sources as they are now, and one that built saves what it built from; a one-shot build saves
+    /// its record only once it exits successfully (`ended`), since a stage's success line isn't the build's.
     fn line(&self, projection: &str, run: u64, line: &str) {
         self.keep(projection, run, line, true);
     }
@@ -145,7 +148,7 @@ impl RendererBuilds {
     fn keep(&self, projection: &str, run: u64, line: &str, read: bool) {
         let line: String = line.chars().take(MAX_LINE).collect();
         let sequence = self.bump();
-        let (before, after) = {
+        let (before, after, watch) = {
             let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
             let Some(build) = builds.get_mut(projection).filter(|build| build.run == run) else {
                 return;
@@ -158,18 +161,24 @@ impl RendererBuilds {
             while build.lines.len() > MAX_LINES {
                 build.lines.pop_front();
             }
-            (before, build.state.phase)
+            (before, build.state.phase, build.state.script.as_deref() == Some("watch"))
         };
-        if before != after && after == Phase::Building {
+        if !watch || before == after {
+            return;
+        }
+        if after == Phase::Building {
+            if let Some(package) = self.package(projection, run) {
+                self.forget_record(&package);
+            }
             self.rescan_inputs(projection, run);
         }
-        if before != after && after == Phase::Built {
+        if after == Phase::Built {
             self.save_record(projection, run);
         }
     }
 
     fn ended(self: &Arc<Self>, projection: &str, run: u64, code: Option<i32>, definition: &Value, package: &str) {
-        let (again, built) = {
+        let (again, saved) = {
             let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
             let Some(build) = builds.get_mut(projection).filter(|build| build.run == run) else {
                 return;
@@ -177,12 +186,8 @@ impl RendererBuilds {
             build.pid = None;
             build.exit = Some(code.unwrap_or(-1));
             // A build that exits before saying it built failed (a watch ends only when stopped).
-            let mut built = false;
             match code {
-                Some(0) if build.state.phase == Phase::Building => {
-                    build.state.phase = Phase::Built;
-                    built = true;
-                }
+                Some(0) if build.state.phase == Phase::Building => build.state.phase = Phase::Built,
                 Some(0) => {}
                 _ if build.state.phase != Phase::Failed => {
                     build.state.phase = Phase::Failed;
@@ -196,9 +201,11 @@ impl RendererBuilds {
                 }
                 _ => {}
             }
-            (std::mem::take(&mut build.again), built)
+            // A one-shot build that exited successfully built its bundle from the sources it started with.
+            let saved = code == Some(0) && build.state.phase == Phase::Built && build.state.script.as_deref() != Some("watch");
+            (std::mem::take(&mut build.again), saved)
         };
-        if built {
+        if saved {
             self.save_record(projection, run);
         }
         self.bump();

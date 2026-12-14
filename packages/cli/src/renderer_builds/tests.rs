@@ -490,3 +490,34 @@ fn a_successful_build_s_sources_decide_whether_opening_again_builds() {
     later.event("map", &definition, "opened").unwrap();
     assert_eq!(later.state("map"), None);
 }
+
+#[test]
+fn a_one_shot_build_s_record_is_the_sources_it_started_with_saved_only_once_it_succeeds() {
+    let root = tempfile::tempdir().unwrap();
+    let package = root.path().join("r");
+    std::fs::create_dir_all(package.join("node_modules")).unwrap();
+    std::fs::create_dir_all(package.join("src")).unwrap();
+    std::fs::write(package.join("src/a.ts"), "x").unwrap();
+    let script = |script: &str| {
+        std::fs::write(package.join("package.json"), json!({"scripts": {"build": script}}).to_string()).unwrap();
+    };
+    let saved = || record::read(&root.path().join("records"), &package);
+    let builds = builds(root.path(), true);
+    let definition = json!({"renderer": {"bundle": "r/dist"}});
+    // Two stages, the second after a source changed under the first: the bundle holds what the first stage read.
+    script(
+        "node -e \"const fs = require('fs'); fs.mkdirSync('dist', {recursive: true}); fs.writeFileSync('dist/index.html', 'built'); console.log('built in 1ms'); fs.writeFileSync('src/a.ts', 'edited'); console.log('build started...'); console.log('built in 1ms')\"",
+    );
+    let started = builds.scan(&renderer_sources(&definition));
+    builds.event("map", &definition, "saved").unwrap();
+    let built = wait_for(&builds, |build| build["exit"].is_number());
+    assert_eq!(built["phase"], "built", "{built}");
+    assert_eq!(saved(), Some(started.digest));
+    // A success line, then a failure: no record, not even the last one.
+    script("node -e \"console.log('built in 1ms'); process.exit(1)\"");
+    builds.event("map", &definition, "saved").unwrap();
+    let failed = wait_for(&builds, |build| build["run"] == 2 && build["exit"].is_number());
+    assert_eq!(failed["phase"], "failed", "{failed}");
+    assert_eq!(saved(), None);
+    builds.stop_all();
+}

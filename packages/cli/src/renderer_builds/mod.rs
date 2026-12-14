@@ -307,9 +307,16 @@ impl RendererBuilds {
             projection,
             run,
             &format!(
-                "Can't tell whether the renderer's sources changed ({reason}): save one to rebuild, or declare narrower renderer.sources."
+                "Can't tell whether the renderer's sources changed ({reason}): open the projection again or save a source in VS Code to rebuild, or declare narrower renderer.sources."
             ),
         );
+    }
+
+    /// Forgets a renderer package's record: a build is writing its bundle, which is no longer what the record built.
+    fn forget_record(&self, package: &str) {
+        if let Some(records) = &self.records {
+            record::remove(records, &self.root.join(package));
+        }
     }
 
     /// Saves the inputs of a run that built as the renderer's record, if they were scanned completely.
@@ -330,7 +337,17 @@ impl RendererBuilds {
         }
     }
 
-    /// A watcher started building again: what it reads now is what it builds from.
+    /// The renderer package a run builds.
+    fn package(&self, projection: &str, run: u64) -> Option<String> {
+        let builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
+        builds
+            .get(projection)
+            .filter(|build| build.run == run)
+            .and_then(|build| build.state.package.clone())
+    }
+
+    /// A watcher started building again: what it reads now is what it builds from. A one-shot build keeps the sources
+    /// it started with, whatever stages its output reports.
     fn rescan_inputs(&self, projection: &str, run: u64) {
         let paths = {
             let builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());

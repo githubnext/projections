@@ -25,6 +25,11 @@ pub(super) fn read(directory: &Path, package: &Path) -> Option<String> {
     current.then(|| record["digest"].as_str().map(str::to_owned)).flatten()
 }
 
+/// Forgets the package's record, as a build starts writing its bundle.
+pub(super) fn remove(directory: &Path, package: &Path) {
+    let _ = std::fs::remove_file(file(directory, package));
+}
+
 /// Saves the digest of the sources the package's build read.
 pub(super) fn write(directory: &Path, package: &Path, digest: &str) -> std::io::Result<()> {
     std::fs::create_dir_all(directory)?;

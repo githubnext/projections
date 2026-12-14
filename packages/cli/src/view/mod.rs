@@ -274,7 +274,7 @@ struct Shared {
     port: u16,
     /// A second descriptor of its listening socket, to hand to a viewer replacing it in place ([`handover`]). Dropped
     /// as it stops, so its port is free once its server ends.
-    listener: Mutex<Option<std::net::TcpListener>>,
+    listener: Mutex<handover::Spare>,
     /// This server's own random name: a page that reconnects to another server at the same URL (one started with
     /// --trust replacing it) loads afresh, rather than keep what it learned from the last one.
     instance: String,
@@ -335,7 +335,7 @@ impl Viewer {
                 .clone()
                 .unwrap_or_else(|| DEFAULT_FRAME_ANCESTORS.to_owned()),
             port,
-            listener: Mutex::new(Some(spare)),
+            listener: Mutex::new(handover::Spare::new(spare)),
             instance: instance.iter().map(|byte| format!("{byte:02x}")).collect(),
             views: NamedViews::new(options.definition_revision.clone()),
             activity: Mutex::new(Instant::now()),
@@ -458,7 +458,7 @@ fn shown_projections(shared: &Shared) -> Vec<String> {
 /// Stops the server, whether or not its shutdown is being awaited yet, and removes its launch pages
 /// ([`launch::forget`]): a page that never connected has no viewer to reach. It no longer hands its socket over.
 fn stop(shared: &Shared) {
-    drop(shared.listener.lock().unwrap_or_else(|e| e.into_inner()).take());
+    shared.listener.lock().unwrap_or_else(|e| e.into_inner()).close();
     if !shared.closing.send_replace(true) {
         launch::forget_cached(&shared.token);
     }

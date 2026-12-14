@@ -6,7 +6,8 @@
 //! and the open pages carry on. On Unix the descriptor goes over a Unix socket in an owner-only temporary directory of
 //! the replacement's (`SCM_RIGHTS`); on Windows the viewer duplicates the socket for the replacement's process
 //! (`WSADuplicateSocketW`) and answers with what the replacement makes its own descriptor from. A viewer hands its
-//! socket over once: a second replacement asking meanwhile is refused ([`HandedOver`]), so two never serve one URL.
+//! socket to one replacement at a time: another asking while that one's process runs is refused ([`HandedOver`]), so
+//! two never serve one URL, and one that failed and exited doesn't keep the next from replacing it.
 
 use std::{
     net::{Ipv4Addr, SocketAddr, TcpListener},
@@ -31,7 +32,7 @@ pub struct Handover {
     pub token: String,
 }
 
-/// Why a viewer refused a handover: it already handed its socket to another replacement.
+/// Why a viewer refused a handover: it handed its socket to another replacement, whose process still runs.
 #[derive(Debug)]
 pub struct HandedOver;
 
@@ -76,21 +77,46 @@ async fn request(record: &Record, input: &Value) -> Result<Value> {
     Ok(answer)
 }
 
-/// Hands this viewer's listening socket (its second descriptor of it) to the process the request `input` names, as
-/// [`HANDOVER`] asks; the answer to send it. Only once: the viewer keeps serving until it is stopped, but has nothing
-/// more to hand over.
-pub(super) fn give(shared: &Shared, input: &Value) -> Result<Value, (StatusCode, String)> {
-    let mut spare = shared.listener.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(listener) = spare.take() else {
-        if *shared.closing.borrow() {
-            return Err((StatusCode::SERVICE_UNAVAILABLE, "The viewer is stopping".to_owned()));
+/// A viewer's side of a handover: a second descriptor of its listening socket, and the process it last handed it to.
+pub(super) struct Spare {
+    listener: Option<TcpListener>,
+    successor: Option<u32>,
+}
+
+impl Spare {
+    pub(super) fn new(listener: TcpListener) -> Self {
+        Self {
+            listener: Some(listener),
+            successor: None,
         }
-        return Err((StatusCode::CONFLICT, HandedOver.to_string()));
+    }
+
+    /// Drops the descriptor, as the viewer stops, so its port is free once its server ends.
+    pub(super) fn close(&mut self) {
+        self.listener = None;
+    }
+}
+
+/// Hands this viewer's listening socket (its second descriptor of it) to the process the request `input` names, as
+/// [`HANDOVER`] asks; the answer to send it. The viewer keeps serving until it is stopped, and refuses another
+/// replacement while the process it handed the socket to runs.
+pub(super) fn give(shared: &Shared, input: &Value) -> Result<Value, (StatusCode, String)> {
+    let pid = input["pid"]
+        .as_u64()
+        .and_then(|pid| u32::try_from(pid).ok())
+        .filter(|pid| *pid != 0)
+        .ok_or_else(|| (StatusCode::BAD_REQUEST, "Name the process to hand it to".to_owned()))?;
+    let mut spare = shared.listener.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(listener) = &spare.listener else {
+        return Err((StatusCode::SERVICE_UNAVAILABLE, "The viewer is stopping".to_owned()));
     };
-    platform::give(&listener, input).map_err(|error| {
-        *spare = Some(listener);
-        (StatusCode::BAD_REQUEST, format!("The viewer can't hand over its socket: {error:#}"))
-    })
+    if spare.successor.is_some_and(super::registry::process_alive) {
+        return Err((StatusCode::CONFLICT, HandedOver.to_string()));
+    }
+    let answer = platform::give(listener, pid, input)
+        .map_err(|error| (StatusCode::BAD_REQUEST, format!("The viewer can't hand over its socket: {error:#}")))?;
+    spare.successor = Some(pid);
+    Ok(answer)
 }
 
 #[cfg(unix)]
@@ -101,7 +127,10 @@ mod platform {
         net::TcpListener,
         os::{
             fd::{AsRawFd, FromRawFd, OwnedFd, RawFd},
-            unix::net::{UnixListener, UnixStream},
+            unix::{
+                fs::PermissionsExt,
+                net::{UnixListener, UnixStream},
+            },
         },
         path::Path,
     };
@@ -111,6 +140,8 @@ mod platform {
 
     use super::{HANDOVER_LIMIT, Record, request};
 
+    /// The replacement's temporary directory's mode: only its owner can reach the Unix socket in it.
+    const OWNER_ONLY: u32 = 0o700;
     /// The Unix socket's name in the replacement's temporary directory: short, since a Unix socket's whole path is
     /// limited to about a hundred bytes.
     const SOCKET_NAME: &str = "s";
@@ -139,20 +170,21 @@ mod platform {
     pub(super) async fn receive(record: &Record) -> Result<TcpListener> {
         let directory = tempfile::Builder::new()
             .prefix("projections-")
+            .permissions(std::fs::Permissions::from_mode(OWNER_ONLY))
             .tempdir()
             .context("Cannot make a directory for the handover")?;
         let path = directory.path().join(SOCKET_NAME);
         let socket = UnixListener::bind(&path).with_context(|| format!("Cannot listen at {}", path.display()))?;
         socket.set_nonblocking(true)?;
         let path = path.to_str().context("The handover's directory isn't Unicode")?;
-        request(record, &json!({"socket": path})).await?;
+        request(record, &json!({"socket": path, "pid": std::process::id()})).await?;
         // The viewer connected and sent the socket before it answered, so neither waits.
         let (stream, _) = socket.accept().context("The viewer didn't send its socket")?;
         Ok(TcpListener::from(receive_descriptor(&stream)?))
     }
 
-    /// Sends `listener` to the Unix socket the request names.
-    pub(super) fn give(listener: &TcpListener, input: &Value) -> Result<Value> {
+    /// Sends `listener` to the Unix socket the request names, the replacement's.
+    pub(super) fn give(listener: &TcpListener, _pid: u32, input: &Value) -> Result<Value> {
         let path = Path::new(input["socket"].as_str().context("Name the Unix socket to send it to")?);
         ensure!(path.is_absolute(), "The Unix socket's path isn't absolute");
         let stream = UnixStream::connect(path).with_context(|| format!("Cannot reach {}", path.display()))?;
@@ -281,13 +313,8 @@ mod platform {
         Ok(unsafe { TcpListener::from_raw_socket(socket as _) })
     }
 
-    /// Duplicates `listener` for the process the request names.
-    pub(super) fn give(listener: &TcpListener, input: &Value) -> Result<Value> {
-        let pid = input["pid"]
-            .as_u64()
-            .and_then(|pid| u32::try_from(pid).ok())
-            .filter(|pid| *pid != 0)
-            .context("Name the process to hand it to")?;
+    /// Duplicates `listener` for the process `pid`.
+    pub(super) fn give(listener: &TcpListener, pid: u32, _input: &Value) -> Result<Value> {
         let mut info = WSAPROTOCOL_INFOW::default();
         // SAFETY: `listener` is an open socket and `info` is room for the answer.
         if unsafe { WSADuplicateSocketW(listener.as_raw_socket() as SOCKET, pid, &mut info) } != 0 {

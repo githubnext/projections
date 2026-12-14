@@ -460,9 +460,10 @@ async fn a_viewer_hands_its_listening_socket_to_the_one_replacing_it() {
     .unwrap();
     assert_eq!(replacement.url(), url, "the replacement serves at the same URL");
     assert!(client::proves(&url, &token, limit).await);
-    // Once the replacement stops too, the port is free.
+    // Once the replacement stops too, the port is free (a process another test starts meanwhile may hold a copy for a
+    // moment, until it runs its program).
     replacement.close().await;
-    assert!(std::net::TcpListener::bind(("127.0.0.1", port)).is_ok());
+    wait_for("the port to be free", || std::net::TcpListener::bind(("127.0.0.1", port)).ok());
     service.close().await;
     let _ = fs::remove_dir_all(&root);
 }
@@ -963,6 +964,13 @@ fn a_stale_record_is_replaced_and_a_viewer_stops_or_is_replaced_with_trust() {
         "{}",
         String::from_utf8_lossy(&again.stderr)
     );
+
+    // A replacement that fails as it starts leaves the viewer as it was, and doesn't keep the next from replacing it.
+    let failed = projections(&["view", "--trust"])
+        .env("PROJECTIONS_INSPECTOR_ASSETS", root.join("missing"))
+        .output()
+        .unwrap();
+    assert!(!failed.status.success());
 
     // Asked for trust, the untrusted viewer is replaced at its URL, so its open pages reconnect, and load afresh. It
     // hands over its listening socket, so its port is never free for another process to take meanwhile.

@@ -9,6 +9,12 @@ import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
  * What the view says above the stage: the host's banner, which view is showing (for assistive technology), the
  * comparator (for About this projection), the renderer notice and the other notices.
  */
+/** What the view shows, as the live region announces it: the renderer, or the built-in table or text view. */
+function shownView(p: ProjectionController, view: ViewKind): string {
+  if (view === 'renderer' && p.renderer) return rendererLabel(p)
+  return view === 'table' ? 'Built-in table view' : 'Built-in text view'
+}
+
 export function ViewNotices({
   projection: p,
   props,
@@ -18,7 +24,7 @@ export function ViewNotices({
   props: Pick<VscodeProjectionViewProps, 'banner' | 'comparator' | 'rendererNotice'>
   view: ViewKind
 }) {
-  const active = view === 'renderer' && p.renderer ? rendererLabel(p) : view === 'table' ? 'Built-in table view' : 'Built-in text view'
+  const active = shownView(p, view)
   const otherNotices = viewNotices(p, Boolean(props.rendererNotice))
   const attributionLead = viewAttributionLead(p)
   return (

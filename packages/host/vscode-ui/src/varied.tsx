@@ -2,7 +2,7 @@ import {useState, type ReactNode} from 'react'
 import {generatedForm, type GeneratedField, type VariedField} from '@githubnext/projections-host'
 import {uiCodicons} from './codicons.js'
 import {Prose} from './prose.js'
-import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
+import {keyed, type WordRun} from '@githubnext/projections-renderer-sdk/presentation'
 import {shortValueKept, shortValueLength} from './constants.js'
 
 const short = (text: string) => (text.length > shortValueLength ? `${text.slice(0, shortValueKept)}…` : text)
@@ -79,6 +79,21 @@ function Passage({text, json, side}: {text: string | undefined; json: boolean; s
   )
 }
 
+/** The element a word diff's run is written in: as it is when both passages have it, struck when removed, else added. */
+const runElements: Record<WordRun['op'], 'span' | 'del' | 'ins'> = {same: 'span', removed: 'del', added: 'ins'}
+
+/** A generated value's word diff: the words both passages have, the removed ones struck and the added ones inserted. */
+function WordDiff({runs}: {runs: readonly WordRun[]}) {
+  return (
+    <p className="phv-generated-passage phv-generated-diff" data-word-diff="">
+      {keyed(runs, run => `${run.op}:${run.text}`).map(([key, run]) => {
+        const Run = runElements[run.op]
+        return <Run key={key}>{run.text}</Run>
+      })}
+    </p>
+  )
+}
+
 /**
  * One generated value (`RowDetails.generated`), in VS Code's hover style: its name, the quiet Generated mark (the
  * sparkle codicon) and its value. Regenerated from the same inputs, After's text with the pulse codicon, "Regenerated
@@ -134,29 +149,9 @@ export function GeneratedValue({field}: {field: GeneratedField}) {
           <span className="phv-muted phv-generated-why">
             <Prose>{form.words!}</Prose>
           </span>
-          {form.same ? (
-            <Passage text={form.after} json={form.json} />
-          ) : form.runs ? (
-            <Stack
-              active={shown ? 1 : 0}
-              first={pair}
-              second={
-                <p className="phv-generated-passage phv-generated-diff" data-word-diff="">
-                  {keyed(form.runs, run => `${run.op}:${run.text}`).map(([key, run]) =>
-                    run.op === 'same' ? (
-                      <span key={key}>{run.text}</span>
-                    ) : run.op === 'removed' ? (
-                      <del key={key}>{run.text}</del>
-                    ) : (
-                      <ins key={key}>{run.text}</ins>
-                    ),
-                  )}
-                </p>
-              }
-            />
-          ) : (
-            pair
-          )}
+          {form.same && <Passage text={form.after} json={form.json} />}
+          {!form.same && form.runs && <Stack active={shown ? 1 : 0} first={pair} second={<WordDiff runs={form.runs} />} />}
+          {!form.same && !form.runs && pair}
           {form.runs && <span className="phv-generated-note">{toggle('Word diff')}</span>}
         </>
       )}

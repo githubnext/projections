@@ -1201,6 +1201,9 @@ fn a_restarted_viewer_keeps_its_port_with_a_new_token_and_ports_are_never_silent
     {
         use std::os::unix::fs::PermissionsExt;
         assert_eq!(fs::metadata(&kept).unwrap().permissions().mode() & 0o777, 0o600);
+        // So is the lock its record is written under: another user holding it would block every viewer.
+        let lock = registry::path_in(&cache, &top, "").with_extension("lock");
+        assert_eq!(fs::metadata(&lock).unwrap().permissions().mode() & 0o777, 0o600);
     }
     // Asked for another port while it runs on its own: refused, saying what to do.
     let other = free_port();

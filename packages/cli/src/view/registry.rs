@@ -111,10 +111,15 @@ fn locked<T>(root: &Path, then: impl FnOnce(&Path) -> Result<T>) -> Result<T> {
     let directory = file.parent().context("The viewer's record has no directory")?;
     crate::cache::private_directory(directory.parent().unwrap_or(directory))?;
     crate::cache::private_directory(directory)?;
-    let lock = std::fs::OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .write(true)
+    let mut options = std::fs::OpenOptions::new();
+    options.create(true).truncate(false).write(true);
+    // Owner-only, like the record: another user who could open it could hold the lock and block every viewer.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let lock = options
         .open(file.with_extension("lock"))
         .context("Cannot lock the viewer's record")?;
     lock.lock().context("Cannot lock the viewer's record")?;

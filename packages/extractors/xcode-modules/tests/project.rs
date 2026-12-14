@@ -168,7 +168,13 @@ fn a_package_reference_without_isa_leaves_its_product_unresolved() {
     let extraction = edited(|project| {
         let isa = "isa = XCLocalSwiftPackageReference;";
         assert!(project.contains(isa));
-        project.replace(isa, "")
+        // Another reachable package declares Telemetry. It must not stand in for the incomplete reference.
+        let end = "/* End XCLocalSwiftPackageReference section */";
+        assert!(project.contains(end));
+        project.replace(isa, "").replace(
+            end,
+            "000000000000000000000001 = {isa = XCLocalSwiftPackageReference; relativePath = Packages/Telemetry;};\n/* End XCLocalSwiftPackageReference section */",
+        )
     });
     find(&extraction["entities"], |entity| entity["id"] == APP, "application");
     find(

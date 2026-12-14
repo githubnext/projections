@@ -32,9 +32,9 @@ pub(crate) fn products(cx: &Context, project: &Project, target: &Map<String, Val
             let product = dependency.get("productName")?.as_str()?.to_owned();
             let reference = project.follow(dependency, "package").map(|(_, reference)| reference);
             let package = reference.and_then(|reference| package(cx, project, reference));
-            // An explicit local reference must not be rebound to a different package of the same product name.
-            let infer_local =
-                reference.is_none_or(|reference| reference.get("isa").and_then(Value::as_str) != Some("XCLocalSwiftPackageReference"));
+            // An explicit package reference, even one that can't be read, must not be rebound to a different package
+            // of the same product name: only a product listed without one is attributed by its name.
+            let infer_local = !dependency.contains_key("package");
             Some(ProductDependency {
                 product,
                 package,

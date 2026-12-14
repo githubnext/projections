@@ -7,6 +7,7 @@
  */
 import type {CheckStep} from '@githubnext/projections-schemas'
 import type {ListedFile} from './comparator-tests/wire.js'
+import {checkStatusRank} from './constants.ts'
 
 /** A step of `projections check`, as the `check` tool reports it: the CLI's step, without its details. */
 export type CheckStepSummary = Pick<CheckStep, 'id' | 'title' | 'status'> & Partial<Pick<CheckStep, 'message'>>
@@ -127,7 +128,7 @@ export interface CheckOutcome {
 }
 
 /** How much each check status weighs when an item's steps combine: the worst decides. */
-const statusRank = {fail: 3, warn: 2, pass: 1, skip: 0} as const satisfies Record<CheckStepSummary['status'], number>
+const statusRank = checkStatusRank satisfies Record<CheckStepSummary['status'], number>
 
 /** A step's status as the check reports it; one this version doesn't know counts as skipped. */
 export function checkStatus(status: unknown): CheckStepSummary['status'] {

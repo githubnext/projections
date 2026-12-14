@@ -1,6 +1,7 @@
 import {accessSync, chmodSync, constants, existsSync} from 'node:fs'
 import {join} from 'node:path'
 import type {RunnerInfo} from '../runner.ts'
+import {executableMode} from '../constants.ts'
 
 /** Where the `projections` executable came from. */
 export type CliSource = 'bundled' | 'setting' | 'environment' | 'development' | 'path'
@@ -55,7 +56,7 @@ export function ensureExecutable(path: string) {
   try {
     accessSync(path, constants.X_OK)
   } catch {
-    chmodSync(path, 0o755)
+    chmodSync(path, executableMode)
   }
 }
 
@@ -68,7 +69,7 @@ export const supportedProtocols = [1]
  * any compatible release.
  */
 export function compatibleVersion(extension: string, cli: string): boolean {
-  const parse = (version: string) => /^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/u.exec(version.trim())?.slice(1, 4).map(Number)
+  const parse = (version: string) => /^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/u.exec(version.trim())?.slice(1).map(Number)
   const [a, b] = [parse(extension), parse(cli)]
   if (!a || !b) return false
   return a[0] === b[0] && (a[0] !== 0 || a[1] === b[1])

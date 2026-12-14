@@ -3,6 +3,7 @@
 // notification carried (the changes rule).
 import type {Lease} from '../backends.js'
 import type {ChangeRecord, WorkingIdentity} from '../staleness.js'
+import {statusNotFound, statusOk} from '../constants.ts'
 
 export class WorkingIdentities {
   /** Whether the backend answers `GET /api/identity`; unknown until asked. */
@@ -26,11 +27,11 @@ export class WorkingIdentities {
         const runner = await this.lease.current()
         const response = await runner.request({method: 'GET', path: `/api/identity?projection=${encodeURIComponent(projection)}`})
         const body = response.body as Partial<WorkingIdentity> | null
-        if (response.status === 200 && typeof body?.tree === 'string') {
+        if (response.status === statusOk && typeof body?.tree === 'string') {
           this.supported = true
           return body as WorkingIdentity
         }
-        if (response.status === 404 && this.supported === undefined) this.supported = false
+        if (response.status === statusNotFound && this.supported === undefined) this.supported = false
       } catch {
         // The changes rule, below.
       }

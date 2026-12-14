@@ -6,6 +6,7 @@ import {parseScenarios, scenariosFor} from './develop-model.js'
 import type {BundledDocs} from './docs.js'
 import type {QuickPicks} from './pickers.js'
 import type {Sidebar} from './sidebar.js'
+import {filesFound} from './constants.ts'
 
 /** How the workspace's file system reads a folder's project, for `definition-layout.ts`. */
 function workspaceReader(folder: vscode.WorkspaceFolder): LayoutReader {
@@ -47,7 +48,7 @@ async function rendererScenarios(folder: vscode.WorkspaceFolder, definition: Par
   for (const uri of await vscode.workspace.findFiles(
     new vscode.RelativePattern(folder, '**/scenarios.json'),
     '**/{node_modules,.git,dist}/**',
-    50,
+    filesFound,
   )) {
     const text = await vscode.workspace.fs.readFile(uri).then(
       bytes => new TextDecoder().decode(bytes),

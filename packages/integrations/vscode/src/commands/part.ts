@@ -2,6 +2,7 @@ import * as vscode from 'vscode'
 import type {QuickPicks} from '../pickers.js'
 import {definitionFile} from '../projection-sources.js'
 import {definitionEntry} from '../projections/definition-entry.js'
+import {filesFound} from '../constants.ts'
 
 /**
  * A part's entry in the definition file, from the Configuration view (selected; an absent one, such as the default
@@ -39,7 +40,7 @@ export function partCommands(picks: QuickPicks): vscode.Disposable[] {
         const files = await vscode.workspace.findFiles(
           new vscode.RelativePattern(folder, '**/*.comparator.{yaml,yml}'),
           '**/{node_modules,.git,target,dist}/**',
-          50,
+          filesFound,
         )
         type Choice = vscode.QuickPickItem & {value?: string; options?: boolean}
         const choices: Choice[] = [

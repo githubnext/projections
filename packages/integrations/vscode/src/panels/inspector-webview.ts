@@ -23,6 +23,7 @@ import type {Runner} from '../runner.js'
 import type {Services} from '../services.js'
 import {pageLifecycle} from './page-lifecycle.js'
 import {resolveCommits} from '../cli-facts.js'
+import {controlTimeoutMs, maxCopiedText, maxTestHoldMs, nonceBytes, promptShortCommit, queuedMessages} from '../constants.ts'
 
 /**
  * A webview presenting a source's Inspector on its shared backend: the Inspector panel, or a projection tab. It relays
@@ -115,7 +116,7 @@ export class InspectorWebview {
       const hold = Number(process.env.PROJECTIONS_TEST_HOLD_BACKEND_MS ?? 0)
       if (hold > 0) {
         await new Promise(resolve => {
-          setTimeout(resolve, Math.min(hold, 60_000))
+          setTimeout(resolve, Math.min(hold, maxTestHoldMs))
         })
       }
       const runner = await this.lease.current()
@@ -164,7 +165,7 @@ export class InspectorWebview {
       assets: `${resource('inspector')}/`,
       engineWorker: resource('workers', 'engine.js'),
       comparatorWorker: resource('workers', 'comparator.js'),
-      nonce: randomBytes(18).toString('base64url'),
+      nonce: randomBytes(nonceBytes).toString('base64url'),
       view,
       page,
       ...this.pageConfig?.(),
@@ -184,7 +185,7 @@ export class InspectorWebview {
     if (this.bridge?.receive(message)) return
     if (!this.bridge && parseTransportMessage(message)) {
       // Before the backend is bound: kept until it is (bounded, as a page sends a handful).
-      if (this.queued.length < 1000) this.queued.push(message)
+      if (this.queued.length < queuedMessages) this.queued.push(message)
       return
     }
     const host = message as Partial<HostMessage> | null | undefined
@@ -215,7 +216,7 @@ export class InspectorWebview {
         void this.revealInScm(host.ref)
         return
       case 'copyText':
-        if (typeof host.text === 'string' && host.text.length <= 4 * 1024 * 1024) void vscode.env.clipboard.writeText(host.text)
+        if (typeof host.text === 'string' && host.text.length <= maxCopiedText) void vscode.env.clipboard.writeText(host.text)
         return
       case 'rendererFile': {
         const {id, path} = host as {id?: unknown; path?: unknown}
@@ -275,7 +276,7 @@ export class InspectorWebview {
       // The CLI resolves it, as it names every revision the extension shows.
       const [, commit] = await resolveCommits(await this.lease.current(), {after: checked})
       if (!commit) throw new Error(`${checked} is not a commit`)
-      const choice = await vscode.window.showInformationMessage(`${checked} is ${commit.slice(0, 12)}`, 'Copy commit')
+      const choice = await vscode.window.showInformationMessage(`${checked} is ${commit.slice(0, promptShortCommit)}`, 'Copy commit')
       if (choice) await vscode.env.clipboard.writeText(commit)
     } catch {
       void vscode.window.showWarningMessage(`Projections: ${checked} is not a commit in this repository`)
@@ -286,7 +287,7 @@ export class InspectorWebview {
    * Sends a command to the webview's Inspector handle once it is ready. It fails when the page doesn't answer within
    * `timeoutMs` of the call (waiting for the page included), when the page reloads before answering, or when it closes.
    */
-  control(message: ControlRequest, timeoutMs = 30_000): Promise<unknown> {
+  control(message: ControlRequest, timeoutMs = controlTimeoutMs): Promise<unknown> {
     const id = this.nextControl++
     return new Promise((resolve, reject) => {
       this.answers.set(id, {resolve, reject})

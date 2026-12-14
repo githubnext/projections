@@ -4,6 +4,17 @@
  */
 import type {ViewSide} from '@githubnext/projections-schemas/runner'
 import {countWords, plural} from './plural.ts'
+import {
+  daysBelow,
+  daysPerMonth,
+  daysPerWeek,
+  daysPerYear,
+  hoursPerDay,
+  minutesPerHour,
+  msPerSecond,
+  secondsPerMinute,
+  weeksBelowDays,
+} from './constants.ts'
 
 /** The repository's names for commits, from `GET /api/pairs`. */
 export interface RefNames {
@@ -21,16 +32,16 @@ export type SideLabel = ViewSide
 export function relativeAge(date: string | undefined, now: number = Date.now()): string | undefined {
   const time = date ? Date.parse(date) : NaN
   if (!Number.isFinite(time)) return undefined
-  const seconds = Math.max(0, Math.round((now - time) / 1000))
-  if (seconds < 60) return 'just now'
-  const minutes = Math.round(seconds / 60)
-  if (minutes < 60) return `${plural(minutes, countWords.minute)} ago`
-  const hours = Math.round(minutes / 60)
-  if (hours < 24) return `${plural(hours, countWords.hour)} ago`
-  const days = Math.round(hours / 24)
+  const seconds = Math.max(0, Math.round((now - time) / msPerSecond))
+  if (seconds < secondsPerMinute) return 'just now'
+  const minutes = Math.round(seconds / secondsPerMinute)
+  if (minutes < minutesPerHour) return `${plural(minutes, countWords.minute)} ago`
+  const hours = Math.round(minutes / minutesPerHour)
+  if (hours < hoursPerDay) return `${plural(hours, countWords.hour)} ago`
+  const days = Math.round(hours / hoursPerDay)
   if (days === 1) return 'yesterday'
-  if (days < 14) return `${days} days ago`
-  if (days < 60) return `${Math.round(days / 7)} weeks ago`
-  if (days < 365) return `${Math.round(days / 30)} months ago`
-  return `${plural(Math.round(days / 365), countWords.year)} ago`
+  if (days < daysBelow) return `${days} days ago`
+  if (days < weeksBelowDays) return `${Math.round(days / daysPerWeek)} weeks ago`
+  if (days < daysPerYear) return `${Math.round(days / daysPerMonth)} months ago`
+  return `${plural(Math.round(days / daysPerYear), countWords.year)} ago`
 }

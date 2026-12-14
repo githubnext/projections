@@ -13,9 +13,7 @@ import {
   type RulesKind,
 } from './rules-service.js'
 import {noop} from './noop.ts'
-
-/** How long typing pauses before a comparator file is checked again. */
-const diagnosticsDelayMs = 300
+import {diagnosticsDelayMs} from './constants.ts'
 
 const legend = new vscode.SemanticTokensLegend([...tokenTypes], [...tokenModifiers])
 

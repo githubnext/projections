@@ -10,14 +10,13 @@ import {TestState, type Watched} from './testing/state.js'
 import {applyTree} from './testing/tree.js'
 import {noop} from './noop.ts'
 import {comparatorTestsWatchGlob} from './definition-layout.js'
+import {statusOk, testRefreshMs} from './constants.ts'
 
 /** The projections a folder defines, by ID with their titles, and their changes (the side bar's models). */
 export interface ProjectionSource {
   projections: (folder: vscode.WorkspaceFolder) => Promise<{id: string; title: string}[]>
   readonly onDidChange: vscode.Event<void>
 }
-
-const refreshDelayMs = 250
 
 /**
  * Projections in VS Code's Testing view: one item per projection, whose children are its checks (`projections
@@ -70,7 +69,7 @@ export class ProjectionTests implements vscode.Disposable {
         clearTimeout(this.applying)
         this.applying = setTimeout(() => {
           for (const watched of this.watched.values()) void this.apply(watched)
-        }, refreshDelayMs)
+        }, testRefreshMs)
       }),
     )
     void this.scan(false)
@@ -139,7 +138,7 @@ export class ProjectionTests implements vscode.Disposable {
     const watched = this.watched.get(folder.uri.toString())
     if (!watched) return
     clearTimeout(watched.timer)
-    watched.timer = setTimeout(() => void this.refresh(folder), refreshDelayMs)
+    watched.timer = setTimeout(() => void this.refresh(folder), testRefreshMs)
   }
 
   /** Lists a folder's test files again, then applies its tree. */
@@ -149,7 +148,7 @@ export class ProjectionTests implements vscode.Disposable {
     try {
       const runner = await watched.lease.current()
       const response = await runner.request({method: 'GET', path: listPath})
-      if (response.status !== 200) throw new Error(refusalMessage(response.status, response.body))
+      if (response.status !== statusOk) throw new Error(refusalMessage(response.status, response.body))
       watched.files = parseListing(response.body)
     } catch (error) {
       this.output.warn(`Projection tests in ${folder.name}: ${error instanceof Error ? error.message : String(error)}`)

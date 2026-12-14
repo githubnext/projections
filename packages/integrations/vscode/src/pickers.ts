@@ -6,6 +6,7 @@ import type {PullRequest} from '@githubnext/projections-schemas/runner'
 import {pullRequestPair, pullRequests} from './cli-facts.js'
 import type {Services} from './services.js'
 import type {Sidebar} from './sidebar.js'
+import {statusOk} from './constants.ts'
 
 /** The quick picks the extension shows, which tests wait for and answer. */
 export class QuickPicks {
@@ -75,7 +76,7 @@ export async function chooseRevision(
   const model = services.sidebar.model(folder)
   const revisions = await services.withBackend(folder, async runner => {
     const response = await runner.request({method: 'GET', path: '/api/revisions?limit=30'})
-    return response.status === 200
+    return response.status === statusOk
       ? ((response.body as {revisions?: {ref?: string; title?: string; kind?: string; date?: string}[]}).revisions ?? [])
       : []
   })

@@ -27,8 +27,7 @@ import {PairSummaries} from './updates.js'
 import type {ChangeRecord, Staleness, WorkingIdentity} from './staleness.js'
 import type {TabSummary} from './projections/rows.js'
 import {noop} from './noop.ts'
-
-const refreshDelayMs = 300
+import {folderRefreshMs, keptRecords, statusOk} from './constants.ts'
 
 /** One workspace folder's projections, read from its shared backend and refreshed on its `changes` notifications. */
 export class FolderModel implements vscode.Disposable {
@@ -130,7 +129,7 @@ export class FolderModel implements vscode.Disposable {
 
   private schedule() {
     clearTimeout(this.timer)
-    this.timer = setTimeout(() => void (this.loading = this.refresh()), refreshDelayMs)
+    this.timer = setTimeout(() => void (this.loading = this.refresh()), folderRefreshMs)
   }
 
   async refresh(): Promise<void> {
@@ -145,10 +144,10 @@ export class FolderModel implements vscode.Disposable {
         definitionEdits(runner),
       ])
       if (generation !== undefined && !this.records.length) this.generation = Math.max(this.generation, generation)
-      if (definitions.status !== 200) throw new Error(readable(definitions.status, definitions.body))
+      if (definitions.status !== statusOk) throw new Error(readable(definitions.status, definitions.body))
       this.definitions = parseDefinitions(definitions.body)
-      this.candidates = explore.status === 200 ? parseCandidates(explore.body) : []
-      this.pairs = pairs.status === 200 ? parsePairs(pairs.body) : undefined
+      this.candidates = explore.status === statusOk ? parseCandidates(explore.body) : []
+      this.pairs = pairs.status === statusOk ? parsePairs(pairs.body) : undefined
       this.readCommitted(committedDefinitions(committed, Boolean(this.pairs?.refs?.head?.commit)))
       this.edits = edits.states
       this.editKeys = edits.keys
@@ -395,7 +394,7 @@ export class FolderModel implements vscode.Disposable {
   private record(params: unknown) {
     const record = changeRecord(params)
     if (!record) return
-    this.records = [...this.records, record].slice(-500)
+    this.records = [...this.records, record].slice(-keptRecords)
     this.generation = Math.max(this.generation, record.generation)
     // Kept counts for pairs not shown may no longer hold; the shown pair's tab says whether its result is out of date.
     this.summaries.keepOnly(this.pair)

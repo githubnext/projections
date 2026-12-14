@@ -1,3 +1,4 @@
+import {pagePollMs, probeTimerMs, probedBarText, probedFrames} from '../constants.ts'
 // What the page drew, for tests (the `probe` control): from its first paint, whether the web Inspector's empty state
 // ever showed and the loading indicators drawn; since the last reset, each distinct state it drew and its renderer
 // frames' messages.
@@ -57,7 +58,7 @@ function drawn(loading: number): Frame {
     mode: view?.getAttribute('data-mode') ?? null,
     status: view?.getAttribute('data-renderer-status') ?? null,
     comparison: view?.getAttribute('data-comparison-mode') ?? null,
-    bar: (document.querySelector('[data-summary-bar]')?.textContent ?? '').trim().slice(0, 120),
+    bar: (document.querySelector('[data-summary-bar]')?.textContent ?? '').trim().slice(0, probedBarText),
   }
 }
 
@@ -101,7 +102,7 @@ export function watchPage() {
     const key = JSON.stringify({...frame, t: 0})
     if (key === last) return
     last = key
-    if (frames.length < 2000) frames.push(frame)
+    if (frames.length < probedFrames) frames.push(frame)
   }
   const sample = () => {
     pending = false
@@ -120,7 +121,7 @@ export function watchPage() {
   }
   new MutationObserver(schedule).observe(document.documentElement, {subtree: true, childList: true, characterData: true, attributes: true})
   // The static page's bar appears by a CSS delay, not a mutation.
-  const tick = setInterval(schedule, 100)
-  setTimeout(() => clearInterval(tick), 30_000)
+  const tick = setInterval(schedule, pagePollMs)
+  setTimeout(() => clearInterval(tick), probeTimerMs)
   schedule()
 }

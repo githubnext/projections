@@ -18,6 +18,7 @@ import {
 import {byTitle} from '../projections/definitions.js'
 import {definitionDirectories, folderDefinitionPath} from '../definition-layout.js'
 import {CliError, title, type Wizard} from './wizard.js'
+import {statusOk} from '../constants.ts'
 
 /** The built-in extractors (from the CLI) and renderers (from the backend). */
 export async function builtins(wizard: Wizard, folder: vscode.WorkspaceFolder) {
@@ -25,7 +26,7 @@ export async function builtins(wizard: Wizard, folder: vscode.WorkspaceFolder) {
     wizard.runCli(folder, ['extractor', 'list', '--json']).then(stdout => parseExtractors(JSON.parse(stdout))),
     wizard.host.withBackend(folder, async runner => {
       const response = await runner.request({method: 'GET', path: '/api/renderers'})
-      if (response.status !== 200) throw new Error(`Could not list the built-in renderers (${response.status})`)
+      if (response.status !== statusOk) throw new Error(`Could not list the built-in renderers (${response.status})`)
       return parseRenderers(response.body)
     }),
   ])

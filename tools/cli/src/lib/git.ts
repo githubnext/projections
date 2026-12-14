@@ -70,13 +70,23 @@ const statuses: Record<string, string> = {
   '?': 'untracked',
 }
 
-/** Files under the workspace root changed since `base`, relative to it. Use `HEAD` to include only committed changes. */
-export function changedFiles(root: string, base: Base | undefined, through?: 'HEAD'): Change[] {
+/** Files under the workspace root changed since `base`, relative to it. A failed committed diff is undefined. */
+export function changedFiles(root: string, base: Base | undefined, through: 'HEAD'): Change[] | undefined
+export function changedFiles(root: string, base: Base | undefined): Change[]
+export function changedFiles(root: string, base: Base | undefined, through?: 'HEAD'): Change[] | undefined {
   const changes = new Map<string, string>()
-  const diff =
-    git(root, ['diff', '--relative', '--name-status', '--no-renames', base?.commit ?? 'HEAD', ...(through ? [through] : []), '--', '.']) ??
-    ''
-  for (const line of diff.split('\n')) {
+  const diff = git(root, [
+    'diff',
+    '--relative',
+    '--name-status',
+    '--no-renames',
+    base?.commit ?? 'HEAD',
+    ...(through ? [through] : []),
+    '--',
+    '.',
+  ])
+  if (through && diff === undefined) return undefined
+  for (const line of (diff ?? '').split('\n')) {
     const [status, path] = line.split('\t')
     if (status && path) changes.set(path, statuses[status.charAt(0)] ?? status)
   }

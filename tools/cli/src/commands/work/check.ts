@@ -16,7 +16,7 @@ import {
 export const preflightSchema = z
   .object({
     base: z.object({ref: z.string(), commit: z.string(), reason: z.string()}).nullable(),
-    committedFiles: z.number(),
+    committedFiles: z.number().nullable(),
     warnings: z.array(z.string()),
     waiting: z.array(z.object({gate: z.string(), workspace: z.string(), build: z.string(), recheck: z.string()})),
   })
@@ -110,11 +110,12 @@ export async function checkReport(root: string, options: CheckOptions, progress?
   }
 }
 
-function preflightReport(root: string, base: Base | undefined, results: readonly GateResult[]) {
-  const changes = base ? changedFiles(root, base, 'HEAD') : []
+export function preflightReport(root: string, base: Base | undefined, results: readonly GateResult[]) {
+  const changes = base ? changedFiles(root, base, 'HEAD') : undefined
   const warnings: string[] = []
   if (!base) warnings.push('No comparison base found. Pass --since with the pull request merge-base commit.')
-  if (changes.length && !hasPullRequestFragment(changes)) {
+  else if (!changes) warnings.push('The committed diff could not be checked for a changelog fragment. Check the git diff and try again.')
+  if (changes !== undefined && changes.length > 0 && !hasPullRequestFragment(changes)) {
     warnings.push(
       'The committed diff has no changelog fragment. Commit one or use the “no changelog” label on GitHub if users will not notice this change.',
     )
@@ -127,5 +128,5 @@ function preflightReport(root: string, base: Base | undefined, results: readonly
       recheck: `${TOOLS} check --fast --only ${result.gate}${base ? ` --since ${base.commit}` : ''}`,
     })),
   )
-  return {base: base ?? null, committedFiles: changes.length, warnings, waiting}
+  return {base: base ?? null, committedFiles: changes?.length ?? null, warnings, waiting}
 }

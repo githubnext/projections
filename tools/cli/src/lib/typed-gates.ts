@@ -113,7 +113,7 @@ export function lintPlan(context: GateContext): Plan {
   const {ready, note: waiting, waitingFor} = withCurrentDependencies(context, typed)
   const groups = [
     outside,
-    ...[...byUnit].map(([unit, paths]) => (ready.includes(unit) ? paths : paths.filter(path => /\.[cm]?js$/u.test(path)))),
+    ...[...byUnit].map(([unit, paths]) => (ready.includes(unit) ? paths : paths.filter(path => /\.[cm]?jsx?$/u.test(path)))),
   ].filter(group => group.length)
   const note = [configuration ? `the lint configuration changed: run npm run lint to lint everything` : undefined, waiting]
     .filter(Boolean)

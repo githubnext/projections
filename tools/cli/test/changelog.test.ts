@@ -7,7 +7,7 @@ import test from 'node:test'
 import {changelogProblems, hasPullRequestFragment, parseFragment, readFragments} from '../src/lib/changelog.ts'
 import {assembleChangelog, releaseFragments, renderSection} from '../src/lib/changelog-notes.ts'
 import {changelogReport} from '../src/commands/changelog.ts'
-import {checkReport} from '../src/commands/work/check.ts'
+import {checkReport, preflightReport} from '../src/commands/work/check.ts'
 import {distAllowance, notesLengthProblems, releaseBodyLimit, versionNotes} from '../src/lib/release-notes.ts'
 
 const fragment = (section: string, ...lines: string[]) => `---\nsection: ${section}\n---\n\n${lines.join('\n')}\n`
@@ -369,6 +369,17 @@ test('preflight checks what the branch would push against the selected base', as
   assert.match(withUpstreamBase.preflight.warnings[0] ?? '', /committed diff has no changelog fragment/u)
   git('commit', '--quiet', '-m', 'Add branch fragment')
   assert.deepEqual((await checkReport(root, {...options, since: upstream})).preflight?.warnings, [])
+})
+
+test('preflight distinguishes a failed committed diff from an empty one', t => {
+  const {root, base} = releaseRepository('0.3.1', {})
+  t.after(() => rmSync(root, {recursive: true, force: true}))
+  const comparison = {ref: 'base', commit: base, reason: '--since'}
+  assert.deepEqual(preflightReport(root, comparison, []).warnings, [])
+  assert.equal(preflightReport(root, comparison, []).committedFiles, 0)
+  const failed = preflightReport(root, {...comparison, commit: 'missing-commit'}, [])
+  assert.equal(failed.committedFiles, null)
+  assert.match(failed.warnings[0] ?? '', /committed diff could not be checked/u)
 })
 
 test('preflight exposes dependency skips and their exact follow-up commands without running a build', async t => {

@@ -108,8 +108,7 @@ so upstream changes don't count as your own. To inspect CI selection for the
 same comparison, run `npm run tools -- ci explain --base upstream/main`. For
 renderer changes, run a focused regression with
 `npm run tools -- test <workspace> --browser chromium-desktop --filter <name>`.
-If you changed CI selection, run
-`npm run tools -- test tools/cli --filter ci-plan`.
+If you changed CI selection, run `npm run tools -- test tools/cli`.
 
 ## Changing it
 

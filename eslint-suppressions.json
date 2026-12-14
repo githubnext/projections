@@ -507,9 +507,6 @@
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
     },
-    "constants/no-bare-numbers": {
-      "count": 31
-    },
     "no-nested-ternary": {
       "count": 1
     }
@@ -520,9 +517,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 33
     }
   },
   "packages/host/core/src/compare.ts": {

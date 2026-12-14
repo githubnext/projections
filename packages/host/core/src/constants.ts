@@ -13,6 +13,28 @@ export const frameSizeTolerance = 1
 export const raisedStep = 1.1
 export const headerStep = 1.12
 export const insetStep = 1.03
+/** The contrast text keeps against the surfaces it sits on: WCAG's AA minimum for body text. */
+export const textContrast = 4.5
+/** The contrast subtle text, edges, focus rings and chart colors keep: WCAG's minimum for non-text interface components. */
+export const edgeContrast = 3
+/** In light mode, a white card reads as a step above a tinted stage from this contrast with it, short of `raisedStep`. */
+export const whiteCardContrast = 1.04
+/** How much of the muted text subtle text keeps, mixed with the background. */
+export const subtleMix = 0.75
+/** How far a border the app doesn't draw is mixed from the background toward the text. */
+export const borderMix = 0.15
+/** How many times a fill is made more translucent before it is kept as it is, and how much opacity it keeps each time. */
+export const fillFadeTries = 20
+export const fillFade = 0.8
+/** The opacity of a muted border, of the accent's muted fill, and of its highlight in dark and light mode. */
+export const mutedBorderAlpha = 0.7
+export const accentMutedAlpha = 0.15
+export const highlightAlpha = {dark: 0.3, light: 0.2}
+/** How many categorical chart colors the token set has (`chart-1` to `chart-16`). */
+export const chartColors = 16
+/** A surface steps toward a color this much at a time, and at most this far (a quarter of the way), to reach its contrast. */
+export const surfaceStepIncrement = 0.01
+export const surfaceStepLimit = 0.25
 
 // attribution.ts
 
@@ -23,6 +45,30 @@ export const attributionNamedPathBytes = 256
 /** Versions are named in an attribution notice only when each is at most this many UTF-8 bytes. */
 export const attributionNamedVersionBytes = 64
 
+// color.ts
+
+/** The largest value an sRGB channel has: white's, and an opaque alpha's on a 0–255 scale. */
+export const channelMax = 255
+/** Hex colors are written in base 16; a short one (`#rgb`, `#rgba`) has at most 4 digits, and `#rrggbbaa` 8. */
+export const hexRadix = 16
+export const shortHexDigits = 4
+export const hexWithAlphaDigits = 8
+/** A color's channels: red, green and blue, then alpha (the fourth, its index the count of the others). */
+export const colorChannels = 3
+export const colorChannelsWithAlpha = 4
+/** What a percentage is divided by to read as a fraction. */
+export const percentScale = 100
+/** sRGB's transfer function, as WCAG 2 linearizes a channel: below the threshold a straight line, above it a power curve. */
+export const srgbLinearThreshold = 0.03928
+export const srgbLinearSlope = 12.92
+export const srgbGammaOffset = 0.055
+export const srgbGamma = 2.4
+/** WCAG 2's relative luminance weights of the linear red, green and blue channels. */
+export const luminanceWeights = {r: 0.2126, g: 0.7152, b: 0.0722}
+/** WCAG 2 adds this to each luminance in a contrast ratio, for the light a screen reflects. */
+export const contrastFlare = 0.05
+/** How many steps `ensureContrast` takes from a color toward its target, the first that reaches the contrast kept. */
+export const contrastSteps = 20
 // fit-plan/choose.ts
 
 /** A more spacious plan is chosen again only once the bar is this much wider than that plan needs, so it doesn't flicker. */

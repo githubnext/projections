@@ -727,6 +727,20 @@ test('a package installed under an npm alias says the name it is imported as und
     const timing = transitionTiming(changed.model, changed.schedule, new Map(changed.model.entities.map(item => [item.id, item])))
     assert.equal(importNote(timing.displayed(row, 1)), after)
   }
+  // A range update on the package in an earlier step leaves its subtitle to the alias's step.
+  const range = 'dependency:[".","dependencies","web-vitals"]'
+  const updated = extraction(
+    [declare('web-vitals', '^6.2.2', aliased.id), declare('web-vitals-soft-navs', 'npm:web-vitals@6.2.1', aliased.id)],
+    [aliased],
+  )
+  const model = await compare(alone, updated)
+  const [first] = scheduleSteps(model)
+  const separate = [range, alias].map((id, index) => ({...first, index, entities: [], relationships: [id]}))
+  const stepped = dependencyView(model, separate, new Set())
+  assert.deepEqual(
+    stepped.schedule.map(step => step.entities.includes('package:web-vitals')),
+    [false, true],
+  )
 })
 
 /** Relationships drawn through a card other than their own endpoints, at each progress. */

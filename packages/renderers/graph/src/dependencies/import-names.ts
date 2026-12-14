@@ -46,9 +46,11 @@ export function withImportNames(model: ComparisonModel, source: ComparisonModel 
   }
   const names = {before: new Map<string, Set<string>>(), after: new Map<string, Set<string>>()}
   const aliased = new Set<string>()
-  // The changed dependencies on each package, which may change the names it is imported under.
+  // The changed dependencies on each package that change the name it is imported under there, or move it from or to
+  // the package: a range update that keeps both is not one.
   const changes = new Map<string, Set<string>>()
   for (const row of source.relationships) {
+    const imports = {before: '', after: ''}
     for (const side of ['before', 'after'] as const) {
       const relationship = row[side]
       if (!relationship || membershipKinds.has(relationship.kind)) continue
@@ -59,7 +61,12 @@ export function withImportNames(model: ComparisonModel, source: ComparisonModel 
       const name = typeof alias === 'string' && alias.length > 0 ? alias : ownName(target)
       names[side].set(to, (names[side].get(to) ?? new Set()).add(name))
       if (name !== ownName(target)) aliased.add(to)
-      if (isChanged(row)) changes.set(to, (changes.get(to) ?? new Set()).add(row.id))
+      imports[side] = JSON.stringify([to, name])
+    }
+    if (!isChanged(row) || imports.before === imports.after) continue
+    for (const side of ['before', 'after'] as const) {
+      const to = row[side] && source.entityRow[side].get(row[side].to)
+      if (to !== undefined) changes.set(to, (changes.get(to) ?? new Set()).add(row.id))
     }
   }
   if (aliased.size === 0) return {model, inSteps: steps => [...steps]}

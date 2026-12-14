@@ -60,14 +60,15 @@ it was fetched from: its `source` (`registry`, `git`, `tarball`, `file` or
 `link`, and the registry or Git host, as scheme and host only, never a path or
 credentials) and a fingerprint of its `integrity` hash, never the hash itself.
 For pnpm, Yarn Berry and Bun, whose lockfiles don't record a registry package's
-URL, the registry comes from the repository's `.npmrc`, `.yarnrc.yml` or
-`bunfig.toml`. Both record the package's `name`, which an ID may encode (a
-second installed version is `package:<name>@<line>`), so selecting by name
-covers every version. Declared dependencies (`dependencies`, `devDependencies`,
-`peerDependencies`, and `optionalDependencies`) become typed edges recording
-both the declared range and the resolved version. Because entity IDs exclude
-versions, an upgrade appears as a single modified package rather than a removal
-and an addition.
+URL, the registry comes from the repository's `.npmrc`, `pnpm-workspace.yaml`,
+`.yarnrc.yml` or `bunfig.toml`, and npm fetches a `registry.npmjs.org` URL from
+the registry `.npmrc` configures, as its `replace-registry-host` says. Both
+record the package's `name`, which an ID may encode (a second installed version
+is `package:<name>@<line>`), so selecting by name covers every version. Declared
+dependencies (`dependencies`, `devDependencies`, `peerDependencies`, and
+`optionalDependencies`) become typed edges recording both the declared range and
+the resolved version. Because entity IDs exclude versions, an upgrade appears as
+a single modified package rather than a removal and an addition.
 
 ## Options
 

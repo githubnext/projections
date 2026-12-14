@@ -20,11 +20,26 @@ interface PackageIntegrity {
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** A package's source (`data.source`), when it records one as `{kind, host?}`. */
-export function sourceOf(entity: Entity | undefined): PackageSource | undefined {
-  const source = entity?.data?.source
+/** A source as `data.source` or each of `data.sources` records it, `{kind, host?}`. */
+function readSource(source: unknown): PackageSource | undefined {
   if (!isRecord(source) || typeof source.kind !== 'string') return undefined
   return typeof source.host === 'string' ? {kind: source.kind, host: source.host} : {kind: source.kind}
+}
+
+/** A package's source (`data.source`, its first installed copy's), when it records one as `{kind, host?}`. */
+export function sourceOf(entity: Entity | undefined): PackageSource | undefined {
+  return readSource(entity?.data?.source)
+}
+
+/**
+ * Every source a package's installed copies came from: `data.sources` when its copies came from different sources,
+ * else its one `data.source`; none when it records none.
+ */
+export function sourcesOf(entity: Entity | undefined): PackageSource[] {
+  const sources = entity?.data?.sources
+  if (Array.isArray(sources)) return sources.flatMap(source => readSource(source) ?? [])
+  const source = sourceOf(entity)
+  return source ? [source] : []
 }
 
 function integrityOf(entity: Entity | undefined): PackageIntegrity | undefined {
@@ -40,11 +55,15 @@ function integrityOf(entity: Entity | undefined): PackageIntegrity | undefined {
  */
 export type SourceChangeKind = 'host' | 'kind' | 'contents'
 
-/** A package's source change, and the host it now comes from when no package of the base revision came from it. */
+/**
+ * A package's source change: the sources only the base revision's copies came from (`before`) and only the head's
+ * (`after`), each empty for a contents change, and a host it now comes from when no package of the base revision
+ * came from it.
+ */
 export interface SourceChange {
   change: SourceChangeKind
-  before: PackageSource
-  after: PackageSource
+  before: PackageSource[]
+  after: PackageSource[]
   newHost?: string
 }
 
@@ -52,36 +71,44 @@ export interface SourceChange {
 export function sourceHosts(model: ComparisonModel, side: 'before' | 'after'): ReadonlySet<string> {
   const hosts = new Set<string>()
   for (const row of model.entities) {
-    const host = sourceOf(row[side])?.host
-    if (host !== undefined) hosts.add(host)
+    for (const source of sourcesOf(row[side])) if (source.host !== undefined) hosts.add(source.host)
   }
   return hosts
 }
 
+/** Whether two sources may be the same: the same kind, and the same host where both know it. */
+function sameSource(a: PackageSource, b: PackageSource): boolean {
+  return a.kind === b.kind && (a.host === undefined || b.host === undefined || a.host === b.host)
+}
+
 /**
- * A modified package's source change, if its source changed (see `SourceChangeKind`), with `newHost` when the host it
- * now comes from is none of `baseHosts`, the hosts of the base revision's packages. Nothing when either revision
- * doesn't record a source, as an extraction from before sources were recorded doesn't; and a change of contents only
- * at the same version, under the same algorithm, since a new version always has new contents and a new algorithm
- * (another package manager) hashes the same contents differently.
+ * A modified package's source change, if its source changed (see `SourceChangeKind`): a source one revision's copies
+ * came from that none of the other's did, a `kind` change when the kinds differ, with `newHost` when a host it now
+ * comes from is none of `baseHosts`, the hosts of the base revision's packages. Nothing when either revision doesn't
+ * record a source, as an extraction from before sources were recorded doesn't; and a change of contents only at the
+ * same version, under the same algorithm, since a new version always has new contents and a new algorithm (another
+ * package manager) hashes the same contents differently.
  */
 export function sourceChange(row: EntityChange<Entity>, baseHosts?: ReadonlySet<string>): SourceChange | undefined {
   if (row.status !== 'modified') return undefined
-  const before = sourceOf(row.before),
-    after = sourceOf(row.after)
-  if (!before || !after) return undefined
-  const newHost = after.host !== undefined && baseHosts !== undefined && !baseHosts.has(after.host) ? {newHost: after.host} : {}
-  if (before.kind !== after.kind) return {change: 'kind', before, after, ...newHost}
-  if (before.host !== undefined && after.host !== undefined && before.host !== after.host) {
-    return {change: 'host', before, after, ...newHost}
+  const old = sourcesOf(row.before),
+    current = sourcesOf(row.after)
+  if (!old.length || !current.length) return undefined
+  const before = old.filter(source => !current.some(other => sameSource(source, other))),
+    after = current.filter(source => !old.some(other => sameSource(source, other)))
+  if (before.length || after.length) {
+    const kinds = (sources: PackageSource[]) => [...new Set(sources.map(source => source.kind))].toSorted().join(',')
+    const change: SourceChangeKind = kinds(old) === kinds(current) ? 'host' : 'kind'
+    const newHost = baseHosts && after.find(source => source.host !== undefined && !baseHosts.has(source.host))?.host
+    return {change, before, after, ...(newHost === undefined ? {} : {newHost})}
   }
   const version = versionOf(row.before)
   if (version === undefined || version !== versionOf(row.after)) return undefined
-  const old = integrityOf(row.before),
-    current = integrityOf(row.after)
-  if (!old || !current) return undefined
-  if (old.algorithm !== current.algorithm || old.fingerprint === current.fingerprint) return undefined
-  return {change: 'contents', before, after}
+  const was = integrityOf(row.before),
+    now = integrityOf(row.after)
+  if (!was || !now) return undefined
+  if (was.algorithm !== now.algorithm || was.fingerprint === now.fingerprint) return undefined
+  return {change: 'contents', before: [], after: []}
 }
 
 /** Each kind of source as a card says it. */
@@ -107,6 +134,9 @@ const sourceLineWords = {
   contents: 'Same version, different contents',
   newHost: 'Host new to this workspace',
 } as const
+
+/** What separates the sources of a package's copies on its card. */
+const sourceSeparator = ', '
 
 /** The scheme a host is shown without: the one nearly every registry uses. */
 const quietScheme = 'https://'
@@ -146,6 +176,8 @@ export function sourceStatus(change: SourceChange): StatusPart {
  */
 export function sourceLines(change: SourceChange): FieldLine[] {
   if (change.change === 'contents') return [{key: sourceLineWords.contents, summary: true}]
-  const moved: FieldLine = {key: sourceLineWords.changed, prose: true, before: sourceText(change.before), after: sourceText(change.after)}
+  // A package whose copies gained or lost a source keeps the others: the line has only the side that has one.
+  const text = (sources: PackageSource[]) => (sources.length ? sources.map(sourceText).join(sourceSeparator) : undefined)
+  const moved: FieldLine = {key: sourceLineWords.changed, prose: true, before: text(change.before), after: text(change.after)}
   return change.newHost === undefined ? [moved] : [moved, {key: sourceLineWords.newHost, summary: true}]
 }

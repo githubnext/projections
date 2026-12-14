@@ -2,7 +2,7 @@
 
 use super::{Builder, Entries, LOCKED_KINDS, Lockfile, Origin, Target, split_name};
 use crate::registries::Registries;
-use crate::source::{Integrity, classify};
+use crate::source::{Hash, classify};
 use anyhow::{Context, Result, ensure};
 use std::collections::BTreeMap;
 
@@ -99,7 +99,7 @@ pub(super) fn yarn_classic(text: &str, registries: &Registries) -> Result<Lockfi
             .or_else(|| entry.descriptors.first().and_then(|d| split_name(d)).map(|(_, range)| range));
         let origin = Origin {
             source: resolution.and_then(|resolution| classify(resolution, |host| registries.is_registry(host))),
-            integrity: entry.integrity.as_deref().and_then(Integrity::sri),
+            integrity: entry.integrity.as_deref().and_then(Hash::sri),
         };
         let package = builder.add(name, version, origin);
         for descriptor in &entry.descriptors {

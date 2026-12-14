@@ -91,21 +91,23 @@ pub(super) fn version_only(attributes: &[&str], comparison: &Value, before: &Val
     })
 }
 
-/// Data attributes that change whenever a version does: a package's integrity (workspace-dependencies' fingerprint of
-/// the hash its lockfile records), which is of each version's own contents. They move with a version, so a bump is
-/// still version-only, but never alone: the same version with other contents is a real change.
-const VERSION_ECHOES: &[&str] = &["integrity"];
+/// A package's integrity as workspace-dependencies records it, `{algorithm, fingerprint}`: a fingerprint of the hash
+/// its lockfile records, which is of each version's own contents, so it changes whenever the version does. Only this
+/// shape is an echo of the version: any other projection's `integrity` is its own data.
+fn integrity_fingerprint(item: &Value) -> bool {
+    let integrity = &item["data"]["integrity"];
+    integrity["algorithm"].is_string() && integrity["fingerprint"].is_string()
+}
 
-/// An item's two sides without the [`VERSION_ECHOES`] in their data when one of their version attributes moved.
+/// An item's two sides without their integrity fingerprints (see [`integrity_fingerprint`]) when one of their version
+/// attributes moved: a bump is still version-only, but the same version with other contents is a real change.
 fn without_echoes(versions: &Versions, old: &Value, new: &Value) -> (Value, Value) {
     let (mut old, mut new) = (old.clone(), new.clone());
     let moved = versions.attributes.iter().any(|key| old["data"][*key] != new["data"][*key]);
-    if moved {
+    if moved && integrity_fingerprint(&old) && integrity_fingerprint(&new) {
         for side in [&mut old, &mut new] {
             if let Some(data) = side.get_mut("data").and_then(Value::as_object_mut) {
-                for echo in VERSION_ECHOES {
-                    data.remove(*echo);
-                }
+                data.remove("integrity");
             }
         }
     }

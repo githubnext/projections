@@ -1371,3 +1371,82 @@ fn a_registry_configured_for_every_package_moves_every_package_s_host() {
     assert!(!head.to_string().contains("SECRET"));
     assert_eq!(comparison["changes"].as_array().unwrap().len(), 4, "{comparison:#}");
 }
+
+#[test]
+fn a_source_change_to_a_second_installed_copy_shows() {
+    // npm installs ms 2.1.3 twice: at the top level and nested under debug, each with its own `resolved`.
+    let lock = |nested: &str, integrity: &str| {
+        json!({"lockfileVersion":3,"packages":{
+            "":{"name":"app","dependencies":{"debug":"^4.3.4","ms":"2.1.3"}},
+            "node_modules/debug":{"version":"4.3.4","resolved":"https://registry.npmjs.org/debug/-/debug-4.3.4.tgz",
+                "integrity":"sha512-debug==","dependencies":{"ms":"2.1.3"}},
+            "node_modules/debug/node_modules/ms":{"version":"2.1.3","resolved":nested,"integrity":integrity},
+            "node_modules/ms":{"version":"2.1.3","resolved":"https://registry.npmjs.org/ms/-/ms-2.1.3.tgz","integrity":"sha512-ms=="}
+        }})
+        .to_string()
+    };
+    let manifest = r#"{"name":"app","dependencies":{"debug":"^4.3.4","ms":"2.1.3"}}"#.to_owned();
+    let files = |nested: &str, integrity: &str| vec![("package.json", manifest.clone()), ("package-lock.json", lock(nested, integrity))];
+    let public = "https://registry.npmjs.org/ms/-/ms-2.1.3.tgz";
+    let (base, head, comparison) = source_changes(
+        "npm-copies",
+        [
+            files(public, "sha512-ms=="),
+            files("https://npm.example.net/ms/-/ms-2.1.3.tgz", "sha512-msPrivate=="),
+        ],
+    );
+    assert_eq!(data(&base, "ms").get("sources"), None);
+    // In lockfile order: npm's nested copy's key sorts first.
+    assert_eq!(
+        data(&head, "ms")["sources"],
+        json!([{"kind":"registry","host":PRIVATE},{"kind":"registry","host":"https://registry.npmjs.org"}])
+    );
+    assert_ne!(data(&base, "ms")["integrity"], data(&head, "ms")["integrity"]);
+    assert!(comparison.to_string().contains(r#""id":"package:ms""#), "{comparison:#}");
+    // Contents changed in the second copy alone change the package's fingerprint too.
+    let (base, head, _) = source_changes(
+        "npm-copies-contents",
+        [files(public, "sha512-ms=="), files(public, "sha512-other==")],
+    );
+    assert_eq!(data(&head, "ms").get("sources"), None);
+    assert_ne!(data(&base, "ms")["integrity"], data(&head, "ms")["integrity"]);
+}
+
+#[test]
+fn npm_fetches_public_registry_urls_from_the_registry_npmrc_configures() {
+    let files = |npmrc: &str| {
+        vec![
+            ("package.json", root_manifest(&SOURCES_BEFORE, "npm@10.0.0")),
+            ("package-lock.json", npm_lock(&SOURCES_BEFORE)),
+            (".npmrc", npmrc.to_owned()),
+        ]
+    };
+    // The lockfile is unchanged, but npm now fetches every registry.npmjs.org URL from the mirror.
+    let (base, head, _) = source_changes("npm-mirror", [files(""), files("registry=https://mirror.example.net/\n")]);
+    assert_eq!(data(&base, "ms")["source"]["host"], "https://registry.npmjs.org");
+    assert_eq!(data(&head, "ms")["source"]["host"], "https://mirror.example.net");
+    let (_, pinned, _) = source_changes(
+        "npm-mirror-never",
+        [
+            files(""),
+            files("registry=https://mirror.example.net/\nreplace-registry-host=never\n"),
+        ],
+    );
+    assert_eq!(data(&pinned, "ms")["source"]["host"], "https://registry.npmjs.org");
+}
+
+#[test]
+fn a_registry_route_in_pnpm_workspace_yaml_moves_its_scope_s_host() {
+    let files = |workspace: &str| {
+        vec![
+            ("package.json", root_manifest(&SOURCES_BEFORE, "pnpm@10.0.0")),
+            ("pnpm-lock.yaml", pnpm_lock(&SOURCES_BEFORE)),
+            ("pnpm-workspace.yaml", workspace.to_owned()),
+        ]
+    };
+    let routed = "packages: []\nregistries:\n  https://npm.example.net/:\n    scopes: ['@acme']\n";
+    let (base, head, _) = source_changes("pnpm-routes", [files("packages: []\n"), files(routed)]);
+    assert_eq!(data(&base, "@acme/widgets")["source"]["host"], "https://registry.npmjs.org");
+    assert_eq!(data(&head, "@acme/widgets")["source"]["host"], PRIVATE);
+    assert_eq!(data(&head, "ms")["source"]["host"], "https://registry.npmjs.org");
+}

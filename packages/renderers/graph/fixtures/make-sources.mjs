@@ -12,7 +12,7 @@
 // tools/scripts/lockfile-registry.mjs), and their integrity hashes are made up: SHA-512 digests of each package's name,
 // version and revision.
 //
-//   node renderers/graph/fixtures/make-sources.mjs [path/to/projections]
+//   node packages/renderers/graph/fixtures/make-sources.mjs [path/to/projections]
 //
 // Without a path the debug CLI is built with Cargo.
 import {execFileSync} from 'node:child_process'
@@ -23,7 +23,7 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
-const workspace = path.resolve(here, '../../..')
+const workspace = path.resolve(here, '../../../..')
 let cli = process.argv[2] && path.resolve(process.argv[2])
 if (!cli) {
   execFileSync('cargo', ['build', '-q', '-p', 'projections-cli'], {cwd: workspace, stdio: 'inherit'})

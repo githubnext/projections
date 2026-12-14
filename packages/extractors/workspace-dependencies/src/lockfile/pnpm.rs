@@ -2,7 +2,7 @@
 
 use super::{Builder, Entries, LOCKED_KINDS, Lockfile, Origin, Target, split_name, version_text};
 use crate::registries::Registries;
-use crate::source::{Integrity, Kind, Source, classify};
+use crate::source::{Hash, Kind, Source, classify};
 use anyhow::{Context, Result, bail};
 use projections_extractor_sdk::parse_yaml_documents;
 use serde_json::Value;
@@ -38,7 +38,7 @@ fn origin(resolution: &Value, name: &str, registries: &Registries) -> Origin {
         (Some(_), None) => None,
         (None, None) => Some(Source::new(Kind::Registry, registries.host(name))),
     };
-    let integrity = resolution["integrity"].as_str().and_then(Integrity::sri);
+    let integrity = resolution["integrity"].as_str().and_then(Hash::sri);
     Origin { source, integrity }
 }
 

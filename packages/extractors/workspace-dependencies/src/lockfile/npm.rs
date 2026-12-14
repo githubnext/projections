@@ -2,7 +2,7 @@
 
 use super::{Builder, Entries, LOCKED_KINDS, Lockfile, Origin, Target, version_text};
 use crate::registries::Registries;
-use crate::source::{Integrity, Kind, Source, classify};
+use crate::source::{Hash, Kind, Source, classify};
 use anyhow::{Context, Result, bail};
 use projections_extractor_sdk::parse_json;
 use serde_json::Value;
@@ -41,16 +41,20 @@ pub(super) fn unsupported(version: u64) -> Option<String> {
     (!matches!(version, 2 | 3)).then(|| format!("lockfileVersion {version} is not supported; npm 7 or newer writes lockfileVersion 2 or 3"))
 }
 
-/// Where an npm lockfile entry came from: its `resolved` URL or spec, or, without one, the registry configured for
-/// `name` (npm leaves `resolved` out with `omit-lockfile-registry-resolved`). A package bundled in another's tarball
-/// (`inBundle`) has no source of its own.
+/// Where an npm lockfile entry came from: its `resolved` URL or spec, a registry URL npm fetches from the configured
+/// registry instead (`replace-registry-host`, see [`Registries::npm_host`]) as that registry, or, without one, the
+/// registry configured for `name` (npm leaves `resolved` out with `omit-lockfile-registry-resolved`). A package
+/// bundled in another's tarball (`inBundle`) has no source of its own.
 fn origin(entry: &Value, name: &str, registries: &Registries) -> Origin {
     let source = match entry["resolved"].as_str() {
-        Some(resolved) => classify(resolved, |host| registries.is_registry(host)),
+        Some(resolved) => classify(resolved, |host| registries.is_registry(host)).map(|source| match (source.kind, &source.host) {
+            (Kind::Registry, Some(host)) => Source::new(Kind::Registry, registries.npm_host(name, host)),
+            _ => source,
+        }),
         None if entry["inBundle"] == true => None,
         None => Some(Source::new(Kind::Registry, registries.host(name))),
     };
-    let integrity = entry["integrity"].as_str().and_then(Integrity::sri);
+    let integrity = entry["integrity"].as_str().and_then(Hash::sri);
     Origin { source, integrity }
 }
 

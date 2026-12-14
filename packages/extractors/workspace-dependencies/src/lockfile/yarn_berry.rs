@@ -2,7 +2,7 @@
 
 use super::{Builder, Entries, LOCKED_KINDS, Lockfile, Origin, Resolved, Target, split_name, version_text, yaml};
 use crate::registries::Registries;
-use crate::source::{Integrity, Kind, Source, classify};
+use crate::source::{Hash, Kind, Source, classify};
 use anyhow::{Context, Result, bail};
 use std::collections::BTreeMap;
 
@@ -49,12 +49,12 @@ fn source(reference: &str, name: &str, registries: &Registries) -> Option<Source
 
 /// A Berry checksum (`10c0/<hex>`, or `<hex>` with the lockfile's `cacheKey`): its algorithm is Yarn's cache key, which
 /// changes every checksum when Yarn changes how it builds its cache, so checksums are compared only under one key.
-fn integrity(checksum: &str, cache_key: Option<&str>) -> Option<Integrity> {
+fn integrity(checksum: &str, cache_key: Option<&str>) -> Option<Hash> {
     let (key, value) = match checksum.split_once('/') {
         Some((key, value)) => (key, value),
         None => (cache_key?, checksum),
     };
-    (!value.is_empty()).then(|| Integrity::new(&format!("yarn-cache-{key}"), value))
+    (!value.is_empty()).then(|| Hash::new(&format!("yarn-cache-{key}"), value))
 }
 
 pub(super) fn yarn_berry(text: &str, registries: &Registries) -> Result<Lockfile> {

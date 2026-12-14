@@ -6,7 +6,7 @@
 
 use super::{Builder, Entries, LOCKED_KINDS, Lockfile, Origin, Target, split_name};
 use crate::registries::Registries;
-use crate::source::{Integrity, Kind, Source, classify, origin};
+use crate::source::{Hash, Kind, Source, classify, origin};
 use anyhow::{Context, Result, bail, ensure};
 use projections_extractor_sdk::parse_json;
 use serde_json::Value;
@@ -164,7 +164,7 @@ fn bun_origin(entry: &Value, name: &str, resolution: &str, registries: &Registri
         };
         Some(Source::new(Kind::Registry, host))
     });
-    let integrity = entry.as_array().and_then(|items| items.last()?.as_str()).and_then(Integrity::sri);
+    let integrity = entry.as_array().and_then(|items| items.last()?.as_str()).and_then(Hash::sri);
     Origin { source, integrity }
 }
 

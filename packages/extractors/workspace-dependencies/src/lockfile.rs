@@ -10,7 +10,7 @@ mod yarn_classic;
 
 use crate::Manager;
 use crate::registries::Registries;
-use crate::source::{Integrity, Source};
+use crate::source::{Hash, Integrity, Source};
 use anyhow::{Context, Result};
 use builder::Builder;
 use bun::{bun, bun_workspace_target};
@@ -36,9 +36,10 @@ pub enum Target {
 pub struct Installed {
     pub name: String,
     pub version: String,
-    /// Where it was fetched from; `None` when neither the lockfile nor the configuration says.
-    pub source: Option<Source>,
-    /// Its contents' integrity hash, as a fingerprint; `None` when the lockfile records none.
+    /// Every source its installed copies were fetched from, in the order the lockfile lists them; empty when neither
+    /// the lockfile nor the configuration says.
+    pub sources: Vec<Source>,
+    /// A fingerprint of its copies' integrity hashes; `None` when the lockfile records none.
     pub integrity: Option<Integrity>,
     /// What this package depends on, by kind and key, in the lockfile's own
     /// resolution; peer dependencies are left out because not every manager
@@ -50,7 +51,7 @@ pub struct Installed {
 #[derive(Clone, Default)]
 pub struct Origin {
     pub source: Option<Source>,
-    pub integrity: Option<Integrity>,
+    pub integrity: Option<Hash>,
 }
 
 pub struct Dependency {

@@ -4,10 +4,11 @@
 //! at the same version: a fingerprint of its integrity hash, never the hash itself.
 
 use serde_json::{Value, json};
+use std::collections::BTreeSet;
 
 /// How a package was fetched. A workspace member is never an installed package: dependencies on one point at its
 /// member, so there is no `workspace` source.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Kind {
     /// A package registry's tarball (`https://registry.npmjs.org/a/-/a-1.0.0.tgz`), or a version a registry resolved.
     Registry,
@@ -35,7 +36,7 @@ impl Kind {
 
 /// An installed package's source: its kind and, where the lockfile or the package manager's configuration names one,
 /// the origin it came from (`https://registry.npmjs.org`).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Source {
     pub kind: Kind,
     pub host: Option<String>,
@@ -56,6 +57,38 @@ impl Source {
     }
 }
 
+/// An integrity hash a lockfile records for one installed copy of a package: its algorithm and value. It stays in
+/// memory: an extraction holds only its [`Integrity`] fingerprint.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Hash {
+    algorithm: String,
+    value: String,
+}
+
+/// The integrity hash algorithms in Subresource Integrity strings, strongest first: when a lockfile lists several
+/// (`sha512-… sha1-…`), the strongest is the one compared.
+const SRI_ALGORITHMS: [&str; 4] = ["sha512", "sha384", "sha256", "sha1"];
+
+impl Hash {
+    pub fn new(algorithm: &str, value: &str) -> Self {
+        Self {
+            algorithm: algorithm.to_owned(),
+            value: value.to_owned(),
+        }
+    }
+
+    /// A Subresource Integrity string's strongest hash (`sha512-…`, of `sha512-… sha1-…`), as npm, pnpm, Yarn classic
+    /// and Bun record it; `None` without a hash of a known algorithm.
+    pub fn sri(text: &str) -> Option<Self> {
+        SRI_ALGORITHMS.iter().find_map(|algorithm| {
+            text.split_whitespace()
+                .find_map(|hash| hash.strip_prefix(algorithm)?.strip_prefix('-'))
+                .filter(|value| !value.is_empty())
+                .map(|value| Self::new(algorithm, value))
+        })
+    }
+}
+
 /// An installed package's integrity: the algorithm of the hash the lockfile records and a fingerprint of it, so a
 /// comparison tells when a package's contents changed at the same version without the extraction holding the hash.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -68,30 +101,26 @@ pub struct Integrity {
 /// tell one package's two revisions apart, and making a second package whose hash shares it takes about 2⁶⁴ tries.
 const FINGERPRINT_HEX_DIGITS: usize = 16;
 
-/// The integrity hash algorithms in Subresource Integrity strings, strongest first: when a lockfile lists several
-/// (`sha512-… sha1-…`), the strongest is the one compared.
-const SRI_ALGORITHMS: [&str; 4] = ["sha512", "sha384", "sha256", "sha1"];
-
 impl Integrity {
-    /// The integrity of a hash `value` by `algorithm`. Its fingerprint is the first [`FINGERPRINT_HEX_DIGITS`] hex
-    /// digits of the SHA-256 of the hash's text, so the hash can't be read back from it.
-    pub fn new(algorithm: &str, value: &str) -> Self {
-        let digest = projections_extractor_sdk::sha256(value);
+    /// The integrity of every copy of one package, by the distinct `hashes` they record: the first
+    /// [`FINGERPRINT_HEX_DIGITS`] hex digits of the SHA-256 of the hash's text, so it can't be read back, and, for copies
+    /// that record different hashes, of all of them (and their algorithms joined, `sha1+sha512`), so a change to any
+    /// copy changes it. `None` without a hash.
+    pub fn of(hashes: &BTreeSet<Hash>) -> Option<Self> {
+        let first = hashes.first()?;
+        let (algorithm, text) = if hashes.len() == 1 {
+            (first.algorithm.clone(), first.value.clone())
+        } else {
+            let algorithms: BTreeSet<&str> = hashes.iter().map(|hash| hash.algorithm.as_str()).collect();
+            let algorithms: Vec<&str> = algorithms.into_iter().collect();
+            let values: Vec<String> = hashes.iter().map(|hash| format!("{}-{}", hash.algorithm, hash.value)).collect();
+            (algorithms.join("+"), values.join("\n"))
+        };
+        let digest = projections_extractor_sdk::sha256(&text);
         let hex = digest.strip_prefix("sha256:").unwrap_or(&digest);
-        Self {
-            algorithm: algorithm.to_owned(),
+        Some(Self {
+            algorithm,
             fingerprint: hex[..FINGERPRINT_HEX_DIGITS].to_owned(),
-        }
-    }
-
-    /// A Subresource Integrity string's strongest hash (`sha512-…`, of `sha512-… sha1-…`), as npm, pnpm, Yarn classic
-    /// and Bun record it; `None` without a hash of a known algorithm.
-    pub fn sri(text: &str) -> Option<Self> {
-        SRI_ALGORITHMS.iter().find_map(|algorithm| {
-            text.split_whitespace()
-                .find_map(|hash| hash.strip_prefix(algorithm)?.strip_prefix('-'))
-                .filter(|value| !value.is_empty())
-                .map(|value| Self::new(algorithm, value))
         })
     }
 
@@ -274,14 +303,25 @@ mod tests {
     #[test]
     fn integrity_keeps_a_fingerprint_of_the_strongest_hash_never_the_hash() {
         const HASH: &str = "u8L7WJhNsuQ0/r+2iEGT9ULJ0g2WLqWvwbXqBqAqKCgFnzrAKqTW6dMEhQGNY4KNlCs9fK8TN0bVgNwqvdbABQ==";
-        let integrity = Integrity::sri(&format!("sha1-abc= sha512-{HASH}")).unwrap();
+        let of = |hashes: &[Hash]| Integrity::of(&hashes.iter().cloned().collect());
+        let strongest = Hash::sri(&format!("sha1-abc= sha512-{HASH}")).unwrap();
+        assert_eq!(strongest, Hash::new("sha512", HASH));
+        let integrity = of(std::slice::from_ref(&strongest)).unwrap();
         assert_eq!(integrity.algorithm, "sha512");
         assert_eq!(integrity.fingerprint.len(), FINGERPRINT_HEX_DIGITS);
         assert!(!integrity.to_json().to_string().contains(&HASH[..FINGERPRINT_HEX_DIGITS]));
-        assert_eq!(Integrity::sri(&format!("sha512-{HASH}")), Some(integrity.clone()));
-        assert_ne!(Integrity::sri("sha512-other").unwrap().fingerprint, integrity.fingerprint);
-        assert_eq!(Integrity::sri("sha1-abc=").unwrap().algorithm, "sha1");
-        assert_eq!(Integrity::sri("md5-abc"), None);
-        assert_eq!(Integrity::sri("sha512-"), None);
+        assert_ne!(
+            of(&[Hash::sri("sha512-other").unwrap()]).unwrap().fingerprint,
+            integrity.fingerprint
+        );
+        assert_eq!(Hash::sri("sha1-abc=").unwrap(), Hash::new("sha1", "abc="));
+        assert_eq!(Hash::sri("md5-abc"), None);
+        assert_eq!(Hash::sri("sha512-"), None);
+        assert_eq!(of(&[]), None);
+        // Copies that record different hashes have one fingerprint of them all, which a change to either changes.
+        let copies = of(&[strongest.clone(), Hash::new("sha1", "abc=")]).unwrap();
+        assert_eq!(copies.algorithm, "sha1+sha512");
+        assert_ne!(copies.fingerprint, integrity.fingerprint);
+        assert_ne!(of(&[strongest, Hash::new("sha1", "abd=")]).unwrap().fingerprint, copies.fingerprint);
     }
 }

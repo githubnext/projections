@@ -1,8 +1,10 @@
 //! The registries a package manager fetches from when its lockfile doesn't record a package's URL: pnpm and Yarn
 //! Berry never record a registry package's URL, Bun records only a registry other than its default, and npm may
-//! leave `resolved` out (`omit-lockfile-registry-resolved`). They come from the repository's own configuration
-//! (`.npmrc`, `.yarnrc.yml`, `bunfig.toml`), read for the registry settings alone: every other setting, credentials
-//! and tokens included, is ignored, and each registry is kept as its origin ([`crate::source::origin`]).
+//! leave `resolved` out (`omit-lockfile-registry-resolved`), and by default fetches a public registry URL from the
+//! configured registry instead (`replace-registry-host`). They come from the repository's own configuration
+//! (`.npmrc`, `pnpm-workspace.yaml`, `.yarnrc.yml`, `bunfig.toml`), read for the registry settings alone: every other
+//! setting, credentials and tokens included, is ignored, and each registry is kept as its origin
+//! ([`crate::source::origin`]).
 
 use crate::Manager;
 use crate::source::origin;
@@ -18,11 +20,38 @@ const YARN_REGISTRY: &str = "https://registry.yarnpkg.com";
 /// A configured registry: its origin, or `None` when the setting can't be read without the environment (`${TOKEN}`).
 type Registry = Option<String>;
 
+/// Which registry URLs in npm's lockfile npm fetches from the configured registry instead
+/// (`replace-registry-host`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+enum ReplaceHost {
+    /// URLs of the public registry, `registry.npmjs.org` (npm's default).
+    #[default]
+    Npmjs,
+    /// None: each URL is fetched as recorded.
+    Never,
+    /// Every registry URL.
+    Always,
+    /// URLs of this host name.
+    Host(String),
+}
+
+impl ReplaceHost {
+    fn parse(value: &str) -> Self {
+        match value {
+            "npmjs" => Self::Npmjs,
+            "never" => Self::Never,
+            "always" => Self::Always,
+            host => Self::Host(host.to_ascii_lowercase()),
+        }
+    }
+}
+
 /// The registry each package comes from when its lockfile doesn't say: a scope's own, else the default.
 #[derive(Debug)]
 pub struct Registries {
     default: Registry,
     scopes: BTreeMap<String, Registry>,
+    replace_host: ReplaceHost,
 }
 
 impl Registries {
@@ -31,7 +60,14 @@ impl Registries {
     pub fn read(manager: Manager, read: &dyn Fn(&str) -> Result<Option<String>>) -> Result<Self> {
         let npmrc = read(".npmrc")?.map(|text| npmrc(&text)).unwrap_or_default();
         match manager {
-            Manager::Npm | Manager::Pnpm => Ok(Self::layered(NPM_REGISTRY, [npmrc])),
+            Manager::Npm => Ok(Self::layered(NPM_REGISTRY, [npmrc])),
+            Manager::Pnpm => {
+                let workspace = read("pnpm-workspace.yaml")?
+                    .map(|text| pnpm_workspace(&text).unwrap_or_else(|_| Settings::unknown()))
+                    .unwrap_or_default();
+                // pnpm-workspace.yaml's `registries` route scopes on top of .npmrc's.
+                Ok(Self::layered(NPM_REGISTRY, [npmrc, workspace]))
+            }
             Manager::Bun => {
                 let bunfig = read("bunfig.toml")?
                     .map(|text| bunfig(&text).unwrap_or_else(|_| Settings::unknown()))
@@ -55,14 +91,31 @@ impl Registries {
         let mut registries = Self {
             default: Some(fallback.to_owned()),
             scopes: BTreeMap::new(),
+            replace_host: ReplaceHost::default(),
         };
         for layer in layers {
             if let Some(default) = layer.default {
                 registries.default = default;
             }
             registries.scopes.extend(layer.scopes);
+            if let Some(replace_host) = layer.replace_host {
+                registries.replace_host = replace_host;
+            }
         }
         registries
+    }
+
+    /// The origin npm fetches a registry package `name` from when its lockfile records `recorded`: the configured
+    /// registry's instead where `replace-registry-host` says npm replaces it (by default, `registry.npmjs.org`'s),
+    /// else `recorded`.
+    pub fn npm_host(&self, name: &str, recorded: &str) -> Option<String> {
+        let replaced = match &self.replace_host {
+            ReplaceHost::Npmjs => recorded == NPM_REGISTRY,
+            ReplaceHost::Never => false,
+            ReplaceHost::Always => true,
+            ReplaceHost::Host(host) => recorded.split_once("://").is_some_and(|(_, address)| address == host),
+        };
+        if replaced { self.host(name) } else { Some(recorded.to_owned()) }
     }
 
     /// The origin of the registry package `name` comes from, if it can be known.
@@ -91,11 +144,13 @@ impl Registries {
     }
 }
 
-/// One configuration file's registry settings: the default and each scope's, where it sets them.
+/// One configuration file's registry settings: the default and each scope's, where it sets them, and npm's
+/// `replace-registry-host`.
 #[derive(Default)]
 struct Settings {
     default: Option<Registry>,
     scopes: BTreeMap<String, Registry>,
+    replace_host: Option<ReplaceHost>,
 }
 
 impl Settings {
@@ -104,7 +159,7 @@ impl Settings {
     fn unknown() -> Self {
         Self {
             default: Some(None),
-            scopes: BTreeMap::new(),
+            ..Self::default()
         }
     }
 }
@@ -132,6 +187,7 @@ fn npmrc(text: &str) -> Settings {
         let value = value.trim().trim_matches(|c| c == '"' || c == '\'');
         match key.trim() {
             "registry" => settings.default = Some(registry(value)),
+            "replace-registry-host" => settings.replace_host = Some(ReplaceHost::parse(value)),
             key => {
                 if let Some(scope) = key.strip_suffix(":registry").filter(|scope| scope.starts_with('@')) {
                     settings.scopes.insert(scope.to_owned(), registry(value));
@@ -172,6 +228,37 @@ fn bunfig(text: &str) -> Result<Settings> {
                 format!("@{scope}")
             };
             settings.scopes.insert(scope, registry);
+        }
+    }
+    Ok(settings)
+}
+
+/// `pnpm-workspace.yaml`'s `registries`, in either shape pnpm reads: each registry keyed by its URL, with the
+/// `scopes` routed to it (`"@"` for the default) and npm unless its `ecosystem` says otherwise; or, the older shape,
+/// each scope's URL, with `default` the default's.
+fn pnpm_workspace(text: &str) -> Result<Settings> {
+    let config = projections_extractor_sdk::parse_yaml_documents(text, "pnpm-workspace.yaml")?
+        .pop()
+        .unwrap_or_default();
+    let mut settings = Settings::default();
+    for (key, entry) in config["registries"].as_object().into_iter().flatten() {
+        let mut route = |scope: &str, url: &str| {
+            if scope == "@" || scope == "default" {
+                settings.default = Some(registry(url));
+            } else {
+                settings.scopes.insert(scope.to_owned(), registry(url));
+            }
+        };
+        match entry {
+            Value::String(url) => route(key, url),
+            Value::Object(declaration) if declaration.get("ecosystem").is_none_or(|ecosystem| ecosystem == "npm") => {
+                for scope in declaration.get("scopes").and_then(Value::as_array).into_iter().flatten() {
+                    if let Some(scope) = scope.as_str() {
+                        route(scope, key);
+                    }
+                }
+            }
+            _ => {}
         }
     }
     Ok(settings)
@@ -218,6 +305,66 @@ mod tests {
         assert!(!format!("{registries:?}").contains("SECRET"));
         assert!(!format!("{registries:?}").contains("secret"));
         assert_eq!(registries.host("@other/a").as_deref(), Some("https://npm.example.net"));
+    }
+
+    #[test]
+    fn npm_fetches_a_public_registry_url_from_the_configured_registry_unless_told_not_to() {
+        let npm = |npmrc: &str| registries(Manager::Npm, &[(".npmrc", npmrc)]);
+        let mirror = npm("registry=https://mirror.example.net/\n");
+        assert_eq!(mirror.npm_host("a", NPM_REGISTRY).as_deref(), Some("https://mirror.example.net"));
+        assert_eq!(
+            mirror.npm_host("a", "https://npm.example.net").as_deref(),
+            Some("https://npm.example.net")
+        );
+        let never = npm("registry=https://mirror.example.net/\nreplace-registry-host=never\n");
+        assert_eq!(never.npm_host("a", NPM_REGISTRY).as_deref(), Some(NPM_REGISTRY));
+        let always = npm("registry=https://mirror.example.net/\nreplace-registry-host=always\n");
+        assert_eq!(
+            always.npm_host("a", "https://npm.example.net").as_deref(),
+            Some("https://mirror.example.net")
+        );
+        let named = npm("registry=https://mirror.example.net/\nreplace-registry-host=npm.example.net\n");
+        assert_eq!(
+            named.npm_host("a", "https://npm.example.net").as_deref(),
+            Some("https://mirror.example.net")
+        );
+        assert_eq!(named.npm_host("a", NPM_REGISTRY).as_deref(), Some(NPM_REGISTRY));
+        // Without a configured registry, the public registry is the one fetched.
+        assert_eq!(npm("").npm_host("a", NPM_REGISTRY).as_deref(), Some(NPM_REGISTRY));
+    }
+
+    #[test]
+    fn pnpm_workspace_registries_route_scopes_in_either_shape_over_npmrc() {
+        let npmrc = (
+            ".npmrc",
+            "registry=https://npmrc.example.net\n@acme:registry=https://npmrc.example.net\n",
+        );
+        let current = registries(
+            Manager::Pnpm,
+            &[
+                npmrc,
+                (
+                    "pnpm-workspace.yaml",
+                    "packages: ['packages/*']\nregistries:\n  https://npm.corp.example.com/:\n    scopes: ['@acme', '@']\n  https://pypi.example.com/simple/:\n    ecosystem: pypi\n",
+                ),
+            ],
+        );
+        assert_eq!(current.host("@acme/a").as_deref(), Some("https://npm.corp.example.com"));
+        assert_eq!(current.host("a").as_deref(), Some("https://npm.corp.example.com"));
+        let older = registries(
+            Manager::Pnpm,
+            &[
+                npmrc,
+                (
+                    "pnpm-workspace.yaml",
+                    "registries:\n  default: https://registry.example.org/\n  '@acme': https://private.example.com/\n",
+                ),
+            ],
+        );
+        assert_eq!(older.host("@acme/a").as_deref(), Some("https://private.example.com"));
+        assert_eq!(older.host("a").as_deref(), Some("https://registry.example.org"));
+        let without = registries(Manager::Pnpm, &[npmrc, ("pnpm-workspace.yaml", "packages: ['packages/*']\n")]);
+        assert_eq!(without.host("@acme/a").as_deref(), Some("https://npmrc.example.net"));
     }
 
     #[test]

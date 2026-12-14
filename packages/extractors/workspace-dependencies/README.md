@@ -140,29 +140,39 @@ the same version:
   registry URL that embeds credentials doesn't leak into an extraction. Absent
   when it can't be known, as when a registry setting names an environment
   variable (`${NPM_REGISTRY}`).
+- `sources`: every source, in lockfile order, when the copies of one package
+  version installed in several places (npm and Bun nesting) came from different
+  sources, so a change to a nested copy alone shows; absent when they agree.
 - `integrity`: `{algorithm, fingerprint}` for the hash the lockfile records: the
   strongest of a Subresource Integrity string (`sha512`), or Yarn Berry's
   `checksum` under its cache key (`yarn-cache-10c0`). The fingerprint is the
   first 16 hex digits (64 bits) of the SHA-256 of the hash, so the extraction
   never holds the hash itself, and making other contents with the same
   fingerprint takes about 2⁶⁴ tries. A comparison tells contents that changed at
-  the same version by it.
+  the same version by it. Copies that record different hashes share one
+  fingerprint of them all (their algorithms joined, `sha1+sha512`), which a
+  change to any copy changes.
 
 Where a lockfile records a package's URL (npm's and Yarn classic's `resolved`,
 pnpm's `tarball`, Bun's registry), that is its source; a URL whose path is a
 registry's (`/<name>/-/<file>.tgz`) or whose origin is a configured registry is
-a registry's, any other a tarball. pnpm and Yarn Berry never record a registry
-package's URL, Bun records only a registry other than its default, and npm
-leaves `resolved` out with `omit-lockfile-registry-resolved`: those packages
-come from the registry the repository configures for their scope, or the
-default. The registry settings, and nothing else, are read from `.npmrc`
-(`registry`, `@scope:registry`) for npm, pnpm and Bun, `bunfig.toml`
-(`install.registry`, `install.scopes`) for Bun, which wins over `.npmrc`, and
-`.yarnrc.yml` (`npmRegistryServer`, `npmScopes`) for Yarn Berry. The defaults
-are `https://registry.npmjs.org`, and `https://registry.yarnpkg.com` for Yarn. A
-configuration file that can't be parsed leaves the registry unknown rather than
-failing. Settings outside the repository (a user's `~/.npmrc`, environment
-variables) aren't read.
+a registry's, any other a tarball. npm fetches a registry URL in its lockfile
+from the configured registry instead where `replace-registry-host` says to (by
+default, a `registry.npmjs.org` URL), so such a package's host is the configured
+registry's. pnpm and Yarn Berry never record a registry package's URL, Bun
+records only a registry other than its default, and npm leaves `resolved` out
+with `omit-lockfile-registry-resolved`: those packages come from the registry
+the repository configures for their scope, or the default. The registry
+settings, and nothing else, are read from `.npmrc` (`registry`,
+`@scope:registry`, and npm's `replace-registry-host`) for npm, pnpm and Bun,
+`pnpm-workspace.yaml`'s `registries` (either shape: registries keyed by URL with
+the `scopes` routed to them, or scopes mapped to URLs with `default`) for pnpm,
+which wins over `.npmrc`, `bunfig.toml` (`install.registry`, `install.scopes`)
+for Bun, which wins over `.npmrc`, and `.yarnrc.yml` (`npmRegistryServer`,
+`npmScopes`) for Yarn Berry. The defaults are `https://registry.npmjs.org`, and
+`https://registry.yarnpkg.com` for Yarn. A configuration file that can't be
+parsed leaves the registry unknown rather than failing. Settings outside the
+repository (a user's `~/.npmrc`, environment variables) aren't read.
 
 ## Model
 

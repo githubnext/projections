@@ -1322,3 +1322,26 @@ test('a comparison with an extraction from before sources were recorded shows no
   assert.deepEqual(packageFields(ui, base), [])
   assert.ok(!dependencyFacts(model).some(fact => ['new-host', 'source', 'contents'].includes(fact.id)))
 })
+
+test("a source change to one of a package's installed copies shows, and only the source that changed is named", async () => {
+  const before = fixture('npm-sources-before')
+  const after = structuredClone(before)
+  const ms = after.entities.find(entity => entity.id === 'package:ms')
+  // npm installed a second copy of ms 2.1.2, nested, from another registry.
+  ms.data.sources = [ms.data.source, {kind: 'registry', host: 'https://npm.example.net'}]
+  const model = await compare(before, after)
+  const row = model.entities.find(item => item.id === 'package:ms')
+  const change = sourceChange(row, sourceHosts(model, 'before'))
+  assert.equal(change.change, 'host')
+  assert.equal(change.newHost, 'https://npm.example.net')
+  assert.deepEqual(packageFields(row, sourceHosts(model, 'before'))[0], {
+    key: 'Source changed',
+    prose: true,
+    before: undefined,
+    after: 'npm.example.net',
+  })
+  // A source whose host isn't known is no change from one of the same kind.
+  const unknown = structuredClone(before)
+  delete unknown.entities.find(entity => entity.id === 'package:ms').data.source.host
+  assert.equal(sourceChange((await compare(before, unknown)).entities.find(item => item.id === 'package:ms')), undefined)
+})

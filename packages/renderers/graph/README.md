@@ -264,8 +264,9 @@ the structure that explains a change and summarizes the rest:
   status footer (Modified when the versions can't be ordered), and its
   accessible name says so; the summary label is sans.
 - **Sources:** a package whose source changed (`src/dependencies/sources.ts`,
-  reading workspace-dependencies' `data.source` and `data.integrity`) says so
-  before anything else: fetched from another host (`Source changed` and the line
+  reading workspace-dependencies' `data.source`, `data.sources` (every installed
+  copy's, where they differ) and `data.integrity`) says so before anything else:
+  fetched from another host (`Source changed` and the line
   `Source changed registry.npmjs.org → npm.example.net`), another kind of source
   (`registry.npmjs.org → Git · ssh://github.com`), or the same version from the
   same source with another integrity hash (`Contents changed` and

@@ -967,6 +967,17 @@ fn lockfile_only_transitive_churn_only_moves_versions() {
         &integrity(&before, "aaaa"),
         &integrity(&before, "bbbb")
     ));
+    // Another projection's `integrity` is its own data, even beside a version that moved.
+    let verified = |graph: &serde_json::Value, outcome: &str| {
+        let mut graph = graph.clone();
+        graph["extraction"]["entities"][2]["data"]["integrity"] = json!(outcome);
+        graph
+    };
+    assert!(!dependencies(
+        &bumped,
+        &verified(&before, "verified"),
+        &verified(&graph("1.0.0", "2.1.0", &[]), "failed")
+    ));
     // Only dependency graphs, with roots, add and drop transitive packages as churn.
     let mut rootless = churned.clone();
     rootless["extraction"]["entities"][0]["data"]["workspaceMember"] = json!(false);

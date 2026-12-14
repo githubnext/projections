@@ -4,7 +4,7 @@ import {fieldLines} from '@githubnext/projections-renderer-kit'
 import {isRootEntity, isTransitiveSummary} from './kinds.js'
 import {declaredRangeKey, shownVersionOf} from './versions.js'
 import {rootChanges} from './project-data.js'
-import {sourceChange, sourceLines, sourceOf} from './sources.js'
+import {sourceChange, sourceLines, sourcesOf} from './sources.js'
 import {shortCommitLength} from '../constants.js'
 
 /**
@@ -16,13 +16,14 @@ export const versionEchoes = ['version', declaredRangeKey, 'resolved', 'integrit
 
 /**
  * The fields of a package's source as workspace-dependencies records them, which its card says in words instead
- * (`sourceLines`), never as their raw values: `{kind, host}` and an integrity fingerprint. Another extractor's `source`,
+ * (`sourceLines`), never as their raw values: `{kind, host}` (and every copy's, where copies differ) and an integrity
+ * fingerprint. Another extractor's `source`,
  * such as Cargo's `registry+https://…` text, is a field like any other.
  */
-const sourceFields = ['source', 'integrity']
+const sourceFields = ['source', 'sources', 'integrity']
 
 function recordsSource(row: EntityChange<Entity>): boolean {
-  return sourceOf(row.before) !== undefined || sourceOf(row.after) !== undefined
+  return sourcesOf(row.before).length > 0 || sourcesOf(row.after).length > 0
 }
 
 function shortCommit(value: string | undefined): string | undefined {

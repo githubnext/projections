@@ -32,7 +32,20 @@ export async function tokens() {
     if (!groups.has(prefix)) groups.set(prefix, [])
     groups.get(prefix).push(name)
   }
-  const titles = {color: 'Colors', chart: 'Chart palette', font: 'Type', line: 'Line heights', space: 'Spacing', radius: 'Radii'}
+  // Each group's heading, written out; a group not here is headed by its prefix as written.
+  const titles = {
+    color: 'Colors',
+    chart: 'Chart palette',
+    font: 'Type',
+    line: 'Line heights',
+    space: 'Spacing',
+    radius: 'Radii',
+    border: 'Border',
+    shadow: 'Shadow',
+    control: 'Control',
+    focus: 'Focus',
+    label: 'Label',
+  }
   const swatch = value =>
     /^(?:#[0-9a-f]{3,8}|rgba?\([^)]*\))$/iu.test(value)
       ? `<span class="docs-swatch" style="background: ${value}"></span> ${code(value)}`
@@ -47,7 +60,7 @@ ${intro}
 
 ${[...groups]
   .map(
-    ([prefix, names]) => `## ${titles[prefix] ?? prefix.charAt(0).toUpperCase() + prefix.slice(1)}
+    ([prefix, names]) => `## ${titles[prefix] ?? prefix}
 
 ${table(
   ['Token', 'Light', 'Dark'],

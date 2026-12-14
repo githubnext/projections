@@ -96,6 +96,29 @@ test('unknown fields, version 1 documents, malformed envelopes and invalid extra
   await rejects({format: 'unexpected'}, 'ARTIFACT_FORMAT')
 })
 
+test("a saved revision's ref agrees with its kind, as the CLI requires, in extractions and comparisons alike", async () => {
+  const saved = await document()
+  const commit = saved.provenance.revision.commit
+  const at = revision => ({...saved, provenance: {...saved.provenance, revision: {...saved.provenance.revision, ...revision}}})
+  const workingTree = at({kind: 'working-tree', ref: 'working-tree', dirty: true})
+  assert.deepEqual(await loadArtifact(encode(workingTree), {engine}), workingTree)
+  for (const [revision, pointer] of [
+    [{ref: 'main'}, '/provenance/revision/ref'],
+    [{ref: 'HEAD'}, '/provenance/revision/ref'],
+    [{kind: 'working-tree', ref: commit}, '/provenance/revision/ref'],
+  ]) {
+    await assert.rejects(
+      loadArtifact(encode(at(revision)), {engine}),
+      error =>
+        error instanceof ArtifactError && error.diagnostics[0].code === 'ARTIFACT_PROVENANCE' && error.diagnostics[0].path === pointer,
+    )
+  }
+  await assert.rejects(
+    loadArtifact(encode(await comparisonDocument(saved, at({ref: 'main'}))), {engine}),
+    error => error instanceof ArtifactError && error.diagnostics[0].path === '/after/provenance/revision/ref',
+  )
+})
+
 test('comparison documents rerun the default comparator and reject tampered claims', async () => {
   const before = await document()
   const after = await document({...extraction, entities: [{...extraction.entities[0], label: 'Renamed label'}]})

@@ -12,6 +12,6 @@ definitions into [`packages/schemas/schemas/cli/enforce/v0.json`](../../../packa
 | `format` | `"projections.enforce"` | Yes |  |
 | `version` | `0` | Yes |  |
 | `enforcement` | `"pass"` or `"warn"` or `"fail"` | Yes | `fail` when any projection's is, `warn` when any warns, else `pass`. |
-| `projections` | array of [Verification](verification.md) or object | Yes |  |
+| `projections` | array of [Projections verification](verification.md) or object | Yes |  |
 
 No other properties are allowed.

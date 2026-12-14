@@ -514,6 +514,7 @@ export type EngineRequest =
   | {version: 0; operation: 'review'; comparison: unknown}
   | {version: 0; operation: 'presence'; before: unknown; after: unknown}
   | {version: 0; operation: 'attribute'; before: unknown; after: unknown}
+  | {version: 0; operation: 'validate-revision'; revision: unknown}
   | {version: 0; operation: 'decode'; json: string}
   | {version: 0; operation: 'parse-json'; json: string}
 
@@ -530,6 +531,7 @@ export type EngineResponse =
         | ComparisonReview
         | PresenceChange
         | ComparisonAttribution
+        | Revision
         | Json
     }
   | {ok: false; diagnostics: Diagnostic[]}
@@ -585,6 +587,12 @@ export interface ProjectionEngine {
    * the result is `unknown`, never a difference. The one rule the CLI and every host apply.
    */
   attribute: (before: AttributionSide, after: AttributionSide) => Promise<ComparisonAttribution>
+  /**
+   * Checks a saved extraction's `provenance.revision` and returns it: a `commit` revision is clean and its `ref` is its
+   * commit, never a branch, tag or `HEAD`; a `working-tree` revision's `ref` is `working-tree`. The schema checks each
+   * field's shape; this is the rule between them, the one the CLI and every host apply.
+   */
+  validateRevision: (revision: unknown) => Promise<Revision>
   /** Runs the default comparator module and validates its result. */
   compare: (before: unknown, after: unknown, options?: DefaultComparatorOptions) => Promise<Comparison>
   /** Identity of the default comparator module this engine runs. */

@@ -180,3 +180,21 @@ export const comparatorCases = [
     expectedMessage: /invalid-options/u,
   },
 ]
+
+// How a corpus request calls the engine API: its method, and that method's arguments from the request's fields.
+const methods = {'parse-json': 'parseJson', 'validate-comparison': 'validateComparison', 'validate-revision': 'validateRevision'}
+const pairOf = ({before, after}) => [before, after]
+const argumentsByOperation = {
+  decode: ({json}) => [json],
+  'parse-json': ({json}) => [json],
+  'validate-comparison': ({before, after, comparison}) => [before, after, comparison],
+  'validate-revision': ({revision}) => [revision],
+  vary: pairOf,
+  pair: pairOf,
+  presence: pairOf,
+  review: ({comparison}) => [comparison],
+}
+export const engineCall = request => ({
+  method: methods[request.operation] ?? request.operation,
+  args: (argumentsByOperation[request.operation] ?? (({extraction}) => [extraction]))(request),
+})

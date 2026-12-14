@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {createNativeEngine} from '../dist/native.js'
 import {browserHarness, graph} from './harness.mjs'
-import {comparatorCases, engineCases} from '../test/vectors.mjs'
+import {comparatorCases, engineCall, engineCases} from '../test/vectors.mjs'
 
 const native = createNativeEngine()
 const corpus = JSON.parse(await readFile(new URL('../../../schemas/fixtures/conformance.json', import.meta.url), 'utf8'))
@@ -11,18 +11,7 @@ for (const browserName of ['chromium', 'webkit']) {
   const harness = await browserHarness(browserName)
   try {
     for (const test of corpus.cases) {
-      const {operation, extraction, before, after, comparison, json} = test.request
-      const method = {'parse-json': 'parseJson', 'validate-comparison': 'validateComparison'}[operation] ?? operation
-      const args =
-        operation === 'decode' || operation === 'parse-json'
-          ? [json]
-          : operation === 'validate-comparison'
-            ? [before, after, comparison]
-            : operation === 'vary' || operation === 'pair' || operation === 'presence'
-              ? [before, after]
-              : operation === 'review'
-                ? [comparison]
-                : [extraction]
+      const {method, args} = engineCall(test.request)
       let expected
       try {
         expected = {ok: true, result: await native[method](...args)}

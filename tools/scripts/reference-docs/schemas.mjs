@@ -38,10 +38,8 @@ export async function schemas() {
   )
   const byId = new Map(loaded.map(entry => [entry.schema.$id, entry]))
   const title = schema => {
-    const text = String(schema.title ?? '')
-      .replace(/^Projections\s+/u, '')
-      .replace(/\s+v\d+$/u, '')
-    return text.charAt(0).toUpperCase() + text.slice(1)
+    // The schema's own title, as written, without its version: no casing is derived from it.
+    return String(schema.title ?? '').replace(/\s+v\d+$/u, '')
   }
   const pages = {}
   for (const entry of loaded) {

@@ -223,7 +223,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
     if (absent) {
       return (
         <FrameFill value={fill}>
-          <AbsentPane presence={presence} side={absentSide} noun={options.subjectNoun} />
+          <AbsentPane presence={presence} side={absentSide} noun={options.subjectNoun} label={options.subjectLabel} />
         </FrameFill>
       )
     }

@@ -5,12 +5,8 @@
 /// animation; 12 ms keeps every delay above 10 ms once [`super::delays`] rounds it to the millisecond.
 pub const SHORTEST_FRAME_MS: f64 = 12.0;
 
-/// The denominators a frame's delay is written over, finest first: milliseconds, then coarser units for a hold longer
-/// than a `u16` of the finer one (65.535 s of milliseconds).
-pub const DELAY_DENOMINATORS: [u16; 4] = [1000, 100, 10, 1];
-
-/// Milliseconds in a second, the unit frame durations arrive in.
-pub const MS_PER_SECOND: f64 = 1000.0;
+/// Every delay is written in milliseconds: a fraction of a second over this denominator.
+pub const DELAY_DENOMINATOR: u16 = 1000;
 
 /// An `acTL` play count of zero plays the animation forever.
 pub const FOREVER: u32 = 0;

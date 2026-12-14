@@ -11,7 +11,7 @@ use anyhow::{Context, Result, bail, ensure};
 use png::{AdaptiveFilterType, BitDepth, BlendOp, ColorType, Compression, DisposeOp, Encoder};
 
 pub use constants::FOREVER;
-use constants::{DELAY_DENOMINATORS, MS_PER_SECOND, RGBA, SHORTEST_FRAME_MS};
+use constants::{DELAY_DENOMINATOR, RGBA, SHORTEST_FRAME_MS};
 
 /// One frame to animate: a PNG image and how long it shows.
 pub struct Frame<'a> {
@@ -29,35 +29,43 @@ pub struct Animation {
 /// depend only on the frames' pixels and durations, not on how their PNGs were compressed.
 pub fn encode(frames: &[Frame], plays: u32) -> Result<Animation> {
     let shown = plan(frames)?;
-    let delays = delays(&shown.iter().map(|frame| frame.duration_ms).collect::<Vec<_>>())?;
+    let delays = delays(&shown.iter().map(|frame| frame.duration_ms).collect::<Vec<_>>());
+    let written: usize = delays.iter().map(Vec::len).sum();
     let first = decode(frames[shown[0].source].png)?;
     let mut bytes = Vec::new();
     let mut encoder = Encoder::new(&mut bytes, first.width, first.height);
     configure(&mut encoder);
-    encoder.set_animated(u32::try_from(shown.len())?, plays)?;
+    encoder.set_animated(u32::try_from(written)?, plays)?;
     let mut writer = encoder.write_header()?;
     let mut previous: Option<Canvas> = None;
-    for (frame, (numerator, denominator)) in shown.iter().zip(delays) {
+    for (frame, pieces) in shown.iter().zip(delays) {
         let canvas = decode(frames[frame.source].png)?;
         let patch = match &previous {
             Some(previous) => Patch::between(previous, &canvas)?,
             None => Patch::whole(&canvas),
         };
-        // The position is reset first because the encoder checks a new size against the current position.
-        writer.reset_frame_position()?;
-        writer.set_frame_dimension(patch.width, patch.height)?;
-        writer.set_frame_position(patch.x, patch.y)?;
-        writer.set_blend_op(patch.blend)?;
-        writer.set_dispose_op(DisposeOp::None)?;
-        writer.set_frame_delay(numerator, denominator)?;
-        writer.write_image_data(&patch.rgba)?;
+        write(&mut writer, &patch, pieces[0])?;
+        // A hold too long for one delay goes on as frames that change nothing.
+        for &delay in &pieces[1..] {
+            write(&mut writer, &Patch::unchanged(&canvas), delay)?;
+        }
         previous = Some(canvas);
     }
     writer.finish()?;
-    Ok(Animation {
-        bytes,
-        frames: shown.len(),
-    })
+    Ok(Animation { bytes, frames: written })
+}
+
+/// Writes `patch` as the next frame, shown for `delay_ms`.
+fn write<W: std::io::Write>(writer: &mut png::Writer<W>, patch: &Patch, delay_ms: u16) -> Result<()> {
+    // The position is reset first because the encoder checks a new size against the current position.
+    writer.reset_frame_position()?;
+    writer.set_frame_dimension(patch.width, patch.height)?;
+    writer.set_frame_position(patch.x, patch.y)?;
+    writer.set_blend_op(patch.blend)?;
+    writer.set_dispose_op(DisposeOp::None)?;
+    writer.set_frame_delay(delay_ms, DELAY_DENOMINATOR)?;
+    writer.write_image_data(&patch.rgba)?;
+    Ok(())
 }
 
 /// A frame the animation shows: the index of its image in the input and how long it shows, with the frames joined
@@ -108,32 +116,31 @@ fn plan(frames: &[Frame]) -> Result<Vec<Shown>> {
     Ok(shown)
 }
 
-/// Each frame's delay as a fraction of a second (numerator, denominator). Frames end on the millisecond nearest
-/// where their durations add up to, so rounding never drifts the loop's timing.
-fn delays(durations_ms: &[f64]) -> Result<Vec<(u16, u16)>> {
+/// Each frame's delays in milliseconds. Frames end on the millisecond nearest where their durations add up to, so
+/// rounding never drifts the loop's timing; a frame longer than one delay can say (65.535 s) is split into equal
+/// delays that add up to it exactly.
+fn delays(durations_ms: &[f64]) -> Vec<Vec<u16>> {
     let mut elapsed = 0.0;
-    let mut written = 0.0;
+    let mut written = 0;
     durations_ms
         .iter()
         .map(|duration| {
             elapsed += duration;
-            let end = f64::round(elapsed);
+            let end = f64::round(elapsed) as u64;
             let delay = end - written;
             written = end;
-            fraction(delay)
+            pieces(delay)
         })
         .collect()
 }
 
-/// `ms` as a delay fraction over the finest denominator its numerator fits a `u16` with.
-fn fraction(ms: f64) -> Result<(u16, u16)> {
-    for denominator in DELAY_DENOMINATORS {
-        let numerator = f64::round(ms * f64::from(denominator) / MS_PER_SECOND);
-        if numerator <= f64::from(u16::MAX) {
-            return Ok((numerator as u16, denominator));
-        }
-    }
-    bail!("A frame holds for {ms} ms, longer than an animated PNG can")
+/// `ms` as the fewest delays that each fit a `u16` and differ by at most a millisecond.
+fn pieces(ms: u64) -> Vec<u16> {
+    let longest = u64::from(u16::MAX);
+    let count = ms.div_ceil(longest).max(1);
+    (0..count)
+        .map(|index| (ms / count + u64::from(index < ms % count)) as u16)
+        .collect()
 }
 
 /// The encoder settings every frame and every size estimate ([`compressed_size`]) use.
@@ -192,6 +199,18 @@ struct Patch {
 }
 
 impl Patch {
+    /// One pixel of `canvas`, drawn as it is: a frame that changes nothing.
+    fn unchanged(canvas: &Canvas) -> Patch {
+        Patch {
+            x: 0,
+            y: 0,
+            width: 1,
+            height: 1,
+            blend: BlendOp::Source,
+            rgba: canvas.pixel(0, 0).to_vec(),
+        }
+    }
+
     /// All of `canvas`.
     fn whole(canvas: &Canvas) -> Patch {
         Patch {
@@ -209,14 +228,7 @@ impl Patch {
     /// whichever compresses smaller. Frames that are the same (which [`plan`] joins) are a pixel, unchanged.
     fn between(previous: &Canvas, next: &Canvas) -> Result<Patch> {
         let Some((left, top, right, bottom)) = changed(previous, next) else {
-            return Ok(Patch {
-                x: 0,
-                y: 0,
-                width: 1,
-                height: 1,
-                blend: BlendOp::Source,
-                rgba: next.pixel(0, 0).to_vec(),
-            });
+            return Ok(Patch::unchanged(next));
         };
         let (width, height) = (right - left + 1, bottom - top + 1);
         let mut source = Vec::with_capacity(width as usize * height as usize * RGBA);

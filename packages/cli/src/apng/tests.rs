@@ -1,6 +1,6 @@
 use png::{BlendOp, ColorType, Compression, DisposeOp, FrameControl};
 
-use super::{FOREVER, Frame, delays, encode, fraction};
+use super::{FOREVER, Frame, delays, encode, pieces};
 
 const WIDTH: u32 = 8;
 const HEIGHT: u32 = 6;
@@ -171,10 +171,25 @@ fn the_bytes_depend_only_on_the_pixels_and_durations() {
 }
 
 #[test]
-fn a_hold_longer_than_a_minute_of_milliseconds_is_written_in_coarser_units() {
-    assert_eq!(fraction(65_535.0).unwrap(), (65_535, 1000));
-    assert_eq!(fraction(70_000.0).unwrap(), (7_000, 100));
-    assert_eq!(delays(&[70_000.0, 83.4]).unwrap(), [(7_000, 100), (83, 1000)]);
+fn a_hold_longer_than_one_delay_is_split_into_exact_milliseconds() {
+    assert_eq!(pieces(65_535), [65_535]);
+    assert_eq!(pieces(65_536), [32_768, 32_768]);
+    assert_eq!(pieces(200_001), [50_001, 50_000, 50_000, 50_000]);
+    // Ten long, non-round holds keep the loop's timing to the millisecond.
+    let durations = [65_536.7; 10];
+    let total: u64 = delays(&durations).iter().flatten().map(|&delay| u64::from(delay)).sum();
+    assert_eq!(total, 655_367);
+
+    let [first, second] = [None, Some([0, 0, 0, 255])].map(|paint| image(|x, _| (x == 0).then_some(paint).flatten()));
+    let input = [(png(&first), 70_000.4), (png(&second), 100.0)];
+    let animation = encode(&frames(&input), FOREVER).unwrap();
+    assert_eq!(animation.frames, 3);
+    let played = play(&animation.bytes);
+    let delays: Vec<_> = played.controls.iter().map(|control| control.delay_num).collect();
+    assert_eq!(delays, [35_000, 35_000, 100]);
+    let hold = &played.controls[1];
+    assert_eq!((hold.width, hold.height), (1, 1));
+    assert_eq!(played.shown, [first.clone(), first, second]);
 }
 
 #[test]

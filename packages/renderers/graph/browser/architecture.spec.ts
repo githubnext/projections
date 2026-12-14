@@ -745,6 +745,14 @@ test("a request flow's card facts say what runs a component and what it reaches,
   await expect(card.locator('.node-badge').filter({hasText: 'POST /api/orders'})).toHaveCount(1)
   await expect(card.locator('.node-badge.added')).toHaveText(['api.payments.example'])
   await expect(card.locator('.node-subtitle')).toHaveText('handlers.go:52')
+  // Played through, a card no step changes shows each revision's facts at its end of the transition.
+  const fact = (progress: number) => async () => {
+    const played = await openRenderer(page, {renderer: 'architecture', before, after, progress, options})
+    const id = 'func:(*example.com/shop/internal/api.Handler).createOrder'
+    return played.frame.locator(`[data-entity-id="${id}"] .node-badge`).filter({hasText: 'api.payments.example'}).count()
+  }
+  await expect.poll(fact(1)).toBe(1)
+  await expect.poll(fact(0)).toBe(0)
   // No badge is drawn over another.
   const boxes = await card.locator('.node-badge-text').evaluateAll(texts =>
     texts.map(text => {

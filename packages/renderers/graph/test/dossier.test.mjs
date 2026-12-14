@@ -76,6 +76,43 @@ test('a component reaches the boundaries reach paths cross and the stores its ca
   ])
 })
 
+test('a reach path names a function outside any type after its package, as go-request-flows writes it', () => {
+  // `place` and `charge` are package-level functions of `orders`, labelled bare; `encode` is folded into `place`. The
+  // path names them `orders.place`, `orders.encode` and `orders.charge`, as BoundaryReach does; a same-named function of
+  // another package is never taken for them.
+  const graph = dossierGraph({
+    protocolVersion: 0,
+    schema: 'architecture/v0',
+    entities: [
+      entity('route:POST /orders', 'route'),
+      entity('package:orders', 'package', {importPath: 'example.com/shop/internal/orders'}),
+      entity('package:billing', 'package', {importPath: 'example.com/shop/internal/billing'}),
+      entity('func:api.Handler.placeOrder', 'handler'),
+      {...entity('func:orders.place', 'function', {folds: ['encode']}), label: 'place'},
+      {...entity('func:orders.charge', 'function'), label: 'charge'},
+      {...entity('func:billing.charge', 'function'), label: 'charge'},
+      entity('boundary:payments:call', 'boundary', {system: 'Payments', write: false}),
+    ],
+    relationships: [
+      relationship('contains', 'package:orders', 'func:api.Handler.placeOrder'),
+      relationship('contains', 'package:orders', 'func:orders.place'),
+      relationship('contains', 'package:orders', 'func:orders.charge'),
+      relationship('contains', 'package:billing', 'func:billing.charge'),
+      relationship('calls', 'route:POST /orders', 'func:api.Handler.placeOrder'),
+      relationship('calls', 'func:api.Handler.placeOrder', 'func:orders.place'),
+      relationship('calls', 'func:orders.place', 'func:billing.charge'),
+      relationship('calls', 'func:orders.place', 'func:orders.charge'),
+      relationship('reaches', 'route:POST /orders', 'boundary:payments:call', {
+        via: 'orders.charge',
+        path: ['func:api.Handler.placeOrder', 'orders.place', 'orders.encode', 'orders.charge'],
+      }),
+    ],
+  })
+  assert.deepEqual(reaches(graph, 'func:orders.charge', 1), [{system: 'Payments', calls: 1}])
+  assert.deepEqual(reaches(graph, 'func:orders.place', 2), [{system: 'Payments', calls: 2}])
+  assert.deepEqual(reaches(graph, 'func:billing.charge', 5), [])
+})
+
 test("a component's flags are those it and its callers within so many calls check", () => {
   const graph = dossierGraph(flows())
   assert.deepEqual(flags(graph, 'orders.charge', 1), [])

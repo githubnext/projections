@@ -3,7 +3,9 @@ import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {cardTextMetrics, cardTextWidth, cardWidthRange, cutText, type CardTextStyle} from '../card-text.js'
 import {pillMetrics, badgeMetrics} from '../constants.js'
+import {unionBadges} from './badge-captions.js'
 export {pillMetrics, badgeMetrics} from '../constants.js'
+export {badgeKeys, unionBadges} from './badge-captions.js'
 
 /**
  * The box of a pill (see `pillMetrics`) around one line of text `advance` card units wide, its baseline at `baseline`,
@@ -139,35 +141,6 @@ export function badgeCardWidth(
   }
   if (!widest) return cardWidthRange.min
   return Math.min(badgeWidthLimit, Math.ceil((widest + 2 * cardTextMetrics.inset) / 4) * 4)
-}
-
-/** A card's badges by caption: those before any caption, then each caption's in turn, keyed by the caption's text. */
-function captionSections(badges: readonly CardBadge[]): Map<string, CardBadge[]> {
-  const sections = new Map<string, CardBadge[]>()
-  let key = ''
-  for (const badge of badges) {
-    if (badgeTone(badge) === 'caption') key = badgeText(badge)
-    sections.set(key, [...(sections.get(key) ?? []), badge])
-  }
-  return sections
-}
-
-/**
- * Both revisions' badges in one list: the after revision's, then those only the before revision has. Under captions,
- * each caption's badges are united alike, so a badge only the before revision has stays under its own caption, and a
- * caption only it has follows the after revision's. A note is context about its revision (`+6` more), so of a
- * revision's notes only the after revision's are drawn, unless it has no badges at all.
- */
-export function unionBadges(before: readonly CardBadge[], after: readonly CardBadge[]): CardBadge[] {
-  if (!after.length) return [...before]
-  const [was, now] = [captionSections(before.filter(badge => badgeTone(badge) !== 'note')), captionSections(after)]
-  const united: CardBadge[] = []
-  for (const key of new Set([...now.keys(), ...was.keys()])) {
-    const [then, current] = [was.get(key) ?? [], now.get(key) ?? []]
-    const seen = new Set(current.map(badgeText))
-    united.push(...current, ...then.filter(badge => !seen.has(badgeText(badge))))
-  }
-  return united
 }
 
 /** The width a card's badges may take: its text's room. */

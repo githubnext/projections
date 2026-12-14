@@ -4,7 +4,17 @@ import {identifier, keyed} from '@githubnext/projections-renderer-sdk/presentati
 import type {TransitionNode} from '../../graph-transition.js'
 import {cardFooterHeight} from '../../layout.js'
 import {cardTextMetrics} from '../../card-text.js'
-import {badgeMetrics, badgeRoom, badgeText, placeBadges, unionBadges, type CardAccent, type CardBadge} from '../../graph-canvas/badges.js'
+import {
+  badgeKeys,
+  badgeMetrics,
+  badgeRoom,
+  badgeText,
+  placeBadges,
+  unionBadges,
+  type CardAccent,
+  type CardBadge,
+} from '../../graph-canvas/badges.js'
+import {unitProgress} from '../../motion.js'
 import type {Drawing} from './drawing.js'
 import {SvgIcon} from '../icons.js'
 import {isShown} from '../../policy/emphasis.js'
@@ -34,11 +44,16 @@ export function CardBadges({node, drawing}: {node: TransitionNode; drawing: Draw
   const top = node.height / 2 - (props.comparing ? cardFooterHeight : 0) - grow - badgeMetrics.gap
   const left = -node.width / 2 + cardTextMetrics.inset
   const room = badgeRoom(node.width)
-  const group = (values: readonly CardBadge[], tone: (value: CardBadge) => string | undefined, opacity = 1, key = 'badges') => (
+  const group = (
+    values: readonly CardBadge[],
+    tone: (value: CardBadge, index: number) => string | undefined,
+    opacity = 1,
+    key = 'badges',
+  ) => (
     <g key={key} className="node-badges" opacity={opacity}>
       {keyed(placeBadges(values, room, props.textScale), badge => badge.text).map(([badgeKey, badge], index) => {
         const y = top + badge.row * badgeMetrics.row
-        const change = tone(values[index]!)
+        const change = tone(values[index]!, index)
         const x = left + badge.x
         const icon = badge.tone === 'highlight' ? badgeMetrics.icon + badgeMetrics.iconGap : 0
         const pilled = badge.tone === undefined || badge.tone === 'highlight'
@@ -71,23 +86,30 @@ export function CardBadges({node, drawing}: {node: TransitionNode; drawing: Draw
     </g>
   )
   if (diff) {
-    const was = new Set(before!.map(badgeText)),
-      now = new Set(after!.map(badgeText))
+    // A badge is its caption and its text: the same words under another caption are another badge.
+    const was = new Set(badgeKeys(before!)),
+      now = new Set(badgeKeys(after!))
+    const united = unionBadges(before!, after!)
+    const keys = badgeKeys(united)
     // Only a modified card marks its badges: an added or removed card's change is the whole card.
     const marked = Boolean(node.before && node.after)
-    return group(unionBadges(before!, after!), value => {
+    return group(united, (value, index) => {
+      const key = keys[index] ?? ''
       if (!marked || (typeof value !== 'string' && value.tone === 'note')) return undefined
-      if (!was.has(badgeText(value))) return 'added'
-      return now.has(badgeText(value)) ? undefined : 'removed'
+      if (!was.has(key)) return 'added'
+      return now.has(key) ? undefined : 'removed'
     })
   }
   const same = before!.length === after!.length && before!.every((value, index) => badgeText(value) === badgeText(after![index]!))
   if (same || !node.before || !node.after) return group(node.after ? after! : before!, () => undefined)
-  // Mid-step both revisions' badges show, crossfading; settled, only the shown one is drawn.
+  // Mid-step both revisions' badges show, crossfading; settled, only the shown one is drawn. A card no step changes can
+  // still have badges that differ (facts its presentation reads from relationships that changed): they follow the
+  // transition's own progress, so its end shows After's.
+  const mix = node.status === 'unchanged' ? unitProgress(props.progress) : node.local
   return (
     <>
-      {node.local < 1 && group(before!, () => undefined, 1 - node.local, 'before')}
-      {node.local > 0 && group(after!, () => undefined, node.local, 'after')}
+      {mix < 1 && group(before!, () => undefined, 1 - mix, 'before')}
+      {mix > 0 && group(after!, () => undefined, mix, 'after')}
     </>
   )
 }

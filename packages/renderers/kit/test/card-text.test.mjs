@@ -208,6 +208,10 @@ test('in the diff, a badge only the before revision has stays under its own capt
   const note = value => ({text: value, tone: 'note'})
   assert.deepEqual(text(unionBadges([caption('Runs in'), 'a', note('+6')], [caption('Runs in'), 'a', note('+7')])), ['Runs in', 'a', '+7'])
   assert.deepEqual(text(unionBadges([caption('Runs in'), note('+6')], [])), ['Runs in', '+6'])
+  // The same words under two captions are two badges.
+  const {badgeKeys} = await import('../dist/graph-canvas/badges.js')
+  const keys = badgeKeys([{text: 'GitHub', prose: true}, caption('Reaches'), {text: 'GitHub', prose: true}])
+  assert.equal(new Set(keys).size, 3)
 })
 
 test('badges wrap into rows within the card, a lone overlong one ends in an ellipsis, and the card grows a row per row', async () => {

@@ -29,12 +29,25 @@ function declared(request: Request): string[] {
 }
 
 /**
+ * End the process once what it wrote reaches stdout: the application's code may have left timers or sockets open, and
+ * the extraction is complete once it is written, as the built-in's helper ends.
+ */
+async function exitWritten(): Promise<never> {
+  await new Promise<void>(resolve => {
+    process.stdout.write('', () => resolve())
+  })
+  process.exit(0)
+}
+
+/**
  * Run a composition of nestjs-di's passes as a custom extractor: read the request on stdin, extract, and write the
  * extraction to stdout, or the failure report. `compose` gets the definition's options and returns the passes; by
  * default, the built-in's. Like the built-in, it needs a trusted run, and a declared bootstrap file, root module or
  * tsconfig absent from the revision returns an empty extraction with absent presence, without loading the application.
+ * The process exits once the extraction or the failure report is written; use `extract` to run a composition in a
+ * process that goes on.
  */
-export async function main(compose: (options: Options) => Passes<Analysis> = defaults): Promise<void> {
+export async function main(compose: (options: Options) => Passes<Analysis> = defaults): Promise<never> {
   try {
     const request = readRequest()
     if (request.inputs.snapshot !== undefined) {
@@ -44,7 +57,7 @@ export async function main(compose: (options: Options) => Passes<Analysis> = def
     const missing = declared(request).filter(file => !request.subjectExists(file))
     if (missing.length) {
       result({schema: SCHEMA, vocabularies: [VOCABULARY], presence: 'absent'})
-      return
+      return await exitWritten()
     }
     const {project: _project, ...repository} = request.repository
     const context: ExtractorContext = {
@@ -55,8 +68,9 @@ export async function main(compose: (options: Options) => Passes<Analysis> = def
     }
     const {protocolVersion: _version, ...fields} = await extract(context, compose)
     result({...fields, vocabularies: [VOCABULARY], presence: 'present'})
+    return await exitWritten()
   } catch (error) {
     // Every failure reaches the runner as a failure report, as the built-in's do: its summary, and all of it on stderr.
-    await reportFailure(failureOf(error))
+    return await reportFailure(failureOf(error))
   }
 }

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
 import {realpathSync} from 'node:fs'
+import {mkdir, mkdtemp, rm, writeFile} from 'node:fs/promises'
+import path from 'node:path'
 import test from 'node:test'
 import {fileURLToPath} from 'node:url'
 import {compose} from '@githubnext/projections-sdk/decomposition/testing'
@@ -136,6 +138,60 @@ test('analyze reads the root module its options name', async () => {
   assert.equal((await analyze(context())).entry, 'src/main.ts')
 })
 
+/** The shop as native ES modules: its package's `"type"` is `module`, and its imports name `.js` files. */
+const esmShop: Record<string, string> = {
+  'package.json': JSON.stringify({name: 'nest-shop-esm', private: true, type: 'module'}),
+  'tsconfig.json': JSON.stringify({
+    compilerOptions: {
+      module: 'nodenext',
+      moduleResolution: 'nodenext',
+      target: 'ES2022',
+      experimentalDecorators: true,
+      emitDecoratorMetadata: true,
+      isolatedModules: true,
+    },
+  }),
+  'src/main.ts': `import { NestFactory } from '@nestjs/core';
+import { AppModule } from './app.module.js';
+void NestFactory.create(AppModule);
+`,
+  'src/app.module.ts': `import { Module } from '@nestjs/common';
+import { OrdersModule } from './orders.module.js';
+@Module({ imports: [OrdersModule] })
+export class AppModule {}
+`,
+  'src/orders.module.ts': `import { Injectable, Module } from '@nestjs/common';
+@Injectable()
+export class OrdersService {}
+@Injectable()
+export class OrdersWorker {
+  constructor(readonly orders: OrdersService) {}
+}
+@Module({ providers: [OrdersService, OrdersWorker] })
+export class OrdersModule {}
+`,
+}
+
+test('an application that runs as native ES modules keeps its own modules when it is analyzed again', async t => {
+  await mkdir(path.join(checkout, 'tmp'), {recursive: true})
+  const root = await mkdtemp(path.join(checkout, 'tmp/nestjs-esm-'))
+  t.after(() => rm(root, {recursive: true, force: true}))
+  for (const [file, text] of Object.entries(esmShop)) {
+    await mkdir(path.dirname(path.join(root, file)), {recursive: true})
+    await writeFile(path.join(root, file), text)
+  }
+  const base = context()
+  const esm: ExtractorContext = {
+    ...base,
+    files: Object.keys(esmShop),
+    input: {...base.input, repository: {...base.input.repository, root}},
+  }
+  const services = async () => (await extract(esm)).entities.filter(item => item.kind === 'service').map(item => item.id)
+  const first = await services()
+  assert.deepEqual(first, ['service:OrdersModule:class:OrdersService', 'service:OrdersModule:class:OrdersWorker'])
+  assert.deepEqual(await services(), first)
+})
+
 // The runner's preload for an extractor it runs with `node`, which maps `@githubnext/projections-sdk/extractor` to its own.
 const preload = fileURLToPath(new URL('../../cli/node/register.cjs', import.meta.url))
 const queuesModule = JSON.stringify(new URL('nestjs-di/queues.ts', import.meta.url).href)
@@ -148,6 +204,8 @@ function runExtractor(script: string, inputs: Record<string, string> = {}) {
     cwd: fixture,
     input: JSON.stringify(input),
     encoding: 'utf8',
+    // An extractor that never exits fails here rather than hanging the suite.
+    timeout: 60_000,
   })
   const output: unknown = ran.stdout ? JSON.parse(ran.stdout) : undefined
   assert.ok(typeof output === 'object' && output !== null, ran.stderr)
@@ -169,6 +227,14 @@ await main(withQueues)`)
   assert.ok('vocabularies' in output && 'presence' in output)
   assert.deepEqual(output.vocabularies, ['dependency-injection/v0'])
   assert.equal(output.presence, 'present')
+})
+
+test('main exits once the extraction is written, though the application left a timer running', () => {
+  const {status, stderr, output} = runExtractor(`import {main} from '@githubnext/projections-sdk/extractors/nestjs-di'
+setInterval(() => undefined, 60_000)
+await main()`)
+  assert.equal(status, 0, stderr)
+  assert.ok(entityIds(output).includes('service:OrdersModule:class:OrdersService'))
 })
 
 test('main reports a declared root module absent from the revision without loading the application', () => {

@@ -9,12 +9,16 @@ import {sourceFile, within} from './model.js'
 /** The Node.js releases whose `module.registerHooks` loads an application that runs as native ES modules. */
 export const MODULE_HOOKS = 'Node.js 22.15 or newer'
 
+/** The URLs `loaded` lists for each application root, kept for the whole process: see {@link installModuleHooks}. */
+const loadedByRoot = new Map<string, string[]>()
+
 /**
  * Loads repository TypeScript with the repository's own compiler as Node runs it: each source as a native ES module
  * or as CommonJS by its extension and its package's `"type"`, through `module.registerHooks`, which reaches both
  * `import` and `require`. `options` are the CommonJS ones {@link compilerOptions} gives; an ES module keeps its
  * `import`, `export`, `import.meta` and top-level `await`. `loaded` lists each source it compiled, each of the
- * application's own ES modules in JavaScript and each package file loaded as an ES module, as its URL.
+ * application's own ES modules in JavaScript and each package file loaded as an ES module, as its URL, including those
+ * earlier hooks for the same root listed in this process.
  * `undefined` when this Node.js has no `registerHooks`.
  *
  * For an application that runs as CommonJS (`application: 'commonjs'`), whose `require` calls the CommonJS loader
@@ -33,7 +37,10 @@ export function installModuleHooks(
   const module: ts.CompilerOptions = {...options, module: ts.ModuleKind.ESNext}
   const file = (url: string | undefined): string | undefined => (url?.startsWith('file:') ? fileURLToPath(url) : undefined)
   const everything = application === 'module'
-  const loaded: string[] = []
+  // Node imports an ES module once per process: an application analyzed again comes from its module cache, through no
+  // hook, so what its earlier loads compiled is listed again.
+  const loaded = loadedByRoot.get(root) ?? []
+  loadedByRoot.set(root, loaded)
   const hooks = Module.registerHooks({
     resolve(specifier, context, nextResolve) {
       const from = file(context.parentURL)

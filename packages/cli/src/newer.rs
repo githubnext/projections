@@ -82,6 +82,14 @@ pub fn newer_definition(path: &str, definition: &Value) -> Option<String> {
     ))
 }
 
+/// `definition`, unless its `$schema` names a format later than this CLI reads: then why it can't be read.
+pub fn readable_definition<'a>(path: &str, definition: &'a Value) -> anyhow::Result<&'a Value> {
+    match newer_definition(path, definition) {
+        Some(newer) => Err(anyhow::anyhow!(newer)),
+        None => Ok(definition),
+    }
+}
+
 /// The projection folder a file in a definition directory (`name`, relative to it) is a later layout's definition
 /// of: `<folder>/projection.<extension>` other than this layout's `projection.json`.
 pub fn newer_layout_folder(name: &str) -> Option<&str> {
@@ -209,6 +217,11 @@ pub fn layout_definitions(files: &[String]) -> Vec<(String, String, String)> {
             (path, folder, message)
         })
         .collect()
+}
+
+/// Whether a later layout's definitions, as [`layout_definitions`] lists them, include projection `id`'s.
+pub fn defines(newer: &[(String, String, String)], id: &str) -> bool {
+    newer.iter().any(|(_, folder, _)| folder == id)
 }
 
 #[cfg(test)]

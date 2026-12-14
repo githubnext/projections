@@ -58,17 +58,13 @@ impl Runner {
             let checked = parsed
                 .as_ref()
                 .map_err(|error| anyhow!("{error:#}"))
-                .and_then(|value| {
-                    // A newer Projections' definition says so, rather than failing on what this one doesn't know.
-                    if let Some(newer) = crate::newer::newer_definition(&file.path, value) {
-                        bail!("{newer}");
-                    }
-                    match package_file(&path, value) {
-                        Some(what) => bail!(
-                            "This looks like {what}, not a projection definition: every .json file directly in a definition directory is a definition. Move it, with the extractor's code it belongs to, into a subfolder such as {relative}/<projection>/"
-                        ),
-                        None => artifact::validate_definition(value),
-                    }
+                // A newer Projections' definition says so, rather than failing on what this one doesn't know.
+                .and_then(|value| crate::newer::readable_definition(&file.path, value))
+                .and_then(|value| match package_file(&path, value) {
+                    Some(what) => bail!(
+                        "This looks like {what}, not a projection definition: every .json file directly in a definition directory is a definition. Move it, with the extractor's code it belongs to, into a subfolder such as {relative}/<projection>/"
+                    ),
+                    None => artifact::validate_definition(value),
                 })
                 .and_then(|definition| {
                     crate::project::check(&definition)?;
@@ -124,10 +120,13 @@ impl Runner {
         // A later layout's definitions are listed as ones this CLI can't read, so a repository that uses a newer
         // Projections says to upgrade rather than defining nothing. One with the same ID in a layout this CLI reads
         // (a flat file, another definition directory) doesn't stand in for it: the projection is defined by neither.
-        for (path, folder, message) in crate::newer::layout_definitions(&revision.files) {
-            definitions.remove(&folder);
-            invalid.push(invalid_definition(&path, "", Some(folder), &anyhow!(message)));
-        }
+        let newer = crate::newer::layout_definitions(&revision.files);
+        definitions.retain(|id, _| !crate::newer::defines(&newer, id));
+        invalid.extend(
+            newer
+                .into_iter()
+                .map(|(path, folder, message)| invalid_definition(&path, "", Some(folder), &anyhow!(message))),
+        );
         layout::warn_flat(&self.repo, &flat);
         // A trial never stands in for a definition file, valid or not (see `require_definition_file_valid`).
         for trial in self.trials.iter() {

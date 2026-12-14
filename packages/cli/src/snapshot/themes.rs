@@ -158,14 +158,18 @@ fn applied(browser: &mut Browser, session: &str, theme: Theme, deadline: Instant
     Ok(())
 }
 
-/// The page captured in each other theme (`Capture::also`) as it is laid out now, then switched back to the first and
-/// ready in it again (`ready_in`), for what measures or captures it next; the time it took is lent (`Capture::lent`).
-fn capture_others(browser: &mut Browser, session: &str, options: &mut Capture) -> Result<Vec<Shot>> {
+/// The page captured in each other theme (`Capture::also`) as it is laid out now, then, to `restore` it for what
+/// measures or captures it next, switched back to the first and ready in it again (`ready_in`); the time it took is lent
+/// (`Capture::lent`).
+fn capture_others(browser: &mut Browser, session: &str, options: &mut Capture, restore: bool) -> Result<Vec<Shot>> {
     let started = Instant::now();
     let mut captured = || -> Result<Vec<Shot>> {
         let mut others = Vec::with_capacity(options.also.len());
         for theme in options.also.clone() {
             others.push(capture_in(browser, session, options, theme)?);
+        }
+        if !restore {
+            return Ok(others);
         }
         let deadline = Instant::now() + options.timeout;
         switch(browser, session, options.theme, deadline)?;
@@ -184,7 +188,7 @@ pub(super) fn captured(browser: &mut Browser, session: &str, options: &mut Captu
     if options.also.is_empty() || options.themed.iter().any(|themed| themed.primary == png) {
         return Ok(());
     }
-    let others = capture_others(browser, session, options)?;
+    let others = capture_others(browser, session, options, true)?;
     options.themed.push(Themed {
         primary: png.to_vec(),
         others,
@@ -193,7 +197,8 @@ pub(super) fn captured(browser: &mut Browser, session: &str, options: &mut Captu
 }
 
 /// The other themes of the image `png` the card was captured as: those of its capture (`captured`). An image that is
-/// not a complete capture (`incomplete`) has them from the page as it stands, each as incomplete.
+/// not a complete capture (`incomplete`) has them from the page as it stands, each as incomplete, and the page is left
+/// in the last of them: nothing measures it after.
 pub(super) fn others(
     browser: &mut Browser,
     session: &str,
@@ -205,7 +210,7 @@ pub(super) fn others(
         return Ok(Vec::new());
     }
     if let Some(reason) = incomplete {
-        let mut others = capture_others(browser, session, options)?;
+        let mut others = capture_others(browser, session, options, false)?;
         for shot in &mut others {
             shot.incomplete.get_or_insert_with(|| reason.to_owned());
         }

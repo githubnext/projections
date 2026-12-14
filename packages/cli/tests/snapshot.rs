@@ -1684,7 +1684,13 @@ fn slow_graph_comparison(scripts: &[&str], options: &[&str]) -> (u32, u32, usize
     if let Ok(kept) = std::env::var("PROJECTIONS_TEST_KEEP_PNG") {
         fs::copy(&png, kept).unwrap();
     }
-    let (width, height, channels, data) = pixels(&fs::read(&png).unwrap());
+    // With both themes, the first theme's image.
+    let first = if Path::new(&png).exists() {
+        png
+    } else {
+        file("compared.light.png")
+    };
+    let (width, height, channels, data) = pixels(&fs::read(&first).unwrap());
     (width, height, channels, data, notes, drawn.status)
 }
 
@@ -1766,6 +1772,13 @@ fn a_capture_out_of_time_saves_what_the_renderer_had_drawn() {
     // The chain's first cards, as the renderer drew them before its frame grew.
     let drawn = drawn_share(width, height, channels, &data);
     assert!(drawn > 0.1, "{drawn:.2} of a {width}x{height} image's rows draw something: {notes}");
+    // In both themes, both are saved as the page stands, each incomplete.
+    let (.., notes, status) = slow_graph_comparison(&[STALLED_ONCE_GROWN], &["--timeout", "10", "--theme", "light,dark"]);
+    assert_eq!(status.code(), Some(1), "{notes}");
+    assert!(
+        notes.contains("compared.light.png (incomplete)") && notes.contains("compared.dark.png (incomplete)"),
+        "{notes}"
+    );
 }
 
 /// A package added at the end of a long path of workspace members: the Changes scope shows the whole path, wider than

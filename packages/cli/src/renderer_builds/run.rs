@@ -88,7 +88,8 @@ impl RendererBuilds {
             // Its own process group, so stopping it stops the bundler npm started.
             command.process_group(0);
         }
-        // The bundle it writes is no longer the one the record says was built.
+        // The bundle it writes is no longer the one the record says was built, and while it runs, it's writing it.
+        let writer = self.writer(id, package);
         self.claim_record(projection, id, package);
         let mut child = match command.spawn() {
             Ok(child) => child,
@@ -129,6 +130,8 @@ impl RendererBuilds {
             for thread in threads {
                 let _ = thread.join();
             }
+            // It has exited: it writes nothing more, so the run its end starts again isn't overlapping it.
+            drop(writer);
             builds.ended(&projection, id, code, &definition, &package);
         });
         self.bump();

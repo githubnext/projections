@@ -538,8 +538,8 @@ fn a_one_shot_build_s_record_is_the_sources_it_started_with_saved_only_once_it_s
 fn only_the_run_that_last_claimed_a_record_publishes_it() {
     let root = tempfile::tempdir().unwrap();
     let (records, package) = (root.path().join("records"), root.path().join("r"));
-    let older = record::claim(&records, &package).unwrap();
-    let newer = record::claim(&records, &package).unwrap();
+    let older = record::claim(&records, &package, "watcher").unwrap();
+    let newer = record::claim(&records, &package, "watcher").unwrap();
     assert!(!record::publish(&records, &package, &older, "old", "old bundle").unwrap());
     assert_eq!(record::read(&records, &package), Some(Record::Unfinished));
     assert!(record::publish(&records, &package, &newer, "new", "new bundle").unwrap());
@@ -576,6 +576,69 @@ fn a_stopped_run_s_end_changes_nothing_for_the_run_that_replaced_it() {
         (build["run"].as_u64(), build["running"].as_bool(), build["exit"].is_null()),
         (Some(1), Some(true), true),
         "{build}"
+    );
+    builds.stop_all();
+}
+
+#[test]
+fn a_claim_made_while_another_build_writes_the_bundle_never_publishes() {
+    let root = tempfile::tempdir().unwrap();
+    let (records, package) = (root.path().join("records"), root.path().join("r"));
+    let first = record::writer(&records, &package, "first").unwrap();
+    let alone = record::claim(&records, &package, "first").unwrap();
+    let second = record::writer(&records, &package, "second").unwrap();
+    let overlapped = record::claim(&records, &package, "second").unwrap();
+    assert!(!record::publish(&records, &package, &overlapped, "sources", "bundle").unwrap());
+    assert!(!record::publish(&records, &package, &alone, "sources", "bundle").unwrap());
+    // Once the other writer is gone, or died leaving its file, a claim is alone again.
+    drop(first);
+    std::fs::write(records.join(format!("{}.dead.writer", record::name(&package))), "").unwrap();
+    let again = record::claim(&records, &package, "second").unwrap();
+    assert!(record::publish(&records, &package, &again, "sources", "bundle").unwrap());
+    drop(second);
+}
+
+#[test]
+fn a_build_that_leaves_no_bundle_publishes_nothing() {
+    let root = tempfile::tempdir().unwrap();
+    let package = root.path().join("r");
+    std::fs::create_dir_all(package.join("node_modules")).unwrap();
+    std::fs::create_dir_all(package.join("src")).unwrap();
+    std::fs::write(package.join("src/a.ts"), "x").unwrap();
+    std::fs::write(
+        package.join("package.json"),
+        json!({"scripts": {"build": "node -e \"require('fs').mkdirSync('dist', {recursive: true})\""}}).to_string(),
+    )
+    .unwrap();
+    let builds = builds(root.path(), true);
+    let definition = json!({"renderer": {"bundle": "r/dist"}});
+    builds.event("map", &definition, "saved").unwrap();
+    let done = wait_for(&builds, |build| build["exit"].is_number());
+    assert_eq!(done["phase"], "built", "{done}");
+    assert_eq!(record::read(&root.path().join("records"), &package), Some(Record::Unfinished));
+    builds.stop_all();
+}
+
+#[test]
+fn a_build_run_again_after_a_save_publishes_its_record() {
+    let root = tempfile::tempdir().unwrap();
+    let package = root.path().join("r");
+    std::fs::create_dir_all(package.join("node_modules")).unwrap();
+    std::fs::create_dir_all(package.join("src")).unwrap();
+    std::fs::write(package.join("src/a.ts"), "x").unwrap();
+    let script = "node -e \"const fs = require('fs'); setTimeout(() => { fs.mkdirSync('dist', {recursive: true}); fs.writeFileSync('dist/index.html', 'built'); console.log('built in 5ms') }, 500)\"";
+    std::fs::write(package.join("package.json"), json!({"scripts": {"build": script}}).to_string()).unwrap();
+    let builds = builds(root.path(), true);
+    let definition = json!({"renderer": {"bundle": "r/dist"}});
+    builds.event("map", &definition, "saved").unwrap();
+    wait_for(&builds, |build| build["running"] == true);
+    std::fs::write(package.join("src/a.ts"), "saved while it built").unwrap();
+    builds.event("map", &definition, "saved").unwrap();
+    let again = wait_for(&builds, |build| build["run"] == 2 && build["exit"].is_number());
+    assert_eq!(again["phase"], "built", "{again}");
+    assert!(
+        matches!(record::read(&root.path().join("records"), &package), Some(Record::Built { .. })),
+        "the run after the first isn't overlapping it"
     );
     builds.stop_all();
 }

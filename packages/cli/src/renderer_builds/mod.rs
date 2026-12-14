@@ -336,11 +336,17 @@ impl RendererBuilds {
         let Some(records) = &self.records else {
             return;
         };
-        let claim = record::claim(records, &self.root.join(package)).ok();
+        let claim = record::claim(records, &self.root.join(package), &writer_name(id)).ok();
         let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(build) = builds.get_mut(projection).filter(|build| build.id == id) {
             build.claim = claim;
         }
+    }
+
+    /// Marks a run's process as writing its package's bundle, until the returned writer is dropped.
+    fn writer(&self, id: u64, package: &str) -> Option<record::Writer> {
+        let records = self.records.as_ref()?;
+        record::writer(records, &self.root.join(package), &writer_name(id)).ok()
     }
 
     /// Publishes the inputs of a run that built as the renderer's record, if they were scanned completely and the run
@@ -365,8 +371,10 @@ impl RendererBuilds {
         }
     }
 
-    /// The digest of a complete scan of a renderer package's bundle, the `dist` directory beside its sources.
+    /// The digest of a complete scan of a renderer package's bundle, the `dist` directory beside its sources, if it
+    /// has its entry point: an empty or missing `dist` is no renderer to show.
     fn bundle_digest(&self, package: &str) -> Option<String> {
+        bundle_modified(&self.root.join(package))?;
         let bundle = if package == "." {
             "dist".to_owned()
         } else {
@@ -505,6 +513,11 @@ impl RendererBuilds {
             .filter(|build| build.run > 0)
             .map(|build| build.state.clone())
     }
+}
+
+/// A run's process among its package's writers, across services: this service's process and the run's id.
+fn writer_name(id: u64) -> String {
+    format!("{}-{id}", std::process::id())
 }
 
 /// When a renderer package's bundle was last written, if it has one.

@@ -54,8 +54,8 @@ export async function runHelper(
 export async function installPackages(checkout: string, names: string[]): Promise<string> {
   const pending: [name: string, from: string][] = names.map(name => [name, packageRoot])
   const installed = new Set<string>()
-  while (pending.length) {
-    const [name, from] = pending.shift() as [string, string]
+  for (let next = pending.shift(); next; next = pending.shift()) {
+    const [name, from] = next
     if (installed.has(name)) continue
     installed.add(name)
     // Not every package exports its manifest, so it is found the way Node walks `node_modules`.
@@ -66,8 +66,10 @@ export async function installPackages(checkout: string, names: string[]): Promis
     if (!manifest) throw new Error(`${name} is not installed in the workspace`)
     const source = path.dirname(manifest)
     await cp(source, path.join(checkout, 'node_modules', name), {recursive: true, dereference: true})
-    const {dependencies = {}} = JSON.parse(await readFile(manifest, 'utf8')) as {dependencies?: Record<string, string>}
-    for (const dependency of Object.keys(dependencies)) pending.push([dependency, source])
+    const parsed: unknown = JSON.parse(await readFile(manifest, 'utf8'))
+    const dependencies: unknown = typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, 'dependencies') : undefined
+    const required = typeof dependencies === 'object' && dependencies !== null ? Object.keys(dependencies) : []
+    for (const dependency of required) pending.push([dependency, source])
   }
   return checkout
 }

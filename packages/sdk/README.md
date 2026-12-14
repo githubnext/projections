@@ -41,6 +41,7 @@ npm test             # builds, then runs the renderer checks on every scenario
 | `@githubnext/projections-sdk/decomposition` | Typed passes, flow, entries and graph primitives for extractor libraries |
 | `@githubnext/projections-sdk/decomposition/testing` | Conformance checks for additive extractor extensions (Node, test time) |
 | `@githubnext/projections-sdk/extractors/effect-di` | The `effect-di` built-in's library: its analysis, passes, default composition and `main`, to compose a convention of your own on top (Node; [Extending](../extractors/effect-di/README.md#extending)) |
+| `@githubnext/projections-sdk/extractors/nestjs-di` | The `nestjs-di` built-in's library: its analysis of the container Nest composes, passes, default composition and `main`, to compose a convention of your own on top (Node; [Extending](../extractors/nestjs-di/README.md#extending)) |
 
 React and react-dom are optional peer dependencies, for `/kit/react` and
 `/renderer/react`: a renderer without React installs the package with Vite alone
@@ -76,10 +77,12 @@ and the
 
 Composable extractor primitives let a library expose typed facts and named
 passes. Each library supplies its own analysis, default passes, reserved
-namespaces and runner; `/extractors/effect-di` is the first, and its
-[Extending](../extractors/effect-di/README.md#extending) section shows a
-convention composed on top of it. A convention adds its own entries before the
-library's reach pass:
+namespaces and runner. `/extractors/effect-di` and `/extractors/nestjs-di` are
+two; each one's Extending section
+([effect-di](../extractors/effect-di/README.md#extending),
+[nestjs-di](../extractors/nestjs-di/README.md#extending)) shows a convention
+composed on top of it. A convention adds its own entries before the library's
+reach pass:
 
 ```ts
 import {Passes, type Pass} from '@githubnext/projections-sdk/decomposition'

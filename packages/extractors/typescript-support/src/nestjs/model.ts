@@ -60,7 +60,6 @@ export interface Registration {
   role: 'provider' | 'controller'
   service: string
   registration: string
-  implementation?: string
   application: boolean
 }
 

@@ -233,6 +233,16 @@ apps open at a readable size near the root with pan and zoom controls.
 See the [package README](../../../packages/extractors/nestjs-di/README.md) for
 details on preview mode and how each provider kind is modeled.
 
+## Extending it with your conventions
+
+The built-in is composable: it is composed from the public library
+`@githubnext/projections-sdk/extractors/nestjs-di`. When your application
+follows a convention Nest's container doesn't record, such as a decorator of
+your own that names the queue a worker consumes or the team that owns a module,
+write it as a pass of your own and assemble it with the built-in's passes in a
+small typed program, run as a custom extractor, without forking the built-in.
+See [Extending](../../../packages/extractors/nestjs-di/README.md#extending).
+
 ## Build your own
 
 Consider writing a custom extractor when Nest's container is not the composition
@@ -244,7 +254,8 @@ you need to review:
   renderer.
 - **Facts the container does not track**, like the HTTP routes each controller
   serves, which guards and interceptors apply to them, or team ownership per
-  module.
+  module, when you'd rather not
+  [extend the built-in](#extending-it-with-your-conventions).
 - **No code execution**, if CI cannot load your app under `--trust`. Export the
   graph from a test and load it via `snapshot`, or write a static extractor that
   reads module metadata from source.

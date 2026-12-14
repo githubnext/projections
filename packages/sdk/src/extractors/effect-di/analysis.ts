@@ -23,7 +23,7 @@ import {
   type Provision,
   type Unresolved,
 } from '@githubnext/projections-typescript-support/effect'
-import {inTurn} from './turns.ts'
+import {inTurn} from '../turns.ts'
 
 /** The definition's inputs that effect-di reads. */
 export interface Options {

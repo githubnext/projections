@@ -7,12 +7,14 @@
     "exactOptionalPropertyTypes": false,
     "esModuleInterop": true,
     "resolveJsonModule": true,
-    // The effect-di entry (../effect-di/src) imports its library by its public name: the SDK's source, as
-    // scripts/build.mjs bundles it, which imports this package's loader and facts.
+    // The effect-di and nestjs-di entries (../<id>/src) import their libraries by their public names: the SDK's
+    // source, as scripts/build.mjs bundles it, which imports this package's loader and facts.
     "paths": {
       "@githubnext/projections-sdk/extractors/effect-di": ["../../sdk/src/extractors/effect-di/library.ts"],
-      "@githubnext/projections-typescript-support/effect": ["./src/effect/index.ts"]
+      "@githubnext/projections-sdk/extractors/nestjs-di": ["../../sdk/src/extractors/nestjs-di/library.ts"],
+      "@githubnext/projections-typescript-support/effect": ["./src/effect/index.ts"],
+      "@githubnext/projections-typescript-support/nestjs": ["./src/nestjs/index.ts"]
     }
   },
-  "include": ["src/**/*.ts", "../effect-di/src/*.ts"]
+  "include": ["src/**/*.ts", "../effect-di/src/*.ts", "../nestjs-di/src/*.ts"]
 }

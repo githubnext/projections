@@ -72,6 +72,10 @@
       "types": "./dist/extractors/effect-di.d.ts",
       "import": "./dist/extractors/effect-di.js"
     },
+    "./extractors/nestjs-di": {
+      "types": "./dist/extractors/nestjs-di.d.ts",
+      "import": "./dist/extractors/nestjs-di.js"
+    },
     "./package.json": "./package.json"
   },
   "imports": {

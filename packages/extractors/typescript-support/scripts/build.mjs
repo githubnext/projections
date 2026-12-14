@@ -8,19 +8,21 @@ import {fileURLToPath} from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const compiler = path.join(root, 'src/compiler.ts')
-// effect-di's entry (packages/extractors/effect-di/src) and the library it composes, the SDK's source with the SDK's
-// pass primitives it builds on: first-party sources with no imports at run time but this package's own.
+// The entries of effect-di and nestjs-di (packages/extractors/<id>/src) and the libraries they compose, the SDK's
+// source with the SDK's pass primitives they build on: first-party sources with no imports at run time but this
+// package's own.
 const sdk = path.join(root, '../../sdk/src')
+const libraries = ['effect-di', 'nestjs-di']
 const bundled = [
-  path.join(root, '../effect-di/src') + path.sep,
-  path.join(sdk, 'extractors/effect-di') + path.sep,
+  ...libraries.flatMap(id => [path.join(root, `../${id}/src`) + path.sep, path.join(sdk, `extractors/${id}`) + path.sep]),
+  path.join(sdk, 'extractors/turns.ts'),
   path.join(sdk, 'decomposition.ts'),
   path.join(sdk, 'decomposition') + path.sep,
 ]
 // What the entries import by their public names, bundled from source as the SDK publishes them.
-const published = {
-  '@githubnext/projections-sdk/extractors/effect-di': path.join(sdk, 'extractors/effect-di/library.ts'),
-}
+const published = Object.fromEntries(
+  libraries.map(id => [`@githubnext/projections-sdk/extractors/${id}`, path.join(sdk, `extractors/${id}/library.ts`)]),
+)
 const outfile = path.join(root, 'dist/extractor.mjs')
 await rm(path.join(root, 'dist'), {recursive: true, force: true})
 const result = await build({

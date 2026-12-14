@@ -16,7 +16,8 @@ import {
 } from './effect-di/library.ts'
 // By its public name, kept external: an extension's own `warn()` then records into the same module, the one the runner
 // preloads for an extractor it runs with `node`, or else the installed SDK's.
-import {fail, readRequest, result, warn} from '@githubnext/projections-sdk/extractor'
+import {readRequest, result, warn} from '@githubnext/projections-sdk/extractor'
+import {reportFailure} from './failure.ts'
 
 export * from './effect-di/library.ts'
 
@@ -47,15 +48,6 @@ export async function main(compose: (options: Options) => Passes<Analysis> = def
     result(fields)
   } catch (error) {
     // Every failure reaches the runner as a failure report, as the built-in's do: its summary, and all of it on stderr.
-    const failure = failureOf(error)
-    if (failure.message !== failure.summary) {
-      await new Promise<void>((resolve, reject) => {
-        process.stderr.write(`${failure.message}\n`, writeError => {
-          if (writeError) reject(writeError)
-          else resolve()
-        })
-      })
-    }
-    fail(failure.summary, failure.first)
+    await reportFailure(failureOf(error))
   }
 }

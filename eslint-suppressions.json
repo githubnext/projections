@@ -62,22 +62,14 @@
       "count": 1
     }
   },
-  "packages/extractors/typescript-support/src/nestjs.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
   "packages/extractors/typescript-support/src/nestjs/application.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
     }
   },
-  "packages/extractors/typescript-support/src/nestjs/entities.ts": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 2
-    },
-    "no-nested-ternary": {
-      "count": 3
+  "packages/extractors/typescript-support/src/nestjs/container.ts": {
+    "constants/no-bare-numbers": {
+      "count": 1
     }
   },
   "packages/extractors/typescript-support/src/nestjs/identity.ts": {
@@ -274,7 +266,7 @@
   },
   "packages/extractors/typescript-support/test/support.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 3
+      "count": 1
     }
   },
   "packages/extractors/typescript-support/test/toolchain.test.ts": {

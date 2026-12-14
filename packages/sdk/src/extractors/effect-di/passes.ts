@@ -11,7 +11,7 @@ import {
 import {Flow, Passes, type Pass} from '../../decomposition.ts'
 import {analyze, effectOptions, type Analysis, type Options} from './analysis.ts'
 import {declare, register, RESERVED, type EffectFlow} from './registry.ts'
-import {inTurn} from './turns.ts'
+import {inTurn} from '../turns.ts'
 
 /** A named step of effect-di's composition. */
 export type EffectPass = Pass<Analysis>

@@ -163,6 +163,21 @@ fn an_out_of_repository_local_package_leaves_the_targets_in_the_graph() {
     );
 }
 
+#[test]
+fn a_package_reference_without_isa_leaves_its_product_unresolved() {
+    let extraction = edited(|project| {
+        let isa = "isa = XCLocalSwiftPackageReference;";
+        assert!(project.contains(isa));
+        project.replace(isa, "")
+    });
+    find(&extraction["entities"], |entity| entity["id"] == APP, "application");
+    find(
+        &extraction["metadata"]["unresolved"],
+        |entry| *entry == json!([APP, "Telemetry"]),
+        "product of an incomplete package reference",
+    );
+}
+
 /// The fixture with its project file edited: `edit` rewrites project.pbxproj.
 fn edited(edit: impl Fn(String) -> String) -> Value {
     // One directory per call: tests run in parallel.

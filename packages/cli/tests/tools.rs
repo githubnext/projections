@@ -197,6 +197,15 @@ async fn read_only_tools_answer_from_the_repository() {
     );
     assert!(listed.text.contains("Repository code doesn't run here"), "{}", listed.text);
     assert_eq!(listed.structured["projections"].as_array().unwrap().len(), 2);
+    // Built-ins that apply but aren't adopted are named after the repository's own.
+    assert!(
+        listed.text.contains("Built-in projections that also apply here, not adopted: "),
+        "{}",
+        listed.text
+    );
+    let built_ins = listed.structured["builtIns"].as_array().unwrap();
+    assert!(built_ins.iter().any(|item| item["extractor"] == "prisma-schema"), "{built_ins:?}");
+    assert!(!built_ins.iter().any(|item| item["id"] == "map"), "{built_ins:?}");
 
     // The suggested pair is the last commit.
     let compared = call(&service, "compare", json!({"projection": "map"})).await;

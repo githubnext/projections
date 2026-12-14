@@ -15,7 +15,9 @@ KB, never raw documents—alongside the same facts in `structuredContent`.
 
 - `list_projections` lists the projections a revision defines—including each
   one's extractor, renderer, comparator, and whether it runs repository
-  code—plus any invalid definition files and their errors. Runs nothing.
+  code—plus any invalid definition files and their errors. For the working tree,
+  it then names the built-in projections that apply but aren't adopted
+  (`builtIns`). Runs nothing.
 - `compare` runs one projection's comparison between two revisions (defaulting
   to the suggested pair, just like the editor, or the active projection tab in
   VS Code). It returns the steps, each change's label and summary, status

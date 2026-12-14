@@ -21,6 +21,9 @@ pub(super) use explore::explore;
 pub(super) use sweep::summarize_sweep;
 pub(super) use sweep::sweep;
 
+/// How many of the built-in projections that apply but aren't adopted `list_projections` names; it counts the rest.
+const BUILT_INS_NAMED: usize = 20;
+
 /// A definition's part in words.
 pub(crate) fn part_text(name: &str, value: &Value) -> String {
     match (name, value) {
@@ -101,6 +104,21 @@ pub(super) async fn list_projections(service: &Service, input: &Value) -> Answer
             let _ = writeln!(out, "- {}", crate::runtime::invalid_summary(failure));
         }
     }
+    let built_ins = not_adopted(service, reference, &definitions);
+    if !built_ins.is_empty() {
+        let ids: Vec<&str> = built_ins
+            .iter()
+            .filter_map(|candidate| candidate["id"].as_str())
+            .take(BUILT_INS_NAMED)
+            .collect();
+        let more = built_ins.len().saturating_sub(ids.len());
+        let _ = writeln!(
+            out,
+            "Built-in projections that also apply here, not adopted: {}{}. explore describes them; adopt keeps one.",
+            ids.join(", "),
+            if more == 0 { String::new() } else { format!(" and {more} more") }
+        );
+    }
     let authorized = body["executionAuthorized"] == true;
     if !authorized && projections.iter().any(|item| item["requiresTrust"] == true) {
         let _ = writeln!(
@@ -111,8 +129,25 @@ pub(super) async fn list_projections(service: &Service, input: &Value) -> Answer
     Ok(Outcome::new(
         out,
         json!({"ref": reference, "explore": explore, "executionAuthorized": authorized,
-            "projections": projections, "invalid": invalid}),
+            "projections": projections, "invalid": invalid,
+            "builtIns": built_ins.iter().map(|candidate| json!({"id": candidate["id"], "title": candidate["title"],
+                "extractor": candidate["extractor"], "renderer": candidate["renderer"],
+                "requiresTrust": candidate["requiresTrust"]})).collect::<Vec<_>>()}),
     ))
+}
+
+/// The built-in projections that apply to the working tree but aren't among its `definitions`. An explore session
+/// already lists them as its projections, and explore reads only the working tree.
+fn not_adopted<'a>(service: &'a Service, reference: &str, definitions: &[&Value]) -> Vec<&'a Value> {
+    if service.explore() || reference != "working-tree" {
+        return Vec::new();
+    }
+    service
+        .candidates()
+        .iter()
+        .filter(|candidate| candidate["adopted"].is_null())
+        .filter(|candidate| !definitions.iter().any(|definition| definition["id"] == candidate["id"]))
+        .collect()
 }
 
 /// Runs an extraction or comparison job to its end; cancelled with the call.

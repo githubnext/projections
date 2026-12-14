@@ -72,6 +72,17 @@ call again with the token only when they agree. `open_projection`,
 `current_view`, `screenshot` and `refresh` are the view tools ([Show the
 person](#show-the-person)).
 
+**A repository without `.github/projections/` still has projections to
+look at.** Before saying there are none, run `projections list` (or the
+`list_projections` tool): it lists the projections the repository defines and,
+after them, the built-in ones that apply to it but aren't defined yet (in
+`--json`, `projections` holds the defined ones, `source: defined`, or while
+there are none any built-in default, `source: default`; `builtIns` holds the
+rest). While the repository defines none, the viewer shows any of
+them as is (`projections view show -p <id>`), and otherwise
+`projections show -p <id> --png FILE` draws one; `projections adopt <id>`
+keeps one.
+
 Without the tools you work headless: every step below is a `projections`
 command that prints text or JSON, and `projections view show`, `current`,
 `screenshot` and `refresh` are the view tools as commands. To look at a

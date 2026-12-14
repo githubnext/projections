@@ -42,7 +42,7 @@ These apply to every command.
 | [`projections view stop`](#projections-view-stop) | Stop the viewer running for this repository; its open pages say so, and reconnect if one starts at its URL. |
 | [`projections canvas`](#projections-canvas) | Add the viewer to the GitHub Copilot app as a canvas, for this repository. |
 | [`projections canvas install`](#projections-canvas-install) | Write the Projections canvas extension to .github/extensions/projections/extension.mjs. |
-| [`projections list`](#projections-list) | List the projections a revision defines, running nothing. |
+| [`projections list`](#projections-list) | List the projections a revision defines and, for the working tree, the built-in ones that apply, running nothing. |
 | [`projections compare`](#projections-compare) | Compare two revisions, or one revision with the working tree. |
 | [`projections bookmark`](#projections-bookmark) | List or run saved comparisons (.projections-bookmarks.json). |
 | [`projections bookmark list`](#projections-bookmark-list) | List the saved comparisons. |
@@ -534,7 +534,7 @@ projections canvas install [OPTIONS]
 
 ## `projections list`
 
-List the projections a revision defines, running nothing.
+List the projections a revision defines and, for the working tree, the built-in ones that apply, running nothing.
 
 ```sh
 projections list [OPTIONS]

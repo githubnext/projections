@@ -70,7 +70,9 @@ impl Evaluator<'_, '_> {
             {
                 data.insert("type".into(), json!(type_name));
             }
-            self.describe(&mut data, &kind, method, generics, args, values, at);
+            // What the arguments mean, and what is redacted, follows the method's own classification: a kind a team
+            // defines only names the resource's kind.
+            self.describe(&mut data, crate::kinds::named(method), method, generics, args, values, at);
             self.app.resources.insert(
                 key.clone(),
                 Resource {

@@ -26,7 +26,7 @@ impl Kinds {
 
     /// The entity kind of a resource `method` adds: the kind defined for it, else what its name says.
     pub fn kind(&self, method: &str) -> &str {
-        self.defined.get(method).map_or_else(|| kind(method), String::as_str)
+        self.defined.get(method).map_or_else(|| named(method), String::as_str)
     }
 
     /// The methods defined, with their kinds.
@@ -89,8 +89,9 @@ const STORAGE: [&str; 9] = [
     "AddSeaweedFS",
 ];
 
-/// The entity kind of a resource an `Add*` method adds, from its name alone.
-fn kind(method: &str) -> &'static str {
+/// The entity kind of a resource an `Add*` method adds, from its name alone: what its arguments mean (a project's
+/// path, a parameter's secret) follows it, whatever kind a team defines for the method.
+pub(crate) fn named(method: &str) -> &'static str {
     let is = |list: &[&str]| list.contains(&method);
     if is(&PROJECTS) || method.ends_with("Project") {
         "project"

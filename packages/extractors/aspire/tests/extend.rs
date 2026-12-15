@@ -100,3 +100,48 @@ fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
         "{error:#}"
     );
 }
+
+const REDEFINED: &str = r#"var builder = DistributedApplication.CreateBuilder(args);
+
+var token = builder.AddParameter("token", "secret-value", secret: true);
+builder.AddProject("orders", "../Orders/Orders.csproj").WithReference(token);
+
+builder.Build().Run();
+"#;
+
+/// A kind a team defines for one of Aspire's own methods names the resource's kind only: its arguments are read, and
+/// a secret parameter's value redacted, as the method's own kind says.
+#[test]
+fn a_defined_kind_keeps_how_the_methods_arguments_are_read() {
+    let collect = |passes: Passes| {
+        let root = tempfile::tempdir().unwrap();
+        for (path, text) in [
+            ("AppHost/AppHost.csproj", PROJECT),
+            ("AppHost/AppHost.cs", REDEFINED),
+            ("Orders/Orders.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\" />\n"),
+        ] {
+            let path = root.path().join(path);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        }
+        let root = root.path().canonicalize().unwrap();
+        let files = ["AppHost/AppHost.cs", "AppHost/AppHost.csproj", "Orders/Orders.csproj"]
+            .map(str::to_owned)
+            .to_vec();
+        let definition = json!({"id": "app-model", "extractor": "aspire-app-model", "inputs": {}});
+        testing::extract(&testing::context(&root, definition).with_files(files), |cx| extract(cx, passes)).unwrap()
+    };
+    let redefine = Pass::new("redefine", |model| {
+        model.kinds.define("AddParameter", "credential").define("AddProject", "service");
+        Ok(())
+    });
+    let built_in = collect(defaults());
+    let redefined = collect(defaults().before(PASS_EVALUATE, [redefine]));
+    for (id, kind) in [("AppHost:token", "credential"), ("AppHost:orders", "service")] {
+        assert_eq!(entity(&redefined, id)["kind"], kind);
+        assert_eq!(entity(&redefined, id)["data"], entity(&built_in, id)["data"], "{id}");
+    }
+    assert_eq!(entity(&redefined, "AppHost:token")["data"]["secret"], true);
+    assert!(!redefined.to_string().contains("secret-value"), "{redefined}");
+    assert_eq!(entity(&redefined, "AppHost:orders")["data"]["project"], "Orders/Orders.csproj");
+}

@@ -3,7 +3,7 @@
 use crate::parse::{Arg, Arity, Block, Span};
 use serde_json::Value;
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct Schema {
     pub provider: Option<String>,
     pub enums: Vec<Enum>,
@@ -19,6 +19,8 @@ pub struct Enum {
     /// Value names and their database names.
     pub values: Vec<(String, Option<String>)>,
     pub span: Span,
+    /// Its documentation comments.
+    pub docs: Vec<String>,
 }
 
 impl Enum {
@@ -38,6 +40,8 @@ pub struct Model {
     pub fields: Vec<ModelField>,
     pub indexes: Vec<Index>,
     pub span: Span,
+    /// Its documentation comments.
+    pub docs: Vec<String>,
 }
 
 impl Model {
@@ -74,6 +78,8 @@ pub struct ModelField {
     /// The `@relation` arguments of a relation field, resolved with all models.
     pub(super) relation_args: Option<Vec<Arg>>,
     pub span: Span,
+    /// Its documentation comments.
+    pub docs: Vec<String>,
 }
 
 impl ModelField {
@@ -123,7 +129,8 @@ pub struct IndexField {
 }
 
 /// One schema file's blocks, with its repository-relative path.
-pub struct File<'a> {
-    pub path: &'a str,
+#[derive(Clone, Debug)]
+pub struct File {
+    pub path: String,
     pub blocks: Vec<Block>,
 }

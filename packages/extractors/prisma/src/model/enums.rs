@@ -27,5 +27,6 @@ pub(super) fn resolve_enum(context: &Context, block: &Block) -> Result<Enum> {
         namespace: namespace(context, &block.attributes)?,
         values,
         span: block.span,
+        docs: block.docs.clone(),
     })
 }

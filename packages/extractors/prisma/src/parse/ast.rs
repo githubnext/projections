@@ -52,6 +52,8 @@ pub struct Field {
     pub arity: Arity,
     pub attributes: Vec<Attribute>,
     pub span: Span,
+    /// Its documentation comments (`/// text`) on the lines just above it, without the `///`.
+    pub docs: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -59,6 +61,8 @@ pub struct EnumValue {
     pub name: String,
     pub attributes: Vec<Attribute>,
     pub span: Span,
+    /// Its documentation comments on the lines just above it.
+    pub docs: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -97,4 +101,6 @@ pub struct Block {
     pub attributes: Vec<Attribute>,
     /// `key = value` properties of a datasource or generator.
     pub properties: Vec<(String, Expr, Span)>,
+    /// Its documentation comments on the lines just above it.
+    pub docs: Vec<String>,
 }

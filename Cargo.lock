@@ -1948,11 +1948,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-prisma"
+version = "0.7.0-rc.1"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-prisma-schema"
 version = "0.7.0-rc.1"
 dependencies = [
  "anyhow",
  "projections-engine",
+ "projections-extractor-prisma",
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",

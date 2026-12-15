@@ -32,6 +32,9 @@ pub(super) fn describe(token: &Token) -> String {
     }
 }
 
+/// What starts a documentation comment, which Prisma keeps with the block, field or value below it.
+const DOC_COMMENT: &str = "///";
+
 fn identifier_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_' || c == '-'
 }
@@ -51,6 +54,8 @@ struct Lexer<'a> {
     line: usize,
     path: &'a str,
     tokens: Vec<Lexed>,
+    /// The documentation comments (`/// text`), each its line and text.
+    docs: Vec<(usize, String)>,
 }
 
 impl Lexer<'_> {
@@ -102,8 +107,14 @@ impl Lexer<'_> {
             }
             ' ' | '\t' | '\r' | '\u{feff}' => self.i += 1,
             '/' if self.chars.get(self.i + 1) == Some(&'/') => {
+                let start = self.i;
                 while self.i < self.chars.len() && self.chars[self.i] != '\n' {
                     self.i += 1;
+                }
+                let comment: String = self.chars[start..self.i].iter().collect();
+                if let Some(text) = comment.strip_prefix(DOC_COMMENT) {
+                    let text = text.strip_prefix(' ').unwrap_or(text).trim_end();
+                    self.docs.push((self.line, text.to_owned()));
                 }
             }
             '"' => {
@@ -132,13 +143,15 @@ impl Lexer<'_> {
     }
 }
 
-pub(super) fn lex(source: &str, path: &str) -> Result<Vec<Lexed>> {
+/// The tokens of `source`, and its documentation comments, each its line and text.
+pub(super) fn lex(source: &str, path: &str) -> Result<(Vec<Lexed>, Vec<(usize, String)>)> {
     let mut lexer = Lexer {
         chars: source.chars().collect(),
         i: 0,
         line: 1,
         path,
         tokens: Vec::new(),
+        docs: Vec::new(),
     };
     // Newlines are insignificant inside argument lists and arrays.
     let mut nesting = 0usize;
@@ -146,7 +159,7 @@ pub(super) fn lex(source: &str, path: &str) -> Result<Vec<Lexed>> {
         lexer.token(c, &mut nesting)?;
     }
     lexer.push(Token::End, 0);
-    Ok(lexer.tokens)
+    Ok((lexer.tokens, lexer.docs))
 }
 
 fn hex(chars: &[char], at: usize) -> Option<u32> {

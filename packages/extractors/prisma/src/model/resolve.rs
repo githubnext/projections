@@ -110,7 +110,7 @@ fn resolve_keys(context: &Context, model: &mut Model, block: &Block) -> Result<(
 
 pub fn resolve(files: &[File]) -> Result<Schema> {
     let context = Context {
-        paths: files.iter().map(|file| file.path).collect(),
+        paths: files.iter().map(|file| file.path.as_str()).collect(),
     };
     let blocks: Vec<&Block> = files.iter().flat_map(|file| &file.blocks).collect();
     let declared = declare(&context, &blocks)?;

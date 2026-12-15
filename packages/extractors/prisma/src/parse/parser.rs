@@ -118,6 +118,7 @@ impl Parser<'_> {
             values: vec![],
             attributes: vec![],
             properties: vec![],
+            docs: vec![],
         };
         if self.eat('}') {
             return Ok(block);
@@ -162,7 +163,12 @@ impl Parser<'_> {
                 let span = self.span();
                 let name = self.identifier("an enum value")?;
                 let attributes = self.field_attributes()?;
-                block.values.push(EnumValue { name, attributes, span });
+                block.values.push(EnumValue {
+                    name,
+                    attributes,
+                    span,
+                    docs: vec![],
+                });
             }
             _ => {
                 let field = self.field()?;
@@ -204,6 +210,7 @@ impl Parser<'_> {
             arity,
             attributes,
             span,
+            docs: vec![],
         })
     }
 }

@@ -1,0 +1,242 @@
+//! The core of the `prisma-schema` built-in, public so a team composes its own schema conventions on top of it rather
+//! than fork it: the tables, columns, keys, indexes, relations and enums a Prisma schema declares, read by this crate's
+//! own Prisma Schema Language parser. Prisma publishes no stable programmatic API for its schema (its schema engine's
+//! WebAssembly interface changes without notice), and the schema language itself is a stable, documented format.
+//!
+//! The built-in is [`defaults`], a composition of named passes over a [`Database`]: [`PASS_FILES`] finds and reads the
+//! schema files, [`PASS_PARSE`] parses them into blocks, [`PASS_RESOLVE`] resolves the blocks into one data model and
+//! [`PASS_ENTITIES`] draws it. Each block, field and enum value keeps its documentation comments (`/// text`), where
+//! teams write their conventions, since Prisma accepts no attributes of their own. A team's conventions are passes of
+//! its own: one after [`PASS_ENTITIES`] can read the model's docs and annotate the entities they are drawn as
+//! ([`table_id`], [`column_id`], [`enum_id`]). [`main`] runs a composition as an extractor.
+//!
+//! ```no_run
+//! use projections_extractor_prisma::{PASS_ENTITIES, Pass, column_id, defaults};
+//!
+//! fn main() -> std::process::ExitCode {
+//!     // `/// @pii` above a field marks its column as personal data.
+//!     let pii = Pass::new("pii", |database| {
+//!         let mut marked = Vec::new();
+//!         for model in &database.schema.models {
+//!             for field in model.fields.iter().filter(|field| field.is_column()) {
+//!                 if field.docs.iter().any(|line| line.trim() == "@pii") {
+//!                     marked.push(column_id(model, &field.name));
+//!                 }
+//!             }
+//!         }
+//!         for entity in database.entities.iter_mut().filter(|entity| marked.iter().any(|id| entity["id"] == *id)) {
+//!             entity["data"]["pii"] = true.into();
+//!         }
+//!         Ok(())
+//!     });
+//!     projections_extractor_prisma::main(defaults().after(PASS_ENTITIES, [pii]))
+//! }
+//! ```
+
+mod extract;
+mod model;
+mod parse;
+mod passes;
+
+pub use extract::{column_id, database_type, enum_id, extraction, table_id};
+pub use model::{Enum, File, Index, IndexField, IndexKind, Kind, Model, ModelField, Relation, Schema, resolve};
+pub use parse::{Arg, Arity, Attribute, Block, BlockKind, EnumValue, Expr, Field, Span, TypeName, parse};
+pub use passes::{PASS_ENTITIES, PASS_FILES, PASS_PARSE, PASS_RESOLVE, Pass, Passes, defaults};
+
+use anyhow::{Result, ensure};
+use projections_extractor_sdk::{Context, database_extraction, pre_exported_schema, strings};
+use serde_json::{Map, Value, json};
+use std::process::ExitCode;
+
+/// The built-in's name, which [`main`] reports its failures under.
+pub const EXTRACTOR: &str = "prisma-schema";
+
+/// What the reader always leaves out, listed in `metadata.limitations`.
+pub const LIMITATIONS: [&str; 5] = [
+    "Desired Prisma model, not a live database or migration history; no database connection, generation or Prisma installation is involved.",
+    "Ignored (@ignore, @@ignore) and Unsupported fields are not columns; composite types are not relational columns.",
+    "Implicit many-to-many relations are relationships, not invented physical join tables.",
+    "Unnamed constraint identities use ordered database columns, not connector-generated SQL names; relationMode, mapped foreign-key names and implicit referential-action defaults are not inferred.",
+    "Connector-specific capability checks (supported native types, index types and arguments per database) are left to Prisma.",
+];
+
+/// The schema files discovered without `inputs.schema` or `inputs.schemas`.
+const DISCOVERED: &str = "**/*.prisma";
+
+/// Repository-relative schema files: each selected path is a file or a schema
+/// folder, whose `.prisma` files (including nested folders) form one schema.
+pub fn schema_files(cx: &Context, files: &[String], definition: &Value) -> Result<Vec<String>> {
+    let selected = definition["inputs"].get("schemas").or_else(|| definition["inputs"].get("schema"));
+    let selected = match selected {
+        Some(Value::String(s)) => vec![s.clone()],
+        Some(v) => strings(v, "Prisma schemas")?,
+        None => {
+            // A revision without any (before Prisma was adopted) has no schema.
+            if !cx.subject_matches(DISCOVERED, files)? {
+                return Ok(vec![]);
+            }
+            let mut discovered: Vec<String> = files.iter().filter(|s| s.ends_with(".prisma")).cloned().collect();
+            discovered.sort();
+            return Ok(discovered);
+        }
+    };
+    ensure!(
+        !selected.is_empty(),
+        "Prisma requires inputs.schema, inputs.schemas, or repository .prisma files"
+    );
+    let mut result = Vec::new();
+    for selection in selected {
+        let trimmed = selection.trim_end_matches('/');
+        // A revision without the file or folder (one before it was added) has no schema there.
+        if !cx.subject_exists(trimmed)? {
+            continue;
+        }
+        if cx.is_dir(trimmed)? {
+            let prefix = format!("{trimmed}/");
+            let mut folder: Vec<String> = files
+                .iter()
+                .filter(|f| f.starts_with(&prefix) && f.ends_with(".prisma"))
+                .cloned()
+                .collect();
+            folder.sort();
+            ensure!(!folder.is_empty(), "Prisma schema folder {trimmed} contains no .prisma files");
+            result.extend(folder);
+        } else {
+            result.push(selection);
+        }
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    result.retain(|file| seen.insert(file.clone()));
+    Ok(result)
+}
+
+/// What passes share: the revision they read, its schema files, their blocks, the data model resolved from them, and
+/// the entities, relationships and metadata they draw.
+pub struct Database<'c> {
+    /// The extractor's context: the revision's files and the definition's inputs.
+    pub cx: &'c Context,
+    /// The schema files, each its path and contents, by [`PASS_FILES`].
+    pub sources: Vec<(String, String)>,
+    /// Each schema file's blocks, by [`PASS_PARSE`].
+    pub files: Vec<File>,
+    /// The data model the files declare together, by [`PASS_RESOLVE`].
+    pub schema: Schema,
+    /// The extraction's entities and relationships, by [`PASS_ENTITIES`].
+    pub entities: Vec<Value>,
+    pub relationships: Vec<Value>,
+    /// More metadata of the extraction, beside its framework, authority, sources and limitations.
+    pub metadata: Map<String, Value>,
+}
+
+impl<'c> Database<'c> {
+    /// What passes start from for the revision `cx` examines.
+    pub fn new(cx: &'c Context) -> Self {
+        Database {
+            cx,
+            sources: vec![],
+            files: vec![],
+            schema: Schema::default(),
+            entities: vec![],
+            relationships: vec![],
+            metadata: Map::new(),
+        }
+    }
+
+    /// The files pass: the schema files `inputs.schema` or `inputs.schemas` names (a folder's `.prisma` files,
+    /// nested ones included), or every `.prisma` file, read.
+    pub fn read_files(&mut self) -> Result<()> {
+        let (cx, files) = (self.cx, self.cx.files()?);
+        self.sources = schema_files(cx, files, cx.definition())?
+            .into_iter()
+            .map(|file| {
+                let source = cx.read_source(&file)?;
+                Ok((file, source))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        Ok(())
+    }
+
+    /// The parse pass: each schema file's blocks, with their documentation comments.
+    pub fn parse(&mut self) -> Result<()> {
+        self.files = parsed(&self.sources)?;
+        Ok(())
+    }
+
+    /// The resolve pass: the files' blocks as one validated data model.
+    pub fn resolve(&mut self) -> Result<()> {
+        self.schema = resolve(&self.files)?;
+        Ok(())
+    }
+
+    /// The entities pass: each table and view, its columns, keys and indexes, the relations between them, and the
+    /// enums.
+    pub fn draw(&mut self) -> Result<()> {
+        let paths: Vec<String> = self.sources.iter().map(|(path, _)| path.clone()).collect();
+        let (entities, relationships) = extraction(&self.schema, &paths)?;
+        self.entities.extend(entities);
+        self.relationships.extend(relationships);
+        Ok(())
+    }
+}
+
+/// Parses schema files, given as repository-relative paths and contents.
+fn parsed(sources: &[(String, String)]) -> Result<Vec<File>> {
+    let mut files = Vec::new();
+    for (index, (path, source)) in sources.iter().enumerate() {
+        files.push(File {
+            path: path.clone(),
+            blocks: parse(source, path, index)?,
+        });
+    }
+    Ok(files)
+}
+
+/// The extraction of `sources`' entities and relationships, before the SDK normalizes it.
+fn assemble(sources: &[(String, String)], entities: Vec<Value>, relationships: Vec<Value>, mut metadata: Map<String, Value>) -> Value {
+    let paths: Vec<String> = sources.iter().map(|(path, _)| path.clone()).collect();
+    metadata.insert("framework".into(), json!("prisma"));
+    metadata.insert("authority".into(), json!("Prisma schema language, parsed by Projections"));
+    metadata.insert("sources".into(), json!(paths));
+    metadata.insert("limitations".into(), json!(LIMITATIONS));
+    json!({
+        "protocolVersion": 0,
+        "schema": "database/v0",
+        "entities": entities,
+        "relationships": relationships,
+        "metadata": metadata,
+    })
+}
+
+/// Parses schema files, given as repository-relative paths and contents: the default passes' extraction, without a
+/// revision to read.
+pub fn extract_sources(sources: &[(String, String)]) -> Result<Value> {
+    let schema = resolve(&parsed(sources)?)?;
+    let paths: Vec<String> = sources.iter().map(|(path, _)| path.clone()).collect();
+    let (entities, relationships) = extraction(&schema, &paths)?;
+    Ok(assemble(sources, entities, relationships, Map::new()))
+}
+
+/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`]. With
+/// `inputs.snapshot`, it is the pre-exported schema, read without parsing.
+pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
+    let definition = cx.definition();
+    if definition["inputs"].get("snapshot").is_some() {
+        return pre_exported_schema(cx, definition);
+    }
+    let mut database = Database::new(cx);
+    for pass in &passes.0 {
+        pass.run(&mut database)?;
+    }
+    database_extraction(assemble(
+        &database.sources,
+        database.entities,
+        database.relationships,
+        database.metadata,
+    ))
+}
+
+/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// [`projections_extractor_sdk::main`]).
+pub fn main(passes: Passes) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+}

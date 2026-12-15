@@ -7,6 +7,7 @@ mod relations;
 mod tables;
 
 pub use native::database_type;
+pub use tables::enum_id;
 
 use crate::model::{Model, Schema};
 use anyhow::Result;
@@ -24,7 +25,7 @@ fn relation_kind(model: &Model) -> &'static str {
 }
 
 /// The ID of a model's table or a view: its kind, database schema and name.
-fn table_id(model: &Model) -> String {
+pub fn table_id(model: &Model) -> String {
     id(
         relation_kind(model),
         &[model.namespace.as_deref().unwrap_or(""), model.database_name()],
@@ -35,7 +36,8 @@ fn column_name<'a>(model: &'a Model, name: &str) -> &'a str {
     model.field(name).map(|field| field.database_name()).expect("resolved fields exist")
 }
 
-fn column_id(model: &Model, name: &str) -> String {
+/// The ID of the column of a model's field `name`.
+pub fn column_id(model: &Model, name: &str) -> String {
     id("column", &[&table_id(model), column_name(model, name)])
 }
 
@@ -43,6 +45,7 @@ fn has_column(model: &Model, name: &str) -> bool {
     model.field(name).is_some_and(|field| field.is_column())
 }
 
+/// The `database/v0` entities and relationships of `schema`, whose spans index `paths`.
 pub fn extraction(schema: &Schema, paths: &[String]) -> Result<(Vec<Value>, Vec<Value>)> {
     let mut builder = Builder::new(paths);
     tables::enums(&mut builder, schema)?;

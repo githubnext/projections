@@ -10,7 +10,8 @@ use serde_json::{Value, json};
 
 /// An enum's ID. Enums in a database schema (multiSchema's `@@schema`) are
 /// identified within it.
-pub(super) fn enum_id(schema: &Schema, index: usize) -> String {
+/// The ID of the enum `index` of `schema`: its database schema and name.
+pub fn enum_id(schema: &Schema, index: usize) -> String {
     let enumeration = &schema.enums[index];
     match &enumeration.namespace {
         Some(namespace) => id("enum", &[namespace, enumeration.database_name()]),

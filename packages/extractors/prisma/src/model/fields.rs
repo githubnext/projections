@@ -92,6 +92,7 @@ fn resolve_field(context: &Context, declared: &BTreeMap<&str, Declared>, enums: 
         relation: None,
         relation_args: field.attributes.iter().find(|a| a.name == "relation").map(|a| a.args.clone()),
         span: field.span,
+        docs: field.docs.clone(),
         kind,
     })
 }
@@ -127,5 +128,6 @@ pub(super) fn resolve_model(context: &Context, declared: &BTreeMap<&str, Declare
         fields,
         indexes: vec![],
         span: block.span,
+        docs: block.docs.clone(),
     })
 }

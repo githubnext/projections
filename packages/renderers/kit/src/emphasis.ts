@@ -11,6 +11,7 @@ import {unitProgress} from './motion.js'
 import type {IconName} from '@githubnext/projections-renderer-sdk/protocol'
 import {isDrawn} from './policy/emphasis.js'
 import {presenceOpacity} from './policy/presence.js'
+import {cssPrecision, percentWhole} from './constants.js'
 export {graphEdgeWeight} from './constants.js'
 
 /** Identity change and content change are orthogonal; presentation folds them into one label. */
@@ -147,8 +148,8 @@ const edgeColors: Record<ChangeClassification, string> = {
 
 /** `base` blended toward a change's color by `emphasis` (0 to 1), as a relationship's line and its label are drawn. */
 function towardChange(base: string, change: ChangeClassification, emphasis: number): string {
-  const strength = Math.round(emphasis * 100)
-  return `color-mix(in srgb, ${base} ${100 - strength}%, ${edgeColors[change]} ${strength}%)`
+  const strength = Math.round(emphasis * percentWhole)
+  return `color-mix(in srgb, ${base} ${percentWhole - strength}%, ${edgeColors[change]} ${strength}%)`
 }
 
 /**
@@ -174,7 +175,7 @@ export function edgePaint(
   if (!isDrawn(emphasis)) return {stroke: base, strokeWidth: `calc(var(--stroke) * ${weight})`}
   return {
     stroke: towardChange(base, classifyChange(change), emphasis),
-    strokeWidth: `calc(var(--stroke) * ${weight} + (var(--stroke-strong) - var(--stroke)) * ${Math.round(emphasis * 1000) / 1000})`,
+    strokeWidth: `calc(var(--stroke) * ${weight} + (var(--stroke-strong) - var(--stroke)) * ${Math.round(emphasis * cssPrecision) / cssPrecision})`,
   }
 }
 

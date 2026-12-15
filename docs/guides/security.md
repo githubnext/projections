@@ -47,7 +47,7 @@ no network access, a read-only filesystem, and dropped capabilities.
 Learn more: [the extractor process](../contracts/extractors.md#process) and
 [container isolation](../runner/environments.md#optional-container-isolation).
 
-## Layer 2: Head code runs only with explicit trust
+## Layer 2: Repository code runs only with explicit trust
 
 Built-in extractors that only read files always run freely because their code
 ships inside the Projections executable, not in your repository. By contrast, a
@@ -191,7 +191,7 @@ projections and run workflows or hosts:
 | Surface | Author and operator responsibility |
 |---|---|
 | Extractor toolchain | Projections uses whatever toolchain is on `PATH` and never installs or pins one. Pin and review it as you would for a build, declare only the environment variables an extractor needs, and use [container isolation](../runner/environments.md#optional-container-isolation) for code you haven't reviewed. |
-| Trust for head code | Grant `--trust` (or `trust: true` in the Action) only for code you've reviewed, or inside a workflow triggered by the plain `pull_request` event with no secrets, read-only permissions, and `persist-credentials: false`. |
+| Trust for repository code | Grant `--trust` (or `trust: true` in the Action) only for code you've reviewed, or inside a workflow triggered by the plain `pull_request` event with no secrets, read-only permissions, and `persist-credentials: false`. |
 | Comparators | Review comparator file edits like any other pull request change, since they control how diffs are classified. The comparator file is part of the definition's digest, and hosted views always judge a PR with the base revision's comparator. |
 | Renderer sandbox | If you [embed Projections in your app](embedding.md#embedding-projections-in-your-own-app), serve renderer bundles with [the renderer response headers](host.md#serving-renderer-bundles) and never weaken the frame's sandbox or content security policy. Load custom renderers only when the repository is trusted, matching the CLI. |
 | Artifact digests | Don't add or edit files inside a `projections` artifact after the Action uploads it—an unlisted file rejects the whole artifact, and a modified document fails verification. Any custom viewer you build should verify documents with the Engine's loader. |
@@ -202,7 +202,7 @@ projections and run workflows or hosts:
 
 ```text
   pull request head ──▶ your CI runner (the Projections Action)
-                          ├─ extractors: your toolchain; head code only with trust  Layers 1, 2
+                          ├─ extractors: your toolchain; repo code only with trust  Layers 1, 2
                           └─ comparator files: interpreted in a wasmi sandbox       Layer 3
                                    │
                                    ▼

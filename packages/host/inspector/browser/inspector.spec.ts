@@ -166,6 +166,21 @@ async function openingDrawn(page: Page) {
   await expect(page.locator('.ph[data-mode="comparison"][data-renderer-status="ready"]'), 'its renderer, painted').toBeVisible()
 }
 
+/**
+ * Checks that side by side or swipe labels each pane with a chip on its frame (`paneLabels: 'chips'`), its side and
+ * revision, and no header band, each pane still named by its label.
+ */
+async function expectPaneChips(page: Page) {
+  const stage = page.locator('.ph-stage-body')
+  await expect(stage.locator('[data-pane-band]')).toHaveCount(0)
+  for (const side of ['Before', 'After']) {
+    const chip = stage.locator(`section[data-side="${side.toLowerCase()}"] [data-pane-chip]`)
+    await expect(chip).toBeVisible()
+    await expect(chip.locator('[data-pane-side]')).toHaveText(side)
+    await expect(page.getByRole('region', {name: new RegExp(`^${side} revision: `, 'u')})).toBeAttached()
+  }
+}
+
 /** Sets a revision as Before or After from the Explorer's History, unless it already is. */
 async function mark(page: Page, ref: string, side: 'Before' | 'After') {
   await sidebar(page)
@@ -814,10 +829,29 @@ test('the built-in renderer presents a saved review in a sandboxed frame', async
   await expect(frames).toHaveCount(2)
   for (const frame of await frames.all()) await expect(frame).toHaveAttribute('sandbox', 'allow-scripts')
   await expect(page.locator('iframe.ph-frame').first().contentFrame().getByText('Inventory worker').first()).toBeVisible()
+  // Each pane is labelled with a chip on its frame, as its snapshots are, not a header band, and the renderer opens its
+  // drawing below the chip.
+  await expectPaneChips(page)
+  for (const side of ['before', 'after']) {
+    const section = page.locator(`.ph-stage-body section[data-side="${side}"]`)
+    await expect
+      .poll(async () => {
+        const chip = await section.locator('[data-pane-chip]').boundingBox()
+        const cards = await section.locator('iframe.ph-frame').contentFrame().locator('.graph-node').all()
+        const tops = await Promise.all(cards.map(async card => (await card.boundingBox())?.y ?? Number.NEGATIVE_INFINITY))
+        return chip !== null && tops.length > 0 && Math.min(...tops) >= chip.y + chip.height
+      }, `the ${side} pane's drawing opens below its chip`)
+      .toBe(true)
+  }
+  await chooseMode(page, 'Swipe')
+  await expectPaneChips(page)
   // Animated presents both in one frame (the before pane is kept, hidden); Home on the transition slider shows the
   // before revision.
   await chooseMode(page, 'Animated')
   await expect(frames.filter({visible: true})).toHaveCount(1)
+  // Playback keeps its row in the toolbar: chips on the panes don't move it onto the stage.
+  await expect(page.locator('.ph-toolbar').getByRole('group', {name: 'Comparison playback'})).toBeVisible()
+  await expect(page.locator('.ph-utility-playback')).toHaveCount(0)
   // Playback joins the toolbar, which replans over a few frames; a key pressed while the slider moves is retried.
   await expect(async () => {
     await page.getByRole('group', {name: 'Comparison playback'}).getByRole('slider', {name: 'Transition'}).press('Home')

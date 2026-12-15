@@ -1,0 +1,3 @@
+Extractor tool <dotnet> failed: <dotnet> exited with exit status: 1: System.UriFormatException: Invalid URI: The format of the URI could not be determined.
+System.UriFormatException: Invalid URI: The format of the URI could not be determined.
+

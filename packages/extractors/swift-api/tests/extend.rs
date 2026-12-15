@@ -3,7 +3,7 @@
 //! the example the README's "Extending" section shows.
 
 use projections_extractor_sdk::{repository_files, testing};
-use projections_extractor_swift_api::{PASS_DECLARATIONS, Pass, Passes, defaults, extract, retain_symbols};
+use projections_extractor_swift_api::{PASS_DECLARATIONS, Pass, Passes, declared_name, defaults, extract, retain_symbols};
 use serde_json::{Map, Value, json};
 use std::fs;
 use std::path::Path;
@@ -14,9 +14,7 @@ const UNDERSCORED: &str = "swift:Ledger.Ledger._debugDump()";
 /// The team's convention: a declaration whose name starts with an underscore is the package's own, though public.
 fn underscored() -> Pass {
     Pass::new("underscored", |database| {
-        retain_symbols(&mut database.graphs, |symbol| {
-            !symbol["names"]["title"].as_str().is_some_and(|name| name.starts_with('_'))
-        });
+        retain_symbols(&mut database.graphs, |symbol| !declared_name(symbol).starts_with('_'));
         Ok(())
     })
 }
@@ -114,5 +112,104 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
     assert!(
         error.contains("a pass after `symbols`") && error.contains("graphs, declarations"),
         "{error}"
+    );
+}
+
+/// The extraction of `graphs` (file name and graph) with `passes`.
+fn extraction_of(graphs: &[(&str, Value)], passes: Passes) -> Value {
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path().canonicalize().unwrap();
+    fs::create_dir_all(root.join("graphs")).unwrap();
+    for (name, graph) in graphs {
+        fs::write(root.join("graphs").join(name), graph.to_string()).unwrap();
+    }
+    let definition = json!({"id": "api", "extractor": "swift-public-api", "inputs": {"symbolGraphPath": "graphs"}});
+    let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
+    testing::extract(&cx, |cx| extract(cx, passes)).unwrap()
+}
+
+/// A fixture's symbol graph, by its path under the swift-public-api fixtures.
+fn fixture(path: &str) -> Value {
+    let file = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../swift-public-api/tests/fixtures")
+        .join(path);
+    serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap()
+}
+
+#[test]
+fn a_convention_reads_the_declared_name_not_the_qualified_title() {
+    // A typealias's title is qualified (`Box.Element`): underscored as `Box._Storage`, the convention still finds it.
+    let mut graph = fixture("constrained-extensions/package.symbols/Repro.symbols.json");
+    let alias = graph["symbols"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|symbol| symbol["kind"]["identifier"] == "swift.typealias")
+        .unwrap();
+    alias["pathComponents"] = json!(["Box", "_Storage"]);
+    alias["names"]["title"] = json!("Box._Storage");
+    let graphs = [("Repro.symbols.json", graph)];
+    let built_in = extraction_of(&graphs, defaults());
+    let extended = extraction_of(&graphs, compose());
+    assert!(items(&built_in, "entities").keys().any(|id| id.contains("_Storage")));
+    assert!(!items(&extended, "entities").keys().any(|id| id.contains("_Storage")));
+}
+
+#[test]
+fn leaving_a_requirement_out_leaves_out_its_default_implementation() {
+    // `Account.post(_:)` is a requirement with a default implementation; without the requirement, the default
+    // implementation must not stand in its place.
+    const REQUIREMENT: &str = "s:6Ledger7AccountP4postyyAA5EntryVKF";
+    let graphs = [
+        ("Ledger.symbols.json", fixture("compatibility/after.symbols/Ledger.symbols.json")),
+        (
+            "LedgerCore.symbols.json",
+            fixture("compatibility/after.symbols/LedgerCore.symbols.json"),
+        ),
+    ];
+    let requirement = Pass::new("requirement", |database| {
+        retain_symbols(&mut database.graphs, |symbol| symbol["identifier"]["precise"] != REQUIREMENT);
+        Ok(())
+    });
+    let built_in = items(&extraction_of(&graphs, defaults()), "entities");
+    let extended = items(
+        &extraction_of(&graphs, defaults().before(PASS_DECLARATIONS, [requirement])),
+        "entities",
+    );
+    assert!(built_in.contains_key("swift:Ledger.Account.post(_:)"), "{:?}", built_in.keys());
+    assert!(
+        !extended.keys().any(|id| id.starts_with("swift:Ledger.Account.post")),
+        "{:?}",
+        extended.keys()
+    );
+    assert!(extended.contains_key("swift:Ledger.Account.id"));
+}
+
+#[test]
+fn what_is_left_out_is_left_out_of_every_graph() {
+    // A symbol rejected in one graph is gone from another's relationships, and so are the members that need it.
+    let mut graphs = [
+        json!({"symbols": [{"identifier": {"precise": "s:A"}, "pathComponents": ["_Hidden"]}], "relationships": []}),
+        json!({
+            "symbols": [
+                {"identifier": {"precise": "s:B"}, "pathComponents": ["_Hidden", "member"]},
+                {"identifier": {"precise": "s:C"}, "pathComponents": ["Visible"]}
+            ],
+            "relationships": [
+                {"kind": "memberOf", "source": "s:B", "target": "s:A", "targetFallback": "_Hidden"},
+                {"kind": "conformsTo", "source": "s:C", "target": "s:A", "targetFallback": "_Hidden"},
+                {"kind": "conformsTo", "source": "s:C", "target": "s:SQ", "targetFallback": "Swift.Equatable"}
+            ]
+        }),
+    ];
+    retain_symbols(&mut graphs, |symbol| !declared_name(symbol).starts_with('_'));
+    assert_eq!(graphs[0]["symbols"], json!([]));
+    assert_eq!(
+        graphs[1]["symbols"],
+        json!([{"identifier": {"precise": "s:C"}, "pathComponents": ["Visible"]}])
+    );
+    assert_eq!(
+        graphs[1]["relationships"],
+        json!([{"kind": "conformsTo", "source": "s:C", "target": "s:SQ", "targetFallback": "Swift.Equatable"}])
     );
 }

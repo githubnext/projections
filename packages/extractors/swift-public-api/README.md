@@ -87,13 +87,11 @@ default composition and your pass. It draws every other declaration the built-in
 draws, under the same IDs:
 
 ```rust
-use projections_extractor_swift_api::{PASS_DECLARATIONS, Pass, defaults, retain_symbols};
+use projections_extractor_swift_api::{PASS_DECLARATIONS, Pass, declared_name, defaults, retain_symbols};
 
 fn main() -> std::process::ExitCode {
     let underscored = Pass::new("underscored", |database| {
-        retain_symbols(&mut database.graphs, |symbol| {
-            !symbol["names"]["title"].as_str().is_some_and(|name| name.starts_with('_'))
-        });
+        retain_symbols(&mut database.graphs, |symbol| !declared_name(symbol).starts_with('_'));
         Ok(())
     });
     projections_extractor_swift_api::main(defaults().before(PASS_DECLARATIONS, [underscored]))

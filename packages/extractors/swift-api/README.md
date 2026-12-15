@@ -44,9 +44,13 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   symbol, contained by its module or the type it is a member of, with the
   [contract facts](../../../docs/reference/schemas/api.md#contract). `Sources`
   says where the package's files are, for evidence.
-- `retain_symbols(graphs, keep)` keeps the symbols `keep` accepts and drops the
-  relationships from or to the others, so a pass leaves declarations out of the
-  API with it.
+- `retain_symbols(graphs, keep)` leaves out the symbols `keep` rejects, in any
+  graph, and what can't be part of the API without them (their members,
+  extensions and requirements, and the default implementations of a rejected
+  requirement, which would otherwise stand in its place), with every
+  relationship from or to them. A pass leaves declarations out of the API with
+  it. `declared_name(symbol)` is the name a symbol declares, its path's last
+  component: a symbol's title can be qualified (`Box.Element`).
 
 ## Passes
 
@@ -74,13 +78,11 @@ underscore, as the standard library does. The built-in shows them as API. This
 pass leaves them out, with every relationship to them:
 
 ```rust
-use projections_extractor_swift_api::{PASS_DECLARATIONS, Pass, defaults, retain_symbols};
+use projections_extractor_swift_api::{PASS_DECLARATIONS, Pass, declared_name, defaults, retain_symbols};
 
 fn underscored() -> Pass {
     Pass::new("underscored", |database| {
-        retain_symbols(&mut database.graphs, |symbol| {
-            !symbol["names"]["title"].as_str().is_some_and(|name| name.starts_with('_'))
-        });
+        retain_symbols(&mut database.graphs, |symbol| !declared_name(symbol).starts_with('_'));
         Ok(())
     })
 }

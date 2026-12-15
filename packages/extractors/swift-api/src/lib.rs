@@ -11,14 +11,12 @@
 //! [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_swift_api::{PASS_DECLARATIONS, Pass, defaults, retain_symbols};
+//! use projections_extractor_swift_api::{PASS_DECLARATIONS, Pass, declared_name, defaults, retain_symbols};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // Declarations whose names start with an underscore are the package's own, though public.
 //!     let underscored = Pass::new("underscored", |database| {
-//!         retain_symbols(&mut database.graphs, |symbol| {
-//!             !symbol["names"]["title"].as_str().is_some_and(|name| name.starts_with('_'))
-//!         });
+//!         retain_symbols(&mut database.graphs, |symbol| !declared_name(symbol).starts_with('_'));
 //!         Ok(())
 //!     });
 //!     projections_extractor_swift_api::main(defaults().before(PASS_DECLARATIONS, [underscored]))
@@ -138,29 +136,68 @@ impl<'c> Database<'c> {
     }
 }
 
-/// Keeps only the symbols of `graphs` that `keep`, and drops the relationships from or to those it leaves out: a pass
-/// before [`PASS_DECLARATIONS`] leaves symbols out of the API with it.
+/// The relationships whose source can't be part of the API without their target: a member and its type, an extension
+/// and the type it extends, a requirement and its protocol, a default implementation and the requirement it implements.
+const DEPENDENT: [&str; 5] = [
+    "memberOf",
+    "extensionTo",
+    "requirementOf",
+    "optionalRequirementOf",
+    "defaultImplementationOf",
+];
+
+/// A symbol's or a relationship end's precise identifier.
+fn usr(value: &Value) -> Option<&str> {
+    value.as_str().or_else(|| value["identifier"]["precise"].as_str())
+}
+
+/// Leaves out of `graphs` the symbols `keep` rejects, in any graph, and what can't be part of the API without them:
+/// their members, extensions and requirements, and the default implementations of a rejected requirement (which would
+/// otherwise stand in its place). Every relationship from or to one left out is dropped, in every graph. A pass before
+/// [`PASS_DECLARATIONS`] leaves symbols out of the API with it.
 pub fn retain_symbols(graphs: &mut [Value], mut keep: impl FnMut(&Value) -> bool) {
+    let mut removed: BTreeSet<String> = graphs
+        .iter()
+        .flat_map(|graph| graph["symbols"].as_array().into_iter().flatten())
+        .filter(|symbol| !keep(symbol))
+        .filter_map(|symbol| usr(symbol).map(str::to_owned))
+        .collect();
+    loop {
+        let dependents: Vec<String> = graphs
+            .iter()
+            .flat_map(|graph| graph["relationships"].as_array().into_iter().flatten())
+            .filter(|relationship| relationship["kind"].as_str().is_some_and(|kind| DEPENDENT.contains(&kind)))
+            .filter(|relationship| usr(&relationship["target"]).is_some_and(|target| removed.contains(target)))
+            .filter_map(|relationship| usr(&relationship["source"]).map(str::to_owned))
+            .filter(|source| !removed.contains(source))
+            .collect();
+        if dependents.is_empty() {
+            break;
+        }
+        removed.extend(dependents);
+    }
     for graph in graphs {
-        let Some(symbols) = graph["symbols"].as_array_mut() else {
-            continue;
-        };
-        let mut removed = BTreeSet::new();
-        symbols.retain(|symbol| {
-            let kept = keep(symbol);
-            if !kept && let Some(usr) = symbol["identifier"]["precise"].as_str() {
-                removed.insert(usr.to_owned());
-            }
-            kept
-        });
+        if let Some(symbols) = graph["symbols"].as_array_mut() {
+            symbols.retain(|symbol| usr(symbol).is_none_or(|id| !removed.contains(id)));
+        }
         if let Some(relationships) = graph["relationships"].as_array_mut() {
             relationships.retain(|relationship| {
                 ["source", "target"]
                     .iter()
-                    .all(|end| relationship[*end].as_str().is_none_or(|usr| !removed.contains(usr)))
+                    .all(|end| usr(&relationship[*end]).is_none_or(|id| !removed.contains(id)))
             });
         }
     }
+}
+
+/// The name a symbol declares, its path's last component: `_Storage` for `Box._Storage`. A symbol's title can be
+/// qualified, so a convention about names reads this.
+pub fn declared_name(symbol: &Value) -> &str {
+    symbol["pathComponents"]
+        .as_array()
+        .and_then(|path| path.last())
+        .and_then(Value::as_str)
+        .unwrap_or_default()
 }
 
 /// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].

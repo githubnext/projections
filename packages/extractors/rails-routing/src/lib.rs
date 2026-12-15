@@ -42,7 +42,7 @@ mod resource;
 mod scope;
 
 pub use build::{entities as route_entities, signature};
-pub use extract::{EXTRACTOR, LIMITATIONS, RoutesFile, Routing, api_only, application_root, extract, main};
+pub use extract::{EXTRACTOR, Evaluated, LIMITATIONS, RoutesFile, Routing, api_only, application_root, extract, main};
 pub use mapper::{Dsl, Mapper, Method, Options, Route, Scope, Unresolved};
 pub use passes::{PASS_ENTITIES, PASS_EVALUATE, PASS_FILES, Pass, Passes, defaults};
 pub use projections_extractor_ruby_support::{Arg, Block, Call, Expr, Kind, Stmt, inflect::Inflections, parse};

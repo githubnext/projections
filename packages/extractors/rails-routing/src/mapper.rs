@@ -16,7 +16,7 @@ pub use options::Options;
 use crate::scope::{Constraint, Format, Frame, join_name, join_path};
 use anyhow::Result;
 use options::{constraints, entries, literal_arguments, pair_text, requirement};
-use projections_extractor_ruby_support::{Call, Expr, Kind, Stmt, inflect::Inflections, parse};
+use projections_extractor_ruby_support::{Arg, Call, Expr, Kind, Stmt, inflect::Inflections, parse};
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
@@ -261,11 +261,13 @@ impl<'a> Mapper<'a> {
     }
 
     /// Evaluates `ruby`, routing DSL that `expr` stands for, in the scope in effect, as if it were written at `expr`'s
-    /// line of the file being read: how a house helper says which Rails routes it draws.
+    /// line of the file being read: every statement it holds, however many lines it spans, gives that line as its
+    /// evidence. How a house helper says which Rails routes it draws.
     pub fn expand(&mut self, expr: &Expr, ruby: &str) -> Result<()> {
-        // Blank lines first, so the statements' lines, and the evidence they give, are the helper's.
-        let source = format!("{}{ruby}", "\n".repeat(expr.line.saturating_sub(1)));
-        let statements = parse(&source, &self.source)?;
+        let mut statements = parse(ruby, &self.source)?;
+        for statement in &mut statements {
+            at_line(statement, expr.line);
+        }
         self.run(&statements)
     }
 
@@ -387,6 +389,53 @@ impl<'a> Mapper<'a> {
             }
         }
         frame
+    }
+}
+
+/// Places `statement`, and everything in it, at `line`.
+fn at_line(statement: &mut Stmt, line: usize) {
+    match statement {
+        Stmt::Expr(expr) => expr_at_line(expr, line),
+        Stmt::If {
+            line: at, then, otherwise, ..
+        } => {
+            *at = line;
+            for inner in then.iter_mut().chain(otherwise.iter_mut()) {
+                at_line(inner, line);
+            }
+        }
+        Stmt::Other { line: at, .. } => *at = line,
+    }
+}
+
+/// Places `expr`, and everything in it, at `line`.
+fn expr_at_line(expr: &mut Expr, line: usize) {
+    expr.line = line;
+    match &mut expr.kind {
+        Kind::Array(items) => items.iter_mut().for_each(|item| expr_at_line(item, line)),
+        Kind::Hash(pairs) => pairs.iter_mut().for_each(|(key, value)| {
+            expr_at_line(key, line);
+            expr_at_line(value, line);
+        }),
+        Kind::Lambda(block) => block.body.iter_mut().for_each(|inner| at_line(inner, line)),
+        Kind::Call(call) => {
+            if let Some(receiver) = &mut call.receiver {
+                expr_at_line(receiver, line);
+            }
+            for arg in &mut call.args {
+                match arg {
+                    Arg::Positional(value) | Arg::Splat(value) => expr_at_line(value, line),
+                    Arg::Pair(key, value) => {
+                        expr_at_line(key, line);
+                        expr_at_line(value, line);
+                    }
+                }
+            }
+            if let Some(block) = &mut call.block {
+                block.body.iter_mut().for_each(|inner| at_line(inner, line));
+            }
+        }
+        _ => {}
     }
 }
 

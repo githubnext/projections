@@ -96,3 +96,39 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
         "{error}"
     );
 }
+
+#[test]
+fn an_expansion_over_several_lines_is_at_the_helpers_line() {
+    let expansion = Pass::new("helpers", |routing| {
+        routing.dsl.define(
+            "health_check",
+            Method::new(|mapper, expr, _, _| {
+                mapper.expand(
+                    expr,
+                    "namespace :health do\n  get \"live\", to: \"probes#live\"\n  get \"ready\", to: \"probes#ready\"\nend\n",
+                )
+            }),
+        );
+        Ok(())
+    });
+    let extended = entities(defaults().before(PASS_EVALUATE, [expansion]));
+    for id in ["route:/health/live GET", "route:/health/ready GET"] {
+        assert_eq!(extended[id]["evidence"][0]["location"]["line"], 6, "{id}");
+    }
+}
+
+#[test]
+fn keyword_options_in_ruby_are_only_keyword_options() {
+    let options = Options::from_ruby(r#"path: "v2", module: "v2""#).unwrap();
+    assert_eq!(options.name("module").as_deref(), Some("v2"));
+    for ruby in [
+        "123",
+        "",
+        r#""v2", path: "v2""#,
+        "path: \"v2\"\nget \"x\"",
+        "path: \"v2\" do\nend",
+        "**rest",
+    ] {
+        assert!(Options::from_ruby(ruby).is_err(), "{ruby:?}");
+    }
+}

@@ -45,14 +45,18 @@ function outdatedDependencies(context: GateContext, unit: Unit): string[] {
  * dependencies' built declarations, so a workspace checked against an outdated one would see stale types: it waits for
  * a build.
  */
-function withCurrentDependencies(context: GateContext, units: readonly Unit[]): {ready: Unit[]; note?: string} {
+function withCurrentDependencies(context: GateContext, units: readonly Unit[]): {ready: Unit[]; waitingFor: string[]; note?: string} {
   const waiting: string[] = []
+  const waitingFor: string[] = []
   const ready = units.filter(unit => {
     const outdated = outdatedDependencies(context, unit)
-    if (outdated.length) waiting.push(`${unit.path} (${outdated.join(', ')} unbuilt, unfinished or out of date)`)
+    if (outdated.length) {
+      waiting.push(`${unit.path} (${outdated.join(', ')} unbuilt, unfinished or out of date)`)
+      waitingFor.push(unit.path)
+    }
     return !outdated.length
   })
-  return waiting.length ? {ready, note: `not checked until ${TOOLS} build <workspace>: ${waiting.join('; ')}`} : {ready}
+  return {ready, waitingFor, ...(waiting.length ? {note: `not checked until ${TOOLS} build <workspace>: ${waiting.join('; ')}`} : {})}
 }
 
 /** `check --fast`'s typecheck: the changed workspaces only, against their dependencies' current dist. */
@@ -62,10 +66,10 @@ export function fastTypecheck(context: GateContext): Plan {
     unit => unit.kinds.includes('npm') && unit.scripts.includes('typecheck'),
   )
   if (!units.length) return {skip: 'no changed workspace has a typecheck script'}
-  const {ready, note} = withCurrentDependencies(context, units)
+  const {ready, note, waitingFor} = withCurrentDependencies(context, units)
   // None ready means each waits, so the note names them all.
-  if (!ready.length && note !== undefined) return {skip: note}
-  return {commands: ready.map(unit => npm('run', 'typecheck', '--workspace', npmName(unit))), ...(note ? {note} : {})}
+  if (!ready.length && note !== undefined) return {skip: note, waitingFor}
+  return {commands: ready.map(unit => npm('run', 'typecheck', '--workspace', npmName(unit))), ...(note ? {note} : {}), waitingFor}
 }
 
 /** The npm workspace a repository path belongs to: the deepest one holding it. */
@@ -105,14 +109,15 @@ export function lintPlan(context: GateContext): Plan {
     const unit = workspaceOf(context, path)
     if (unit) byUnit.set(unit, [...(byUnit.get(unit) ?? []), path])
   }
-  const {ready, note: waiting} = withCurrentDependencies(context, [...byUnit.keys()])
+  const typed = [...byUnit].filter(([, paths]) => paths.some(path => /\.[cm]?tsx?$/u.test(path))).map(([unit]) => unit)
+  const {ready, note: waiting, waitingFor} = withCurrentDependencies(context, typed)
   const groups = [
     outside,
-    ...[...byUnit].map(([unit, paths]) => (ready.includes(unit) ? paths : paths.filter(path => /\.[cm]?js$/u.test(path)))),
+    ...[...byUnit].map(([unit, paths]) => (ready.includes(unit) ? paths : paths.filter(path => /\.[cm]?jsx?$/u.test(path)))),
   ].filter(group => group.length)
   const note = [configuration ? `the lint configuration changed: run npm run lint to lint everything` : undefined, waiting]
     .filter(Boolean)
     .join('; ')
-  if (!groups.length) return {skip: note}
-  return {commands: groups.map(group => eslint(...group)), ...(note ? {note} : {})}
+  if (!groups.length) return {skip: note, waitingFor}
+  return {commands: groups.map(group => eslint(...group)), ...(note ? {note} : {}), waitingFor}
 }

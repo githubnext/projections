@@ -10,6 +10,7 @@ import {repeatedHeadings} from './craft/tables.js'
 import {looseStatuses} from './craft/bands.js'
 import {codeFonts} from './craft/fonts.js'
 import {shown} from './craft/shared.js'
+import {craftExamples, selectableBoxWeight} from '../constants.js'
 
 const unitSelector = '[data-projections-unit], [data-entity-id]'
 
@@ -38,10 +39,10 @@ export function craft(root: Element = document.body): CraftReport {
       return {
         unit: describe(unit),
         text: textLength(unit),
-        boxes: boxes.filter(box => !box.changed).reduce((sum, box) => sum + (box.selectable ? 0.5 : 1), 0),
+        boxes: boxes.filter(box => !box.changed).reduce((sum, box) => sum + (box.selectable ? selectableBoxWeight : 1), 0),
         examples: boxes
           .filter(box => !box.changed)
-          .slice(0, 3)
+          .slice(0, craftExamples)
           .map(box => describe(box.element)),
         touching: touching(boxes),
         edges: edgeTouching(unit, boxes),

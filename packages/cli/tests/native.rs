@@ -887,6 +887,32 @@ fn a_comparison_without_changes_names_what_the_projection_tracks() {
     );
     assert!(ok, "{stderr}");
     assert!(text.contains(&said("No package changes")), "{text}");
+    // A comparator file supplied for them, whose definition names none, applies in the default comparator's place.
+    let trial = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/comparators/priority-order/priority-order.comparator.yaml"
+    );
+    let (ok, text, stderr) = run(
+        repo,
+        path.path(),
+        &[
+            "compare",
+            "--before-extraction",
+            "a.json",
+            "--after-extraction",
+            "b.json",
+            "--comparator",
+            trial,
+        ],
+    );
+    assert!(ok, "{stderr}");
+    assert!(text.contains("Comparator: priority-order.comparator.yaml."), "{text}");
+    assert!(
+        text.contains(
+            "Note: Compared with the comparator file `priority-order.comparator.yaml` in place of the definition's default comparator"
+        ),
+        "{text}"
+    );
 
     // A noun needs both its words.
     definition(

@@ -150,7 +150,7 @@ test('lint: a process per workspace; --fast lints changed TypeScript once its de
   const root = mkdtempSync(join(tmpdir(), 'tools-lint-'))
   const units = [unit('lib'), unit('app', {dependsOn: ['lib']}), unit('other')]
   workspace(root, 'lib', {src: 100, dist: 200})
-  const files = ['app/src/a.ts', 'app/scripts/b.mjs', 'other/src/c.ts', 'tools/d.mjs']
+  const files = ['app/src/a.ts', 'app/scripts/b.mjs', 'app/src/view.jsx', 'other/src/c.ts', 'tools/d.mjs']
   for (const file of files) {
     mkdirSync(join(root, file, '..'), {recursive: true})
     writeFileSync(join(root, file), '')
@@ -159,13 +159,14 @@ test('lint: a process per workspace; --fast lints changed TypeScript once its de
   const fast = {root, units, affected: affected(['app', 'other'], [], ['ts']), files, fast: true}
   assert.deepEqual(argvs(plan('lint', fast)), [
     eslint('tools/d.mjs'),
-    eslint('app/src/a.ts', 'app/scripts/b.mjs'),
+    eslint('app/src/a.ts', 'app/scripts/b.mjs', 'app/src/view.jsx'),
     eslint('other/src/c.ts'),
   ])
   workspace(root, 'lib', {src: 300, dist: 200})
   const waiting = plan('lint', fast)
-  assert.deepEqual(argvs(waiting), [eslint('tools/d.mjs'), eslint('app/scripts/b.mjs'), eslint('other/src/c.ts')])
+  assert.deepEqual(argvs(waiting), [eslint('tools/d.mjs'), eslint('app/scripts/b.mjs', 'app/src/view.jsx'), eslint('other/src/c.ts')])
   assert.match(noteOf(waiting), /app \(lib/u)
+  assert.deepEqual(argvs(plan('lint', {...fast, files: ['app/src/view.jsx']})), [eslint('app/src/view.jsx')])
   // --affected lints whole workspaces, dependants included; the lint configuration, or everything, is npm run lint.
   const affectedOnly = {root, units, affected: affected(['lib'], ['app'], ['ts']), files: ['lib/src/index.ts']}
   assert.deepEqual(argvs(plan('lint', affectedOnly)), [eslint('lib'), eslint('app')])

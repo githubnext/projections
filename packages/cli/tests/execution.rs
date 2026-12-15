@@ -357,7 +357,7 @@ fn a_cached_extraction_made_by_another_build_or_identity_version_is_never_served
     assert_eq!(runner.cache_hits(), 1);
 }
 
-/// A stand-in for the Go helper's api mode, at `path`, reporting one interface named `label`.
+/// A stand-in for go-public-api's Go program, at `path`, reporting one interface named `label`.
 fn go_helper(path: &Path, label: &str) {
     test_support::write_executable(
         path,

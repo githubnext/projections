@@ -189,7 +189,8 @@ func Capabilities() Pass {
 	}}
 }
 
-// RouteGroups groups routes that share their leading path segments in a boundary (see groupRoutes).
+// RouteGroups draws each route in a boundary with the routes that share its leading path segments, a route alone under
+// its prefix in a group of its own (see groupRoutes).
 func RouteGroups() Pass {
 	return Pass{Name: PassRouteGroups, Run: func(flow *Flow) error {
 		groupRoutes(flow.Graph, flow.entries)

@@ -7,6 +7,7 @@ import {FactGraph} from '../fact-graph.js'
 import {drawnKinds, withRelationships} from '../facts.js'
 import {architectureBoundaryKinds, architectureView, foldKey} from './collapse.js'
 import {collapseLimit} from './limits.js'
+import {loneAliases, standIn, withoutLoneBoundaries} from './lone-boundaries.js'
 import {aspireSubtitle, conditionFields} from './conditions.js'
 import {replacement} from './replacement.js'
 import {ReachView, useReachTable} from './reach-view.js'
@@ -108,7 +109,7 @@ const componentsControls = defineControls([
  * text floor on the start of a large one.
  */
 export function ArchitectureRenderer(props: RendererProps) {
-  const {model, selectedId, onSelect, locale} = props
+  const {model, onSelect, locale} = props
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
   // The card activated last, which the next view keeps in place (see `GraphAnchor`).
   const [anchor, setAnchor] = useState<GraphAnchor>()
@@ -119,12 +120,21 @@ export function ArchitectureRenderer(props: RendererProps) {
     setAnchor(undefined)
   }
   const all = props.controls.components === true
-  const focused = props.focusRequest?.id
-  const pinned = useMemo(() => new Set(focused ? [focused] : []), [focused])
   // Only the relationships the **Relationships** control draws join summary cards.
   const kinds = useMemo(() => drawnKinds(model, 'architecture'), [model])
   const shown = kinds.length > 1 ? String(props.controls.relationships ?? 'all') : 'all'
-  const drawn = useMemo(() => withRelationships(model, shown), [model, shown])
+  // A boundary round one member that already says its name is drawn as that member alone (see `loneBoundaries`), which
+  // stands for it when the host selects or focuses it.
+  const {model: drawn, lone} = useMemo(
+    () => withoutLoneBoundaries(withRelationships(model, shown), architectureBoundaryKinds),
+    [model, shown],
+  )
+  const aliases = useMemo(() => loneAliases(lone), [lone])
+  const selectedId = props.selectedId === null ? null : standIn(lone, props.selectedId)
+  const request = props.focusRequest
+  const focusRequest = useMemo(() => (request?.id ? {...request, id: standIn(lone, request.id)} : request), [request, lone])
+  const focused = focusRequest?.id
+  const pinned = useMemo(() => new Set(focused ? [focused] : []), [focused])
   const noun = useKindNoun()
   // What each entry point reaches is a fact of the whole document, not of the items the Changes scope lays out: the
   // reach view reads every item (`scope.all`), and a comparison lists the entry points whose reach changed.
@@ -232,6 +242,9 @@ export function ArchitectureRenderer(props: RendererProps) {
         document={model}
         extraControls={extraControls}
         model={view.model}
+        selectedId={selectedId}
+        focusRequest={focusRequest}
+        aliases={aliases}
         anchor={anchor}
         onSelect={select}
         compound={architectureBoundaryKinds}

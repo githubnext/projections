@@ -5,7 +5,7 @@ import {describe, px, visible} from './paint.js'
 import {acrossBand, bandsIn, paints, transparent} from './bands.js'
 import {ownText} from './own-text.js'
 import {clippedAway} from './clipped.js'
-import {regionInset, offsetSlop, rectSlop, insetSlop} from '../constants.js'
+import {insetSlop, offsetSlop, rectSlop, regionInset, roughPxQuoteScale} from '../constants.js'
 export {regionInset} from '../constants.js'
 
 /** The color a shadow is drawn in: its color function or keyword, `currentColor` when it names none. */
@@ -149,7 +149,7 @@ export function flushText(root: Element = document.body): FlushText[] {
     if (gaps.bottom < regionInset.block - insetSlop) short.push({element: describe(region), side: 'bottom', gap: gaps.bottom})
     if (gaps.left < regionInset.inline - insetSlop) short.push({element: describe(region), side: 'left', gap: gaps.left})
     const [least] = short.toSorted((a, b) => a.gap - b.gap)
-    if (least) found.push({...least, gap: Math.round(least.gap * 10) / 10})
+    if (least) found.push({...least, gap: Math.round(least.gap * roughPxQuoteScale) / roughPxQuoteScale})
   }
   return found
 }

@@ -53,7 +53,8 @@ changed relationship, however many routes reach that function.
   and `data.method`, `data.path`, `data.framework`, `data.handler` and
   `data.middleware` (statically visible, in order). A method-less registration
   is `ANY`. Routes sharing their leading path segments (`/api/v1/items`) are
-  grouped in a `module` boundary.
+  grouped in a `module` boundary (`routes:<prefix>`), a route alone under its
+  prefix too, so the group is the same whether it has one route or several.
 - **Functions** (`handler`, `middleware`, `function`, `func:<full name>`): the
   route handlers and middleware, and every function they reach that is called
   from another package or from more than one function, inside a `package`

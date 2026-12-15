@@ -3,6 +3,7 @@
 // into a release's section of CHANGELOG.md when the release bump (`tools version <version>`) runs.
 import {existsSync, readdirSync} from 'node:fs'
 import {join} from 'node:path'
+import type {Change} from './git.ts'
 import type {Problem} from './problems.ts'
 import {readText} from './repo.ts'
 import {decimalRadix} from '../constants.ts'
@@ -147,6 +148,19 @@ export function readFragments(root: string): {fragments: Fragment[]; problems: P
     if (parsed.fragment) fragments.push(parsed.fragment)
   }
   return {fragments, problems}
+}
+
+/** Whether this committed diff satisfies the file portion of .github/workflows/changelog.yml.
+ * GitHub labels are only available to the hosted check.
+ */
+export function hasPullRequestFragment(changes: readonly Change[]): boolean {
+  const fragments = changes.filter(({path}) => {
+    if (!path.startsWith(`${fragmentDirectory}/`)) return false
+    const name = path.slice(fragmentDirectory.length + 1)
+    return name.endsWith('.md') && name !== 'README.md' && !name.includes('/')
+  })
+  if (fragments.some(({status}) => ['added', 'modified', 'type changed'].includes(status))) return true
+  return fragments.some(({status}) => status === 'deleted') && changes.some(({path}) => path === changelogFile)
 }
 
 /** The `changelog` gate: every fragment parses, and CHANGELOG.md has no hand-written Unreleased section. */

@@ -1,2 +1,7 @@
-decomposed: {}
-pending: [extractors/rails-routes]
+decomposed:
+  extractors/rails-routes:
+    library: [packages/extractors/rails-routing]
+    entry: [packages/extractors/rails-routes/src/lib.rs]
+    composition: defaults
+    conformance: packages/extractors/rails-routing/tests/extend.rs
+pending: []

@@ -281,6 +281,38 @@ fn a_held_branch_pair_is_named_and_counted_from_its_own_before_after_checking_ou
 }
 
 #[test]
+fn a_held_branch_pair_with_a_committed_after_uses_that_revision() {
+    let directory = repository();
+    let root = directory.path();
+    commit(root, "Start");
+    let before = git(root, &["rev-parse", "HEAD"]);
+    git(root, &["checkout", "--quiet", "-b", "feature"]);
+    write(root, "feature.txt", "one\n");
+    commit(root, "First feature commit");
+    let after = git(root, &["rev-parse", "HEAD"]);
+    write(root, "feature.txt", "two\n");
+    commit(root, "Second feature commit");
+    write(root, "draft.txt", "not part of either commit\n");
+
+    let view = described(
+        root,
+        &Request {
+            choice: Some("branch".into()),
+            before: Some(before),
+            after: Some(after.clone()),
+            hold: true,
+            ..Request::default()
+        },
+    );
+    assert_eq!(view["pair"]["after"], after);
+    assert_eq!(view["commits"], 1);
+    assert_eq!(view["choice"]["fact"], "1 commit");
+    assert_eq!(view["choice"]["size"], "1 commit");
+    let after_name = view["after"]["name"].as_str().unwrap();
+    assert_eq!(view["choice"]["detail"], format!("main → {after_name} · 1 commit"));
+}
+
+#[test]
 fn branch_changes_name_both_sides_and_count_the_commits() {
     let directory = repository();
     let root = directory.path();

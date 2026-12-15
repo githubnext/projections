@@ -18,6 +18,25 @@ impl Options {
             .map(Options)
     }
 
+    /// Keyword options written in Ruby (`path: "v2", module: "v2"`), as a routing call would take them; fails unless
+    /// `ruby` is only keyword options with literal keys.
+    pub fn from_ruby(ruby: &str) -> anyhow::Result<Self> {
+        let statements = projections_extractor_ruby_support::parse(&format!("options {ruby}\n"), "options")?;
+        let call = match statements.as_slice() {
+            [projections_extractor_ruby_support::Stmt::Expr(expr)] => expr.call(),
+            _ => None,
+        };
+        call.filter(|call| {
+            call.name == "options"
+                && call.receiver.is_none()
+                && call.block.is_none()
+                && call.positional().next().is_none()
+                && !call.args.is_empty()
+        })
+        .and_then(Options::of)
+        .ok_or_else(|| anyhow::anyhow!("`{ruby}` isn't only keyword options with literal keys"))
+    }
+
     /// A call's keyword options with literal keys, ignoring any other pairs.
     pub fn named(call: &Call) -> Self {
         Options(

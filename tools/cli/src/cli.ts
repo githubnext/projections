@@ -10,7 +10,7 @@ import {modulesReport} from './commands/modules.ts'
 import {shadcnReport} from './commands/update.ts'
 import {affectedReport} from './commands/work/affected.ts'
 import {buildReport} from './commands/work/build.ts'
-import {checkReport} from './commands/work/check.ts'
+import {checkReport, preflightSchema} from './commands/work/check.ts'
 import {fixReport} from './commands/work/fix.ts'
 import {generatedCheck, generatedList} from './commands/work/generated.ts'
 import {split} from './commands/work/change-set.ts'
@@ -227,6 +227,7 @@ cli.command('check', {
   output: z.object({
     status: z.enum(['pass', 'fail']),
     scope: z.string(),
+    preflight: preflightSchema,
     gates: z.array(z.object({gate: z.string(), status: z.enum(['pass', 'fail', 'skip']), seconds: z.number(), note: z.string()})),
     failures: z.array(
       z.object({

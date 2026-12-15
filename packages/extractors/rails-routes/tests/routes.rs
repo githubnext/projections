@@ -6,8 +6,7 @@
 //! semantics (names, paths, controllers, actions and their order), not merely
 //! its own earlier output.
 
-use projections_extractor_rails_routes::{Application, Route, api_only, evaluate};
-use projections_extractor_ruby_support::{inflect::Inflections, parse};
+use projections_extractor_rails_routing::{Application, Inflections, Route, api_only, evaluate, parse};
 use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -22,7 +21,7 @@ fn read(relative: &str) -> anyhow::Result<Option<String>> {
 }
 
 /// The routes and unresolved declarations of the application in `fixtures/<app>`.
-fn evaluated(app: &str) -> (Vec<Route>, Vec<projections_extractor_rails_routes::Unresolved>) {
+fn evaluated(app: &str) -> (Vec<Route>, Vec<projections_extractor_rails_routing::Unresolved>) {
     let mut inflections = Inflections::default();
     let initializer = format!("{app}/config/initializers/inflections.rb");
     if let Some(source) = read(&initializer).unwrap() {
@@ -107,7 +106,7 @@ fn reproduces_rails_route_tables() {
 fn application<'a>(
     source: &'a str,
     inflections: &'a Inflections,
-    read: &'a projections_extractor_rails_routes::Read<'a>,
+    read: &'a projections_extractor_rails_routing::Read<'a>,
 ) -> Application<'a> {
     Application {
         root: "web/",
@@ -195,7 +194,7 @@ fn lists_routes_by_path_with_their_endpoints_as_signatures() {
     let inflections = Inflections::default();
     let none = |_: &str| Ok(None);
     let source = "Rails.application.routes.draw do\n  resources :photos, only: %i[index show]\n  get \"/old\", to: redirect(\"/photos\")\n  mount Blog::Engine => \"/blog\"\n  devise_for :users\nend\n";
-    let (entities, unresolved) = projections_extractor_rails_routes::entities(&application(source, &inflections, &none)).unwrap();
+    let (entities, unresolved) = projections_extractor_rails_routing::entities(&application(source, &inflections, &none)).unwrap();
     assert_eq!(unresolved, 1);
     let rows: Vec<(&str, &str, &str, &str)> = entities
         .iter()
@@ -292,7 +291,7 @@ fn a_scope_s_constraints_are_recorded_once_on_the_scope() {
 end
 "#
         );
-        projections_extractor_rails_routes::entities(&application(&source, &inflections, &none))
+        projections_extractor_rails_routing::entities(&application(&source, &inflections, &none))
             .unwrap()
             .0
     };
@@ -399,7 +398,7 @@ fn a_new_constrained_block_keeps_the_other_scopes_ids() {
 end
 "#
         );
-        projections_extractor_rails_routes::entities(&application(&source, &inflections, &none))
+        projections_extractor_rails_routing::entities(&application(&source, &inflections, &none))
             .unwrap()
             .0
     };
@@ -490,7 +489,7 @@ fn a_shared_constraints_hash_constrains_only_the_segments_each_route_has() {
 end
 "#
         );
-        projections_extractor_rails_routes::entities(&application(&source, &inflections, &none))
+        projections_extractor_rails_routing::entities(&application(&source, &inflections, &none))
             .unwrap()
             .0
     };
@@ -601,7 +600,7 @@ fn the_winning_declaration_of_a_constraint_is_the_one_listed() {
 end
 "#
         );
-        projections_extractor_rails_routes::entities(&application(&source, &inflections, &none))
+        projections_extractor_rails_routing::entities(&application(&source, &inflections, &none))
             .unwrap()
             .0
     };

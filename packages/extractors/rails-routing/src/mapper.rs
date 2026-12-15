@@ -4,17 +4,19 @@
 //! arguments, loops) is recorded as unresolved, never guessed.
 
 mod applied;
+mod dsl;
 mod matching;
 mod mount;
 mod options;
 mod resources;
 
+pub use dsl::{Dsl, Method};
 pub use options::Options;
 
 use crate::scope::{Constraint, Format, Frame, join_name, join_path};
 use anyhow::Result;
 use options::{constraints, entries, literal_arguments, pair_text, requirement};
-use projections_extractor_ruby_support::{Call, Expr, Kind, Stmt, inflect::Inflections};
+use projections_extractor_ruby_support::{Arg, Call, Expr, Kind, Stmt, inflect::Inflections, parse};
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
@@ -78,6 +80,7 @@ pub struct Unresolved {
 /// Loads `config/routes/<name>.rb` for `draw(name)`: its path and statements, if it exists.
 pub type Loader<'a> = dyn Fn(&str) -> Result<Option<(String, Vec<Stmt>)>> + 'a;
 
+/// Evaluates a routes file's statements with a routing DSL ([`Dsl`]): what a DSL method's [`Method`] works with.
 pub struct Mapper<'a> {
     stack: Vec<Frame>,
     pub routes: Vec<Route>,
@@ -88,6 +91,7 @@ pub struct Mapper<'a> {
     api_only: bool,
     source: String,
     load: &'a Loader<'a>,
+    dsl: &'a Dsl,
     drawing: Vec<String>,
     /// Options `with_options` blocks give every call inside them, innermost last.
     merged: Vec<Options>,
@@ -97,33 +101,8 @@ pub struct Mapper<'a> {
     pub scopes: Vec<Rc<Scope>>,
 }
 
-const VERBS: [&str; 6] = ["get", "post", "put", "patch", "delete", "options"];
-/// The routing DSL's other methods the reader evaluates.
-const DSL: [&str; 20] = [
-    "match",
-    "root",
-    "resources",
-    "resource",
-    "namespace",
-    "scope",
-    "controller",
-    "defaults",
-    "constraints",
-    "shallow",
-    "member",
-    "collection",
-    "new",
-    "nested",
-    "concern",
-    "concerns",
-    "mount",
-    "draw",
-    "direct",
-    "with_options",
-];
-
 impl<'a> Mapper<'a> {
-    pub fn new(source: &str, inflections: &'a Inflections, api_only: bool, load: &'a Loader<'a>) -> Self {
+    pub fn new(source: &str, inflections: &'a Inflections, api_only: bool, load: &'a Loader<'a>, dsl: &'a Dsl) -> Self {
         Mapper {
             stack: vec![Frame::default()],
             routes: vec![],
@@ -134,6 +113,7 @@ impl<'a> Mapper<'a> {
             api_only,
             source: source.to_owned(),
             load,
+            dsl,
             drawing: vec![],
             merged: vec![],
             aliases: vec![],
@@ -180,7 +160,9 @@ impl<'a> Mapper<'a> {
         result
     }
 
-    fn unresolved(&mut self, text: &str, line: usize, reason: &str) {
+    /// Records `text`, declared at `line` of the file being read, as a declaration whose routes aren't expanded, for
+    /// `reason`, under the conditions in effect.
+    pub fn unresolved(&mut self, text: &str, line: usize, reason: &str) {
         let conditions = self.top().conditions.clone();
         self.unresolved.push(Unresolved {
             text: text.to_owned(),
@@ -196,7 +178,7 @@ impl<'a> Mapper<'a> {
         for statement in statements {
             match statement {
                 Stmt::Expr(expr) => match expr.call() {
-                    Some(call) if call.receiver.as_ref().is_none_or(|r| self.aliases.contains(&r.text)) => self.call(expr, call)?,
+                    Some(call) if call.receiver.as_ref().is_none_or(|r| self.aliases.contains(&r.text)) => self.evaluate(expr, call)?,
                     _ => self.unresolved(&expr.text, expr.line, "Ruby the routes reader doesn't evaluate"),
                 },
                 Stmt::If {
@@ -223,17 +205,16 @@ impl<'a> Mapper<'a> {
         call.block.as_ref().map_or(&[], |b| b.body.as_slice())
     }
 
-    fn call(&mut self, expr: &Expr, call: &Call) -> Result<()> {
+    /// Evaluates `call`, the call `expr` makes, as the DSL's method of its name does: a method the DSL lacks is recorded
+    /// as unresolved, and so is a call whose arguments or options are computed where the method needs them literal.
+    pub fn evaluate(&mut self, expr: &Expr, call: &Call) -> Result<()> {
         let name = call.name.as_str();
-        if !VERBS.contains(&name) && !DSL.contains(&name) && name != "resolve" {
+        let Some(method) = self.dsl.get(name).cloned() else {
             let reason = format!("`{name}` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded");
             self.unresolved(&expr.text, expr.line, &reason);
             return Ok(());
-        }
-        // Constraint objects, endpoints, requirements and defaults may be computed; what decides routes may not.
-        let computed_positional = matches!(name, "concern" | "draw" | "constraints" | "defaults");
-        // A mount's application may be computed; its path is checked when it is read.
-        if name != "mount" && !literal_arguments(call, computed_positional) {
+        };
+        if method.checked && !literal_arguments(call, method.computed_arguments) {
             self.unresolved(
                 &expr.text,
                 expr.line,
@@ -241,8 +222,7 @@ impl<'a> Mapper<'a> {
             );
             return Ok(());
         }
-        // `mount App => "/path"` keys its application, not an option.
-        let options = if name == "mount" {
+        let options = if method.named {
             Some(Options::named(call))
         } else {
             Options::of(call)
@@ -259,83 +239,36 @@ impl<'a> Mapper<'a> {
                 }
             }
         }
-        match name {
-            _ if VERBS.contains(&name) => self.map_method(expr, call, options, &name.to_uppercase()),
-            "match" => self.match_call(expr, call, options),
-            "root" => self.root(expr, call, options),
-            "resources" | "resource" => self.resources_call(expr, call, options, name == "resource"),
-            "namespace" => self.namespace(expr, call, options),
-            "scope" => {
-                let path: Option<Vec<String>> = call.positional().map(|p| p.name().map(str::to_owned)).collect();
-                let Some(path) = path else {
-                    self.unresolved(&expr.text, expr.line, "Its path is computed");
-                    return Ok(());
-                };
-                let frame = self.scope(&options, (!path.is_empty()).then(|| path.join("/")));
-                let frame = self.constrained(frame, expr.line, false);
-                self.within(frame, |m| m.run(Self::block(call)))
-            }
-            "controller" => {
-                let mut options = options;
-                if let Some(controller) = call.positional().next() {
-                    options.0.push(("controller".into(), controller.clone()));
-                }
-                let frame = self.scope(&options, None);
-                let frame = self.constrained(frame, expr.line, false);
-                self.within(frame, |m| m.run(Self::block(call)))
-            }
-            "defaults" | "constraints" => {
-                let value = call.positional().next().cloned().or_else(|| {
-                    let pairs: Vec<_> = call.pairs().map(|(k, v)| (k.clone(), v.clone())).collect();
-                    (!pairs.is_empty()).then(|| Expr {
-                        kind: Kind::Hash(pairs),
-                        line: expr.line,
-                        text: String::new(),
-                    })
-                });
-                let mut frame = self.top().clone();
-                if name == "defaults" {
-                    frame.defaults.extend(value.as_ref().map(entries).unwrap_or_default());
-                } else {
-                    frame.constraints.extend(value.as_ref().map(constraints).unwrap_or_default());
-                }
-                // A `defaults` block adds no constraints, so only a `constraints` block becomes a scope here.
-                let frame = self.constrained(frame, expr.line, true);
-                self.within(frame, |m| m.run(Self::block(call)))
-            }
-            "shallow" => {
-                let mut frame = self.top().clone();
-                frame.shallow = true;
-                self.within(frame, |m| m.run(Self::block(call)))
-            }
-            "member" | "collection" | "new" | "nested" if call.block.is_some() => self.resource_block(expr, name, Self::block(call)),
-            "concern" => {
-                match (call.positional().next().and_then(Expr::name), &call.block) {
-                    (Some(concern), Some(block)) if call.positional().count() == 1 => {
-                        self.concerns.insert(concern.to_owned(), block.body.clone());
-                    }
-                    _ => self.unresolved(&expr.text, expr.line, "A concern defined by an object, not a block, isn't expanded"),
-                }
-                Ok(())
-            }
-            "concerns" => {
-                let names: Vec<String> = call.positional().filter_map(|p| p.names()).flatten().collect();
-                self.concerns_call(expr, &names)
-            }
-            "mount" => self.mount(expr, call, options),
-            "with_options" => {
-                let Some(block) = &call.block else { return Ok(()) };
-                self.merged.push(options);
-                self.aliases.extend(block.params.iter().cloned());
-                let result = self.run(&block.body);
-                self.aliases.truncate(self.aliases.len() - block.params.len());
-                self.merged.pop();
-                result
-            }
-            "draw" => self.draw(expr, call),
-            // `direct`, `resolve` and `member` and the like without a block: URL helpers or no-ops that add no routes.
-            _ => Ok(()),
+        (method.evaluate)(self, expr, call, options)
+    }
+
+    /// `scope(path, options) { body }` declared by `expr`: `body` evaluated in the scope `options` and `path` open, a
+    /// constrained scope when they add constraints.
+    pub fn scope_block(&mut self, expr: &Expr, options: &Options, path: Option<String>, body: &[Stmt]) -> Result<()> {
+        let frame = self.scope(options, path);
+        let frame = self.constrained(frame, expr.line, false);
+        self.within(frame, |m| m.run(body))
+    }
+
+    /// `constraints(value) { body }` declared by `expr`: `body` evaluated under the requirements or request constraints
+    /// `value` gives (a hash of them, or a constraint object or lambda, recorded as written), a constrained scope
+    /// identified by what it constrains.
+    pub fn constraints_block(&mut self, expr: &Expr, value: Option<&Expr>, body: &[Stmt]) -> Result<()> {
+        let mut frame = self.top().clone();
+        frame.constraints.extend(value.map(constraints).unwrap_or_default());
+        let frame = self.constrained(frame, expr.line, true);
+        self.within(frame, |m| m.run(body))
+    }
+
+    /// Evaluates `ruby`, routing DSL that `expr` stands for, in the scope in effect, as if it were written at `expr`'s
+    /// line of the file being read: every statement it holds, however many lines it spans, gives that line as its
+    /// evidence. How a house helper says which Rails routes it draws.
+    pub fn expand(&mut self, expr: &Expr, ruby: &str) -> Result<()> {
+        let mut statements = parse(ruby, &self.source)?;
+        for statement in &mut statements {
+            at_line(statement, expr.line);
         }
+        self.run(&statements)
     }
 
     fn concerns_call(&mut self, expr: &Expr, names: &[String]) -> Result<()> {
@@ -456,6 +389,53 @@ impl<'a> Mapper<'a> {
             }
         }
         frame
+    }
+}
+
+/// Places `statement`, and everything in it, at `line`.
+fn at_line(statement: &mut Stmt, line: usize) {
+    match statement {
+        Stmt::Expr(expr) => expr_at_line(expr, line),
+        Stmt::If {
+            line: at, then, otherwise, ..
+        } => {
+            *at = line;
+            for inner in then.iter_mut().chain(otherwise.iter_mut()) {
+                at_line(inner, line);
+            }
+        }
+        Stmt::Other { line: at, .. } => *at = line,
+    }
+}
+
+/// Places `expr`, and everything in it, at `line`.
+fn expr_at_line(expr: &mut Expr, line: usize) {
+    expr.line = line;
+    match &mut expr.kind {
+        Kind::Array(items) => items.iter_mut().for_each(|item| expr_at_line(item, line)),
+        Kind::Hash(pairs) => pairs.iter_mut().for_each(|(key, value)| {
+            expr_at_line(key, line);
+            expr_at_line(value, line);
+        }),
+        Kind::Lambda(block) => block.body.iter_mut().for_each(|inner| at_line(inner, line)),
+        Kind::Call(call) => {
+            if let Some(receiver) = &mut call.receiver {
+                expr_at_line(receiver, line);
+            }
+            for arg in &mut call.args {
+                match arg {
+                    Arg::Positional(value) | Arg::Splat(value) => expr_at_line(value, line),
+                    Arg::Pair(key, value) => {
+                        expr_at_line(key, line);
+                        expr_at_line(value, line);
+                    }
+                }
+            }
+            if let Some(block) = &mut call.block {
+                block.body.iter_mut().for_each(|inner| at_line(inner, line));
+            }
+        }
+        _ => {}
     }
 }
 

@@ -717,7 +717,7 @@ fn a_failing_step_is_named_with_its_log_and_timeouts_and_cancellation_stop_it() 
     assert!(format!("{error:#}").contains("Timed out"), "{error:#}");
 }
 
-/// A stand-in for the Go helper's api mode reporting one interface named `label`, as a script.
+/// A stand-in for go-public-api's Go program reporting one interface named `label`, as a script.
 fn go_helper(label: &str) -> String {
     format!(
         "#!/bin/sh\nprintf '%s' '{{\"protocolVersion\":0,\"schema\":\"api/v0\",\"entities\":[{{\"id\":\"go:example.{label}\",\"kind\":\"interface\",\"label\":\"{label}\",\"data\":{{\"signature\":\"type {label} interface{{}}\"}}}}],\"relationships\":[],\"metadata\":{{\"ecosystem\":\"go\"}}}}'\n"

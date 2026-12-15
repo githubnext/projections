@@ -92,7 +92,7 @@ pub struct Compare {
     /// The saved extraction to compare with --before-extraction
     #[arg(long, value_name = "FILE", requires = "before_extraction")]
     pub after_extraction: Option<PathBuf>,
-    /// The custom comparator file the saved extractions' definition names [default with -p: the working tree's]
+    /// The custom comparator file the saved extractions' definition names [default with -p: the working tree's]; for a definition with the default comparator, a comparator file to apply in its place
     #[arg(long, value_name = "FILE", requires = "before_extraction")]
     pub comparator: Option<PathBuf>,
     #[command(flatten)]
@@ -377,15 +377,17 @@ async fn compare_saved(directory: &Path, args: &Compare, before_file: &Path) -> 
         format!("Compared saved extractions: before is {was_named}, after is {now_named}."),
     );
     artifact::set_notices(&mut value, &notices);
-    // Its attribution notices, as `compare <range>` says them beside a JSON document; the rest name the files.
-    let said = artifact::ordered_notices(&value, &[], artifact::MAX_NOTICES);
+    // Its attribution notices, as `compare <range>` says them beside a JSON document; the rest name the files. A
+    // comparator file applied in place of the definition's default comparator is said too.
+    let overridden: Vec<String> = artifact::override_notice_of(&value).into_iter().collect();
+    let said = artifact::ordered_notices(&value, &overridden, artifact::MAX_NOTICES);
     let cancel = Arc::new(AtomicBool::new(false));
     install_cancellation_for(cancel.clone())?;
     present_and_draw(
         value,
         &args.format,
         &args.png,
-        |value| render::comparison_of(value, &[], Some((&was, &now))),
+        |value| render::comparison_of(value, &overridden, Some((&was, &now))),
         &said,
         async |value| draw(&args.png, value, &runner, DefinitionSource::Base, cancel).await,
     )

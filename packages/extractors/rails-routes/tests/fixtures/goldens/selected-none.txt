@@ -1,0 +1,1 @@
+inputs.routes must name at least one routes file

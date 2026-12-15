@@ -110,13 +110,16 @@ guards.
   into (`src/zip.mjs` unzips each in memory, keeping names inside it and sizes
   bounded; the token never follows the redirect to blob storage), checks each
   manifest against the run, repository and commits GitHub reports, skips a run
-  the pull request has moved on from, and installs the newer of the two
-  producing CLI releases (ordered as semantic versioning orders them).
-  `render.mjs` compares each projection's saved extractions
-  (`compare --before-extraction --after-extraction`) and draws what changed,
-  light and dark from one layout, with the built-in renderer for its schema,
-  outside any repository; it writes `comparison.json` and a `snapshots.json`
-  (`of: comparison`) for publish.
+  the pull request has moved on from, reads each custom comparator file the
+  base's definitions name from the repository at the base commit (raw, at most 1
+  MiB; never from an artifact), and installs the newer of the two producing CLI
+  releases (ordered as semantic versioning orders them). `render.mjs` compares
+  each projection's saved extractions
+  (`compare --before-extraction --after-extraction`, with `--comparator` and the
+  base's file for a custom comparator: `comparators.mjs`) and draws what
+  changed, light and dark from one layout, with the built-in renderer for its
+  schema, outside any repository; it writes `comparison.json` and a
+  `snapshots.json` (`of: comparison`) for publish.
 - `src/pull-request/post.mjs`: The comment command. Checks `comparison.json`,
   skips a run the pull request has moved on from, and creates, updates or
   deletes the one comment marked `<!-- projections:pull-request-comparison -->`

@@ -10,11 +10,10 @@ import (
 	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
 )
 
-// routeGroupMinimum is how many routes must share a group's prefix for it to become a boundary.
-const routeGroupMinimum = 2
-
-// groupRoutes draws routes that share their leading path segments in a boundary: the first segment, and the next
-// while the segment is `api` or a version (`/api/v1/items`), so a large API folds into its resources.
+// groupRoutes draws each route in a boundary with the routes that share its leading path segments: the first segment,
+// and the next while the segment is `api` or a version (`/api/v1/items`), so a large API folds into its resources. A
+// prefix with only one route is a group too, so a group's identity never depends on how many routes it has: a change
+// that adds a second route under a prefix adds only that route, never the group round the one already there.
 func groupRoutes(g *Graph, entries []*Entry) {
 	groups := map[string][]*Entry{}
 	for _, entry := range entries {
@@ -26,9 +25,6 @@ func groupRoutes(g *Graph, entries []*Entry) {
 		}
 	}
 	for prefix, members := range groups {
-		if len(members) < routeGroupMinimum {
-			continue
-		}
 		id := "routes:" + prefix
 		g.Entity(&extractor.Entity{ID: id, Kind: "module", Label: prefix, Data: map[string]any{"prefix": prefix}})
 		for _, entry := range members {

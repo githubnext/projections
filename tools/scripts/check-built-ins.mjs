@@ -19,9 +19,11 @@ import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {parse} from 'yaml'
 import {decompositionProblems, design, firstPartyScope, npmSdk, registryFile} from './check-built-ins/decomposition.mjs'
+import {baseRevision} from './check-built-ins/base.mjs'
 import {registryFromFiles, registryPaths} from './check-built-ins/registry.mjs'
 import {scriptImports} from './check-built-ins/sources.mjs'
 
+export * from './check-built-ins/base.mjs'
 export * from './check-built-ins/decomposition.mjs'
 export * from './check-built-ins/registry.mjs'
 export * from './check-built-ins/sources.mjs'
@@ -105,26 +107,6 @@ function gitIn(root) {
     const ran = spawnSync('git', args, {cwd: root, encoding: 'utf8'})
     return {ok: ran.status === 0, output: ran.stdout.trim()}
   }
-}
-
-/**
- * The revision to compare the ratchet with: `--base`, else the merge base with origin/main, else the first parent (a
- * merge commit's, as CI checks out a pull request). CI's shallow checkouts have neither, so there it fetches the base
- * branch's tip (the pull request's, else main) and compares with that: the list may only shrink from what it holds.
- */
-function baseRevision(git, argv, environment) {
-  const given = argv.indexOf('--base')
-  if (given >= 0) return argv[given + 1]
-  const head = git('rev-parse', 'HEAD')
-  const mergeBase = git('merge-base', 'HEAD', 'origin/main')
-  if (mergeBase.ok && mergeBase.output !== head.output) return mergeBase.output
-  const first = git('rev-parse', '--verify', '--quiet', 'HEAD^')
-  if (first.ok) return first.output
-  if (!environment.CI) return ''
-  const branch = environment.GITHUB_BASE_REF || 'main'
-  const fetched = git('fetch', '--no-tags', '--depth=1', 'origin', branch)
-  const tip = git('rev-parse', '--verify', '--quiet', 'FETCH_HEAD')
-  return fetched.ok && tip.ok ? tip.output : ''
 }
 
 /**

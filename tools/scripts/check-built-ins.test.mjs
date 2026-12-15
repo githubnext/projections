@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  baseRevision,
   check,
   codeLines,
   entryLineCeiling,
@@ -565,4 +566,72 @@ test('the conformance test must use the composition in a test case, through the 
       failing,
     )
   }
+})
+
+/**
+ * A shallow CI checkout for baseRevision: HEAD is `head`, with no parent or merge base until a fetch brings one.
+ * `commits` are those a fetch of each argument brings (`HEAD^` resolves once `head` is fetched at depth 2), and
+ * `calls` records each Git command.
+ */
+function shallow(head, {commits = {}, tip = ''} = {}) {
+  const known = new Set()
+  const calls = []
+  let fetchHead = ''
+  const git = (...args) => {
+    calls.push(args.join(' '))
+    const [command, ...rest] = args
+    if (command === 'rev-parse' && rest[0] === 'HEAD') return {ok: true, output: head}
+    if (command === 'fetch') {
+      const target = rest.at(-1)
+      if (target === 'main') fetchHead = tip
+      else if (target === head && rest.includes('--depth=2')) known.add('HEAD^')
+      else if (commits[target]) known.add(`${target}^{commit}`)
+      return {ok: true, output: ''}
+    }
+    if (command === 'rev-parse') {
+      const name = rest.at(-1)
+      if (name === 'FETCH_HEAD' && fetchHead) return {ok: true, output: fetchHead}
+      if (known.has(name)) return {ok: true, output: name === 'HEAD^' ? commits['HEAD^'] : commits[name.slice(0, -'^{commit}'.length)]}
+      return {ok: false, output: ''}
+    }
+    return {ok: false, output: ''}
+  }
+  return {git, calls}
+}
+
+test('a push compares with the commit it moved the branch from, never the live tip', () => {
+  const before = 'b'.repeat(40)
+  const {git, calls} = shallow('h'.repeat(40), {commits: {[before]: before}, tip: 't'.repeat(40)})
+  const environment = {CI: 'true', GITHUB_EVENT_NAME: 'push', GITHUB_EVENT_PATH: '/event.json'}
+  const revision = baseRevision(git, [], environment, () => JSON.stringify({before}))
+  assert.equal(revision, before)
+  assert.ok(calls.includes(`fetch --no-tags --depth=1 origin ${before}`), calls.join('\n'))
+  assert.ok(!calls.some(call => call.endsWith('origin main')), 'the live tip is never fetched')
+})
+
+test("a push that created its branch, or a run with no push, compares with HEAD's parent", () => {
+  const head = 'h'.repeat(40)
+  const parent = 'p'.repeat(40)
+  for (const [event, payload] of [
+    ['push', {before: '0'.repeat(40)}],
+    ['schedule', {}],
+    ['workflow_dispatch', undefined],
+  ]) {
+    const {git, calls} = shallow(head, {commits: {'HEAD^': parent}, tip: 't'.repeat(40)})
+    const environment = {CI: 'true', GITHUB_EVENT_NAME: event, GITHUB_EVENT_PATH: '/event.json'}
+    const read = () => (payload ? JSON.stringify(payload) : 'not json')
+    assert.equal(baseRevision(git, [], environment, read), parent, event)
+    assert.ok(calls.includes(`fetch --no-tags --depth=2 origin ${head}`), calls.join('\n'))
+    assert.ok(!calls.some(call => call.endsWith('origin main')), event)
+  }
+})
+
+test("a pull request compares with its base branch's tip; --base and a local merge base still win", () => {
+  const tip = 't'.repeat(40)
+  const {git} = shallow('h'.repeat(40), {tip})
+  assert.equal(baseRevision(git, [], {CI: 'true', GITHUB_EVENT_NAME: 'pull_request', GITHUB_BASE_REF: 'main'}), tip)
+  assert.equal(baseRevision(git, ['--base', 'abc'], {CI: 'true', GITHUB_EVENT_NAME: 'push'}), 'abc')
+  assert.equal(baseRevision(git, [], {}), '', 'outside CI nothing is fetched')
+  const local = (...args) => (args[0] === 'merge-base' ? {ok: true, output: 'm'.repeat(40)} : {ok: true, output: 'h'.repeat(40)})
+  assert.equal(baseRevision(local, [], {CI: 'true', GITHUB_EVENT_NAME: 'push'}), 'm'.repeat(40))
 })

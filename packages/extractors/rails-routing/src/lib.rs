@@ -1,0 +1,136 @@
+//! The core of the `rails-routes` built-in, public so a team composes its own routing conventions on top of it rather
+//! than fork it: the route table a Rails application's `config/routes.rb` declares, read without running Ruby or
+//! booting the application, as `api/v0`.
+//!
+//! The routing DSL is evaluated as ActionDispatch's `Mapper` evaluates it, so resources, namespaces, scopes, shallow
+//! nesting, concerns and `draw` expand to the routes, names and controllers `bin/rails routes` prints. Anything that
+//! needs the running application (routes added by gems, computed arguments, loops) is listed as unresolved rather than
+//! guessed.
+//!
+//! The built-in is [`defaults`], a composition of named passes over a [`Routing`]: [`PASS_FILES`] finds each
+//! application's routes file, [`PASS_EVALUATE`] evaluates it with the routing [`Dsl`] and [`PASS_ENTITIES`] draws its
+//! routes. A team's routing helpers are methods of its own in that DSL ([`Dsl::define`], with [`Mapper::expand`],
+//! [`Mapper::scope_block`] and [`Mapper::constraints_block`]), defined by a pass before [`PASS_EVALUATE`]; [`main`]
+//! runs a composition as an extractor.
+//!
+//! ```no_run
+//! use projections_extractor_rails_routing::{Method, Options, PASS_EVALUATE, Pass, defaults};
+//!
+//! fn main() -> std::process::ExitCode {
+//!     // `api_version 2 do … end` is the team's helper for a versioned scope.
+//!     let helpers = Pass::new("helpers", |routing| {
+//!         routing.dsl.define(
+//!             "api_version",
+//!             Method::new(|mapper, expr, call, _| {
+//!                 let version = call.positional().next().map(|v| v.text.clone()).unwrap_or_default();
+//!                 let body = call.block.as_ref().map_or(&[][..], |block| &block.body[..]);
+//!                 let options = Options::from_ruby(&format!("path: \"v{version}\", module: \"v{version}\""))?;
+//!                 mapper.scope_block(expr, &options, None, body)
+//!             }),
+//!         );
+//!         Ok(())
+//!     });
+//!     projections_extractor_rails_routing::main(defaults().before(PASS_EVALUATE, [helpers]))
+//! }
+//! ```
+
+mod build;
+mod extract;
+mod mapper;
+mod passes;
+mod resource;
+mod scope;
+
+pub use build::{entities as route_entities, signature};
+pub use extract::{EXTRACTOR, Evaluated, LIMITATIONS, RoutesFile, Routing, api_only, application_root, extract, main};
+pub use mapper::{Dsl, Mapper, Method, Options, Route, Scope, Unresolved};
+pub use passes::{PASS_ENTITIES, PASS_EVALUATE, PASS_FILES, Pass, Passes, defaults};
+pub use projections_extractor_ruby_support::{Arg, Block, Call, Expr, Kind, Stmt, inflect::Inflections, parse};
+
+use anyhow::{Result, bail};
+use std::rc::Rc;
+
+/// Reads a repository-relative file, `None` when it doesn't exist.
+pub type Read<'a> = dyn Fn(&str) -> Result<Option<String>> + 'a;
+
+/// One application's routes file and how to read the files it draws.
+pub struct Application<'a> {
+    /// The application's root directory, `""` or ending in `/`.
+    pub root: &'a str,
+    pub path: &'a str,
+    pub source: &'a str,
+    pub api_only: bool,
+    pub inflections: &'a Inflections,
+    pub read: &'a Read<'a>,
+}
+
+/// The routes and unresolved declarations of one application, with Rails' routing DSL.
+pub fn evaluate(application: &Application) -> Result<(Vec<Route>, Vec<Unresolved>)> {
+    let (routes, unresolved, _) = evaluate_scoped(application, &Dsl::rails())?;
+    Ok((routes, unresolved))
+}
+
+/// One application's routes, unresolved declarations and constrained scopes.
+pub type Scoped = (Vec<Route>, Vec<Unresolved>, Vec<Rc<Scope>>);
+
+/// The statements of each `routes.draw` (or `append`/`prepend`) block,
+/// wherever it is: some applications draw inside another block.
+fn draw_blocks(statements: &[Stmt]) -> Vec<&[Stmt]> {
+    let mut blocks = Vec::new();
+    for statement in statements {
+        match statement {
+            Stmt::Expr(expr) => {
+                let Some(call) = expr.call() else { continue };
+                let Some(block) = &call.block else { continue };
+                let routes = call.receiver.as_deref().is_some_and(|r| r.text.ends_with("routes"));
+                if routes && matches!(call.name.as_str(), "draw" | "append" | "prepend") {
+                    blocks.push(block.body.as_slice());
+                } else {
+                    blocks.extend(draw_blocks(&block.body));
+                }
+            }
+            Stmt::If { then, otherwise, .. } => {
+                blocks.extend(draw_blocks(then));
+                blocks.extend(draw_blocks(otherwise));
+            }
+            Stmt::Other { .. } => {}
+        }
+    }
+    blocks
+}
+
+/// The routes, unresolved declarations and constrained scopes of one application, evaluated with `dsl`.
+pub fn evaluate_scoped(application: &Application, dsl: &Dsl) -> Result<Scoped> {
+    let statements = parse(application.source, application.path)?;
+    let blocks = draw_blocks(&statements);
+    if blocks.is_empty() {
+        bail!("{} has no routes.draw block; it isn't a Rails routes file", application.path);
+    }
+    let directory = application.path.rsplit_once('/').map_or("", |(d, _)| d);
+    let load = |name: &str| -> Result<Option<(String, Vec<Stmt>)>> {
+        let path = if directory.is_empty() {
+            format!("routes/{name}.rb")
+        } else {
+            format!("{directory}/routes/{name}.rb")
+        };
+        match (application.read)(&path)? {
+            Some(source) => {
+                let statements = parse(&source, &path)?;
+                Ok(Some((path, statements)))
+            }
+            None => Ok(None),
+        }
+    };
+    let mut mapper = Mapper::new(application.path, application.inflections, application.api_only, &load, dsl);
+    for block in blocks {
+        mapper.run(block)?;
+    }
+    Ok((mapper.routes, mapper.unresolved, mapper.scopes))
+}
+
+/// The entities of one application's routes, with Rails' routing DSL, and how many declarations are unresolved.
+pub fn entities(application: &Application) -> Result<(Vec<serde_json::Value>, usize)> {
+    let (routes, unresolved, scopes) = evaluate_scoped(application, &Dsl::rails())?;
+    let app = application.root.trim_end_matches('/');
+    Ok((route_entities(app, &routes, &unresolved, &scopes), unresolved.len()))
+}

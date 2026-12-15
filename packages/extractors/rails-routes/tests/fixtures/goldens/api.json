@@ -1,0 +1,2582 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "path": "/:account_id",
+        "scope": null,
+        "signature": "constraints account_id: /\\d+/"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "scope:/:account_id",
+      "kind": "scope",
+      "label": "/:account_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "constraints": [
+          "ApiVersion.new(2)"
+        ],
+        "path": "/",
+        "scope": null,
+        "signature": "constraints ApiVersion.new(2)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 60
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "scope:/ ApiVersion.new",
+      "kind": "scope",
+      "label": "/"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "invoices",
+        "defaults": [],
+        "endpoint": null,
+        "name": "account_invoices",
+        "path": "/:account_id/invoices",
+        "pattern": "/:account_id/invoices(.:format)",
+        "scope": null,
+        "signature": "invoices#index as account_invoices constraints account_id: /\\d+/",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 3
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/invoices GET",
+      "kind": "route",
+      "label": "GET /:account_id/invoices"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "create",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "invoices",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/:account_id/invoices",
+        "pattern": "/:account_id/invoices(.:format)",
+        "scope": null,
+        "signature": "invoices#create constraints account_id: /\\d+/",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 3
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/invoices POST",
+      "kind": "route",
+      "label": "POST /:account_id/invoices"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "invoices",
+        "defaults": [],
+        "endpoint": null,
+        "name": "account_invoice",
+        "path": "/:account_id/invoices/:id",
+        "pattern": "/:account_id/invoices/:id(.:format)",
+        "scope": null,
+        "signature": "invoices#show as account_invoice constraints account_id: /\\d+/",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 3
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/invoices/:id GET",
+      "kind": "route",
+      "label": "GET /:account_id/invoices/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "invoices",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/:account_id/invoices/:id",
+        "pattern": "/:account_id/invoices/:id(.:format)",
+        "scope": null,
+        "signature": "invoices#update constraints account_id: /\\d+/",
+        "verbs": [
+          "PATCH"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 3
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/invoices/:id PATCH",
+      "kind": "route",
+      "label": "PATCH /:account_id/invoices/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "invoices",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/:account_id/invoices/:id",
+        "pattern": "/:account_id/invoices/:id(.:format)",
+        "scope": null,
+        "signature": "invoices#update constraints account_id: /\\d+/",
+        "verbs": [
+          "PUT"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 3
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/invoices/:id PUT",
+      "kind": "route",
+      "label": "PUT /:account_id/invoices/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "destroy",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "invoices",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/:account_id/invoices/:id",
+        "pattern": "/:account_id/invoices/:id(.:format)",
+        "scope": null,
+        "signature": "invoices#destroy constraints account_id: /\\d+/",
+        "verbs": [
+          "DELETE"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 3
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/invoices/:id DELETE",
+      "kind": "route",
+      "label": "DELETE /:account_id/invoices/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "payments",
+        "defaults": [],
+        "endpoint": null,
+        "name": "account_payments",
+        "path": "/:account_id/payments",
+        "pattern": "/:account_id/payments(.:format)",
+        "scope": null,
+        "signature": "payments#index as account_payments constraints account_id: /\\d+/",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 3
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/payments GET",
+      "kind": "route",
+      "label": "GET /:account_id/payments"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "create",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "payments",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/:account_id/payments",
+        "pattern": "/:account_id/payments(.:format)",
+        "scope": null,
+        "signature": "payments#create constraints account_id: /\\d+/",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 3
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/payments POST",
+      "kind": "route",
+      "label": "POST /:account_id/payments"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "payments",
+        "defaults": [],
+        "endpoint": null,
+        "name": "account_payment",
+        "path": "/:account_id/payments/:id",
+        "pattern": "/:account_id/payments/:id(.:format)",
+        "scope": null,
+        "signature": "payments#show as account_payment constraints account_id: /\\d+/",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 3
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/payments/:id GET",
+      "kind": "route",
+      "label": "GET /:account_id/payments/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "payments",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/:account_id/payments/:id",
+        "pattern": "/:account_id/payments/:id(.:format)",
+        "scope": null,
+        "signature": "payments#update constraints account_id: /\\d+/",
+        "verbs": [
+          "PATCH"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 3
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/payments/:id PATCH",
+      "kind": "route",
+      "label": "PATCH /:account_id/payments/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "payments",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/:account_id/payments/:id",
+        "pattern": "/:account_id/payments/:id(.:format)",
+        "scope": null,
+        "signature": "payments#update constraints account_id: /\\d+/",
+        "verbs": [
+          "PUT"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 3
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/payments/:id PUT",
+      "kind": "route",
+      "label": "PUT /:account_id/payments/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "destroy",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "payments",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/:account_id/payments/:id",
+        "pattern": "/:account_id/payments/:id(.:format)",
+        "scope": null,
+        "signature": "payments#destroy constraints account_id: /\\d+/",
+        "verbs": [
+          "DELETE"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 3
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/payments/:id DELETE",
+      "kind": "route",
+      "label": "DELETE /:account_id/payments/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "attachments",
+        "defaults": [],
+        "endpoint": null,
+        "name": "account_entry_attachments",
+        "path": "/:account_id/entries/:entry_id/attachments",
+        "pattern": "/:account_id/entries/:entry_id/attachments(.:format)",
+        "scope": null,
+        "signature": "attachments#index as account_entry_attachments constraints account_id: /\\d+/",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 6
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/entries/:entry_id/attachments GET",
+      "kind": "route",
+      "label": "GET /:account_id/entries/:entry_id/attachments"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "create",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "attachments",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/:account_id/entries/:entry_id/attachments",
+        "pattern": "/:account_id/entries/:entry_id/attachments(.:format)",
+        "scope": null,
+        "signature": "attachments#create constraints account_id: /\\d+/",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 6
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/entries/:entry_id/attachments POST",
+      "kind": "route",
+      "label": "POST /:account_id/entries/:entry_id/attachments"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "destroy",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "attachments",
+        "defaults": [],
+        "endpoint": null,
+        "name": "account_attachment",
+        "path": "/:account_id/attachments/:id",
+        "pattern": "/:account_id/attachments/:id(.:format)",
+        "scope": null,
+        "signature": "attachments#destroy as account_attachment constraints account_id: /\\d+/",
+        "verbs": [
+          "DELETE"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 6
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/attachments/:id DELETE",
+      "kind": "route",
+      "label": "DELETE /:account_id/attachments/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "preview",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "entries",
+        "defaults": [],
+        "endpoint": null,
+        "name": "preview_account_entry",
+        "path": "/:account_id/entries/:id/preview",
+        "pattern": "/:account_id/entries/:id/preview(.:format)",
+        "scope": null,
+        "signature": "entries#preview as preview_account_entry constraints account_id: /\\d+/",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 7
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/entries/:id/preview GET",
+      "kind": "route",
+      "label": "GET /:account_id/entries/:id/preview"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "entries",
+        "defaults": [],
+        "endpoint": null,
+        "name": "account_ledger_entries",
+        "path": "/:account_id/ledgers/:ledger_id/entries",
+        "pattern": "/:account_id/ledgers/:ledger_id/entries(.:format)",
+        "scope": null,
+        "signature": "entries#index as account_ledger_entries constraints account_id: /\\d+/",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 5
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/ledgers/:ledger_id/entries GET",
+      "kind": "route",
+      "label": "GET /:account_id/ledgers/:ledger_id/entries"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "create",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "entries",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/:account_id/ledgers/:ledger_id/entries",
+        "pattern": "/:account_id/ledgers/:ledger_id/entries(.:format)",
+        "scope": null,
+        "signature": "entries#create constraints account_id: /\\d+/",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 5
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/ledgers/:ledger_id/entries POST",
+      "kind": "route",
+      "label": "POST /:account_id/ledgers/:ledger_id/entries"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "entries",
+        "defaults": [],
+        "endpoint": null,
+        "name": "account_entry",
+        "path": "/:account_id/entries/:id",
+        "pattern": "/:account_id/entries/:id(.:format)",
+        "scope": null,
+        "signature": "entries#show as account_entry constraints account_id: /\\d+/",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 5
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/entries/:id GET",
+      "kind": "route",
+      "label": "GET /:account_id/entries/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "entries",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/:account_id/entries/:id",
+        "pattern": "/:account_id/entries/:id(.:format)",
+        "scope": null,
+        "signature": "entries#update constraints account_id: /\\d+/",
+        "verbs": [
+          "PATCH"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 5
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/entries/:id PATCH",
+      "kind": "route",
+      "label": "PATCH /:account_id/entries/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "entries",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/:account_id/entries/:id",
+        "pattern": "/:account_id/entries/:id(.:format)",
+        "scope": null,
+        "signature": "entries#update constraints account_id: /\\d+/",
+        "verbs": [
+          "PUT"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 5
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/entries/:id PUT",
+      "kind": "route",
+      "label": "PUT /:account_id/entries/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "destroy",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "entries",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/:account_id/entries/:id",
+        "pattern": "/:account_id/entries/:id(.:format)",
+        "scope": null,
+        "signature": "entries#destroy constraints account_id: /\\d+/",
+        "verbs": [
+          "DELETE"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 5
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/entries/:id DELETE",
+      "kind": "route",
+      "label": "DELETE /:account_id/entries/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "balance",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "ledgers",
+        "defaults": [],
+        "endpoint": null,
+        "name": "account_ledger_balance",
+        "path": "/:account_id/ledgers/:ledger_id/balance",
+        "pattern": "/:account_id/ledgers/:ledger_id/balance(.:format)",
+        "scope": null,
+        "signature": "ledgers#balance as account_ledger_balance constraints account_id: /\\d+/",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 9
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/ledgers/:ledger_id/balance GET",
+      "kind": "route",
+      "label": "GET /:account_id/ledgers/:ledger_id/balance"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "ledgers",
+        "defaults": [],
+        "endpoint": null,
+        "name": "account_ledgers",
+        "path": "/:account_id/ledgers",
+        "pattern": "/:account_id/ledgers(.:format)",
+        "scope": null,
+        "signature": "ledgers#index as account_ledgers constraints account_id: /\\d+/",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 4
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/ledgers GET",
+      "kind": "route",
+      "label": "GET /:account_id/ledgers"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "create",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "ledgers",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/:account_id/ledgers",
+        "pattern": "/:account_id/ledgers(.:format)",
+        "scope": null,
+        "signature": "ledgers#create constraints account_id: /\\d+/",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 4
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/ledgers POST",
+      "kind": "route",
+      "label": "POST /:account_id/ledgers"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "ledgers",
+        "defaults": [],
+        "endpoint": null,
+        "name": "account_ledger",
+        "path": "/:account_id/ledgers/:id",
+        "pattern": "/:account_id/ledgers/:id(.:format)",
+        "scope": null,
+        "signature": "ledgers#show as account_ledger constraints account_id: /\\d+/",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 4
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/ledgers/:id GET",
+      "kind": "route",
+      "label": "GET /:account_id/ledgers/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "ledgers",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/:account_id/ledgers/:id",
+        "pattern": "/:account_id/ledgers/:id(.:format)",
+        "scope": null,
+        "signature": "ledgers#update constraints account_id: /\\d+/",
+        "verbs": [
+          "PATCH"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 4
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/ledgers/:id PATCH",
+      "kind": "route",
+      "label": "PATCH /:account_id/ledgers/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "ledgers",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/:account_id/ledgers/:id",
+        "pattern": "/:account_id/ledgers/:id(.:format)",
+        "scope": null,
+        "signature": "ledgers#update constraints account_id: /\\d+/",
+        "verbs": [
+          "PUT"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 4
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/ledgers/:id PUT",
+      "kind": "route",
+      "label": "PUT /:account_id/ledgers/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "destroy",
+        "conditions": [],
+        "constraints": [
+          "account_id: /\\d+/"
+        ],
+        "controller": "ledgers",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/:account_id/ledgers/:id",
+        "pattern": "/:account_id/ledgers/:id(.:format)",
+        "scope": null,
+        "signature": "ledgers#destroy constraints account_id: /\\d+/",
+        "verbs": [
+          "DELETE"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 4
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/:account_id/ledgers/:id DELETE",
+      "kind": "route",
+      "label": "DELETE /:account_id/ledgers/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "gallery",
+        "conditions": [],
+        "constraints": [],
+        "controller": "pictures",
+        "defaults": [],
+        "endpoint": null,
+        "name": "images_root",
+        "path": "/photos",
+        "pattern": "/photos(.:format)",
+        "scope": null,
+        "signature": "pictures#gallery as images_root",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 14
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/photos GET",
+      "kind": "route",
+      "label": "GET /photos"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "search",
+        "conditions": [],
+        "constraints": [],
+        "controller": "pictures",
+        "defaults": [],
+        "endpoint": null,
+        "name": "search_images",
+        "path": "/photos/search",
+        "pattern": "/photos/search(.:format)",
+        "scope": null,
+        "signature": "pictures#search as search_images",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 15
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/photos/search GET",
+      "kind": "route",
+      "label": "GET /photos/search"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "pictures",
+        "defaults": [],
+        "endpoint": null,
+        "name": "images",
+        "path": "/photos",
+        "pattern": "/photos(.:format)",
+        "scope": null,
+        "signature": "pictures#index as images",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 13
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/photos GET #2",
+      "kind": "route",
+      "label": "GET /photos"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "create",
+        "conditions": [],
+        "constraints": [],
+        "controller": "pictures",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/photos",
+        "pattern": "/photos(.:format)",
+        "scope": null,
+        "signature": "pictures#create",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 13
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/photos POST",
+      "kind": "route",
+      "label": "POST /photos"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "pictures",
+        "defaults": [],
+        "endpoint": null,
+        "name": "image",
+        "path": "/photos/:id",
+        "pattern": "/photos/:id(.:format)",
+        "scope": null,
+        "signature": "pictures#show as image",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 13
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/photos/:id GET",
+      "kind": "route",
+      "label": "GET /photos/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [],
+        "controller": "pictures",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/photos/:id",
+        "pattern": "/photos/:id(.:format)",
+        "scope": null,
+        "signature": "pictures#update",
+        "verbs": [
+          "PATCH"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 13
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/photos/:id PATCH",
+      "kind": "route",
+      "label": "PATCH /photos/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [],
+        "controller": "pictures",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/photos/:id",
+        "pattern": "/photos/:id(.:format)",
+        "scope": null,
+        "signature": "pictures#update",
+        "verbs": [
+          "PUT"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 13
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/photos/:id PUT",
+      "kind": "route",
+      "label": "PUT /photos/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "destroy",
+        "conditions": [],
+        "constraints": [],
+        "controller": "pictures",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/photos/:id",
+        "pattern": "/photos/:id(.:format)",
+        "scope": null,
+        "signature": "pictures#destroy",
+        "verbs": [
+          "DELETE"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 13
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/photos/:id DELETE",
+      "kind": "route",
+      "label": "DELETE /photos/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "taxonomy/tags",
+        "defaults": [],
+        "endpoint": null,
+        "name": "tags",
+        "path": "/tags",
+        "pattern": "/tags(.:format)",
+        "scope": null,
+        "signature": "taxonomy/tags#index as tags",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 17
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/tags GET",
+      "kind": "route",
+      "label": "GET /tags"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "keys",
+        "defaults": [],
+        "endpoint": null,
+        "name": "settings_keys",
+        "path": "/settings/keys",
+        "pattern": "/settings/keys(.:format)",
+        "scope": null,
+        "signature": "keys#index as settings_keys",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 19
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/settings/keys GET",
+      "kind": "route",
+      "label": "GET /settings/keys"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "create",
+        "conditions": [],
+        "constraints": [],
+        "controller": "keys",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/settings/keys",
+        "pattern": "/settings/keys(.:format)",
+        "scope": null,
+        "signature": "keys#create",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 19
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/settings/keys POST",
+      "kind": "route",
+      "label": "POST /settings/keys"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "export",
+        "conditions": [],
+        "constraints": [],
+        "controller": "settings",
+        "defaults": [],
+        "endpoint": null,
+        "name": "export_settings",
+        "path": "/settings/export",
+        "pattern": "/settings/export(.:format)",
+        "scope": null,
+        "signature": "settings#export as export_settings",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 20
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/settings/export GET",
+      "kind": "route",
+      "label": "GET /settings/export"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "settings",
+        "defaults": [],
+        "endpoint": null,
+        "name": "settings",
+        "path": "/settings",
+        "pattern": "/settings(.:format)",
+        "scope": null,
+        "signature": "settings#show as settings",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 18
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/settings GET",
+      "kind": "route",
+      "label": "GET /settings"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [],
+        "controller": "settings",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/settings",
+        "pattern": "/settings(.:format)",
+        "scope": null,
+        "signature": "settings#update",
+        "verbs": [
+          "PATCH"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 18
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/settings PATCH",
+      "kind": "route",
+      "label": "PATCH /settings"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [],
+        "controller": "settings",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/settings",
+        "pattern": "/settings(.:format)",
+        "scope": null,
+        "signature": "settings#update",
+        "verbs": [
+          "PUT"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 18
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/settings PUT",
+      "kind": "route",
+      "label": "PUT /settings"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "destroy",
+        "conditions": [],
+        "constraints": [],
+        "controller": "settings",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/settings",
+        "pattern": "/settings(.:format)",
+        "scope": null,
+        "signature": "settings#destroy",
+        "verbs": [
+          "DELETE"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 18
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/settings DELETE",
+      "kind": "route",
+      "label": "DELETE /settings"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "create",
+        "conditions": [],
+        "constraints": [],
+        "controller": "settings",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/settings",
+        "pattern": "/settings(.:format)",
+        "scope": null,
+        "signature": "settings#create",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 18
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/settings POST",
+      "kind": "route",
+      "label": "POST /settings"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "admin/audits",
+        "defaults": [],
+        "endpoint": null,
+        "name": "bo_audits",
+        "path": "/backoffice/audits",
+        "pattern": "/backoffice/audits(.:format)",
+        "scope": null,
+        "signature": "admin/audits#index as bo_audits",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 24
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/backoffice/audits GET",
+      "kind": "route",
+      "label": "GET /backoffice/audits"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "admin/audits",
+        "defaults": [],
+        "endpoint": null,
+        "name": "bo_audit",
+        "path": "/backoffice/audits/:id",
+        "pattern": "/backoffice/audits/:id(.:format)",
+        "scope": null,
+        "signature": "admin/audits#show as bo_audit",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 24
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/backoffice/audits/:id GET",
+      "kind": "route",
+      "label": "GET /backoffice/audits/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "destroy",
+        "conditions": [],
+        "constraints": [],
+        "controller": "sessions",
+        "defaults": [],
+        "endpoint": null,
+        "name": "bo_logout",
+        "path": "/backoffice/logout",
+        "pattern": "/backoffice/logout(.:format)",
+        "scope": null,
+        "signature": "sessions#destroy as bo_logout",
+        "verbs": [
+          "DELETE"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 25
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/backoffice/logout DELETE",
+      "kind": "route",
+      "label": "DELETE /backoffice/logout"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "admin/reports/daily",
+        "defaults": [],
+        "endpoint": null,
+        "name": "bo_reports_daily",
+        "path": "/backoffice/reports/daily(/:date)",
+        "pattern": "/backoffice/reports/daily(/:date)(.:format)",
+        "scope": null,
+        "signature": "admin/reports/daily#show as bo_reports_daily",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 27
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/backoffice/reports/daily(/:date) GET",
+      "kind": "route",
+      "label": "GET /backoffice/reports/daily(/:date)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "internal/runs",
+        "defaults": [],
+        "endpoint": null,
+        "name": "i_job_runs",
+        "path": "/i/jobs/:job_id/runs",
+        "pattern": "/i/jobs/:job_id/runs(.:format)",
+        "scope": null,
+        "signature": "internal/runs#index as i_job_runs",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 33
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/i/jobs/:job_id/runs GET",
+      "kind": "route",
+      "label": "GET /i/jobs/:job_id/runs"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "create",
+        "conditions": [],
+        "constraints": [],
+        "controller": "internal/runs",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/i/jobs/:job_id/runs",
+        "pattern": "/i/jobs/:job_id/runs(.:format)",
+        "scope": null,
+        "signature": "internal/runs#create",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 33
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/i/jobs/:job_id/runs POST",
+      "kind": "route",
+      "label": "POST /i/jobs/:job_id/runs"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "internal/runs",
+        "defaults": [],
+        "endpoint": null,
+        "name": "i_run",
+        "path": "/i/runs/:id",
+        "pattern": "/i/runs/:id(.:format)",
+        "scope": null,
+        "signature": "internal/runs#show as i_run",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 33
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/i/runs/:id GET",
+      "kind": "route",
+      "label": "GET /i/runs/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [],
+        "controller": "internal/runs",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/i/runs/:id",
+        "pattern": "/i/runs/:id(.:format)",
+        "scope": null,
+        "signature": "internal/runs#update",
+        "verbs": [
+          "PATCH"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 33
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/i/runs/:id PATCH",
+      "kind": "route",
+      "label": "PATCH /i/runs/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [],
+        "controller": "internal/runs",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/i/runs/:id",
+        "pattern": "/i/runs/:id(.:format)",
+        "scope": null,
+        "signature": "internal/runs#update",
+        "verbs": [
+          "PUT"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 33
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/i/runs/:id PUT",
+      "kind": "route",
+      "label": "PUT /i/runs/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "destroy",
+        "conditions": [],
+        "constraints": [],
+        "controller": "internal/runs",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/i/runs/:id",
+        "pattern": "/i/runs/:id(.:format)",
+        "scope": null,
+        "signature": "internal/runs#destroy",
+        "verbs": [
+          "DELETE"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 33
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/i/runs/:id DELETE",
+      "kind": "route",
+      "label": "DELETE /i/runs/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "internal/jobs",
+        "defaults": [],
+        "endpoint": null,
+        "name": "internal_jobs",
+        "path": "/internal/jobs",
+        "pattern": "/internal/jobs(.:format)",
+        "scope": null,
+        "signature": "internal/jobs#index as internal_jobs",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 32
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/internal/jobs GET",
+      "kind": "route",
+      "label": "GET /internal/jobs"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "create",
+        "conditions": [],
+        "constraints": [],
+        "controller": "internal/jobs",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/internal/jobs",
+        "pattern": "/internal/jobs(.:format)",
+        "scope": null,
+        "signature": "internal/jobs#create",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 32
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/internal/jobs POST",
+      "kind": "route",
+      "label": "POST /internal/jobs"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "internal/jobs",
+        "defaults": [],
+        "endpoint": null,
+        "name": "i_job",
+        "path": "/i/jobs/:id",
+        "pattern": "/i/jobs/:id(.:format)",
+        "scope": null,
+        "signature": "internal/jobs#show as i_job",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 32
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/i/jobs/:id GET",
+      "kind": "route",
+      "label": "GET /i/jobs/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [],
+        "controller": "internal/jobs",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/i/jobs/:id",
+        "pattern": "/i/jobs/:id(.:format)",
+        "scope": null,
+        "signature": "internal/jobs#update",
+        "verbs": [
+          "PATCH"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 32
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/i/jobs/:id PATCH",
+      "kind": "route",
+      "label": "PATCH /i/jobs/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [],
+        "controller": "internal/jobs",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/i/jobs/:id",
+        "pattern": "/i/jobs/:id(.:format)",
+        "scope": null,
+        "signature": "internal/jobs#update",
+        "verbs": [
+          "PUT"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 32
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/i/jobs/:id PUT",
+      "kind": "route",
+      "label": "PUT /i/jobs/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "destroy",
+        "conditions": [],
+        "constraints": [],
+        "controller": "internal/jobs",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/i/jobs/:id",
+        "pattern": "/i/jobs/:id(.:format)",
+        "scope": null,
+        "signature": "internal/jobs#destroy",
+        "verbs": [
+          "DELETE"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 32
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/i/jobs/:id DELETE",
+      "kind": "route",
+      "label": "DELETE /i/jobs/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "v2/webhooks",
+        "defaults": [],
+        "endpoint": null,
+        "name": "v2_webhooks",
+        "path": "/v2/webhooks",
+        "pattern": "/v2/webhooks(.:format)",
+        "scope": null,
+        "signature": "v2/webhooks#index as v2_webhooks",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 38
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/v2/webhooks GET",
+      "kind": "route",
+      "label": "GET /v2/webhooks"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "create",
+        "conditions": [],
+        "constraints": [],
+        "controller": "v2/webhooks",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/v2/webhooks",
+        "pattern": "/v2/webhooks(.:format)",
+        "scope": null,
+        "signature": "v2/webhooks#create",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 38
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/v2/webhooks POST",
+      "kind": "route",
+      "label": "POST /v2/webhooks"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "ping",
+        "conditions": [],
+        "constraints": [],
+        "controller": "status",
+        "defaults": [],
+        "endpoint": null,
+        "name": "ping",
+        "path": "/ping",
+        "pattern": "/ping(.:format)",
+        "scope": null,
+        "signature": "status#ping as ping",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 42
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/ping GET",
+      "kind": "route",
+      "label": "GET /ping"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "version",
+        "conditions": [],
+        "constraints": [],
+        "controller": "status",
+        "defaults": [],
+        "endpoint": null,
+        "name": "version",
+        "path": "/version",
+        "pattern": "/version(.:format)",
+        "scope": null,
+        "signature": "status#version as version",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 43
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/version GET",
+      "kind": "route",
+      "label": "GET /version"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "feeds",
+        "defaults": [],
+        "endpoint": null,
+        "name": "public_feeds",
+        "path": "/public_feeds",
+        "pattern": "/public_feeds(.:format)",
+        "scope": null,
+        "signature": "feeds#index as public_feeds",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 47
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/public_feeds GET",
+      "kind": "route",
+      "label": "GET /public_feeds"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "feeds",
+        "defaults": [],
+        "endpoint": null,
+        "name": "public_feed",
+        "path": "/public_feeds/:id",
+        "pattern": "/public_feeds/:id(.:format)",
+        "scope": null,
+        "signature": "feeds#show as public_feed",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 47
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/public_feeds/:id GET",
+      "kind": "route",
+      "label": "GET /public_feeds/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "trending",
+        "conditions": [],
+        "constraints": [],
+        "controller": "feeds",
+        "defaults": [
+          "only: %i[index show]"
+        ],
+        "endpoint": null,
+        "name": "trending",
+        "path": "/trending",
+        "pattern": "/trending(.:format)",
+        "scope": null,
+        "signature": "feeds#trending as trending defaults only: %i[index show]",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 48
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/trending GET",
+      "kind": "route",
+      "label": "GET /trending"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "accounts",
+        "defaults": [],
+        "endpoint": null,
+        "name": "short_account",
+        "path": "/@:username",
+        "pattern": "/@:username(.:format)",
+        "scope": null,
+        "signature": "accounts#show as short_account",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 52
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/@:username GET",
+      "kind": "route",
+      "label": "GET /@:username"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "stripe",
+        "conditions": [],
+        "constraints": [],
+        "controller": "webhooks",
+        "defaults": [],
+        "endpoint": null,
+        "name": "webhooks_stripe",
+        "path": "/webhooks/stripe",
+        "pattern": "/webhooks/stripe(.:format)",
+        "scope": null,
+        "signature": "webhooks#stripe as webhooks_stripe",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 56
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/webhooks/stripe POST",
+      "kind": "route",
+      "label": "POST /webhooks/stripe"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "health",
+        "conditions": [],
+        "constraints": [],
+        "controller": "webhooks",
+        "defaults": [],
+        "endpoint": null,
+        "name": "webhooks_health",
+        "path": "/webhooks/health",
+        "pattern": "/webhooks/health(.:format)",
+        "scope": null,
+        "signature": "webhooks#health as webhooks_health",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 57
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/webhooks/health GET",
+      "kind": "route",
+      "label": "GET /webhooks/health"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "v2/reports",
+        "defaults": [],
+        "endpoint": null,
+        "name": "reports",
+        "path": "/reports",
+        "pattern": "/reports(.:format)",
+        "scope": "scope:/ ApiVersion.new",
+        "signature": "v2/reports#index as reports",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 62
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/reports GET",
+      "kind": "route",
+      "label": "GET /reports"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "monthly",
+        "conditions": [],
+        "constraints": [],
+        "controller": "reports",
+        "defaults": [],
+        "endpoint": null,
+        "name": "reports_monthly",
+        "path": "/reports/monthly",
+        "pattern": "/reports/monthly(.:format)",
+        "scope": null,
+        "signature": "reports#monthly as reports_monthly",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 66
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/reports/monthly GET",
+      "kind": "route",
+      "label": "GET /reports/monthly"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "exports",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/exports/:id.csv",
+        "pattern": "/exports/:id.csv",
+        "scope": null,
+        "signature": "exports#show",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 67
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/exports/:id.csv GET",
+      "kind": "route",
+      "label": "GET /exports/:id.csv"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "feeds",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/feeds/:slug",
+        "pattern": "/feeds/:slug.:format",
+        "scope": null,
+        "signature": "feeds#show",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 68
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/feeds/:slug GET",
+      "kind": "route",
+      "label": "GET /feeds/:slug"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "search",
+        "defaults": [],
+        "endpoint": null,
+        "name": "search",
+        "path": "/search",
+        "pattern": "/search(.:format)",
+        "scope": null,
+        "signature": "search#index as search",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 69
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/search GET",
+      "kind": "route",
+      "label": "GET /search"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "execute",
+        "conditions": [],
+        "constraints": [],
+        "controller": "graphql",
+        "defaults": [],
+        "endpoint": null,
+        "name": "graphql",
+        "path": "/graphql",
+        "pattern": "/graphql(.:format)",
+        "scope": null,
+        "signature": "graphql#execute as graphql",
+        "verbs": [
+          "POST",
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 70
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/graphql POST|GET",
+      "kind": "route",
+      "label": "POST|GET /graphql"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "create",
+        "conditions": [],
+        "constraints": [],
+        "controller": "events",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/events",
+        "pattern": "/events(.:format)",
+        "scope": null,
+        "signature": "events#create",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 71
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/events POST",
+      "kind": "route",
+      "label": "POST /events"
+    }
+  ],
+  "metadata": {
+    "applications": [
+      {
+        "apiOnly": true,
+        "routes": "config/routes.rb"
+      }
+    ],
+    "authority": "Rails config/routes.rb, evaluated statically by Projections",
+    "framework": "rails",
+    "limitations": [
+      "The routes config/routes.rb declares, read statically: routes a gem adds (devise_for and the like), routes built in loops or from computed values, and engines' own routes are listed as unresolved or as their mount, not expanded.",
+      "Constraint objects and lambdas, and conditions such as `if Rails.env.development?`, are recorded as written, not evaluated: a route under a condition is listed with it.",
+      "Resource names are singularized and pluralized with ActiveSupport's default inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "config.api_only is read from config/application.rb when it is assigned literally.",
+      "Routes are listed by path, not in the order Rails matches them."
+    ],
+    "unresolved": 0
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "api/v0"
+}

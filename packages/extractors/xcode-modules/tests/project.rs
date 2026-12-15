@@ -107,6 +107,83 @@ fn imports_can_be_left_out_and_projects_named() {
     assert_eq!(missing["entities"], json!([]));
 }
 
+#[test]
+fn a_local_package_path_can_climb_within_the_repository() {
+    let extraction = edited(|project| {
+        let reference = "relativePath = Packages/Telemetry;";
+        assert!(project.contains(reference));
+        project.replace(reference, "relativePath = Packages/../Packages/Telemetry;")
+    });
+    find(
+        &extraction["relationships"],
+        |edge| edge["from"] == APP && edge["to"] == "swiftpm:package:telemetry",
+        "in-repository local package dependency",
+    );
+}
+
+#[test]
+fn an_out_of_repository_local_package_leaves_the_targets_in_the_graph() {
+    let extraction = edited(|project| {
+        let reference = "relativePath = Packages/Telemetry;";
+        assert!(project.contains(reference));
+        // Another reachable package declares Telemetry. It must not stand in for the explicit reference.
+        let end = "/* End XCLocalSwiftPackageReference section */";
+        assert!(project.contains(end));
+        project.replace(reference, "relativePath = ../Packages/Telemetry;").replace(
+            end,
+            "000000000000000000000001 = {isa = XCLocalSwiftPackageReference; relativePath = Packages/Telemetry;};\n/* End XCLocalSwiftPackageReference section */",
+        )
+    });
+    find(&extraction["entities"], |entity| entity["id"] == APP, "application");
+    find(&extraction["entities"], |entity| entity["id"] == KIT, "framework");
+    find(
+        &extraction["relationships"],
+        |edge| edge["from"] == KIT && edge["to"] == "swiftpm:package:swift-collections",
+        "unaffected repository package dependency",
+    );
+    find(
+        &extraction["metadata"]["unresolved"],
+        |entry| *entry == json!([APP, "Telemetry"]),
+        "unresolved local product",
+    );
+    find(
+        &extraction["metadata"]["limitations"],
+        |note| {
+            note.as_str()
+                .is_some_and(|note| note.contains("local Swift package references outside the repository"))
+        },
+        "unread local package reference",
+    );
+    assert!(
+        extraction["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|entity| entity["id"] != "swiftpm:package:telemetry")
+    );
+}
+
+#[test]
+fn a_package_reference_without_isa_leaves_its_product_unresolved() {
+    let extraction = edited(|project| {
+        let isa = "isa = XCLocalSwiftPackageReference;";
+        assert!(project.contains(isa));
+        // Another reachable package declares Telemetry. It must not stand in for the incomplete reference.
+        let end = "/* End XCLocalSwiftPackageReference section */";
+        assert!(project.contains(end));
+        project.replace(isa, "").replace(
+            end,
+            "000000000000000000000001 = {isa = XCLocalSwiftPackageReference; relativePath = Packages/Telemetry;};\n/* End XCLocalSwiftPackageReference section */",
+        )
+    });
+    find(&extraction["entities"], |entity| entity["id"] == APP, "application");
+    find(
+        &extraction["metadata"]["unresolved"],
+        |entry| *entry == json!([APP, "Telemetry"]),
+        "product of an incomplete package reference",
+    );
+}
+
 /// The fixture with its project file edited: `edit` rewrites project.pbxproj.
 fn edited(edit: impl Fn(String) -> String) -> Value {
     // One directory per call: tests run in parallel.

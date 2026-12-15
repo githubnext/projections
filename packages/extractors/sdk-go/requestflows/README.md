@@ -89,7 +89,7 @@ A `Pass` is a named step that draws part of the extraction into the `Flow`: its
 | `routes`       | Adds each route as an entry point.                                                                              |
 | `reach`        | Draws each entry point, the functions it reaches (one with a single caller in its package folded in) and calls. |
 | `capabilities` | Draws what each drawn function reads, writes and calls, and the flags it checks.                                |
-| `route-groups` | Groups routes that share their leading path segments.                                                           |
+| `route-groups` | Groups routes that share their leading path segments, a route alone under its prefix in a group of its own.     |
 | `detail`       | Draws each package as one component when `inputs.detail` is `packages`.                                         |
 
 Compose with `Before`, `After`, `Replace` and `Without`, by pass name. A

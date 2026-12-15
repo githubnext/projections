@@ -522,6 +522,14 @@
     },
     {
       "data": {
+        "prefix": "/api/forecast"
+      },
+      "id": "routes:/api/forecast",
+      "kind": "module",
+      "label": "/api/forecast"
+    },
+    {
+      "data": {
         "prefix": "/api/items"
       },
       "id": "routes:/api/items",
@@ -535,6 +543,22 @@
       "id": "routes:/api/orders",
       "kind": "module",
       "label": "/api/orders"
+    },
+    {
+      "data": {
+        "prefix": "/healthz"
+      },
+      "id": "routes:/healthz",
+      "kind": "module",
+      "label": "/healthz"
+    },
+    {
+      "data": {
+        "prefix": "/version"
+      },
+      "id": "routes:/version",
+      "kind": "module",
+      "label": "/version"
     },
     {
       "data": {
@@ -957,6 +981,13 @@
     },
     {
       "data": {},
+      "from": "routes:/api/forecast",
+      "id": "contains:routes:/api/forecast->route:GET /api/forecast",
+      "kind": "contains",
+      "to": "route:GET /api/forecast"
+    },
+    {
+      "data": {},
       "from": "routes:/api/items",
       "id": "contains:routes:/api/items->route:GET /api/items",
       "kind": "contains",
@@ -989,6 +1020,20 @@
       "id": "contains:routes:/api/orders->route:POST /api/orders",
       "kind": "contains",
       "to": "route:POST /api/orders"
+    },
+    {
+      "data": {},
+      "from": "routes:/healthz",
+      "id": "contains:routes:/healthz->route:GET /healthz",
+      "kind": "contains",
+      "to": "route:GET /healthz"
+    },
+    {
+      "data": {},
+      "from": "routes:/version",
+      "id": "contains:routes:/version->route:GET /version",
+      "kind": "contains",
+      "to": "route:GET /version"
     },
     {
       "data": {

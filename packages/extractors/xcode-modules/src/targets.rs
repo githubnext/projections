@@ -69,7 +69,7 @@ pub(crate) fn targets(cx: &Context, projects: &[Project], options: &Options) -> 
                     }
                 }
             }
-            let mut products = products(project, target);
+            let mut products = products(cx, project, target);
             attribute(&mut products, &locals);
             found.push(Target {
                 id: id(project, &name),

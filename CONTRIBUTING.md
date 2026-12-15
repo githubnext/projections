@@ -125,12 +125,12 @@ When iterating, run the fastest checks first and widen gradually: start with
 of what changed), run `tools build <workspace>` if a test needs built output,
 run the narrowest test with `tools test <target> --filter <name>`, and only then
 run `tools check --affected`, `tools test --affected`, and full `npm run check`.
-Catching a compile error in `--fast` takes seconds instead of burning minutes—or
-waiting for a build slot on a shared machine—in a full build or test run. Keep
-strict error, cancellation, geometry, progress, and input-validation assertions
-intact. Treat every failure as evidence to diagnose, never as a reason to
-stretch a deadline, drop a frame, swap in a fixture for an enabled native test,
-or silently return an empty model.
+Before pushing, run
+[contributor preflight](tools/cli/README.md#contributor-preflight). Keep strict
+error, cancellation, geometry, progress, and input-validation assertions intact.
+Treat every failure as evidence to diagnose, never as a reason to stretch a
+deadline, drop a frame, swap in a fixture for an enabled native test, or
+silently return an empty model.
 
 ### Faster local builds (optional)
 

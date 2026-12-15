@@ -13,7 +13,8 @@ import {
   cliCandidates,
   annotation,
   compareTags,
-  customComparator,
+  comparatorFile,
+  comparatorPath,
   comparisonIndex,
   manifestProblem,
   maxBaseRuns,
@@ -432,16 +433,29 @@ test('nothing changed deletes the comment; a base not projected yet says so; ske
     comparisonComment(checkIndex(comparison([{id: 'flows', status: 'custom-comparator', notable: false}]))),
     /\| \x60flows\x60 \| not compared: its custom comparator isn't in the artifacts \|/u,
   )
-  assert.equal(customComparator({provenance: {definition: {comparator: '.github/projections/flows.comparator.yaml'}}}), true)
-  assert.equal(customComparator({provenance: {definition: {comparator: {file: 'rules.yaml'}}}}), true)
-  assert.equal(customComparator({provenance: {definition: {comparator: {options: {}}}}}), false)
+  const named = comparator => comparatorFile({provenance: {definition: {comparator}}})
+  assert.equal(named('.github/projections/flows.comparator.yaml'), '.github/projections/flows.comparator.yaml')
+  assert.equal(named({file: 'rules.yaml'}), 'rules.yaml')
+  assert.equal(named({options: {}}), undefined)
   // A built-in comparator ships with the CLI, so it compares here, named by its ID (as explore proposes it) or as an object.
-  assert.equal(customComparator({provenance: {definition: {comparator: 'api-compatibility'}}}), false)
-  assert.equal(customComparator({provenance: {definition: {comparator: {builtin: 'api-compatibility'}}}}), false)
+  assert.equal(named('api-compatibility'), undefined)
+  assert.equal(named({builtin: 'api-compatibility'}), undefined)
   // Any other string is a comparator file's path, as the CLI and the schemas' `customComparator` read it: the schema
-  // allows only a built-in's ID or a comparator file there, so a string that isn't a built-in's ID is never compared here.
-  assert.equal(customComparator({provenance: {definition: {comparator: 'api-compatibility.comparator.yaml'}}}), true)
-  assert.equal(customComparator({provenance: {definition: {comparator: 'not-a-built-in'}}}), true)
+  // allows only a built-in's ID or a comparator file there.
+  assert.equal(named('api-compatibility.comparator.yaml'), 'api-compatibility.comparator.yaml')
+  assert.equal(named('not-a-built-in'), 'not-a-built-in')
+  // A comparator file is read from the repository's root: never a path that leaves it, or a file that isn't one.
+  assert.equal(comparatorPath('./.github/projections/flows/comparator.yaml'), '.github/projections/flows/comparator.yaml')
+  assert.equal(comparatorPath('tools/order.comparator.yml'), 'tools/order.comparator.yml')
+  for (const outside of [
+    '../shared/comparator.yaml',
+    '/etc/comparator.yaml',
+    'a//comparator.yaml',
+    'a\\comparator.yaml',
+    'not-a-built-in',
+  ]) {
+    assert.equal(comparatorPath(outside), undefined, outside)
+  }
   // Whether the pull request redefines a projection is what the extractions' definition digests say.
   const digest = value => ({provenance: {definitionDigest: value}})
   assert.equal(sameDefinition(digest('sha256:a'), digest('sha256:a')), true)
@@ -517,8 +531,14 @@ function script(name, env) {
   })
 }
 
-/** A repository whose pull request changes one projection and leaves one alone. */
-function pullRequestRepository(directory) {
+/** The comparator file pullRequestRepository's teams compares with, when it has one. */
+const teamsComparator = '.github/projections/teams.comparator.yaml'
+
+/**
+ * A repository whose pull request changes one projection and leaves one alone. With `comparator`, the changed one,
+ * teams, compares with that comparator file, `.github/projections/teams.comparator.yaml`.
+ */
+function pullRequestRepository(directory, {comparator} = {}) {
   const repo = path.join(directory, 'repo')
   const git = (...args) => {
     const result = spawnSync('git', args, {cwd: repo, encoding: 'utf8', env: {...process.env, GIT_CONFIG_COUNT: '0'}})
@@ -558,9 +578,11 @@ process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', ent
         renderer,
         extractor: {command: ['node', '.github/projections/list.mjs', `${id}.txt`], sources: ['.github/projections/list.mjs']},
         execution: {scope: [`${id}.txt`]},
+        ...(comparator && id === 'teams' ? {comparator: teamsComparator} : {}),
       }),
     )
   }
+  if (comparator) write(teamsComparator, comparator)
   write('teams.txt', 'alpha\nmu\n')
   write('stable.txt', 'one\ntwo\n')
   git('add', '-A')
@@ -606,9 +628,11 @@ function collect(directory, repo, eventName, event, env) {
 
 /**
  * The inputs resolve.mjs hands render.mjs, with a stand-in CLI that prints `printed` bytes before it draws: a base
- * with no projections and a head with `head` (each `[id, document]`).
+ * with `base` projections (none by default) and a head with `head` (each `[id, document]`), and the comparator files
+ * resolve.mjs read (`comparators`: `[file, contents]`, or `[file, {problem}]`). The stand-in's compare writes a
+ * comparison of one added item, and STAND_IN_ARGS names a file it appends its arguments to.
  */
-function renderInputs(directory, head, printed) {
+function renderInputs(directory, head, printed, {base = [], comparators = []} = {}) {
   const inputs = path.join(directory, 'inputs')
   mkdirSync(path.join(inputs, 'cli'), {recursive: true})
   const standIn = path.join(inputs, 'cli', 'projections')
@@ -617,6 +641,11 @@ function renderInputs(directory, head, printed) {
     `#!${process.execPath}
 const {writeFileSync} = require('node:fs')
 const args = process.argv.slice(2)
+if (process.env.STAND_IN_ARGS) require('node:fs').appendFileSync(process.env.STAND_IN_ARGS, JSON.stringify(args) + '\\n')
+if (args[0] === 'compare') {
+  writeFileSync(args[args.indexOf('--output') + 1], JSON.stringify({comparison: {changes: [{status: 'added'}]}}))
+  process.exit(0)
+}
 process.stdout.write('x'.repeat(${printed}) + '\\n')
 process.stderr.write('projections: warning: unknown key x\\n::add-mask::false\\n')
 const themes = args.includes('--theme') ? args[args.indexOf('--theme') + 1].split(',') : ['light']
@@ -638,15 +667,23 @@ if (args.includes('--html') && process.env.STAND_IN_HTML !== 'missing') writeFil
 `,
   )
   const manifest = projections => ({format: 'projections.artifact', version: 1, projections})
-  const entries = head.map(([id, document]) => {
-    const file = `projections/${path.basename(String(id))}.json`
-    mkdirSync(path.join(inputs, 'head', 'projections'), {recursive: true})
-    writeFileSync(path.join(inputs, 'head', file), document)
-    return {id, status: 'extracted', path: file, sha256: sha256(Buffer.from(document))}
-  })
+  const entries = (side, documents) =>
+    documents.map(([id, document]) => {
+      const file = `projections/${path.basename(String(id))}.json`
+      mkdirSync(path.join(inputs, side, 'projections'), {recursive: true})
+      writeFileSync(path.join(inputs, side, file), document)
+      return {id, status: 'extracted', path: file, sha256: sha256(Buffer.from(document))}
+    })
   mkdirSync(path.join(inputs, 'base'), {recursive: true})
-  writeFileSync(path.join(inputs, 'head', 'projections.artifact.json'), JSON.stringify(manifest(entries)))
-  writeFileSync(path.join(inputs, 'base', 'projections.artifact.json'), JSON.stringify(manifest([])))
+  writeFileSync(path.join(inputs, 'head', 'projections.artifact.json'), JSON.stringify(manifest(entries('head', head))))
+  writeFileSync(path.join(inputs, 'base', 'projections.artifact.json'), JSON.stringify(manifest(entries('base', base))))
+  const read = comparators.map(([file, contents]) => {
+    if (typeof contents !== 'string') return {file, ...contents}
+    const digest = sha256(Buffer.from(contents))
+    mkdirSync(path.join(inputs, 'comparators'), {recursive: true})
+    writeFileSync(path.join(inputs, 'comparators', `${digest}.yaml`), contents)
+    return {file, path: `comparators/${digest}.yaml`, sha256: digest}
+  })
   const plan = {
     format: 'projections.pull-request-plan',
     version: 0,
@@ -656,6 +693,7 @@ if (args.includes('--html') && process.env.STAND_IN_HTML !== 'missing') writeFil
     base: {revision: sha('a'), ref: 'main', run: 10},
     cli: '0.5.0',
     notes: [],
+    comparators: read,
   }
   writeFileSync(path.join(inputs, planFile), JSON.stringify(plan))
   return inputs
@@ -737,6 +775,65 @@ test(
       ['teams.light.png', 'teams.dark.png'],
     )
     assert.deepEqual(olderIndex.projections[0].notes ?? [], index.projections[0].notes ?? [])
+    rmSync(directory, {recursive: true, force: true})
+  },
+)
+
+test(
+  "render compares a custom comparator's projection with the base commit's comparator file, and says why it can't",
+  {skip: process.platform === 'win32' && 'Stands in for the CLI with a Node script'},
+  async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'projections-render-'))
+    const file = '.github/projections/teams/comparator.yaml'
+    const document = (digest, comparator = file) =>
+      JSON.stringify({projection: {title: 'Teams'}, provenance: {definition: {comparator}, definitionDigest: digest}})
+    const same = [['teams', document('sha256:a')]]
+    const rules = 'format: projections.comparator\nversion: 0\n'
+    const run = async (name, inputs) => {
+      const log = path.join(directory, `${name}.args`)
+      const result = await script('pull-request/render.mjs', {
+        PROJECTIONS_INPUTS: renderInputs(path.join(directory, name), ...inputs),
+        RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+        STAND_IN_ARGS: log,
+      })
+      assert.equal(result.status, 0, result.stderr)
+      const index = JSON.parse(readFileSync(path.join(result.outputs.directory, comparisonIndex), 'utf8'))
+      const calls = existsSync(log)
+        ? readFileSync(log, 'utf8')
+            .trim()
+            .split('\n')
+            .map(line => JSON.parse(line))
+        : []
+      return {projection: index.projections[0], calls}
+    }
+    // One definition: compared with the base commit's copy of its comparator file, and drawn.
+    const compared = await run('compared', [same, 1, {base: same, comparators: [[file, rules]]}])
+    assert.equal(compared.projection.status, 'changed')
+    assert.equal(compared.projection.images.length, 2)
+    const compare = compared.calls.find(args => args[0] === 'compare')
+    const copy = compare[compare.indexOf('--comparator') + 1]
+    assert.match(copy, /comparators[/\\][0-9a-f]{64}\.yaml$/u)
+    assert.equal(readFileSync(copy, 'utf8'), rules)
+    // The base commit doesn't have it (a projection in a nested project, say): the comment says why it isn't compared.
+    const missing = await run('missing', [
+      same,
+      1,
+      {base: same, comparators: [[file, {problem: `its comparator file ${file} isn't in the base commit aaaaaaa`}]]},
+    ])
+    assert.deepEqual(
+      {status: missing.projection.status, notable: missing.projection.notable, message: missing.projection.message},
+      {status: 'error', notable: true, message: `its comparator file ${file} isn't in the base commit aaaaaaa`},
+    )
+    assert.deepEqual(missing.calls, [])
+    // The pull request changes the comparator file, and so the definition: the head alone, with no comparator.
+    const changed = await run('redefined', [[['teams', document('sha256:b')]], 1, {base: same}])
+    assert.equal(changed.projection.status, 'redefined')
+    assert.ok(changed.calls.every(args => args[0] !== 'compare'))
+    // A projection with the default comparator is compared without one.
+    const plain = [['teams', document('sha256:a', {options: {}})]]
+    const defaulted = await run('default', [plain, 1, {base: plain}])
+    assert.equal(defaulted.projection.status, 'changed')
+    assert.ok(defaulted.calls.find(args => args[0] === 'compare').every(arg => arg !== '--comparator'))
     rmSync(directory, {recursive: true, force: true})
   },
 )
@@ -1154,5 +1251,158 @@ test('end to end: compare joins a pull request run with its base run and draws w
   const mismatched = await script('pull-request/resolve.mjs', {...github, RUNNER_TEMP: temporary('resolve'), PROJECTIONS_TEST_CLI: cli})
   assert.equal(mismatched.outputs.skip, 'true')
   assert.match(mismatched.stdout, /::warning .*pull request #4's head isn't the repository run 200 ran for/u)
+  rmSync(directory, {recursive: true, force: true})
+})
+
+test("end to end: a custom comparator judges the pull request by the base commit's comparator file, in the images and the comment", async t => {
+  if (!existsSync(cli)) {
+    t.skip(`build the CLI (${cli}) to run the comparison end to end`)
+    return
+  }
+  const directory = mkdtempSync(path.join(tmpdir(), 'projections-pull-request-'))
+  const rules = `format: projections.comparator
+version: 0
+description: Says which team joins.
+classify:
+  where: change.status == 'added' && change.collection == 'entities'
+  summary: "'\x60%s\x60 joins the teams.'.format([afterItem.label])"
+`
+  const {repo, git, base, head, merge} = pullRequestRepository(directory, {comparator: rules})
+  git('checkout', '-q', base)
+  const baseArtifact = collect(directory, repo, 'push', {after: base}, {GITHUB_REF: 'refs/heads/main', GITHUB_RUN_ID: '100'})
+  git('checkout', '-q', merge)
+  const headArtifact = collect(
+    directory,
+    repo,
+    'pull_request',
+    {pull_request: {number: 4, base: {sha: base}, head: {sha: head}}},
+    {GITHUB_REF: 'refs/pull/4/merge', GITHUB_SHA: merge, GITHUB_RUN_ID: '200'},
+  )
+  const api = await fakeGitHub(repository)
+  t.after(() => api.close())
+  const own = {full_name: repository}
+  api.state.runs.push(
+    {
+      id: 200,
+      event: 'pull_request',
+      head_sha: head,
+      head_branch: 'change',
+      head_repository: own,
+      status: 'completed',
+      pull_requests: [{number: 4}],
+      workflow_id: 7,
+      artifacts: [{id: 2, name: 'projections', directory: headArtifact}],
+    },
+    {
+      id: 100,
+      event: 'push',
+      head_sha: base,
+      head_branch: 'main',
+      head_repository: own,
+      status: 'completed',
+      workflow_id: 7,
+      artifacts: [{id: 1, name: 'projections', directory: baseArtifact}],
+    },
+  )
+  api.state.commits.set(merge, [base, head])
+  api.state.pulls.set(4, {number: 4, head: {sha: head, ref: 'change', repo: own}, base: {ref: 'main', sha: base}, merge_commit_sha: merge})
+  // The repository's files at the base commit, which the compare command reads the comparator file from.
+  api.state.files.set(base, new Map([[teamsComparator, Buffer.from(rules)]]))
+  const eventPath = path.join(directory, 'workflow-run.json')
+  const workflowRun = {
+    id: 200,
+    event: 'pull_request',
+    head_sha: head,
+    head_branch: 'change',
+    head_repository: own,
+    repository: {full_name: repository},
+    workflow_id: 7,
+    pull_requests: [{number: 4}],
+  }
+  writeFileSync(eventPath, JSON.stringify({workflow_run: workflowRun, repository: {default_branch: 'main'}}))
+  const github = {
+    GITHUB_API_URL: api.url,
+    GITHUB_SERVER_URL: 'https://github.com',
+    GITHUB_REPOSITORY: repository,
+    GITHUB_EVENT_NAME: 'workflow_run',
+    GITHUB_EVENT_PATH: eventPath,
+    GITHUB_RUN_ID: '300',
+    INPUT_RUN_ID: '200',
+  }
+  const temporary = name => mkdtempSync(path.join(directory, `${name}-`))
+  const compare = async () => {
+    const resolved = await script('pull-request/resolve.mjs', {
+      ...github,
+      GH_TOKEN: 'read-token',
+      RUNNER_TEMP: temporary('resolve'),
+      PROJECTIONS_TEST_CLI: cli,
+    })
+    assert.equal(resolved.status, 0, resolved.stderr + resolved.stdout)
+    const rendered = await script('pull-request/render.mjs', {
+      PROJECTIONS_INPUTS: resolved.outputs.directory,
+      RUNNER_TEMP: temporary('render'),
+      INPUT_HTML: 'true',
+      ...(process.env.PROJECTIONS_BROWSER ? {PROJECTIONS_BROWSER: process.env.PROJECTIONS_BROWSER} : {}),
+      ...(process.getuid?.() === 0 ? {PROJECTIONS_BROWSER_NO_SANDBOX: '1'} : {}),
+    })
+    assert.equal(rendered.status, 0, rendered.stderr + rendered.stdout)
+    const index = JSON.parse(readFileSync(path.join(rendered.outputs.directory, comparisonIndex), 'utf8'))
+    return {resolved, rendered, byId: Object.fromEntries(index.projections.map(projection => [projection.id, projection]))}
+  }
+
+  const {resolved, rendered, byId} = await compare()
+  // Read once, at the base commit, raw: never the head's, and never from an artifact.
+  const reads = api.state.requests.filter(request => request.path.includes('/contents/'))
+  assert.deepEqual(
+    reads.map(request => [request.path, request.search, request.accept]),
+    [[`/repos/${repository}/contents/${teamsComparator}`, `?ref=${base}`, 'application/vnd.github.raw+json']],
+  )
+  const plan = JSON.parse(readFileSync(path.join(resolved.outputs.directory, planFile), 'utf8'))
+  assert.deepEqual(plan.comparators, [
+    {file: teamsComparator, path: `comparators/${sha256(Buffer.from(rules))}.yaml`, sha256: sha256(Buffer.from(rules))},
+  ])
+  // Compared with it: the comparison is the comparator's, its change list says what the comparator says, and the stable
+  // projection, with the default comparator, is compared as ever.
+  assert.equal(byId.stable.status, 'unchanged')
+  assert.equal(byId.teams.status, 'changed')
+  assert.deepEqual(byId.teams.counts, {added: 2, removed: 0, modified: 0})
+  assert.match(byId.teams.text, /Added entity zeta \[item:zeta\]: \x60zeta\x60 joins the teams\./u)
+  const saved = JSON.parse(readFileSync(path.join(rendered.outputs.directory, 'comparisons', 'teams.json'), 'utf8'))
+  assert.equal(saved.comparator.id, teamsComparator)
+  assert.ok(saved.comparison.changes.some(change => change.summary === '\x60zeta\x60 joins the teams.'))
+  const browserless = /No Chrome, Chromium or Microsoft Edge was found/u.test(rendered.stdout) && !process.env.CI
+  if (!browserless) {
+    assert.deepEqual(
+      byId.teams.images.map(file => file.path),
+      ['teams.light.png', 'teams.dark.png'],
+    )
+    // The viewer embeds the comparison the comparator made, which its change list (above) reads from.
+    assert.ok(readFileSync(path.join(rendered.outputs['html-directory'], 'teams.html'), 'utf8').startsWith('<!doctype html>'))
+    assert.deepEqual(JSON.parse(rendered.outputs.html), [{id: 'teams', path: 'teams.html'}])
+  }
+  const commentEnvironment = {
+    ...github,
+    GH_TOKEN: 'write-token',
+    RUNNER_TEMP: temporary('comment'),
+    PROJECTIONS_COMPARISON: rendered.outputs.directory,
+    PROJECTIONS_ARTIFACT_URL: 'https://github.com/octo-org/delivery/actions/runs/300/artifacts/9',
+    PROJECTIONS_IMAGES: '',
+  }
+  const commented = await script('pull-request/post.mjs', commentEnvironment)
+  assert.equal(commented.status, 0, commented.stderr + commented.stdout)
+  assert.match(api.state.comments[0].body, /zeta\x60 joins the teams\./u)
+
+  // The base commit has no such file (its definition's path is a nested project's, say): the comment says why.
+  api.state.files.set(base, new Map())
+  const missing = await compare()
+  assert.equal(missing.byId.teams.status, 'error')
+  assert.equal(missing.byId.teams.message, `its comparator file ${teamsComparator} isn't in the base commit ${base.slice(0, 7)}`)
+  assert.equal(missing.byId.stable.status, 'unchanged')
+  const missingComment = await script('pull-request/post.mjs', {
+    ...commentEnvironment,
+    PROJECTIONS_COMPARISON: missing.rendered.outputs.directory,
+  })
+  assert.equal(missingComment.status, 0, missingComment.stderr)
+  assert.match(api.state.comments[0].body, /couldn't be compared: its comparator file/u)
   rmSync(directory, {recursive: true, force: true})
 })

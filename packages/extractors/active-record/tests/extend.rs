@@ -21,7 +21,13 @@ const SCHEMA: &str = r#"ActiveRecord::Schema[7.1].define(version: 2024_09_18_101
     t.datetime "recorded_at", null: false
   end
 
+  create_table "notes", force: :cascade do |t|
+    t.text "body"
+    t.bigint "created_by_id"
+  end
+
   create_hypertable "readings", time_column: "recorded_at", chunk_time_interval: "1 day"
+  add_foreign_key "notes", "users", column: "created_by_id"
 end
 "#;
 
@@ -54,6 +60,14 @@ fn authors() -> Pass {
         for schema in &mut database.schemas {
             let mut keys = Vec::new();
             for table in schema.tables.iter().filter(|table| !table.view) {
+                // A key the schema already declares stays as declared.
+                let declared = schema
+                    .foreign_keys
+                    .iter()
+                    .any(|key| key.from == table.name && key.columns == ["created_by_id"]);
+                if declared {
+                    continue;
+                }
                 if let Some(column) = table.columns.iter().find(|column| column.name == "created_by_id") {
                     keys.push(ForeignKey {
                         from: table.name.clone(),
@@ -127,6 +141,7 @@ fn a_teams_schema_conventions_compose_on_the_default() {
         }
         assert_eq!(&found, entity, "{id}");
     }
+    // A key the schema declares isn't added again.
     assert_eq!(extended.len(), built_in.len() + 1);
 }
 

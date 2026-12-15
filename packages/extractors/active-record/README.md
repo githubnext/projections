@@ -116,6 +116,14 @@ fn authors() -> Pass {
         for schema in &mut database.schemas {
             let mut keys = Vec::new();
             for table in schema.tables.iter().filter(|table| !table.view) {
+                // A key the schema already declares stays as declared.
+                let declared = schema
+                    .foreign_keys
+                    .iter()
+                    .any(|key| key.from == table.name && key.columns == ["created_by_id"]);
+                if declared {
+                    continue;
+                }
                 if let Some(column) = table.columns.iter().find(|column| column.name == "created_by_id") {
                     keys.push(ForeignKey {
                         from: table.name.clone(),

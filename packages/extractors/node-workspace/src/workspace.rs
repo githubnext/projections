@@ -9,7 +9,8 @@ use projections_extractor_sdk::{Context, KeyLines, json_pointer, object, parse_j
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-pub(crate) struct Package {
+/// A workspace package: its directory, its manifest and where each of its keys is.
+pub struct Package {
     /// Directory relative to the workspace root; empty for the root.
     pub directory: String,
     pub manifest_path: String,
@@ -43,7 +44,8 @@ impl Package {
     }
 }
 
-pub(crate) struct Workspace {
+/// The workspace's packages: the root and the members its package manager selects.
+pub struct Workspace {
     /// The root package first, then members by directory.
     pub packages: Vec<Package>,
     /// Package name to index, for names one package uses.

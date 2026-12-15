@@ -1929,6 +1929,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-node-workspace"
+version = "0.7.0-rc.2"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "regex",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
 name = "projections-extractor-nuget-dependencies"
 version = "0.7.0-rc.2"
 dependencies = [
@@ -2290,10 +2301,9 @@ version = "0.7.0-rc.2"
 dependencies = [
  "anyhow",
  "projections-comparator-default",
+ "projections-extractor-node-workspace",
  "projections-extractor-sdk",
- "regex",
  "serde_json",
- "toml",
 ]
 
 [[package]]

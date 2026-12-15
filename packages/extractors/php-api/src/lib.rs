@@ -123,16 +123,18 @@ impl<'c> Api<'c> {
         Ok(())
     }
 
-    /// [`PASS_PARSE`]: reads each source's declarations. A source that can't be read is left out with a warning,
-    /// and listed in `metadata.unresolved`.
+    /// [`PASS_PARSE`]: reads each source's declarations. A source that can't be read or parsed is left out with a
+    /// warning, and listed in `metadata.unresolved`.
     pub fn parse(&mut self) -> Result<()> {
         if self.absent {
             return Ok(());
         }
         let cx = self.cx;
         for source in &self.sources {
-            let text = cx.read_source(&source.path)?;
-            match lex::tokens(&text).and_then(|tokens| parse::declarations(&tokens)) {
+            // PHP reads source as bytes: text that isn't UTF-8, in a comment or a string, doesn't stop it.
+            let read = cx.read_bytes(&source.path, MAX_SOURCE_BYTES);
+            let text = read.map(|bytes| String::from_utf8_lossy(&bytes).into_owned());
+            match text.and_then(|text| parse::declarations(&lex::tokens(&text)?)) {
                 Ok(declarations) => self.parsed.push(Parsed {
                     path: source.path.clone(),
                     declarations,

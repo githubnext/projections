@@ -274,31 +274,6 @@
       "confidence": "authoritative",
       "data": {
         "contract": {
-          "declaration": "constant",
-          "readonly": true,
-          "term": "constant",
-          "value": "'en'",
-          "visibility": "public"
-        },
-        "signature": "const DEFAULT_LOCALE = 'en'"
-      },
-      "evidence": [
-        {
-          "kind": "source",
-          "location": {
-            "line": 4
-          },
-          "source": "src/functions.php"
-        }
-      ],
-      "id": "php:Acme\\Kit\\DEFAULT_LOCALE",
-      "kind": "constant",
-      "label": "Acme\\Kit\\DEFAULT_LOCALE"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "contract": {
           "declaration": "enum",
           "sealed": true,
           "term": "enum",
@@ -449,6 +424,31 @@
       "id": "php:Acme_Legacy_Widget::render()",
       "kind": "method",
       "label": "Acme_Legacy_Widget::render()"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "constant",
+          "readonly": true,
+          "term": "constant",
+          "value": "'en'",
+          "visibility": "public"
+        },
+        "signature": "const DEFAULT_LOCALE = 'en'"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 4
+          },
+          "source": "src/functions.php"
+        }
+      ],
+      "id": "php:const Acme\\Kit\\DEFAULT_LOCALE",
+      "kind": "constant",
+      "label": "Acme\\Kit\\DEFAULT_LOCALE"
     }
   ],
   "metadata": {
@@ -476,13 +476,6 @@
     {
       "confidence": "authoritative",
       "from": "php:Acme\\Kit\\",
-      "id": "contains:php:Acme\\Kit\\->php:Acme\\Kit\\DEFAULT_LOCALE",
-      "kind": "contains",
-      "to": "php:Acme\\Kit\\DEFAULT_LOCALE"
-    },
-    {
-      "confidence": "authoritative",
-      "from": "php:Acme\\Kit\\",
       "id": "contains:php:Acme\\Kit\\->php:Acme\\Kit\\Response",
       "kind": "contains",
       "to": "php:Acme\\Kit\\Response"
@@ -493,6 +486,13 @@
       "id": "contains:php:Acme\\Kit\\->php:Acme\\Kit\\slug()",
       "kind": "contains",
       "to": "php:Acme\\Kit\\slug()"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "php:Acme\\Kit\\",
+      "id": "contains:php:Acme\\Kit\\->php:const Acme\\Kit\\DEFAULT_LOCALE",
+      "kind": "contains",
+      "to": "php:const Acme\\Kit\\DEFAULT_LOCALE"
     },
     {
       "confidence": "authoritative",

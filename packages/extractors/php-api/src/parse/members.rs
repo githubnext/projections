@@ -1,6 +1,7 @@
 //! A class, interface, trait or enum: its header and the members of its body.
 
 use super::*;
+use crate::constants::CONSTRUCTOR;
 use crate::lex::Kind;
 use crate::print::{expression, type_text};
 use anyhow::{Result, anyhow};
@@ -101,11 +102,13 @@ impl<'a> Parser<'a> {
                 } else {
                     self.expect(";")?;
                 }
+                let promoted = promoted_properties(&declared, &callable);
                 class.members.push(Member::Method(Method {
                     declared,
                     modifiers,
                     callable,
                 }));
+                class.members.extend(promoted.into_iter().map(Member::Property));
                 continue;
             }
             self.properties(start, attributes, modifiers, class)?;
@@ -151,4 +154,32 @@ impl<'a> Parser<'a> {
             }
         }
     }
+}
+
+/// The properties a constructor's promoted parameters declare (`public function __construct(public readonly string
+/// $id)`), each a member of its own after the constructor: shown by its own visibility, whatever the constructor's,
+/// and kept or left out by `Api::retain` on its own, while the constructor's signature still lists its parameter.
+fn promoted_properties(declared: &Declared, callable: &Callable) -> Vec<Property> {
+    if !declared.name.eq_ignore_ascii_case(CONSTRUCTOR) {
+        return Vec::new();
+    }
+    callable
+        .parameters
+        .iter()
+        .filter_map(|parameter| {
+            Some(Property {
+                declared: Declared {
+                    name: parameter.name.clone(),
+                    line: parameter.line,
+                    doc: parameter.doc.clone(),
+                    attributes: parameter.attributes.clone(),
+                },
+                modifiers: parameter.promotion?,
+                written_type: parameter.written_type.clone(),
+                default: None,
+                hooks: None,
+                promoted: true,
+            })
+        })
+        .collect()
 }

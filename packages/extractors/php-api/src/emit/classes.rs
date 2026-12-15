@@ -99,25 +99,4 @@ impl Api {
             Member::Case(case) => self.case(case, class_id, path),
         }
     }
-
-    /// A promoted constructor parameter's property.
-    pub(super) fn promoted(&mut self, class: &ClassLike, parameter: &Parameter, class_id: &str, path: &str, sealed: bool) {
-        let Some(modifiers) = parameter.promotion else {
-            return;
-        };
-        let property = Property {
-            declared: Declared {
-                name: parameter.name.clone(),
-                line: parameter.line,
-                doc: parameter.doc.clone(),
-                attributes: parameter.attributes.clone(),
-            },
-            modifiers,
-            written_type: parameter.written_type.clone(),
-            default: None,
-            hooks: None,
-            promoted: true,
-        };
-        self.property(class, &property, class_id, path, sealed);
-    }
 }

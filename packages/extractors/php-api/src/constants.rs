@@ -20,6 +20,9 @@ pub const PROJECT: &str = "project";
 
 /// The prefix of every ID.
 pub const ID_PREFIX: &str = "php:";
+/// What follows [`ID_PREFIX`] in a namespace constant's ID (`php:const Acme\VERSION`), so it never shares one with a
+/// class of the same name.
+pub const CONSTANT_ID_PREFIX: &str = "const ";
 
 /// The ecosystem the extraction declares, which selects compatibility rules.
 pub const ECOSYSTEM: &str = "php";
@@ -38,3 +41,6 @@ pub const INDENT: &str = "    ";
 
 /// What the extraction's metadata says it read and how.
 pub const ANALYSIS: &str = "PHP source read statically, never run: the files composer.json autoloads, their public declarations and the protected members of classes that can be extended, leaving out @internal ones";
+
+/// The largest PHP source read, in bytes; a larger one is left out, listed as unresolved.
+pub const MAX_SOURCE_BYTES: usize = 32 * 1024 * 1024;

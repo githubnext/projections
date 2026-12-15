@@ -5,9 +5,9 @@
 //! with no `autoload` (one that only configures tools, or a metapackage) is passed over.
 //!
 //! The root package's proposal is the extractor's own (`php-public-api`, reading the root); each library below the
-//! root gets one with `inputs.root`, at most [`MOST`] by path, the rest listed as not proposed. A package inside a
-//! proposed library's autoloaded directories (a framework's split packages, `src/Illuminate/Support/composer.json`) is
-//! already part of its API, so it isn't proposed again; the library's reason counts them. Each proposal says why it
+//! root gets one with `inputs.root`, at most [`MOST`] by path, the rest listed as not proposed. A package whose sources
+//! a proposed library already reads (a framework's split packages, `src/Illuminate/Support/composer.json`) is already
+//! part of its API, so it isn't proposed again; the library's reason counts them. Each proposal says why it
 //! is a library in `basis.reason`.
 
 use projections_extractor_catalog::candidacy::php_public_api as composer;
@@ -31,10 +31,11 @@ const MOST: usize = 8;
 
 const MANIFEST: &str = "composer.json";
 
-/// A proposed library: its index among the proposals, the directories it autoloads and the packages inside them.
+/// A proposed library: its index among the proposals, the sources it reads and the packages inside them.
 struct Proposed {
     index: usize,
-    roots: Vec<String>,
+    /// The sources its extraction reads, in path order.
+    sources: Vec<String>,
     covered: usize,
 }
 
@@ -72,12 +73,12 @@ pub(super) fn candidates(
             }
             composer::Package::Library(sources) => sources,
         };
-        if let Some(outer) = proposed.iter_mut().find(|outer| {
-            outer
-                .roots
-                .iter()
-                .any(|root| !directory.is_empty() && composer::inside(directory, root))
-        }) {
+        // A library inside another is covered when the outer one's extraction reads every source it ships, not merely
+        // when it is under one of its autoload roots: an outer library may exclude it (`exclude-from-classmap`).
+        let covered = |outer: &&mut Proposed| {
+            !directory.is_empty() && !sources.is_empty() && sources.iter().all(|source| outer.sources.binary_search(&source.path).is_ok())
+        };
+        if let Some(outer) = proposed.iter_mut().find(covered) {
             outer.covered += 1;
             continue;
         }
@@ -113,7 +114,7 @@ pub(super) fn candidates(
         });
         proposed.push(Proposed {
             index: found.len(),
-            roots,
+            sources: sources.iter().map(|source| source.path.clone()).collect(),
             covered: 0,
         });
         found.push(candidate(descriptor, &id, basis, adopted, definition));
@@ -276,6 +277,25 @@ mod tests {
             found[1]["basis"]["reason"],
             "a library: packages/framework/composer.json autoloads 1 PHP file from packages/framework/src/Acme, including the 1 package inside them"
         );
+    }
+
+    #[test]
+    fn a_library_inside_another_that_excludes_it_is_proposed() {
+        let found = explored(
+            &[
+                (
+                    "composer.json",
+                    r#"{"autoload": {"classmap": ["src/"], "exclude-from-classmap": ["src/Separate/"]}}"#,
+                ),
+                ("src/Core.php", "<?php"),
+                ("src/Separate/composer.json", r#"{"autoload": {"psr-4": {"Acme\\Separate\\": ""}}}"#),
+                ("src/Separate/Tool.php", "<?php"),
+            ],
+            &[],
+        );
+        let ids: Vec<&str> = found.iter().map(|c| c["id"].as_str().unwrap()).collect();
+        assert_eq!(ids, [EXTRACTOR, "php-public-api-src-separate"]);
+        assert!(!found[0]["basis"]["reason"].as_str().unwrap().contains("inside them"), "{found:?}");
     }
 
     #[test]

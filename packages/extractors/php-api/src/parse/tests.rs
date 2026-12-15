@@ -108,6 +108,9 @@ final readonly class Ledger extends Base implements Countable, \IteratorAggregat
             "property Some(Public) None legacy None None",
             "property Some(Public) Some(\"string\") label None Some([\"get\", \"set\"])",
             "method __construct 3 None",
+            // Its promoted parameters, each a property too.
+            "property Some(Public) Some(\"string\") name None None",
+            "property Some(Protected) Some(\"(Countable&\\\\Traversable)|null\") entries None None",
             "method make 1 Some(\"static\")",
             "method list 0 Some(\"array\")",
         ]
@@ -124,7 +127,9 @@ final readonly class Ledger extends Base implements Countable, \IteratorAggregat
     assert!(parameters[0].promotion.is_some_and(|promotion| promotion.readonly));
     assert_eq!(parameters[1].written_type.as_deref(), Some("(Countable&\\Traversable)|null"));
     assert!(parameters[2].by_reference && parameters[2].variadic && parameters[2].promotion.is_none());
-    let Member::Method(make) = &ledger.members[9] else { unreachable!() };
+    let Member::Method(make) = &ledger.members[11] else {
+        unreachable!()
+    };
     assert!(make.modifiers.abstract_ && make.modifiers.static_);
     assert_eq!(make.callable.parameters[0].default.as_deref(), Some("['a' => [1, 2]]"));
 }

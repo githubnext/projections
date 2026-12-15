@@ -51,11 +51,17 @@ impl Api {
     /// Adds the entity `id`, labeled as PHP spells it (its ID without the prefix: `Acme\Ledger\Ledger::post()`), and
     /// its `contains` relationship from `container`; false, adding nothing, when the ID is already taken.
     fn add(&mut self, id: String, kind: &str, data: Value, place: Place<'_>, container: Option<&str>) -> bool {
+        let label = id.strip_prefix(ID_PREFIX).unwrap_or(&id).to_owned();
+        self.add_labeled(id, label, kind, data, place, container)
+    }
+
+    /// Adds the entity `id` labeled `label`, and its `contains` relationship from `container`; false, adding nothing,
+    /// when the ID is already taken.
+    fn add_labeled(&mut self, id: String, label: String, kind: &str, data: Value, place: Place<'_>, container: Option<&str>) -> bool {
         if self.entities.contains_key(&id) {
             self.duplicates.push((place.path.to_owned(), place.line, id));
             return false;
         }
-        let label = id.strip_prefix(ID_PREFIX).unwrap_or(&id).to_owned();
         let entity = json!({
             "id": id, "kind": kind, "label": label, "data": data, "confidence": "authoritative",
             "evidence": [{"kind": "source", "source": place.path, "location": {"line": place.line}}],
@@ -137,7 +143,9 @@ impl Api {
                     contract.insert("readonly".into(), json!(true));
                     contract.insert("value".into(), json!(constant.value));
                     let data = Self::data(signature, contract, declared);
-                    self.add(format!("{ID_PREFIX}{name}"), "constant", data, place, container.as_deref());
+                    // A namespace constant may share its name with a class (`const Status = 1; class Status {}`).
+                    let id = format!("{ID_PREFIX}{CONSTANT_ID_PREFIX}{name}");
+                    self.add_labeled(id, name.clone(), "constant", data, place, container.as_deref());
                 }
             }
         }

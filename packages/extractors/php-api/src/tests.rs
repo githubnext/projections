@@ -76,7 +76,7 @@ fn the_autoloaded_public_declarations_are_read_and_internal_private_and_test_one
         "php:Acme\\Ledger\\Ledger::ROUNDING",
         "php:Acme\\Ledger\\Concerns\\HasMemo::$memo",
         "php:Acme\\Ledger\\open_ledger()",
-        "php:Acme\\Ledger\\VERSION",
+        "php:const Acme\\Ledger\\VERSION",
         "php:ledger()",
     ] {
         assert!(ids.contains(&id), "{id} in {ids:?}");
@@ -186,7 +186,7 @@ fn signatures_write_every_kind_of_declaration() {
             "php:Acme\\Ledger\\Ledger::balance()",
             "protected function balance(?Kind $kind = null, (Countable&Traversable)|null $only = null): int",
         ),
-        (&v1, "php:Acme\\Ledger\\VERSION", "const VERSION = '1.0'"),
+        (&v1, "php:const Acme\\Ledger\\VERSION", "const VERSION = '1.0'"),
         (&v1, "php:Acme\\Ledger\\open_ledger()", "function open_ledger(string $name): Ledger"),
         (&v1, "php:ledger()", "function ledger(): Ledger"),
         (
@@ -331,4 +331,38 @@ fn a_package_in_a_subdirectory_is_read_with_its_root() {
         entity(&extraction, "php:Acme\\Ledger\\Ledger")["evidence"][0]["source"],
         "ledgerkit/v2/src/Ledger.php"
     );
+}
+
+#[test]
+fn constants_promotions_encodings_and_switches_keep_their_declarations() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(root.path().join("composer.json"), r#"{"autoload": {"classmap": ["src/"]}}"#).unwrap();
+    std::fs::create_dir(root.path().join("src")).unwrap();
+    let source = "<?php\nnamespace Acme;\n\nconst Status = 1;\nclass Status {}\n\nfinal class Money\n{\n    private function __construct(public readonly int $cents, protected int $scale = 2) {}\n}\n\nswitch (PHP_OS_FAMILY) {\n    case 'Windows':\n    default:\n        function helper(): void {}\n        break;\n}\n";
+    std::fs::write(root.path().join("src/Acme.php"), source).unwrap();
+    // A Latin-1 comment isn't UTF-8.
+    std::fs::write(
+        root.path().join("src/Legacy.php"),
+        b"<?php\n// Caf\xe9\nfunction legacy(): void {}\n",
+    )
+    .unwrap();
+    let cx = context(root.path(), json!({}));
+    let extraction = testing::extract(&cx, collect).unwrap();
+    let found = ids(&extraction);
+    for id in [
+        "php:const Acme\\Status",
+        "php:Acme\\Status",
+        "php:Acme\\Money::$cents",
+        "php:Acme\\helper()",
+        "php:legacy()",
+    ] {
+        assert!(found.contains(&id), "{id} in {found:?}");
+    }
+    assert_eq!(entity(&extraction, "php:const Acme\\Status")["label"], "Acme\\Status");
+    // The constructor is private, and the final class's protected property isn't API.
+    assert!(
+        !found.contains(&"php:Acme\\Money::__construct()") && !found.contains(&"php:Acme\\Money::$scale"),
+        "{found:?}"
+    );
+    assert!(cx.diagnostics().is_empty(), "{}", cx.diagnostics());
 }

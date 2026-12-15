@@ -1586,31 +1586,6 @@
       "confidence": "authoritative",
       "data": {
         "contract": {
-          "declaration": "constant",
-          "readonly": true,
-          "term": "constant",
-          "value": "'1.0'",
-          "visibility": "public"
-        },
-        "signature": "const VERSION = '1.0'"
-      },
-      "evidence": [
-        {
-          "kind": "source",
-          "location": {
-            "line": 4
-          },
-          "source": "src/helpers.php"
-        }
-      ],
-      "id": "php:Acme\\Ledger\\VERSION",
-      "kind": "constant",
-      "label": "Acme\\Ledger\\VERSION"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "contract": {
           "declaration": "function",
           "signatures": [
             {
@@ -1647,6 +1622,31 @@
       "id": "php:Acme\\Ledger\\open_ledger()",
       "kind": "function",
       "label": "Acme\\Ledger\\open_ledger()"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "constant",
+          "readonly": true,
+          "term": "constant",
+          "value": "'1.0'",
+          "visibility": "public"
+        },
+        "signature": "const VERSION = '1.0'"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 4
+          },
+          "source": "src/helpers.php"
+        }
+      ],
+      "id": "php:const Acme\\Ledger\\VERSION",
+      "kind": "constant",
+      "label": "Acme\\Ledger\\VERSION"
     },
     {
       "confidence": "authoritative",
@@ -1736,17 +1736,17 @@
       "confidence": "authoritative",
       "data": {},
       "from": "php:Acme\\Ledger\\",
-      "id": "contains:php:Acme\\Ledger\\->php:Acme\\Ledger\\VERSION",
+      "id": "contains:php:Acme\\Ledger\\->php:Acme\\Ledger\\open_ledger()",
       "kind": "contains",
-      "to": "php:Acme\\Ledger\\VERSION"
+      "to": "php:Acme\\Ledger\\open_ledger()"
     },
     {
       "confidence": "authoritative",
       "data": {},
       "from": "php:Acme\\Ledger\\",
-      "id": "contains:php:Acme\\Ledger\\->php:Acme\\Ledger\\open_ledger()",
+      "id": "contains:php:Acme\\Ledger\\->php:const Acme\\Ledger\\VERSION",
       "kind": "contains",
-      "to": "php:Acme\\Ledger\\open_ledger()"
+      "to": "php:const Acme\\Ledger\\VERSION"
     },
     {
       "confidence": "authoritative",

@@ -68,7 +68,10 @@ The parsed declarations are public: a `Declaration` is a namespace's `Item` (a
 `ClassLike` with its `Member`s, a `Function` or a `NamespaceConstant`), each
 with what it `Declared`: its name, line, `Doc` (`@deprecated`, `@internal`,
 `@api`, and every tag's name in `tags`, for a team's own) and attributes,
-written as `#[Name(arguments)]`.
+written as `#[Name(arguments)]`. A constructor's promoted parameter is also a
+`Property` member of its own (`promoted`), right after the constructor, so
+`retain` keeps or leaves it out by its own attributes and tags while the
+constructor's signature still lists the parameter.
 
 ## Passes
 

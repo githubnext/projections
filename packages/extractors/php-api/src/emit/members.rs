@@ -37,11 +37,6 @@ impl Api {
         let data = Self::data(signature, contract, declared);
         let place = Place { path, line: declared.line };
         self.add(format!("{class_id}::{}()", declared.name), "method", data, place, Some(class_id));
-        if constructor {
-            for parameter in &callable.parameters {
-                self.promoted(class, parameter, class_id, path, sealed);
-            }
-        }
     }
 
     pub(super) fn constant(&mut self, class: &ClassLike, constant: &Constant, class_id: &str, path: &str, sealed: bool) {

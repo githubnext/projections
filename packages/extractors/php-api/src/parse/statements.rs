@@ -118,10 +118,34 @@ impl<'a> Parser<'a> {
             self.eat(";");
             return Ok(());
         }
+        let label = self.at("case") || (self.at("default") && self.peek(1).is_some_and(|next| next.is(":") || next.is(";")));
+        if label {
+            self.i += 1;
+            return self.label();
+        }
         // Anything else is an expression or a statement this extractor doesn't read (`use`, `return`, `echo`).
         self.until(&[";", "}"])?;
         self.eat(";");
         Ok(())
+    }
+
+    /// The rest of a `switch`'s `case` or `default` label, past its `:` (or `;`): the statements after it are read
+    /// on their own. A ternary's `:` in the case's value doesn't end it.
+    pub(super) fn label(&mut self) -> Result<()> {
+        let mut ternaries = 0usize;
+        loop {
+            self.until(&[":", ";", "?"])?;
+            let ends = self.at(";") || (self.at(":") && ternaries == 0);
+            if self.at("?") {
+                ternaries += 1;
+            } else if !ends {
+                ternaries -= 1;
+            }
+            self.i += 1;
+            if ends {
+                return Ok(());
+            }
+        }
     }
 
     /// A control structure's body: a block read as statements, the `:` of the alternative syntax, or nothing (a

@@ -21,6 +21,8 @@ use Acme\\Queue\\Attributes\\Experimental;
 
 final class Client
 {
+    public function __construct(public string $queue, #[Experimental] public readonly int $retries = 3) {}
+
     public function send(string $message): void {}
 
     #[Experimental]
@@ -91,6 +93,8 @@ fn a_teams_convention_composes_on_the_built_in() {
     let built_in = collect(defaults()).unwrap();
     let hidden: Vec<String> = [
         "php:Acme\\Queue\\Client::sendBatch()",
+        // A promoted property is a declaration of its own; the constructor keeps its parameter.
+        "php:Acme\\Queue\\Client::$retries",
         "php:Acme\\Queue\\PriorityClient",
         "php:Acme\\Queue\\PriorityClient::send()",
     ]

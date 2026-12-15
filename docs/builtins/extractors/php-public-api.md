@@ -108,13 +108,14 @@ and its member: `Acme\Ledger\Ledger`, `Acme\Ledger\Ledger::post()`,
 `Acme\Ledger\Ledger::$name`, `Acme\Ledger\Kind::Credit`,
 `Acme\Ledger\open_ledger()`. Its ID is `php:` followed by its label. A
 namespace's ID ends in `\` (`php:Acme\Ledger\`), so it never shares an ID with a
-class of the same name and is listed just before what it holds; declarations in
-the global namespace (`ledger()`) have no namespace entity. Moving a class to
-another file without changing its namespace produces no diff. Evidence points to
-the declaring file and line. The extraction declares
-`metadata.ecosystem: "php"`; `metadata.package` is the Composer package name,
-`metadata.sources` the directories its `autoload` reads and `metadata.files` how
-many files it read.
+class of the same name and is listed just before what it holds, and a namespace
+constant's starts with `php:const ` (`php:const Acme\Ledger\VERSION`), since PHP
+lets a constant and a class share a name; declarations in the global namespace
+(`ledger()`) have no namespace entity. Moving a class to another file without
+changing its namespace produces no diff. Evidence points to the declaring file
+and line. The extraction declares `metadata.ecosystem: "php"`;
+`metadata.package` is the Composer package name, `metadata.sources` the
+directories its `autoload` reads and `metadata.files` how many files it read.
 
 ## Options
 

@@ -81,6 +81,41 @@ pub fn inside(path: &str, directory: &str) -> bool {
     directory.is_empty() || path == directory || path.starts_with(&format!("{directory}/"))
 }
 
+/// The part of `file` below the source root `root`, when it is `root` or inside it. A classmap root may have `*`
+/// wildcards (`src/addons/*/lib`), each matching one directory's name, as Composer's `glob` matches them.
+fn below(file: &str, root: &str) -> Option<String> {
+    if !root.contains('*') {
+        return inside(file, root).then(|| file.strip_prefix(root).unwrap_or(file).trim_start_matches('/').to_owned());
+    }
+    let mut segments = file.split('/');
+    for pattern in root.split('/') {
+        if !wildcard(pattern, segments.next()?) {
+            return None;
+        }
+    }
+    Some(segments.collect::<Vec<_>>().join("/"))
+}
+
+/// Whether the path segment `text` matches `pattern`, whose `*`s match any run of characters.
+fn wildcard(pattern: &str, text: &str) -> bool {
+    let mut parts = pattern.split('*');
+    let first = parts.next().unwrap_or_default();
+    let Some(mut rest) = text.strip_prefix(first) else {
+        return false;
+    };
+    let parts: Vec<&str> = parts.collect();
+    let Some((last, middle)) = parts.split_last() else {
+        return rest.is_empty();
+    };
+    for part in middle {
+        match rest.find(part) {
+            Some(at) => rest = &rest[at + part.len()..],
+            None => return false,
+        }
+    }
+    rest.len() >= last.len() && rest.ends_with(last)
+}
+
 /// Whether a path below a source root lies in a directory that ships no code: dependencies or a test suite.
 fn ignored(below: &str) -> bool {
     below
@@ -109,7 +144,8 @@ pub fn sources(manifest: &Value, directory: &str, files: &[String]) -> Vec<Sourc
         .excluded
         .iter()
         .flat_map(|pattern| {
-            let pattern = join(directory, &normalize(pattern));
+            // A pattern is anchored at the package's directory, and may say so with a leading `/`.
+            let pattern = join(directory, &normalize(pattern.trim_start_matches('/')));
             [
                 projections_extractor_sdk::glob(&pattern).ok(),
                 projections_extractor_sdk::glob(&format!("{pattern}/**")).ok(),
@@ -127,9 +163,11 @@ pub fn sources(manifest: &Value, directory: &str, files: &[String]) -> Vec<Sourc
     let mut found: Vec<Source> = Vec::new();
     for root in &shipped.directories {
         let root = join(directory, root);
-        for file in files.iter().filter(|file| file.ends_with(PHP_EXTENSION) && inside(file, &root)) {
-            let below = file.strip_prefix(&root).unwrap_or(file).trim_start_matches('/');
-            if ignored(below) || development.iter().any(|path| inside(file, path)) || excluded.iter().any(|pattern| pattern.is_match(file))
+        for file in files.iter().filter(|file| file.ends_with(PHP_EXTENSION)) {
+            let Some(below) = below(file, &root) else {
+                continue;
+            };
+            if ignored(&below) || development.iter().any(|path| inside(file, path)) || excluded.iter().any(|pattern| pattern.is_match(file))
             {
                 continue;
             }
@@ -254,6 +292,27 @@ mod tests {
                 "pkg/src/helpers.php",
             ]
         );
+    }
+
+    #[test]
+    fn an_anchored_exclusion_and_a_wildcard_classmap_are_followed() {
+        let manifest = json!({
+            "autoload": {
+                "classmap": ["src/addons/*/lib/", "src/Core.php"],
+                "exclude-from-classmap": ["/src/addons/beta/"]
+            }
+        });
+        let files = listed(&[
+            "pkg/src/Core.php",
+            "pkg/src/addons/alpha/lib/Alpha.php",
+            "pkg/src/addons/alpha/lib/tests/AlphaTest.php",
+            "pkg/src/addons/beta/lib/Beta.php",
+            "pkg/src/addons/gamma/Gamma.php",
+            "pkg/src/addons/lib/Stray.php",
+        ]);
+        let paths: Vec<String> = sources(&manifest, "pkg", &files).into_iter().map(|source| source.path).collect();
+        assert_eq!(paths, ["pkg/src/Core.php", "pkg/src/addons/alpha/lib/Alpha.php"]);
+        assert!(wildcard("*-kit", "ledger-kit") && wildcard("a*c*e", "abcde") && !wildcard("a*c", "abd"));
     }
 
     #[test]

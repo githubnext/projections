@@ -1959,6 +1959,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-python-api"
+version = "0.7.0-rc.1"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+ "toml",
+]
+
+[[package]]
 name = "projections-extractor-python-dependencies"
 version = "0.7.0-rc.1"
 dependencies = [
@@ -1974,9 +1985,9 @@ name = "projections-extractor-python-public-api"
 version = "0.7.0-rc.1"
 dependencies = [
  "anyhow",
+ "projections-extractor-python-api",
  "projections-extractor-sdk",
  "serde_json",
- "toml",
 ]
 
 [[package]]

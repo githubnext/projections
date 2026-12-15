@@ -38,3 +38,9 @@ pub const ECOSYSTEM: &str = "python";
 
 /// The extraction schema.
 pub const SCHEMA: &str = "api/v0";
+
+/// What the extraction's metadata says it read and how.
+pub const ANALYSIS: &str = "Python source parsed with ast, never imported: __all__, else names not starting with _, of public modules";
+
+/// The relationship from a module or class to the declarations it holds.
+pub const CONTAINS: &str = "contains";

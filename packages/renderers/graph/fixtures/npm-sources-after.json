@@ -1,0 +1,430 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "integrity": {
+          "algorithm": "sha512",
+          "fingerprint": "9956e57320890abf"
+        },
+        "name": "@acme/ui-kit",
+        "source": {
+          "host": "https://npm.example.net",
+          "kind": "registry"
+        },
+        "version": "3.2.0"
+      },
+      "evidence": [
+        {
+          "kind": "lockfile",
+          "source": "package-lock.json"
+        }
+      ],
+      "id": "package:@acme/ui-kit",
+      "kind": "external-package",
+      "label": "@acme/ui-kit"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "integrity": {
+          "algorithm": "sha512",
+          "fingerprint": "05f72bb3a1f9910b"
+        },
+        "name": "clsx",
+        "source": {
+          "host": "https://npm.example.net",
+          "kind": "registry"
+        },
+        "version": "2.1.1"
+      },
+      "evidence": [
+        {
+          "kind": "lockfile",
+          "source": "package-lock.json"
+        }
+      ],
+      "id": "package:clsx",
+      "kind": "external-package",
+      "label": "clsx"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "debug",
+        "source": {
+          "host": "ssh://github.com",
+          "kind": "git"
+        },
+        "version": "4.3.4"
+      },
+      "evidence": [
+        {
+          "kind": "lockfile",
+          "source": "package-lock.json"
+        }
+      ],
+      "id": "package:debug",
+      "kind": "external-package",
+      "label": "debug"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "integrity": {
+          "algorithm": "sha512",
+          "fingerprint": "318262d63b436b6a"
+        },
+        "name": "js-tokens",
+        "source": {
+          "host": "https://registry.npmjs.org",
+          "kind": "registry"
+        },
+        "version": "4.0.0"
+      },
+      "evidence": [
+        {
+          "kind": "lockfile",
+          "source": "package-lock.json"
+        }
+      ],
+      "id": "package:js-tokens",
+      "kind": "external-package",
+      "label": "js-tokens"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "integrity": {
+          "algorithm": "sha512",
+          "fingerprint": "fbbbbb3b659a0722"
+        },
+        "name": "loose-envify",
+        "source": {
+          "host": "https://registry.npmjs.org",
+          "kind": "registry"
+        },
+        "version": "1.4.0"
+      },
+      "evidence": [
+        {
+          "kind": "lockfile",
+          "source": "package-lock.json"
+        }
+      ],
+      "id": "package:loose-envify",
+      "kind": "external-package",
+      "label": "loose-envify"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "integrity": {
+          "algorithm": "sha512",
+          "fingerprint": "b40fc0b5ff062b77"
+        },
+        "name": "ms",
+        "source": {
+          "host": "https://registry.npmjs.org",
+          "kind": "registry"
+        },
+        "version": "2.1.2"
+      },
+      "evidence": [
+        {
+          "kind": "lockfile",
+          "source": "package-lock.json"
+        }
+      ],
+      "id": "package:ms",
+      "kind": "external-package",
+      "label": "ms"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "integrity": {
+          "algorithm": "sha512",
+          "fingerprint": "94c80175c75de5a4"
+        },
+        "name": "react",
+        "source": {
+          "host": "https://registry.npmjs.org",
+          "kind": "registry"
+        },
+        "version": "18.3.1"
+      },
+      "evidence": [
+        {
+          "kind": "lockfile",
+          "source": "package-lock.json"
+        }
+      ],
+      "id": "package:react",
+      "kind": "external-package",
+      "label": "react"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "integrity": {
+          "algorithm": "sha512",
+          "fingerprint": "519a646c24bc2635"
+        },
+        "name": "zod",
+        "source": {
+          "host": "https://registry.npmjs.org",
+          "kind": "registry"
+        },
+        "version": "3.23.8"
+      },
+      "evidence": [
+        {
+          "kind": "lockfile",
+          "source": "package-lock.json"
+        }
+      ],
+      "id": "package:zod",
+      "kind": "external-package",
+      "label": "zod"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "storefront",
+        "path": ".",
+        "version": "1.0.0",
+        "workspaceMember": true
+      },
+      "evidence": [
+        {
+          "kind": "manifest",
+          "location": {
+            "line": 2
+          },
+          "source": "package.json"
+        }
+      ],
+      "id": "workspace-root",
+      "kind": "package",
+      "label": "storefront"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "@shop/api",
+        "path": "packages/api",
+        "version": "1.0.0",
+        "workspaceMember": true
+      },
+      "evidence": [
+        {
+          "kind": "manifest",
+          "location": {
+            "line": 2
+          },
+          "source": "packages/api/package.json"
+        }
+      ],
+      "id": "workspace:./packages/api",
+      "kind": "package",
+      "label": "@shop/api"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "@shop/web",
+        "path": "packages/web",
+        "version": "1.0.0",
+        "workspaceMember": true
+      },
+      "evidence": [
+        {
+          "kind": "manifest",
+          "location": {
+            "line": 2
+          },
+          "source": "packages/web/package.json"
+        }
+      ],
+      "id": "workspace:./packages/web",
+      "kind": "package",
+      "label": "@shop/web"
+    }
+  ],
+  "metadata": {
+    "lockfile": "package-lock.json",
+    "lockfileVersion": "3",
+    "packageManager": "npm",
+    "unresolved": []
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "resolved": "4.3.4",
+        "type": "dependencies",
+        "version": "github:debug-js/debug#4.3.4"
+      },
+      "evidence": [
+        {
+          "kind": "manifest",
+          "location": {
+            "line": 5
+          },
+          "source": "packages/api/package.json"
+        }
+      ],
+      "from": "workspace:./packages/api",
+      "id": "dependency:[\"./packages/api\",\"dependencies\",\"debug\"]",
+      "kind": "dependencies",
+      "label": "github:debug-js/debug#4.3.4",
+      "to": "package:debug"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "resolved": "3.23.8",
+        "type": "dependencies",
+        "version": "^3.23.8"
+      },
+      "evidence": [
+        {
+          "kind": "manifest",
+          "location": {
+            "line": 6
+          },
+          "source": "packages/api/package.json"
+        }
+      ],
+      "from": "workspace:./packages/api",
+      "id": "dependency:[\"./packages/api\",\"dependencies\",\"zod\"]",
+      "kind": "dependencies",
+      "label": "^3.23.8",
+      "to": "package:zod"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "resolved": "3.2.0",
+        "type": "dependencies",
+        "version": "3.2.0"
+      },
+      "evidence": [
+        {
+          "kind": "manifest",
+          "location": {
+            "line": 6
+          },
+          "source": "packages/web/package.json"
+        }
+      ],
+      "from": "workspace:./packages/web",
+      "id": "dependency:[\"./packages/web\",\"dependencies\",\"@acme/ui-kit\"]",
+      "kind": "dependencies",
+      "label": "3.2.0",
+      "to": "package:@acme/ui-kit"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "resolved": "2.1.1",
+        "type": "dependencies",
+        "version": "^2.1.1"
+      },
+      "evidence": [
+        {
+          "kind": "manifest",
+          "location": {
+            "line": 7
+          },
+          "source": "packages/web/package.json"
+        }
+      ],
+      "from": "workspace:./packages/web",
+      "id": "dependency:[\"./packages/web\",\"dependencies\",\"clsx\"]",
+      "kind": "dependencies",
+      "label": "^2.1.1",
+      "to": "package:clsx"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "resolved": "18.3.1",
+        "type": "dependencies",
+        "version": "^18.3.1"
+      },
+      "evidence": [
+        {
+          "kind": "manifest",
+          "location": {
+            "line": 5
+          },
+          "source": "packages/web/package.json"
+        }
+      ],
+      "from": "workspace:./packages/web",
+      "id": "dependency:[\"./packages/web\",\"dependencies\",\"react\"]",
+      "kind": "dependencies",
+      "label": "^18.3.1",
+      "to": "package:react"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "type": "dependencies",
+        "version": "2.1.2"
+      },
+      "evidence": [
+        {
+          "kind": "lockfile",
+          "source": "package-lock.json"
+        }
+      ],
+      "from": "package:debug",
+      "id": "dependency:[\"package:debug\",\"dependencies\",\"ms\"]",
+      "kind": "dependencies",
+      "label": "2.1.2",
+      "to": "package:ms"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "type": "dependencies",
+        "version": "^3.0.0 || ^4.0.0"
+      },
+      "evidence": [
+        {
+          "kind": "lockfile",
+          "source": "package-lock.json"
+        }
+      ],
+      "from": "package:loose-envify",
+      "id": "dependency:[\"package:loose-envify\",\"dependencies\",\"js-tokens\"]",
+      "kind": "dependencies",
+      "label": "^3.0.0 || ^4.0.0",
+      "to": "package:js-tokens"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "type": "dependencies",
+        "version": "^1.1.0"
+      },
+      "evidence": [
+        {
+          "kind": "lockfile",
+          "source": "package-lock.json"
+        }
+      ],
+      "from": "package:react",
+      "id": "dependency:[\"package:react\",\"dependencies\",\"loose-envify\"]",
+      "kind": "dependencies",
+      "label": "^1.1.0",
+      "to": "package:loose-envify"
+    }
+  ],
+  "schema": "graph/v0"
+}

@@ -1,2 +1,7 @@
-decomposed: {}
-pending: [extractors/openapi-spec]
+decomposed:
+  extractors/openapi-spec:
+    library: [packages/extractors/openapi]
+    entry: [packages/extractors/openapi-spec/src/lib.rs]
+    composition: defaults
+    conformance: packages/extractors/openapi/tests/extend.rs
+pending: []

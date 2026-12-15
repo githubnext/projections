@@ -1,8 +1,33 @@
-use super::bun::{bun, segments, strict_json};
+use super::bun::{segments, strict_json};
 use super::pnpm::{pnpm_package, pnpm_target, relative};
 use super::yarn_berry::berry_descriptor;
 use super::yarn_classic::descriptor_name;
 use super::*;
+
+/// The registries `manager` uses in a repository that configures none.
+fn defaults(manager: Manager) -> Registries {
+    Registries::read(manager, &|_| Ok(None)).unwrap()
+}
+
+fn npm(text: &str) -> Result<Lockfile> {
+    super::npm(text, &defaults(Manager::Npm))
+}
+
+fn pnpm(text: &str) -> Result<Lockfile> {
+    super::pnpm(text, &defaults(Manager::Pnpm))
+}
+
+fn yarn_classic(text: &str) -> Result<Lockfile> {
+    super::yarn_classic(text, &defaults(Manager::YarnClassic))
+}
+
+fn yarn_berry(text: &str) -> Result<Lockfile> {
+    super::yarn_berry(text, &defaults(Manager::YarnBerry))
+}
+
+fn bun(text: &str) -> Result<Lockfile> {
+    super::bun::bun(text, &defaults(Manager::Bun))
+}
 
 #[test]
 fn pnpm_keys_name_package_versions_without_peer_suffixes_across_lockfile_formats() {
@@ -75,6 +100,10 @@ fn unsupported_lockfile_versions_fail() {
     assert!(npm(r#"{"lockfileVersion":1,"dependencies":{}}"#).is_err());
     assert!(pnpm("lockfileVersion: '4.0'\n").is_err());
     assert!(yarn_classic("foo@^1:\n  version \"1.0.0\"\n").is_err());
+    let classic = |fields: &str| yarn_classic(&format!("# yarn lockfile v1\n\nfoo@^1:\n  version \"1.0.0\"\n{fields}"));
+    assert!(classic("  resolved \"https://a/foo.tgz\"\n  integrity sha512-a\n").is_ok());
+    assert!(classic("  resolved \"https://a/foo.tgz\"\n  resolved \"https://b/foo.tgz\"\n").is_err());
+    assert!(classic("  integrity sha512-a\n  integrity sha512-b\n").is_err());
     assert!(yarn_berry("foo@npm:^1:\n  version: 1.0.0\n").is_err());
 }
 

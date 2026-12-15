@@ -1,0 +1,76 @@
+{
+  "entities": [],
+  "metadata": {
+    "authority": "Ecto schema modules and migrations, read statically by Projections",
+    "framework": "ecto",
+    "limitations": [
+      "The data model the schema modules declare, not a live database: columns come from fields, belongs_to, embeds and timestamps, so nullability, database defaults and columns no schema declares aren't known.",
+      "Column types are Ecto types as written (:string, {:array, :string}, Ecto.Enum), not the database's types.",
+      "belongs_to is drawn as a foreign key whether or not a migration enforces it; has_one and has_many add one on the related schema's column when that schema has no belongs_to for it.",
+      "Indexes, unique indexes and check constraints come from the migrations' change and up functions, applied in order; those created with execute, conditionally or in loops, and those on tables no schema maps, are left out.",
+      "@primary_key, @foreign_key_type, @timestamps_opts, @schema_prefix and aliases are read where the module sets them, or where a used module's __using__ (or a module it uses) sets them literally.",
+      "Embedded schemas are drawn as cards of their own; the columns that embed them name their module in their type."
+    ],
+    "migrations": 5,
+    "skipped": [
+      {
+        "line": 5,
+        "reason": "SQL the migration executes isn't read",
+        "source": "priv/repo/migrations/20250102090000_create_customers.exs"
+      },
+      {
+        "line": 15,
+        "reason": "unique customers_email_index is on customers, which no schema maps",
+        "source": "priv/repo/migrations/20250102090000_create_customers.exs"
+      },
+      {
+        "line": 23,
+        "reason": "unique customers_segments_customer_id_segment_id_index is on customers_segments, which no schema maps",
+        "source": "priv/repo/migrations/20250210090000_order_status_and_segments.exs"
+      },
+      {
+        "line": 14,
+        "reason": "index orders_customer_id_index is on orders, which no schema maps",
+        "source": "priv/repo/migrations/20250103090000_create_orders.exs"
+      },
+      {
+        "line": 13,
+        "reason": "unique orders_number_index is on orders, which no schema maps",
+        "source": "priv/repo/migrations/20250103090000_create_orders.exs"
+      },
+      {
+        "line": 11,
+        "reason": "index orders_status_index is on orders, which no schema maps",
+        "source": "priv/repo/migrations/20250210090000_order_status_and_segments.exs"
+      },
+      {
+        "line": 15,
+        "reason": "check total_cents_not_negative is on orders, which no schema maps",
+        "source": "priv/repo/migrations/20250103090000_create_orders.exs"
+      },
+      {
+        "line": 13,
+        "reason": "unique products_sku_index is on products, which no schema maps",
+        "source": "priv/repo/migrations/20250101090000_create_catalog.exs"
+      },
+      {
+        "line": 14,
+        "reason": "index products_tags_index is on products, which no schema maps",
+        "source": "priv/repo/migrations/20250101090000_create_catalog.exs"
+      },
+      {
+        "line": 12,
+        "reason": "index events_customer_id_occurred_at_index is on events, which no schema maps",
+        "source": "priv/analytics_repo/migrations/20250301090000_create_events.exs"
+      }
+    ],
+    "sources": []
+  },
+  "missingInputs": [
+    "lib/missing"
+  ],
+  "presence": "absent",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "database/v0"
+}

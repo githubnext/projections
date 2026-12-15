@@ -264,6 +264,27 @@ the structure that explains a change and summarizes the rest:
   does, beside the `upgraded` or `downgraded` icon, in the card's reserved
   status footer (Modified when the versions can't be ordered), and its
   accessible name says so; the summary label is sans.
+- **Sources:** a package whose source changed (`src/dependencies/sources.ts`,
+  reading workspace-dependencies' `data.source`, `data.sources` (every installed
+  copy's, where they differ) and `data.integrity`) says so before anything else:
+  fetched from another host (`Source changed` and the line
+  `Source changed registry.npmjs.org → npm.example.net`), another kind of source
+  (`registry.npmjs.org → Git · ssh://github.com`), or the same version from the
+  same source with another integrity hash (`Contents changed`,
+  `Same version, different contents` and the two fingerprints, shortened as a
+  commit is: `integrity sha512 9956e573 → sha512 05f72bb3`). A host no package
+  of the base revision came from is `New source host`, with the line
+  `Host new to this workspace`. The status part has the warning icon and comes
+  before a version change's (`New source host · Patch upgrade`); the
+  extraction's raw `source` and `integrity` values are never listed as fields.
+  An integrity hash gained or lost at the same version (both revisions recording
+  sources) is a line with the one fingerprint, `integrity sha512 9956e573`, not
+  a contents change, and keeps its package out of churn. Such a package is never
+  transitive churn, so it is always drawn, and the summary bar counts these
+  first: `packages from a new host`, `sources changed` and
+  `packages with new contents at the same version`. An extraction without
+  sources (one from before they were recorded, or another extractor's, such as
+  Cargo's `source` text, which is listed as a field like any other) shows none.
 - **Declared ranges:** a package with no resolved version in either revision (no
   lockfile, or one that doesn't record it) shows the ranges its dependents
   declare (`^1.2`, or `^1.2, ~1.4` when they differ) where a version would be,
@@ -304,6 +325,10 @@ the structure that explains a change and summarizes the rest:
 Fixtures: `fixtures/npm-workspace-v{1,2,3}.json` are real extractions of the npm
 workspace revisions in `fixtures/npm-workspace/`, regenerated with
 `node packages/renderers/graph/fixtures/make-dependencies.mjs`;
+`fixtures/npm-sources-{before,after}.json` are real extractions of a synthetic
+npm workspace whose packages move to another registry, to Git and to other
+contents, regenerated with
+`node packages/renderers/graph/fixtures/make-sources.mjs`;
 `fixtures/nuget-*.json` are synthetic NuGet-shaped extractions written by
 `fixtures/make-nuget.mjs`; `fixtures/python-workspace-{2025,2026}.json` are real
 extractions of the uv workspace revisions in `fixtures/python-workspace/`,

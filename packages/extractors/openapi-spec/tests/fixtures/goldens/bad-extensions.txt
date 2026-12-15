@@ -1,0 +1,1 @@
+inputs.extensions names x- extensions, each exact or a prefix ending in *; "acme-*" doesn't start with x-

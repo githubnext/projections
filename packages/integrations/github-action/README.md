@@ -93,7 +93,9 @@ guards.
   collected documents with `projections snapshot --from` (no extractor runs
   again; no token in its environment): the projected commit's extractions, light
   and dark from one layout (`--theme light,dark`), into `<id>.<theme>.png` plus
-  a `snapshots.json` index. Failures are warnings.
+  a `snapshots.json` index, each capped at `max-width` CSS pixels when it is set
+  (`--max-width`, `src/max-width.mjs`; empty passes nothing, so the image hugs
+  its content). Failures are warnings.
 - `src/publish.mjs`: The publish command. Checks each snapshot is the PNG its
   `snapshots.json` lists, then commits them through the Git database API (blobs,
   tree, commit, ref; never forced, no credentials on disk): a push to the
@@ -118,8 +120,9 @@ guards.
   (`compare --before-extraction --after-extraction`, with `--comparator` and the
   base's file for a custom comparator: `comparators.mjs`) and draws what
   changed, light and dark from one layout, with the built-in renderer for its
-  schema, outside any repository; it writes `comparison.json` and a
-  `snapshots.json` (`of: comparison`) for publish.
+  schema, outside any repository, each image capped at `max-width` when it is
+  set; it writes `comparison.json` and a `snapshots.json` (`of: comparison`) for
+  publish.
 - `src/pull-request/post.mjs`: The comment command. Checks `comparison.json`,
   skips a run the pull request has moved on from, and creates, updates or
   deletes the one comment marked `<!-- projections:pull-request-comparison -->`

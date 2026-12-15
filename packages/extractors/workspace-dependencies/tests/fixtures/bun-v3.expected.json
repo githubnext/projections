@@ -86,7 +86,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "integrity": {
+          "algorithm": "sha512",
+          "fingerprint": "cf4b961ffff2ba27"
+        },
         "name": "is-buffer",
+        "source": {
+          "host": "https://registry.npmjs.org",
+          "kind": "registry"
+        },
         "version": "1.1.5"
       },
       "evidence": [
@@ -102,7 +110,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "integrity": {
+          "algorithm": "sha512",
+          "fingerprint": "d863ad1614e9c63d"
+        },
         "name": "is-even",
+        "source": {
+          "host": "https://registry.npmjs.org",
+          "kind": "registry"
+        },
         "version": "1.0.0"
       },
       "evidence": [
@@ -118,7 +134,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "integrity": {
+          "algorithm": "sha512",
+          "fingerprint": "f2872f295505bdd6"
+        },
         "name": "is-number",
+        "source": {
+          "host": "https://registry.npmjs.org",
+          "kind": "registry"
+        },
         "version": "3.0.0"
       },
       "evidence": [
@@ -134,7 +158,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "integrity": {
+          "algorithm": "sha512",
+          "fingerprint": "135a77817ddd36f3"
+        },
         "name": "is-number",
+        "source": {
+          "host": "https://registry.npmjs.org",
+          "kind": "registry"
+        },
         "version": "6.0.0"
       },
       "evidence": [
@@ -150,7 +182,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "integrity": {
+          "algorithm": "sha512",
+          "fingerprint": "bac3073daad13e58"
+        },
         "name": "is-number",
+        "source": {
+          "host": "https://registry.npmjs.org",
+          "kind": "registry"
+        },
         "version": "7.0.0"
       },
       "evidence": [
@@ -166,7 +206,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "integrity": {
+          "algorithm": "sha512",
+          "fingerprint": "0cc5837e7e2e6227"
+        },
         "name": "is-odd",
+        "source": {
+          "host": "https://registry.npmjs.org",
+          "kind": "registry"
+        },
         "version": "0.1.2"
       },
       "evidence": [
@@ -182,7 +230,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "integrity": {
+          "algorithm": "sha512",
+          "fingerprint": "a64c4db42a8fd2d1"
+        },
         "name": "isobject",
+        "source": {
+          "host": "https://github.com",
+          "kind": "git"
+        },
         "version": "github:jonschlinkert/isobject#4b84330"
       },
       "evidence": [
@@ -198,7 +254,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "integrity": {
+          "algorithm": "sha512",
+          "fingerprint": "0339a73ae95b0b31"
+        },
         "name": "kind-of",
+        "source": {
+          "host": "https://registry.npmjs.org",
+          "kind": "registry"
+        },
         "version": "3.2.2"
       },
       "evidence": [
@@ -214,7 +278,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "integrity": {
+          "algorithm": "sha512",
+          "fingerprint": "684c85c1f05979a7"
+        },
         "name": "use-sync-external-store",
+        "source": {
+          "host": "https://registry.npmjs.org",
+          "kind": "registry"
+        },
         "version": "1.2.0"
       },
       "evidence": [

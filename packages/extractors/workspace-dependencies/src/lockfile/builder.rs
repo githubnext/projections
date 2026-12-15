@@ -1,7 +1,8 @@
 //! Installed packages collected while parsing a lockfile.
 
-use super::{Dependency, Installed, Target};
-use std::collections::BTreeMap;
+use super::{Dependency, Installed, Origin, Target};
+use crate::source::{Hash, Integrity, Source};
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Installed packages collected while parsing: one per name and version, with
 /// the raw dependencies of every place it was installed, resolved afterwards.
@@ -9,19 +10,34 @@ use std::collections::BTreeMap;
 pub(super) struct Builder {
     index: BTreeMap<(String, String), usize>,
     packages: Vec<(String, String)>,
+    sources: Vec<Vec<Source>>,
+    hashes: Vec<BTreeSet<Hash>>,
     raw: Vec<BTreeMap<(&'static str, String), Option<String>>>,
 }
 
 impl Builder {
-    pub(super) fn add(&mut self, name: &str, version: &str) -> usize {
+    /// The package `name` at `version`, installed from `origin`. Every copy's source and integrity hash is kept, so
+    /// a change to a copy installed in another place shows too.
+    pub(super) fn add(&mut self, name: &str, version: &str, origin: Origin) -> usize {
         let key = (name.to_owned(), version.to_owned());
-        if let Some(index) = self.index.get(&key) {
-            return *index;
+        let index = match self.index.get(&key) {
+            Some(index) => *index,
+            None => {
+                self.packages.push(key.clone());
+                self.sources.push(Vec::new());
+                self.hashes.push(BTreeSet::new());
+                self.raw.push(BTreeMap::new());
+                self.index.insert(key, self.packages.len() - 1);
+                self.packages.len() - 1
+            }
+        };
+        if let Some(source) = origin.source
+            && !self.sources[index].contains(&source)
+        {
+            self.sources[index].push(source);
         }
-        self.packages.push(key.clone());
-        self.raw.push(BTreeMap::new());
-        self.index.insert(key, self.packages.len() - 1);
-        self.packages.len() - 1
+        self.hashes[index].extend(origin.integrity);
+        index
     }
 
     /// Records a dependency; the first place a package was installed decides.
@@ -48,6 +64,8 @@ impl Builder {
             .iter()
             .map(|old| {
                 let (name, version) = self.packages[*old].clone();
+                let sources = self.sources[*old].clone();
+                let integrity = Integrity::of(&self.hashes[*old]);
                 let dependencies = self.raw[*old]
                     .iter()
                     .map(|((kind, key), range)| Dependency {
@@ -60,6 +78,8 @@ impl Builder {
                 Installed {
                     name,
                     version,
+                    sources,
+                    integrity,
                     dependencies,
                 }
             })

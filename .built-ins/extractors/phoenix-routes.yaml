@@ -1,2 +1,7 @@
-decomposed: {}
-pending: [extractors/phoenix-routes]
+decomposed:
+  extractors/phoenix-routes:
+    library: [packages/extractors/phoenix-routing]
+    entry: [packages/extractors/phoenix-routes/src/lib.rs]
+    composition: defaults
+    conformance: packages/extractors/phoenix-routing/tests/extend.rs
+pending: []

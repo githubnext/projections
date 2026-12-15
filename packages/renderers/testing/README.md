@@ -47,7 +47,8 @@ Build the bundle before the tests. The checks:
   painted as in an unchanged comparison of that revision. Parts marked
   `data-projections-category="<key>"` paint a categorical colour: a palette
   ranked over both revisions is allowed, as long as each key keeps one colour
-  from Before to After.
+  from Before to After; on a striped row (`data-projections-stripe`) its neutral
+  surface reads as the stripe, and other fills still count.
 - `step-holds`: Around each reported step end, and 250 ms later, nothing moves,
   fades or repaints.
 - `highlight-scope`: After each step, only entities that step or an earlier one
@@ -186,12 +187,11 @@ Build the bundle before the tests. The checks:
   icons) are on the space scale or a 1–2 px hairline (auto and % are layout);
   text has no hard edge, so spacing beside it may be any length. Radii and
   border widths are tokens (a radius may be one less a border, or a pill).
-- `nested-accents`: Change and accent colors never nest: an element whose
-  background or border (an SVG shape's fill or outline) is a change hue or the
-  accent contains, or has drawn over it inside its shape, no other element
-  painted in one, text and lines included. An item's own status words, icon and
-  marks in its own hue are allowed. Checked in the diff and after the
-  animation's steps (or at progress 0.5), with the host's highlighting on.
+- `nested-accents`: Change hues never stack: a change or accent hue (in any
+  background, border, shadow, text, fill or line) sits on a neutral surface or
+  its own hue, the nearest painted background beneath it; an edge is never one.
+  Checked in the diff and after the animation's steps (or at progress 0.5), with
+  the host's highlighting on.
 - `dashes-removed`: A dashed line or edge marks a removed item only: an SVG
   stroke with dashes over 2 px, or a dashed border or outline, is on or inside
   something marked removed (`data-change="removed"`, or a `removed` class) or in
@@ -474,7 +474,7 @@ test('cards never overlap while scrubbing', async ({page, inspector}) => {
   page after it has started 8 frames, so a spec that loads many scenarios in one
   page stays bounded in memory; page state from before is gone. `checkScenario`
   likewise runs WebKit's checks three at a time, each batch in a fresh stage
-  page.
+  page. Both retry once in a fresh page on `net::ERR_NO_BUFFER_SPACE` (Windows).
 - The handle: `frame` (the renderer document), `iframe`, `subject`,
   `seek(progress, options?)` (resolves after the renderer acknowledges that
   exact progress), `scrub(progresses, check)`, `select(id)`, `hover(id)`,

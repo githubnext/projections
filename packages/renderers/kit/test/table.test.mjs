@@ -126,6 +126,17 @@ test('the diff draws a changed cell as was and now, and marks only the innermost
   assert.match(removed, /pk-diff-text/u)
 })
 
+test('an added or removed row leaves its stripe only while its tint shows', () => {
+  const striped = markup => [...markup.matchAll(/data-entity-id="(\w+)"[^>]*data-stripe=""/gu)].map(match => match[1])
+  const tinted = id => id === 'r' || id === 'a'
+  const off = striped(table({diff: true, emphasis: () => 0}))
+  assert.ok(off.some(tinted))
+  assert.deepEqual(
+    striped(table({diff: true, emphasis: () => 1})),
+    off.filter(id => !tinted(id)),
+  )
+})
+
 test('the Changes scope folds each run of unshown rows, in the sorted order', () => {
   const markup = table({
     diff: true,

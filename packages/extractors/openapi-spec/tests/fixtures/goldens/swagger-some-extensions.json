@@ -1,0 +1,684 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "basic"
+          }
+        ],
+        "method": "GET",
+        "operationId": "Items_List",
+        "path": "/items",
+        "signature": "Items_List(page, tags) → 200: Item[]",
+        "tags": [
+          "items"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 28
+          },
+          "source": "swagger.json"
+        }
+      ],
+      "id": "operation:Items_List",
+      "kind": "operation",
+      "label": "GET /items"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "query page?: integer(minimum: 1) = 1"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 33
+          },
+          "source": "swagger.json"
+        }
+      ],
+      "id": "operation:Items_List query page",
+      "kind": "parameter",
+      "label": "page"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "query tags?: string[](collectionFormat: csv)"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 32
+          },
+          "source": "swagger.json"
+        }
+      ],
+      "id": "operation:Items_List query tags",
+      "kind": "parameter",
+      "label": "tags"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "oauth(inventory:write)"
+          }
+        ],
+        "method": "POST",
+        "operationId": "Items_Create",
+        "path": "/items",
+        "signature": "Items_Create(body: Item) → 201: Item, 400: Problem",
+        "tags": [
+          "items"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 39
+          },
+          "source": "swagger.json"
+        }
+      ],
+      "id": "operation:Items_Create",
+      "kind": "operation",
+      "label": "POST /items"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "basic"
+          }
+        ],
+        "method": "GET",
+        "operationId": "Items_Get",
+        "path": "/items/{itemId}",
+        "signature": "Items_Get(itemId) → 200: Item (application/json, application/xml), 404: NotFound (application/json, application/xml)",
+        "tags": [
+          "items"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 52
+          },
+          "source": "swagger.json"
+        }
+      ],
+      "id": "operation:Items_Get",
+      "kind": "operation",
+      "label": "GET /items/{itemId}"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "basic"
+          }
+        ],
+        "method": "DELETE",
+        "operationId": "Items_Delete",
+        "path": "/items/{itemId}",
+        "signature": "deprecated Items_Delete(itemId) → 204",
+        "tags": [
+          "items"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 61
+          },
+          "source": "swagger.json"
+        }
+      ],
+      "id": "operation:Items_Delete",
+      "kind": "operation",
+      "label": "DELETE /items/{itemId}"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "basic"
+          }
+        ],
+        "method": "PUT",
+        "operationId": "Items_SetImage",
+        "path": "/items/{itemId}/image",
+        "signature": "Items_SetImage(itemId, body: {…} (multipart/form-data)) → 204"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 70
+          },
+          "source": "swagger.json"
+        }
+      ],
+      "id": "operation:Items_SetImage",
+      "kind": "operation",
+      "label": "PUT /items/{itemId}/image"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "alt?: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 75
+          },
+          "source": "swagger.json"
+        }
+      ],
+      "id": "operation:Items_SetImage body alt",
+      "kind": "property",
+      "label": "alt"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "image: file"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 74
+          },
+          "source": "swagger.json"
+        }
+      ],
+      "id": "operation:Items_SetImage body image",
+      "kind": "property",
+      "label": "image"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "pattern",
+            "quiet": true,
+            "value": "^[A-Z]{3}-[0-9]+$"
+          }
+        ],
+        "signature": "path itemId: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 21
+          },
+          "source": "swagger.json"
+        }
+      ],
+      "id": "parameter:itemId",
+      "kind": "parameter",
+      "label": "itemId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "Problem"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 24
+          },
+          "source": "swagger.json"
+        }
+      ],
+      "id": "response:NotFound",
+      "kind": "response",
+      "label": "NotFound"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "object"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 82
+          },
+          "source": "swagger.json"
+        }
+      ],
+      "id": "schema:Item",
+      "kind": "schema",
+      "label": "Item"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "attributes?: {[key: string]: string}"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 89
+          },
+          "source": "swagger.json"
+        }
+      ],
+      "id": "schema:Item attributes",
+      "kind": "property",
+      "label": "attributes"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "discontinued?: boolean | null"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 90
+          },
+          "source": "swagger.json"
+        }
+      ],
+      "id": "schema:Item discontinued",
+      "kind": "property",
+      "label": "discontinued"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "location?: Location"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 88
+          },
+          "source": "swagger.json"
+        }
+      ],
+      "id": "schema:Item location",
+      "kind": "property",
+      "label": "location"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "format",
+            "quiet": true,
+            "value": "int32"
+          }
+        ],
+        "signature": "quantity: integer(minimum: 0)"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 87
+          },
+          "source": "swagger.json"
+        }
+      ],
+      "id": "schema:Item quantity",
+      "kind": "property",
+      "label": "quantity"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "readonly sku: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 86
+          },
+          "source": "swagger.json"
+        }
+      ],
+      "id": "schema:Item sku",
+      "kind": "property",
+      "label": "sku"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "object"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 93
+          },
+          "source": "swagger.json"
+        }
+      ],
+      "id": "schema:Location",
+      "kind": "schema",
+      "label": "Location"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "bin?: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 97
+          },
+          "source": "swagger.json"
+        }
+      ],
+      "id": "schema:Location bin",
+      "kind": "property",
+      "label": "bin"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "warehouse?: \"north\" | \"south\""
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 96
+          },
+          "source": "swagger.json"
+        }
+      ],
+      "id": "schema:Location warehouse",
+      "kind": "property",
+      "label": "warehouse"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "object extends Item"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 108
+          },
+          "source": "swagger.json"
+        }
+      ],
+      "id": "schema:Perishable",
+      "kind": "schema",
+      "label": "Perishable"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "format",
+            "quiet": true,
+            "value": "date"
+          }
+        ],
+        "signature": "expires: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 111
+          },
+          "source": "swagger.json"
+        }
+      ],
+      "id": "schema:Perishable expires",
+      "kind": "property",
+      "label": "expires"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "object"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 100
+          },
+          "source": "swagger.json"
+        }
+      ],
+      "id": "schema:Problem",
+      "kind": "schema",
+      "label": "Problem"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "code: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 104
+          },
+          "source": "swagger.json"
+        }
+      ],
+      "id": "schema:Problem code",
+      "kind": "property",
+      "label": "code"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "detail?: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 105
+          },
+          "source": "swagger.json"
+        }
+      ],
+      "id": "schema:Problem detail",
+      "kind": "property",
+      "label": "detail"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "basic"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 10
+          },
+          "source": "swagger.json"
+        }
+      ],
+      "id": "security:basic",
+      "kind": "security-scheme",
+      "label": "basic"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "oauth2 accessCode(inventory:read, inventory:write)"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 11
+          },
+          "source": "swagger.json"
+        }
+      ],
+      "id": "security:oauth",
+      "kind": "security-scheme",
+      "label": "oauth"
+    }
+  ],
+  "metadata": {
+    "document": "swagger.json",
+    "limitations": [
+      "Only the document itself is read: a $ref to another file reads as the name it points at, and isn't followed.",
+      "Documentation (summaries, descriptions, examples) and extensions (x-*) other than those inputs.extensions names are left out, so changes to them don't show.",
+      "Callbacks, links, servers and parameter serialization (style, explode) aren't described.",
+      "Schemas, shared parameters, request bodies and responses read as their names where the document references them. An operation's own parameters, and the properties of an object its body or a response declares in place, are members it contains; other inline schemas are written out."
+    ],
+    "specification": "Swagger",
+    "specificationVersion": "2.0",
+    "title": "Inventory",
+    "version": "3.2.0"
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "from": "operation:Items_List",
+      "id": "contains:operation%3AItems_List:operation%3AItems_List%20query%20page",
+      "kind": "contains",
+      "to": "operation:Items_List query page"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "operation:Items_List",
+      "id": "contains:operation%3AItems_List:operation%3AItems_List%20query%20tags",
+      "kind": "contains",
+      "to": "operation:Items_List query tags"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "operation:Items_SetImage",
+      "id": "contains:operation%3AItems_SetImage:operation%3AItems_SetImage%20body%20alt",
+      "kind": "contains",
+      "to": "operation:Items_SetImage body alt"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "operation:Items_SetImage",
+      "id": "contains:operation%3AItems_SetImage:operation%3AItems_SetImage%20body%20image",
+      "kind": "contains",
+      "to": "operation:Items_SetImage body image"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "schema:Item",
+      "id": "contains:schema%3AItem:schema%3AItem%20attributes",
+      "kind": "contains",
+      "to": "schema:Item attributes"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "schema:Item",
+      "id": "contains:schema%3AItem:schema%3AItem%20discontinued",
+      "kind": "contains",
+      "to": "schema:Item discontinued"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "schema:Item",
+      "id": "contains:schema%3AItem:schema%3AItem%20location",
+      "kind": "contains",
+      "to": "schema:Item location"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "schema:Item",
+      "id": "contains:schema%3AItem:schema%3AItem%20quantity",
+      "kind": "contains",
+      "to": "schema:Item quantity"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "schema:Item",
+      "id": "contains:schema%3AItem:schema%3AItem%20sku",
+      "kind": "contains",
+      "to": "schema:Item sku"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "schema:Location",
+      "id": "contains:schema%3ALocation:schema%3ALocation%20bin",
+      "kind": "contains",
+      "to": "schema:Location bin"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "schema:Location",
+      "id": "contains:schema%3ALocation:schema%3ALocation%20warehouse",
+      "kind": "contains",
+      "to": "schema:Location warehouse"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "schema:Perishable",
+      "id": "contains:schema%3APerishable:schema%3APerishable%20expires",
+      "kind": "contains",
+      "to": "schema:Perishable expires"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "schema:Problem",
+      "id": "contains:schema%3AProblem:schema%3AProblem%20code",
+      "kind": "contains",
+      "to": "schema:Problem code"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "schema:Problem",
+      "id": "contains:schema%3AProblem:schema%3AProblem%20detail",
+      "kind": "contains",
+      "to": "schema:Problem detail"
+    }
+  ],
+  "schema": "api/v0"
+}

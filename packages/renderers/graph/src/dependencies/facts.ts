@@ -3,6 +3,7 @@ import {drawnKindNouns} from './drawn-nouns.js'
 import {isIndirect, isRootEntity, membershipKinds, sideOf} from './kinds.js'
 import {withDeclaredRanges} from './ranges.js'
 import {compareVersions, shownVersionOf, versionBump, type VersionBump} from './versions.js'
+import {sourceChange, sourceHosts, type SourceChangeKind} from './sources.js'
 
 const versionBumps: readonly VersionBump[] = ['major', 'minor', 'patch', 'prerelease']
 /** A version's move as the facts count it, for one package and for any other count. */
@@ -12,13 +13,31 @@ const directionWords: Readonly<Record<'upgraded' | 'downgraded', readonly [strin
 }
 const noun = (singular: string, plural: string) => ({singular, plural})
 
+/** Each source fact's words: packages from a host the base never used, from another source, with other contents. */
+const sourceFactWords: Readonly<Record<'new-host' | 'source' | 'contents', readonly [string, string]>> = {
+  'new-host': ['package from a new host', 'packages from a new host'],
+  source: ['source changed', 'sources changed'],
+  contents: ['package with new contents at the same version', 'packages with new contents at the same version'],
+}
+/** Which fact counts each source change. */
+const sourceFacts: Readonly<Record<SourceChangeKind, 'source' | 'contents'>> = {host: 'source', kind: 'source', contents: 'contents'}
+/** What the source facts' tooltip says they count. */
+const sourceFactDescriptions: ReadonlyMap<string, string> = new Map([
+  ['new-host', 'Packages now fetched from a host no package came from before.'],
+  ['source', 'Packages now fetched from another registry host, or another kind of source such as Git.'],
+  ['contents', 'Packages whose integrity hash changed while their version and source stayed the same.'],
+])
+
 /**
  * The summary bar's dependency facts, what the kind counts can't say about a comparison, counted from the comparison
  * and each package's versions (or, without one, its declared ranges), each filtering to its packages: packages upgraded and downgraded by the part of the
  * version that moved, in the cards' words (`18 major upgrades`, `1 patch downgrade`), packages whose versions can't
  * be ordered or that changed otherwise, packages renamed, and the changed packages a workspace member or project
  * depends on directly (not only indirectly, see `isIndirect`), in either revision. Packages, workspace members and dependencies added, removed and modified
- * are the bar's kind counts.
+ * are the bar's kind counts. Changes of source come first, with the warning icon, since they are what a lockfile review
+ * looks for: packages now from a host no package of the base revision came from, packages whose source changed (another
+ * host or kind of source, with or without a new version, which a version change also counts) and packages with other
+ * contents at the same version (`sourceChange`).
  */
 export function dependencyFacts(input: ComparisonModel): SummaryFactItem[] {
   if (input.mode !== 'comparison') return []
@@ -44,16 +63,25 @@ export function dependencyFacts(input: ComparisonModel): SummaryFactItem[] {
     groups.set(key, group)
   }
   const directIds: string[] = []
+  const baseHosts = sourceHosts(model, 'before')
   for (const row of model.entities) {
     if (roots.has(row.id) || !isChanged(row)) continue
     if (direct.has(row.id)) directIds.push(row.id)
     if (row.status === 'added' || row.status === 'removed') continue
+    const source = sourceChange(row, baseHosts)
+    if (source) {
+      const key = sourceFacts[source.change]
+      add(key, sourceFactWords[key], 'warning', row.id)
+      if (source.newHost !== undefined) add('new-host', sourceFactWords['new-host'], 'warning', row.id)
+    }
     if (row.status !== 'modified') {
       add('renamed', ['package renamed', 'packages renamed'], 'renamed', row.id)
       continue
     }
     const before = shownVersionOf(row.before),
       after = shownVersionOf(row.after)
+    // A package whose source changed at the same version is counted by its source alone.
+    if (source && before === after) continue
     const direction = before && after && before !== after ? compareVersions(before, after) : 'changed'
     if (direction === 'changed') {
       add('changed', ['package changed otherwise', 'packages changed otherwise'], 'changed', row.id)
@@ -64,12 +92,16 @@ export function dependencyFacts(input: ComparisonModel): SummaryFactItem[] {
     add(`${bump ?? 'other'}-${direction}`, bump ? [`${bump} ${one}`, `${bump} ${other}`] : [one, other], direction, row.id)
   }
   const order = [
+    'new-host',
+    'source',
+    'contents',
     ...['upgraded', 'downgraded'].flatMap(direction => [...versionBumps, 'other'].map(bump => `${bump}-${direction}`)),
     'changed',
     'renamed',
   ]
   const facts: SummaryFactItem[] = order.flatMap(key => {
     const group = groups.get(key)
+    const description = sourceFactDescriptions.get(key)
     return group
       ? [
           {
@@ -79,6 +111,7 @@ export function dependencyFacts(input: ComparisonModel): SummaryFactItem[] {
             count: group.ids.length,
             noun: group.noun,
             ids: group.ids,
+            ...(description ? {description} : {}),
           },
         ]
       : []

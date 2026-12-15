@@ -6,6 +6,8 @@ mod installed;
 mod lockfile;
 mod manager;
 mod patterns;
+mod registries;
+mod source;
 mod workspace;
 
 use anyhow::{Context as _, Result};
@@ -57,6 +59,8 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
             ".yarnrc.yml",
             "bun.lock",
             "bun.lockb",
+            ".npmrc",
+            "bunfig.toml",
         ],
     )
 }
@@ -128,7 +132,15 @@ pub fn collect(cx: &Context) -> Result<Value> {
     let selection = workspace::selection(manager, &root.manifest, &read_text)?;
     let workspace = Workspace::read(cx, files, &base, manager, &selection, root)?;
     let lockfile = match lockfile_name {
-        Some(name) => Some(Lockfile::parse(manager, name, &read_text(name)?.context("lockfile disappeared")?)?),
+        Some(name) => {
+            let registries = registries::Registries::read(manager, &read_text)?;
+            Some(Lockfile::parse(
+                manager,
+                name,
+                &read_text(name)?.context("lockfile disappeared")?,
+                &registries,
+            )?)
+        }
         None => None,
     };
     let lockfile_path = lockfile_name.map(|n| format!("{base}{n}"));

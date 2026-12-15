@@ -5,7 +5,8 @@
 //! paths named after the controller). The renderer scenario's fixtures are the golden extractions; regenerate them with
 //! `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-phoenix-routes`.
 
-use projections_extractor_phoenix_routes::{Route, collect, read};
+use projections_extractor_phoenix_routes::collect;
+use projections_extractor_phoenix_routing::{Route, read};
 use projections_extractor_sdk::testing::{self, golden};
 use projections_extractor_sdk::{normalize_extraction, repository_files};
 use serde_json::{Value, json};
@@ -117,7 +118,7 @@ fn expands_scopes_resources_and_nesting_as_phoenix_does() {
 fn routes_record_their_pipelines_live_sessions_names_hosts_and_conditions() {
     let routes = storefront("v2");
     let find = |verb: &str, path: &str| routes.iter().find(|r| r.verb == verb && r.path == path).unwrap();
-    let signature = |verb: &str, path: &str| projections_extractor_phoenix_routes::signature(find(verb, path));
+    let signature = |verb: &str, path: &str| projections_extractor_phoenix_routing::signature(find(verb, path));
     assert_eq!(
         signature("GET", "/about"),
         "StorefrontWeb.PageController :about as about pipe_through [:browser]"
@@ -283,7 +284,7 @@ end
     let routers = read("lib/shop_web/router.ex", source).unwrap();
     let shop = &routers[0];
     assert_eq!(shop.unresolved[0].reason, "the plug is computed");
-    let rows: Vec<String> = shop.routes.iter().map(projections_extractor_phoenix_routes::signature).collect();
+    let rows: Vec<String> = shop.routes.iter().map(projections_extractor_phoenix_routing::signature).collect();
     assert_eq!(
         rows,
         [

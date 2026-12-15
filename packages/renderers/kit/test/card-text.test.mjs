@@ -347,7 +347,46 @@ test('header metrics reserve stable slots and show a struck old value, arrow and
   const markup = renderToStaticMarkup(createElement(HeaderMetrics, {text, diff: true, local: 1}))
   assert.match(markup, /data-card-icon="flask-conical"/u)
   assert.match(markup, /pk-svg-was[^>]*>1200<\/tspan><tspan[^>]*>\s*→\s*<\/tspan><tspan class="pk-svg-now"[^>]*>8<\/tspan> lines/u)
-  assert.match(markup, /text-anchor="start">2 tests/u)
+  assert.match(markup, /text-anchor="end">2 tests/u)
+})
+
+test("the last header metric ends at the card's right text inset, with or without a glyph, in the diff and while scrubbing", async () => {
+  const {createElement} = await import('react')
+  const {renderToStaticMarkup} = await import('react-dom/server')
+  const {cardLinesLayout} = await import('../dist/react/graph-canvas/card-lines.js')
+  const {HeaderMetrics} = await import('../dist/react/graph-canvas/header-metrics.js')
+  const {placeMetrics} = await import('../dist/card-metrics.js')
+  const before = one({data: {lines: '1K', tests: 0}}).after
+  const after = one({data: {lines: '1.1K', tests: 0}}).after
+  const row = {before, after}
+  const glyphs = {lines: undefined, tests: 'flask-conical'}
+  for (const last of ['tests', 'lines']) {
+    const order = last === 'tests' ? ['lines', 'tests'] : ['tests', 'lines']
+    const metrics = item => order.map(field => ({value: item.data[field], unit: field, icon: glyphs[field]}))
+    const drawing = {props: {metrics, textScale: 1}, kindOf: () => undefined}
+    const width = 320
+    const inset = width / 2 - cardTextMetrics.inset
+    for (const [diff, local] of [
+      [true, 1],
+      [false, 0],
+      [false, 0.5],
+      [false, 1],
+    ]) {
+      const text = cardLinesLayout({...row, local, width, height: 60}, after, drawing, diff)
+      const markup = renderToStaticMarkup(createElement(HeaderMetrics, {text, diff, local}))
+      const groups = markup.split('<g data-card-metric=').slice(1)
+      const anchors = [...groups.at(-1).matchAll(/<text[^>]* x="([^"]+)"[^>]* text-anchor="([^"]+)"/gu)]
+      assert.ok(anchors.length > 0, `${last}: no text in ${groups.at(-1)}`)
+      for (const [, x, anchor] of anchors) assert.deepEqual([Number(x), anchor], [inset, 'end'], `${last} last, diff ${diff}, ${local}`)
+    }
+    // Measured widths place the slots, the glyph just before its text, each slot a detail gap from the next.
+    const {slots} = cardLinesLayout({...row, local: 0, width: 320, height: 60}, after, drawing, false).metrics
+    const placed = placeMetrics(slots, 100, [30, 40])
+    assert.equal(placed[1].textRight, 100)
+    assert.equal(placed[1].glyphX, 100 - (40 + (slots[1].glyph ? cardIconRoom : 0)))
+    assert.equal(placed[0].textRight, placed[1].glyphX - cardTextMetrics.detailGap)
+    assert.equal(placed[0].glyphX, placed[0].textRight - (30 + (slots[0].glyph ? cardIconRoom : 0)))
+  }
 })
 
 test('sparse metrics sharing a unit retain their field identity and tolerant changes stay neutral', async () => {

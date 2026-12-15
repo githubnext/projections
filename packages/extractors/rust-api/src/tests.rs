@@ -1,6 +1,11 @@
 //! The extractor's runs of Cargo, against fixture rustdoc JSON.
 
 use super::*;
+
+/// The built-in's composition.
+fn collect(cx: &Context) -> Result<Value> {
+    extract(cx, defaults())
+}
 use projections_extractor_sdk::{Output, testing};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -28,7 +33,7 @@ fn context(root: &Path, definition: Value, stable: bool, runs: Arc<Mutex<Vec<Run
         fs::create_dir_all(Path::new(target).join("doc"))?;
         fs::write(
             Path::new(target).join("doc/fixture.json"),
-            include_str!("../tests/fixtures/minimal.json"),
+            include_str!("../../rust-public-api/tests/fixtures/minimal.json"),
         )?;
         Ok(Output {
             stdout: String::new(),
@@ -55,7 +60,7 @@ fn scratch_root() -> PathBuf {
 fn runs_cargo_rustdoc_with_the_selected_toolchain_and_reads_its_json() {
     let root = scratch_root();
     let runs = Arc::default();
-    let definition = json!({"id": "api", "extractor": ID, "inputs": {"toolchain": "nightly-2026-09-17", "features": ["serde"], "noDefaultFeatures": true,
+    let definition = json!({"id": "api", "extractor": EXTRACTOR, "inputs": {"toolchain": "nightly-2026-09-17", "features": ["serde"], "noDefaultFeatures": true,
         "rustflags": ["--cfg", "acme_unstable"], "rustdocflags": ["--cfg", "docsrs", "--cfg", "acme_unstable"]}});
     let extraction = collect(&context(&root, definition, false, Arc::clone(&runs))).unwrap();
     assert_eq!(extraction["metadata"]["ecosystem"], "rust");
@@ -87,7 +92,7 @@ fn a_workspace_members_evidence_is_relative_to_the_workspace_root() {
     fs::write(root.join("crates/fixture/Cargo.toml"), "[package]\nname = \"fixture\"\n").unwrap();
     let runs: Arc<Mutex<Vec<Run>>> = Arc::default();
     // Cargo runs rustdoc in the workspace root, so the span is `src/lib.rs` there, not under the member.
-    let definition = json!({"id": "api", "extractor": ID, "inputs": {"manifestPath": "crates/fixture/Cargo.toml"}});
+    let definition = json!({"id": "api", "extractor": EXTRACTOR, "inputs": {"manifestPath": "crates/fixture/Cargo.toml"}});
     let extraction = collect(&context(&root, definition, false, Arc::clone(&runs))).unwrap();
     let hello = extraction["entities"]
         .as_array()
@@ -105,7 +110,7 @@ fn a_workspace_members_evidence_is_relative_to_the_workspace_root() {
 #[test]
 fn a_stable_toolchain_reports_the_nightly_requirement() {
     let root = scratch_root();
-    let definition = json!({"id": "api", "extractor": ID, "inputs": {}});
+    let definition = json!({"id": "api", "extractor": EXTRACTOR, "inputs": {}});
     let error = format!("{:#}", collect(&context(&root, definition, true, Arc::default())).unwrap_err());
     assert!(error.contains("requires a nightly toolchain"), "{error}");
     fs::remove_dir_all(root).unwrap();
@@ -116,7 +121,7 @@ fn a_revision_without_the_package_has_no_api_and_runs_nothing() {
     let root = scratch_root();
     let runs: Arc<Mutex<Vec<Run>>> = Arc::default();
     // A crate a change adds: the workspace is there, the package isn't yet.
-    let definition = json!({"id": "api", "extractor": ID, "inputs": {"toolchain": "nightly", "package": "acme-new"}});
+    let definition = json!({"id": "api", "extractor": EXTRACTOR, "inputs": {"toolchain": "nightly", "package": "acme-new"}});
     let cx = context(&root, definition, false, Arc::clone(&runs));
     let extraction = cx.finish(collect(&cx).unwrap()).unwrap();
     assert_eq!(extraction["entities"], json!([]));
@@ -125,7 +130,7 @@ fn a_revision_without_the_package_has_no_api_and_runs_nothing() {
     projections_extractor_sdk::normalize_extraction(&extraction).unwrap();
     assert!(runs.lock().unwrap().is_empty());
     // Without the manifest, the whole crate is absent.
-    let definition = json!({"id": "api", "extractor": ID, "inputs": {"manifestPath": "missing/Cargo.toml"}});
+    let definition = json!({"id": "api", "extractor": EXTRACTOR, "inputs": {"manifestPath": "missing/Cargo.toml"}});
     let cx = context(&root, definition, false, Arc::clone(&runs));
     let extraction = cx.finish(collect(&cx).unwrap()).unwrap();
     assert_eq!(
@@ -135,7 +140,7 @@ fn a_revision_without_the_package_has_no_api_and_runs_nothing() {
     // The package is declared, in either quotes: cargo runs for it.
     fs::create_dir_all(root.join("crates/new")).unwrap();
     fs::write(root.join("crates/new/Cargo.toml"), "[package]\nname = 'acme-new' # added\n").unwrap();
-    let definition = json!({"id": "api", "extractor": ID, "inputs": {"toolchain": "nightly", "package": "acme-new"}});
+    let definition = json!({"id": "api", "extractor": EXTRACTOR, "inputs": {"toolchain": "nightly", "package": "acme-new"}});
     collect(&context(&root, definition, false, Arc::clone(&runs))).unwrap();
     assert!(runs.lock().unwrap()[0].0.windows(2).any(|pair| pair == ["--package", "acme-new"]));
     assert_eq!(package_name("[workspace]\n[dependencies]\nname = \"x\"\n"), None);
@@ -194,7 +199,8 @@ fn workspace(root: &Path, definition: Value, member: bool, documented: bool, run
 fn glob_re_exports_of_another_crate_document_it_with_the_features_cargo_resolves() {
     let root = scratch_root();
     let runs: Arc<Mutex<Vec<Run>>> = Arc::default();
-    let definition = json!({"id": "api", "extractor": ID, "inputs": {"toolchain": "nightly", "package": "facade", "features": ["serde"]}});
+    let definition =
+        json!({"id": "api", "extractor": EXTRACTOR, "inputs": {"toolchain": "nightly", "package": "facade", "features": ["serde"]}});
     let extraction = collect(&workspace(&root, definition, true, true, Arc::clone(&runs))).unwrap();
     assert!(
         extraction["entities"]
@@ -224,7 +230,7 @@ fn a_crate_that_cannot_be_documented_leaves_its_glob_re_export_as_a_limitation()
     let root = scratch_root();
     let runs: Arc<Mutex<Vec<Run>>> = Arc::default();
     // No `inputs.package`, as for a virtual manifest's default member: `cargo metadata` has no root to start from.
-    let definition = json!({"id": "api", "extractor": ID, "inputs": {"toolchain": "nightly"}});
+    let definition = json!({"id": "api", "extractor": EXTRACTOR, "inputs": {"toolchain": "nightly"}});
     let extraction = collect(&workspace(&root, definition, false, false, Arc::clone(&runs))).unwrap();
     assert!(
         extraction["entities"]
@@ -250,7 +256,7 @@ fn a_crate_that_cannot_be_documented_leaves_its_glob_re_export_as_a_limitation()
 fn named_workspace(root: &Path, facade: Value, serve_document: Value, runs: Arc<Mutex<Vec<Run>>>) -> Context {
     fs::write(root.join("Cargo.toml"), "[package]\nname = \"facade\"\n").unwrap();
     let workspace = root.to_path_buf();
-    let definition = json!({"id": "api", "extractor": ID, "inputs": {"toolchain": "nightly", "package": "facade"}});
+    let definition = json!({"id": "api", "extractor": EXTRACTOR, "inputs": {"toolchain": "nightly", "package": "facade"}});
     testing::trusted(root, definition).with_tools(move |call| {
         let argv = call.argv.to_vec();
         runs.lock().unwrap().push((argv.clone(), call.environment.clone()));
@@ -378,10 +384,4 @@ fn a_named_re_export_of_a_registry_crate_a_glob_documents_expands() {
         .count();
     assert_eq!(documented, 1);
     fs::remove_dir_all(root).unwrap();
-}
-
-#[test]
-fn importing_rustdoc_json_needs_no_trust() {
-    assert!(!requires_trust(&json!({"rustdocJson": "api.json"})));
-    assert!(requires_trust(&json!({})));
 }

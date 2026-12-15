@@ -2110,10 +2110,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-rust-api"
+version = "0.7.0-rc.2"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+]
+
+[[package]]
 name = "projections-extractor-rust-public-api"
 version = "0.7.0-rc.2"
 dependencies = [
  "anyhow",
+ "projections-extractor-rust-api",
  "projections-extractor-sdk",
  "serde_json",
 ]

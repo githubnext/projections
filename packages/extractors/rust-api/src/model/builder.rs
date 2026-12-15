@@ -36,6 +36,8 @@ pub(super) struct Builder<'a> {
     pub(super) emitted: BTreeMap<String, String>,
     /// What the extraction can't show, such as a glob re-export of a crate without rustdoc JSON.
     pub(super) limitations: BTreeSet<String>,
+    /// The rustdoc item each entity is drawn from: its document (0 for the crate's, then its dependencies') and ID.
+    pub(super) sources: BTreeMap<String, (usize, String)>,
 }
 
 /// An item being emitted: its entity ID, its parent's, its name, the item and its inner value.
@@ -156,6 +158,9 @@ impl<'a> Builder<'a> {
             "data": {"signature": signature, "contract": contract}, "confidence": "authoritative"});
         if let Some(evidence) = self.evidence(item) {
             entity["evidence"] = evidence;
+        }
+        if let Ok(item_id) = key(&item["id"]) {
+            self.sources.insert(id.to_owned(), (self.current, item_id));
         }
         self.entities.insert(id.to_owned(), entity);
     }

@@ -42,6 +42,20 @@ pub struct Dependency {
 /// the directory (relative to the repository root) span file names are
 /// relative to.
 pub fn api(document: &Value, dependencies: &[Dependency], base: &str) -> Result<Value> {
+    Ok(convert(document, dependencies, base)?.extraction)
+}
+
+/// An extraction converted from rustdoc JSON, with the item each entity is drawn from.
+pub struct Converted {
+    /// The `api/v0` extraction.
+    pub extraction: Value,
+    /// Each entity's rustdoc item, by entity ID: its document (0 for the crate's, then its dependencies' in order) and
+    /// the item's ID in that document's `index`.
+    pub sources: BTreeMap<String, (usize, String)>,
+}
+
+/// [`api`], with the rustdoc item each entity is drawn from.
+pub fn convert(document: &Value, dependencies: &[Dependency], base: &str) -> Result<Converted> {
     let version = format_version(document)?;
     let mut documents = vec![read(document)?];
     let mut links = BTreeMap::new();
@@ -67,6 +81,7 @@ pub fn api(document: &Value, dependencies: &[Dependency], base: &str) -> Result<
         relationships: Vec::new(),
         emitted: BTreeMap::new(),
         limitations: BTreeSet::new(),
+        sources: BTreeMap::new(),
     };
     for document in 0..builder.documents.len() {
         let root = builder.documents[document].root.clone();
@@ -97,7 +112,10 @@ pub fn api(document: &Value, dependencies: &[Dependency], base: &str) -> Result<
     if !builder.limitations.is_empty() {
         metadata["limitations"] = json!(builder.limitations);
     }
-    Ok(extraction("api/v0", entities, relationships, Some(metadata)))
+    Ok(Converted {
+        extraction: extraction("api/v0", entities, relationships, Some(metadata)),
+        sources: builder.sources,
+    })
 }
 
 /// The other crates a document's public glob re-exports (`pub use other::*`,

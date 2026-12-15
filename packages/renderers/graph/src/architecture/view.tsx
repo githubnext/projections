@@ -149,7 +149,8 @@ export function ArchitectureRenderer(props: RendererProps) {
   const noun = useKindNoun()
   // What each entry point reaches is a fact of the whole document, not of the items the Changes scope lays out: the
   // reach view reads every item (`scope.all`), and a comparison lists the entry points whose reach changed.
-  const reach = useReachTable(props.scope?.all ?? model)
+  const whole = props.scope?.all ?? model
+  const reach = useReachTable(whole)
   // What the reach view lists, the overview folds sooner (`listedKindFoldMinimum`).
   const listed = useMemo(() => new Set(reach ? [boundaryKind] : []), [reach])
   const view = useMemo(
@@ -160,7 +161,7 @@ export function ArchitectureRenderer(props: RendererProps) {
   const synthetic = useMemo(() => (id: string) => view.synthetic.has(id), [view])
   const compact = useMemo(() => (row: {id: string}) => view.synthetic.has(row.id), [view])
   const prose = useMemo(() => (entity: Entity) => view.synthetic.has(entity.id), [view])
-  const dossier = useDossier(props.scope?.all ?? model, model, props.controls, view.synthetic, noun, locale, props.kindIcons)
+  const dossier = useDossier(whole, model, props.controls, view.synthetic, noun, locale, props.kindIcons)
   const phrase = use(DefinedFieldPhrases)
   const comparison = comparisonOf(props.init)
   const describeStatus = useMemo(() => architectureStatus(phrase, comparison), [phrase, comparison])

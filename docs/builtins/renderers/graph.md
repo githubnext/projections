@@ -138,15 +138,11 @@ control. A resource an `#if` branch adds says when it applies under its name
 (`when !UsePostgreSQL && UseSqlServer`), unless the **Subtitle** control names
 another field.
 
-A boundary drawn round a single card whose label already says the boundary's (a
-route group `/healthz` round only `GET /healthz`) has no frame: the card is
-drawn alone. That includes a boundary the Changes scope draws round one changed
-card. A comparison counts the cards of both revisions together, so the frame
-never comes and goes as the comparison plays. A boundary that changed other than
-by arriving or leaving with its card (modified, or added or removed round an
-unchanged card) keeps its frame, so its change shows. The boundary is still in
-the data, and the host's selection, hover, filters and annotations of it find
-its card.
+A single card that names its boundary (`GET /healthz` in `/healthz`) needs no
+frame, even in Changes scope. Both revisions count together so the frame stays
+stable during playback. A modified boundary, or one added or removed around an
+unchanged card, keeps its frame. Selection, hover, filters and annotations still
+find an unframed boundary through its card.
 
 Single revisions with up to 60 components render fully expanded; larger graphs
 open at the 8 px text floor on the top row so you can scroll without clicking
@@ -350,21 +346,16 @@ the canvas:
 - **Tags** renders values last as a quiet monospace line without pill borders
   (for example, where a component runs).
 
-In **Diff** mode, a modified card only lists `data` changes that aren't already
-shown inline (size, metrics, badges, labels, highlights, and tags display their
-own diffs), summarizing nested object changes in one line
-(`2 more fields changed`) with full details in the host's details panel. A list
-that changed in one or two places shows each place by its path
-(`payload[5].type: string → number`), and a value too long for the card shows
-only the part that changed, with `…` for the rest. A modified relationship's
-changes are listed on the card it points to, led by the card it comes from, and
-by its kind when relationships of more than one kind join the same two cards
-(`← webfrontend (waits for) conditional`), so an Aspire resource's reference and
-wait for another read apart. Relationships carry no labels, except where
-relationships of more than one kind join two cards: they are drawn as one arrow
-labelled with each kind (`references · waits for`), in the words the
-extraction's vocabulary declares, or, where they changed differently, as an
-arrow and a label each.
+In **Diff**, cards list only changes not shown inline. Nested objects get a
+summary (`2 more fields changed`); the details panel shows the rest. Lists with
+one or two edits show paths (`payload[5].type: string → number`). Long values
+keep the changed part and replace the rest with `…`.
+
+The target card shows relationship changes by source
+(`← webfrontend (waits for) conditional`). Only multiple kinds between the same
+cards need labels. They share an arrow labelled with the declared vocabulary
+(`references · waits for`) unless they changed differently, in which case each
+gets its own arrow and label.
 
 - **Color by** adds a colored accent stripe along each card's leading edge based
   on its kind or a field value (booleans show the field name or `not <field>`).

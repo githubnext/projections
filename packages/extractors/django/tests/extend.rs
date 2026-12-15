@@ -2,7 +2,7 @@
 //! on top of the built-in's default composition, through the public library alone, without changing the built-in. Its
 //! pass is the example the README's "Extending" section shows.
 
-use projections_extractor_django::{Operation, PASS_STATE, Pass, Passes, defaults, extract};
+use projections_extractor_django::{Operation, PASS_MIGRATIONS, PASS_STATE, Pass, Passes, defaults, extract};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::fs;
@@ -148,4 +148,52 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
         error.contains("a pass after `operations`") && error.contains("files, migrations, state, entities"),
         "{error}"
     );
+}
+
+/// A migration's own operation class that shares its name with one of Django's.
+const LOCAL: &str = "from django.db import migrations, models
+
+
+class AddField(migrations.operations.base.Operation):
+    def state_forwards(self, app_label, state):
+        pass
+
+
+class Migration(migrations.Migration):
+    dependencies = [('ledger', '0001_initial')]
+    operations = [
+        AddField('entry', 'note', models.TextField()),
+    ]
+";
+
+#[test]
+fn a_migrations_own_class_named_like_djangos_stays_opaque() {
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path().canonicalize().unwrap();
+    write(&root, "ledger/migrations/__init__.py", "");
+    write(&root, "ledger/migrations/0001_initial.py", INITIAL);
+    write(&root, "ledger/migrations/0002_local.py", LOCAL);
+    let definition = json!({"id": "database", "extractor": "django-migrations", "inputs": {}});
+    let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
+    let extraction = testing::extract(&cx, |cx| extract(cx, defaults())).unwrap();
+    assert_eq!(
+        extraction["metadata"]["opaque"],
+        json!([{"kind": "operation", "detail": "AddField", "source": "ledger/migrations/0002_local.py", "line": 12}])
+    );
+    assert!(!entities(&extraction).keys().any(|id| id.ends_with("/note")));
+}
+
+/// The reader's parsed migrations are the core's to reuse: a pass after `migrations` that changes them orders them
+/// again with the same orderer.
+#[test]
+fn a_pass_reorders_the_migrations_with_the_public_orderer() {
+    let reorder = Pass::new("reorder", |database| {
+        let mut read = std::mem::take(&mut database.migrations);
+        read.reverse();
+        database.migrations = projections_extractor_django::migrations::order(read, &mut database.notes)?;
+        Ok(())
+    });
+    let built_in = extraction(compose());
+    let reordered = extraction(compose().after(PASS_MIGRATIONS, [reorder]));
+    assert_eq!(reordered, built_in);
 }

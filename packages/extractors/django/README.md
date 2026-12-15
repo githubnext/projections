@@ -40,17 +40,21 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   swappable models and custom field classes the inputs give.
 - Each `Migration` is read with its dependencies and its operations, every name
   in them resolved through the module's imports to a dotted path (a `Call` of an
-  `Expr::Name`), and ordered by its dependencies across apps.
+  `Expr::Name`), and ordered by its dependencies across apps. Both are public
+  for a pass to reuse: `python::parse` reads a module's imports, assignments and
+  classes, `migrations::read` a migration from its source, and
+  `migrations::order` orders migrations again after a pass changes them.
 - A `State` is what the migrations build, as Django's `state_forwards` builds
   it: each `Model` with its `Field`s, options and `Item`s (indexes and
   constraints), the extensions created, and what is `Opaque` (SQL, Python code,
   operations it doesn't know).
 - `Operations` is how calls are replayed into the state: `Operations::django()`
   is Django's operations and its PostgreSQL extensions', by class name; a
-  project's own or another library's is defined by its dotted path. An
-  `Operation` replays an `Op` (its `call`, the `app`, the `migration`, its
-  `origin`) into the `State`: with the state's own replays (`create_model`,
-  `add_field`, `add_item`, … are public), or by standing for Django operations:
+  project's own or another library's is defined by its dotted path (a
+  migration's own class named like one of Django's stays opaque). An `Operation`
+  replays an `Op` (its `call`, the `app`, the `migration`, its `origin`) into
+  the `State`: with the state's own replays (`create_model`, `add_field`,
+  `add_item`, … are public), or by standing for Django operations:
   `Op::expand(state, python)` replays the operations `python` writes (a list's
   items, with `migrations` and `models` imported from `django.db`) at the
   operation's line. A call `operations` lacks is listed in `metadata.opaque`.

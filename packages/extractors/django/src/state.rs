@@ -440,7 +440,9 @@ impl State {
             return;
         };
         let origin = Self::origin(migration, call);
-        let kind = operation(call).or_else(|| path(&call.function));
+        // Django's operations by their class name, when the call is Django's; any other by its dotted path, so a
+        // migration's own class that shares a name with one of Django's (`AddField`) is never replayed as Django's.
+        let kind = operation(call).or_else(|| path(&call.function).filter(|path| path.contains('.')));
         let Some((kind, replay)) = kind.and_then(|kind| operations.get(kind).map(|replay| (kind, replay.clone()))) else {
             self.opaque("operation", render(&call.function), origin);
             return;

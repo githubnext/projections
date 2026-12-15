@@ -39,9 +39,9 @@
 mod build;
 mod fields;
 mod lists;
-mod migrations;
+pub mod migrations;
 mod passes;
-mod python;
+pub mod python;
 mod state;
 mod swappable;
 

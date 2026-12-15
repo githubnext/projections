@@ -67,8 +67,8 @@ jobs:
           comparison-artifact-name: projections-comparison-${{ inputs.run-id }}
           retention-days: ${{ inputs.retention-days }}
           html: ${{ inputs.html }}
-          # compare's input is empty to hug the content.
-          max-width: ${{ inputs.max-width > 0 && inputs.max-width || '' }}
+          # Only 0 hugs the content (compare's empty); any other value reaches compare, which rejects a negative one.
+          max-width: ${{ inputs.max-width != 0 && inputs.max-width || '' }}
   publish:
     needs: compare
     if: needs.compare.outputs.skip == 'false' && needs.compare.outputs.notable == 'true' && inputs.snapshots-branch != ''

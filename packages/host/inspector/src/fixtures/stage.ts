@@ -20,6 +20,7 @@ import type {
 import {recordEvent} from './stage-events.js'
 import {StageProbe} from './stage-probe.js'
 import type {LayoutStore} from './layout-store.js'
+import {stallWatch} from './frame-stall.js'
 import {blank, frameEnvironment, presentation, sizeContainer, stageHighlighting, type PresentedEnvironment} from './stage-presentation.js'
 
 /**
@@ -333,7 +334,9 @@ export class Stage {
    * before then (it waits only so long, as a host may never resize it) painted for the old height, with its view placed
    * for that. A measurement of that paint would be wrong, and two of them taken at different heights would differ
    * (cards that seem to move with change status), so this never gives up and measures anyway: it fails after
-   * `arrivalLimitMs` instead. When the height arrives late, the renderer's paint at it is waited for too.
+   * `arrivalLimitMs` instead. When the height arrives late, the renderer's paint at it is waited for too. A frame laid
+   * out at a height its document doesn't have for a while is shown again: Chrome can stop delivering its frame's size to
+   * it for good (see `stallWatch`).
    */
   private async arrived(): Promise<void> {
     const frame = this.frame
@@ -341,6 +344,7 @@ export class Stage {
     const target = () => (this.filling ? frame.iframe.clientHeight : this.current.height)
     const deadline = performance.now() + arrivalLimitMs
     let late = false
+    const unstall = stallWatch(frame.iframe)
     for (;;) {
       const height = target()
       if (height === undefined) return
@@ -352,6 +356,7 @@ export class Stage {
         )
       }
       late = true
+      await unstall(inner)
       await new Promise(resolve => setTimeout(resolve, 50))
     }
     if (!late) return

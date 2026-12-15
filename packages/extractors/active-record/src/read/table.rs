@@ -2,7 +2,7 @@
 
 use super::columns::{block_statement, implicit_primary_key};
 use super::values::json;
-use super::{Constraint, ForeignKey, Schema, Table, first_name};
+use super::{Constraint, ForeignKey, Invocation, Schema, Table, first_name};
 use anyhow::Result;
 use projections_extractor_ruby_support::{Call, Expr, Kind, inflect::Inflections};
 use serde_json::{Map, Value, json};
@@ -17,7 +17,10 @@ const TABLE_OPTIONS: [(&str, &str); 6] = [
     ("unlogged", "unlogged"),
 ];
 
-pub(super) fn create_table(schema: &mut Schema, call: &Call, line: usize, inflections: &Inflections) -> Result<()> {
+/// `create_table "name" do |t| ... end`: a table, its columns, indexes and checks, and the foreign keys its references
+/// declare.
+pub fn create_table(schema: &mut Schema, invocation: &Invocation) -> Result<()> {
+    let (call, line, inflections) = (invocation.call, invocation.expr.line, invocation.inflections);
     let Some(name) = first_name(call) else {
         schema.skip(line, "create_table with a computed name");
         return Ok(());
@@ -127,31 +130,39 @@ pub(super) fn check(call: &Call, expression: Option<&Expr>, line: usize) -> Opti
     })
 }
 
-pub(super) fn add_index(schema: &mut Schema, expr: &Expr, call: &Call) {
+/// `add_index "table", ["column"]`: an index on a table the schema creates.
+pub fn add_index(schema: &mut Schema, invocation: &Invocation) -> Result<()> {
+    let (expr, call) = (invocation.expr, invocation.call);
     let mut args = call.positional();
     let (Some(table), target) = (args.next().and_then(Expr::name), args.next()) else {
-        return schema.skip(expr.line, &expr.text);
+        schema.skip(expr.line, &expr.text);
+        return Ok(());
     };
     match (index(table, call, target, expr.line), schema.table_mut(table)) {
         (Some(index), Some(table)) => table.constraints.push(index),
         _ => schema.skip(expr.line, &expr.text),
     }
+    Ok(())
 }
 
-pub(super) fn add_check_constraint(schema: &mut Schema, expr: &Expr, call: &Call) {
+/// `add_check_constraint "table", "expression"`: a check on a table the schema creates.
+pub fn add_check_constraint(schema: &mut Schema, invocation: &Invocation) -> Result<()> {
+    let (expr, call) = (invocation.expr, invocation.call);
     let mut args = call.positional();
     let (Some(table), expression) = (args.next().and_then(Expr::name), args.next()) else {
-        return schema.skip(expr.line, &expr.text);
+        schema.skip(expr.line, &expr.text);
+        return Ok(());
     };
     match (check(call, expression, expr.line), schema.table_mut(table)) {
         (Some(check), Some(table)) => table.constraints.push(check),
         _ => schema.skip(expr.line, &expr.text),
     }
+    Ok(())
 }
 
 /// A foreign key from `from` to `to`. Rails' defaults: the column is the
 /// singular target table name with `_id`, and the referenced column is `id`.
-pub(super) fn foreign_key(from: &str, to: &str, call: &Call, line: usize, inflections: &Inflections) -> Option<ForeignKey> {
+pub fn foreign_key(from: &str, to: &str, call: &Call, line: usize, inflections: &Inflections) -> Option<ForeignKey> {
     let columns = match call.option("column") {
         Some(column) => column.names()?,
         None => {
@@ -185,15 +196,18 @@ pub(super) fn foreign_key(from: &str, to: &str, call: &Call, line: usize, inflec
     })
 }
 
-pub(super) fn add_foreign_key(schema: &mut Schema, expr: &Expr, call: &Call, inflections: &Inflections) {
+/// `add_foreign_key "from", "to"`: a foreign key, by Rails' defaults where its options don't say.
+pub fn add_foreign_key(schema: &mut Schema, invocation: &Invocation) -> Result<()> {
+    let (expr, call) = (invocation.expr, invocation.call);
     let names: Vec<&str> = call.positional().filter_map(Expr::name).collect();
     match names.as_slice() {
-        [from, to] => match foreign_key(from, to, call, expr.line, inflections) {
+        [from, to] => match foreign_key(from, to, call, expr.line, invocation.inflections) {
             Some(key) => schema.foreign_keys.push(key),
             None => schema.skip(expr.line, &expr.text),
         },
         _ => schema.skip(expr.line, &expr.text),
     }
+    Ok(())
 }
 
 /// The options of a call that aren't read specially, as JSON.

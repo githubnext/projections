@@ -6,7 +6,7 @@
  */
 import {readFileSync, statSync} from 'node:fs'
 import {basename, dirname, join, resolve} from 'node:path'
-import {expect, test as base, type FrameLocator, type Locator, type Page} from '@playwright/test'
+import {expect, test as base, type FrameLocator, type Locator, type Page, type TestInfo} from '@playwright/test'
 import type {DefaultComparatorOptions, Comparison, Extraction} from '@githubnext/projections-schemas'
 import type {FilterPayload, RendererOptions} from '@githubnext/projections-renderer-sdk/protocol'
 import {type FixturesInspector, type InspectorOptions, startInspector} from './server.js'
@@ -175,14 +175,23 @@ export async function openStage(
   return retryingTransient(page, 'openStage', fresh => presentOnStage(page, inspector, request, fresh), {retried})
 }
 
+/** The running test, or `undefined` outside one, as in a script that presents scenarios itself (`test.info()` throws). */
+function runningTest(): TestInfo | undefined {
+  try {
+    return base.info()
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * Says that `what` was retried for a transient network error (`retryingTransient`): on the console, and as an annotation
- * of the test, which reports list.
+ * of the running test, if any, which reports list.
  */
 function retried(what: string, failures: readonly TransientFailure[]): void {
   const description = `${what} retried once in a fresh stage page after a transient network error: ${failures.join('; ')}`
   console.warn(description)
-  base.info().annotations.push({type: 'transient network error', description})
+  runningTest()?.annotations.push({type: 'transient network error', description})
 }
 
 /** `openStage`'s attempt: in a fresh stage page when `fresh`. */

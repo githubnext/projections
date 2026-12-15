@@ -148,26 +148,29 @@ for (const ui of ['default-ui', 'vs-code-ui']) {
     await expect(page.locator('.pk-svg-icon:not(:has(rect))')).toHaveCount(0)
     const cells = await page.locator('[data-gallery-variant]').evaluateAll((elements): VariantCell[] =>
       elements.map(cell => {
-        const name = cell.closest('[data-gallery-icon]')!.getAttribute('data-gallery-icon')!
-        const variant = cell.getAttribute('data-gallery-variant')!
-        const size = cell.getAttribute('data-gallery-size')!
+        const name = cell.closest('[data-gallery-icon]')?.getAttribute('data-gallery-icon') ?? ''
+        const asked = cell.getAttribute('data-gallery-variant') ?? ''
+        const size = cell.getAttribute('data-gallery-size') ?? ''
         const svg = cell.querySelector('.pk-svg-icon')
         if (svg) {
           // White where the icon paints; a black layer cuts the glyph out of the one under it.
           const images = svg.querySelectorAll('mask image').length
           const white = svg.querySelectorAll('mask image[filter]').length
           const composite = white < images ? 'exclude' : 'add'
-          const width = svg.querySelector('rect')!.getBoundingClientRect().width
-          return {name, variant: svg.getAttribute('data-icon-variant') ?? '', size, layers: images, composite, width}
+          const width = svg.querySelector('rect')?.getBoundingClientRect().width ?? 0
+          const drawn = svg.getAttribute('data-icon-variant') ?? ''
+          return {name, variant: drawn === asked ? drawn : `${asked} drawn ${drawn}`, size, layers: images, composite, width}
         }
-        const icon = cell.querySelector('[data-icon]')!
+        const icon = cell.querySelector('[data-icon]')
+        if (!icon) return {name, variant: asked, size, layers: 0, composite: '', width: 0}
         const style = getComputedStyle(icon)
+        const drawn = icon.getAttribute('data-icon-variant') ?? ''
         return {
           name,
-          variant: icon.getAttribute('data-icon-variant') ?? '',
+          variant: drawn === asked ? drawn : `${asked} drawn ${drawn}`,
           size,
           layers: style.maskImage.split('url(').length - 1,
-          composite: [...new Set(style.maskComposite.split(/,\s*/u))].join(),
+          composite: [...new Set(style.maskComposite.split(/,\s*/u))].join(','),
           width: icon.getBoundingClientRect().width,
         }
       }),

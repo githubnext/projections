@@ -13,7 +13,7 @@ import {Icon, SvgChangeStatus, SvgIcon} from '@githubnext/projections-renderer-k
 import {iconVariants, variantIconNames} from '@githubnext/projections-renderer-sdk/protocol'
 import type {IconEntry, IconGroup} from './icon-vocabulary.js'
 import {IconStyles} from './icon-styles.js'
-import {cardStatusLine, galleryColumns, iconSizes, variantSizes} from './constants.js'
+import {cardStatusLine, galleryColumns, iconSizes, variantSizes, variantSvgSize} from './constants.js'
 
 const noop = () => undefined
 
@@ -222,10 +222,11 @@ export function IconGallery({groups, panels, SummaryBar}: {groups: IconGroup[]; 
  * panel's theme. Generated from the SDK's lists, so an icon added without its variants shows here as missing.
  */
 export function IconVariantGallery({panels}: {panels: IconPanel[]}) {
-  const svgSize = variantSizes.at(-1)!
+  const [first] = panels
+  if (!first) return null
   return (
     <IconStyles>
-      <RootIconTokens theme={panels[0]!.theme}>
+      <RootIconTokens theme={first.theme}>
         <div className="sb-icon-panels">
           {panels.map(panel => (
             <Fragment key={panel.id}>
@@ -262,8 +263,8 @@ export function IconVariantGallery({panels}: {panels: IconPanel[]}) {
                               ))}
                               <td data-gallery-variant={variant} data-gallery-size="svg">
                                 <Kit>
-                                  <svg className="sb-icon-card" width={svgSize} height={svgSize} aria-hidden="true">
-                                    <SvgIcon name={name} variant={variant} x={0} y={0} size={svgSize} />
+                                  <svg className="sb-icon-card" width={variantSvgSize} height={variantSvgSize} aria-hidden="true">
+                                    <SvgIcon name={name} variant={variant} x={0} y={0} size={variantSvgSize} />
                                   </svg>
                                 </Kit>
                               </td>

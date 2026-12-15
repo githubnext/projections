@@ -149,10 +149,17 @@
  */
 .api-declaration-head .api-route-name {
   display: flex;
-  align-items: flex-start;
+  align-items: stretch;
   gap: var(--projections-space-1);
   min-width: 0;
   flex: 0 1 auto;
+}
+/*
+ * The path's button is as tall as the route (the pill's box, a whole pixel round the row's line) and centres its one line
+ * in it, so a one-line row's text stays centred on its capitals; a name that wraps is taller, and starts by the pill.
+ */
+.api-declaration-head .api-route-name > .entity-link {
+  align-content: center;
 }
 .api-declaration-head .api-route-method {
   display: flex;

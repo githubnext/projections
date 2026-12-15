@@ -11,8 +11,12 @@
 .graph-node:has(> .node-emphasis) .node-section-fill.removed {
   fill: var(--projections-color-removed-inset);
 }
-.graph-node:has(> .node-emphasis) .node-section-fill.modified {
-  fill: var(--projections-color-modified-inset);
+/* Keep the same neutral body and inset whether or not a fact carries a change of its own. */
+.graph-node:has(> .node-section) > .node-emphasis.modified {
+  fill: none;
+}
+.graph-node:has(> .node-section):not(.pk-mixed-change) > .node-footer-band.modified {
+  fill: var(--amber-soft);
 }
 .graph-node:has(> .node-emphasis) .node-section-fill.renamed {
   fill: var(--projections-color-moved-inset);

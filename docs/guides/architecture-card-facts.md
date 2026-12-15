@@ -76,6 +76,10 @@ colors. Volatile values beyond tolerance still show a change.
 
 ## What changed
 
+Added and removed cards deepen their green or red tint in the fact band.
+Modified cards keep the body and facts neutral, with an amber edge, rule and
+light amber status footer. This leaves individual fact changes easy to see.
+
 The comparator gets the first word on added, removed and modified cards. The
 footer uses the first nonblank verdict in `metadata.interpretations` or
 `metadata.annotations`, keyed by change ID, then the change's `summary`. Both

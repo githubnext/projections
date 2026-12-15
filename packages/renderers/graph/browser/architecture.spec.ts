@@ -823,28 +823,33 @@ test('a long request flow verdict fits without changing the implementation-only 
   const handler = comparison.changes.find(change => change.status === 'modified')
   if (!handler) throw new Error('Expected an implementation change')
   const reason = 'behind new flag enable_experimental_bulk_order_processing_for_warehouse_accounts'
-  const colors = async (annotated: boolean) => {
+  const colors = async (annotated: boolean, withReach = false) => {
     const metadata = annotated ? {annotations: {[handler.id]: reason}} : {}
+    const revision = withReach ? fixture('go-request-flows-after') : after
+    const changes = withReach ? await compare(before, revision) : comparison
     const renderer = await openRenderer(page, {
       renderer: 'architecture',
       before,
-      after,
-      comparison: {...comparison, metadata},
+      after: revision,
+      comparison: {...changes, metadata},
       comparisonMode: 'diff',
       options: {reaches: true},
     })
     const card = renderer.frame.locator('.graph-node[data-entity-id$=".createOrder"]')
-    await expect(card.locator('.node-emphasis').first()).not.toHaveCSS('fill', 'none')
+    await expect(card.locator('.node-emphasis').first()).toHaveCSS('fill', 'none')
+    if (withReach) await expect(card.locator('.node-disc[data-change="added"]')).toHaveCount(1)
     if (annotated) {
       await expect(card.locator('.node-status text')).toHaveText(/^Modified · behind new flag .*…$/u)
       await expect(card.locator('.node-status title')).toHaveText(`Modified · ${reason}`)
       await expect(card).toHaveAttribute('aria-label', new RegExp(reason, 'u'))
     }
     return card
-      .locator('.node-emphasis, .node-section-fill, .node-footer-band')
+      .locator('.node-emphasis, .node-section-fill, .node-footer-band, .node-footer-rule')
       .evaluateAll(parts => parts.map(part => [getComputedStyle(part).fill, getComputedStyle(part).stroke]))
   }
-  expect(await colors(true)).toEqual(await colors(false))
+  const implementation = await colors(false)
+  expect(await colors(true)).toEqual(implementation)
+  expect(await colors(true, true)).toEqual(implementation)
 })
 
 test('a request flow card prefers the recorded verdict to the change sentence and inferred reach', async ({page}) => {

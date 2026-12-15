@@ -80,13 +80,21 @@ const hostDirectories: readonly (readonly [string, string])[] = [
 const hostPath = (directory: string): RegExp => new RegExp(`${directory.replaceAll(/[\\^$.*+?()[\]{}|]/gu, '\\$&')}[^\\s'"\x60]*`, 'gu')
 
 /**
+ * A host directory as a run may write it: as it is, and, on Windows, with each `\` doubled, as protocol prose escapes
+ * the compiler's text (`C:\\work`). The escaped form, the longer, comes first.
+ */
+const spellings = (directory: string): string[] => [...new Set([directory.replaceAll('\\', '\\\\'), directory])]
+
+/**
  * Host paths a run may name, as placeholders: the fixtures' random directories and the system's temporary directory
  * differ from run to run, and a path below one is written with `/`, whatever the platform's separator.
  */
 function placeless(text: string): string {
   let placed = text
   for (const [directory, placeholder] of hostDirectories) {
-    placed = placed.replaceAll(hostPath(directory), found => `${placeholder}${found.slice(directory.length).replaceAll('\\', '/')}`)
+    for (const spelled of spellings(directory)) {
+      placed = placed.replaceAll(hostPath(spelled), found => `${placeholder}${found.slice(spelled.length).replaceAll(/\\+/gu, '/')}`)
+    }
   }
   return placed.replaceAll(/\.(run|checkout|toolchain)-[\w-]+/gu, '.$1-<id>')
 }

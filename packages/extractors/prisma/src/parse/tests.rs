@@ -114,3 +114,20 @@ fn rejects_malformed_input_with_locations() {
     assert!(error("datasource db {\n  @@map(\"x\")\n}").contains("cannot have attributes"));
     assert!(error("model A {\n  a Int @default(12abc)\n}").contains("invalid number"));
 }
+
+#[test]
+fn documentation_comments_stay_with_what_they_document() {
+    let blocks = parse(
+        "/// A customer.\n///   @audited\nmodel Customer {\n  /// @pii\n  email String @unique // login\n\n  /// Not this one's.\n\n  name String\n}\n// plain\nenum Status {\n  /// Unpaid.\n  OPEN\n  PAID\n}\n",
+        "schema.prisma",
+        0,
+    )
+    .unwrap();
+    assert_eq!(blocks[0].docs, ["A customer.", "  @audited"]);
+    assert_eq!(blocks[0].fields[0].docs, ["@pii"]);
+    // A run of comments separated from a field by a blank line isn't its.
+    assert!(blocks[0].fields[1].docs.is_empty());
+    assert!(blocks[1].docs.is_empty());
+    assert_eq!(blocks[1].values[0].docs, ["Unpaid."]);
+    assert!(blocks[1].values[1].docs.is_empty());
+}

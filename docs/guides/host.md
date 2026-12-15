@@ -138,11 +138,13 @@ network listener—for the VS Code extension via the `request` method of
 | `GET /api/renderers` | Optional: `{"renderers": [names], "customRendererBase"?: "<prefix>"}`. A custom renderer for projection P is at `<prefix><P>/index.html?ref=<definition revision>`. |
 | `GET /renderers/<name>/index.html`, `renderer.json`, `index.json` | Built-in bundles from the Inspector's embedded assets, sent with the renderer policy |
 
-The Inspector's embedded assets also ship `packages/engine/` (the engine and
-default comparator Wasm and Worker) and `comparator/` (the comparator runtime
-Worker: `worker-entry.js`, `execute.js`, `abi.js`) as same-origin scripts. The
-host page's CSP needs `script-src 'self' 'wasm-unsafe-eval'` and
-`frame-src 'self'` (or `default-src 'self'`).
+The Inspector's embedded assets also ship `engine/` (the engine and default
+comparator Wasm, and the engine Worker: `worker-entry.js`, `wasm-transport.js`,
+`comparator-transport.js`, `transport.js` and `constants/worker.js`) and
+`comparator/` (the comparator runtime Worker: `worker-entry.js`, `execute.js`,
+`abi.js` and `constants/worker.js`) as same-origin scripts. The host page's CSP
+needs `script-src 'self' 'wasm-unsafe-eval'` and `frame-src 'self'` (or
+`default-src 'self'`).
 
 **Fixtures mode** (`projections serve --stdio --fixtures`) adds two endpoints:
 `GET /api/fixtures` returns validated scenarios, inline extractions, and

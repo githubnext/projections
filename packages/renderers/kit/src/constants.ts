@@ -83,6 +83,15 @@ export const emphasisThresholds = {drawn: 0.01, announced: 0.05, present: 0.001}
 export const arrowHeadLength = 8.5
 /** Radius of the head's rounded corners. */
 export const arrowHeadCornerRadius = 1.25
+/**
+ * Shrinking an equilateral triangle by a distance on every side shortens its height by this many times it: the
+ * arrowhead's inner outline is the head shrunk by its corner radius.
+ */
+export const insetHeightFactor = 3
+/** √3: an equilateral triangle's height is √3/2 of its side, and its half base its height over √3. */
+export const rootThree = Math.sqrt(3)
+/** The side of `arrowheadPath`'s arrowhead by default. */
+export const arrowheadSide = 7
 
 // card-icons.ts
 
@@ -185,10 +194,24 @@ export const cutCardMargin = 8
 
 export const clearance = 12
 
+// emphasis.ts and zoom.ts
+
+/** Values written into CSS or a style (an emphasis's stroke weight, the dot grid's opacity) are rounded to a thousandth. */
+export const cssPrecision = 1000
+/** A `color-mix` share is a percentage of this whole, and a `vh` length a hundredth of the viewport's height. */
+export const percentWhole = 100
+
 // emphasis.ts
 
 /** How much heavier than a border a graph's relationship line is drawn, at rest: every graph renderer's edges. */
 export const graphEdgeWeight = 1.4
+
+// motion.ts
+
+/** The easing polynomials' coefficients, by term: smoothstep is 3t² − 2t³ (`two` is literal), settle 6t² − 8t³ + 3t⁴, smootherstep 6t⁵ − 15t⁴ + 10t³. */
+export const smoothstepTerms = {t2: 3} as const
+export const settleTerms = {t2: 6, t3: 8, t4: 3} as const
+export const smootherstepTerms = {t5: 6, t4: 15, t3: 10} as const
 
 // fit.ts
 
@@ -197,8 +220,28 @@ export const contentMinimumCap = 360
 /** The space kept between a fitted drawing and a cover above it, CSS px. */
 export const coverGap = 8
 
+// fit.ts (continued)
+
+/** The padding `fitPadding`, `fitPaddingDown` and a fit keep round content by default, CSS px. */
+export const defaultFitPadding = 16
+/** A stage cover is written as four numbers: x, y, width and height. */
+export const coverRectValues = 4
+/** How many times `coveredPadding` raises the padding at both ends before it keeps it: it settles in a few. */
+export const coveredPaddingSteps = 4
+
 // graph-canvas/badges.ts
 
+/** The widest a badge makes a graph's cards: this many times the card range's most. */
+export const badgeWidthGrowth = 1.5
+/** A card widened for a badge is rounded up to a multiple of this. */
+export const badgeWidthStep = 4
+
+// graph-canvas/edges.ts
+
+/** A card's drawn scale at its presence: `least` at none, growing by `growth` to full size at full (`cardBox`). */
+export const presenceScale = {least: 0.9, growth: 0.1} as const
+/** The points that move together at a route's target end as its card scales: the arrowhead's lead-in segment and the handle before it. */
+export const leadInPoints = 5
 /**
  * A pill around one line of card text at the type scale's default size (12), aligned optically rather than by its box:
  * the space above a capital E's top, below its baseline, left of its stem and right of a last capital H's right stem is
@@ -307,6 +350,21 @@ export const heldLineSweepMost = 240
  * the mix, so their difference over the mixes between them is each control point's whole move.
  */
 export const heldTravelMixes = [0.25, 0.75] as const
+
+// graph-transition (several)
+
+/** A scrubbed transition is checked at every fortieth of its move: a route that clips a card for that long is seen doing it. */
+export const scrubSamples = 40
+/** How far apart a morphed route is sampled to check it against cards. */
+export const morphSampleSpacing = 4
+/** A morph may turn this many degrees more than either end does, and slant a run this much longer, before it counts as wiggling. */
+export const wiggleSlack = {degrees: 5, slant: 12} as const
+/** While cards close a gap, a morphed route's bend keeps at least this much of the span straight. */
+export const bendRoom = 4
+/** A redrawn route fades out over the first `share` of the move and back in from `inFrom`, absent in between. */
+export const redrawFade = {inFrom: 0.65, share: 0.35} as const
+/** A straight stretch slanted by more than this many degrees off both the axis and across it is a diagonal (`longestDiagonal`). */
+export const diagonalDegrees = 3
 
 // graph-transition/crossing.ts
 
@@ -722,6 +780,12 @@ export const portSpacings: readonly number[] = [portSpacing, 12, 8, 6]
 /** Least distance from a port to the corners of its side. */
 export const portInset = 16
 
+// routes/crossings.ts
+
+/** Each segment's bounds take this many slots in a sampled route's `bounds`, in this order. */
+export const boundsStride = 4
+export const boundsSlot = {left: 0, right: 1, top: 2, bottom: 3} as const
+
 // routes/s-bend.ts
 
 /**
@@ -741,6 +805,20 @@ export const shortestStretch = 0.5
 
 /** Space between the crossing runs of S routes that share a gap and would otherwise lie on one another. */
 export const trackSpacing = 10
+// routes/s-bend.ts (arcs) and routes/turns.ts
+
+/**
+ * A circular arc turning by an angle is drawn as a cubic whose handles are (4/3) · tan(angle / 4) of its radius: the
+ * standard approximation.
+ */
+export const arcHandleFactor = 4 / 3
+export const arcAngleParts = 4
+/** The most room an S's middle keeps from either end of its band, so both turns fit however far a track moves it. */
+export const sBendMargin = 4
+/** Degrees in a half turn, to read a turn in radians as degrees. */
+export const halfTurnDegrees = 180
+/** Runs of turns smaller than this many degrees in all are the imperceptible bends of a nearly straight stretch (`inflections`). */
+export const inflectionThreshold = 3
 
 // splines.ts
 
@@ -767,6 +845,8 @@ export const floorTolerancePx = 0.05
  * out between `fade.from` and `fade.to` CSS px apart, before it is dense enough to be noise.
  */
 export const dotGridSpacing = {units: 16, fade: {from: 10, to: 5}}
+/** A zoom is rounded to a millionth, so stepping in and back out lands exactly where it began. */
+export const zoomPrecision = 1e6
 
 /**
  * How near a shared point two routes converging on one card may pass without crossing there (`routesCross`'s

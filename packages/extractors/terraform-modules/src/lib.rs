@@ -1,32 +1,19 @@
-//! Terraform modules as their code declares them, read from `.tf` files.
+//! Terraform modules: the resources, data sources, module calls, variables, outputs and locals a repository's
+//! Terraform modules declare in `.tf` files, and the references between them, read without a plan.
 //!
-//! Every directory with `.tf` files is a module: the root, `modules/*`,
-//! examples and wrappers alike. A module's resources, data sources, module
-//! calls, variables, outputs and locals are entities, joined by the references
-//! its expressions make. Nothing runs: no Terraform, no providers, no network;
-//! the files are parsed with `hcl-edit`. This is what the code declares, not
-//! what a plan would change (that is `terraform-infrastructure`). See
-//! `docs/models/infrastructure-model.md`.
-
-mod configuration;
-mod expressions;
-mod graph;
-mod references;
-mod values;
+//! The built-in is composable (see docs/design/decomposable-built-ins.md): everything it extracts is the public
+//! `projections-extractor-terraform-configuration` library, and its extraction is that library's default composition,
+//! `extract(cx, defaults())`, as a custom extractor that composes its own conventions on top runs it. This crate only
+//! describes it.
 
 use anyhow::Result;
-use projections_extractor_sdk::{Access, Context, Descriptor, Determinism, Trust, globs};
+use projections_extractor_sdk::{Access, Context, Descriptor, Determinism, Trust};
+use projections_extractor_terraform_configuration::{defaults, extract};
 use serde_json::{Value, json};
 
-pub use configuration::configures_root;
+pub use projections_extractor_terraform_configuration::{VOCABULARY, configures_root};
 
 pub const ID: &str = "terraform-modules";
-
-/// The vocabulary every extraction declares, defined in `docs/models/infrastructure-model.md`.
-pub const VOCABULARY: &str = "infrastructure/v0";
-
-/// Files never read: modules `terraform init` downloaded.
-const DEFAULT_EXCLUDES: [&str; 1] = ["**/.terraform/**"];
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -62,26 +49,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     if include.is_empty() { under(".", &["**/*.tf"]) } else { include }
 }
 
+/// The default composition of the `terraform-configuration` library's passes.
 pub fn collect(cx: &Context) -> Result<Value> {
-    let inputs = &cx.definition()["inputs"];
-    let include = globs(inputs.get("include").filter(|value| !value.is_null()), "inputs.include")?;
-    let mut exclude = globs(inputs.get("exclude").filter(|value| !value.is_null()), "inputs.exclude")?;
-    exclude.extend(globs(Some(&json!(DEFAULT_EXCLUDES)), "default excludes")?);
-    let files: Vec<&str> = cx
-        .files()?
-        .iter()
-        .map(String::as_str)
-        .filter(|file| file.ends_with(".tf"))
-        .filter(|file| include.is_empty() || include.iter().any(|glob| glob.is_match(file)))
-        .filter(|file| !exclude.iter().any(|glob| glob.is_match(file)))
-        .collect();
-    let configuration = configuration::read(&files, |file| cx.read_source(file))?;
-    let mut extraction = graph::graph(&configuration);
-    extraction["vocabularies"] = json!([VOCABULARY]);
-    // The repository is what it describes, so it is always present.
-    extraction["presence"] = json!("present");
-    Ok(extraction)
+    extract(cx, defaults())
 }
-
-#[cfg(test)]
-mod tests;

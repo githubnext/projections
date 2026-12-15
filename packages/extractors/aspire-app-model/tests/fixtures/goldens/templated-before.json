@@ -1,0 +1,392 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "directory": "src/AppHost",
+        "files": [
+          "src/AppHost/Program.cs"
+        ],
+        "project": "src/AppHost/AppHost.csproj"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "source": "src/AppHost/Program.cs"
+        }
+      ],
+      "id": "app-host:src/AppHost",
+      "kind": "app-host",
+      "label": "AppHost"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "condition": "UsePostgres",
+        "conditional": true,
+        "method": "AddDatabase"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 5
+          },
+          "source": "src/AppHost/Program.cs"
+        }
+      ],
+      "id": "src/AppHost:TemplateDb [UsePostgres]",
+      "kind": "database",
+      "label": "TemplateDb [UsePostgres]"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "condition": "!UsePostgres && UseSqlServer",
+        "conditional": true,
+        "method": "AddDatabase"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 8
+          },
+          "source": "src/AppHost/Program.cs"
+        }
+      ],
+      "id": "src/AppHost:TemplateDb [UseSqlServer]",
+      "kind": "database",
+      "label": "TemplateDb [UseSqlServer]"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "external": true,
+        "method": "AddProject",
+        "project": "src/Api/Api.csproj"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 11
+          },
+          "source": "src/AppHost/Program.cs"
+        }
+      ],
+      "id": "src/AppHost:api",
+      "kind": "project",
+      "label": "api"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "condition": "UseRedis",
+        "conditional": true,
+        "method": "AddRedis"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 15
+          },
+          "source": "src/AppHost/Program.cs"
+        }
+      ],
+      "id": "src/AppHost:cache [UseRedis]",
+      "kind": "cache",
+      "label": "cache [UseRedis]"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "image": "otel/opentelemetry-collector",
+        "method": "AddContainer"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 23
+          },
+          "source": "src/AppHost/Program.cs"
+        }
+      ],
+      "id": "src/AppHost:collector",
+      "kind": "container",
+      "label": "collector"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "condition": "UsePostgres",
+        "conditional": true,
+        "method": "AddPostgres"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 4
+          },
+          "source": "src/AppHost/Program.cs"
+        }
+      ],
+      "id": "src/AppHost:dbserver [UsePostgres]",
+      "kind": "database-server",
+      "label": "dbserver [UsePostgres]"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "condition": "!UsePostgres && UseSqlServer",
+        "conditional": true,
+        "method": "AddSqlServer"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 7
+          },
+          "source": "src/AppHost/Program.cs"
+        }
+      ],
+      "id": "src/AppHost:dbserver [UseSqlServer]",
+      "kind": "database-server",
+      "label": "dbserver [UseSqlServer]"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "arguments": [
+          "../ClientApp"
+        ],
+        "method": "AddJavaScriptApp"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 19
+          },
+          "source": "src/AppHost/Program.cs"
+        }
+      ],
+      "id": "src/AppHost:frontend",
+      "kind": "executable",
+      "label": "frontend"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "condition": "Optimized",
+        "conditional": true,
+        "image": "profiler",
+        "method": "AddContainer"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 29
+          },
+          "source": "src/AppHost/Program.cs"
+        }
+      ],
+      "id": "src/AppHost:profiler [Optimized]",
+      "kind": "container",
+      "label": "profiler [Optimized]"
+    }
+  ],
+  "metadata": {
+    "appHosts": 1,
+    "limitations": [
+      "The app model is read from the AppHost's C# source without building or running it: resources whose names are computed at run time, resources a helper in a package or another project adds, and calls on values the source doesn't trace to a resource are listed in metadata.unresolved rather than guessed.",
+      "Helper methods (extension methods, including C# 14 extension blocks', and local functions) are followed when the AppHost's project declares them; calls into packages or other projects are read as the integration methods they name.",
+      "Enum members, extension properties, switch expressions on constants and LINQ's Select, ToDictionary and ForEach over known collections are evaluated; any other lambda is read once, conditionally, with its parameters unknown.",
+      "Conditions and loops aren't evaluated: what they add is included and marked conditional, a value a condition chooses (a variable assigned in a branch, a conditional expression, a helper's returns) is each alternative, conditionally, and a loop's resources are only found when their names are constant.",
+      "#if, #elif and #else are evaluated against the symbols the project defines (DefineConstants) and the file's #define and #undef. Any other symbol (DEBUG, a template's options) is unknown: each branch it decides is conditional, with its full condition in data.condition, and each resource it adds is that branch's, named with its own test (db [UseSqlServer], db [else]).",
+      "Kinds come from the Add method's name: an integration Projections doesn't know is a resource, with its method in data.method. Default images, ports and companion containers that integrations add (WithPgAdmin, WithRedisInsight) aren't modeled; their calls are listed in data.calls.",
+      "Parameter and connection-string values are never read, only whether a parameter is secret."
+    ],
+    "source": "Aspire AppHost C# source, read statically by Projections",
+    "unresolved": []
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/AppHost",
+      "id": "contains:app-host%3Asrc%2FAppHost:src%2FAppHost%3ATemplateDb%20%5BUsePostgres%5D",
+      "kind": "contains",
+      "to": "src/AppHost:TemplateDb [UsePostgres]"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/AppHost",
+      "id": "contains:app-host%3Asrc%2FAppHost:src%2FAppHost%3ATemplateDb%20%5BUseSqlServer%5D",
+      "kind": "contains",
+      "to": "src/AppHost:TemplateDb [UseSqlServer]"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/AppHost",
+      "id": "contains:app-host%3Asrc%2FAppHost:src%2FAppHost%3Aapi",
+      "kind": "contains",
+      "to": "src/AppHost:api"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/AppHost",
+      "id": "contains:app-host%3Asrc%2FAppHost:src%2FAppHost%3Acache%20%5BUseRedis%5D",
+      "kind": "contains",
+      "to": "src/AppHost:cache [UseRedis]"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/AppHost",
+      "id": "contains:app-host%3Asrc%2FAppHost:src%2FAppHost%3Acollector",
+      "kind": "contains",
+      "to": "src/AppHost:collector"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/AppHost",
+      "id": "contains:app-host%3Asrc%2FAppHost:src%2FAppHost%3Adbserver%20%5BUsePostgres%5D",
+      "kind": "contains",
+      "to": "src/AppHost:dbserver [UsePostgres]"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/AppHost",
+      "id": "contains:app-host%3Asrc%2FAppHost:src%2FAppHost%3Adbserver%20%5BUseSqlServer%5D",
+      "kind": "contains",
+      "to": "src/AppHost:dbserver [UseSqlServer]"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/AppHost",
+      "id": "contains:app-host%3Asrc%2FAppHost:src%2FAppHost%3Afrontend",
+      "kind": "contains",
+      "to": "src/AppHost:frontend"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/AppHost",
+      "id": "contains:app-host%3Asrc%2FAppHost:src%2FAppHost%3Aprofiler%20%5BOptimized%5D",
+      "kind": "contains",
+      "to": "src/AppHost:profiler [Optimized]"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditional": true,
+        "via": [
+          "AddDatabase"
+        ]
+      },
+      "from": "src/AppHost:TemplateDb [UsePostgres]",
+      "id": "parent:src%2FAppHost%3ATemplateDb%20%5BUsePostgres%5D:src%2FAppHost%3Adbserver%20%5BUsePostgres%5D",
+      "kind": "parent",
+      "to": "src/AppHost:dbserver [UsePostgres]"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditional": true,
+        "via": [
+          "AddDatabase"
+        ]
+      },
+      "from": "src/AppHost:TemplateDb [UseSqlServer]",
+      "id": "parent:src%2FAppHost%3ATemplateDb%20%5BUseSqlServer%5D:src%2FAppHost%3Adbserver%20%5BUseSqlServer%5D",
+      "kind": "parent",
+      "to": "src/AppHost:dbserver [UseSqlServer]"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditional": true,
+        "via": [
+          "WithReference"
+        ]
+      },
+      "from": "src/AppHost:api",
+      "id": "references:src%2FAppHost%3Aapi:src%2FAppHost%3ATemplateDb%20%5BUsePostgres%5D",
+      "kind": "references",
+      "to": "src/AppHost:TemplateDb [UsePostgres]"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditional": true,
+        "via": [
+          "WithReference"
+        ]
+      },
+      "from": "src/AppHost:api",
+      "id": "references:src%2FAppHost%3Aapi:src%2FAppHost%3ATemplateDb%20%5BUseSqlServer%5D",
+      "kind": "references",
+      "to": "src/AppHost:TemplateDb [UseSqlServer]"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditional": true,
+        "via": [
+          "WithReference"
+        ]
+      },
+      "from": "src/AppHost:api",
+      "id": "references:src%2FAppHost%3Aapi:src%2FAppHost%3Acache%20%5BUseRedis%5D",
+      "kind": "references",
+      "to": "src/AppHost:cache [UseRedis]"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WithReference"
+        ]
+      },
+      "from": "src/AppHost:frontend",
+      "id": "references:src%2FAppHost%3Afrontend:src%2FAppHost%3Aapi",
+      "kind": "references",
+      "to": "src/AppHost:api"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditional": true,
+        "via": [
+          "WaitFor"
+        ]
+      },
+      "from": "src/AppHost:api",
+      "id": "waits-for:src%2FAppHost%3Aapi:src%2FAppHost%3ATemplateDb%20%5BUsePostgres%5D",
+      "kind": "waits-for",
+      "to": "src/AppHost:TemplateDb [UsePostgres]"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditional": true,
+        "via": [
+          "WaitFor"
+        ]
+      },
+      "from": "src/AppHost:api",
+      "id": "waits-for:src%2FAppHost%3Aapi:src%2FAppHost%3ATemplateDb%20%5BUseSqlServer%5D",
+      "kind": "waits-for",
+      "to": "src/AppHost:TemplateDb [UseSqlServer]"
+    }
+  ],
+  "schema": "architecture/v0",
+  "vocabularies": [
+    "aspire/v0"
+  ]
+}

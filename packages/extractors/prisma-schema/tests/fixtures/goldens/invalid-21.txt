@@ -1,0 +1,1 @@
+Invalid Prisma schema at schema.prisma:3: onDelete must be one of Cascade, Restrict, NoAction, SetNull, SetDefault

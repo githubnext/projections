@@ -1,0 +1,219 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "module",
+          "term": "module",
+          "visibility": "public"
+        },
+        "signature": "module edge"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 1
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge",
+      "kind": "module",
+      "label": "edge"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "re-export",
+          "source": "edge.core",
+          "term": "re-export",
+          "visibility": "public"
+        },
+        "signature": "import edge.core as api"
+      },
+      "id": "python:edge.api",
+      "kind": "export",
+      "label": "api"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "module",
+          "term": "module",
+          "visibility": "public"
+        },
+        "signature": "module edge.core"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 1
+          },
+          "source": "edge/core.py"
+        }
+      ],
+      "id": "python:edge.core",
+      "kind": "module",
+      "label": "edge.core"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "function",
+          "native": {
+            "parameterKinds": [
+              []
+            ]
+          },
+          "signatures": [
+            {
+              "parameters": [],
+              "returns": {
+                "text": "None"
+              }
+            }
+          ],
+          "term": "function",
+          "visibility": "public"
+        },
+        "signature": "def run() -> None"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 1
+          },
+          "source": "edge/core.py"
+        }
+      ],
+      "id": "python:edge.core.run",
+      "kind": "function",
+      "label": "run"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "function",
+          "native": {
+            "parameterKinds": [
+              [
+                "positional-or-keyword",
+                "positional-or-keyword"
+              ]
+            ]
+          },
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "a",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "int"
+                  },
+                  "variadic": false
+                },
+                {
+                  "default": "0",
+                  "name": "b",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "int"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "int"
+              }
+            }
+          ],
+          "term": "function",
+          "visibility": "public"
+        },
+        "signature": "def f(a: int, b: int = 0) -> int"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 3
+          },
+          "source": "edge/_v2.py"
+        }
+      ],
+      "id": "python:edge.f",
+      "kind": "function",
+      "label": "f"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "re-export",
+          "source": "json",
+          "term": "re-export",
+          "visibility": "public"
+        },
+        "signature": "import json"
+      },
+      "id": "python:edge.json",
+      "kind": "export",
+      "label": "json"
+    }
+  ],
+  "metadata": {
+    "analysis": "Python source parsed with ast, never imported: __all__, else names not starting with _, of public modules",
+    "ecosystem": "python",
+    "packages": [
+      {
+        "foundBy": "project.name",
+        "name": "edge",
+        "path": "edge"
+      }
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "from": "python:edge",
+      "id": "contains:python:edge->python:edge.api",
+      "kind": "contains",
+      "to": "python:edge.api"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge",
+      "id": "contains:python:edge->python:edge.f",
+      "kind": "contains",
+      "to": "python:edge.f"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge",
+      "id": "contains:python:edge->python:edge.json",
+      "kind": "contains",
+      "to": "python:edge.json"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge.core",
+      "id": "contains:python:edge.core->python:edge.core.run",
+      "kind": "contains",
+      "to": "python:edge.core.run"
+    }
+  ],
+  "schema": "api/v0"
+}

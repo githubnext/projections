@@ -26,7 +26,15 @@ function where(root: string, diagnostic: ts.Diagnostic): {path: string; line: nu
  */
 export function located(root: string, diagnostic: ts.Diagnostic): Diagnostic {
   const [headline = ''] = ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n').split('\n')
-  return {message: headline.split(root).join('<repository>'), ...where(root, diagnostic), code: `TS${diagnostic.code}`}
+  return {message: unrooted(root, headline), ...where(root, diagnostic), code: `TS${diagnostic.code}`}
+}
+
+/**
+ * `text` with the repository's root written `<repository>`: as the platform writes it, and as the compiler names files,
+ * with `/` (on Windows, `C:/…` as well as `C:\…`).
+ */
+function unrooted(root: string, text: string): string {
+  return text.split(root).join('<repository>').split(slash(root)).join('<repository>')
 }
 
 function diagnosticText(root: string, diagnostics: readonly ts.Diagnostic[]): string {
@@ -35,9 +43,7 @@ function diagnosticText(root: string, diagnostics: readonly ts.Diagnostic[]): st
     .map(diagnostic => {
       const place = where(root, diagnostic)
       const location = place ? `${place.path}:${place.line}: ` : ''
-      return escape(
-        `${location}TS${diagnostic.code}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n').split(root).join('<repository>')}`,
-      )
+      return escape(`${location}TS${diagnostic.code}: ${unrooted(root, ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'))}`)
     })
     .join('\n')
 }

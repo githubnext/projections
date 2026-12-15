@@ -1,0 +1,365 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": "auth",
+        "values": [
+          "A",
+          "B"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "cases/views.prisma"
+        }
+      ],
+      "id": "enum:auth/Kind",
+      "kind": "enum",
+      "label": "Kind"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": "auth",
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "cases/views.prisma"
+        }
+      ],
+      "id": "table:auth/accounts",
+      "kind": "table",
+      "label": "accounts"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:auth/accounts",
+        "type": "Int",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "cases/views.prisma"
+        }
+      ],
+      "id": "column:table%3Aauth%2Faccounts/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:auth/accounts",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "cases/views.prisma"
+        }
+      ],
+      "id": "column:table%3Aauth%2Faccounts/email",
+      "kind": "column",
+      "label": "email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": "public",
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "cases/views.prisma"
+        }
+      ],
+      "id": "view:public/AccountSummary",
+      "kind": "view",
+      "label": "AccountSummary"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "view:public/AccountSummary",
+        "type": "Int",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "cases/views.prisma"
+        }
+      ],
+      "id": "column:view%3Apublic%2FAccountSummary/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "view:public/AccountSummary",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "cases/views.prisma"
+        }
+      ],
+      "id": "column:view%3Apublic%2FAccountSummary/email",
+      "kind": "column",
+      "label": "email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:auth/accounts",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "cases/views.prisma"
+        }
+      ],
+      "id": "constraint:table%3Aauth%2Faccounts/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "view:public/AccountSummary",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "cases/views.prisma"
+        }
+      ],
+      "id": "constraint:view%3Apublic%2FAccountSummary/unique/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "unique (id)"
+    }
+  ],
+  "metadata": {
+    "authority": "Prisma schema language, parsed by Projections",
+    "framework": "prisma",
+    "limitations": [
+      "Desired Prisma model, not a live database or migration history; no database connection, generation or Prisma installation is involved.",
+      "Ignored (@ignore, @@ignore) and Unsupported fields are not columns; composite types are not relational columns.",
+      "Implicit many-to-many relations are relationships, not invented physical join tables.",
+      "Unnamed constraint identities use ordered database columns, not connector-generated SQL names; relationMode, mapped foreign-key names and implicit referential-action defaults are not inferred.",
+      "Connector-specific capability checks (supported native types, index types and arguments per database) are left to Prisma."
+    ],
+    "sources": [
+      "cases/views.prisma"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "cases/views.prisma"
+        }
+      ],
+      "from": "table:auth/accounts",
+      "id": "contains:table%3Aauth%2Faccounts/column%3Atable%253Aauth%252Faccounts%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Aauth%2Faccounts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "cases/views.prisma"
+        }
+      ],
+      "from": "table:auth/accounts",
+      "id": "contains:table%3Aauth%2Faccounts/column%3Atable%253Aauth%252Faccounts%2Femail/",
+      "kind": "contains",
+      "to": "column:table%3Aauth%2Faccounts/email"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "cases/views.prisma"
+        }
+      ],
+      "from": "view:public/AccountSummary",
+      "id": "contains:view%3Apublic%2FAccountSummary/column%3Aview%253Apublic%252FAccountSummary%2Fid/",
+      "kind": "contains",
+      "to": "column:view%3Apublic%2FAccountSummary/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "cases/views.prisma"
+        }
+      ],
+      "from": "view:public/AccountSummary",
+      "id": "contains:view%3Apublic%2FAccountSummary/column%3Aview%253Apublic%252FAccountSummary%2Femail/",
+      "kind": "contains",
+      "to": "column:view%3Apublic%2FAccountSummary/email"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "cases/views.prisma"
+        }
+      ],
+      "from": "table:auth/accounts",
+      "id": "contains:table%3Aauth%2Faccounts/constraint%3Atable%253Aauth%252Faccounts%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aauth%2Faccounts/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "cases/views.prisma"
+        }
+      ],
+      "from": "constraint:table%3Aauth%2Faccounts/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aauth%252Faccounts%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Aauth%252Faccounts%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Aauth%2Faccounts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "cases/views.prisma"
+        }
+      ],
+      "from": "view:public/AccountSummary",
+      "id": "contains:view%3Apublic%2FAccountSummary/constraint%3Aview%253Apublic%252FAccountSummary%2Funique%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:view%3Apublic%2FAccountSummary/unique/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "cases/views.prisma"
+        }
+      ],
+      "from": "constraint:view%3Apublic%2FAccountSummary/unique/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Aview%253Apublic%252FAccountSummary%2Funique%2F%255B%2522id%2522%255D/column%3Aview%253Apublic%252FAccountSummary%2Fid/",
+      "kind": "constrains",
+      "to": "column:view%3Apublic%2FAccountSummary/id"
+    }
+  ],
+  "schema": "database/v0"
+}

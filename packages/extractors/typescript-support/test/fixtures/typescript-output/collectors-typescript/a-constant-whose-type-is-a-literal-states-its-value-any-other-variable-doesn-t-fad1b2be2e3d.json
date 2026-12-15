@@ -1,0 +1,165 @@
+{
+  "test": "a constant whose type is a literal states its value; any other variable doesn't",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:RETRIES",
+            "kind": "export",
+            "label": "RETRIES",
+            "data": {
+              "signature": "RETRIES: 3",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "3",
+                  "union": [
+                    {
+                      "text": "3",
+                      "primitive": "number"
+                    }
+                  ]
+                },
+                "value": "3"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:VERSION",
+            "kind": "export",
+            "label": "VERSION",
+            "data": {
+              "signature": "VERSION: \"1.2.3\"",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "\"1.2.3\"",
+                  "union": [
+                    {
+                      "text": "\"1.2.3\"",
+                      "primitive": "string"
+                    }
+                  ]
+                },
+                "value": "\"1.2.3\""
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:mutable",
+            "kind": "export",
+            "label": "mutable",
+            "data": {
+              "signature": "mutable: number",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 12
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:options",
+            "kind": "export",
+            "label": "options",
+            "data": {
+              "signature": "options: { mode: string }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "{ mode: string }",
+                  "union": [
+                    {
+                      "text": "{ mode: string }"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

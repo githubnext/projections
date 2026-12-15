@@ -6,6 +6,7 @@ import type {Evidence, Json} from '../types.js'
 import {compareIds} from '../values.js'
 import type {ExtractorContext} from '../shared.js'
 
+/** A package of the project: its name, its directory (relative to the project) and its manifest. */
 export interface Package {
   name: string
   directory: string
@@ -37,6 +38,7 @@ export const native = (fileName: string): string => path.resolve(fileName)
 export const id = (...parts: string[]): string => parts.map(encodeURIComponent).join(':')
 /** A member's ID: its parent's, as it is, then its own parts encoded, so the parent's ID isn't encoded a second time. */
 export const child = (parent: string, ...parts: string[]): string => `${parent}:${id(...parts)}`
+/** Items in ID order. */
 export const sort = <T extends {id: string}>(items: T[]): T[] => items.toSorted((a, b) => compareIds(a.id, b.id))
 /** Read configured inputs from the projection definition. */
 export const inputs = (context: ExtractorContext): Record<string, Json> => context.input.projection.definition.inputs ?? {}

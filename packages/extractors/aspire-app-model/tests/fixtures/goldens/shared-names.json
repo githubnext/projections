@@ -1,0 +1,339 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "directory": "src/AppHost",
+        "files": [
+          "src/AppHost/Program.cs"
+        ],
+        "project": "src/AppHost/AppHost.csproj"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "source": "src/AppHost/Program.cs"
+        }
+      ],
+      "id": "app-host:src/AppHost",
+      "kind": "app-host",
+      "label": "AppHost"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "image": "shop/billing",
+        "method": "AddContainer"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 16
+          },
+          "source": "src/AppHost/Resources/Messaging.cs"
+        }
+      ],
+      "id": "src/AppHost:billing-worker",
+      "kind": "container",
+      "label": "billing-worker"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "calls": [
+          "WithManagementPlugin"
+        ],
+        "method": "AddRabbitMQ"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 10
+          },
+          "source": "src/AppHost/Resources/Messaging.cs"
+        }
+      ],
+      "id": "src/AppHost:shop-bus",
+      "kind": "broker",
+      "label": "shop-bus"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "method": "AddPostgres"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 6
+          },
+          "source": "src/AppHost/Program.cs"
+        }
+      ],
+      "id": "src/AppHost:shop-postgres",
+      "kind": "database-server",
+      "label": "shop-postgres"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "method": "AddProject",
+        "project": "src/Worker/Worker.csproj"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 14
+          },
+          "source": "src/AppHost/Program.cs"
+        }
+      ],
+      "id": "src/AppHost:shop-worker",
+      "kind": "project",
+      "label": "shop-worker"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "method": "AddDatabase"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 7
+          },
+          "source": "src/AppHost/Program.cs"
+        }
+      ],
+      "id": "src/AppHost:shopdb",
+      "kind": "database",
+      "label": "shopdb"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "method": "AddProject",
+        "project": "src/Web/Web.csproj"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 9
+          },
+          "source": "src/AppHost/Program.cs"
+        }
+      ],
+      "id": "src/AppHost:webapi",
+      "kind": "project",
+      "label": "webapi"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "arguments": [
+          "../Web/ClientApp"
+        ],
+        "method": "AddJavaScriptApp"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 17
+          },
+          "source": "src/AppHost/Program.cs"
+        }
+      ],
+      "id": "src/AppHost:webfrontend",
+      "kind": "executable",
+      "label": "webfrontend"
+    }
+  ],
+  "metadata": {
+    "appHosts": 1,
+    "limitations": [
+      "The app model is read from the AppHost's C# source without building or running it: resources whose names are computed at run time, resources a helper in a package or another project adds, and calls on values the source doesn't trace to a resource are listed in metadata.unresolved rather than guessed.",
+      "Helper methods (extension methods, including C# 14 extension blocks', and local functions) are followed when the AppHost's project declares them; calls into packages or other projects are read as the integration methods they name.",
+      "Enum members, extension properties, switch expressions on constants and LINQ's Select, ToDictionary and ForEach over known collections are evaluated; any other lambda is read once, conditionally, with its parameters unknown.",
+      "Conditions and loops aren't evaluated: what they add is included and marked conditional, a value a condition chooses (a variable assigned in a branch, a conditional expression, a helper's returns) is each alternative, conditionally, and a loop's resources are only found when their names are constant.",
+      "#if, #elif and #else are evaluated against the symbols the project defines (DefineConstants) and the file's #define and #undef. Any other symbol (DEBUG, a template's options) is unknown: each branch it decides is conditional, with its full condition in data.condition, and each resource it adds is that branch's, named with its own test (db [UseSqlServer], db [else]).",
+      "Kinds come from the Add method's name: an integration Projections doesn't know is a resource, with its method in data.method. Default images, ports and companion containers that integrations add (WithPgAdmin, WithRedisInsight) aren't modeled; their calls are listed in data.calls.",
+      "Parameter and connection-string values are never read, only whether a parameter is secret."
+    ],
+    "source": "Aspire AppHost C# source, read statically by Projections",
+    "unresolved": [
+      "src/AppHost/Program.cs:22: AddRedis: the resource's name `Names.Cache` isn't a constant string"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/AppHost",
+      "id": "contains:app-host%3Asrc%2FAppHost:src%2FAppHost%3Abilling-worker",
+      "kind": "contains",
+      "to": "src/AppHost:billing-worker"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/AppHost",
+      "id": "contains:app-host%3Asrc%2FAppHost:src%2FAppHost%3Ashop-bus",
+      "kind": "contains",
+      "to": "src/AppHost:shop-bus"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/AppHost",
+      "id": "contains:app-host%3Asrc%2FAppHost:src%2FAppHost%3Ashop-postgres",
+      "kind": "contains",
+      "to": "src/AppHost:shop-postgres"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/AppHost",
+      "id": "contains:app-host%3Asrc%2FAppHost:src%2FAppHost%3Ashop-worker",
+      "kind": "contains",
+      "to": "src/AppHost:shop-worker"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/AppHost",
+      "id": "contains:app-host%3Asrc%2FAppHost:src%2FAppHost%3Ashopdb",
+      "kind": "contains",
+      "to": "src/AppHost:shopdb"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/AppHost",
+      "id": "contains:app-host%3Asrc%2FAppHost:src%2FAppHost%3Awebapi",
+      "kind": "contains",
+      "to": "src/AppHost:webapi"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:src/AppHost",
+      "id": "contains:app-host%3Asrc%2FAppHost:src%2FAppHost%3Awebfrontend",
+      "kind": "contains",
+      "to": "src/AppHost:webfrontend"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "AddDatabase"
+        ]
+      },
+      "from": "src/AppHost:shopdb",
+      "id": "parent:src%2FAppHost%3Ashopdb:src%2FAppHost%3Ashop-postgres",
+      "kind": "parent",
+      "to": "src/AppHost:shop-postgres"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WithReference"
+        ]
+      },
+      "from": "src/AppHost:billing-worker",
+      "id": "references:src%2FAppHost%3Abilling-worker:src%2FAppHost%3Ashop-bus",
+      "kind": "references",
+      "to": "src/AppHost:shop-bus"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WithReference"
+        ]
+      },
+      "from": "src/AppHost:billing-worker",
+      "id": "references:src%2FAppHost%3Abilling-worker:src%2FAppHost%3Awebapi",
+      "kind": "references",
+      "to": "src/AppHost:webapi"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WithReference"
+        ]
+      },
+      "from": "src/AppHost:shop-worker",
+      "id": "references:src%2FAppHost%3Ashop-worker:src%2FAppHost%3Awebapi",
+      "kind": "references",
+      "to": "src/AppHost:webapi"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WithReference"
+        ]
+      },
+      "from": "src/AppHost:webapi",
+      "id": "references:src%2FAppHost%3Awebapi:src%2FAppHost%3Ashopdb",
+      "kind": "references",
+      "to": "src/AppHost:shopdb"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WithReference"
+        ]
+      },
+      "from": "src/AppHost:webfrontend",
+      "id": "references:src%2FAppHost%3Awebfrontend:src%2FAppHost%3Awebapi",
+      "kind": "references",
+      "to": "src/AppHost:webapi"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WaitFor"
+        ]
+      },
+      "from": "src/AppHost:billing-worker",
+      "id": "waits-for:src%2FAppHost%3Abilling-worker:src%2FAppHost%3Ashop-bus",
+      "kind": "waits-for",
+      "to": "src/AppHost:shop-bus"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WaitFor"
+        ]
+      },
+      "from": "src/AppHost:webapi",
+      "id": "waits-for:src%2FAppHost%3Awebapi:src%2FAppHost%3Ashopdb",
+      "kind": "waits-for",
+      "to": "src/AppHost:shopdb"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WaitFor"
+        ]
+      },
+      "from": "src/AppHost:webfrontend",
+      "id": "waits-for:src%2FAppHost%3Awebfrontend:src%2FAppHost%3Awebapi",
+      "kind": "waits-for",
+      "to": "src/AppHost:webapi"
+    }
+  ],
+  "schema": "architecture/v0",
+  "vocabularies": [
+    "aspire/v0"
+  ]
+}

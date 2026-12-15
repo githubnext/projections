@@ -1,0 +1,383 @@
+{
+  "test": "`--only` reads one of a group's tsconfigs with the entry points it owns in the group",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40acme%2Fa:.:alpha",
+            "kind": "export",
+            "label": "alpha",
+            "data": {
+              "signature": "alpha: 1",
+              "package": "@acme/a",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "1",
+                  "union": [
+                    {
+                      "text": "1",
+                      "primitive": "number"
+                    }
+                  ]
+                },
+                "value": "1"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/a/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fb:.:beta",
+            "kind": "export",
+            "label": "beta",
+            "data": {
+              "signature": "beta: 2",
+              "package": "@acme/b",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "2",
+                  "union": [
+                    {
+                      "text": "2",
+                      "primitive": "number"
+                    }
+                  ]
+                },
+                "value": "2"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/b/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40acme%2Fa:.:alpha",
+            "kind": "export",
+            "label": "alpha",
+            "data": {
+              "signature": "alpha: 1",
+              "package": "@acme/a",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "1",
+                  "union": [
+                    {
+                      "text": "1",
+                      "primitive": "number"
+                    }
+                  ]
+                },
+                "value": "1"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/a/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ],
+          "packages": [
+            {
+              "name": "@acme/a",
+              "directory": "packages/a"
+            }
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40acme%2Fb:.:beta",
+            "kind": "export",
+            "label": "beta",
+            "data": {
+              "signature": "beta: 2",
+              "package": "@acme/b",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "2",
+                  "union": [
+                    {
+                      "text": "2",
+                      "primitive": "number"
+                    }
+                  ]
+                },
+                "value": "2"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/b/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ],
+          "packages": [
+            {
+              "name": "@acme/b",
+              "directory": "packages/b"
+            }
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [],
+        "relationships": [],
+        "metadata": {
+          "ecosystem": "typescript"
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "`packages/d/tsconfig.json` is not one of the definition's `inputs.tsconfigs` as written"
+        }
+      },
+      "stderr": "`packages/d/tsconfig.json` is not one of the definition's `inputs.tsconfigs` as written\n"
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40acme%2Fa:.:alpha",
+            "kind": "export",
+            "label": "alpha",
+            "data": {
+              "signature": "alpha: 1",
+              "package": "@acme/a",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "1",
+                  "union": [
+                    {
+                      "text": "1",
+                      "primitive": "number"
+                    }
+                  ]
+                },
+                "value": "1"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/a/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ],
+          "packages": [
+            {
+              "name": "@acme/a",
+              "directory": "packages/a"
+            }
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40acme%2Fa:.:alpha",
+            "kind": "export",
+            "label": "alpha",
+            "data": {
+              "signature": "alpha: 1",
+              "package": "@acme/a",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "1",
+                  "union": [
+                    {
+                      "text": "1",
+                      "primitive": "number"
+                    }
+                  ]
+                },
+                "value": "1"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/a/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ],
+          "packages": [
+            {
+              "name": "@acme/a",
+              "directory": "packages/a"
+            }
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "An item of `inputs.entrypoints` names sources of several of `inputs.tsconfigs` (`packages/a/index.ts`, `packages/b/index.ts`), so its packages can't be read apart"
+        }
+      },
+      "stderr": "An item of `inputs.entrypoints` names sources of several of `inputs.tsconfigs` (`packages/a/index.ts`, `packages/b/index.ts`), so its packages can't be read apart\n"
+    },
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "The entry points of the package in `packages/a` belong to several of `inputs.tsconfigs`, so it can't be read apart from them"
+        }
+      },
+      "stderr": "The entry points of the package in `packages/a` belong to several of `inputs.tsconfigs`, so it can't be read apart from them\n"
+    }
+  ]
+}

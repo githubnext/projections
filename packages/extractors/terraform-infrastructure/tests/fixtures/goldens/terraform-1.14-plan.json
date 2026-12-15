@@ -1,0 +1,73 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "create",
+        "address": "terraform_data.first",
+        "provider": "terraform.io/builtin/terraform",
+        "type": "terraform_data",
+        "values": {
+          "id": "(known after apply)",
+          "input": {
+            "public": "visible",
+            "secret": "(sensitive value)"
+          },
+          "output": "(known after apply)"
+        }
+      },
+      "id": "terraform_data.first",
+      "kind": "resource",
+      "label": "first"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "create",
+        "address": "terraform_data.second",
+        "provider": "terraform.io/builtin/terraform",
+        "type": "terraform_data",
+        "values": {
+          "id": "(known after apply)",
+          "input": "(known after apply)",
+          "output": "(known after apply)"
+        }
+      },
+      "id": "terraform_data.second",
+      "kind": "resource",
+      "label": "second"
+    }
+  ],
+  "metadata": {
+    "limitations": [
+      "References come from the configuration and conservatively connect every count and for_each instance.",
+      "Locals, variables without a module call and provider configuration are not resolved to resources.",
+      "Values Terraform marks sensitive are replaced, including unmarked copies of them elsewhere in the plan; secrets Terraform never marked cannot be detected.",
+      "Data sources carry no values, because every plan reads them again."
+    ],
+    "source": "terraform show -json (plan)",
+    "sourceConfidence": "authoritative",
+    "terraformVersion": "1.14.7",
+    "unresolvedReferences": 0
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "input"
+        ]
+      },
+      "from": "terraform_data.second",
+      "id": "references:terraform_data.second:terraform_data.first",
+      "kind": "references",
+      "to": "terraform_data.first"
+    }
+  ],
+  "schema": "architecture/v0",
+  "vocabularies": [
+    "infrastructure/v0"
+  ]
+}

@@ -1,0 +1,265 @@
+{
+  "test": "grouped packages are each checked under their own tsconfig, even one whose `include` leaves out the entry point",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40acme%2Flenient:.:Merged",
+            "kind": "type",
+            "label": "Merged",
+            "data": {
+              "signature": "interface Merged",
+              "package": "@acme/lenient",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/lenient/index.d.ts",
+                "location": {
+                  "line": 2,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Flenient:.:Merged:instance:value",
+            "kind": "member",
+            "label": "value",
+            "data": {
+              "signature": "value: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/lenient/index.d.ts",
+                "location": {
+                  "line": 2,
+                  "column": 20
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Flenient:.:run",
+            "kind": "export",
+            "label": "run",
+            "data": {
+              "signature": "run(): number",
+              "package": "@acme/lenient",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "number",
+                      "union": [
+                        {
+                          "text": "number",
+                          "primitive": "number"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/lenient/index.d.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fplain:.:plain",
+            "kind": "export",
+            "label": "plain",
+            "data": {
+              "signature": "plain: number",
+              "package": "@acme/plain",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/plain/index.d.ts",
+                "location": {
+                  "line": 1,
+                  "column": 22
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fsolved:.:Twice",
+            "kind": "type",
+            "label": "Twice",
+            "data": {
+              "signature": "interface Twice",
+              "package": "@acme/solved",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/solved/index.d.ts",
+                "location": {
+                  "line": 2,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fsolved:.:Twice:instance:value",
+            "kind": "member",
+            "label": "value",
+            "data": {
+              "signature": "value: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/solved/index.d.ts",
+                "location": {
+                  "line": 2,
+                  "column": 19
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fsolved:.:solved",
+            "kind": "export",
+            "label": "solved",
+            "data": {
+              "signature": "solved: number",
+              "package": "@acme/solved",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/solved/index.d.ts",
+                "location": {
+                  "line": 1,
+                  "column": 22
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40acme%2Flenient:.:Merged:ts-api:%40acme%2Flenient:.:Merged:instance:value",
+            "kind": "contains",
+            "from": "ts-api:%40acme%2Flenient:.:Merged",
+            "to": "ts-api:%40acme%2Flenient:.:Merged:instance:value"
+          },
+          {
+            "id": "contains:ts-api:%40acme%2Fsolved:.:Twice:ts-api:%40acme%2Fsolved:.:Twice:instance:value",
+            "kind": "contains",
+            "from": "ts-api:%40acme%2Fsolved:.:Twice",
+            "to": "ts-api:%40acme%2Fsolved:.:Twice:instance:value"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

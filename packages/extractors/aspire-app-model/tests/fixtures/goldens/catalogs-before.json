@@ -1,0 +1,447 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "directory": "AppHost",
+        "files": [
+          "AppHost/AppHost.cs"
+        ],
+        "project": "AppHost/AppHost.csproj"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "source": "AppHost/AppHost.cs"
+        }
+      ],
+      "id": "app-host:AppHost",
+      "kind": "app-host",
+      "label": "AppHost"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "method": "AddProject",
+        "project": "src/Api/Api.csproj"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 13
+          },
+          "source": "AppHost/AppHost.cs"
+        }
+      ],
+      "id": "AppHost:api",
+      "kind": "project",
+      "label": "api"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "method": "AddProject",
+        "project": "src/Identity/Identity.csproj"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 18
+          },
+          "source": "AppHost/AppHost.cs"
+        }
+      ],
+      "id": "AppHost:identity",
+      "kind": "project",
+      "label": "identity"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "image": "mailhog/mailhog",
+        "method": "AddContainer"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 11
+          },
+          "source": "AppHost/AppHost.cs"
+        }
+      ],
+      "id": "AppHost:mail",
+      "kind": "container",
+      "label": "mail"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "method": "AddPostgres"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 9
+          },
+          "source": "AppHost/AppHost.cs"
+        }
+      ],
+      "id": "AppHost:postgres",
+      "kind": "database-server",
+      "label": "postgres"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "method": "AddParameter",
+        "secret": true
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 8
+          },
+          "source": "AppHost/AppHost.cs"
+        }
+      ],
+      "id": "AppHost:postgres-password",
+      "kind": "parameter",
+      "label": "postgres-password"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "method": "AddDatabase"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 10
+          },
+          "source": "AppHost/AppHost.cs"
+        }
+      ],
+      "id": "AppHost:postgres-vault",
+      "kind": "database",
+      "label": "postgres-vault"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "method": "AddResource",
+        "type": "SeederResource"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 24
+          },
+          "source": "AppHost/AppHost.cs"
+        }
+      ],
+      "id": "AppHost:seeder",
+      "kind": "resource",
+      "label": "seeder"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "method": "AddResource",
+        "type": "GroupResource"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 6
+          },
+          "source": "AppHost/AppHost.cs"
+        }
+      ],
+      "id": "AppHost:services",
+      "kind": "resource",
+      "label": "services"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "method": "AddResource",
+        "type": "GroupResource"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 5
+          },
+          "source": "AppHost/AppHost.cs"
+        }
+      ],
+      "id": "AppHost:tools",
+      "kind": "resource",
+      "label": "tools"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "method": "AddProject",
+        "project": "src/Web/Web.csproj"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 25
+          },
+          "source": "AppHost/AppHost.cs"
+        }
+      ],
+      "id": "AppHost:web",
+      "kind": "project",
+      "label": "web"
+    }
+  ],
+  "metadata": {
+    "appHosts": 1,
+    "limitations": [
+      "The app model is read from the AppHost's C# source without building or running it: resources whose names are computed at run time, resources a helper in a package or another project adds, and calls on values the source doesn't trace to a resource are listed in metadata.unresolved rather than guessed.",
+      "Helper methods (extension methods, including C# 14 extension blocks', and local functions) are followed when the AppHost's project declares them; calls into packages or other projects are read as the integration methods they name.",
+      "Enum members, extension properties, switch expressions on constants and LINQ's Select, ToDictionary and ForEach over known collections are evaluated; any other lambda is read once, conditionally, with its parameters unknown.",
+      "Conditions and loops aren't evaluated: what they add is included and marked conditional, a value a condition chooses (a variable assigned in a branch, a conditional expression, a helper's returns) is each alternative, conditionally, and a loop's resources are only found when their names are constant.",
+      "#if, #elif and #else are evaluated against the symbols the project defines (DefineConstants) and the file's #define and #undef. Any other symbol (DEBUG, a template's options) is unknown: each branch it decides is conditional, with its full condition in data.condition, and each resource it adds is that branch's, named with its own test (db [UseSqlServer], db [else]).",
+      "Kinds come from the Add method's name: an integration Projections doesn't know is a resource, with its method in data.method. Default images, ports and companion containers that integrations add (WithPgAdmin, WithRedisInsight) aren't modeled; their calls are listed in data.calls.",
+      "Parameter and connection-string values are never read, only whether a parameter is secret."
+    ],
+    "source": "Aspire AppHost C# source, read statically by Projections",
+    "unresolved": []
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "from": "app-host:AppHost",
+      "id": "contains:app-host%3AAppHost:AppHost%3Aapi",
+      "kind": "contains",
+      "to": "AppHost:api"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:AppHost",
+      "id": "contains:app-host%3AAppHost:AppHost%3Aidentity",
+      "kind": "contains",
+      "to": "AppHost:identity"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:AppHost",
+      "id": "contains:app-host%3AAppHost:AppHost%3Amail",
+      "kind": "contains",
+      "to": "AppHost:mail"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:AppHost",
+      "id": "contains:app-host%3AAppHost:AppHost%3Apostgres",
+      "kind": "contains",
+      "to": "AppHost:postgres"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:AppHost",
+      "id": "contains:app-host%3AAppHost:AppHost%3Apostgres-password",
+      "kind": "contains",
+      "to": "AppHost:postgres-password"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:AppHost",
+      "id": "contains:app-host%3AAppHost:AppHost%3Apostgres-vault",
+      "kind": "contains",
+      "to": "AppHost:postgres-vault"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:AppHost",
+      "id": "contains:app-host%3AAppHost:AppHost%3Aseeder",
+      "kind": "contains",
+      "to": "AppHost:seeder"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:AppHost",
+      "id": "contains:app-host%3AAppHost:AppHost%3Aservices",
+      "kind": "contains",
+      "to": "AppHost:services"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:AppHost",
+      "id": "contains:app-host%3AAppHost:AppHost%3Atools",
+      "kind": "contains",
+      "to": "AppHost:tools"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "app-host:AppHost",
+      "id": "contains:app-host%3AAppHost:AppHost%3Aweb",
+      "kind": "contains",
+      "to": "AppHost:web"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WithParentRelationship"
+        ]
+      },
+      "from": "AppHost:api",
+      "id": "parent:AppHost%3Aapi:AppHost%3Aservices",
+      "kind": "parent",
+      "to": "AppHost:services"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WithParentRelationship"
+        ]
+      },
+      "from": "AppHost:identity",
+      "id": "parent:AppHost%3Aidentity:AppHost%3Aservices",
+      "kind": "parent",
+      "to": "AppHost:services"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "AddDatabase"
+        ]
+      },
+      "from": "AppHost:postgres-vault",
+      "id": "parent:AppHost%3Apostgres-vault:AppHost%3Apostgres",
+      "kind": "parent",
+      "to": "AppHost:postgres"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WithParentRelationship"
+        ]
+      },
+      "from": "AppHost:seeder",
+      "id": "parent:AppHost%3Aseeder:AppHost%3Atools",
+      "kind": "parent",
+      "to": "AppHost:tools"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WithReference"
+        ]
+      },
+      "from": "AppHost:api",
+      "id": "references:AppHost%3Aapi:AppHost%3Amail",
+      "kind": "references",
+      "to": "AppHost:mail"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WithReference"
+        ]
+      },
+      "from": "AppHost:api",
+      "id": "references:AppHost%3Aapi:AppHost%3Apostgres-vault",
+      "kind": "references",
+      "to": "AppHost:postgres-vault"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WithReference"
+        ]
+      },
+      "from": "AppHost:identity",
+      "id": "references:AppHost%3Aidentity:AppHost%3Amail",
+      "kind": "references",
+      "to": "AppHost:mail"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WithReference"
+        ]
+      },
+      "from": "AppHost:identity",
+      "id": "references:AppHost%3Aidentity:AppHost%3Apostgres-vault",
+      "kind": "references",
+      "to": "AppHost:postgres-vault"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "AddPostgres(password)"
+        ]
+      },
+      "from": "AppHost:postgres",
+      "id": "references:AppHost%3Apostgres:AppHost%3Apostgres-password",
+      "kind": "references",
+      "to": "AppHost:postgres-password"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WithReference"
+        ]
+      },
+      "from": "AppHost:web",
+      "id": "references:AppHost%3Aweb:AppHost%3Aapi",
+      "kind": "references",
+      "to": "AppHost:api"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WaitFor"
+        ]
+      },
+      "from": "AppHost:api",
+      "id": "waits-for:AppHost%3Aapi:AppHost%3Apostgres-vault",
+      "kind": "waits-for",
+      "to": "AppHost:postgres-vault"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "via": [
+          "WaitFor"
+        ]
+      },
+      "from": "AppHost:identity",
+      "id": "waits-for:AppHost%3Aidentity:AppHost%3Apostgres-vault",
+      "kind": "waits-for",
+      "to": "AppHost:postgres-vault"
+    }
+  ],
+  "schema": "architecture/v0",
+  "vocabularies": [
+    "aspire/v0"
+  ]
+}

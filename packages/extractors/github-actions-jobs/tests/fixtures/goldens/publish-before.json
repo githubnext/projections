@@ -1,0 +1,96 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "events": [
+          {
+            "event": "push",
+            "filters": [
+              {
+                "key": "paths",
+                "values": [
+                  "crates/**",
+                  "Cargo.toml"
+                ]
+              },
+              {
+                "key": "tags",
+                "values": [
+                  "v*"
+                ]
+              }
+            ]
+          },
+          {
+            "event": "workflow_dispatch"
+          }
+        ],
+        "workflow": "Publish"
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/publish.yml"
+        }
+      ],
+      "id": "trigger:on",
+      "kind": "trigger",
+      "label": "push, workflow_dispatch"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "environment": "release",
+        "runsOn": [
+          "ubuntu-latest"
+        ],
+        "steps": {
+          "actions": [
+            {
+              "action": "actions/checkout",
+              "count": 1,
+              "ref": "v5"
+            }
+          ],
+          "run": 1,
+          "total": 2
+        }
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/publish.yml"
+        }
+      ],
+      "id": "job:publish",
+      "kind": "job",
+      "label": "publish"
+    }
+  ],
+  "metadata": {
+    "limitations": [
+      "Declaration graph only: a matrix expands and its values fill names and runners, but other expressions, reusable workflows' own jobs, conditions and runtime scheduling are not evaluated."
+    ],
+    "source": "GitHub Actions workflow declaration",
+    "workflow": ".github/workflows/publish.yml"
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/publish.yml"
+        }
+      ],
+      "from": "trigger:on",
+      "id": "triggers:trigger%3Aon:job%3Apublish",
+      "kind": "triggers",
+      "to": "job:publish"
+    }
+  ],
+  "schema": "dag/v0"
+}

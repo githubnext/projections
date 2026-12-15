@@ -1,0 +1,15 @@
+{
+  "test": "the helper requires Node.js 20 or newer and says so",
+  "runs": [
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "The Projections TypeScript helper requires Node.js 20 or newer; `node` on PATH is v18.20.8. Use the Node.js version the project's own build uses."
+        }
+      },
+      "stderr": "The Projections TypeScript helper requires Node.js 20 or newer; `node` on PATH is v18.20.8. Use the Node.js version the project's own build uses.\n"
+    }
+  ]
+}

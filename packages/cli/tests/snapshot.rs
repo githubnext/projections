@@ -2592,13 +2592,14 @@ fn a_side_keeps_the_definition_revision_that_explained_the_comparison() {
 /// Inspector assets that pass validation, for a browser that exits before it would load them.
 fn placeholder_assets() -> tempfile::TempDir {
     let assets = tempfile::tempdir().unwrap();
-    fs::create_dir_all(assets.path().join("engine")).unwrap();
+    fs::create_dir_all(assets.path().join("engine/constants")).unwrap();
     for name in [
         "mount.js",
         "mount.css",
         "engine/worker-entry.js",
         "engine/wasm-transport.js",
         "engine/transport.js",
+        "engine/constants/worker.js",
     ] {
         fs::write(assets.path().join(name), "export {};").unwrap();
     }

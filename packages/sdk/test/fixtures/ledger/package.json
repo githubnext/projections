@@ -1,0 +1,9 @@
+{
+  "name": "@acme/ledger",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./accounts": "./src/accounts.ts"
+  }
+}

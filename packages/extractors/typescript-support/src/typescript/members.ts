@@ -1,5 +1,5 @@
 import ts from 'typescript'
-import type {Entity, Json, Relationship} from '../types.js'
+import type {Entity, Json} from '../types.js'
 import {child, evidence, id, type Project} from './model.js'
 import {apiKind, facts, type Renderer} from './contracts.js'
 import {declares, getterOnly, hasModifier, memberName, privateMember} from './symbols.js'
@@ -11,20 +11,24 @@ interface Member {
   static: boolean
 }
 
+/** Where `MemberNodes` draws each member of an export: its entity, and the symbol it is, if it is one. */
+export type MemberSink = (exportId: string, member: Entity, symbol: ts.Symbol | undefined) => void
+
+/** The ID of the `contains` relationship from an export to its member. */
+export const containsId = (exportId: string, memberId: string): string => `${id('contains')}:${exportId}:${memberId}`
+
 /** The members of an exported class or interface, collected as `contains` children of its export. */
 export class MemberNodes {
   private readonly project: Project
   private readonly checker: ts.TypeChecker
   private readonly render: Renderer
-  private readonly nodes: Map<string, Entity>
-  private readonly edges: Relationship[]
+  private readonly sink: MemberSink
 
-  constructor(project: Project, checker: ts.TypeChecker, render: Renderer, nodes: Map<string, Entity>, edges: Relationship[]) {
+  constructor(project: Project, checker: ts.TypeChecker, render: Renderer, sink: MemberSink) {
     this.project = project
     this.checker = checker
     this.render = render
-    this.nodes = nodes
-    this.edges = edges
+    this.sink = sink
   }
 
   /** Adds every public member of `symbol`'s declared type (and, for a class, its constructor side). */
@@ -49,7 +53,8 @@ export class MemberNodes {
       const count = (named.get(`${side} ${name}`) ?? 0) + 1
       named.set(`${side} ${name}`, count)
       const at = member.symbol.valueDeclaration ?? member.symbol.declarations?.[0] ?? declaration
-      this.node(exportId, child(exportId, side, count > 1 ? `${name} #${count}` : name), {
+      const memberId = child(exportId, side, count > 1 ? `${name} #${count}` : name)
+      this.node(exportId, memberId, member.symbol, {
         label: name,
         data: {
           signature: `${member.static ? 'static ' : ''}${this.render.member(member.symbol)}`,
@@ -64,7 +69,7 @@ export class MemberNodes {
       ['construct', declared.getConstructSignatures()],
     ] as const) {
       if (!signatures.length) continue
-      this.node(exportId, child(exportId, kind), {
+      this.node(exportId, child(exportId, kind), undefined, {
         label: kind,
         data: {
           signature: signatures.map(call => `${kind === 'construct' ? 'new ' : ''}${this.render.signature(call)}`).join('; '),
@@ -75,9 +80,13 @@ export class MemberNodes {
     }
   }
 
-  private node(exportId: string, memberId: string, entity: Pick<Entity, 'label' | 'data' | 'evidence'>): void {
-    this.nodes.set(memberId, {id: memberId, kind: 'member', ...entity, confidence: 'authoritative'})
-    this.edges.push({id: `${id('contains')}:${exportId}:${memberId}`, kind: 'contains', from: exportId, to: memberId})
+  private node(
+    exportId: string,
+    memberId: string,
+    symbol: ts.Symbol | undefined,
+    entity: Pick<Entity, 'label' | 'data' | 'evidence'>,
+  ): void {
+    this.sink(exportId, {id: memberId, kind: 'member', ...entity, confidence: 'authoritative'}, symbol)
   }
 
   private constructors(exportId: string, declaration: ts.Declaration, constructor: ts.Type): void {
@@ -90,7 +99,7 @@ export class MemberNodes {
       const at = signatureDeclaration(call)
       return at !== undefined && declares(at, ts.SyntaxKind.ProtectedKeyword)
     }
-    this.node(exportId, child(exportId, 'constructor'), {
+    this.node(exportId, child(exportId, 'constructor'), undefined, {
       label: 'constructor',
       data: {
         signature: constructors.map(call => `${isProtected(call) ? 'protected ' : ''}new ${this.render.signature(call)}`).join('; '),
@@ -134,7 +143,7 @@ export class MemberNodes {
 
   private indexNode(exportId: string, declaration: ts.Declaration, index: ts.IndexInfo): void {
     const key = this.render.type(index.keyType)
-    this.node(exportId, child(exportId, 'index', key), {
+    this.node(exportId, child(exportId, 'index', key), undefined, {
       label: `[${key}]`,
       data: {
         signature: `${index.isReadonly ? 'readonly ' : ''}[key: ${key}]: ${this.render.type(index.type)}`,

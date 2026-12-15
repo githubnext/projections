@@ -1,0 +1,37 @@
+{
+  "test": "missing dependencies cannot be downgraded to success-shaped any public APIs",
+  "runs": [
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "TypeScript reported 1 error in the sources the public API reads; some modules didn't resolve, so install the repository's dependencies",
+          "first": {
+            "message": "Cannot find module 'not-installed' or its corresponding type declarations.",
+            "path": "index.ts",
+            "line": 1,
+            "code": "TS2307"
+          }
+        }
+      },
+      "stderr": "TypeScript analysis failed. Fix the project or select `inputs.tsconfig` or `inputs.entrypoints`. Public API collection requires resolved dependencies and valid types. Some modules didn't resolve: install the repository's dependencies. Types the public API uses didn't resolve: `Missing` (index.ts:1). Install the dependencies that declare them, or fix the names; TypeScript reports no error for them in a declaration file it skips under `skipLibCheck`. If the errors are in files the public API doesn't import, such as tests or scripts, set `inputs.entrypoints` to its source entry points (for example `{\".\": \"src/index.ts\"}`), so the program holds only what they import.\nindex.ts:1: TS2307: Cannot find module 'not-installed' or its corresponding type declarations.\n"
+    },
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "TypeScript reported 1 error in the sources the public API reads; some modules didn't resolve, so install the repository's dependencies",
+          "first": {
+            "message": "Cannot find module 'not-installed' or its corresponding type declarations.",
+            "path": "index.ts",
+            "line": 1,
+            "code": "TS2307"
+          }
+        }
+      },
+      "stderr": "TypeScript analysis failed. Fix the project or select `inputs.tsconfig` or `inputs.entrypoints`. Public API collection requires resolved dependencies and valid types. Some modules didn't resolve: install the repository's dependencies. Types the public API uses didn't resolve: `Missing` (index.ts:1). Install the dependencies that declare them, or fix the names; TypeScript reports no error for them in a declaration file it skips under `skipLibCheck`. If the errors are in files the public API doesn't import, such as tests or scripts, set `inputs.entrypoints` to its source entry points (for example `{\".\": \"src/index.ts\"}`), so the program holds only what they import.\nindex.ts:1: TS2307: Cannot find module 'not-installed' or its corresponding type declarations.\n"
+    }
+  ]
+}

@@ -1,0 +1,275 @@
+import assert from 'node:assert/strict'
+import {spawnSync} from 'node:child_process'
+import {realpathSync} from 'node:fs'
+import {cp, mkdtemp, rm, writeFile} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import path from 'node:path'
+import test, {type TestContext} from 'node:test'
+import {fileURLToPath} from 'node:url'
+import {
+  analyze,
+  defaults,
+  exportId,
+  extract,
+  failureOf,
+  PASS_DECLARATIONS,
+  PASS_ENTRIES,
+  PASS_EXPORTS,
+  PASS_MEMBERS,
+  run,
+  type Api,
+  type Entity,
+  type Extraction,
+  type ExtractorContext,
+  type Passes,
+  type Warned,
+} from '@githubnext/projections-sdk/extractors/typescript-public-api'
+import {BETA, withConventions} from './typescript-public-api/conventions.ts'
+
+const fixture = fileURLToPath(new URL('fixtures/ledger/', import.meta.url))
+// The repository's root, where the workspace installs `typescript`, as a project's checkout would.
+const checkout = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)))
+const files = ['package.json', 'tsconfig.json', 'src/index.ts', 'src/ledger.ts', 'src/accounts.ts', 'src/generated/client.ts']
+const PACKAGE = '@acme/ledger'
+
+/** The extractor request for the ledger, as the runner gives it. */
+const request = {
+  protocolVersion: 0,
+  projection: {id: 'api', definition: {id: 'api', extractor: 'typescript-public-api', renderer: 'api', inputs: {}}},
+  repository: {root: fixture, mode: 'materialized', revision: {kind: 'commit', commit: 'fixture', ref: 'HEAD', dirty: false}},
+  capabilities: {trusted: false, network: false},
+} as const
+
+const context = (root = fixture): ExtractorContext => {
+  const input = structuredClone(request)
+  return {extractor: 'typescript-public-api', files, toolchain: {checkout}, input: {...input, repository: {...input.repository, root}}}
+}
+
+const extractWith = async (passes: Passes<Api>, root = fixture): Promise<Warned<Extraction>> => run(await analyze(context(root)), passes)
+
+const byId = (extraction: Extraction): Map<string, Entity> => new Map(extraction.entities.map(entity => [entity.id, entity]))
+
+test("the team's conventions hide generated, repeated and internal API and mark beta exports, keeping the rest", async () => {
+  const builtIn = byId(await extractWith(defaults()))
+  const extended = await extractWith(withConventions({}))
+  const kept = byId(extended)
+  const root = (name: string) => exportId(PACKAGE, '.', name)
+  const hidden = [
+    root('createClient'),
+    root('LedgerClient'),
+    root('resetForTests'),
+    exportId(PACKAGE, './accounts', 'openAccount'),
+    `${root('Ledger')}:instance:debugDump`,
+  ]
+  for (const id of hidden) {
+    assert.ok(builtIn.has(id), `the built-in draws ${id}`)
+    assert.ok(!kept.has(id), `the conventions hide ${id}`)
+  }
+  // A generated client's members go with it.
+  assert.ok(![...kept.keys()].some(id => id.startsWith(`${root('LedgerClient')}:`)))
+  assert.equal(kept.get(root('forecast'))?.data?.release, BETA)
+  assert.ok(kept.has(root('openAccount')))
+  assert.ok(kept.has(exportId(PACKAGE, './accounts', 'closeAccount')))
+  // Everything else the built-in draws is there, as the built-in draws it, under the same ID.
+  for (const [id, entity] of builtIn) {
+    if (hidden.includes(id) || id.startsWith(`${root('LedgerClient')}:`)) continue
+    const {release: _release, ...data} = kept.get(id)?.data ?? {}
+    assert.deepEqual({...kept.get(id), data}, entity, id)
+  }
+  assert.ok(extended.relationships.every(edge => kept.has(edge.from) && kept.has(edge.to)))
+  assert.ok(extended.relationships.some(edge => edge.to === `${root('Ledger')}:instance:add`))
+})
+
+test('the default composition names its passes, and extensions keep to their own namespaces', async () => {
+  assert.deepEqual(
+    defaults().passes.map(pass => pass.name),
+    [PASS_ENTRIES, PASS_EXPORTS, PASS_DECLARATIONS, PASS_MEMBERS],
+  )
+  assert.throws(() => defaults().before('routes', {name: 'mine', run: () => undefined}), /No pass "routes"; available: entries, exports/u)
+  const claims = defaults().after(PASS_MEMBERS, {
+    name: 'claims',
+    run(flow) {
+      flow.graph.draw({id: exportId(PACKAGE, '.', 'Mine'), kind: 'export', label: 'Mine'})
+    },
+  })
+  await assert.rejects(extractWith(claims), (error: unknown) => {
+    assert.ok(error instanceof Error && error.message === 'Pass "claims" failed' && error.cause instanceof RangeError)
+    assert.match(error.cause.message, /reserved/u)
+    return true
+  })
+  const owned = await extractWith(
+    defaults().after(PASS_MEMBERS, {
+      name: 'owners',
+      run(flow) {
+        flow.graph.draw({id: 'owner:payments', kind: 'owner', label: 'payments'})
+        flow.graph.connect({kind: 'owns', from: 'owner:payments', to: exportId(PACKAGE, '.', 'Ledger')})
+        flow.metadata.owners = ['payments']
+      },
+    }),
+  )
+  assert.ok(owned.entities.some(entity => entity.id === 'owner:payments'))
+  assert.ok(owned.relationships.some(edge => edge.kind === 'owns'))
+  assert.deepEqual(owned.metadata?.owners, ['payments'])
+})
+
+/** A copy of the ledger whose package exports `exports`. */
+async function ledgerExporting(t: TestContext, exports: Record<string, string>): Promise<string> {
+  const root = await mkdtemp(path.join(tmpdir(), 'ledger-'))
+  t.after(() => rm(root, {recursive: true, force: true}))
+  await cp(fixture, root, {recursive: true})
+  await writeFile(path.join(root, 'package.json'), JSON.stringify({name: PACKAGE, private: true, type: 'module', exports}))
+  return root
+}
+
+/** A copy of the ledger whose generated client has an error, exported through the barrel and its own subpath too. */
+async function brokenClient(t: TestContext): Promise<string> {
+  const root = await ledgerExporting(t, {'.': './src/index.ts', './accounts': './src/accounts.ts', './client': './src/generated/client.ts'})
+  await writeFile(
+    path.join(root, 'src/generated/client.ts'),
+    '// @generated DO NOT EDIT.\nexport declare function createClient(baseUrl: string): MissingClient\n',
+  )
+  return root
+}
+
+test('an export left out before its declaration is read neither fails the extraction nor reaches it', async t => {
+  const root = await brokenClient(t)
+  await assert.rejects(extractWith(defaults(), root), /didn't resolve|TypeScript reported/u)
+  const extended = await extractWith(withConventions({}), root)
+  assert.ok(!extended.entities.some(entity => entity.label === 'createClient'))
+  // The error is in a file declaring none of the API, the `./client` entry point's included once its every export is
+  // left out, so it is tolerated, as the built-in tolerates one in a test.
+  assert.equal(extended.warnings?.length, 1)
+})
+
+test("an extension's failing pass fails the extraction as it threw, though the project has tolerated errors", async t => {
+  const root = await brokenClient(t)
+  const failing = withConventions({}).after(PASS_MEMBERS, {
+    name: 'owners',
+    run() {
+      throw new Error('No owner for Ledger')
+    },
+  })
+  await assert.rejects(extractWith(failing, root), (error: unknown) => {
+    assert.ok(error instanceof Error && error.message === 'Pass "owners" failed')
+    assert.equal(failureOf(error).summary, 'No owner for Ledger')
+    return true
+  })
+})
+
+test("a pass replacing a built-in pass under its name fails as an extension's, though the project has tolerated errors", async t => {
+  const root = await brokenClient(t)
+  const replaced = withConventions({}).replace(PASS_MEMBERS, {
+    name: PASS_MEMBERS,
+    run() {
+      throw new Error('No members for Ledger')
+    },
+  })
+  await assert.rejects(extractWith(replaced, root), (error: unknown) => {
+    assert.ok(error instanceof Error && error.message === `Pass "${PASS_MEMBERS}" failed`)
+    assert.equal(failureOf(error).summary, 'No members for Ledger')
+    return true
+  })
+})
+
+test('an export a wildcard subpath reaches is drawn under it once the subpath that reported it is left out', async t => {
+  const root = await ledgerExporting(t, {'.': './src/index.ts', './*': './src/*.ts'})
+  const barrel = exportId(PACKAGE, '.', 'Ledger')
+  const wildcard = exportId(PACKAGE, './ledger', 'Ledger')
+  const built = byId(await extractWith(defaults(), root))
+  assert.ok(built.has(barrel) && !built.has(wildcard), 'the barrel reports what it exports')
+  const withoutBarrel = defaults().after(PASS_EXPORTS, {
+    name: 'without-barrel',
+    run(flow) {
+      flow.analysis.exports = flow.analysis.exports.filter(item => item.entry.subpath !== '.')
+    },
+  })
+  const kept = byId(await extractWith(withoutBarrel, root))
+  assert.ok(!kept.has(barrel))
+  assert.ok(kept.has(wildcard), 'the wildcard subpath reports what the barrel no longer does')
+})
+
+test('extract runs the default composition over the definition, as the built-in does', async () => {
+  const extraction = await extract(context())
+  assert.deepEqual(extraction, await extractWith(defaults()))
+  assert.equal(extraction.metadata?.ecosystem, 'typescript')
+})
+
+// The runner's preload for an extractor it runs with `node`, which maps `@githubnext/projections-sdk/extractor` to its own.
+const preload = fileURLToPath(new URL('../../cli/node/register.cjs', import.meta.url))
+const conventionsModule = JSON.stringify(new URL('typescript-public-api/conventions.ts', import.meta.url).href)
+
+/** Run `script` as a custom extractor with `node`, as the runner does: the request on stdin, the preload loaded. */
+function runExtractor(script: string, inputs: Record<string, unknown> = {}, repository: Record<string, unknown> = {}) {
+  const definition = {...request.projection.definition, inputs}
+  const input = {...request, projection: {...request.projection, definition}, repository: {...request.repository, checkout, ...repository}}
+  const ran = spawnSync(process.execPath, ['--require', preload, '--input-type=module', '--eval', script], {
+    cwd: fixture,
+    input: JSON.stringify(input),
+    encoding: 'utf8',
+    // An extractor that never exits fails here rather than hanging the suite.
+    timeout: 60_000,
+  })
+  const output: unknown = ran.stdout ? JSON.parse(ran.stdout) : undefined
+  assert.ok(typeof output === 'object' && output !== null, ran.stderr)
+  return {status: ran.status, stderr: ran.stderr, output}
+}
+
+test('main runs the conventions as a custom extractor', () => {
+  const {status, stderr, output} = runExtractor(`import {main} from '@githubnext/projections-sdk/extractors/typescript-public-api'
+import {withConventions} from ${conventionsModule}
+await main(withConventions)`)
+  assert.equal(status, 0, stderr)
+  assert.ok('presence' in output && output.presence === 'present')
+  assert.ok('schema' in output && output.schema === 'api/v0')
+  const ids = 'entities' in output && Array.isArray(output.entities) ? output.entities.map((item: {id?: unknown}) => item.id) : []
+  assert.ok(ids.includes(exportId(PACKAGE, '.', 'forecast')))
+  assert.ok(!ids.includes(exportId(PACKAGE, '.', 'createClient')))
+})
+
+test('main reports a declared tsconfig absent from the revision without reading the project, and failures as reports', () => {
+  const absent = runExtractor(
+    `import {main} from '@githubnext/projections-sdk/extractors/typescript-public-api'
+await main(() => { throw new Error('An absent project must not compose passes') })`,
+    {tsconfig: 'packages/missing/tsconfig.json'},
+  )
+  assert.equal(absent.status, 0, absent.stderr)
+  assert.ok('presence' in absent.output && absent.output.presence === 'absent')
+  const failed = runExtractor(
+    `import {main} from '@githubnext/projections-sdk/extractors/typescript-public-api'
+await main()`,
+    {tsconfig: 'tsconfig.json', tsconfigs: ['tsconfig.json']},
+  )
+  assert.notEqual(failed.status, 0)
+  assert.ok('failure' in failed.output, failed.stderr)
+  assert.match(JSON.stringify(failed.output), /not both/u)
+})
+
+test('main reads entry point patterns as the extractor matches them to tell whether the API is in the revision', () => {
+  const absent = runExtractor(
+    `import {main} from '@githubnext/projections-sdk/extractors/typescript-public-api'
+await main(() => { throw new Error('An absent project must not compose passes') })`,
+    {entrypoints: {'./*': './lib/*.ts'}},
+  )
+  assert.equal(absent.status, 0, absent.stderr)
+  assert.ok('presence' in absent.output && absent.output.presence === 'absent')
+  // A pattern that matches nothing is a missing input, as a path is.
+  assert.ok('missingInputs' in absent.output)
+  assert.deepEqual(absent.output.missingInputs, ['lib/*.ts'])
+  // One outside a declared scope can't be examined: that's an error, not absence.
+  const outside = runExtractor(
+    `import {main} from '@githubnext/projections-sdk/extractors/typescript-public-api'
+await main(() => { throw new Error('An out-of-scope pattern must not compose passes') })`,
+    {entrypoints: {'./*': 'internal/*.ts'}},
+    {scope: ['src']},
+  )
+  assert.notEqual(outside.status, 0)
+  assert.match(JSON.stringify(outside.output), /outside its declared scope/u, outside.stderr)
+  const present = runExtractor(
+    `import {main} from '@githubnext/projections-sdk/extractors/typescript-public-api'
+await main()`,
+    {entrypoints: {'.': 'src/missing.ts', './*': 'src/*.ts'}},
+  )
+  // Present, so read: the missing source then fails, as a composition doesn't leave it out as the built-in does.
+  assert.ok(!('presence' in present.output), present.stderr)
+  assert.ok('failure' in present.output, present.stderr)
+})

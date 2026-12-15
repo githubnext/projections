@@ -1,0 +1,1 @@
+Invalid Prisma schema at schema.prisma:3: relation AToB between A and B needs exactly two relation fields, one on each side, but has 1; name the relations to disambiguate them

@@ -5,6 +5,7 @@ import ts from 'typescript'
 import {code, native, slash, type Project} from './model.js'
 import type {Entry} from './entries.js'
 
+/** The source file of an entry point, and the checker of the program holding it. */
 export function entrySource(project: Project, entry: Entry): Project['sources'][number] {
   const found = project.sources.find(item => native(item.source.fileName) === entry.file)
   if (!found) throw new Error(`Public API entrypoint ${code(slash(path.relative(project.root, entry.file)))} is not in the program`)

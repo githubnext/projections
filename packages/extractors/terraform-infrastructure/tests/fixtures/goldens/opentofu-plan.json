@@ -1,0 +1,244 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "module.net",
+        "source": "./net"
+      },
+      "id": "module.net",
+      "kind": "module",
+      "label": "net"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "module.net.terraform_data.subnet",
+        "module": "module.net",
+        "provider": "terraform.io/builtin/terraform",
+        "type": "terraform_data",
+        "values": {
+          "id": "83634328-ce8e-1503-38e6-41993fc5d611",
+          "input": "10.0.0.0/16",
+          "output": "10.0.0.0/16"
+        }
+      },
+      "id": "module.net.terraform_data.subnet",
+      "kind": "resource",
+      "label": "subnet"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "module.net.terraform_data.vpc",
+        "module": "module.net",
+        "provider": "terraform.io/builtin/terraform",
+        "type": "terraform_data",
+        "values": {
+          "id": "676eaa2f-a44e-bef1-64f2-c0292ada08c3",
+          "input": "10.0.0.0/16",
+          "output": "10.0.0.0/16"
+        }
+      },
+      "id": "module.net.terraform_data.vpc",
+      "kind": "resource",
+      "label": "vpc"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "address": "terraform_data.app[0]",
+        "provider": "terraform.io/builtin/terraform",
+        "type": "terraform_data",
+        "values": {
+          "id": "d3e0c2a4-6c96-1811-45dd-31b122542ade",
+          "input": "(known after apply)",
+          "output": "(known after apply)"
+        }
+      },
+      "id": "terraform_data.app[0]",
+      "kind": "resource",
+      "label": "app[0]"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "address": "terraform_data.app[1]",
+        "provider": "terraform.io/builtin/terraform",
+        "type": "terraform_data",
+        "values": {
+          "id": "9a63bb75-fc1c-105b-4ac3-8c38b0e01d96",
+          "input": "(known after apply)",
+          "output": "(known after apply)"
+        }
+      },
+      "id": "terraform_data.app[1]",
+      "kind": "resource",
+      "label": "app[1]"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "create",
+        "address": "terraform_data.cache",
+        "provider": "terraform.io/builtin/terraform",
+        "type": "terraform_data",
+        "values": {
+          "id": "(known after apply)",
+          "input": "(known after apply)",
+          "output": "(known after apply)"
+        }
+      },
+      "id": "terraform_data.cache",
+      "kind": "resource",
+      "label": "cache"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "replace",
+        "address": "terraform_data.db",
+        "provider": "terraform.io/builtin/terraform",
+        "replaceOrder": "destroy-before-create",
+        "replacePaths": [
+          "triggers_replace"
+        ],
+        "replaceReason": "replace_because_cannot_update",
+        "type": "terraform_data",
+        "values": {
+          "id": "(known after apply)",
+          "input": {
+            "password": "(sensitive value)",
+            "subnet": "10.0.0.0/16"
+          },
+          "output": "(known after apply)",
+          "triggers_replace": [
+            "v2"
+          ]
+        }
+      },
+      "id": "terraform_data.db",
+      "kind": "resource",
+      "label": "db"
+    }
+  ],
+  "metadata": {
+    "destroyed": [
+      "terraform_data.old"
+    ],
+    "limitations": [
+      "References come from the configuration and conservatively connect every count and for_each instance.",
+      "Locals, variables without a module call and provider configuration are not resolved to resources.",
+      "Values Terraform marks sensitive are replaced, including unmarked copies of them elsewhere in the plan; secrets Terraform never marked cannot be detected.",
+      "Data sources carry no values, because every plan reads them again."
+    ],
+    "source": "terraform show -json (plan)",
+    "sourceConfidence": "authoritative",
+    "terraformVersion": "1.12.6",
+    "unresolvedReferences": 0
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "from": "module.net",
+      "id": "contains:module.net:module.net.terraform_data.subnet",
+      "kind": "contains",
+      "to": "module.net.terraform_data.subnet"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module.net",
+      "id": "contains:module.net:module.net.terraform_data.vpc",
+      "kind": "contains",
+      "to": "module.net.terraform_data.vpc"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "input"
+        ]
+      },
+      "from": "module.net.terraform_data.subnet",
+      "id": "references:module.net.terraform_data.subnet:module.net.terraform_data.vpc",
+      "kind": "references",
+      "to": "module.net.terraform_data.vpc"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "input"
+        ]
+      },
+      "from": "terraform_data.app[0]",
+      "id": "references:terraform_data.app%5B0%5D:terraform_data.db",
+      "kind": "references",
+      "to": "terraform_data.db"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "input"
+        ]
+      },
+      "from": "terraform_data.app[1]",
+      "id": "references:terraform_data.app%5B1%5D:terraform_data.db",
+      "kind": "references",
+      "to": "terraform_data.db"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "dependsOn": true
+      },
+      "from": "terraform_data.cache",
+      "id": "references:terraform_data.cache:module.net.terraform_data.subnet",
+      "kind": "references",
+      "to": "module.net.terraform_data.subnet"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "dependsOn": true
+      },
+      "from": "terraform_data.cache",
+      "id": "references:terraform_data.cache:module.net.terraform_data.vpc",
+      "kind": "references",
+      "to": "module.net.terraform_data.vpc"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "input"
+        ]
+      },
+      "from": "terraform_data.cache",
+      "id": "references:terraform_data.cache:terraform_data.db",
+      "kind": "references",
+      "to": "terraform_data.db"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "input"
+        ]
+      },
+      "from": "terraform_data.db",
+      "id": "references:terraform_data.db:module.net.terraform_data.subnet",
+      "kind": "references",
+      "to": "module.net.terraform_data.subnet"
+    }
+  ],
+  "schema": "architecture/v0",
+  "vocabularies": [
+    "infrastructure/v0"
+  ]
+}

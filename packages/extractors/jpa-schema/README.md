@@ -177,8 +177,12 @@ for sources it discovers (outside test source sets) that declare an entity.
 
 Each item's evidence names its source file and line. Metadata records the
 framework (`jpa`), the naming, the sources the schema comes from, the
-limitations below, and anything unresolved. A revision whose scanned sources
-declare no entity is `absent`.
+limitations below, and anything unresolved. Without `inputs.sources`, the
+subject is the sources that declare an entity: a revision without one (before
+the application had any) is `absent`, with `**/*.java` and `**/*.kt` as its
+`missingInputs`. Sources `inputs.sources` selects are the subject themselves: a
+missing one is a missing input, and when every one is missing the revision is
+`absent`; existing ones without an entity are `present` and empty.
 
 ## Limitations
 

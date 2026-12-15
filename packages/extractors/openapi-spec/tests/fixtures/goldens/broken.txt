@@ -1,0 +1,1 @@
+broken.json isn't valid JSON: EOF while parsing a value at line 1 column 12

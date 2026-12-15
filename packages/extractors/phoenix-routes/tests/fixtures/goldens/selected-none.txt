@@ -1,0 +1,1 @@
+inputs.router must name at least one router file

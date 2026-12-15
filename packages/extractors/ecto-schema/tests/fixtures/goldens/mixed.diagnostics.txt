@@ -1,0 +1,4 @@
+lib/shop/broken.ex: not read: lib/shop/broken.ex:4: expected an expression, found `end`
+priv/repo/migrations/20250102000000_broken.exs: not read: priv/repo/migrations/20250102000000_broken.exs:4: expected an expression, found `end`
+4 migration statements weren't read; they are listed in metadata.skipped
+2 statements in schema blocks aren't Ecto's; each table lists them in data.unread

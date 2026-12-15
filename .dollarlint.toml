@@ -106,6 +106,10 @@ file = "packages/renderers/*/fixtures/*.json"
 schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
 
 [[schemas.associations]]
+file = ".github/projections/*/renderer/fixtures/*.json"
+schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
+
+[[schemas.associations]]
 file = "packages/renderers/*/test/fixtures/**/*.json"
 schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
 

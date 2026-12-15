@@ -45,6 +45,12 @@ on:
           projections-comparison-<run ID>-html artifact
         type: boolean
         default: false
+      max-width:
+        description: >-
+          The most each image's width is, in CSS pixels; wider content is scaled down to fit. 0 hugs the content, up
+          to the CLI's limit of 4000
+        type: number
+        default: 0
     outputs:
       html:
         description: >-
@@ -90,3 +96,4 @@ jobs:
       snapshots-branch: ${{ inputs.snapshots-branch }}
       retention-days: ${{ inputs.retention-days }}
       html: ${{ inputs.html }}
+      max-width: ${{ inputs.max-width }}

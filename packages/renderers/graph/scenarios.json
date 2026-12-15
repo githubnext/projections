@@ -1955,6 +1955,22 @@
       }
     },
     {
+      "id": "npm-source-change",
+      "title": "Packages from another source",
+      "description": "Supply-chain changes a lockfile review looks for, read from a synthetic npm workspace's lockfile: @acme/ui-kit stays at 3.2.0 but now comes from npm.example.net, a host no package came from before; clsx moves to 2.1.1 from the same host; debug stays at 4.3.4 but now comes from its Git repository; and ms, which debug pulls in, keeps its version and registry with another integrity hash. Each card says so first, and the summary bar counts them before the version changes.",
+      "renderer": "dependencies",
+      "before": "fixtures/npm-sources-before.json",
+      "after": "fixtures/npm-sources-after.json",
+      "presentation": {
+        "kinds": {
+          "dependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "peerDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "optionalDependencies": {"fields": {"version": {"phrase": "requires"}}}
+        }
+      }
+    },
+    {
       "id": "npm-workspace-member-version",
       "title": "A workspace member's own version",
       "description": "@shop/api moves from 1.5.0 to 1.6.0 and nothing it depends on changes. In the Changes scope no changed link connects it, so its three unchanged dependencies are drawn as one group card, counted as the graph names them: two packages and a workspace.",

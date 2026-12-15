@@ -1710,13 +1710,24 @@ dependencies = [
 ]
 
 [[package]]
-name = "projections-extractor-ecto-schema"
+name = "projections-extractor-ecto"
 version = "0.6.0"
 dependencies = [
  "anyhow",
  "projections-extractor-elixir-support",
  "projections-extractor-sdk",
  "regex",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-ecto-schema"
+version = "0.6.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-ecto",
+ "projections-extractor-sdk",
  "serde_json",
  "tempfile",
 ]
@@ -1781,12 +1792,24 @@ dependencies = [
 ]
 
 [[package]]
-name = "projections-extractor-go-orm-schema"
+name = "projections-extractor-go-orm"
 version = "0.6.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
  "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-go-orm-schema"
+version = "0.6.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-go-orm",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -1859,12 +1882,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-openapi"
+version = "0.6.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+]
+
+[[package]]
 name = "projections-extractor-openapi-spec"
 version = "0.6.0"
 dependencies = [
  "anyhow",
  "projections-comparator-default",
  "projections-engine",
+ "projections-extractor-openapi",
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",
@@ -1881,6 +1914,17 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-phoenix-routes"
+version = "0.6.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-phoenix-routing",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-phoenix-routing"
 version = "0.6.0"
 dependencies = [
  "anyhow",
@@ -2124,6 +2168,7 @@ dependencies = [
  "projections-extractor-sdk",
  "regex",
  "serde_json",
+ "toml",
 ]
 
 [[package]]

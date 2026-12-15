@@ -1,6 +1,8 @@
 //! `package-lock.json` and `npm-shrinkwrap.json`, lockfileVersion 2 and 3.
 
-use super::{Builder, Entries, LOCKED_KINDS, Lockfile, Target, version_text};
+use super::{Builder, Entries, LOCKED_KINDS, Lockfile, Origin, Target, version_text};
+use crate::registries::Registries;
+use crate::source::{Hash, Kind, Source, classify};
 use anyhow::{Context, Result, bail};
 use projections_extractor_sdk::parse_json;
 use serde_json::Value;
@@ -39,7 +41,24 @@ pub(super) fn unsupported(version: u64) -> Option<String> {
     (!matches!(version, 2 | 3)).then(|| format!("lockfileVersion {version} is not supported; npm 7 or newer writes lockfileVersion 2 or 3"))
 }
 
-pub(super) fn npm(text: &str) -> Result<Lockfile> {
+/// Where an npm lockfile entry came from: its `resolved` URL or spec, a registry URL npm fetches from the configured
+/// registry instead (`replace-registry-host`, see [`Registries::npm_host`]) as that registry, or, without one, the
+/// registry configured for `name` (npm leaves `resolved` out with `omit-lockfile-registry-resolved`). A package
+/// bundled in another's tarball (`inBundle`) has no source of its own.
+fn origin(entry: &Value, name: &str, registries: &Registries) -> Origin {
+    let source = match entry["resolved"].as_str() {
+        Some(resolved) => classify(resolved, |host| registries.is_registry(host)).map(|source| match (source.kind, &source.host) {
+            (Kind::Registry, Some(host)) => Source::new(Kind::Registry, registries.npm_host(name, host)),
+            _ => source,
+        }),
+        None if entry["inBundle"] == true => None,
+        None => Some(Source::new(Kind::Registry, registries.host(name))),
+    };
+    let integrity = entry["integrity"].as_str().and_then(Hash::sri);
+    Origin { source, integrity }
+}
+
+pub(super) fn npm(text: &str, registries: &Registries) -> Result<Lockfile> {
     let lock = parse_json(text)?;
     let version = lock["lockfileVersion"].as_u64().context("lockfileVersion must be a number")?;
     if let Some(problem) = unsupported(version) {
@@ -64,7 +83,7 @@ pub(super) fn npm(text: &str) -> Result<Lockfile> {
         let Some(version) = version_text(&entry["version"]) else {
             continue;
         };
-        let package = builder.add(name, &version);
+        let package = builder.add(name, &version, origin(entry, name, registries));
         at_location.insert(location.clone(), package);
         for kind in LOCKED_KINDS {
             if let Some(map) = entry[kind].as_object() {

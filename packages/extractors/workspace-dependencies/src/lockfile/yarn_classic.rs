@@ -1,6 +1,8 @@
 //! Yarn classic `yarn.lock` (`# yarn lockfile v1`).
 
-use super::{Builder, Entries, LOCKED_KINDS, Lockfile, Target, split_name};
+use super::{Builder, Entries, LOCKED_KINDS, Lockfile, Origin, Target, split_name};
+use crate::registries::Registries;
+use crate::source::{Hash, classify};
 use anyhow::{Context, Result, ensure};
 use std::collections::BTreeMap;
 
@@ -18,7 +20,7 @@ pub(super) fn descriptor_name(descriptor: &str) -> Option<&str> {
     }
 }
 
-pub(super) fn yarn_classic(text: &str) -> Result<Lockfile> {
+pub(super) fn yarn_classic(text: &str, registries: &Registries) -> Result<Lockfile> {
     ensure!(
         text.lines().any(|line| line.trim() == "# yarn lockfile v1"),
         "Not a Yarn classic lockfile: missing \"# yarn lockfile v1\""
@@ -26,6 +28,8 @@ pub(super) fn yarn_classic(text: &str) -> Result<Lockfile> {
     struct Entry {
         descriptors: Vec<String>,
         version: Option<String>,
+        resolved: Option<String>,
+        integrity: Option<String>,
         dependencies: Vec<(&'static str, String, String)>,
     }
     let mut entries: Vec<Entry> = vec![];
@@ -41,6 +45,8 @@ pub(super) fn yarn_classic(text: &str) -> Result<Lockfile> {
             entries.push(Entry {
                 descriptors: header.split(", ").map(|d| unquote(d.trim()).to_owned()).collect(),
                 version: None,
+                resolved: None,
+                integrity: None,
                 dependencies: vec![],
             });
             section = None;
@@ -54,6 +60,12 @@ pub(super) fn yarn_classic(text: &str) -> Result<Lockfile> {
             if let Some(version) = field.strip_prefix("version ") {
                 ensure!(entry.version.is_none(), "Line {}: duplicate version", number + 1);
                 entry.version = Some(unquote(version.trim()).to_owned());
+            } else if let Some(resolved) = field.strip_prefix("resolved ") {
+                ensure!(entry.resolved.is_none(), "Line {}: duplicate resolved", number + 1);
+                entry.resolved = Some(unquote(resolved.trim()).to_owned());
+            } else if let Some(integrity) = field.strip_prefix("integrity ") {
+                ensure!(entry.integrity.is_none(), "Line {}: duplicate integrity", number + 1);
+                entry.integrity = Some(unquote(integrity.trim()).to_owned());
             } else if let Some(kind) = LOCKED_KINDS.iter().find(|k| field == format!("{k}:")) {
                 section = Some(kind);
             }
@@ -82,7 +94,21 @@ pub(super) fn yarn_classic(text: &str) -> Result<Lockfile> {
             .first()
             .and_then(|d| descriptor_name(d))
             .context("Entry without a descriptor")?;
-        let package = builder.add(name, version);
+        // A package's `resolved` URL, or the range it was requested with (`file:../a`) when Yarn records none.
+        let resolution = entry
+            .resolved
+            .as_deref()
+            .or_else(|| entry.descriptors.first().and_then(|d| split_name(d)).map(|(_, range)| range));
+        let origin = Origin {
+            source: resolution.and_then(|resolution| classify(resolution, |host| registries.is_registry(host))),
+            // Without an `integrity` field, the SHA-1 an older Yarn records in the URL's fragment.
+            integrity: entry
+                .integrity
+                .as_deref()
+                .and_then(Hash::sri)
+                .or_else(|| entry.resolved.as_deref().and_then(Hash::url_sha1)),
+        };
+        let package = builder.add(name, version, origin);
         for descriptor in &entry.descriptors {
             ensure!(
                 descriptors.insert(descriptor.clone(), package).is_none(),

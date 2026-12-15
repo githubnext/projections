@@ -86,7 +86,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "integrity": {
+          "algorithm": "yarn-cache-10c0",
+          "fingerprint": "deba662cdf4a8d8c"
+        },
         "name": "is-buffer",
+        "source": {
+          "host": "https://registry.yarnpkg.com",
+          "kind": "registry"
+        },
         "version": "1.1.6"
       },
       "evidence": [
@@ -102,7 +110,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "integrity": {
+          "algorithm": "yarn-cache-10c0",
+          "fingerprint": "3ba5e5b28431f54b"
+        },
         "name": "is-even",
+        "source": {
+          "host": "https://registry.yarnpkg.com",
+          "kind": "registry"
+        },
         "version": "1.0.0"
       },
       "evidence": [
@@ -118,7 +134,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "integrity": {
+          "algorithm": "yarn-cache-10c0",
+          "fingerprint": "582557d93debfa1f"
+        },
         "name": "is-number",
+        "source": {
+          "host": "https://registry.yarnpkg.com",
+          "kind": "registry"
+        },
         "version": "6.0.0"
       },
       "evidence": [
@@ -134,7 +158,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "integrity": {
+          "algorithm": "yarn-cache-10c0",
+          "fingerprint": "9db31f6d98e9fcde"
+        },
         "name": "is-number",
+        "source": {
+          "host": "https://registry.yarnpkg.com",
+          "kind": "registry"
+        },
         "version": "3.0.0"
       },
       "evidence": [
@@ -150,7 +182,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "integrity": {
+          "algorithm": "yarn-cache-10c0",
+          "fingerprint": "123c321f2454d613"
+        },
         "name": "is-number",
+        "source": {
+          "host": "https://registry.yarnpkg.com",
+          "kind": "registry"
+        },
         "version": "7.0.0"
       },
       "evidence": [
@@ -166,7 +206,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "integrity": {
+          "algorithm": "yarn-cache-10c0",
+          "fingerprint": "9918ae2b0d4ea34f"
+        },
         "name": "is-odd",
+        "source": {
+          "host": "https://registry.yarnpkg.com",
+          "kind": "registry"
+        },
         "version": "0.1.2"
       },
       "evidence": [
@@ -182,7 +230,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "integrity": {
+          "algorithm": "yarn-cache-10c0",
+          "fingerprint": "668e2844b5b90a2f"
+        },
         "name": "is-odd",
+        "source": {
+          "host": "https://registry.yarnpkg.com",
+          "kind": "registry"
+        },
         "version": "3.0.1"
       },
       "evidence": [
@@ -198,7 +254,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "integrity": {
+          "algorithm": "yarn-cache-10c0",
+          "fingerprint": "5dd69ee41898b1e9"
+        },
         "name": "kind-of",
+        "source": {
+          "host": "https://registry.yarnpkg.com",
+          "kind": "registry"
+        },
         "version": "3.2.2"
       },
       "evidence": [

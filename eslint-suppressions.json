@@ -3286,11 +3286,6 @@
       "count": 1
     }
   },
-  "packages/renderers/testing/src/measure/accents.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    }
-  },
   "packages/renderers/testing/src/measure/accents/hues.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4

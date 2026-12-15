@@ -58,6 +58,11 @@ export const choiceLength = 64
 export const fieldLimit = 40
 /** Hex digits of a Git commit a package card shows, as Git abbreviates one. */
 export const shortCommitLength = 12
+/**
+ * Hex digits of a package's integrity fingerprint a card shows when its contents changed at the same version: enough to
+ * tell the two apart at a glance, as a short commit is.
+ */
+export const shortFingerprintLength = 8
 
 // facts/changes.ts
 

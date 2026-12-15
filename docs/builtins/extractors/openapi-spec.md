@@ -91,6 +91,18 @@ a signature does.
 
 <!-- end generated: inputs -->
 
+## Extending it with your conventions
+
+The built-in is composable: it is composed from the public
+[`openapi`](../../../packages/extractors/openapi/README.md) library. When your
+document follows a convention of its own, such as `x-internal` on the operations
+you don't publish or an `x-audience` that says who may use a declaration, write
+it as a pass of your own and assemble it with the built-in's components in a
+small typed program, run as a custom extractor, without forking the built-in.
+Each declaration keeps the part of the document it was read from, so the pass
+reads your convention there. See
+[Extending](../../../packages/extractors/openapi-spec/README.md#extending).
+
 ## What a comparison shows
 
 The [`api`](../renderers/api.md) renderer lists operations, then schemas with

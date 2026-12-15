@@ -493,3 +493,12 @@ export const outlineShare = 0.9
 export const outlineCoincidence = 0.01
 /** The least alpha a fill hides what is under it with: a dashed shape filled this opaque covers a stroke inside it. */
 export const opaqueFillAlpha = 0.99
+
+// playwright/transient.ts
+
+/**
+ * Network errors a stage page's request can meet that say nothing about the page or its renderer: Windows Server 2025
+ * and Windows 11 sometimes refuse a loopback connection with WSAENOBUFS while their randomized ephemeral port choice
+ * collides, with ports to spare, which Chromium reports as `net::ERR_NO_BUFFER_SPACE` (crbug.com/572515601).
+ */
+export const transientNetworkErrors: readonly string[] = ['net::ERR_NO_BUFFER_SPACE']

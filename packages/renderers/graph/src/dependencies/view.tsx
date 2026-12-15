@@ -18,6 +18,7 @@ import {foldedFramework} from './fold.js'
 import {namedGroups} from './groups.js'
 import {drawnNouns} from './drawn-nouns.js'
 import {packageFields} from './package-fields.js'
+import {sourceChange, sourceHosts, sourceStatus} from './sources.js'
 import {importNote} from './import-names.js'
 import {packageLabelLines, reachNoteNameLimit} from '../constants.js'
 import {graphKindLabel} from '../kind-labels.js'
@@ -126,6 +127,9 @@ export function DependencyGraph(props: RendererProps) {
   // A summary card counting a changed package that direct dependencies left out of the Changes scope also reach says
   // how many: `stringio: +15 dependents`.
   // The definition's word for a kind first, then the graph renderers' (`useKindLabel`).
+  // The hosts the base revision's packages came from: a source change to any other is to a new host.
+  const baseHosts = useMemo(() => sourceHosts(whole, 'before'), [whole])
+  const changedFields = useMemo(() => (row: Parameters<typeof packageFields>[0]) => packageFields(row, baseHosts), [baseHosts])
   const kindLabel = useKindLabel(graphKindLabel)
   const kindLine = useMemo(
     () => (entity: Entity) => {
@@ -177,10 +181,13 @@ export function DependencyGraph(props: RendererProps) {
           // A card holding folded changes says how many, in place of a status of its own.
           const count = view.held.get(node.id)
           if (count !== undefined) return heldStatus(count, locale)
-          return versionStatus(node)
+          // A change of source comes first, beside any version change: it is what a lockfile review looks for.
+          const source = sourceChange(node, baseHosts)
+          const version = versionStatus(node)
+          return source ? [sourceStatus(source), ...(version ?? [])] : version
         }}
         holdsChanges={id => view.held.has(id)}
-        changedFields={packageFields}
+        changedFields={changedFields}
         labelLines={packageLabelLines}
         prose={entity => entity.kind === 'transitive'}
         compact={isCompactSummary}

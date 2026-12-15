@@ -23,7 +23,7 @@ mod syntax;
 use anyhow::{Context as _, Result};
 use index::{Index, Source};
 use naming::Naming;
-use projections_extractor_sdk::{Context, Descriptor, Trust, database_extraction, pre_exported_schema};
+use projections_extractor_sdk::{Context, Descriptor, Trust, database_extraction, pre_exported_schema, strings};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
@@ -133,7 +133,8 @@ fn parsed(sources: &[(String, String)]) -> Result<Vec<Source>> {
     Ok(parsed)
 }
 
-/// The `database/v0` extraction of the sources' JPA mappings, with physical names by `naming`.
+/// The `database/v0` extraction of the sources' JPA mappings, with physical names by `naming`. Its `presence` is the
+/// extractor's to report, from the subject it checked ([`collect`]).
 pub fn extract(sources: &[(String, String)], naming: &str) -> Result<Value> {
     let naming = Naming::from_input(Some(&json!(naming)))?;
     let parsed = parsed(sources)?;
@@ -157,13 +158,11 @@ pub fn extract(sources: &[(String, String)], naming: &str) -> Result<Value> {
     if !schema.unresolved.is_empty() {
         metadata["unresolved"] = json!(schema.unresolved);
     }
-    let presence = if entities.is_empty() { "absent" } else { "present" };
     Ok(json!({
         "protocolVersion": 0,
         "schema": "database/v0",
         "entities": entities,
         "relationships": relationships,
-        "presence": presence,
         "metadata": metadata,
     }))
 }
@@ -184,7 +183,17 @@ pub fn collect(cx: &Context) -> Result<Value> {
             Ok((file, String::from_utf8_lossy(&bytes).into_owned()))
         })
         .collect::<Result<Vec<_>>>()?;
-    database_extraction(extract(&sources, naming.as_str())?)
+    let extraction = extract(&sources, naming.as_str())?;
+    if inputs.get("sources").is_none() {
+        // Discovered, the subject is the sources that declare an entity: a revision without one (before the
+        // application had any) is absent, and the globs it looked for are its missing inputs.
+        let declaring: Vec<String> = match extraction["entities"].as_array().is_some_and(|items| !items.is_empty()) {
+            true => strings(&extraction["metadata"]["sources"], "metadata.sources")?,
+            false => Vec::new(),
+        };
+        cx.subject_matches_any(&sources::DISCOVERED, &declaring)?;
+    }
+    database_extraction(extraction)
 }
 
 #[cfg(test)]

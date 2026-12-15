@@ -1,0 +1,3485 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "customers",
+        "orm": "gorm",
+        "package": "models",
+        "struct": "models.Customer",
+        "tableName": "naming"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "table:customers",
+      "kind": "table",
+      "label": "customers"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "databaseType": null,
+        "default": null,
+        "field": "ID",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:customers",
+        "type": "uint"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "column:table%3Acustomers/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "CreatedAt",
+        "hasDefault": false,
+        "primaryKey": false,
+        "role": "created",
+        "table": "table:customers",
+        "type": "time.Time"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "column:table%3Acustomers/created_at",
+      "kind": "column",
+      "label": "created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "UpdatedAt",
+        "hasDefault": false,
+        "primaryKey": false,
+        "role": "updated",
+        "table": "table:customers",
+        "type": "time.Time"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "column:table%3Acustomers/updated_at",
+      "kind": "column",
+      "label": "updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "DeletedAt",
+        "hasDefault": false,
+        "primaryKey": false,
+        "role": "deleted",
+        "table": "table:customers",
+        "type": "gorm.DeletedAt"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "column:table%3Acustomers/deleted_at",
+      "kind": "column",
+      "label": "deleted_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "Email",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:customers",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "column:table%3Acustomers/email",
+      "kind": "column",
+      "label": "email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": "varchar(120)",
+        "default": null,
+        "field": "Name",
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:customers",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "column:table%3Acustomers/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "table": "table:customers",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "constraint:table%3Acustomers/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "deleted_at"
+        ],
+        "table": "table:customers",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "constraint:table%3Acustomers/index/%5B%22deleted_at%22%5D",
+      "kind": "constraint",
+      "label": "index (deleted_at)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "email"
+        ],
+        "table": "table:customers",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "constraint:table%3Acustomers/unique/%5B%22email%22%5D",
+      "kind": "constraint",
+      "label": "unique (email)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "profiles",
+        "orm": "gorm",
+        "package": "models",
+        "struct": "models.Profile",
+        "tableName": "naming"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "table:profiles",
+      "kind": "table",
+      "label": "profiles"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "ID",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:profiles",
+        "type": "uint"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "column:table%3Aprofiles/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "CustomerID",
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:profiles",
+        "type": "uint"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "column:table%3Aprofiles/customer_id",
+      "kind": "column",
+      "label": "customer_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "Bio",
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:profiles",
+        "type": "*string"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "column:table%3Aprofiles/bio",
+      "kind": "column",
+      "label": "bio"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "table": "table:profiles",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "constraint:table%3Aprofiles/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "customer_id"
+        ],
+        "table": "table:profiles",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "constraint:table%3Aprofiles/unique/%5B%22customer_id%22%5D",
+      "kind": "constraint",
+      "label": "unique (customer_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "orders",
+        "orm": "gorm",
+        "package": "models",
+        "struct": "models.Order",
+        "tableName": "naming"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "table:orders",
+      "kind": "table",
+      "label": "orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "ID",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:orders",
+        "type": "uint"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "column:table%3Aorders/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "CustomerID",
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:orders",
+        "type": "uint"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "column:table%3Aorders/customer_id",
+      "kind": "column",
+      "label": "customer_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "PlacedAt",
+        "hasDefault": false,
+        "primaryKey": false,
+        "role": "created",
+        "table": "table:orders",
+        "type": "int64"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 27
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "column:table%3Aorders/placed_at",
+      "kind": "column",
+      "label": "placed_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "CouponCode",
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:orders",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 29
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "column:table%3Aorders/coupon",
+      "kind": "column",
+      "label": "coupon"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "table": "table:orders",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "constraint:table%3Aorders/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "customer_id",
+          "placed_at"
+        ],
+        "name": "idx_customer_placed",
+        "table": "table:orders",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "constraint:table%3Aorders/index/idx_customer_placed",
+      "kind": "constraint",
+      "label": "index idx_customer_placed (customer_id, placed_at)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "order_lines",
+        "orm": "gorm",
+        "package": "models",
+        "struct": "models.OrderLine",
+        "tableName": "naming"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "table:order_lines",
+      "kind": "table",
+      "label": "order_lines"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "ID",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:order_lines",
+        "type": "uint"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 36
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "column:table%3Aorder_lines/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "OrderID",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:order_lines",
+        "type": "uint"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 37
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "column:table%3Aorder_lines/order_id",
+      "kind": "column",
+      "label": "order_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "ProductID",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:order_lines",
+        "type": "uint"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "column:table%3Aorder_lines/product_id",
+      "kind": "column",
+      "label": "product_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": "1",
+        "field": "Quantity",
+        "hasDefault": true,
+        "primaryKey": false,
+        "table": "table:order_lines",
+        "type": "int"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 39
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "column:table%3Aorder_lines/quantity",
+      "kind": "column",
+      "label": "quantity"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "table": "table:order_lines",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "constraint:table%3Aorder_lines/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "products",
+        "orm": "gorm",
+        "package": "models",
+        "struct": "models.Product",
+        "tableName": "naming"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 43
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "table:products",
+      "kind": "table",
+      "label": "products"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "ID",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:products",
+        "type": "uint"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 44
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "column:table%3Aproducts/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": "varchar(64)",
+        "default": null,
+        "field": "SKU",
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:products",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 45
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "column:table%3Aproducts/sku",
+      "kind": "column",
+      "label": "sku"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "table": "table:products",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 43
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "constraint:table%3Aproducts/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "sku"
+        ],
+        "table": "table:products",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 45
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "constraint:table%3Aproducts/unique/%5B%22sku%22%5D",
+      "kind": "constraint",
+      "label": "unique (sku)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "tags",
+        "orm": "gorm",
+        "package": "models",
+        "struct": "models.Tag",
+        "tableName": "naming"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 50
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "table:tags",
+      "kind": "table",
+      "label": "tags"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "ID",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:tags",
+        "type": "uint"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 51
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "column:table%3Atags/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "Name",
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:tags",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 52
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "column:table%3Atags/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "table": "table:tags",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 50
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "constraint:table%3Atags/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "name"
+        ],
+        "table": "table:tags",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 52
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "constraint:table%3Atags/unique/%5B%22name%22%5D",
+      "kind": "constraint",
+      "label": "unique (name)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "tenants",
+        "orm": "gorm",
+        "package": "models",
+        "struct": "models.Tenant",
+        "tableName": "naming"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 56
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "table:tenants",
+      "kind": "table",
+      "label": "tenants"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "ID",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:tenants",
+        "type": "uint"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 57
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "column:table%3Atenants/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "table": "table:tenants",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 56
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "constraint:table%3Atenants/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "accounts",
+        "orm": "gorm",
+        "package": "models",
+        "struct": "models.Account",
+        "tableName": "naming"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 61
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "table:accounts",
+      "kind": "table",
+      "label": "accounts"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "TenantID",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:accounts",
+        "type": "uint"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 62
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "column:table%3Aaccounts/tenant_id",
+      "kind": "column",
+      "label": "tenant_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "ID",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:accounts",
+        "type": "uint"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 63
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "column:table%3Aaccounts/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "tenant_id",
+          "id"
+        ],
+        "table": "table:accounts",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 61
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "constraint:table%3Aaccounts/primary-key/%5B%22tenant_id%22%2C%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (tenant_id, id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "sessions",
+        "orm": "gorm",
+        "package": "models",
+        "struct": "models.Session",
+        "tableName": "naming"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 67
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "table:sessions",
+      "kind": "table",
+      "label": "sessions"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "ID",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:sessions",
+        "type": "uint"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 68
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "column:table%3Asessions/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "AccountTenantID",
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:sessions",
+        "type": "uint"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 69
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "column:table%3Asessions/account_tenant_id",
+      "kind": "column",
+      "label": "account_tenant_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "AccountID",
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:sessions",
+        "type": "uint"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 70
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "column:table%3Asessions/account_id",
+      "kind": "column",
+      "label": "account_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "table": "table:sessions",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 67
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "constraint:table%3Asessions/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "store_settings",
+        "orm": "gorm",
+        "package": "models",
+        "struct": "models.StoreSettings",
+        "tableName": "naming"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "id": "table:store_settings",
+      "kind": "table",
+      "label": "store_settings"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "ID",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:store_settings",
+        "type": "uint"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "id": "column:table%3Astore_settings/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "Contact",
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:store_settings",
+        "type": "Profile"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "id": "column:table%3Astore_settings/contact",
+      "kind": "column",
+      "label": "contact"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": "json",
+        "default": null,
+        "field": "Fallback",
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:store_settings",
+        "type": "Profile"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "id": "column:table%3Astore_settings/fallback",
+      "kind": "column",
+      "label": "fallback"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "ChangedBy",
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:store_settings",
+        "type": "uint"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "id": "column:table%3Astore_settings/changed_by",
+      "kind": "column",
+      "label": "changed_by"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "ChangedAt",
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:store_settings",
+        "type": "time.Time"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "id": "column:table%3Astore_settings/changed_at",
+      "kind": "column",
+      "label": "changed_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "table": "table:store_settings",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "id": "constraint:table%3Astore_settings/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "changed_at"
+        ],
+        "table": "table:store_settings",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "id": "constraint:table%3Astore_settings/index/%5B%22changed_at%22%5D",
+      "kind": "constraint",
+      "label": "index (changed_at)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "discount_coupons",
+        "orm": "gorm",
+        "package": "models",
+        "struct": "models.Coupon",
+        "tableName": "TableName()"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "id": "table:discount_coupons",
+      "kind": "table",
+      "label": "discount_coupons"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "Code",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:discount_coupons",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "id": "column:table%3Adiscount_coupons/code",
+      "kind": "column",
+      "label": "code"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "Percent",
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:discount_coupons",
+        "type": "int"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "id": "column:table%3Adiscount_coupons/percent",
+      "kind": "column",
+      "label": "percent"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "IssuerID",
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:discount_coupons",
+        "type": "*uint"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "id": "column:table%3Adiscount_coupons/issuer_id",
+      "kind": "column",
+      "label": "issuer_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "code"
+        ],
+        "table": "table:discount_coupons",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "id": "constraint:table%3Adiscount_coupons/primary-key/%5B%22code%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (code)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "profiles",
+        "orm": "gorm",
+        "package": "migrations",
+        "struct": "migrations.Profile",
+        "tableName": "naming"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "migrations/0002_add_bio.go"
+        }
+      ],
+      "id": "table:profiles/migrations.Profile",
+      "kind": "table",
+      "label": "profiles (migrations.Profile)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "ID",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:profiles/migrations.Profile",
+        "type": "uint"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "migrations/0002_add_bio.go"
+        }
+      ],
+      "id": "column:table%3Aprofiles%2Fmigrations.Profile/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "Bio",
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:profiles/migrations.Profile",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "migrations/0002_add_bio.go"
+        }
+      ],
+      "id": "column:table%3Aprofiles%2Fmigrations.Profile/bio",
+      "kind": "column",
+      "label": "bio"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "table": "table:profiles/migrations.Profile",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "migrations/0002_add_bio.go"
+        }
+      ],
+      "id": "constraint:table%3Aprofiles%2Fmigrations.Profile/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "association": "has-many Orders",
+        "columns": [
+          "customer_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:orders",
+        "target": "table:customers",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "constraint:table%3Aorders/foreign-key/%5B%22customer_id%22%5D%2Ftable%3Acustomers",
+      "kind": "constraint",
+      "label": "foreign-key (customer_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "association": "has-one Profile",
+        "columns": [
+          "customer_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:profiles",
+        "target": "table:customers",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "constraint:table%3Aprofiles/foreign-key/%5B%22customer_id%22%5D%2Ftable%3Acustomers",
+      "kind": "constraint",
+      "label": "foreign-key (customer_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "association": "has-many Lines",
+        "columns": [
+          "order_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:order_lines",
+        "target": "table:orders",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "constraint:table%3Aorder_lines/foreign-key/%5B%22order_id%22%5D%2Ftable%3Aorders",
+      "kind": "constraint",
+      "label": "foreign-key (order_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "association": "belongs-to Account",
+        "columns": [
+          "account_tenant_id",
+          "account_id"
+        ],
+        "references": [
+          "tenant_id",
+          "id"
+        ],
+        "table": "table:sessions",
+        "target": "table:accounts",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 71
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "constraint:table%3Asessions/foreign-key/%5B%22account_tenant_id%22%2C%22account_id%22%5D%2Ftable%3Aaccounts",
+      "kind": "constraint",
+      "label": "foreign-key (account_tenant_id, account_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "association": "belongs-to Issuer",
+        "columns": [
+          "issuer_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:discount_coupons",
+        "target": "table:customers",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "id": "constraint:table%3Adiscount_coupons/foreign-key/%5B%22issuer_id%22%5D%2Ftable%3Acustomers",
+      "kind": "constraint",
+      "label": "foreign-key (issuer_id)"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "columns": [
+          "product_id"
+        ],
+        "inferred": true,
+        "references": [
+          "id"
+        ],
+        "table": "table:order_lines",
+        "target": "table:products",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "id": "constraint:table%3Aorder_lines/foreign-key/%5B%22product_id%22%5D%2Ftable%3Aproducts",
+      "kind": "constraint",
+      "label": "foreign-key (product_id)"
+    }
+  ],
+  "metadata": {
+    "authority": "Go struct tags of the registered xorm and GORM models, read statically by Projections",
+    "framework": "gorm",
+    "limitations": [
+      "The data model the registered structs declare, not a live database: columns come from exported fields and their xorm or gorm tags, and a database type is known only where a tag names it.",
+      "Models are those passed to RegisterModel, Sync, Sync2 or AutoMigrate as new(T), &T{} or T{}, with only RegisterModel's for xorm when some file calls it (a direct Sync or Sync2 is then a schema change, such as a migration's); models registered from a slice, a variable or another module aren't found, and are listed in metadata.unresolved when the call names them.",
+      "Tables are named by a TableName() method that returns a string literal, else by the ORM's naming: xorm's mapper as SetMapper configures it (SnakeMapper by default), GORM's pluralized snake case (singular with SingularTable). Table prefixes and custom naming strategies aren't applied.",
+      "xorm declares no foreign keys, so a <table>_id column is linked to the table it names (or GORM's plural of it), marked inferred (data.inferred, confidence derived); one named otherwise (owner_id for a user) isn't linked. GORM associations' foreign keys are declared.",
+      "Embedded structs (xorm extends, GORM's embedded fields and gorm.Model) are read as the table's own columns, and one from another module is listed in metadata.unresolved; any other struct field (an xorm embedded struct without extends, such as a JSON column, or a GORM field tagged with a type or serializer) is one column."
+    ],
+    "sources": [
+      "cmd/server/main.go",
+      "cmd/server/settings.go",
+      "migrations/0002_add_bio.go"
+    ],
+    "unresolved": [
+      {
+        "line": 9,
+        "reason": "registers models.Missing, which no Go file read declares as a struct",
+        "source": "cmd/server/main.go"
+      },
+      {
+        "line": 10,
+        "reason": "registers billing.Invoice, which no Go file read declares as a struct",
+        "source": "cmd/server/settings.go"
+      }
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:customers",
+      "id": "contains:table%3Acustomers/column%3Atable%253Acustomers%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Acustomers/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:customers",
+      "id": "contains:table%3Acustomers/column%3Atable%253Acustomers%2Fcreated_at/",
+      "kind": "contains",
+      "to": "column:table%3Acustomers/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:customers",
+      "id": "contains:table%3Acustomers/column%3Atable%253Acustomers%2Fupdated_at/",
+      "kind": "contains",
+      "to": "column:table%3Acustomers/updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:customers",
+      "id": "contains:table%3Acustomers/column%3Atable%253Acustomers%2Fdeleted_at/",
+      "kind": "contains",
+      "to": "column:table%3Acustomers/deleted_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:customers",
+      "id": "contains:table%3Acustomers/column%3Atable%253Acustomers%2Femail/",
+      "kind": "contains",
+      "to": "column:table%3Acustomers/email"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:customers",
+      "id": "contains:table%3Acustomers/column%3Atable%253Acustomers%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3Acustomers/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:customers",
+      "id": "contains:table%3Acustomers/constraint%3Atable%253Acustomers%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Acustomers/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "constraint:table%3Acustomers/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Acustomers%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Acustomers%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Acustomers/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:customers",
+      "id": "contains:table%3Acustomers/constraint%3Atable%253Acustomers%2Findex%2F%255B%2522deleted_at%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Acustomers/index/%5B%22deleted_at%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "constraint:table%3Acustomers/index/%5B%22deleted_at%22%5D",
+      "id": "constrains:constraint%3Atable%253Acustomers%2Findex%2F%255B%2522deleted_at%2522%255D/column%3Atable%253Acustomers%2Fdeleted_at/",
+      "kind": "constrains",
+      "to": "column:table%3Acustomers/deleted_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:customers",
+      "id": "contains:table%3Acustomers/constraint%3Atable%253Acustomers%2Funique%2F%255B%2522email%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Acustomers/unique/%5B%22email%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "constraint:table%3Acustomers/unique/%5B%22email%22%5D",
+      "id": "constrains:constraint%3Atable%253Acustomers%2Funique%2F%255B%2522email%2522%255D/column%3Atable%253Acustomers%2Femail/",
+      "kind": "constrains",
+      "to": "column:table%3Acustomers/email"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:profiles",
+      "id": "contains:table%3Aprofiles/column%3Atable%253Aprofiles%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Aprofiles/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:profiles",
+      "id": "contains:table%3Aprofiles/column%3Atable%253Aprofiles%2Fcustomer_id/",
+      "kind": "contains",
+      "to": "column:table%3Aprofiles/customer_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:profiles",
+      "id": "contains:table%3Aprofiles/column%3Atable%253Aprofiles%2Fbio/",
+      "kind": "contains",
+      "to": "column:table%3Aprofiles/bio"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:profiles",
+      "id": "contains:table%3Aprofiles/constraint%3Atable%253Aprofiles%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aprofiles/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "constraint:table%3Aprofiles/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aprofiles%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Aprofiles%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Aprofiles/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:profiles",
+      "id": "contains:table%3Aprofiles/constraint%3Atable%253Aprofiles%2Funique%2F%255B%2522customer_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aprofiles/unique/%5B%22customer_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "constraint:table%3Aprofiles/unique/%5B%22customer_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aprofiles%2Funique%2F%255B%2522customer_id%2522%255D/column%3Atable%253Aprofiles%2Fcustomer_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aprofiles/customer_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:orders",
+      "id": "contains:table%3Aorders/column%3Atable%253Aorders%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Aorders/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:orders",
+      "id": "contains:table%3Aorders/column%3Atable%253Aorders%2Fcustomer_id/",
+      "kind": "contains",
+      "to": "column:table%3Aorders/customer_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 27
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:orders",
+      "id": "contains:table%3Aorders/column%3Atable%253Aorders%2Fplaced_at/",
+      "kind": "contains",
+      "to": "column:table%3Aorders/placed_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 29
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:orders",
+      "id": "contains:table%3Aorders/column%3Atable%253Aorders%2Fcoupon/",
+      "kind": "contains",
+      "to": "column:table%3Aorders/coupon"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:orders",
+      "id": "contains:table%3Aorders/constraint%3Atable%253Aorders%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aorders/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "constraint:table%3Aorders/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aorders%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Aorders%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Aorders/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:orders",
+      "id": "contains:table%3Aorders/constraint%3Atable%253Aorders%2Findex%2Fidx_customer_placed/",
+      "kind": "contains",
+      "to": "constraint:table%3Aorders/index/idx_customer_placed"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "constraint:table%3Aorders/index/idx_customer_placed",
+      "id": "constrains:constraint%3Atable%253Aorders%2Findex%2Fidx_customer_placed/column%3Atable%253Aorders%2Fcustomer_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aorders/customer_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "constraint:table%3Aorders/index/idx_customer_placed",
+      "id": "constrains:constraint%3Atable%253Aorders%2Findex%2Fidx_customer_placed/column%3Atable%253Aorders%2Fplaced_at/",
+      "kind": "constrains",
+      "to": "column:table%3Aorders/placed_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 36
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:order_lines",
+      "id": "contains:table%3Aorder_lines/column%3Atable%253Aorder_lines%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Aorder_lines/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 37
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:order_lines",
+      "id": "contains:table%3Aorder_lines/column%3Atable%253Aorder_lines%2Forder_id/",
+      "kind": "contains",
+      "to": "column:table%3Aorder_lines/order_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:order_lines",
+      "id": "contains:table%3Aorder_lines/column%3Atable%253Aorder_lines%2Fproduct_id/",
+      "kind": "contains",
+      "to": "column:table%3Aorder_lines/product_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 39
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:order_lines",
+      "id": "contains:table%3Aorder_lines/column%3Atable%253Aorder_lines%2Fquantity/",
+      "kind": "contains",
+      "to": "column:table%3Aorder_lines/quantity"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:order_lines",
+      "id": "contains:table%3Aorder_lines/constraint%3Atable%253Aorder_lines%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aorder_lines/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "constraint:table%3Aorder_lines/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aorder_lines%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Aorder_lines%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Aorder_lines/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 44
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:products",
+      "id": "contains:table%3Aproducts/column%3Atable%253Aproducts%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Aproducts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 45
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:products",
+      "id": "contains:table%3Aproducts/column%3Atable%253Aproducts%2Fsku/",
+      "kind": "contains",
+      "to": "column:table%3Aproducts/sku"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 43
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:products",
+      "id": "contains:table%3Aproducts/constraint%3Atable%253Aproducts%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aproducts/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 43
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "constraint:table%3Aproducts/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aproducts%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Aproducts%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Aproducts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 45
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:products",
+      "id": "contains:table%3Aproducts/constraint%3Atable%253Aproducts%2Funique%2F%255B%2522sku%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aproducts/unique/%5B%22sku%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 45
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "constraint:table%3Aproducts/unique/%5B%22sku%22%5D",
+      "id": "constrains:constraint%3Atable%253Aproducts%2Funique%2F%255B%2522sku%2522%255D/column%3Atable%253Aproducts%2Fsku/",
+      "kind": "constrains",
+      "to": "column:table%3Aproducts/sku"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 51
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:tags",
+      "id": "contains:table%3Atags/column%3Atable%253Atags%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Atags/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 52
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:tags",
+      "id": "contains:table%3Atags/column%3Atable%253Atags%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3Atags/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 50
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:tags",
+      "id": "contains:table%3Atags/constraint%3Atable%253Atags%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Atags/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 50
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "constraint:table%3Atags/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Atags%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Atags%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Atags/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 52
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:tags",
+      "id": "contains:table%3Atags/constraint%3Atable%253Atags%2Funique%2F%255B%2522name%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Atags/unique/%5B%22name%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 52
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "constraint:table%3Atags/unique/%5B%22name%22%5D",
+      "id": "constrains:constraint%3Atable%253Atags%2Funique%2F%255B%2522name%2522%255D/column%3Atable%253Atags%2Fname/",
+      "kind": "constrains",
+      "to": "column:table%3Atags/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 57
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:tenants",
+      "id": "contains:table%3Atenants/column%3Atable%253Atenants%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Atenants/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 56
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:tenants",
+      "id": "contains:table%3Atenants/constraint%3Atable%253Atenants%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Atenants/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 56
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "constraint:table%3Atenants/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Atenants%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Atenants%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Atenants/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 62
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:accounts",
+      "id": "contains:table%3Aaccounts/column%3Atable%253Aaccounts%2Ftenant_id/",
+      "kind": "contains",
+      "to": "column:table%3Aaccounts/tenant_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 63
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:accounts",
+      "id": "contains:table%3Aaccounts/column%3Atable%253Aaccounts%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Aaccounts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 61
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:accounts",
+      "id": "contains:table%3Aaccounts/constraint%3Atable%253Aaccounts%2Fprimary-key%2F%255B%2522tenant_id%2522%252C%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aaccounts/primary-key/%5B%22tenant_id%22%2C%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 61
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "constraint:table%3Aaccounts/primary-key/%5B%22tenant_id%22%2C%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aaccounts%2Fprimary-key%2F%255B%2522tenant_id%2522%252C%2522id%2522%255D/column%3Atable%253Aaccounts%2Ftenant_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aaccounts/tenant_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 61
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "constraint:table%3Aaccounts/primary-key/%5B%22tenant_id%22%2C%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aaccounts%2Fprimary-key%2F%255B%2522tenant_id%2522%252C%2522id%2522%255D/column%3Atable%253Aaccounts%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Aaccounts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 68
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:sessions",
+      "id": "contains:table%3Asessions/column%3Atable%253Asessions%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Asessions/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 69
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:sessions",
+      "id": "contains:table%3Asessions/column%3Atable%253Asessions%2Faccount_tenant_id/",
+      "kind": "contains",
+      "to": "column:table%3Asessions/account_tenant_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 70
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:sessions",
+      "id": "contains:table%3Asessions/column%3Atable%253Asessions%2Faccount_id/",
+      "kind": "contains",
+      "to": "column:table%3Asessions/account_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 67
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:sessions",
+      "id": "contains:table%3Asessions/constraint%3Atable%253Asessions%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Asessions/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 67
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "constraint:table%3Asessions/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Asessions%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Asessions%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Asessions/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "from": "table:store_settings",
+      "id": "contains:table%3Astore_settings/column%3Atable%253Astore_settings%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Astore_settings/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "from": "table:store_settings",
+      "id": "contains:table%3Astore_settings/column%3Atable%253Astore_settings%2Fcontact/",
+      "kind": "contains",
+      "to": "column:table%3Astore_settings/contact"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "from": "table:store_settings",
+      "id": "contains:table%3Astore_settings/column%3Atable%253Astore_settings%2Ffallback/",
+      "kind": "contains",
+      "to": "column:table%3Astore_settings/fallback"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "from": "table:store_settings",
+      "id": "contains:table%3Astore_settings/column%3Atable%253Astore_settings%2Fchanged_by/",
+      "kind": "contains",
+      "to": "column:table%3Astore_settings/changed_by"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "from": "table:store_settings",
+      "id": "contains:table%3Astore_settings/column%3Atable%253Astore_settings%2Fchanged_at/",
+      "kind": "contains",
+      "to": "column:table%3Astore_settings/changed_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "from": "table:store_settings",
+      "id": "contains:table%3Astore_settings/constraint%3Atable%253Astore_settings%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Astore_settings/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "from": "constraint:table%3Astore_settings/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Astore_settings%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Astore_settings%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Astore_settings/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "from": "table:store_settings",
+      "id": "contains:table%3Astore_settings/constraint%3Atable%253Astore_settings%2Findex%2F%255B%2522changed_at%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Astore_settings/index/%5B%22changed_at%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "from": "constraint:table%3Astore_settings/index/%5B%22changed_at%22%5D",
+      "id": "constrains:constraint%3Atable%253Astore_settings%2Findex%2F%255B%2522changed_at%2522%255D/column%3Atable%253Astore_settings%2Fchanged_at/",
+      "kind": "constrains",
+      "to": "column:table%3Astore_settings/changed_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "from": "table:discount_coupons",
+      "id": "contains:table%3Adiscount_coupons/column%3Atable%253Adiscount_coupons%2Fcode/",
+      "kind": "contains",
+      "to": "column:table%3Adiscount_coupons/code"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "from": "table:discount_coupons",
+      "id": "contains:table%3Adiscount_coupons/column%3Atable%253Adiscount_coupons%2Fpercent/",
+      "kind": "contains",
+      "to": "column:table%3Adiscount_coupons/percent"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "from": "table:discount_coupons",
+      "id": "contains:table%3Adiscount_coupons/column%3Atable%253Adiscount_coupons%2Fissuer_id/",
+      "kind": "contains",
+      "to": "column:table%3Adiscount_coupons/issuer_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "from": "table:discount_coupons",
+      "id": "contains:table%3Adiscount_coupons/constraint%3Atable%253Adiscount_coupons%2Fprimary-key%2F%255B%2522code%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Adiscount_coupons/primary-key/%5B%22code%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "from": "constraint:table%3Adiscount_coupons/primary-key/%5B%22code%22%5D",
+      "id": "constrains:constraint%3Atable%253Adiscount_coupons%2Fprimary-key%2F%255B%2522code%2522%255D/column%3Atable%253Adiscount_coupons%2Fcode/",
+      "kind": "constrains",
+      "to": "column:table%3Adiscount_coupons/code"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "migrations/0002_add_bio.go"
+        }
+      ],
+      "from": "table:profiles/migrations.Profile",
+      "id": "contains:table%3Aprofiles%2Fmigrations.Profile/column%3Atable%253Aprofiles%252Fmigrations.Profile%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Aprofiles%2Fmigrations.Profile/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "migrations/0002_add_bio.go"
+        }
+      ],
+      "from": "table:profiles/migrations.Profile",
+      "id": "contains:table%3Aprofiles%2Fmigrations.Profile/column%3Atable%253Aprofiles%252Fmigrations.Profile%2Fbio/",
+      "kind": "contains",
+      "to": "column:table%3Aprofiles%2Fmigrations.Profile/bio"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "migrations/0002_add_bio.go"
+        }
+      ],
+      "from": "table:profiles/migrations.Profile",
+      "id": "contains:table%3Aprofiles%2Fmigrations.Profile/constraint%3Atable%253Aprofiles%252Fmigrations.Profile%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aprofiles%2Fmigrations.Profile/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "migrations/0002_add_bio.go"
+        }
+      ],
+      "from": "constraint:table%3Aprofiles%2Fmigrations.Profile/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aprofiles%252Fmigrations.Profile%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Aprofiles%252Fmigrations.Profile%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Aprofiles%2Fmigrations.Profile/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:orders",
+      "id": "contains:table%3Aorders/constraint%3Atable%253Aorders%2Fforeign-key%2F%255B%2522customer_id%2522%255D%252Ftable%253Acustomers/",
+      "kind": "contains",
+      "to": "constraint:table%3Aorders/foreign-key/%5B%22customer_id%22%5D%2Ftable%3Acustomers"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "constraint:table%3Aorders/foreign-key/%5B%22customer_id%22%5D%2Ftable%3Acustomers",
+      "id": "constrains:constraint%3Atable%253Aorders%2Fforeign-key%2F%255B%2522customer_id%2522%255D%252Ftable%253Acustomers/column%3Atable%253Aorders%2Fcustomer_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aorders/customer_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "constraint:table%3Aorders/foreign-key/%5B%22customer_id%22%5D%2Ftable%3Acustomers",
+      "id": "references:constraint%3Atable%253Aorders%2Fforeign-key%2F%255B%2522customer_id%2522%255D%252Ftable%253Acustomers/table%3Acustomers/",
+      "kind": "references",
+      "to": "table:customers"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "column:table%3Aorders/customer_id",
+      "id": "foreign-key:column%3Atable%253Aorders%2Fcustomer_id/column%3Atable%253Acustomers%2Fid/constraint%3Atable%253Aorders%2Fforeign-key%2F%255B%2522customer_id%2522%255D%252Ftable%253Acustomers",
+      "kind": "foreign-key",
+      "to": "column:table%3Acustomers/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:profiles",
+      "id": "contains:table%3Aprofiles/constraint%3Atable%253Aprofiles%2Fforeign-key%2F%255B%2522customer_id%2522%255D%252Ftable%253Acustomers/",
+      "kind": "contains",
+      "to": "constraint:table%3Aprofiles/foreign-key/%5B%22customer_id%22%5D%2Ftable%3Acustomers"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "constraint:table%3Aprofiles/foreign-key/%5B%22customer_id%22%5D%2Ftable%3Acustomers",
+      "id": "constrains:constraint%3Atable%253Aprofiles%2Fforeign-key%2F%255B%2522customer_id%2522%255D%252Ftable%253Acustomers/column%3Atable%253Aprofiles%2Fcustomer_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aprofiles/customer_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "constraint:table%3Aprofiles/foreign-key/%5B%22customer_id%22%5D%2Ftable%3Acustomers",
+      "id": "references:constraint%3Atable%253Aprofiles%2Fforeign-key%2F%255B%2522customer_id%2522%255D%252Ftable%253Acustomers/table%3Acustomers/",
+      "kind": "references",
+      "to": "table:customers"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "column:table%3Aprofiles/customer_id",
+      "id": "foreign-key:column%3Atable%253Aprofiles%2Fcustomer_id/column%3Atable%253Acustomers%2Fid/constraint%3Atable%253Aprofiles%2Fforeign-key%2F%255B%2522customer_id%2522%255D%252Ftable%253Acustomers",
+      "kind": "foreign-key",
+      "to": "column:table%3Acustomers/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:order_lines",
+      "id": "contains:table%3Aorder_lines/constraint%3Atable%253Aorder_lines%2Fforeign-key%2F%255B%2522order_id%2522%255D%252Ftable%253Aorders/",
+      "kind": "contains",
+      "to": "constraint:table%3Aorder_lines/foreign-key/%5B%22order_id%22%5D%2Ftable%3Aorders"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "constraint:table%3Aorder_lines/foreign-key/%5B%22order_id%22%5D%2Ftable%3Aorders",
+      "id": "constrains:constraint%3Atable%253Aorder_lines%2Fforeign-key%2F%255B%2522order_id%2522%255D%252Ftable%253Aorders/column%3Atable%253Aorder_lines%2Forder_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aorder_lines/order_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "constraint:table%3Aorder_lines/foreign-key/%5B%22order_id%22%5D%2Ftable%3Aorders",
+      "id": "references:constraint%3Atable%253Aorder_lines%2Fforeign-key%2F%255B%2522order_id%2522%255D%252Ftable%253Aorders/table%3Aorders/",
+      "kind": "references",
+      "to": "table:orders"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "column:table%3Aorder_lines/order_id",
+      "id": "foreign-key:column%3Atable%253Aorder_lines%2Forder_id/column%3Atable%253Aorders%2Fid/constraint%3Atable%253Aorder_lines%2Fforeign-key%2F%255B%2522order_id%2522%255D%252Ftable%253Aorders",
+      "kind": "foreign-key",
+      "to": "column:table%3Aorders/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "association": "Tags",
+        "joinTable": "product_tags"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 46
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:products",
+      "id": "many-to-many:table%3Aproducts/table%3Atags/product_tags",
+      "kind": "many-to-many",
+      "to": "table:tags"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 71
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:sessions",
+      "id": "contains:table%3Asessions/constraint%3Atable%253Asessions%2Fforeign-key%2F%255B%2522account_tenant_id%2522%252C%2522account_id%2522%255D%252Ftable%253Aaccounts/",
+      "kind": "contains",
+      "to": "constraint:table%3Asessions/foreign-key/%5B%22account_tenant_id%22%2C%22account_id%22%5D%2Ftable%3Aaccounts"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 71
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "constraint:table%3Asessions/foreign-key/%5B%22account_tenant_id%22%2C%22account_id%22%5D%2Ftable%3Aaccounts",
+      "id": "constrains:constraint%3Atable%253Asessions%2Fforeign-key%2F%255B%2522account_tenant_id%2522%252C%2522account_id%2522%255D%252Ftable%253Aaccounts/column%3Atable%253Asessions%2Faccount_tenant_id/",
+      "kind": "constrains",
+      "to": "column:table%3Asessions/account_tenant_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 71
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "constraint:table%3Asessions/foreign-key/%5B%22account_tenant_id%22%2C%22account_id%22%5D%2Ftable%3Aaccounts",
+      "id": "constrains:constraint%3Atable%253Asessions%2Fforeign-key%2F%255B%2522account_tenant_id%2522%252C%2522account_id%2522%255D%252Ftable%253Aaccounts/column%3Atable%253Asessions%2Faccount_id/",
+      "kind": "constrains",
+      "to": "column:table%3Asessions/account_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 71
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "constraint:table%3Asessions/foreign-key/%5B%22account_tenant_id%22%2C%22account_id%22%5D%2Ftable%3Aaccounts",
+      "id": "references:constraint%3Atable%253Asessions%2Fforeign-key%2F%255B%2522account_tenant_id%2522%252C%2522account_id%2522%255D%252Ftable%253Aaccounts/table%3Aaccounts/",
+      "kind": "references",
+      "to": "table:accounts"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 71
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "column:table%3Asessions/account_tenant_id",
+      "id": "foreign-key:column%3Atable%253Asessions%2Faccount_tenant_id/column%3Atable%253Aaccounts%2Ftenant_id/constraint%3Atable%253Asessions%2Fforeign-key%2F%255B%2522account_tenant_id%2522%252C%2522account_id%2522%255D%252Ftable%253Aaccounts",
+      "kind": "foreign-key",
+      "to": "column:table%3Aaccounts/tenant_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 71
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "column:table%3Asessions/account_id",
+      "id": "foreign-key:column%3Atable%253Asessions%2Faccount_id/column%3Atable%253Aaccounts%2Fid/constraint%3Atable%253Asessions%2Fforeign-key%2F%255B%2522account_tenant_id%2522%252C%2522account_id%2522%255D%252Ftable%253Aaccounts",
+      "kind": "foreign-key",
+      "to": "column:table%3Aaccounts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "association": "Orders",
+        "joinTable": "order_coupons"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "from": "table:discount_coupons",
+      "id": "many-to-many:table%3Adiscount_coupons/table%3Aorders/order_coupons",
+      "kind": "many-to-many",
+      "to": "table:orders"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "from": "table:discount_coupons",
+      "id": "contains:table%3Adiscount_coupons/constraint%3Atable%253Adiscount_coupons%2Fforeign-key%2F%255B%2522issuer_id%2522%255D%252Ftable%253Acustomers/",
+      "kind": "contains",
+      "to": "constraint:table%3Adiscount_coupons/foreign-key/%5B%22issuer_id%22%5D%2Ftable%3Acustomers"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "from": "constraint:table%3Adiscount_coupons/foreign-key/%5B%22issuer_id%22%5D%2Ftable%3Acustomers",
+      "id": "constrains:constraint%3Atable%253Adiscount_coupons%2Fforeign-key%2F%255B%2522issuer_id%2522%255D%252Ftable%253Acustomers/column%3Atable%253Adiscount_coupons%2Fissuer_id/",
+      "kind": "constrains",
+      "to": "column:table%3Adiscount_coupons/issuer_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "from": "constraint:table%3Adiscount_coupons/foreign-key/%5B%22issuer_id%22%5D%2Ftable%3Acustomers",
+      "id": "references:constraint%3Atable%253Adiscount_coupons%2Fforeign-key%2F%255B%2522issuer_id%2522%255D%252Ftable%253Acustomers/table%3Acustomers/",
+      "kind": "references",
+      "to": "table:customers"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "models/settings.go"
+        }
+      ],
+      "from": "column:table%3Adiscount_coupons/issuer_id",
+      "id": "foreign-key:column%3Atable%253Adiscount_coupons%2Fissuer_id/column%3Atable%253Acustomers%2Fid/constraint%3Atable%253Adiscount_coupons%2Fforeign-key%2F%255B%2522issuer_id%2522%255D%252Ftable%253Acustomers",
+      "kind": "foreign-key",
+      "to": "column:table%3Acustomers/id"
+    },
+    {
+      "confidence": "derived",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "table:order_lines",
+      "id": "contains:table%3Aorder_lines/constraint%3Atable%253Aorder_lines%2Fforeign-key%2F%255B%2522product_id%2522%255D%252Ftable%253Aproducts/",
+      "kind": "contains",
+      "to": "constraint:table%3Aorder_lines/foreign-key/%5B%22product_id%22%5D%2Ftable%3Aproducts"
+    },
+    {
+      "confidence": "derived",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "constraint:table%3Aorder_lines/foreign-key/%5B%22product_id%22%5D%2Ftable%3Aproducts",
+      "id": "constrains:constraint%3Atable%253Aorder_lines%2Fforeign-key%2F%255B%2522product_id%2522%255D%252Ftable%253Aproducts/column%3Atable%253Aorder_lines%2Fproduct_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aorder_lines/product_id"
+    },
+    {
+      "confidence": "derived",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "constraint:table%3Aorder_lines/foreign-key/%5B%22product_id%22%5D%2Ftable%3Aproducts",
+      "id": "references:constraint%3Atable%253Aorder_lines%2Fforeign-key%2F%255B%2522product_id%2522%255D%252Ftable%253Aproducts/table%3Aproducts/",
+      "kind": "references",
+      "to": "table:products"
+    },
+    {
+      "confidence": "derived",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "models/models.go"
+        }
+      ],
+      "from": "column:table%3Aorder_lines/product_id",
+      "id": "foreign-key:column%3Atable%253Aorder_lines%2Fproduct_id/column%3Atable%253Aproducts%2Fid/constraint%3Atable%253Aorder_lines%2Fforeign-key%2F%255B%2522product_id%2522%255D%252Ftable%253Aproducts",
+      "kind": "foreign-key",
+      "to": "column:table%3Aproducts/id"
+    }
+  ],
+  "schema": "database/v0"
+}

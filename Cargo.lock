@@ -1781,10 +1781,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-go-orm"
+version = "0.6.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-go-orm-schema"
 version = "0.6.0"
 dependencies = [
  "anyhow",
+ "projections-extractor-go-orm",
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",

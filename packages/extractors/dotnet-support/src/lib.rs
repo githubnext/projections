@@ -18,7 +18,7 @@ mod failure;
 mod output;
 mod toolchain;
 pub use output::{abridged, said_in_full, without_credentials};
-pub use toolchain::Dotnet;
+pub use toolchain::{Dotnet, FIRST_RUN};
 
 /// The prebuilt helper's entry assembly, run as `dotnet Projections.Dotnet.dll`.
 const HELPER: &str = "Projections.Dotnet.dll";

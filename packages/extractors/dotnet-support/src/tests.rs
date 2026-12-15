@@ -239,6 +239,24 @@ fn installed(name: &str) -> Fixture {
 }
 
 #[test]
+fn every_dotnet_command_turns_off_the_sdks_first_run_changes_to_the_machine() {
+    let fixture = installed("first-run");
+    let mut fake = Fake::new(Some(fixture.0.join("collectors")), false);
+    // A definition granting the variables doesn't turn the changes back on.
+    fake.user = FIRST_RUN.iter().map(|(name, _)| (name.to_string(), "1".to_owned())).collect();
+    fixture.collect(&fake).unwrap();
+    let (runs, environments) = (fake.runs(), fake.environments());
+    let commands = runs.iter().map(|argv| argv[1].as_str()).collect::<Vec<_>>();
+    assert_eq!(commands[..3], ["nuget", "msbuild", "build"], "{runs:?}");
+    assert!(runs[3][1].ends_with(HELPER), "{runs:?}");
+    for (argv, environment) in runs.iter().zip(&environments) {
+        for (name, value) in FIRST_RUN {
+            assert_eq!(environment.get(name).map(String::as_str), Some(value), "{name} for {argv:?}");
+        }
+    }
+}
+
+#[test]
 fn composition_needs_only_the_project_and_pairs_factory_inputs() {
     const COMPOSITION_CONTRACT: Contract = Contract {
         id: "dotnet-di",
@@ -614,4 +632,87 @@ fn a_source_path_the_compiler_reported_relative_is_resolved_against_the_project_
         .downcast_ref::<projections_extractor_sdk::Failed>()
         .expect("a failure report");
     assert_eq!(failed.first.as_ref().unwrap().path.as_deref(), Some("src/Api/Program.cs"));
+}
+
+/// The SDK's real first run, which a private CLI home starts every time, on the Windows machine that runs it.
+#[cfg(windows)]
+mod first_run_on_windows {
+    use super::*;
+    use std::process::Command;
+
+    /// The user's persistent PATH as the registry holds it (HKCU\Environment): its type and unexpanded value.
+    fn user_path() -> Option<(String, String)> {
+        let output = Command::new("reg")
+            .args(["query", r"HKCU\Environment", "/v", "Path"])
+            .output()
+            .unwrap();
+        if !output.status.success() {
+            return None;
+        }
+        String::from_utf8_lossy(&output.stdout).lines().find_map(|line| {
+            let rest = line.trim_start().strip_prefix("Path")?.trim_start();
+            let (kind, value) = rest.split_once(char::is_whitespace)?;
+            Some((kind.to_owned(), value.trim_start().to_owned()))
+        })
+    }
+
+    /// Puts back the user's PATH a failing run changed, so the machine running the test keeps it.
+    fn restore(before: Option<&(String, String)>) {
+        let mut reg = Command::new("reg");
+        match before {
+            Some((kind, value)) => reg.args(["add", r"HKCU\Environment", "/v", "Path", "/t", kind, "/d", value, "/f"]),
+            None => reg.args(["delete", r"HKCU\Environment", "/v", "Path", "/f"]),
+        };
+        assert!(reg.status().unwrap().success(), "Could not restore the user PATH");
+    }
+
+    #[test]
+    fn leaves_the_users_path_as_it_was() {
+        if !Command::new("dotnet")
+            .arg("--version")
+            .output()
+            .is_ok_and(|output| output.status.success())
+        {
+            assert!(std::env::var_os("CI").is_none(), "CI's Windows runners have a .NET SDK on PATH");
+            return;
+        }
+        let fixture = Fixture::new("windows-first-run");
+        let (root, scratch) = (fixture.0.join("repository"), fixture.0.join("scratch"));
+        fs::create_dir(&scratch).unwrap();
+        // What the runner gives an extractor, and how it runs its tools.
+        let environment = ["PATH", "SystemRoot", "TEMP", "TMP"]
+            .into_iter()
+            .filter_map(|name| Some((name.to_owned(), std::env::var(name).ok()?)))
+            .collect();
+        let definition = json!({"id":"api","extractor":"dotnet-public-api","inputs":{"project":"App.csproj"}});
+        let cx = testing::trusted(&root, definition)
+            .with_environment(environment)
+            .with_tools(|call| {
+                projections_extractor_sdk::spawn_bounded(call.argv, call.cwd, call.stdin, call.environment, call.max_stdout)
+            });
+        let dotnet = Dotnet::new(&cx, &scratch).unwrap();
+        let before = user_path();
+        let listed = dotnet.run(
+            &cx,
+            &root,
+            ["nuget", "locals", "global-packages", "--list"].map(String::from).to_vec(),
+            None,
+        );
+        let after = user_path();
+        if after != before {
+            restore(before.as_ref());
+        }
+        listed.unwrap();
+        // The SDK ran its first run in the private home, without the step that edits PATH.
+        let sentinels = fs::read_dir(scratch.join("home/.dotnet"))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect::<Vec<_>>();
+        assert!(
+            sentinels.iter().any(|name| name.ends_with(".dotnetFirstUseSentinel")),
+            "{sentinels:?}"
+        );
+        assert!(!sentinels.iter().any(|name| name.ends_with(".toolpath.sentinel")), "{sentinels:?}");
+        assert_eq!(after, before, "the extraction's dotnet changed the user's PATH");
+    }
 }

@@ -46,7 +46,7 @@ pub use syntax::{Annotation, Arg, Expr, Field, Import, Kind as TypeKind, TypeDec
 
 use anyhow::{Context as _, Result};
 use index::Index;
-use projections_extractor_sdk::{Context, database_extraction, pre_exported_schema};
+use projections_extractor_sdk::{Context, database_extraction, pre_exported_schema, strings};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 use std::process::ExitCode;
@@ -236,19 +236,18 @@ fn extraction(
     if !schema.unresolved.is_empty() {
         metadata.insert("unresolved".into(), json!(schema.unresolved));
     }
-    let presence = if entities.is_empty() { "absent" } else { "present" };
     json!({
         "protocolVersion": 0,
         "schema": "database/v0",
         "entities": entities,
         "relationships": relationships,
-        "presence": presence,
         "metadata": metadata,
     })
 }
 
 /// The `database/v0` extraction of `sources` (repository-relative paths and contents) by the default passes' mapping,
-/// with physical names by `naming`, without a revision to read: what a test or a tool checks a mapping with.
+/// with physical names by `naming`, without a revision to read: what a test or a tool checks a mapping with. Its
+/// `presence` is the extractor's to report, from the subject it checked ([`extract`]).
 pub fn extract_sources(sources: &[(String, String)], naming: &Naming) -> Result<Value> {
     let parsed = parse(sources)?;
     let schema = schema(&parsed, naming);
@@ -267,7 +266,17 @@ pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
     for pass in &passes.0 {
         pass.run(&mut database)?;
     }
-    database_extraction(database.extraction())
+    let extraction = database.extraction();
+    if definition["inputs"].get("sources").is_none() {
+        // Discovered, the subject is the sources that declare an entity: a revision without one (before the
+        // application had any) is absent, and the globs it looked for are its missing inputs.
+        let declaring: Vec<String> = match extraction["entities"].as_array().is_some_and(|items| !items.is_empty()) {
+            true => strings(&extraction["metadata"]["sources"], "metadata.sources")?,
+            false => Vec::new(),
+        };
+        cx.subject_matches_any(&sources::DISCOVERED, &declaring)?;
+    }
+    database_extraction(extraction)
 }
 
 /// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see

@@ -827,6 +827,7 @@ test("a route's name leads with its method, an operation's property's too; a nam
   assert.equal(routeMethod('DELETE (/locale/:locale)/articles/:id'), 'DELETE')
   assert.equal(routeMethod('POST /pets/{petId}/photo.caption'), 'POST')
   assert.equal(routeMethod('POST|PUT /webhooks/:provider'), 'POST|PUT')
+  assert.equal(routeMethod('ANY /dev/mailbox'), 'ANY')
   assert.equal(routeMethod('scope admin'), undefined)
   assert.equal(routeMethod('/dev/mailbox'), undefined)
 })

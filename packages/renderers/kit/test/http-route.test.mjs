@@ -14,6 +14,8 @@ test('a route label splits into its request method and its path', () => {
   // Every method an extractor writes: OpenAPI and Phoenix write TRACE, Phoenix CONNECT.
   assert.deepEqual(parseHttpRoute('TRACE /debug'), {method: 'TRACE', path: '/debug'})
   assert.deepEqual(parseHttpRoute('CONNECT|TRACE /socket'), {method: 'CONNECT|TRACE', path: '/socket'})
+  // A route that answers every method, as Rails' `via: :all` and Phoenix's `forward` write it.
+  assert.deepEqual(parseHttpRoute('ANY /dev/mailbox'), {method: 'ANY', path: '/dev/mailbox'})
   // A route several methods share, as Rails writes one.
   assert.deepEqual(parseHttpRoute('POST|PUT /webhooks/:provider'), {method: 'POST|PUT', path: '/webhooks/:provider'})
   assert.equal(parseHttpRoute('POST|FETCH /webhooks'), undefined)
@@ -38,7 +40,7 @@ test('a tint colors writes and deletes as categories, and leaves reads neutral',
   for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
     assert.match(pill(method), /^<span class="pk-http-verb" data-method="\w+" data-tint="" data-projections-category="">/u)
   }
-  for (const method of ['GET', 'HEAD', 'OPTIONS', 'TRACE', 'CONNECT']) {
+  for (const method of ['GET', 'HEAD', 'OPTIONS', 'TRACE', 'CONNECT', 'ANY']) {
     assert.doesNotMatch(pill(method), /data-tint|data-projections-category/u)
   }
   // Untinted, the default, nothing is colored.

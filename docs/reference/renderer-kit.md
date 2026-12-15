@@ -3013,10 +3013,11 @@ one held `below` the fit stays there, so the cards keep their size when the cont
 ### `httpMethods`
 
 ```ts
-httpMethods: readonly ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE", "CONNECT"]
+httpMethods: readonly ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE", "CONNECT", "ANY"]
 ```
 
-The request methods a route names (`parseHttpRoute`).
+The request methods a route names (`parseHttpRoute`), and `ANY`, a route that answers every method (Rails' `via: :all`,
+a mount or a Phoenix `forward`).
 
 ### `httpMethodSeparator`
 

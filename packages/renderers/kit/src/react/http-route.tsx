@@ -9,7 +9,7 @@ import {httpMethodSeparator, httpMethodsOf} from '../http-routes.js'
 
 /**
  * The methods a tinted pill colors, by what the request does: writes (POST, PUT, PATCH) and deletes. Reads (GET, HEAD,
- * OPTIONS, TRACE), CONNECT and any other method stay neutral.
+ * OPTIONS, TRACE), CONNECT, ANY and any other method stay neutral.
  */
 const tintedMethods: ReadonlySet<string> = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 

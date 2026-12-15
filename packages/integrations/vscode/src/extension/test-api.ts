@@ -15,6 +15,7 @@ import type {Sidebar} from '../sidebar.js'
 import type {StatusBar} from '../status-bar.js'
 import type {ProjectionTests} from '../testing.js'
 import type {ViewingView} from '../viewing.js'
+import {nextTickMs} from '../constants.ts'
 
 /** What the extension's API for tests reads: its views, tabs, quick picks and tools, once activation made them. */
 export interface ApiParts {
@@ -136,7 +137,7 @@ export function extensionApi({
         picks.shown.activeItems = [item]
         // The extension host sends the active item on its next tick: accept once the workbench has it.
         await new Promise(resolve => {
-          setTimeout(resolve, 200)
+          setTimeout(resolve, nextTickMs)
         })
         await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem')
       },

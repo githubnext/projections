@@ -96,6 +96,29 @@ test('unknown fields, version 1 documents, malformed envelopes and invalid extra
   await rejects({format: 'unexpected'}, 'ARTIFACT_FORMAT')
 })
 
+test("a saved revision's ref agrees with its kind, as the CLI requires, in extractions and comparisons alike", async () => {
+  const saved = await document()
+  const commit = saved.provenance.revision.commit
+  const at = revision => ({...saved, provenance: {...saved.provenance, revision: {...saved.provenance.revision, ...revision}}})
+  const workingTree = at({kind: 'working-tree', ref: 'working-tree', dirty: true})
+  assert.deepEqual(await loadArtifact(encode(workingTree), {engine}), workingTree)
+  for (const [revision, pointer] of [
+    [{ref: 'main'}, '/provenance/revision/ref'],
+    [{ref: 'HEAD'}, '/provenance/revision/ref'],
+    [{kind: 'working-tree', ref: commit}, '/provenance/revision/ref'],
+  ]) {
+    await assert.rejects(
+      loadArtifact(encode(at(revision)), {engine}),
+      error =>
+        error instanceof ArtifactError && error.diagnostics[0].code === 'ARTIFACT_PROVENANCE' && error.diagnostics[0].path === pointer,
+    )
+  }
+  await assert.rejects(
+    loadArtifact(encode(await comparisonDocument(saved, at({ref: 'main'}))), {engine}),
+    error => error instanceof ArtifactError && error.diagnostics[0].path === '/after/provenance/revision/ref',
+  )
+})
+
 test('comparison documents rerun the default comparator and reject tampered claims', async () => {
   const before = await document()
   const after = await document({...extraction, entities: [{...extraction.entities[0], label: 'Renamed label'}]})
@@ -255,6 +278,31 @@ test('a comparison made by a custom comparator verifies only with its comparator
     },
   }
   assert.equal(await code(saved, {bytes: rules, runtime: invalid}), 'ARTIFACT_RULES /comparator')
+})
+
+test("a comparator file applied over the definition's default comparator reruns with that file, else is kept as saved", async () => {
+  const before = await document()
+  const after = await document({...extraction, entities: [...extraction.entities, {id: 'new', kind: 'service', label: 'New'}]})
+  const digest = `sha256:${'e'.repeat(64)}`
+  const rules = new TextEncoder().encode('format: projections.comparator\nversion: 0\n')
+  const runtime = {
+    check: async () => ({digest}),
+    compare: async (bytes, input) => engine.compare(input.before, input.after),
+  }
+  // As `compare --comparator FILE` saves it for a definition that names no comparator file: by the file's name.
+  const saved = {...(await comparisonDocument(before, after)), comparator: {id: 'order.comparator.yaml', digest}}
+  assert.deepEqual(await loadArtifact(encode(saved), {engine, rules: {bytes: rules, runtime}}), unrecorded(saved))
+  assert.deepEqual((await loadArtifact(encode(saved), {engine})).comparison, saved.comparison)
+  await rejects({...saved, comparison: {...saved.comparison, changes: [], steps: []}}, 'ARTIFACT_COMPARISON')
+  await assert.rejects(
+    loadArtifact(encode({...saved, comparator: {id: 'order.comparator.yaml', digest: `sha256:${'0'.repeat(64)}`}}), {
+      engine,
+      rules: {bytes: rules, runtime},
+    }),
+    error => error instanceof ArtifactError && error.diagnostics[0].path === '/comparator/digest',
+  )
+  // Another comparator's ID, which no comparator file has, is still refused.
+  await rejects({...saved, comparator: {...saved.comparator, id: 'other'}}, 'ARTIFACT_COMPARATOR')
 })
 
 test("a saved comparison's attribution is derived again from its extractions, never taken as saved", async () => {

@@ -27,6 +27,12 @@ export interface FieldLine {
   /** `key` is in plain words (`test tokens`), drawn as human text rather than as the field's identifier. */
   prose?: true
   /**
+   * The declared words joining `key` to the change (`requires`), exactly as declared: the line then reads as one
+   * sentence, `key` the card a relationship comes from, `@acme/web requires ^5.1.0 → ^5.2.0` (see
+   * `relationshipFieldLines`).
+   */
+  phrase?: string
+  /**
    * A list's change as the members it gained and lost (see `listMembers`), each as written: drawn as those members
    * rather than the two lists whole, where one changed item hides among the rest.
    */
@@ -70,14 +76,15 @@ export function fieldLineValues(line: Pick<FieldLine, 'before' | 'after'>): Fiel
 }
 
 /**
- * A line's change in words, for an accessible name: `version 1.6 to 1.7`, `aliases localLink added` or
- * `indirect true removed`; a summary line is its words alone.
+ * A line's change in words, for an accessible name: `version 1.6 to 1.7`, `aliases localLink added`,
+ * `indirect true removed` or, with a phrase, `@acme/web requires ^5.1.0 to ^5.2.0`; a summary line is its words alone.
  */
 export function fieldLineWords(line: FieldLine): string {
   if (line.summary) return line.key
+  const key = line.phrase === undefined ? line.key : `${line.key} ${line.phrase}`
   const values = fieldLineValues(line)
-  if (values.status === 'modified') return `${line.key} ${values.before} to ${values.after}`
-  return `${line.key} ${values.value} ${values.status}`
+  if (values.status === 'modified') return `${key} ${values.before} to ${values.after}`
+  return `${key} ${values.value} ${values.status}`
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)

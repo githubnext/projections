@@ -212,17 +212,17 @@ export function EvidenceSection({
               className="pj:flex pj:min-w-0 pj:flex-wrap pj:items-baseline pj:gap-x-2"
               data-side={location.side}
             >
-              {href ? (
+              {href && (
                 <a className={cn('ph-evidence-link', link)} href={href} target="_blank" rel="noreferrer noopener">
                   {text}
                 </a>
-              ) : onOpen ? (
+              )}
+              {!href && onOpen && (
                 <button type="button" className={cn('ph-evidence-link', link)} onClick={() => onOpen(location.path, location.line)}>
                   {text}
                 </button>
-              ) : (
-                <code className="pj:break-all pj:font-mono pj:text-xs">{text}</code>
               )}
+              {!href && !onOpen && <code className="pj:break-all pj:font-mono pj:text-xs">{text}</code>}
               {comparing && location.side === 'before' && <span className="pj:text-xs pj:text-muted-foreground">{beforeLabel}</span>}
             </li>
           )
@@ -235,9 +235,12 @@ export function EvidenceSection({
 
 const directionWords: Record<DetailConnection['direction'], string> = {outgoing: '→', incoming: '←', from: 'From', to: 'To'}
 
+/** What leads a connection's label: where a group's connection comes from or goes to; a single item's needs nothing. */
+const directionLeads: Record<DetailConnection['direction'], string> = {from: 'From: ', to: 'To: ', outgoing: '', incoming: ''}
+
 /** A connection's accessible name: its direction for an endpoint, the row's label and its change. */
 function connectionLabel(connection: DetailConnection): string {
-  const direction = connection.direction === 'from' ? 'From: ' : connection.direction === 'to' ? 'To: ' : ''
+  const direction = directionLeads[connection.direction]
   const parts = connection.parts.length ? `, ${connection.parts.map(part => part.label).join(', ')}` : ''
   return `${direction}${connection.rowLabel}${parts}`
 }

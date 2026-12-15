@@ -29,6 +29,7 @@ import {sizeWaiting, snapshotReadiness} from './readiness.js'
 import {snapshotScope} from './scope.js'
 import type {SnapshotSettings} from './settings.js'
 import {usePageViewport} from './viewport.js'
+import {useSnapshotTheme} from './theme.js'
 import {sleep} from '../sleep.js'
 
 const customManifest: RendererManifest = {format: 'projections.renderer', version: 0, name: 'custom', title: 'Custom', handles: []}
@@ -46,7 +47,17 @@ export interface SnapshotPageProps {
   customRendererBase?: string | undefined
 }
 
-export function SnapshotPage({document: snapshot, review, settings, renderers, rendererFailure, customRendererBase}: SnapshotPageProps) {
+export function SnapshotPage({
+  document: snapshot,
+  review,
+  settings: requestedSettings,
+  renderers,
+  rendererFailure,
+  customRendererBase,
+}: SnapshotPageProps) {
+  // The query's theme, until a capture switches it in place (`snapshotThemeEvent`).
+  const theme = useSnapshotTheme(requestedSettings.theme)
+  const settings = useMemo(() => ({...requestedSettings, theme}), [requestedSettings, theme])
   const comparing = snapshot.format === 'projections.comparison'
   const shown = comparing ? snapshot.after : snapshot
   const requested = shown.projection.renderer
@@ -84,7 +95,7 @@ export function SnapshotPage({document: snapshot, review, settings, renderers, r
   const rendererDocuments = useMemo(() => builtinRendererDocuments(renderers), [renderers])
   const available = useMemo(() => compatibleRenderers(shown, renderers, resolution.renderer), [shown, renderers, resolution.renderer])
   const presentation = shown.provenance.definition.presentation
-  const scope = useMemo(() => snapshotScope(settings, subject), [settings, subject])
+  const scope = useMemo(() => snapshotScope(requestedSettings, subject), [requestedSettings, subject])
   const projection = useProjection({
     subject,
     projection: {
@@ -99,8 +110,7 @@ export function SnapshotPage({document: snapshot, review, settings, renderers, r
     ...(settings.focus ? {focus: settings.focus} : {}),
     ...scope,
     colorMode: settings.theme,
-    // Without a mode, the renderer's own default (diff when it has one), as the Inspector opens; a progress means animated.
-    ...(settings.mode ? {initialMode: settings.mode} : settings.progress !== undefined ? {initialMode: 'animated' as const} : {}),
+    ...initialModeOption(settings),
     progress: settings.progress ?? 1,
     ...(settings.direction ? {direction: settings.direction} : {}),
     playing: false,
@@ -132,6 +142,8 @@ export function SnapshotPage({document: snapshot, review, settings, renderers, r
     // A frame is painted at a size, and the page marks the viewport it is ready at: a resize of either starts over.
     panes.map(pane => [pane.renderedSize ?? null, pane.frameSize ?? null, pane.resizedSincePaint ?? false]),
     viewport,
+    // A theme switched in place repaints every frame, and the page marks the theme it is ready in.
+    theme,
   ])
   const readiness = snapshotReadiness({
     projection,
@@ -169,7 +181,7 @@ export function SnapshotPage({document: snapshot, review, settings, renderers, r
                 direction,
                 turnFrameMs,
               )
-        markSnapshot('ready', undefined, turn, viewport, snapshotDrawn(panes))
+        markSnapshot('ready', undefined, turn, viewport, snapshotDrawn(panes), theme)
       })
     return () => {
       abort.abort()
@@ -196,4 +208,13 @@ export function SnapshotPage({document: snapshot, review, settings, renderers, r
     ? {before: sideLabel(snapshot.before, settings.subjects?.before), after: sideLabel(snapshot.after, settings.subjects?.after)}
     : undefined
   return <SnapshotFrame projection={projection} settings={settings} comparing={comparing} failure={failure} labels={labels} />
+}
+
+/**
+ * The mode a snapshot opens in: the one asked for, or animated for a progress; without either, the renderer's own
+ * default (diff when it has one), as the Inspector opens.
+ */
+function initialModeOption(settings: Pick<SnapshotSettings, 'mode' | 'progress'>) {
+  if (settings.mode) return {initialMode: settings.mode}
+  return settings.progress !== undefined ? {initialMode: 'animated' as const} : {}
 }

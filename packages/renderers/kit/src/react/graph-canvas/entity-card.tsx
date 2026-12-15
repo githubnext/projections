@@ -5,7 +5,7 @@ import {classifyChange, mixedChange} from '../../emphasis.js'
 import type {TransitionNode} from '../../graph-transition.js'
 import {diffCardMetrics} from '../../diff-card/metrics.js'
 import {displayed, DiffCardLines} from './cards.js'
-import {CardChangeMarks} from './card-change.js'
+import {CardChangeMarks, plainBorderProps} from './card-change.js'
 import {CardAccentBand, CardBadges} from './facts.js'
 import {CardLines, cardLinesLayout} from './card-lines.js'
 import type {Drawing} from './drawing.js'
@@ -90,6 +90,7 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
             width={node.width}
             height={height}
             rx="6"
+            {...plainBorderProps(classifyChange(node), emphasis)}
           />
           <CardChangeMarks
             change={node}
@@ -111,7 +112,11 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
               d="M-82.5 -7.5h6.5l3.5 3.5v11h-10z M-76 -7.5v3.5h3.5"
             />
           )}
-          {card ? <DiffCardLines card={card} top={top} left={-width / 2} /> : <CardLines node={node} text={text} />}
+          {card ? (
+            <DiffCardLines card={card} top={top} left={-width / 2} />
+          ) : (
+            <CardLines node={node} text={text} reducedMotion={props.reducedMotion} />
+          )}
           {!fileNode && <CardIcon node={node} icon={props.icon} diff={drawing.diff} x={text.textLeft} baseline={text.kindY} />}
           <CardSubtitle node={node} drawing={drawing} baseline={textBottom} />
           <CardBadges node={node} drawing={drawing} />

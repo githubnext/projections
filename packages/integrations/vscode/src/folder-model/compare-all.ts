@@ -6,6 +6,7 @@ import type {DefinitionList, Definition} from '../projections/definitions.js'
 import type {RevisionPair} from '../projections/pairs.js'
 import type {Counted} from './changes.js'
 import {countChanges} from './requests.js'
+import {percentScale} from '../constants.ts'
 
 type Runner = Awaited<ReturnType<Lease['current']>>
 
@@ -40,7 +41,7 @@ export async function countAll({
   for (const definition of projections) {
     if (signal.aborted) return
     const started = at()
-    progress?.report({message: definition.title ?? definition.id, increment: 100 / Math.max(1, projections.length)})
+    progress?.report({message: definition.title ?? definition.id, increment: percentScale / Math.max(1, projections.length)})
     const outcome = await countChanges(runner, definition.id, pair, signal)
     if (!outcome) return
     counted(definition.id, {pair, ...started, ...outcome})

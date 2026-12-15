@@ -4,11 +4,57 @@
 import type {Point} from '../edge-arrows.js'
 import type {GraphFrame, TransitionBlock, TransitionEdge, TransitionNode} from '../graph-transition.js'
 import {interpolate, morphRoute, smoothJoins} from '../graph-transition/morph.js'
-import {smoothstep} from '../motion.js'
+import {settle, smoothstep} from '../motion.js'
 import {isShown} from '../policy/emphasis.js'
 import {followEndpoints, type Spline} from '../splines.js'
-import {viewChangeArrives, viewChangeLeft, viewChangeOpening, viewChangeRewired} from '../constants.js'
-export {viewChangeMs} from '../constants.js'
+import {
+  firstFrameMix,
+  viewChangeArrives,
+  viewChangeBaseMs,
+  viewChangeLeft,
+  viewChangeLongestMs,
+  viewChangeMsPerRootPx,
+  viewChangeOpening,
+  viewChangeRewired,
+  viewChangeShortestMs,
+} from '../constants.js'
+
+/**
+ * How far a view change is (0 to 1, the `mix` `morphFrames` draws), `elapsed` ms after its first frame of `duration`
+ * (see `viewChangeDuration`): eased by `settle`, so the cards leave at once and slow to a stop where they land rather
+ * than arriving at full speed. Every part of the move (places, sizes, routes and fades) reads this one value. Never
+ * exactly 0: the first frame is under way.
+ */
+export function viewChangeMix(elapsed: number, duration: number): number {
+  return Math.max(firstFrameMix, settle(elapsed / duration))
+}
+
+/**
+ * How long a view change takes, ms, when its farthest card travels `travel` CSS px (see `farthestTravel`): longer the
+ * farther, by the square root of the distance, so a short hop stays brisk and a whole graph rearranging doesn't fly
+ * past, between `viewChangeShortestMs` and `viewChangeLongestMs`. It is fixed as the change starts: one clock.
+ */
+export function viewChangeDuration(travel: number): number {
+  const scaled = viewChangeBaseMs + viewChangeMsPerRootPx * Math.sqrt(Math.max(0, travel))
+  return Math.min(viewChangeLongestMs, Math.max(viewChangeShortestMs, scaled))
+}
+
+/**
+ * How far the farthest card travels from `from` to `to` (see `morphFrames`), in CSS px at `scale`: a card both draw
+ * from place to place, one opening out of a fold from the fold's card, one folding into it to the fold's card.
+ */
+export function farthestTravel(from: GraphFrame, to: GraphFrame, folds: ReadonlyMap<string, string>, scale: number): number {
+  const before = new Map(from.nodes.map(node => [node.id, node]))
+  const after = new Map(to.nodes.map(node => [node.id, node]))
+  const gap = (a: Point | undefined, b: Point | undefined) => (a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0)
+  const fold = (id: string, side: ReadonlyMap<string, TransitionNode>) => {
+    const card = folds.get(id)
+    return card === undefined ? undefined : side.get(card)
+  }
+  const arriving = to.nodes.map(node => gap(before.get(node.id) ?? fold(node.id, before), node))
+  const leaving = from.nodes.filter(node => !after.has(node.id)).map(node => gap(node, fold(node.id, after)))
+  return Math.max(0, ...arriving, ...leaving) * scale
+}
 
 /** A frame moved by `offset`, in layout units. */
 export function shiftFrame(frame: GraphFrame, offset: Point): GraphFrame {

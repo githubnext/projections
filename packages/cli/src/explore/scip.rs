@@ -3,11 +3,21 @@
 //! own directory, or the nearest one above it, under which its documents are. When none is, or the index can't be
 //! read, the proposal needs `inputs.root` set.
 
+use super::policies::{Outcome, Policy, each_file};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::path::Path;
 
 const EXTRACTOR: &str = "scip-file-references";
+
+/// Proposed per committed index, each read from where its documents are.
+pub(super) const POLICIES: &[Policy] = &[Policy::template(EXTRACTOR).propose(|scan, matched| {
+    let mut found = each_file(scan, &matched);
+    locate_roots(scan.root, scan.id, &mut found, scan.listing.subjects, |file| {
+        !scan.vendored.contains(file)
+    });
+    Outcome::of(found)
+})];
 
 /// Bytes of an index read at most: a larger one is the user's to locate.
 const MAX_INDEX: u64 = 64 * 1024 * 1024;

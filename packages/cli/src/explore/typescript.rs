@@ -30,6 +30,8 @@ mod runtime;
 pub(super) use prepare::steps as prepare_steps;
 pub(super) mod tsconfig;
 
+use super::policies::{Outcome, Policy};
+use super::steps::Toolchain;
 pub(super) use builds::unbuilt_package;
 use group::{Proposed, group};
 pub(super) use imports::Reader;
@@ -40,6 +42,24 @@ use projections_extractor_catalog::candidacy::typescript_public_api::types_versi
 pub(super) use runtime::Mode;
 
 pub(super) const EXTRACTOR: &str = "typescript-public-api";
+
+/// Proposed per package, grouped where packages build together ([`candidates`]).
+pub(super) const POLICIES: &[Policy] = &[Policy::template(EXTRACTOR)
+    .propose(|scan, matched| {
+        let pattern = matched.first().map_or("", |(pattern, _)| *pattern);
+        let listing = scan.listing;
+        Outcome::of(candidates(
+            scan.root,
+            scan.descriptor,
+            listing.files,
+            listing.every,
+            scan.committed,
+            scan.authored,
+            pattern,
+            matched.len(),
+        ))
+    })
+    .toolchain(Toolchain::Node)];
 
 /// The proposals for `files` (paths relative to the project in the repository at `root`), which the descriptor's
 /// detection `pattern` matched `count` of; `tracked` is every file Git lists, generated and vendored ones too. The

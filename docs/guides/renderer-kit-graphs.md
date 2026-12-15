@@ -31,20 +31,21 @@ bar handles the change counts (see
 [Presentation helpers and components](renderer-kit-components.md#presentation-helpers-and-components)).
 For modified cards, `changedFields(row)` supplies the field-level changes drawn
 inline. A modified relationship's changes (a dependency's version requirement, a
-call's weight) are drawn on the card it points to, after the card's own, each
-led by the card it comes from (`← checkout version`, then `2.3.1 → 2.4.0`): by
-default every data field that changed (`relationshipLines`), or what
-`changedRelationshipFields(row)` returns (`false` draws none). A relationship
-change the card's detail already shows (a dependency's resolved version) isn't
-repeated there, and a relationship whose ends changed is drawn as its old and
-new routes instead. Diff cards show their data in full (`diffCardText`): kind
-lines, names, versions, and values wrap with `wrapText` and the card expands to
-hold them. Lines break only between words: after a space or one of
-`, . _ / - :`, or before a capital that starts a word inside a camelCase name or
-a `(`, `[` or `<` that opens an argument list, index or generic, never inside a
-word. Only a word longer than a whole line is cut with an ellipsis, and the
-card's tooltip has it whole. If a value exceeds six lines, the card notes that
-the full value is in the detail panel.
+call's weight) are drawn on the card it points to, each led by the card it comes
+from in the field's declared phrase (`checkout requires 2.3.1 → 2.4.0`), else by
+its name, and its kind where more than one joins the two cards
+(`← webfrontend (waits for) conditional`): every changed data field
+(`relationshipLines`), or `changedRelationshipFields(row)`. A change the card's
+detail already shows isn't repeated, and a relationship whose ends changed is
+drawn as its old and new routes. Diff cards show their data in full
+(`diffCardText`), wrapped with `wrapText`, the card expanding to hold it. Lines
+break only between words: after a space or one of `, . _ / - :`, or before a
+capital inside a camelCase name or a `(`, `[` or `<` that opens an argument
+list, index or generic. Only a word longer than a line is cut with an ellipsis,
+whole in the card's tooltip; past six lines, the card says the full value is in
+the detail panel.
+
+**Edge labels**: see [Renderer kit: edge labels](renderer-kit-edge-labels.md).
 
 Several props tailor how cards look and behave:
 
@@ -113,11 +114,11 @@ whole, then the most of the cards their changed relationships join, in the room
 the host's bands leave; its edges then move off cards they would cut, but never
 so far that a changed card it showed leaves the view.
 
-**Changing scope.** Switching between Changes and All moves the cards from one
-layout to the other (`viewChangeMs`), the card in view both scopes draw kept in
-place at the scale drawn. A fold's members open out of its card and fold back
-into it; a relationship only one scope draws stays on its cards and fades with
-them. Reduced motion draws the new layout at once, that card kept in place.
+**Changing scope.** Switching between Changes and All moves the cards to the
+other layout, slowing as they land, longer the farther they go
+(`viewChangeDuration`; at once with reduced motion), the card in view both
+scopes draw kept in place at the scale drawn. A fold's members open out of its
+card and fold back into it; a relationship only one draws fades with its cards.
 
 Hubs widen automatically to provide a separate port for each incoming
 relationship (`fanInWidths`). Routes from a sibling block are counted once
@@ -136,17 +137,17 @@ while, a delayed status message appears; when step order changes, the previous
 layout stays on screen until the next one is ready. Framing is computed across
 all layouts so the view never zooms while scrubbing.
 
-In the DOM, cards carry `data-entity-id`, while links carry `data-entity-id`
-(the relationship ID), `data-edge-key`, `data-from`, `data-to`, and `data-end`
-(the arrow tip in SVG units). The scroll container carries
-`data-projections-scroll="graph"` and `data-zoom`. Users zoom with the
-host-drawn `graphCanvasControls` actions (`zoom-in`, `zoom-out`, `zoom-fit`) or
-Ctrl/⌘-wheel and pinch inside the frame, and pan by scrolling. For a single DAG
-extraction of `job`s, each complete shared-prerequisite stage routes through a
-single join/split junction node in the ELK graph with a menu to inspect each
-dependency. Up to `graphEntityLimit` (500) entities are rendered; past that the
-canvas keeps changes, then the most connected entities and the relationships
-among them, and its `Notice` says what it left out.
+Cards carry `data-entity-id`; links carry it too (the relationship ID), with
+`data-edge-key`, `data-from`, `data-to` and `data-end` (the arrow tip in SVG
+units); the scroll container carries `data-projections-scroll="graph"` and
+`data-zoom`. People zoom with `graphCanvasControls` (`zoom-in`, `zoom-out`,
+`zoom-fit`), Ctrl/⌘-wheel or pinch, and pan by scrolling. A DAG of `job`s routes
+each shared-prerequisite stage through one junction with a menu of its
+dependencies. Past `graphEntityLimit` (500) entities, the changes then the most
+connected are drawn, and a `Notice` says what was left out. Opened on an item it
+presents (`focus.id`, as `--entity` sends), it lays out the item and up to 40
+entities nearest it, centred on it, and until zoomed or panned draws only the
+cards wholly in view and the lines between them.
 
 **Graph layout.** Calling
 `layoutGraph(nodes, edges, {orientation, compound, junctions, hints})` runs

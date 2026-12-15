@@ -1,4 +1,5 @@
-// The graph's footer strip: the focused item's label or caption, and the menu of shared dependencies.
+// The graph's footer strip: the focused item's label or caption, the menu of shared dependencies, and the relationships
+// an edge label's arrow draws.
 import {useLayoutEffect, useRef, useState, type RefObject} from 'react'
 import type {TransitionEdge, TransitionNode} from '../../graph-transition.js'
 import {useStageInsetBottom} from '../shell/frame.js'
@@ -27,17 +28,28 @@ export function GraphFooter(props: {
   sharedOpen: boolean
   setSharedOpen: (open: boolean | ((open: boolean) => boolean)) => void
   onSelect: (id: string) => void
-  /** Told how far the strip reaches up from the stage's bottom edge, CSS px, whenever it changes; 0 while it isn't drawn. */
-  onRoom: (room: number) => void
+  /** Told the room the strip takes at the stage's foot (`StripRoom`) whenever it changes. */
+  onRoom: (room: StripRoom) => void
+  /** The relationships of the arrow being inspected, when it draws more than one (an edge label's, `DrawnLink.members`). */
+  picked?: readonly {id: string; name: string}[] | undefined
+  /** Closes the list of `picked` relationships, once one is chosen. */
+  onPicked?: () => void
 }) {
-  const {caption, strip, shared, nodeById, sharedOpen, setSharedOpen, onSelect, onRoom} = props
-  const drawn = strip === 'reserved' || (strip === 'needed' && (caption !== '' || shared.length > 0))
+  const {caption, strip, shared, nodeById, sharedOpen, setSharedOpen, onSelect, onRoom, picked, onPicked} = props
+  const speaks = caption !== '' || shared.length > 0 || picked !== undefined
+  const drawn = strip === 'reserved' || (strip === 'needed' && speaks)
+  // A reserved strip with no shared dependencies to offer is blank until something is focused. An arrow's relationships
+  // listed in it don't change that, so opening and closing the list never moves the drawing.
+  const blankUnfocused = strip === 'reserved' && shared.length === 0
   const element = useRef<HTMLDivElement>(null)
-  useStripRoom(element, drawn, onRoom)
+  useStripRoom(element, drawn, blankUnfocused, onRoom)
+  const choices = useRef<HTMLUListElement>(null)
+  // Its relationships name the list: another arrow's list (opened straight from this one) is focused too.
+  useFocusOnOpen(choices, picked?.map(member => member.id).join('\n'))
   const text = useRef<HTMLSpanElement>(null)
   const truncated = useTruncated(text, caption)
   return (
-    <div ref={element} className={drawn ? 'graph-footer' : 'sr-only'} {...(!caption && shared.length === 0 ? {'data-blank': ''} : {})}>
+    <div ref={element} className={drawn ? 'graph-footer' : 'sr-only'} {...(speaks ? {} : {'data-blank': ''})}>
       <span ref={text} role="status" {...(caption ? {title: caption} : {})} {...(truncated ? {'data-truncated': ''} : {})}>
         {caption}
       </span>
@@ -67,32 +79,110 @@ export function GraphFooter(props: {
           )}
         </div>
       )}
+      {picked && (
+        <div className="shared-routes picked-routes">
+          <ul ref={choices} className="shared-routes-list" aria-label="Relationships drawn as one arrow">
+            {picked.map(member => (
+              <li key={member.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onPicked?.()
+                    onSelect(member.id)
+                  }}
+                >
+                  <span className="pk-label">{member.name}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   )
 }
 
 /**
- * Measures how far the strip (`element`) reaches up from the bottom edge of the stage it floats over (its parent) while
- * it is `drawn`, and tells `onRoom`; 0 while it isn't drawn. It is measured again whenever the strip, the stage (which a
- * notice under it shortens) or the frame resizes, and when the host's `stage-inset-bottom`, which places it, changes.
+ * Moves focus to the first choice in `list` when it opens, or shows another arrow's choices (`shown`, what names them;
+ * `undefined` while closed), so a keyboard reaches the choices at once.
  */
-function useStripRoom(element: RefObject<HTMLDivElement | null>, drawn: boolean, onRoom: (room: number) => void): void {
+function useFocusOnOpen(list: RefObject<HTMLUListElement | null>, shown: string | undefined): void {
+  useLayoutEffect(() => {
+    if (shown !== undefined) list.current?.querySelector<HTMLButtonElement>('button')?.focus({preventScroll: true})
+  }, [list, shown])
+}
+
+/**
+ * Returns focus to the arrow whose relationships were listed (`picking`, its drawn key) once the list closes, whether
+ * one was chosen or the arrow was activated again, so a keyboard keeps its place in the drawing. Only while the list or
+ * the arrow had the focus: a list the host closed (its Relationships control) leaves the focus where the person put it.
+ */
+export function useFocusBackOnClose(scroller: RefObject<HTMLElement | null>, picking: string | null): void {
+  const listed = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    const closed = listed.current
+    listed.current = picking
+    if (picking !== null || closed === null) return
+    const arrow = scroller.current?.querySelector<SVGElement>(`.graph-link[data-edge-key="${CSS.escape(closed)}"] .edge-hit`)
+    const document = arrow?.ownerDocument
+    if (!arrow || !document?.hasFocus()) return
+    // The list's chosen button went with it (the focus is on the body), or the arrow itself was activated.
+    const active = document.activeElement
+    if (active === null || active === document.body || active === arrow) arrow.focus({preventScroll: true})
+  }, [scroller, picking])
+}
+
+/** The room the footer strip takes at the stage's foot, CSS px. */
+export interface StripRoom {
+  /** How far the strip reaches up from the stage's bottom edge; 0 while it isn't drawn. */
+  reach: number
+  /**
+   * The strip's own height where it is blank until something is focused (reserved, with no shared dependencies to
+   * offer), so that until then the stage shows through it; else 0. `useGraphPadding` centres the unfocused drawing
+   * across it.
+   */
+  blank: number
+}
+
+/** No footer strip. */
+export const noStrip: StripRoom = {reach: 0, blank: 0}
+
+/**
+ * Measures how far the strip (`element`) reaches up from the bottom edge of the stage it floats over (its parent) while
+ * it is `drawn`, and its height where it is blank until something is focused (`blankUnfocused`), and tells `onRoom`;
+ * `noStrip` while it isn't drawn. It is measured again whenever the strip, the stage (which a notice under it shortens)
+ * or the frame resizes, and when the host's `stage-inset-bottom`, which places it, changes.
+ */
+function useStripRoom(
+  element: RefObject<HTMLDivElement | null>,
+  drawn: boolean,
+  blankUnfocused: boolean,
+  onRoom: (room: StripRoom) => void,
+): void {
   const insetBottom = useStageInsetBottom()
   useLayoutEffect(() => {
     const strip = element.current
     const stage = strip?.parentElement
     if (!drawn || !strip || !stage) {
-      onRoom(0)
+      onRoom(noStrip)
       return undefined
     }
-    const measure = () => onRoom(Math.max(0, Math.ceil(stage.getBoundingClientRect().bottom - strip.getBoundingClientRect().top)))
+    let last = noStrip
+    const measure = () => {
+      const box = strip.getBoundingClientRect()
+      const reach = Math.max(0, Math.ceil(stage.getBoundingClientRect().bottom - box.top))
+      const blank = blankUnfocused ? Math.min(reach, Math.round(box.height)) : 0
+      if (reach === last.reach && blank === last.blank) return
+      last = {reach, blank}
+      onRoom(last)
+    }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(strip)
     observer.observe(stage)
     observer.observe(strip.ownerDocument.documentElement)
     return () => observer.disconnect()
-  }, [element, drawn, onRoom, insetBottom])
+  }, [element, drawn, blankUnfocused, onRoom, insetBottom])
 }
 
 /**

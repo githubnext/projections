@@ -817,6 +817,15 @@ What a Changes scope shows: the changes it is about and the unchanged items that
 | `context` | `context: ReadonlySet<string>` | The unchanged rows shown to read them: their relationships' endpoints and the items that contain them. |
 | `shown` | `shown: ReadonlySet<string>` | Both: every row the scope shows. |
 
+### `changeTextFill`
+
+```ts
+changeTextFill(change: ChangeClassification, emphasis: number, base?: string): string
+```
+
+Text paint for a change, blended from `base` (muted text) toward its change color by emphasis, as `edgePaint` blends
+its relationship's line: an edge label is as highlighted as the arrow it names, and muted without emphasis.
+
 ### `clampZoom`
 
 ```ts
@@ -1460,6 +1469,25 @@ cutText(text: string, room: number): string
 
 `text` cut to at most `room` characters: whole when it fits, else its start and an ellipsis.
 
+### `declaredFieldPhrase`
+
+```ts
+declaredFieldPhrase(kind: string, field: string, kinds?: RendererProjection["kinds"]): string | undefined
+```
+
+The phrase the definition declares for a kind's data field (`presentation.kinds.<kind>.fields.<field>.phrase`), such
+as `requires` for a dependency's `version`, exactly as declared; `undefined` when it declares none. Never derived.
+
+### `declaredKindLabels`
+
+```ts
+declaredKindLabels(model: { after?: undefined | { vocabularies?: Array<string> | undefined }; before?: undefined | { vocabularies?: Array<string> | undefined } }): (kind: string) => string | undefined
+```
+
+A relationship kind's label as the vocabularies a comparison's extractions declare name it (the `relationshipKinds`
+of each declared vocabulary), in plain words (`waits for`); `undefined` when none does. Never words made from the
+kind's identifier.
+
 ### `declaredKindNoun`
 
 ```ts
@@ -1815,7 +1843,7 @@ out between `fade.from` and `fade.to` CSS px apart, before it is dense enough to
 ### `drawnEdge`
 
 ```ts
-drawnEdge(edge: Pick<TransitionEdge, "points">, from: TransitionNode, to: TransitionNode, outset?: number): { base: Point; d: string; direction: Point; head: string; start: Point; tip: Point }
+drawnEdge(edge: Pick<TransitionEdge, "points">, from: TransitionNode, to: TransitionNode, outset?: number): { base: Point; d: string; direction: Point; head: string; shaft: Spline; start: Point; tip: Point }
 ```
 
 A relationship as drawn: its route with each end on its card's face at the
@@ -1941,6 +1969,101 @@ edgeKind(edge: EntityChange<Relationship>): string
 ```
 
 A relationship row's kind: After's, or Before's for a removed relationship.
+
+### `EdgeLabel`
+
+```ts
+interface EdgeLabel
+```
+
+A label: the relationships it names, drawn as one, and its text.
+
+| Member | Signature | Description |
+|---|---|---|
+| `key` | `key: string` | The drawn relationship that carries it, and draws the others' route. |
+| `members` | `members: Array<string>` | Every relationship it names, the carrier first. |
+| `parts` | `parts: Array<EdgeLabelPart>` | Its text, in runs of one tone each. |
+
+### `EdgeLabelContext`
+
+```ts
+interface EdgeLabelContext
+```
+
+What `edgeLabels` knows of the drawing.
+
+| Member | Signature | Description |
+|---|---|---|
+| `comparing` | `comparing: boolean` | Whether a comparison is drawn: only then does a kind's label take its relationship's change hue. |
+| `kindLabel` | `kindLabel: (kind: string) => string \| undefined` | A kind's declared label (`declaredKindLabels`). |
+| `kindsBetween` | `kindsBetween: (fromId: string, toId: string) => number` | How many kinds join two cards one way, as drawn. |
+
+### `EdgeLabelObstacles`
+
+```ts
+interface EdgeLabelObstacles
+```
+
+What a label must keep clear of (`placeEdgeLabels`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `cards` | `cards: Array<LabelBox>` | Cards' boxes: a label keeps `edgeLabelMetrics.gap` from each. |
+| `frame` | `frame?: LabelBox` | The drawing's bounds: a pill lies wholly inside them, so the view never cuts it off; with no room there, none. |
+| `hidden` | `hidden?: ReadonlySet<string>` | Labels, by key, left out throughout a transition (`endpointHidden`), so a label doesn't appear and vanish as room opens and closes while cards reflow. |
+| `lines` | `lines: ReadonlyMap<string, Spline>` | Every drawn relationship's route, by key: a label covers no line but its own. |
+| `measure` | `measure?: TextMeasure` | Measures the pill's text (`canvasTextMeasure`); the kit's estimate by default. |
+| `outlines` | `outlines?: Array<LabelBox>` | Boundaries' outlines: a label lies wholly inside or wholly outside each, never across its outline. |
+| `scale` | `scale?: number` | How much larger than `edgeLabelMetrics.fontSize` the pill's text is (`canvasTextScale`); 1 by default. |
+
+### `EdgeLabelPart`
+
+```ts
+interface EdgeLabelPart
+```
+
+A run of a label's text: one kind's label, or the separator between two.
+
+| Member | Signature | Description |
+|---|---|---|
+| `emphasis` | `emphasis: number` | How strongly its change hue is drawn, 0 to 1: its relationships' emphasis (`edgePaint`), so a kind is highlighted in its own comparison step, never more than its line, and is muted where the host turns change highlighting off. |
+| `text` | `text: string` | Its words: a kind's label, or the separator. |
+| `tone` | `tone: EdgeLabelTone` | Muted, or the change hue of the relationships it names (in the diff). |
+
+### `EdgeLabelRequest`
+
+```ts
+interface EdgeLabelRequest
+```
+
+What `placeEdgeLabels` places: a label and the route of the relationship that carries it.
+
+| Member | Signature | Description |
+|---|---|---|
+| `label` | `label: EdgeLabel` | The label to place. |
+| `route` | `route: Spline` | The route of the relationship that carries it, as drawn. |
+
+### `edgeLabels`
+
+```ts
+edgeLabels(edges: Array<LabelledEdge>, context: EdgeLabelContext): { labels: Array<EdgeLabel>; merged: ReadonlySet<string> }
+```
+
+The labels a drawing's relationships carry (`kindsAmbiguous`), and the relationships drawn by another's route: the
+relationships one card has to another, of more than one kind, that changed alike (all added, say, or all unchanged)
+are drawn as one route, the first's, whose one label names each kind once (`references · waits for`), in their
+change's tone, each kind as highlighted as its own relationships (`EdgeLabelPart.emphasis`), so a kind whose step comes
+later lights up then. Those that changed differently keep a route each, each labelled with its own kinds, so an
+unchanged reference never looks removed beside a removed wait. A pair a kind of which no declared vocabulary names
+(`declaredKindLabels`) carries no label and keeps a route each, as a pair with nothing to say.
+
+### `EdgeLabelTone`
+
+```ts
+type EdgeLabelTone = "added" | "modified" | "muted" | "removed" | "renamed"
+```
+
+A stretch of a label's text in one tone: muted, or, in a comparison, its relationship's change hue.
 
 ### `edgeMarkerId`
 
@@ -2077,7 +2200,7 @@ that starts where the two differ), which `wrap-before-cut` passes by.
 ### `Extraction`
 
 ```ts
-interface Extraction extends Omit<{ entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; previousIds?: string[]; }[]; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; previousIds?: string[]; to: string; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
+interface Extraction extends Omit<{ entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; previousIds?: string[]; }[]; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; previousIds?: string[]; to: string; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
 ```
 
 One aspect of the code at one revision, as an extractor writes it to stdout.
@@ -2091,7 +2214,7 @@ One aspect of the code at one revision, as an extractor writes it to stdout.
 | `protocolVersion` | `protocolVersion: 0` |  |
 | `relationships` | `relationships: Array<Relationship>` |  |
 | `schema` | `schema: "api/v0" \| "architecture/v0" \| "dag/v0" \| "database/v0" \| "graph/v0" \| "metrics/v0" \| "treemap/v0"` |  |
-| `vocabularies` | `vocabularies?: Array<"agentic-workflows/v0" \| "dependency-injection/v0" \| "infrastructure/v0" \| "runtime-policy/v0" \| "scenarios/v0">` |  |
+| `vocabularies` | `vocabularies?: Array<"agentic-workflows/v0" \| "aspire/v0" \| "dependency-injection/v0" \| "infrastructure/v0" \| "runtime-policy/v0" \| "scenarios/v0">` |  |
 | `volatile` | `volatile?: Array<{ basis?: string; collection?: "entities" \| "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }>` |  |
 
 ### `extractionModel`
@@ -2190,6 +2313,7 @@ One field change as text, for drawing inline (see `ValueChange` and GraphCanvas 
 | `key` | `key: string` | The field's name, or a leaf's path within an object field (`hardwareProfile.vmSize`, `ingress[0].from_port`). |
 | `members` | `members?: ListMembers` | A list's change as the members it gained and lost (see `listMembers`), each as written: drawn as those members rather than the two lists whole, where one changed item hides among the rest. |
 | `of` | `of?: Array<string>` | The items whose change the line shows, when they aren't the card it is drawn on: a relationship into the card (see `GraphCanvasProps.changedRelationshipFields`). Its values are marked as theirs (the SDK's `changedValueOf`). |
+| `phrase` | `phrase?: string` | The declared words joining `key` to the change (`requires`), exactly as declared: the line then reads as one sentence, `key` the card a relationship comes from, `@acme/web requires ^5.1.0 → ^5.2.0` (see `relationshipFieldLines`). |
 | `prose` | `prose?: true` | `key` is in plain words (`test tokens`), drawn as human text rather than as the field's identifier. |
 | `summary` | `summary?: true` | The line only says something changed, in words (`key`, such as `2 other fields changed`), without values: for changes too bulky for a card, which the host's details show. |
 
@@ -2230,8 +2354,8 @@ A line's values by how its field changed (`fieldStatus`): the one value an added
 fieldLineWords(line: FieldLine): string
 ```
 
-A line's change in words, for an accessible name: `version 1.6 to 1.7`, `aliases localLink added` or
-`indirect true removed`; a summary line is its words alone.
+A line's change in words, for an accessible name: `version 1.6 to 1.7`, `aliases localLink added`,
+`indirect true removed` or, with a phrase, `@acme/web requires ^5.1.0 to ^5.2.0`; a summary line is its words alone.
 
 ### `fieldStatus`
 
@@ -3166,6 +3290,18 @@ kindNote(kind: KindLineText | undefined, inferred: boolean): string
 
 The note after a kind line (the renderer's, then `Inferred`), or nothing.
 
+### `kindsAmbiguous`
+
+```ts
+kindsAmbiguous(kindsBetween: number): boolean
+```
+
+The edge label rule: two cards' relationships are labelled only when relationships of more than one kind join them
+one way (an Aspire front end that both references and waits for its API), as drawn: in the diff, in either
+revision; animated, while both are drawn. Their arrows alone would say nothing of which is which; every other
+relationship's kind is implied by the drawing (its cards, its color, the one kind the drawing has), so it carries no
+label.
+
 ### `kindText`
 
 ```ts
@@ -3174,6 +3310,38 @@ kindText(text: string, room?: number): string
 
 A kind line cut to `room` characters: whole when it fits, else its start and an ellipsis (see `cutText`). A kind is
 read from its start, so it is never cut there; a card cuts its note before its kind (see `GraphCanvasProps.kindLine`).
+
+### `LabelBox`
+
+```ts
+interface LabelBox
+```
+
+A box in layout units.
+
+| Member | Signature | Description |
+|---|---|---|
+| `height` | `height: number` | Its height. |
+| `width` | `width: number` | Its width. |
+| `x` | `x: number` | Its left edge. |
+| `y` | `y: number` | Its top edge. |
+
+### `LabelledEdge`
+
+```ts
+interface LabelledEdge
+```
+
+What `edgeLabels` reads from a drawn relationship.
+
+| Member | Signature | Description |
+|---|---|---|
+| `change` | `change: string` | Its change as drawn. |
+| `emphasis` | `emphasis: number` | Its emphasis as drawn (`DrawnLink.emphasis`): played step by step, its own step's. |
+| `fromId` | `fromId: string` | The card it starts at, as an entity row. |
+| `key` | `key: string` | Its drawn key (a rewired relationship draws two). |
+| `kind` | `kind: string` | Its kind as drawn (its After revision's, else its Before's). |
+| `toId` | `toId: string` | The card it ends at, as an entity row. |
 
 ### `LabelPart`
 
@@ -3195,6 +3363,14 @@ labelRoom(width: number, prose: boolean, textScale?: number, reserve?: number): 
 ```
 
 How many characters of a card's label fit on a line of a card `width` wide, with `reserve` kept free at its right.
+
+### `labelText`
+
+```ts
+labelText(label: Pick<EdgeLabel, "parts">): string
+```
+
+A label's text as one string, as its tooltip and its width read it.
 
 ### `languageCategory`
 
@@ -3779,6 +3955,16 @@ The zoom multiple a stage fitted at `fit` opens at, given the scale `floor` at w
 `openingFloorPx` (see `useOpeningFloor`; 0 when unknown): 1 (fitted) when the fit draws text at least that large,
 else the multiple that brings it there.
 
+### `opensFocusAttribute`
+
+```ts
+opensFocusAttribute: "data-projections-opens-focus"
+```
+
+Marks such a container (`placedAttribute`) whose renderer opens its view on the item the host's focus names
+(`RendererFocus.id`), as the graph canvas does: what it draws of the item counts as opened on (`drawsFocus`). An
+item drawn in a placed container without it may lie out of view, so the picture doesn't say it opened on it.
+
 ### `orderAttributes`
 
 ```ts
@@ -3942,6 +4128,15 @@ pill's top: Projector Sans's cap height is about 8.75 card units, which leaves a
 about 4 to their stems. Measured from rendered pixels with the renderer testing package's `opticalInsets`. See
 `textPill`.
 
+### `pillSize`
+
+```ts
+pillSize(label: Pick<EdgeLabel, "parts">, measure?: TextMeasure, scale?: number): { height: number; width: number }
+```
+
+A pill's size for its text: whole units, so its box's edges land on whole pixels at 1×. Its height grows with the
+text's size (`scale`, `canvasTextScale`), so the glyphs stay inside the box collisions are checked against.
+
 ### `placeBadges`
 
 ```ts
@@ -3958,6 +4153,33 @@ placedAttribute: "data-projections-placed"
 ```
 
 Marks a scroll container whose renderer places its own opening view (see `useScrollAnchor`): the shell leaves it.
+
+### `PlacedEdgeLabel`
+
+```ts
+interface PlacedEdgeLabel
+```
+
+A label placed on its route as a pill.
+
+| Member | Signature | Description |
+|---|---|---|
+| `box` | `box: LabelBox` | Its pill's box. |
+| `centre` | `centre: Point` | Where its text is centred: on its route. |
+| `label` | `label: EdgeLabel` | The label placed. |
+
+### `placeEdgeLabels`
+
+```ts
+placeEdgeLabels(requests: Array<EdgeLabelRequest>, obstacles: EdgeLabelObstacles): { hidden: Array<EdgeLabel>; placed: Array<PlacedEdgeLabel> }
+```
+
+Places each label on its route. A label is a pill centred on its route's longest straight run, sliding along it and
+then trying shorter runs (or, on a route with no straight run long enough, points along its curve from the middle
+out), at the first place where it keeps `edgeLabelMetrics.gap` from every card and every label already placed,
+covers no other relationship's line and crosses no boundary's outline. Labels are placed by key, so a frame places
+them the same way every time. A label with no such place is never shrunk: it is left out (`hidden`), and the drawing
+says so.
 
 ### `placingContext`
 
@@ -4229,13 +4451,20 @@ entity.
 ### `relationshipFieldLines`
 
 ```ts
-relationshipFieldLines(model: Pick<ComparisonModel, "entities" | "entityRow" | "relationships">, pick?: (row: EntityChange<Relationship>) => Array<FieldLine> | undefined): Map<string, Array<FieldLine>>
+relationshipFieldLines(model: Pick<ComparisonModel, "entities" | "entityRow" | "relationships"> & Partial<Pick<ComparisonModel, "after" | "before">>, pick?: (row: EntityChange<Relationship>) => Array<FieldLine> | undefined, phrase?: (kind: string, field: string) => string | undefined): Map<string, Array<FieldLine>>
 ```
 
 Each card's lines for the modified relationships into it, by the card's row: what changed in each relationship
-(`relationshipLines`, or `pick`'s lines), its key led by the card it comes from (`← checkout version`) and marked as
-the relationship's (`FieldLine.of`). A relationship whose ends moved to other rows is drawn as its old and new routes
-instead (an end renamed within its row hasn't moved), and one into a card the model doesn't draw has none.
+(`relationshipLines`, or `pick`'s lines), marked as the relationship's (`FieldLine.of`) and led by the card it comes
+from. A field whose relationship kind declares a phrase for it (`phrase`, the definition's
+`presentation.kinds.<kind>.fields.<field>.phrase`) reads as that card, the phrase and the change on one line
+(`@acme/web requires ^5.1.0 → ^5.2.0`, `FieldLine.phrase`); any other keeps its name after the card it comes from
+(`← checkout version`). Where the edge label rule names the kinds joining two cards (`kindsAmbiguous`: an Aspire
+resource that both references and waits for another), that name also says the kind, by its declared label
+(`declaredKindLabels`), else its identifier as written (`← webfrontend (waits for) conditional`), so their lines
+tell them apart; a card one kind joins needs no kind. A relationship whose ends moved to other rows is drawn as its
+old and new routes instead (an end renamed within its row hasn't moved), and one into a card the model doesn't draw
+has none.
 
 ### `relationshipLines`
 
@@ -4284,6 +4513,45 @@ A renderer's summary: its figures in display order; no items returns the bar to 
 | Member | Signature | Description |
 |---|---|---|
 | `items` | `items: Array<SummaryItem>` | The figures, at most `rendererLimits.summaryItems`, in the order the bar shows them. |
+
+### `RolledGlyph`
+
+```ts
+interface RolledGlyph
+```
+
+One glyph of a rolled version (see `versionRollFrame`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `centre` | `centre: number` | How far the glyph's centre is from the version's right end, in character advances. |
+| `key` | `key: string` | Stable across frames: the column, and which side's character it is when the column changes. |
+| `opacity` | `opacity: number` | How opaque the glyph is: 1 holding still, fading out as it leaves and in as it arrives. |
+| `rise` | `rise: number` | How far the glyph is from its baseline, in card units: negative above it, positive below. |
+| `role` | `role: "arriving" \| "leaving" \| "still"` | `still` in a column that doesn't change, `leaving` for its old character, `arriving` for its new one. |
+| `text` | `text: string` | The one character the glyph draws. |
+
+### `rollRounded`
+
+```ts
+rollRounded(value: number): number
+```
+
+`value` rounded as a rolled glyph's position and opacity are (`versionRoll.rounding`), so a frame's markup is the same
+however it was reached. Adding 0 turns a negative zero (a glyph not yet risen) into zero, so the markup has no `-0`.
+
+### `RollWindow`
+
+```ts
+interface RollWindow
+```
+
+A share of the card's step: from `start` to `end`.
+
+| Member | Signature | Description |
+|---|---|---|
+| `end` | `end: number` | Where it ends, a share of the step from 0 to 1. |
+| `start` | `start: number` | Where it starts, a share of the step from 0 to 1. |
 
 ### `roundedSpline`
 
@@ -4444,6 +4712,22 @@ rowIcons(row: { after?: Entity | undefined; before?: Entity | undefined }, icon:
 ```
 
 A row's card icon in each revision, or undefined where it names none in `cardIconNames`.
+
+### `RunGlyph`
+
+```ts
+interface RunGlyph
+```
+
+One character of a rolled version's run (see `versionRollRuns`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `dx` | `dx: number` | How far it moves sideways from where the run's text would put it, in character advances, before it is drawn. |
+| `opacity` | `opacity: number` | How opaque it is (0 for a `held` one). |
+| `rise` | `rise: number` | How far it is from the baseline, in card units, as `RolledGlyph.rise`. |
+| `role` | `role: "arriving" \| "held" \| "leaving" \| "still"` | `still`, `leaving` or `arriving` as in `RolledGlyph`; `held` for a character the run carries only for its layout. |
+| `text` | `text: string` | The character: its revision's, or the other revision's where it has none, drawn transparent to keep the run's layout. |
 
 ### `sameValue`
 
@@ -4897,6 +5181,7 @@ The zoom `useStageZoom` applies: draw the content at `scale`.
 | Member | Signature | Description |
 |---|---|---|
 | `keep` | `keep: () => void` | Keeps the view where the caller just scrolled it, as though the person had: later changes of scale keep its middle. |
+| `moved` | `moved: boolean` | Whether the person has zoomed or panned since the view opened: until then it shows the opening view. |
 | `scale` | `scale: number` | The drawn scale: the fitted scale times the zoom; 0 until the stage has been measured. |
 | `zoom` | `zoom: number` | The zoom multiple of the fitted scale (1 is fitted); a scroll container carries it as `data-zoom`. |
 
@@ -5109,6 +5394,29 @@ The zoom a step from `current` by `factor` (a zoom control's or the wheel's) lan
 (`clampZoom`), but never the other way from the step. Below the fit, where only a held scale puts it (`heldZoom`),
 zooming in steps towards the fit by `factor` and zooming out keeps the zoom, rather than either enlarging the drawing
 to the fit at once.
+
+### `StraightRun`
+
+```ts
+interface StraightRun
+```
+
+A straight stretch of a route: where it starts, which way it runs, and how long it is.
+
+| Member | Signature | Description |
+|---|---|---|
+| `direction` | `direction: Point` | The unit vector it runs along. |
+| `from` | `from: Point` | Where it starts. |
+| `length` | `length: number` | How long it is, in layout units. |
+
+### `straightRuns`
+
+```ts
+straightRuns(route: Spline): Array<StraightRun>
+```
+
+A route's straight runs, longest first: each cubic whose handles lie on its chord is straight, and consecutive ones
+running the same way form one run.
 
 ### `sTurn`
 
@@ -5410,6 +5718,14 @@ before a closing `)` or `]`, and never after the `.` inside a number or version 
 `(`, `[` or `<` that opens an argument list, index or generic after a name (`categorize|(transactions)`,
 `List|<Order>`, `items|[0]`). Nowhere else: a line never breaks inside a word or an opaque hash (`hashRuns`, so
 `aAbB…` is one hash, not a camelCase name), and a bracket stays with what it holds. The kit's `BreakableText` breaks HTML text the same way (see `textSegments`).
+
+### `TextMeasure`
+
+```ts
+type TextMeasure = (text: string) => number
+```
+
+Measures the pill's text, in layout units.
 
 ### `textPill`
 
@@ -5788,6 +6104,84 @@ variedWords(within: boolean): string
 
 How a varied value relates to its tolerance, in words: `within tolerance` or `beyond tolerance (volatile)`.
 
+### `VersionColumn`
+
+```ts
+interface VersionColumn
+```
+
+One character column of a version change (see `versionColumns`): the character it holds before and after, either
+missing where the column opens (a part gains a digit) or closes (a part loses one), and the part of the version it
+belongs to, which rolls as one.
+
+| Member | Signature | Description |
+|---|---|---|
+| `after` | `after?: string \| undefined` | The column's character in the new version; missing where the column closes. |
+| `before` | `before?: string \| undefined` | The column's character in the old version; missing where the column opens. |
+| `part` | `part: number` | Which part of the version the column belongs to: the range operator, a number with its dot, or a suffix token. |
+
+### `versionColumns`
+
+```ts
+versionColumns(before: string, after: string): Array<VersionColumn> | undefined
+```
+
+A version change as character columns (`VersionColumn`), each part of one revision beside the same part of the
+other: the range operator, then major, minor, patch and any further number, each after its dot, then each token of
+the prerelease, then each of the build, each section lined up only with the same section of the other. Numbers line up by digit place, so `108 → 99` closes the hundreds and rolls the tens
+and units, and `9 → 10` opens the tens; a part only one revision has opens or closes whole (`1.2 → 1.2.3`,
+`1.0.0 → 1.0.0-beta.2`). Undefined when the two are the same or either isn't a version (`git:abc → git:def`),
+which is drawn as a crossfade instead.
+
+### `versionRoll`
+
+```ts
+versionRoll: { rise: 10; rounding: 10000; span: number; stagger: 0.08 }
+```
+
+A changed version's roll on a card (`versionRollFrame`): each part that changed rolls like an odometer, its old
+digits rising out as they fade and its new ones rising in from below, while the room it takes opens or closes.
+
+### `versionRollFrame`
+
+```ts
+versionRollFrame(columns: Array<VersionColumn>, progress: number): Array<RolledGlyph>
+```
+
+The glyphs of a version change (`versionColumns`) at `progress` through the card's step, right-aligned as the card's
+detail is (`versionRollWindows`): each part that changed rolls, its old characters rising out of their baseline as
+they fade and its new ones rising into it from below as they appear, while room for characters gained opens and for
+characters lost closes on the same clock, so the parts to their left slide rather than jump, one way only, and the
+version is never wider than the wider of its two revisions. Columns that don't change hold perfectly still (they
+move sideways only while room opens or closes to their right). At 0 it is the old version's glyphs where the plain
+text draws them, at 1 the new one's. A pure function of `progress`, so scrubbing back draws the same frames.
+
+### `versionRollRuns`
+
+```ts
+versionRollRuns(columns: Array<VersionColumn>, progress: number): { after: Array<RunGlyph>; before: Array<RunGlyph>; shift: number }
+```
+
+A version change at `progress` (`versionRollFrame`) as two runs of text, the old revision's characters and the new
+one's, each one character per column, so the browser lays both out exactly as it lays out the plain text: the
+characters that hold still are drawn by the old run, where the plain text draws them, whatever the font's advances,
+and the new run carries them transparent. A character moves from its place in the run only while room opens or
+closes (`dx`, in advances), and up or down as it rolls (`rise`); a column with no room isn't in the runs. `shift` is how far the whole run moves right, in
+advances, where the version's right end isn't its last character's (a last column opening or closing). Both runs
+line up character for character, as a monospace font draws them.
+
+### `versionRollWindows`
+
+```ts
+versionRollWindows(columns: Array<VersionColumn>): { parts: Map<number, RollWindow>; room: RollWindow }
+```
+
+When a version change's parts move, as shares of the card's step: each changed part rolls in its own window
+(`parts`, by part), taking `versionRoll.span` of the step, the next starting `versionRoll.stagger` later (less when
+many parts change, so the last still ends in time), the run centred in the step. Room for the characters it gains
+opens, and for those it loses closes, over the whole run at once (`room`), so the slide is concurrent with the roll
+and never pushes a part one way and then back.
+
 ### `Window`
 
 ```ts
@@ -5908,7 +6302,7 @@ empty line.
 ### `zoomControls`
 
 ```ts
-zoomControls: readonly [{ group: "zoom"; icon: "zoom-out"; id: "zoom-out"; label: "Zoom out"; type: "action" }, { group: "zoom"; icon: "fit"; id: "zoom-fit"; label: "Fit to view"; type: "action" }, { group: "zoom"; icon: "zoom-in"; id: "zoom-in"; label: "Zoom in"; type: "action" }]
+zoomControls: readonly [{ group: "zoom"; groupLabel: "Zoom"; icon: "zoom-out"; id: "zoom-out"; label: "Zoom out"; type: "action" }, { group: "zoom"; groupLabel: "Zoom"; icon: "fit"; id: "zoom-fit"; label: "Fit to view"; type: "action" }, { group: "zoom"; groupLabel: "Zoom"; icon: "zoom-in"; id: "zoom-in"; label: "Zoom in"; type: "action" }]
 ```
 
 Zoom actions the host draws for a scalable stage (see `useStageZoom`); pass
@@ -5932,7 +6326,7 @@ legible size.
 ### `AbsentDomain`
 
 ```ts
-AbsentDomain({ presence, side, noun }: { noun?: string | undefined; presence: Pick<SubjectPresence, "change" | "missing">; side: "after" | "before" | undefined }): Element
+AbsentDomain({ presence, side, noun, label }: { label?: string | undefined; noun?: string | undefined; presence: Pick<SubjectPresence, "change" | "missing">; side: "after" | "before" | undefined }): Element
 ```
 
 The state of a pane whose revision doesn't have what the projection describes (`SubjectPresence`), in place of an
@@ -5944,8 +6338,10 @@ extraction) and `noun` what the projection describes (`MountOptions.subjectNoun`
 - After a change that removes it: "Workflow removed", "… This change removes it."
 - Otherwise (absent on both sides, or one extraction): "No workflow at this revision".
 
-Without a noun the titles are "Not added yet", "Removed" and "Not in this revision". It names the missing inputs by
-their file names, each with its full path as a tooltip.
+A title starts with `label`, the noun as it starts a title, exactly as declared ("Workflow"); without one, with the
+noun as written ("workflow not added yet"): no casing is derived from it. Without a noun the titles are "Not added
+yet", "Removed" and "Not in this revision". It names the missing inputs by their file names, each with its full path
+as a tooltip.
 
 ### `Badge`
 
@@ -5988,7 +6384,7 @@ edge of the same hue (inset by `inset`, see `emphasisInset`, with its radius les
 the card's border), and a footer band `footer` tall across its bottom, ruled off from the body, holding the status
 words centred (see `SvgChangeStatus`), each marked as its band for the renderer checks (`surfaceMark`). The band is clipped to the card's shape (`node-card-shape`, rounded as the
 card's surface is), so its corners follow the card's, and the edge is drawn again over it, so the band never covers
-the border or pokes outside its corners. Draw it over the card's surface and under its text;
+the border or pokes outside its corners. Draw it over the card's surface (its stroke given `plainBorderProps`) and under its text;
 everything fades with `emphasis`, and nothing is drawn at zero. `fill: false` leaves the body's fill to the
 caller, for a card whose parts tint their own slices of it.
 
@@ -6318,6 +6714,25 @@ Props of `DataTable`.
 | `sort` | `sort?: TableSort` | The sort; the rows' own order when `null` or absent. |
 | `tone` | `tone?: (item: T) => Tone` | A row's tone (`Tone`), from the version it shows: `quiet` mutes a lesser row's text, `flag` sets a flagged row's text semibold. A changed cell's value change keeps its own colors. |
 
+### `DefinedFieldPhrases`
+
+```ts
+DefinedFieldPhrases(props: ProviderProps<(kind: string, field: string) => string | undefined>): ReactNode
+```
+
+The phrases the definition declares for its kinds' data fields (`presentation.kinds.<kind>.fields.<field>.phrase`,
+`declaredFieldPhrase`): `undefined` for a field it declares none for, and outside a kit renderer. The graph canvas
+reads a relationship's changed field with it on the card the relationship points to (`relationshipFieldLines`).
+
+### `DefinedKindNouns`
+
+```ts
+DefinedKindNouns(props: ProviderProps<(kind: string) => SummaryNoun | undefined>): ReactNode
+```
+
+The words the definition declares for its kinds (`presentation.kinds.<kind>.noun`), apart from the renderer's own:
+`undefined` for a kind it declares none for, and outside a kit renderer.
+
 ### `DetailsContext`
 
 ```ts
@@ -6587,7 +7002,7 @@ only a callback that returns something else lays the graph out again.
 ### `graphCanvasControls`
 
 ```ts
-graphCanvasControls: readonly [{ group: "zoom"; icon: "zoom-out"; id: "zoom-out"; label: "Zoom out"; type: "action" }, { group: "zoom"; icon: "fit"; id: "zoom-fit"; label: "Fit to view"; type: "action" }, { group: "zoom"; icon: "zoom-in"; id: "zoom-in"; label: "Zoom in"; type: "action" }]
+graphCanvasControls: readonly [{ group: "zoom"; groupLabel: "Zoom"; icon: "zoom-out"; id: "zoom-out"; label: "Zoom out"; type: "action" }, { group: "zoom"; groupLabel: "Zoom"; icon: "fit"; id: "zoom-fit"; label: "Fit to view"; type: "action" }, { group: "zoom"; groupLabel: "Zoom"; icon: "zoom-in"; id: "zoom-in"; label: "Zoom in"; type: "action" }]
 ```
 
 Zoom actions the host draws for a `GraphCanvas` (the kit's `zoomControls`);
@@ -6624,7 +7039,7 @@ and lays out again only when that changes.
 | `anchor` | `anchor?: GraphAnchor \| undefined` | What the next view of the same document (`source`) keeps in place, when the person changed the view by activating a card, such as a summary card that expands its group: see `GraphAnchor`. Pass a new object for each activation. |
 | `badges` | `badges?: ((entity: Entity) => Array<CardBadge> \| undefined) \| undefined` | Short facts drawn as badges in rows under a card's text, such as a data field's values: the card grows a row for each row of badges either revision needs. They crossfade with the card's own step when they change; in the diff, badges a modified card gained or lost are marked added or removed. A badge is code, in monospace (`network`), or `{text, prose: true}` for human words, in sans (`property tests`). |
 | `changedFields` | `changedFields?: ((row: EntityChange<Entity>) => Array<FieldLine> \| undefined) \| undefined` | Diff mode's field changes of a modified entity, drawn inline on its card (the name, then the old value struck through and the new one), which grows to hold them: at most three, then a count of the rest. Values are shown verbatim and whole (see `diffCardText`). |
-| `changedRelationshipFields` | `changedRelationshipFields?: ((row: EntityChange<Relationship>) => Array<FieldLine> \| undefined) \| false \| undefined` | Diff mode's field changes of a modified relationship (a dependency's version range, a call's weight), drawn on the card it points to after that card's own, each led by the card it comes from (`← checkout version`): by default every data field that changed (`relationshipLines`). A relationship whose ends changed is drawn as its old and new routes instead. `false` draws none, for a renderer that shows them another way. |
+| `changedRelationshipFields` | `changedRelationshipFields?: ((row: EntityChange<Relationship>) => Array<FieldLine> \| undefined) \| false \| undefined` | Diff mode's field changes of a modified relationship (a dependency's version range, a call's weight), drawn on the card it points to after that card's own, each led by the card it comes from: in the phrase the definition declares for the field (`presentation.kinds.<kind>.fields.<field>.phrase`, `@acme/web requires ^5.1.0 → ^5.2.0`), else by the field's name (`← checkout version`), and by its kind when relationships of more than one kind join the two cards (`← web (waits for) conditional`). By default every data field that changed (`relationshipLines`). A relationship whose ends changed is drawn as its old and new routes instead. `false` draws none, for a renderer that shows them another way. |
 | `colorMode` | `colorMode: ColorMode` | The host theme's color mode, for colors a renderer computes itself (see `categoryPalette`). |
 | `compact` | `compact?: ((row: EntityChange<Entity>) => boolean) \| undefined` | Cards drawn compact (see `compactCard`): one quiet line, the card's icon, its label in the text font and its expander, without a kind line or a status footer. For a card that stands for items with no change of their own, such as a group of unchanged neighbours (`ScopeView.groups`), which can have no status to show. Asked of the row a card is drawn from, so a card fading out of a view that no longer has it is drawn as it was in the view it leaves. |
 | `comparing` | `comparing: boolean` | Whether this is a comparison (`init.mode === 'comparison'`). |
@@ -6634,7 +7049,7 @@ and lays out again only when that changes.
 | `declareControls` | `declareControls: (controls: Array<RendererControl>) => void` | Replaces the declared controls, for controls that depend on the document (for example a filter listing its kinds). Repeated identical declarations are ignored. |
 | `declareNouns` | `declareNouns: (nouns: SummaryNouns \| undefined) => void` | Names the document's kinds in the host's summary bar, replacing `MountOptions.nouns` (see `useSummaryNouns`). The shell counts every kind and posts the summary itself; without nouns, the host words kinds from their names. |
 | `describeStatus` | `describeStatus?: ((node: TransitionNode) => Array<StatusPart> \| undefined) \| undefined` | The domain's wording of a row's change in its status footer and accessible name (see `StatusPart`). |
-| `detail` | `detail?: ((entity: Entity) => string \| undefined) \| undefined` | A short code identifier drawn in monospace at the right of a card's kind line, such as a package version. When it differs between revisions, the two crossfade with the card's own step; in the diff, a modified card shows `was → now`, or, when only one revision has a detail, strikes it where it went away and marks it new where it appeared. |
+| `detail` | `detail?: ((entity: Entity) => string \| undefined) \| undefined` | A short code identifier drawn in monospace at the right of a card's kind line, such as a package version. When it differs between revisions, a version rolls with the card's own step, only the parts that changed (`versionColumns`), and anything else crossfades; in the diff, a modified card shows `was → now`, or, when only one revision has a detail, strikes it where it went away and marks it new where it appeared. |
 | `diff` | `diff: boolean` | Whether the host presents this comparison in `diff` mode: one static frame showing both subjects, with no progress (`progress` stays 1 and `schedule` is empty). Draw the renderer's own static comparison; `highlighting` is the host's change emphasis for it (1 unless the host turned highlighting off). |
 | `direction` | `direction: -1 \| 1` | The host's playback direction (`ProgressPayload.direction`): 1 toward After, -1 back toward Before. Always 1 for an extraction and in diff mode. `schedule` is already ordered for the direction the transition presents. |
 | `emphasis` | `emphasis: EmphasisOf` | A change's emphasis now: 0 until its comparison step begins, then the host's highlighting; in a held pane, the host's highlighting for a change on its side and 0 for the other side's (see `stepEmphasis`). Pass the row ID as the second argument when the object passed has none. |
@@ -6648,7 +7063,7 @@ and lays out again only when that changes.
 | `hoveredId` | `hoveredId: null \| string` | The entity the host says is hovered, in this frame or another pane, or `null`. The shell already marks its elements with `data-projections-hovered`; use this only for richer hover presentation. |
 | `icon` | `icon?: ((entity: Entity) => string \| undefined) \| undefined` | A small icon before a card's kind line, and before a boundary's heading, that says at a glance what the entity is: a name in `cardIconNames` (a subject of the SDK's icon vocabulary, such as `package`, `job` or `schema`, which draws the host's icon for it, or a Lucide name such as `terminal`), drawn 14 units square in the muted text color, always beside the kind line's word. Any other name draws nothing, so a renderer may pass a data field's value as it is; the kind line keeps room for the icon wherever either revision has one. A changed icon crossfades with the card's own step; the diff shows the After revision's. |
 | `init` | `init: InitPayload` | The host's `init` message as received: the extraction, or both revisions and their comparison. |
-| `kindLabel` | `kindLabel?: ((kind: string) => string \| undefined) \| undefined` | A kind's word on its cards' kind line where `kindLine` gives none, exactly as declared ("Workspace", "Data source"): the renderer's own literal, since no casing is derived from a kind. Without one, the kind line is the kind as written (`entityKindLine`). |
+| `kindLabel` | `kindLabel?: ((kind: string) => string \| undefined) \| undefined` | A kind's word on its cards' kind line where `kindLine` gives none, exactly as declared ("Workspace", "Data source"): the renderer's own literal, since no casing is derived from a kind. The definition's declared singular for the kind (`presentation.kinds.<kind>.noun`) comes first, and without either the kind line is the kind as written (`entityKindLine`): the order counts and folds take (`useKindLabel`). |
 | `kindLine` | `kindLine?: ((entity: Entity) => KindLineText \| undefined) \| undefined` | A card's kind line (and a boundary's heading) instead of the entity's kind, for example a resource type. `identifier` draws it in the monospace font. `note` follows it in the text font (`aws_db_instance · Replace`). The kind is the more important label: where the two don't fit, the note gives way first (to the tooltip), and a kind still too long is cut at its end. |
 | `labelLines` | `labelLines?: number \| undefined` | Most lines a card's label takes (`titleLines`, 3, by default), by the wrap-before-truncating rule. A label longer than the widest card holds on one line wraps between its words, after its dots, slashes and other separators, onto up to this many lines (see `cardLabelLines`), and only a label that needs more is cut, keeping its end (`cutKeepingEnd`); the card grows a line (`cardTextMetrics.labelLine`) for each line beyond the first either revision needs, and the layout places it at that height. The graph's shared card width holds only its labels' widest wrapped line, so a graph of long dotted names (`Microsoft.Extensions.Logging.Abstractions`) is narrower and shows them whole. A file card's path stays on one line; a diff card's label wraps whole, however many lines it takes, but its width likewise holds only the widest line of the block it wraps onto in this many lines. Pass 1 only where a card has no room to grow. |
 | `locale` | `locale: string` | BCP 47 locale for formatting numbers and dates, for example `en-US`. |
@@ -6966,7 +7381,8 @@ How `mountRenderer` connects a renderer component to its host.
 | `nounsOf` | `nounsOf?: SummaryNounsOf` | The renderer's words for the summary bar computed from the document (`SummaryNounsOf`), refining `nouns` once the document is read: each kind takes its words here where these give any, else from `nouns` (`refinedNouns`). The shell computes them from the whole model whether the renderer's picture or `NoChanges` is drawn, so the summary's words don't depend on either; `declareNouns` still replaces them from the picture. |
 | `scope` | `scope?: { context?: (all: ComparisonModel, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; groups?: boolean; layout: "subset"; parts?: ScopedParts } \| { layout: "fold" }` | How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every item. The kit adds, as context, each changed entity's owner when nothing else shown relates to it (the one entity every relationship into it comes from, whatever relationships leave it: a changed event's publisher; and whatever its kind: a changed flag's command) and the containers of everything shown (`placingContext`), so no change floats without the item it belongs to, and keeps the connection rule (`connectingContext`): a card it draws keeps a line whenever All draws one, through its unchanged neighbours, one step out (an endpoint whose style changed keeps `IRepository → CatalogItem`). With `groups`, a canvas that draws group cards (the graph canvas) gets the neighbours nothing else needs as one card per card, direction and relationship kind (`NeighbourGroup`: `3 unchanged packages`), which `scope.expand` opens; without it, every neighbour is drawn. A subset renderer that needs more to place a change than its relationships' endpoints, owners and containers (a package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given every item, the changes in scope and its renderer name; they show as context. The kit tells the host what it adds (`RendererClient.scope`), so the host doesn't count it among what the Changes scope hides. Passing it declares the `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares `capabilities: {changesScope: true}`. Without either, the host opens comparisons on All and offers no Changes scope. |
 | `steps` | `steps?: "manual" \| "schedule"` | `schedule` (default) reports the end of each scheduled step to the host; `manual` leaves it to the component through `reportSteps`. |
-| `subjectNoun` | `subjectNoun?: string` | What the projection describes, as a lowercase noun ("workflow", "schema", "API"), for the state of a revision that doesn't have it (`AbsentDomain`): "Workflow not added yet". Without it, "Not added yet". The Changes scope of a comparison without changes (`NoChanges`) doesn't read it: it says what the definition declares (`presentation.noun`, else its title), as the host and the CLI do. |
+| `subjectLabel` | `subjectLabel?: string` | `subjectNoun` as it starts a title, exactly as declared ("Workflow"): "Workflow not added yet", "Workflow removed". Without it, the noun as written ("workflow removed"); no casing is derived from it. |
+| `subjectNoun` | `subjectNoun?: string` | What the projection describes, as a noun as written mid-sentence ("workflow", "schema", "API"), for the state of a revision that doesn't have it (`AbsentDomain`): "No workflow at this revision". Without it, "Not in this revision". A title that starts with it uses `subjectLabel`, else the noun as written. The Changes scope of a comparison without changes (`NoChanges`) doesn't read it: it says what the definition declares (`presentation.noun`, else its title), as the host and the CLI do. |
 | `uncheckedSurfaces` | `uncheckedSurfaces?: Readonly<Record<string, string>>` | The renderer's reviewed exceptions to the `unchecked-surfaces` check, in one place: each CSS selector names something it draws outside the kit's marked primitives (a line, band or status of its own) and maps to why. The check reports what they match as exempt, with the reason, rather than failing. Prefer the kit's primitives. |
 
 ### `mountRenderer`
@@ -7026,6 +7442,17 @@ One pill of a `ChangePills` list.
 | `entityId` | `entityId?: string` | Makes the pill a selectable part (`data-entity-id`), activated with `onSelect`. |
 | `key` | `key: string` | React key for the pill: unique within the list and stable across renders. |
 | `label` | `label: ReactNode` | The pill's content. |
+
+### `plainBorderProps`
+
+```ts
+plainBorderProps(classification: ChangeClassification | undefined, emphasis: number): { strokeOpacity?: number }
+```
+
+The attributes of a card's plain border (its surface's stroke) under its change marks: a removed card's edge is
+dashed, and its gaps show the card's surface, so the plain border fades out as the dashed edge fades in rather than
+showing between its dashes. Other changes draw a solid edge over it, and keep it. An attribute, not a style, so a
+card that stops fading leaves no trace in its markup.
 
 ### `Prose`
 
@@ -7420,6 +7847,17 @@ Reports the shape (width / height) of the content a renderer fits to its stage, 
 host can arrange held panes (side by side or stacked) for the larger fitted scale. `useFitScale` reports it; call
 this from a renderer that fits content another way. Nothing is reported while `ratio` is undefined.
 
+### `useContentWidth`
+
+```ts
+useContentWidth(px: number | undefined): void
+```
+
+Reports the frame width, CSS px, that draws the content a renderer fits to its stage whole at its own size, with the
+room around it, over the whole transition, so a host that sizes its box to the content (an image that hugs it) can
+give the frame that width. `useFitScale` reports it; call this from a renderer that fits content another way, and
+not from one whose content fills whatever width it is given. Nothing is reported while `px` is undefined.
+
 ### `useControlActions`
 
 ```ts
@@ -7568,6 +8006,18 @@ useHeldPane(): "after" | "before" | undefined
 ```
 
 The held pane this frame shows (`HeldPane`), or undefined.
+
+### `useKindLabel`
+
+```ts
+useKindLabel(builtIn?: (kind: string) => string | undefined): (kind: string) => string | undefined
+```
+
+A kind's word on a card's kind line and a boundary's heading, in this order: the definition's declared singular
+(`presentation.kinds.<kind>.noun.singular`), exactly as declared; else the renderer's own word (`builtIn`, such as
+the graph renderers' `kindLabels`); else `undefined`, and the kind line shows the kind as written
+(`entityKindLine`). The same order as counts and folds take (`declaredKindNoun`): the definition first. Never
+derived.
 
 ### `useKindNoun`
 
@@ -7930,7 +8380,7 @@ other change, so an item that varied only within tolerance stays unchanged.
 ### `ViewOptions`
 
 ```ts
-type ViewOptions = { absent?: "renderer" | "shell"; controls?: readonly RendererControl[]; details?: DetailsOf; facts?: SummaryFacts; interactions?: false; nouns?: SummaryNouns; nounsOf?: SummaryNounsOf; scope?: { context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; groups?: boolean; layout: "subset"; parts?: ScopedParts; } | { layout: "fold"; }; steps?: "manual" | "schedule"; subjectNoun?: string; uncheckedSurfaces?: Readonly<Record<string, string>>; }
+type ViewOptions = { absent?: "renderer" | "shell"; controls?: readonly RendererControl[]; details?: DetailsOf; facts?: SummaryFacts; interactions?: false; nouns?: SummaryNouns; nounsOf?: SummaryNounsOf; scope?: { context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; groups?: boolean; layout: "subset"; parts?: ScopedParts; } | { layout: "fold"; }; steps?: "manual" | "schedule"; subjectLabel?: string; subjectNoun?: string; uncheckedSurfaces?: Readonly<Record<string, string>>; }
 ```
 
 What a view module may export as `options` beside its `View`, for the entry `rendererConfig({view})` generates: the

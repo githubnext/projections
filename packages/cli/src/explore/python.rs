@@ -4,9 +4,14 @@
 
 use serde_json::{Value, json};
 
+use super::policies::{Outcome, Policy};
 use super::{candidate, slug};
 
 pub(super) const EXTRACTOR: &str = "python-dependencies";
+
+/// Proposed per nested project ([`candidates`]), or the template's for the root's.
+pub(super) const POLICIES: &[Policy] = &[Policy::template(EXTRACTOR)
+    .propose(|scan, matched| Outcome::or_template(candidates(scan.descriptor, &matched, scan.authored), matched))];
 
 /// Nested Python projects proposed at most.
 const MOST: usize = 8;

@@ -2,14 +2,20 @@
 // whether the pull request changed each projection (comment.mjs writes the comment command's comment). It compares
 // saved extractions only: CI runs project their own commits, and nothing here extracts or checks out the pull
 // request. No dependencies; Node 20 or later.
+import {builtinComparators} from '../builtin-comparators.generated.mjs'
 import {pageSize} from '../github.mjs'
 import {artifactManifest, commitSha, markdownText} from '../lib.mjs'
+import {compareTags} from '../release.mjs'
 
-export {artifactManifest}
+export {artifactManifest, compareTags}
 /** The comparison's index, beside its images in the artifact the compare command uploads. */
 export const comparisonIndex = 'comparison.json'
 /** What resolve.mjs hands render.mjs, beside the two artifacts and the CLI. */
 export const planFile = 'plan.json'
+/** Where resolve.mjs puts the comparator files it read at the base commit, for render.mjs. */
+export const comparatorsDirectory = 'comparators'
+/** Where an artifact holds a projection's saved document: `projections/<id>.json`. */
+export const savedDocumentPath = /^projections\/[a-zA-Z0-9][\w.-]{0,99}\.json$/u
 /** The most bytes of a downloaded artifact, zipped and unzipped: 60 projections' documents, with room to spare. */
 export const maxArtifactBytes = 1024 * 1024 * 1024
 /** Pages of a base branch commit's push runs, of the compared run's workflow, read: there is one, but for re-runs. */
@@ -44,40 +50,6 @@ const releaseVersion = /^projections (\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]{1,50})?$
 export function producerTag(manifest) {
   const match = releaseVersion.exec(String(manifest?.producer?.cli ?? '').trim())
   return match ? `v${match.slice(1, 4).join('.')}${match[4] ?? ''}` : undefined
-}
-
-/** Orders two strings by their characters' code points, as semantic versioning orders identifiers. */
-function byCodePoint(a, b) {
-  if (a === b) return 0
-  return a < b ? -1 : 1
-}
-
-/**
- * Orders two prereleases (`rc.2`, `rc.10`) as semantic versioning does: identifier by identifier, numeric ones by
- * value and before alphanumeric ones, which compare by code point; when one runs out first, it comes first.
- */
-function comparePrereleases(a, b) {
-  const [left, right] = [a.split('.'), b.split('.')]
-  for (let index = 0; index < Math.max(left.length, right.length); index++) {
-    if (left[index] === undefined || right[index] === undefined) return left.length - right.length
-    const numeric = [left[index], right[index]].map(identifier => /^\d+$/u.test(identifier))
-    if (numeric[0] !== numeric[1]) return numeric[0] ? -1 : 1
-    const difference = numeric[0] ? Number(left[index]) - Number(right[index]) : byCodePoint(left[index], right[index])
-    if (difference) return difference
-  }
-  return 0
-}
-
-/** Orders release tags oldest first, as semantic versioning does: `v0.4.0-rc.2`, `v0.4.0-rc.10`, `v0.4.0`. */
-export function compareTags(a, b) {
-  const parse = tag => /^v(\d+)\.(\d+)\.(\d+)(?:-(.+))?$/u.exec(tag)
-  const [left, right] = [parse(a), parse(b)]
-  for (const index of [1, 2, 3]) {
-    const difference = Number(left[index]) - Number(right[index])
-    if (difference) return difference
-  }
-  if (left[4] === undefined || right[4] === undefined) return Number(left[4] === undefined) - Number(right[4] === undefined)
-  return comparePrereleases(left[4], right[4])
 }
 
 /**
@@ -188,12 +160,35 @@ export function changeCounts(comparison) {
 }
 
 /**
- * Whether a saved extraction's definition compares with a custom comparator, whose rules the artifacts don't carry:
- * the definition's `comparator` names a file, as the CLI reads it.
+ * The custom comparator a saved extraction's definition compares with: its comparator file's path, as the definition
+ * writes it, or undefined for the default or a built-in comparator. A string that is a built-in comparator's ID
+ * (`"comparator": "api-compatibility"`) names a comparator that ships with the CLI, as the CLI reads it.
  */
-export function customComparator(document) {
+export function comparatorFile(document) {
   const comparator = document?.provenance?.definition?.comparator
-  return typeof comparator === 'string' || typeof comparator?.file === 'string'
+  if (typeof comparator === 'string') return builtinComparators.includes(comparator) ? undefined : comparator
+  return typeof comparator?.file === 'string' ? comparator.file : undefined
+}
+
+/** The most bytes of a comparator file the compare command reads: every host's limit (docs/contracts/comparisons.md). */
+export const maxComparatorBytes = 1024 * 1024
+/** The longest comparator file path, from the repository's root, the compare command reads: a definition's longest path. */
+const maxComparatorPath = 1024
+/** What a comparator file is named: `comparator.yaml`, or `<name>.comparator.yaml` (or `.yml`), as the schema says. */
+const comparatorName = /(?:^|[/.])comparator\.ya?ml$/u
+
+/**
+ * A definition's comparator file path as a path from the repository's root, for reading it at a revision: its `.`
+ * segments dropped, or undefined for one that leaves the repository's root (`..`, absolute) or isn't a comparator file.
+ * Paths are relative to the definition's project, which the artifacts don't record, so a projection in a nested
+ * project (`working-directory`) names a file the repository's root doesn't have.
+ */
+export function comparatorPath(file) {
+  if (typeof file !== 'string' || file.length > maxComparatorPath || /[\\\0]/u.test(file)) return undefined
+  const segments = file.split('/').filter(segment => segment !== '.')
+  if (segments.some(segment => segment === '' || segment === '..')) return undefined
+  const joined = segments.join('/')
+  return comparatorName.test(joined) ? joined : undefined
 }
 
 /** Whether two saved extractions come from one definition, as the digests they record say. */

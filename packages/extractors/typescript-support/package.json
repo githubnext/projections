@@ -1,10 +1,14 @@
 {
   "name": "@githubnext/projections-typescript-support",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "license": "MIT",
   "description": "Builds the self-contained Node helper the native CLI ships for the TypeScript public API extractor",
+  "exports": {
+    "./effect": "./src/effect/index.ts",
+    "./nestjs": "./src/nestjs/index.ts"
+  },
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p test/tsconfig.json",
@@ -13,8 +17,8 @@
     "test:toolchains": "node test/toolchains.mjs"
   },
   "devDependencies": {
-    "@githubnext/projections-engine": "0.5.0",
-    "@githubnext/projections-schemas": "0.5.0",
+    "@githubnext/projections-engine": "0.6.0",
+    "@githubnext/projections-schemas": "0.6.0",
     "@nestjs/common": "^11.2.8",
     "@nestjs/core": "^11.2.8",
     "effect": "3.22.6",

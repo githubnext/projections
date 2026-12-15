@@ -159,7 +159,10 @@ A comparator file layers cleanly on top of the default comparator:
 
 - Default matching runs first, and the file's `identity` passes run over
   whatever remains unmatched.
-- `classify` attaches a summary and annotation per change.
+- `classify` attaches a summary and annotation per change. A change's summary is
+  a sentence ending with its own period (``'`%s` moved.'``); viewers add one
+  only when it has none, never a second. A step's summary is a title, with no
+  period.
 - `context` rules add extra items to each change's context.
 - `steps` reorders or inserts steps relative to the default order.
 - `metadata` attaches comparison-level values.

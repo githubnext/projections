@@ -3,11 +3,11 @@
 //! Runs a program of the Go SDK module (`packages/extractors/sdk-go`, or a
 //! compatible prebuilt one) with the project's own Go toolchain. The module
 //! uses only the Go standard library, so building it needs neither network
-//! access nor a module cache. A decomposed built-in is a command of its own
+//! access nor a module cache. Each Go built-in is a command of its own
 //! (`cmd/<id>`) that reads the extractor request on stdin, as an extension of
-//! it does ([`run_program`]); the built-ins not yet decomposed share the legacy
-//! helper (`internal/helper`), whose modes turn the loaded packages into one
-//! JSON document ([`run_helper`]).
+//! it does ([`run_program`]). The legacy helper (`internal/helper`), whose
+//! `packages` mode reports the loaded packages ([`run_helper`]), is a smoke test
+//! of loading that no built-in runs any more.
 
 use anyhow::{Context as _, Result, bail, ensure};
 use projections_extractor_sdk::{Context, Scratch, execute, input, parse_json, path, repository_path, run, strings, tool_failure};
@@ -23,7 +23,7 @@ pub use relevance::package_sources;
 /// Where installed distributions keep the Go SDK module's source.
 pub const HELPER_ASSET: &str = "helpers/go";
 
-/// The legacy helper's package in the Go SDK module, for the built-ins not yet decomposed.
+/// The legacy helper's package in the Go SDK module: a smoke test of loading, which no built-in runs.
 pub const LEGACY_HELPER: &str = "./internal/helper";
 
 /// The oldest toolchain that builds the Go SDK module; matches its `go.mod`.

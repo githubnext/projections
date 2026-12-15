@@ -5,6 +5,7 @@
 import {Worker} from 'node:worker_threads'
 import type {WorkerRequest, WorkerResponse} from './rules-worker.js'
 import {comparatorGlobs, comparatorKind} from './definition-layout.ts'
+import {rulesDeadlineMs} from './constants.ts'
 
 /** A rules file, or a rules test file. */
 export type RulesKind = 'rules' | 'tests'
@@ -210,8 +211,8 @@ export class RulesService {
     const id = this.next++
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
-        this.fail(new Error(`The rules language service took longer than ${this.options.deadlineMs ?? 5000} ms`))
-      }, this.options.deadlineMs ?? 5000)
+        this.fail(new Error(`The rules language service took longer than ${this.options.deadlineMs ?? rulesDeadlineMs} ms`))
+      }, this.options.deadlineMs ?? rulesDeadlineMs)
       this.pending.set(id, {resolve, reject, timer})
       worker.postMessage({id, request} satisfies WorkerRequest)
     }).then(value => {

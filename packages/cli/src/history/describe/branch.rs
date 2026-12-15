@@ -1,27 +1,20 @@
-//! What Branch changes adds up to: where it starts and how many commits `HEAD` is ahead of that.
+//! What Branch changes adds up to: where it starts, where it ends and what changes it includes.
 
 use super::{
     Facts,
     choices::Pair,
-    names::{Names, changes, short_ref},
+    names::{Names, YOUR_FILES, changes, ref_label, short_ref},
     sides::counted,
 };
+use crate::history::WORKING_TREE;
 
-/// How many commits `HEAD` is ahead of Branch changes' Before: the merge base's count, or a held pair's own.
-pub(super) fn branch_ahead(facts: &Facts, pair: Option<&Pair>) -> Option<u64> {
-    match pair.and_then(|pair| pair.before.as_deref()) {
-        Some(before) if Some(before) != facts.state.merge_base.as_deref() => super::count(facts.runner, &facts.root, before, "HEAD"),
-        _ => facts.ahead,
-    }
-}
-
-/// What `HEAD` adds on a branch: `3 commits + 1 uncommitted`, `1 commit`, `2 uncommitted`, or `no changes`.
-pub(super) fn branch_detail(facts: &Facts, ahead: Option<u64>) -> String {
+/// The branch comparison's size, including uncommitted files only if it shows the working tree.
+pub(super) fn branch_detail(facts: &Facts, pair: Option<&Pair>, commits: Option<u64>) -> String {
     let mut parts: Vec<String> = Vec::new();
-    if let Some(ahead) = ahead.filter(|ahead| *ahead > 0) {
+    if let Some(ahead) = commits.filter(|ahead| *ahead > 0) {
         parts.push(counted(i64::try_from(ahead).unwrap_or(i64::MAX), "commit"));
     }
-    if facts.state.dirty {
+    if facts.state.dirty && pair.is_none_or(|pair| pair.after == WORKING_TREE) {
         parts.push(match changes(facts) {
             0 => "uncommitted".to_owned(),
             count => format!("{count} uncommitted"),
@@ -37,7 +30,7 @@ pub(super) fn branch_detail(facts: &Facts, ahead: Option<u64>) -> String {
 /// Where Branch changes starts: the default branch while Before is still its tip, else the merge base by its short
 /// commit, so the detail doesn't read as a comparison with the default branch as it is today; a held pair's Before
 /// that is neither, as its side is named.
-pub(super) fn branch_before(facts: &Facts, pair: Option<&Pair>, names: Names) -> String {
+fn branch_before(facts: &Facts, pair: Option<&Pair>, names: Names) -> String {
     let default = facts.state.default_branch.as_deref().unwrap_or("the default branch");
     let Some(before) = pair.and_then(|pair| pair.before.as_deref()) else {
         return default.to_owned();
@@ -49,4 +42,14 @@ pub(super) fn branch_before(facts: &Facts, pair: Option<&Pair>, names: Names) ->
         return format!("merge base with {default} ({})", short_ref(before));
     }
     names.and_then(|(named, _)| named).map_or_else(|| short_ref(before), str::to_owned)
+}
+
+/// The two sides Branch changes shows, including a named revision when After is held at a commit.
+pub(super) fn branch_span(facts: &Facts, pair: Option<&Pair>, names: Names) -> String {
+    let before = branch_before(facts, pair, names);
+    let after = match pair.filter(|pair| pair.after != WORKING_TREE) {
+        Some(pair) => names.map_or_else(|| ref_label(&pair.after), |(_, after)| after.to_owned()),
+        None => YOUR_FILES.to_owned(),
+    };
+    format!("{before} → {after}")
 }

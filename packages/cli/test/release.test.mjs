@@ -7,6 +7,7 @@ import test from 'node:test'
 import YAML from 'yaml'
 import {majorTagMove} from '../../../tools/scripts/major-tag.mjs'
 import {changelogAnchors, checkReleaseBody, fitReleaseBody, releaseBodyLimit} from '../../../tools/scripts/release-notes.mjs'
+import {normalizedChecksums} from '../../../tools/scripts/release-checksums.mjs'
 import {assetName, vsce} from '../../integrations/vscode/scripts/release-asset.mjs'
 
 const read = file => readFile(new URL(`../../../${file}`, import.meta.url), 'utf8')
@@ -436,7 +437,7 @@ test('a release waits for a person to approve the release environment, which mus
   const {check, approve} = (await workflow('release-approval.yml')).jobs
   assert.deepEqual(check.permissions, {actions: 'read'})
   assert.deepEqual(check.steps[0].env, {GH_TOKEN: '${{ github.token }}', ENVIRONMENT: 'release', TAGS: 'v*.*.*'})
-  assert.equal(approve.needs, 'check')
+  assert.deepEqual(approve.needs, ['check', 'local-checksums', 'global-checksums'], "dist's checksum files are rewritten first")
   assert.equal(approve.environment, 'release')
   assert.deepEqual(approve.permissions, {attestations: 'write', 'id-token': 'write'})
   for (const step of [...check.steps, ...approve.steps]) {
@@ -499,6 +500,69 @@ test('a release waits for a person to approve the release environment, which mus
     assert.match(failed.output, message, why)
     assert.match(failed.output, /Nothing was published/u, why)
   }
+})
+
+test("dist's checksum files are rewritten in sha256sum's format in their artifacts before they are attested", async t => {
+  const jobs = (await workflow('release-approval.yml')).jobs
+  const local = jobs['local-checksums']
+  const global = jobs['global-checksums']
+  // Each build's artifact, as dist names it, and the global one that holds sha256.sum.
+  assert.equal(local.strategy.matrix.include, '${{ fromJson(inputs.plan).ci.github.artifacts_matrix.include }}')
+  assert.equal(local.env.ARTIFACT, "artifacts-build-local-${{ join(matrix.targets, '_') }}")
+  assert.equal(global.env.ARTIFACT, 'artifacts-build-global')
+  for (const job of [local, global]) {
+    assert.equal(job.needs, 'check')
+    assert.deepEqual(job.permissions, {contents: 'read'})
+    for (const step of job.steps) {
+      if (step.uses) assertLocked('release-approval.yml', step.uses)
+      if (step.run) assert.equal(step.run.includes('${{'), false, 'Expressions must enter through environment, not shell text')
+    }
+    const download = job.steps.find(step => step.uses?.startsWith('actions/download-artifact@'))
+    const upload = job.steps.find(step => step.uses?.startsWith('actions/upload-artifact@'))
+    assert.deepEqual(download.with, {name: '${{ env.ARTIFACT }}', path: 'artifact'})
+    // The same artifact, in its place, so announce attaches the rewritten files.
+    assert.deepEqual(upload.with, {name: '${{ env.ARTIFACT }}', path: 'artifact/', 'if-no-files-found': 'error', overwrite: true})
+  }
+
+  // As dist 0.34.0 writes them: marked binary, with a blank line after the last.
+  const directory = await mkdtemp(path.join(tmpdir(), 'projections-release-checksums-'))
+  t.after(() => rm(directory, {recursive: true, force: true}))
+  const [a, b] = ['a'.repeat(64), 'b'.repeat(64)]
+  await mkdir(path.join(directory, 'artifact'))
+  await writeFile(
+    path.join(directory, 'artifact/projections-cli-aarch64-apple-darwin.tar.xz.sha256'),
+    `${a} *projections-cli-aarch64-apple-darwin.tar.xz\n\n`,
+  )
+  await writeFile(
+    path.join(directory, 'artifact/sha256.sum'),
+    `${a} *projections-cli-aarch64-apple-darwin.tar.xz\n${b} *projections-cli-installer.sh\n\n`,
+  )
+  await writeFile(path.join(directory, 'artifact/projections-cli-aarch64-apple-darwin.tar.xz'), 'archive')
+  await mkdir(path.join(directory, 'tools/scripts'), {recursive: true})
+  await writeFile(path.join(directory, 'tools/scripts/release-checksums.mjs'), await read('tools/scripts/release-checksums.mjs'))
+  const step = local.steps.find(candidate => candidate.name === "Rewrite the checksum files in sha256sum's format")
+  const run = () => spawnSync('bash', ['-c', step.run], {cwd: directory, encoding: 'utf8'})
+  const rewritten = run()
+  assert.equal(rewritten.status, 0, rewritten.stdout + rewritten.stderr)
+  assert.match(rewritten.stdout, /Normalized projections-cli-aarch64-apple-darwin\.tar\.xz\.sha256, sha256\.sum\./u)
+  assert.equal(
+    await readFile(path.join(directory, 'artifact/projections-cli-aarch64-apple-darwin.tar.xz.sha256'), 'utf8'),
+    `${a}  projections-cli-aarch64-apple-darwin.tar.xz\n`,
+  )
+  assert.equal(
+    await readFile(path.join(directory, 'artifact/sha256.sum'), 'utf8'),
+    `${a}  projections-cli-aarch64-apple-darwin.tar.xz\n${b}  projections-cli-installer.sh\n`,
+  )
+  assert.equal(await readFile(path.join(directory, 'artifact/projections-cli-aarch64-apple-darwin.tar.xz'), 'utf8'), 'archive')
+  // A rerun finds them done; anything that isn't a checksum fails the release rather than being attached.
+  assert.match(run().stdout, /already normalized/u)
+  assert.equal(normalizedChecksums(`${a}  x\r\n`), `${a}  x\n`)
+  assert.throws(() => normalizedChecksums('not a checksum\n'), /Not a checksum line/u)
+  assert.throws(() => normalizedChecksums('\n\n'), /No checksums/u)
+  await writeFile(path.join(directory, 'artifact/broken.sha256'), 'nope\n')
+  const broken = run()
+  assert.notEqual(broken.status, 0)
+  assert.match(broken.stderr, /broken\.sha256: Not a checksum line/u)
 })
 
 /** Runs the release approval's draft step with a fake gh, the release being `state` (none, draft or published). */

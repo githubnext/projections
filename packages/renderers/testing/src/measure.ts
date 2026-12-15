@@ -23,6 +23,7 @@ export {stageFrame, revealTarget, scrollToEnd, revealed} from './measure/stage-f
 export {headerCounts} from './measure/header-counts.js'
 export {nestedAccents} from './measure/accents.js'
 export {unremovedDashes} from './measure/dashes.js'
+export {dashUnderlays} from './measure/dash-underlays.js'
 export {coveredFrames} from './measure/frames.js'
 export {flushText} from './measure/region-insets.js'
 export {claimedOverlays} from './measure/frames/claimed.js'

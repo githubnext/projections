@@ -1,3 +1,4 @@
+import {maxApiPath} from '../constants.ts'
 /*
  * Comparator tests (`comparator.test.yaml`, `*.comparator.test.yaml`) as the backend lists and runs them (`GET
  * /api/comparator-tests`, `POST /api/comparator-tests/run`; see the runner documentation's "Comparator tests"), mapped
@@ -83,7 +84,7 @@ export function repositoryPath(value: unknown): value is string {
   return (
     typeof value === 'string' &&
     value.length > 0 &&
-    value.length <= 4096 &&
+    value.length <= maxApiPath &&
     !value.startsWith('/') &&
     !value.includes('\\') &&
     !/^[a-zA-Z]:/u.test(value) &&

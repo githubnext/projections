@@ -34,7 +34,7 @@ inputs:
     description: Days to keep the comparison artifact (0 uses the repository default)
     default: '0'
   token:
-    description: Token that reads the runs, their artifacts and the pull request (actions read) and installs the CLI
+    description: Token that reads the runs, their artifacts and the pull request (actions read); installing the CLI takes none
     default: ${{ github.token }}
 outputs:
   skip:
@@ -75,7 +75,8 @@ outputs:
 runs:
   using: composite
   steps:
-    # The only step with the token: it reads the runs, their artifacts and the pull request, and installs the CLI.
+    # The only step with the token: it reads the runs, their artifacts and the pull request. It installs the CLI too,
+    # without passing it the token: the install takes none.
     - id: resolve
       shell: bash
       env:
@@ -83,7 +84,6 @@ runs:
         INPUT_RUN_ID: ${{ inputs.run-id }}
         INPUT_EXPECTED_BASE: ${{ inputs.expected-base }}
         INPUT_ARTIFACT_NAME: ${{ inputs.artifact-name }}
-        INPUT_CLI_REPOSITORY: ${{ github.action_repository }}
       run: node "$GITHUB_ACTION_PATH/../packages/integrations/github-action/src/pull-request/resolve.mjs"
     # No token: the CLI compares and draws in the browser's sandbox.
     - id: render

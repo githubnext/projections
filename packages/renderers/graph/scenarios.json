@@ -1869,6 +1869,14 @@
     },
     {
       "renderer": "architecture",
+      "id": "aspire-frontend",
+      "title": "Aspire: the front end becomes optional",
+      "description": "What aspire-app-model reads from a synthetic AppHost when its web front end moves under a configuration switch: the front end, and both its reference to the API and its wait for it, become conditional. Each of the two relationships between the same two resources is listed on the API's card under its own kind.",
+      "before": "fixtures/aspire-frontend-before.json",
+      "after": "fixtures/aspire-frontend-after.json"
+    },
+    {
+      "renderer": "architecture",
       "id": "aspire-ordering",
       "title": "Aspire: ordering joins the app model",
       "description": "What aspire-app-model reads from a synthetic shop's AppHost: an ordering API and worker arrive with their own database and a RabbitMQ broker, which helper extension methods reference and wait for; the catalog now waits for a migrations container to complete, the basket waits for the cache, and an Azure Container Apps environment is added only when publishing. Every resource sits inside the AppHost's boundary.",
@@ -1936,7 +1944,15 @@
       "description": "A small change to an npm workspace, read from its lockfile: the web app moves to React 19.2, which also updates the scheduler React DOM pulls in, and adds clsx. The scheduler's bump is part of React DOM's, so React DOM's card presents it; unchanged transitive packages stay collapsed into summary cards.",
       "renderer": "dependencies",
       "before": "fixtures/npm-workspace-v2.json",
-      "after": "fixtures/npm-workspace-v3.json"
+      "after": "fixtures/npm-workspace-v3.json",
+      "presentation": {
+        "kinds": {
+          "dependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "peerDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "optionalDependencies": {"fields": {"version": {"phrase": "requires"}}}
+        }
+      }
     },
     {
       "id": "npm-workspace-member-version",
@@ -1944,7 +1960,175 @@
       "description": "@shop/api moves from 1.5.0 to 1.6.0 and nothing it depends on changes. In the Changes scope no changed link connects it, so its three unchanged dependencies are drawn as one group card, counted as the graph names them: two packages and a workspace.",
       "renderer": "dependencies",
       "before": "fixtures/npm-workspace-v2.json",
-      "after": "fixtures/npm-workspace-api-version.json"
+      "after": "fixtures/npm-workspace-api-version.json",
+      "presentation": {
+        "kinds": {
+          "dependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "peerDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "optionalDependencies": {"fields": {"version": {"phrase": "requires"}}}
+        }
+      }
+    },
+    {
+      "id": "version-rolls",
+      "title": "Versions that roll",
+      "description": "Each package's version changes a different way: react-query's minor and patch move, zod's major moves as its minor and patch lose digits, next moves to a release candidate of its next minor, date-fns's major and minor move, and the workspace's own minor gains a digit. In Animated mode only the parts that changed roll, and the room a part gains or loses opens or closes.",
+      "renderer": "dependencies",
+      "before": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "workspace:@acme/web",
+            "kind": "workspace-package",
+            "label": "@acme/web",
+            "data": {
+              "version": "1.9.4",
+              "workspaceMember": true
+            }
+          },
+          {
+            "id": "package:@tanstack/react-query",
+            "kind": "external-package",
+            "label": "@tanstack/react-query",
+            "data": {
+              "version": "5.107.2"
+            }
+          },
+          {
+            "id": "package:zod",
+            "kind": "external-package",
+            "label": "zod",
+            "data": {
+              "version": "3.25.76"
+            }
+          },
+          {
+            "id": "package:next",
+            "kind": "external-package",
+            "label": "next",
+            "data": {
+              "version": "15.0.3"
+            }
+          },
+          {
+            "id": "package:date-fns",
+            "kind": "external-package",
+            "label": "date-fns",
+            "data": {
+              "version": "2.30.0"
+            }
+          }
+        ],
+        "relationships": [
+          {
+            "id": "workspace:@acme/web>package:@tanstack/react-query",
+            "kind": "dependencies",
+            "label": "^5.107.2",
+            "from": "workspace:@acme/web",
+            "to": "package:@tanstack/react-query"
+          },
+          {
+            "id": "workspace:@acme/web>package:zod",
+            "kind": "dependencies",
+            "label": "^3.25.76",
+            "from": "workspace:@acme/web",
+            "to": "package:zod"
+          },
+          {
+            "id": "workspace:@acme/web>package:next",
+            "kind": "dependencies",
+            "label": "^15.0.3",
+            "from": "workspace:@acme/web",
+            "to": "package:next"
+          },
+          {
+            "id": "workspace:@acme/web>package:date-fns",
+            "kind": "dependencies",
+            "label": "^2.30.0",
+            "from": "workspace:@acme/web",
+            "to": "package:date-fns"
+          }
+        ]
+      },
+      "after": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "workspace:@acme/web",
+            "kind": "workspace-package",
+            "label": "@acme/web",
+            "data": {
+              "version": "1.10.0",
+              "workspaceMember": true
+            }
+          },
+          {
+            "id": "package:@tanstack/react-query",
+            "kind": "external-package",
+            "label": "@tanstack/react-query",
+            "data": {
+              "version": "5.108.5"
+            }
+          },
+          {
+            "id": "package:zod",
+            "kind": "external-package",
+            "label": "zod",
+            "data": {
+              "version": "4.0.0"
+            }
+          },
+          {
+            "id": "package:next",
+            "kind": "external-package",
+            "label": "next",
+            "data": {
+              "version": "15.1.0-rc.2"
+            }
+          },
+          {
+            "id": "package:date-fns",
+            "kind": "external-package",
+            "label": "date-fns",
+            "data": {
+              "version": "3.6.0"
+            }
+          }
+        ],
+        "relationships": [
+          {
+            "id": "workspace:@acme/web>package:@tanstack/react-query",
+            "kind": "dependencies",
+            "label": "^5.108.5",
+            "from": "workspace:@acme/web",
+            "to": "package:@tanstack/react-query"
+          },
+          {
+            "id": "workspace:@acme/web>package:zod",
+            "kind": "dependencies",
+            "label": "^4.0.0",
+            "from": "workspace:@acme/web",
+            "to": "package:zod"
+          },
+          {
+            "id": "workspace:@acme/web>package:next",
+            "kind": "dependencies",
+            "label": "15.1.0-rc.2",
+            "from": "workspace:@acme/web",
+            "to": "package:next"
+          },
+          {
+            "id": "workspace:@acme/web>package:date-fns",
+            "kind": "dependencies",
+            "label": "^3.6.0",
+            "from": "workspace:@acme/web",
+            "to": "package:date-fns"
+          }
+        ]
+      }
     },
     {
       "id": "npm-express-5",
@@ -1952,7 +2136,15 @@
       "description": "A major upgrade: the API moves to Express 5, which replaces most of its transitive packages, swaps lodash for zod, and the web app moves to React 19. The packages Express 5 replaces fold into its card, so the graph shows the direct changes; unchanged transitive packages collapse into summary cards.",
       "renderer": "dependencies",
       "before": "fixtures/npm-workspace-v1.json",
-      "after": "fixtures/npm-workspace-v2.json"
+      "after": "fixtures/npm-workspace-v2.json",
+      "presentation": {
+        "kinds": {
+          "dependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "peerDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "optionalDependencies": {"fields": {"version": {"phrase": "requires"}}}
+        }
+      }
     },
     {
       "id": "npm-bundler-migration",
@@ -1960,7 +2152,15 @@
       "description": "A bundler migration: the web app drops webpack, its CLI and dev server, and three loaders and plugins for Rspack. About 150 transitive packages leave or arrive with them, and fold into the summary cards of the direct dependencies they came with, so the graph leads with the eight direct changes.",
       "renderer": "dependencies",
       "before": "fixtures/npm-bundler-webpack.json",
-      "after": "fixtures/npm-bundler-rspack.json"
+      "after": "fixtures/npm-bundler-rspack.json",
+      "presentation": {
+        "kinds": {
+          "dependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "peerDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "optionalDependencies": {"fields": {"version": {"phrase": "requires"}}}
+        }
+      }
     },
     {
       "id": "npm-mass-removal",
@@ -1968,14 +2168,30 @@
       "description": "The admin app leaves the workspace with the 40 packages only it used. They fold into the summary cards of its removed direct dependencies; what the other members still use stays unchanged.",
       "renderer": "dependencies",
       "before": "fixtures/npm-bundler-rspack.json",
-      "after": "fixtures/npm-bundler-cleanup.json"
+      "after": "fixtures/npm-bundler-cleanup.json",
+      "presentation": {
+        "kinds": {
+          "dependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "peerDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "optionalDependencies": {"fields": {"version": {"phrase": "requires"}}}
+        }
+      }
     },
     {
       "id": "npm-workspace",
       "title": "npm workspace (one revision)",
       "description": "A single extraction: the workspace members and what they depend on directly, with transitive packages summarized per direct dependency.",
       "renderer": "dependencies",
-      "extraction": "fixtures/npm-workspace-v2.json"
+      "extraction": "fixtures/npm-workspace-v2.json",
+      "presentation": {
+        "kinds": {
+          "dependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "peerDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "optionalDependencies": {"fields": {"version": {"phrase": "requires"}}}
+        }
+      }
     },
     {
       "id": "large-workspace",
@@ -1983,7 +2199,15 @@
       "description": "Twenty apps share four internal libraries, React, TypeScript and lodash, and each has thirteen packages of its own: more cards than the graph lays out, so it keeps its changes and the hubs most members depend on. A new app arrives using those hubs, zod and three packages of every other app's, its added relationships reaching across the whole graph. Generated by fixtures/make-large-workspace.mjs.",
       "renderer": "dependencies",
       "before": "fixtures/large-workspace-before.json",
-      "after": "fixtures/large-workspace-after.json"
+      "after": "fixtures/large-workspace-after.json",
+      "presentation": {
+        "kinds": {
+          "dependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "peerDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "optionalDependencies": {"fields": {"version": {"phrase": "requires"}}}
+        }
+      }
     },
     {
       "id": "nuget-update",
@@ -2015,7 +2239,14 @@
       "description": "Three projects in a uv workspace, read from uv.lock a year apart. Most packages move up a version, each one modified package; the core adopts pydantic, which brings its own packages, the API drops httpx's HTTP/2 extra, so h2 and its packages leave, newer anyio no longer needs sniffio, and the root swaps tomli for structlog, while pytest still pulls tomli in.",
       "renderer": "dependencies",
       "before": "fixtures/python-workspace-2025.json",
-      "after": "fixtures/python-workspace-2026.json"
+      "after": "fixtures/python-workspace-2026.json",
+      "presentation": {
+        "kinds": {
+          "dependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "optionalDependencies": {"fields": {"version": {"phrase": "requires"}}}
+        }
+      }
     },
     {
       "id": "bundler-rails-update",
@@ -2023,7 +2254,13 @@
       "description": "A Rails application's Gemfile.lock, read by bundler-dependencies: Rails and its frameworks move up a patch release, each one modified package; Devise, from Git, moves to a new commit at the same version; bootsnap leaves with msgpack, solid_queue arrives with fugit and its gems, and the application is locked for aarch64-linux too.",
       "renderer": "dependencies",
       "before": "fixtures/bundler-rails-7.1.3.json",
-      "after": "fixtures/bundler-rails-7.1.4.json"
+      "after": "fixtures/bundler-rails-7.1.4.json",
+      "presentation": {
+        "kinds": {
+          "depends-on": {"fields": {"version": {"phrase": "requires"}}},
+          "devDependencies": {"fields": {"version": {"phrase": "requires"}}}
+        }
+      }
     },
     {
       "id": "composer-monorepo-update",
@@ -2031,7 +2268,14 @@
       "description": "A Composer monorepo, read by composer-dependencies: the application installs its packages/* from a path repository, locked together in its composer.lock. Guzzle, Monolog and their PSR packages move up, each one modified package; PHPUnit crosses a major version and Mockery leaves the dev dependencies; a search package arrives, required by the catalog, with the Meilisearch client and what it needs; and the application now asks for PHP 8.3 and ext-mbstring.",
       "renderer": "dependencies",
       "before": "fixtures/composer-storefront-2024.json",
-      "after": "fixtures/composer-storefront-2025.json"
+      "after": "fixtures/composer-storefront-2025.json",
+      "presentation": {
+        "kinds": {
+          "depends-on": {"fields": {"version": {"phrase": "requires"}}},
+          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "replaces": {"fields": {"version": {"phrase": "replaces"}}}
+        }
+      }
     },
     {
       "id": "bundler-ruby-update",
@@ -2161,6 +2405,12 @@
           }
         ],
         "metadata": {"lockfile": "Gemfile.lock"}
+      },
+      "presentation": {
+        "kinds": {
+          "depends-on": {"fields": {"version": {"phrase": "requires"}}},
+          "devDependencies": {"fields": {"version": {"phrase": "requires"}}}
+        }
       }
     },
     {
@@ -2169,7 +2419,12 @@
       "description": "A command-line tool's go.mod a year apart, read by go-dependencies: lipgloss crosses a major version in one module path (one modified package), go-github's /v62 gives way to /v72 (another module), cobra's fork is dropped, an in-repository module arrives by a directory replacement, and the indirect requirements fold into the module's summary, which carries their upgrades.",
       "renderer": "dependencies",
       "before": "fixtures/go-cli-2024.json",
-      "after": "fixtures/go-cli-2025.json"
+      "after": "fixtures/go-cli-2025.json",
+      "presentation": {
+        "kinds": {
+          "depends-on": {"fields": {"version": {"phrase": "requires"}}}
+        }
+      }
     },
     {
       "id": "mix-phoenix-update",
@@ -2177,7 +2432,12 @@
       "description": "A Phoenix application's mix.exs and mix.lock, read by mix-dependencies: Phoenix and Bandit move up, LiveView reaches 1.0 (one modified package, its requirement updated), the heroicons Git dependency moves to a new tag, dns_cluster leaves and Oban arrives.",
       "renderer": "dependencies",
       "before": "fixtures/mix-phoenix-1.7.14.json",
-      "after": "fixtures/mix-phoenix-1.7.18.json"
+      "after": "fixtures/mix-phoenix-1.7.18.json",
+      "presentation": {
+        "kinds": {
+          "depends-on": {"fields": {"version": {"phrase": "requires"}}}
+        }
+      }
     },
     {
       "id": "mix-requirement-update",
@@ -2185,7 +2445,12 @@
       "description": "The Phoenix application's mix.exs raises its requirement on Jason from ~> 1.2 to ~> 1.4 while mix.lock keeps 1.4.4: only the requirement changes, so Jason's card shows the old and new requirement of the dependency into it.",
       "renderer": "dependencies",
       "before": "fixtures/mix-phoenix-1.7.18.json",
-      "after": "fixtures/mix-phoenix-1.7.18-jason-1.4.json"
+      "after": "fixtures/mix-phoenix-1.7.18-jason-1.4.json",
+      "presentation": {
+        "kinds": {
+          "depends-on": {"fields": {"version": {"phrase": "requires"}}}
+        }
+      }
     },
     {
       "id": "mix-transitive-bump",
@@ -2405,6 +2670,11 @@
           }
         ],
         "metadata": {"lockfile": "mix.lock"}
+      },
+      "presentation": {
+        "kinds": {
+          "depends-on": {"fields": {"version": {"phrase": "requires"}}}
+        }
       }
     },
     {

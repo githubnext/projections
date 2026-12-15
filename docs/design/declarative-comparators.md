@@ -128,7 +128,7 @@ Here are the sections in evaluation order:
 | `variables` | `[{name, expression}]`, read as `variables.<name>` | once, in order |
 | `functions` | Typed, named, parameterised expressions with their own `variables` | when called |
 | `identity` | Ordered passes over what the default matching left unmatched: `key` (items whose key is unique on both sides correspond) or `claims` (IDs an item claims on the other side; each connected group is one change), with an optional `when` | per unmatched item |
-| `classify` | Per change: `where`, `variables`, `summary` (a string) and `annotation` (any JSON value, readable afterwards as `annotations[id]`) | per selected change |
+| `classify` | Per change: `where`, `variables`, `summary` (a string: a sentence ending with its period, which viewers never double) and `annotation` (any JSON value, readable afterwards as `annotations[id]`) | per selected change |
 | `context` | Named rules: `name`, `description`, `where`, `variables`, and `before` and `after`, each a `list<string>` of item IDs added to the change's [context](#context-rules) | per selected change, after `classify` |
 | `steps` | Declarative [step operations](#step-operations) with `variables`, or `value`, one CEL expression for the whole list | once |
 | `metadata` | `values`, comparison metadata keys merged over the baseline's, with `variables` | once |

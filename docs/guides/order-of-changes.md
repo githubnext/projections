@@ -40,7 +40,8 @@ first, and your file adds what only your domain knows:
 - **`identity`** links items the default matcher couldn't pair, including
   renames, moves, splits, and merges.
 - **`classify`** attaches a summary sentence and optional annotations to each
-  change.
+  change. End the sentence with its period, as the built-in comparators do;
+  viewers never add a second.
 - **`steps`** controls ordering declaratively—either ranking steps or gathering
   matching changes into a new step.
 - **`metadata`** records verdicts and counts that renderers or CI workflows can

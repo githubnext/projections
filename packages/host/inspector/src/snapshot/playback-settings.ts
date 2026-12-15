@@ -1,3 +1,4 @@
+import {maxTurnFrameMs} from '../constants.js'
 /** Where in playback the snapshot is, beyond its progress: what `--frames` asks of the page. */
 export interface SnapshotPlaybackSettings {
   /** The playback direction the renderer draws the progress for; omitted, forward. */
@@ -17,8 +18,8 @@ export function snapshotPlaybackSettings(query: URLSearchParams): SnapshotPlayba
   }
   const turn = query.get('turn')
   const turnFrameMs = turn === null ? undefined : Number(turn)
-  if (turnFrameMs !== undefined && (turn === '' || !Number.isFinite(turnFrameMs) || turnFrameMs < 1 || turnFrameMs > 1000)) {
-    throw new Error('The snapshot turn frame must be 1 to 1000 ms')
+  if (turnFrameMs !== undefined && (turn === '' || !Number.isFinite(turnFrameMs) || turnFrameMs < 1 || turnFrameMs > maxTurnFrameMs)) {
+    throw new Error(`The snapshot turn frame must be 1 to ${maxTurnFrameMs} ms`)
   }
   return {
     ...(direction ? {direction: direction === 'backward' ? (-1 as const) : (1 as const)} : {}),

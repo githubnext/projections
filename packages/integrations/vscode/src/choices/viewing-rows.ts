@@ -25,6 +25,20 @@ export type ViewingRow =
   | {kind: 'find'; text: string}
   | {kind: 'compare'; selected: boolean}
 
+/** Why a finished run over the recent commits listed nothing, as the row offering to look again says. */
+const emptyRuns: Record<Exclude<RecentState['status'], 'none' | 'running'>, string> = {
+  failed: 'Checking recent commits failed: try again',
+  cancelled: 'Checking recent commits cancelled: try again',
+  done: 'No recent commit changes a projection',
+}
+
+/** The row offering to look for recent changes: before the first run, and after one that listed none; not while one runs. */
+function findRows(status: RecentState['status'], listed: number): ViewingRow[] {
+  if (status === 'none') return [{kind: 'find', text: 'Find recent changes'}]
+  if (status === 'running' || listed > 0) return []
+  return [{kind: 'find', text: emptyRuns[status]}]
+}
+
 /**
  * The Viewing view's rows: Current state, Uncommitted changes, Branch changes (the current pull request too), Pull
  * request…; Bookmarks (when there are any); Recent changes (Last commit, Since <tag>, then the recent commits that
@@ -57,21 +71,7 @@ export function viewingRows(input: {facts: RepositoryFacts; current: Choice; rec
       change,
       selected: current.id === pairChoiceId({before: change.before, after: change.after}),
     })),
-    ...(recent.status === 'none'
-      ? [{kind: 'find' as const, text: 'Find recent changes'}]
-      : recent.status !== 'running' && !changes.length
-        ? [
-            {
-              kind: 'find' as const,
-              text:
-                recent.status === 'failed'
-                  ? 'Checking recent commits failed: try again'
-                  : recent.status === 'cancelled'
-                    ? 'Checking recent commits cancelled: try again'
-                    : 'No recent commit changes a projection',
-            },
-          ]
-        : []),
+    ...findRows(recent.status, changes.length),
   ]
   const selectedSomewhere = (rows: readonly ViewingRow[]): boolean =>
     rows.some(row => (row.kind === 'group' ? selectedSomewhere(row.children) : 'selected' in row && row.selected))

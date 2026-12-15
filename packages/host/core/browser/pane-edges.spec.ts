@@ -62,7 +62,7 @@ for (const {mode, width, arrangement} of cases) {
     for (const {side, borders, radius, pane, band, frame, divider, ruleColor, topColor, stageLeft} of found) {
       const label = `${side} pane`
       const after = side === 'after'
-      expect(borders, label).toBe(columns && after ? '0px 0px 0px 1px' : stacked && after ? '1px 0px 0px 0px' : '0px 0px 0px 0px')
+      expect(borders, label).toBe(expectedBorders(columns, stacked, after))
       if (columns && after) expect(ruleColor, `${label}: the rule between the panes`).toBe(divider)
       if (stacked && after) expect(topColor, `${label}: the rule between the panes`).toBe(divider)
       if (stacked) expect(Math.abs(pane.left - stageLeft), `${label}: no gutter at its left`).toBeLessThanOrEqual(0.5)
@@ -132,3 +132,9 @@ test('swipe at 1440px, content-sized: the after frame grows by its foot, and its
   await page.waitForTimeout(1200)
   expect(await settled()).toEqual(first)
 })
+
+/** A pane's borders: the after pane's rule on its left between columns, on its top when stacked, else none. */
+function expectedBorders(columns: boolean, stacked: boolean, after: boolean): string {
+  if (columns && after) return '0px 0px 0px 1px'
+  return stacked && after ? '1px 0px 0px 0px' : '0px 0px 0px 0px'
+}

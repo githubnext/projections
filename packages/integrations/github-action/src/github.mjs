@@ -56,12 +56,12 @@ export function gitHub({api = 'https://api.github.com', repository, token}) {
   }
 
   /**
-   * The bytes at `route`, at most `limit` of them. The token goes only to the API: a redirect (to blob storage, say)
-   * is followed without it.
+   * The bytes at `route`, at most `limit` of them, asking for the media type `accept` (a file's raw contents, say). The
+   * token goes only to the API: a redirect (to blob storage, say) is followed without it.
    */
-  async function download(route, limit) {
+  async function download(route, limit, {accept} = {}) {
     let target = url(route)
-    let init = {headers, redirect: /** @type {const} */ ('manual')}
+    let init = {headers: accept ? {...headers, accept} : headers, redirect: /** @type {const} */ ('manual')}
     for (let redirects = 0; ; redirects++) {
       const response = await fetch(target, init)
       if (response.status >= 300 && response.status < 400 && response.headers.get('location') && redirects < maxRedirects) {

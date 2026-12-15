@@ -1,22 +1,20 @@
-//! `show`, `compare` and `list`: a revision or a change through a projection,
+//! `show` and `compare`: a revision or a change through a projection,
 //! as text, JSON, a PNG or an HTML page (see `image`).
 
 use std::{
-    io::{self, Write},
     path::{Path, PathBuf},
     sync::{Arc, atomic::AtomicBool},
 };
 
 use anyhow::{Context, Result, bail};
 use clap::Args;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use super::image::{Drawn, Png, draw, draw_with, ready_to_draw, renderer_revision};
-use super::{Definition, Execution, batch_failed, install_cancellation, install_cancellation_for, output, present, reported, write_sarif};
+use super::{Definition, Execution, batch_failed, install_cancellation, install_cancellation_for, present, write_sarif};
 use crate::{
     artifact, help_text, render,
     runtime::{DefinitionSource, Runner},
-    workspace,
 };
 
 #[derive(Args)]
@@ -54,7 +52,7 @@ pub struct Show {
     /// Present a saved extraction or comparison document instead of running extractors; with -p, an extractor's raw output, which the working tree's definition of that projection normalizes, digests and validates
     #[arg(long, value_name = "FILE", conflicts_with_all = ["revision", "all", "definition_revision", "container_image"])]
     pub from: Option<PathBuf>,
-    /// With --from and --png, --frames or --html, a folder laid out as .github/projections that holds the saved document's custom renderer as a built bundle (index.html and renderer.json) [default: the repository's renderer at the document's revision, else in the working tree, else a projections folder beside the document's documents/ folder]
+    /// With --from and --png, --apng, --frames or --html, a folder laid out as .github/projections that holds the saved document's custom renderer as a built bundle (index.html and renderer.json) [default: the repository's renderer at the document's revision, else in the working tree, else a projections folder beside the document's documents/ folder]
     #[arg(long, value_name = "DIR", requires = "from")]
     pub projections: Option<PathBuf>,
     #[command(flatten)]
@@ -94,7 +92,7 @@ pub struct Compare {
     /// The saved extraction to compare with --before-extraction
     #[arg(long, value_name = "FILE", requires = "before_extraction")]
     pub after_extraction: Option<PathBuf>,
-    /// The custom comparator file the saved extractions' definition names [default with -p: the working tree's]
+    /// The custom comparator file the saved extractions' definition names [default with -p: the working tree's]; for a definition with the default comparator, a comparator file to apply in its place
     #[arg(long, value_name = "FILE", requires = "before_extraction")]
     pub comparator: Option<PathBuf>,
     #[command(flatten)]
@@ -103,16 +101,6 @@ pub struct Compare {
     pub png: Png,
     #[command(flatten)]
     pub execution: Execution,
-}
-
-#[derive(Args)]
-pub struct List {
-    /// The revision whose definitions to list
-    #[arg(long, default_value = "working-tree")]
-    pub revision: String,
-    /// Print the JSON document instead of text
-    #[arg(long)]
-    pub json: bool,
 }
 
 /// The projection a command applies to: the one named, or the only one defined.
@@ -389,82 +377,19 @@ async fn compare_saved(directory: &Path, args: &Compare, before_file: &Path) -> 
         format!("Compared saved extractions: before is {was_named}, after is {now_named}."),
     );
     artifact::set_notices(&mut value, &notices);
-    // Its attribution notices, as `compare <range>` says them beside a JSON document; the rest name the files.
-    let said = artifact::ordered_notices(&value, &[], artifact::MAX_NOTICES);
+    // Its attribution notices, as `compare <range>` says them beside a JSON document; the rest name the files. A
+    // comparator file applied in place of the definition's default comparator is said too.
+    let overridden: Vec<String> = artifact::override_notice_of(&value).into_iter().collect();
+    let said = artifact::ordered_notices(&value, &overridden, artifact::MAX_NOTICES);
     let cancel = Arc::new(AtomicBool::new(false));
     install_cancellation_for(cancel.clone())?;
     present_and_draw(
         value,
         &args.format,
         &args.png,
-        |value| render::comparison_of(value, &[], Some((&was, &now))),
+        |value| render::comparison_of(value, &overridden, Some((&was, &now))),
         &said,
         async |value| draw(&args.png, value, &runner, DefinitionSource::Base, cancel).await,
     )
     .await
-}
-
-pub fn list(directory: &Path, args: List) -> Result<()> {
-    let runner = Runner::at_checkout(directory.to_path_buf(), false);
-    install_cancellation(&runner)?;
-    let mut value = runner.list(&args.revision)?;
-    let defaults = args.revision == "working-tree" && !workspace::authored(&runner.repository_root()?);
-    value["defaults"] = json!(defaults);
-    let invalid = value["invalid"].as_array().cloned().unwrap_or_default();
-    // Invalid definition files are listed with their diagnostics, beside the valid ones, and fail the command.
-    let failure = || {
-        format!(
-            "{} definition file{} invalid",
-            invalid.len(),
-            if invalid.len() == 1 { " is" } else { "s are" }
-        )
-    };
-    if args.json {
-        output(&value, None, 32 * 1024 * 1024)?;
-        return reported(invalid.is_empty(), failure);
-    }
-    let empty = value["projections"].as_array().is_none_or(Vec::is_empty) && invalid.is_empty();
-    if defaults && empty {
-        io::stdout().lock().write_all(
-            b"This repository defines no projections yet. Find the built-in ones that apply with projections explore, or make one with projections init <id>.\n",
-        )?;
-        return Ok(());
-    }
-    let mut text = if defaults {
-        "This repository defines no projections yet, so the built-in defaults apply. Make one with projections init <id>.\n".to_owned()
-    } else {
-        String::new()
-    };
-    text.push_str(&format!(
-        "Projections at {}:\n",
-        render::revision(&json!({"provenance": {"revision": value["revision"]}}))
-    ));
-    for projection in value["projections"].as_array().into_iter().flatten() {
-        let renderer = &projection["renderer"];
-        text.push_str(&format!(
-            "  {}: {} (renderer {}){}{}\n",
-            projection["id"].as_str().unwrap_or_default(),
-            projection["title"].as_str().unwrap_or_default(),
-            renderer.as_str().or(renderer["bundle"].as_str()).unwrap_or_default(),
-            if projection["requiresTrust"] == true {
-                "; runs repository code, requires --trust"
-            } else {
-                ""
-            },
-            if projection["rendererRequiresTrust"] == true {
-                "; its custom renderer is repository code and requires --trust"
-            } else {
-                ""
-            }
-        ));
-    }
-    for failure in &invalid {
-        text.push_str(&format!(
-            "  {}: invalid: {}\n",
-            failure["id"].as_str().unwrap_or("?"),
-            crate::runtime::invalid_summary(failure)
-        ));
-    }
-    io::stdout().lock().write_all(text.as_bytes())?;
-    reported(invalid.is_empty(), failure)
 }

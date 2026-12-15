@@ -221,6 +221,9 @@ fn default_revisions(tool: &str, input: &mut Value, shown: Option<&ViewDefaults>
 /// The viewer's mode, progress, theme and size, for a screenshot of the
 /// projection it shows.
 fn default_screenshot(input: &mut Value, view: &ViewDefaults) {
+    // The view's width exactly, and its height as the most the image is, which hugs its content up to it; unless the
+    // request sizes that axis itself.
+    let (sized_across, sized_down) = (input.get("maxWidth").is_some(), input.get("height").is_some());
     let mut fill = |key: &str, value: Value| {
         if input.get(key).is_none() && !value.is_null() {
             input[key] = value;
@@ -229,8 +232,14 @@ fn default_screenshot(input: &mut Value, view: &ViewDefaults) {
     fill("mode", json!(view.mode.as_deref().filter(|mode| *mode != "swipe")));
     fill("progress", json!(view.progress));
     fill("theme", json!(view.theme));
-    fill("width", json!(view.width.map(|width| width.clamp(320, 2560))));
-    fill("height", json!(view.height.map(|height| height.clamp(240, 1600))));
+    fill(
+        "width",
+        json!(view.width.filter(|_| !sized_across).map(|width| width.clamp(320, 2560))),
+    );
+    fill(
+        "maxHeight",
+        json!(view.height.filter(|_| !sized_down).map(|height| height.clamp(240, 1600))),
+    );
 }
 
 /// A note naming the part the shown projection uses, for `describe_part`

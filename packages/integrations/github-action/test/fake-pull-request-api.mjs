@@ -1,6 +1,6 @@
 // An in-memory stand-in for the parts of GitHub's REST API the compare, publish and comment commands use: workflow
-// runs and their artifacts (served as ZIP archives through a redirect, as GitHub serves them), commits, pull requests,
-// issue comments and the Git database the images are committed through. For the tests only, and the Action's
+// runs and their artifacts (served as ZIP archives through a redirect, as GitHub serves them), commits, a repository's
+// files at its commits, pull requests, issue comments and the Git database the images are committed through. For the tests only, and the Action's
 // end-to-end check (test/e2e/), which runs it as a server: `node test/fake-pull-request-api.mjs STATE_FILE OWNER/NAME
 // SETUP_FILE` serves the runs, commits and pull requests SETUP_FILE lists (JSON: `{runs, commits, pulls}`), prints its
 // URL and writes the comments and branches to STATE_FILE after every request.
@@ -65,11 +65,21 @@ const gitBlobSha = bytes => createHash('sha1').update(`blob ${bytes.length}\0`).
 
 /**
  * The fake API for `repository`. `state` holds what it serves, and tests change it between runs: `runs` (workflow
- * runs, each with its `artifacts`: `{id, name, directory}`), `commits` (sha → parents), `pulls` (number → pull
- * request), `comments` (issue comments), and the Git database's `refs`.
+ * runs, each with its `artifacts`: `{id, name, directory}`), `commits` (sha → parents), `files` (a commit's sha →
+ * its files, path → contents, served raw), `pulls` (number → pull request), `comments` (issue comments), and the Git
+ * database's `refs`.
  */
 export async function fakeGitHub(repository, {onRequest} = {}) {
-  const state = {runs: [], commits: new Map(), pulls: new Map(), comments: [], refs: new Map(), requests: [], fail: new Map()}
+  const state = {
+    runs: [],
+    commits: new Map(),
+    files: new Map(),
+    pulls: new Map(),
+    comments: [],
+    refs: new Map(),
+    requests: [],
+    fail: new Map(),
+  }
   const trees = new Map([['tree-0', new Map()]])
   const gitCommits = new Map()
   let next = 1
@@ -78,7 +88,14 @@ export async function fakeGitHub(repository, {onRequest} = {}) {
     for await (const chunk of request) chunks.push(chunk)
     const body = chunks.length ? JSON.parse(Buffer.concat(chunks)) : undefined
     const url = new URL(request.url, 'http://localhost')
-    state.requests.push({method: request.method, path: url.pathname, authorization: request.headers.authorization, body})
+    state.requests.push({
+      method: request.method,
+      path: url.pathname,
+      search: url.search,
+      accept: request.headers.accept,
+      authorization: request.headers.authorization,
+      body,
+    })
     const reply = (status, value) => {
       response.writeHead(status, {'content-type': 'application/json'})
       response.end(status === 204 ? undefined : JSON.stringify(value ?? {}))
@@ -173,6 +190,13 @@ export async function fakeGitHub(repository, {onRequest} = {}) {
     if (request.method === 'GET' && (match = /^\/git\/ref\/heads\/(.+)$/u.exec(route))) {
       const sha = state.refs.get(decodeURIComponent(match[1]))
       return sha ? reply(200, {object: {sha}}) : reply(404)
+    }
+    if (request.method === 'GET' && (match = /^\/contents\/(.+)$/u.exec(route)) && state.files.has(url.searchParams.get('ref'))) {
+      const file = state.files.get(url.searchParams.get('ref')).get(match[1].split('/').map(decodeURIComponent).join('/'))
+      if (file === undefined) return reply(404)
+      response.writeHead(200, {'content-type': 'application/vnd.github.raw'})
+      response.end(file)
+      return onRequest?.()
     }
     if (request.method === 'GET' && (match = /^\/contents\/(.+)$/u.exec(route))) {
       const blob = trees.get(gitCommits.get(url.searchParams.get('ref'))?.tree)?.get(match[1].split('/').map(decodeURIComponent).join('/'))

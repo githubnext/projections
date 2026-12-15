@@ -1,5 +1,7 @@
 //! The projection folder layout (`.github/projections/<id>/projection.json`),
-//! the deprecated flat layout it replaces, and `projections migrate`.
+//! the deprecated flat layout it replaces, `projections migrate`, what
+//! `projections list` finds with and without definitions, and what an earlier
+//! CLI says of a repository that uses a newer layout or format.
 
 use serde_json::Value;
 use std::{
@@ -281,4 +283,241 @@ fn migrate_works_in_a_nested_project() {
     assert!(root.join("packages/app/.github/projections/app/comparator.yaml").is_file());
     // The repository's root project is another project, left as it is.
     assert!(root.join(".github/projections/whole.json").is_file());
+}
+
+/// The message of a repository's only invalid definition file, as `list --json` lists it.
+fn only_invalid(list: &Value) -> (&str, &str) {
+    let invalid = list["invalid"].as_array().unwrap();
+    assert_eq!(invalid.len(), 1, "{list}");
+    (
+        invalid[0]["id"].as_str().unwrap(),
+        invalid[0]["diagnostics"][0]["message"].as_str().unwrap(),
+    )
+}
+
+#[test]
+fn a_newer_layout_says_to_upgrade_rather_than_defining_nothing() {
+    let repo = repository();
+    let root = repo.path();
+    // A later layout: the projection's folder holds its definition under another name.
+    write(
+        root,
+        ".github/projections/services/projection.yaml",
+        "id: services\nextractor: repository-map\nrenderer: file-packing\n",
+    );
+    write(root, ".github/projections/services/extract.mjs", "export {}\n");
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let (list, _) = listed(root);
+    assert_eq!(ids(&list), Vec::<&str>::new());
+    let (id, message) = only_invalid(&list);
+    assert_eq!(id, "services");
+    assert!(
+        message.starts_with(
+            ".github/projections/services/projection.yaml is a projection definition in a newer layout than this Projections CLI"
+        ),
+        "{message}"
+    );
+    assert!(
+        message.contains("this repository uses a newer version of Projections. Upgrade the CLI: "),
+        "{message}"
+    );
+    assert!(message.contains("docs/agents/install.md"), "{message}");
+    // The repository authors projections, so the built-in defaults don't stand in for them.
+    assert_eq!(list["defaults"], false);
+    let output = cli(root, &["list"]);
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        text.contains("  services: invalid: .github/projections/services/projection.yaml:1:1: "),
+        "{text}"
+    );
+    assert!(!text.contains("defaults apply"), "{text}");
+    // Naming it says the same, instead of that nothing defines it.
+    let output = cli(root, &["show", "-p", "services"]);
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("newer layout"), "{stderr}");
+}
+
+#[test]
+fn a_newer_definition_format_says_to_upgrade_rather_than_that_it_is_invalid() {
+    let repo = repository();
+    let root = repo.path();
+    write(
+        root,
+        ".github/projections/map/projection.json",
+        r#"{"$schema": "https://schemas.projections.githubnext.com/definition/v1.json", "id": "map", "extractor": "repository-map", "renderer": "file-packing", "layers": ["a later field"]}"#,
+    );
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let (list, _) = listed(root);
+    let (id, message) = only_invalid(&list);
+    assert_eq!(id, "map");
+    assert!(
+        message.starts_with(".github/projections/map/projection.json is a projection definition in a newer format (definition v1)"),
+        "{message}"
+    );
+    assert!(!message.contains("layers"), "{message}");
+}
+
+#[test]
+fn folders_without_any_definition_are_warned_of_when_nothing_is_defined() {
+    let repo = repository();
+    let root = repo.path();
+    write(root, ".github/projections/services/extract.mjs", "export {}\n");
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let (list, stderr) = listed(root);
+    assert_eq!(list["invalid"], serde_json::json!([]));
+    assert!(
+        stderr.contains("projections: warning: .github/projections/services/ holds no projection.json this CLI"),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("If this repository uses a newer version of Projections, upgrade the CLI: "),
+        "{stderr}"
+    );
+    // Once something is defined, a folder of other files is just that.
+    write(root, ".github/projections/files/projection.json", &definition("files"));
+    let (_, stderr) = listed(root);
+    assert!(!stderr.contains("holds no projection.json"), "{stderr}");
+}
+
+#[test]
+fn a_newer_layout_s_projection_is_not_taken_from_an_older_layout_beside_it() {
+    let repo = repository();
+    let root = repo.path();
+    write(root, ".github/projections/map.json", &definition("map"));
+    write(root, ".github/projections/map/projection.yaml", "id: map\n");
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let (list, _) = listed(root);
+    assert_eq!(ids(&list), Vec::<&str>::new());
+    let (id, message) = only_invalid(&list);
+    assert_eq!(id, "map");
+    assert!(message.contains("newer layout"), "{message}");
+    let output = cli(root, &["show", "-p", "map"]);
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("newer layout"));
+}
+
+#[test]
+fn a_newer_format_without_this_format_s_id_still_counts_as_defined() {
+    let repo = repository();
+    let root = repo.path();
+    write(
+        root,
+        ".github/projections/map/projection.json",
+        r#"{"$schema": "https://schemas.projections.githubnext.com/definition/v1.json", "name": "map"}"#,
+    );
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let (list, _) = listed(root);
+    assert_eq!(list["defaults"], false);
+    let (id, message) = only_invalid(&list);
+    assert_eq!(id, "map");
+    assert!(message.contains("newer format (definition v1)"), "{message}");
+    let output = cli(root, &["check"]);
+    let said = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(!said.contains("defines no projections"), "{said}");
+    assert!(said.contains("newer format"), "{said}");
+}
+
+const WORKFLOW: &str = "name: CI\non: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n";
+
+fn built_in_ids(list: &Value) -> Vec<&str> {
+    list["builtIns"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["id"].as_str().unwrap())
+        .collect()
+}
+
+#[test]
+fn list_shows_the_built_ins_that_apply_without_any_definition() {
+    let repo = repository();
+    let root = repo.path();
+    write(root, ".github/workflows/ci.yml", WORKFLOW);
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let (list, _) = listed(root);
+    assert_eq!(list["defaults"], true);
+    assert_eq!(ids(&list), Vec::<&str>::new());
+    assert_eq!(built_in_ids(&list), ["github-actions-jobs-ci"]);
+    assert_eq!(list["builtIns"][0]["extractor"], "github-actions-jobs");
+    let (text, _) = succeed(cli(root, &["list"]));
+    assert!(text.starts_with("This repository defines no projections yet.\n"), "{text}");
+    assert!(
+        text.contains(
+            "Built-in projections that apply here and aren't defined yet (show one in the viewer with projections view show -p <id>"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains("  github-actions-jobs-ci: GitHub Actions jobs: ci.yml (built-in extractor github-actions-jobs; renderer github-actions; found `.github/workflows/ci.yml`)"),
+        "{text}"
+    );
+}
+
+#[test]
+fn list_marks_what_is_defined_and_leaves_out_built_ins_already_defined() {
+    let repo = repository();
+    let root = repo.path();
+    write(root, ".github/workflows/ci.yml", WORKFLOW);
+    write(root, ".github/projections/files/projection.json", &definition("files"));
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let (list, _) = listed(root);
+    assert_eq!(list["defaults"], false);
+    assert_eq!(ids(&list), ["files"]);
+    assert_eq!(list["projections"][0]["source"], "defined");
+    assert_eq!(built_in_ids(&list), ["github-actions-jobs-ci"]);
+    let (text, _) = succeed(cli(root, &["list"]));
+    assert!(text.contains("  files: files (renderer file-packing)\n"), "{text}");
+    assert!(text.contains("(draw one with projections show -p <id> --png FILE;"), "{text}");
+    // Explore reads only the working tree, so another revision lists no built-ins.
+    let output = cli(root, &["list", "--revision", "HEAD", "--json"]);
+    let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert!(document.get("builtIns").is_none(), "{document}");
+    // A definition with a built-in's ID is that projection, so the built-in isn't listed again.
+    write(
+        root,
+        ".github/projections/github-actions-jobs-ci/projection.json",
+        &definition("github-actions-jobs-ci"),
+    );
+    let (list, _) = listed(root);
+    assert_eq!(ids(&list), ["files", "github-actions-jobs-ci"]);
+    assert_eq!(built_in_ids(&list), Vec::<&str>::new());
+}
+
+#[test]
+fn list_marks_built_in_defaults_at_any_revision_and_leaves_out_built_ins_defined_invalidly() {
+    let repo = repository();
+    let root = repo.path();
+    write(root, "package.json", r#"{"name": "app", "version": "1.0.0"}"#);
+    write(root, ".github/workflows/ci.yml", WORKFLOW);
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    // A commit without definition files lists the built-in default, at any revision.
+    let output = cli(root, &["list", "--revision", "HEAD", "--json"]);
+    let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(ids(&document), ["workspace-dependencies"]);
+    assert_eq!(document["projections"][0]["source"], "default");
+    let (text, _) = succeed(cli(root, &["list"]));
+    assert!(text.contains("(renderer dependencies; built-in default)"), "{text}");
+    assert!(!text.contains("No built-in projection applies"), "{text}");
+    // An invalid definition of a built-in's ID is that projection, so the built-in isn't offered beside it.
+    write(
+        root,
+        ".github/projections/github-actions-jobs-ci/projection.json",
+        r#"{"id": "github-actions-jobs-ci"}"#,
+    );
+    let (list, _) = listed(root);
+    assert_eq!(list["invalid"][0]["id"], "github-actions-jobs-ci");
+    assert_eq!(built_in_ids(&list), ["workspace-dependencies"]);
 }

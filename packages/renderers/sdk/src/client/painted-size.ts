@@ -29,24 +29,8 @@ function viewport(view: Window): FrameSize | undefined {
 }
 
 /**
- * Calls `callback` once the frame has painted: after its second animation frame, the first being the rendering that
- * paints what was laid out before it. Unlike `afterPaint`, with no fallback timer: a frame the browser throttles, which
- * runs no animation frames, hasn't painted. Returns a function that cancels it.
- */
-export function afterFrames(callback: () => void, view: Window): () => void {
-  let second = 0
-  const first = view.requestAnimationFrame(() => {
-    second = view.requestAnimationFrame(callback)
-  })
-  return () => {
-    view.cancelAnimationFrame(first)
-    view.cancelAnimationFrame(second)
-  }
-}
-
-/**
  * Follows the size of a renderer's frame (its document's viewport) as the frame is painted. A resize is painted only
- * in the frame's next rendering, so from the frame's `resize` until it has painted since (`afterFrames`, which
+ * in the frame's next rendering, so from the frame's `resize` until it has painted since (`afterPaint`, which
  * `schedule` stands for) the size last painted is still the one before: an acknowledgement in between reports that
  * one, and a host that waits for a paint at the frame's size waits for the next. Once the frame has painted, the size
  * it had at that `resize` is the size painted, never one read later, which a resize not yet heard of may have changed;
@@ -106,7 +90,12 @@ export interface AcknowledgementOptions {
   latestInit: () => HostMessage | undefined
   /** Whether to acknowledge the last paint again now that a resize is painted (`ConnectOptions.acknowledgeResizes`). */
   again: () => boolean
-  /** Calls back once the frame has painted (`afterFrames`); returns a function that cancels it. */
+  /**
+   * Calls back once the frame has painted (`afterPaint`); returns a function that cancels it. A frame that runs no
+   * animation frames (one the browser throttles while it is hidden, offscreen or occluded) is taken to have painted
+   * after `afterPaint`'s short fallback, as a renderer's own acknowledgement is: otherwise a resize heard of while it
+   * runs none is never acknowledged at its size, though the renderer acknowledged its paint at the size before.
+   */
   schedule: (callback: () => void) => () => void
 }
 

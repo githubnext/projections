@@ -2,7 +2,9 @@
 // imports) into packages/comparators/default/dist/default-comparator.wasm.
 import {spawnSync} from 'node:child_process'
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs'
+import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {cargoTargetDirectory} from '../../../../tools/scripts/cargo-target-directory.mjs'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 export const artifact = fileURLToPath(new URL('../dist/default-comparator.wasm', import.meta.url))
@@ -31,7 +33,7 @@ const result = spawnSync(
 )
 if (result.error) throw result.error
 if (result.status !== 0) process.exit(result.status ?? 1)
-const bytes = readFileSync(`${root}/target/wasm32-unknown-unknown/release/projections_comparator_default.wasm`)
+const bytes = readFileSync(join(cargoTargetDirectory(root), 'wasm32-unknown-unknown', 'release', 'projections_comparator_default.wasm'))
 const module = new WebAssembly.Module(bytes)
 const imports = WebAssembly.Module.imports(module)
 if (imports.length) throw new Error(`Comparator modules must have zero imports: ${JSON.stringify(imports)}`)

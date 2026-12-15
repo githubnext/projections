@@ -2,7 +2,8 @@
 //! from the files it holds and offered as trial definitions without writing
 //! anything. Each built-in extractor's descriptor declares the files that
 //! mean it may apply (`detects`); a candidate says which pattern matched and
-//! the first matching files.
+//! the first matching files. What explore makes of those files is the extractor's discovery policy, registered by its
+//! catalog ID (`policies`).
 
 use crate::{extractors, runtime::Runner};
 use anyhow::{Context, Result};
@@ -17,12 +18,12 @@ mod azure;
 pub mod cap;
 mod committed;
 mod comparators;
+mod covered;
 mod django;
 mod dotnet;
 mod efcore;
 mod effect;
 mod elixir;
-mod evidence;
 mod files;
 mod go;
 mod go_orm;
@@ -36,6 +37,7 @@ mod nestjs;
 pub mod not_proposed;
 mod nuget;
 mod openapi;
+mod policies;
 mod prisma;
 mod python;
 mod python_api;
@@ -152,7 +154,9 @@ fn generic(patterns: &[Value]) -> bool {
 /// several, one per matching file), specific ones first. Files
 /// `.gitattributes` marks vendored or generated propose nothing, and a
 /// candidate of the whole repository excludes them. A candidate whose
-/// extractor or ID an authored definition already uses is marked `adopted`.
+/// extractor or ID an authored definition already uses is marked `adopted`; one
+/// whose files the `execution.scope` of a definition of the repository's own
+/// command holds is listed as not proposed.
 pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
     requested(runner, root, &[])
 }
@@ -203,6 +207,10 @@ pub fn explored(runner: &Runner, root: &Path, ids: &[String]) -> Result<Explored
     let mut specific = Vec::new();
     let mut general = Vec::new();
     for descriptor in extractors::catalog()["extractors"].as_array().into_iter().flatten() {
+        let id = descriptor["id"].as_str().unwrap_or_default();
+        let Some(policy) = policies::of(id).filter(|policy| policy.discoverable) else {
+            continue;
+        };
         let patterns = descriptor["detects"].as_array().cloned().unwrap_or_default();
         if patterns.is_empty() {
             continue;
@@ -222,83 +230,42 @@ pub fn explored(runner: &Runner, root: &Path, ids: &[String]) -> Result<Explored
                     .map(|(pattern, _)| (*pattern, file))
             })
             .collect();
-        let matched = effect::manifests(descriptor["id"].as_str().unwrap_or_default(), root, matched);
-        let matched = tetragon::policies(descriptor["id"].as_str().unwrap_or_default(), root, matched);
-        let (matched, same_api) = openapi::documents(descriptor["id"].as_str().unwrap_or_default(), root, matched);
-        let matched = aspire::app_hosts(descriptor["id"].as_str().unwrap_or_default(), root, matched);
-        let matched = efcore::contexts(descriptor["id"].as_str().unwrap_or_default(), root, matched);
-        let matched = jpa::entities(descriptor["id"].as_str().unwrap_or_default(), root, matched);
-        let matched = elixir::sources(descriptor["id"].as_str().unwrap_or_default(), root, matched);
-        let matched = go_orm::sources(descriptor["id"].as_str().unwrap_or_default(), root, matched);
-        let matched = spring::applications(descriptor["id"].as_str().unwrap_or_default(), root, detectable, matched);
-        let Some((pattern, _)) = matched.first() else {
+        let scan = policies::Scan {
+            runner,
+            root,
+            descriptor,
+            id,
+            listing: &listing,
+            detectable,
+            committed: &committed,
+            authored: &authored,
+            vendored: &vendored,
+        };
+        let matched = (policy.detect)(&scan, matched);
+        let Some(&(pattern, _)) = matched.first() else {
             continue;
         };
-        let id = descriptor["id"].as_str().unwrap_or_default();
-        if evidence::lacking(id, root, &files, &matched) {
+        if !(policy.applies)(&scan, &matched) {
             continue;
         }
-        if id == typescript::EXTRACTOR {
-            specific.extend(typescript::candidates(
-                root,
-                descriptor,
-                &files,
-                &every,
-                &committed,
-                &authored,
-                pattern,
-                matched.len(),
-            ));
-            continue;
-        }
-        if let Some(input) = extractors::per_file_input(id) {
-            let mut found = per_file(descriptor, input, &matched, &authored);
-            openapi::note_same_api(&mut found, &same_api);
-            scip::locate_roots(root, id, &mut found, &subjects, |file| !vendored.contains(file));
-            specific.extend(found);
-            continue;
-        }
-        if let Some(found) = dotnet::candidates(root, descriptor, &matched, &files, &authored)
-            .or_else(|| rust::candidates(root, descriptor, &files, &authored))
-            .or_else(|| go::candidates(root, descriptor, &matched, &subjects, &authored, runner))
-            .or_else(|| go::flows::candidates(root, descriptor, &matched, &subjects, &authored))
-            .or_else(|| lockfiles::candidates(descriptor, &matched, &authored))
-            .or_else(|| prisma::candidates(descriptor, root, &files, &matched, &authored))
-            .or_else(|| spring::candidates(descriptor, root, &files, &matched, &authored))
-            .or_else(|| python::candidates(descriptor, &matched, &authored))
-            .or_else(|| python_api::candidates(root, descriptor, &matched, &files, &authored))
-        {
-            specific.extend(found);
-            continue;
-        }
-        let matched = go::root_only(id, &matched);
+        let matched = match (policy.propose)(&scan, matched) {
+            policies::Outcome::Template(matched) => matched,
+            policies::Outcome::Suppress => continue,
+            policies::Outcome::Propose(found) => {
+                specific.extend(found);
+                continue;
+            }
+        };
         let mut basis = json!({
             "pattern": pattern,
             "count": matched.len(),
             "examples": matched.iter().take(EXAMPLES).map(|(_, file)| file).collect::<Vec<_>>(),
         });
         let mut definition = descriptor["template"].clone();
-        rust::locate_workspace(&mut definition, id, root, &files);
-        rust::document_as_docs_rs(&mut definition, id, root);
-        aspire::scope(&mut definition, id, root, &files, &matched);
-        elixir::relevance(&mut definition, id, &matched);
         let adopted = authored.iter().find(|item| item["extractor"] == id || item["id"] == id).copied();
-        let mut needs = nestjs::prepare(&mut definition, id, root, &listing, &matched, &committed, adopted)
-            .or_else(|| effect::prepare(&mut definition, id, root, &files, &matched, &committed, adopted));
-        // Inputs only the project's own files can name, in place of the template's placeholders, or the
-        // configuration the proposal needs when they can't.
-        let configuration = [
-            spring::prepare(&mut definition, id, root, &files, &matched),
-            django::prepare(&mut definition, id, root, &listing),
-            jpa::prepare(&mut definition, id, root, &files),
-            terraform::prepare(&mut definition, id, root, &files),
-            azure::prepare(&mut definition, id, root, &matched),
-            nuget::prepare(&definition, id, root, &every),
-        ]
-        .concat();
-        if !configuration.is_empty() {
-            needs.get_or_insert_with(Vec::new).extend(configuration);
-        }
+        // Inputs only the project's own files can name, in place of the template's placeholders, or what the proposal
+        // needs when they can't.
+        let needs = (policy.prepare)(&mut definition, &scan, &matched, adopted);
         if generic(&patterns) && !marked.is_empty() {
             basis["skipped"] = json!(marked.len());
             if descriptor["inputs"].get("exclude").is_some() && !exclusions.is_empty() {
@@ -317,11 +284,14 @@ pub fn explored(runner: &Runner, root: &Path, ids: &[String]) -> Result<Explored
         }
     }
     specific.extend(general);
-    let (mut specific, not_proposed) = not_proposed::split(specific);
+    let (mut specific, mut not_proposed) = not_proposed::split(specific);
     django::named(&mut specific, ids, root, &listing);
     let mut specific = ids::usable(specific);
     // Each proposal guessed adoption its own way (some by extractor alone); count them all by what they read.
     named::recount(&mut specific, &definitions);
+    // A candidate whose files a projection of the repository's own command already reads, by its scope, isn't proposed.
+    let (mut specific, covered) = covered::split(specific, &definitions, ids);
+    not_proposed.extend(covered);
     django::prefer_migrations(&mut specific, ids, &subjects);
     needs::find(root, &every, &mut specific);
     steps::scope(root, &mut specific);

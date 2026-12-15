@@ -31,6 +31,7 @@ import {StatusBar} from './status-bar.js'
 import {ProjectionTests} from './testing.js'
 import {ViewingView} from './viewing.js'
 import type {OnboardingArguments} from './writes.js'
+import {repeatOpenMs} from './constants.ts'
 
 export function activate(context: vscode.ExtensionContext) {
   const output = vscode.window.createOutputChannel('Projections', {log: true})
@@ -88,7 +89,7 @@ export function activate(context: vscode.ExtensionContext) {
     const title = model.definition(id) ? model.title(id) : (model.invalidFor(id)?.id ?? id)
     const key = `${folder.uri.toString()}#${id}`
     const now = Date.now()
-    const again = lastOpen?.key === key && now - lastOpen.at < 500
+    const again = lastOpen?.key === key && now - lastOpen.at < repeatOpenMs
     lastOpen = {key, at: now}
     await vscode.commands.executeCommand('vscode.openWith', projectionUri(folder, id, title), projectionViewType, {
       preview: options.preview ?? !again,

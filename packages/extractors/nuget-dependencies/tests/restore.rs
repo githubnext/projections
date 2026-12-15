@@ -353,6 +353,84 @@ fn a_project_whose_feed_refuses_access_is_skipped_with_a_limitation() {
     );
 }
 
+/// A trusted context examining the project `project` of the revision at `root`, with dependencies borrowed from
+/// `checkout`, whose `dotnet restore` restores `App.csproj` and fails `Broken.csproj`, naming a file of `named` by its
+/// absolute path as MSBuild and NuGet do.
+fn host_paths(root: &Path, checkout: &Path, named: &Path, project: &str) -> Context {
+    let mut request = testing::request(root, definition(json!({})), true);
+    request["repository"]["project"] = json!(project);
+    request["repository"]["checkout"] = json!(checkout);
+    let named = named.to_owned();
+    Context::new("nuget-dependencies", request)
+        .unwrap()
+        .with_environment(Default::default())
+        .with_tools(move |call| {
+            let stdout = match call.argv[1].as_str() {
+                "nuget" => format!("global-packages: {}/.nuget/packages/\n", call.environment["DOTNET_CLI_HOME"]),
+                "restore" if call.argv[2].ends_with("Broken.csproj") => {
+                    // MSBuild on Windows separates with `\`; either names the same file there.
+                    let shared = format!("{}/shared/Common.csproj", named.display());
+                    return Err(Failure {
+                        message: "dotnet exited with exit status: 1".into(),
+                        stdout: format!(
+                            "{0} : error NU1105: Unable to find project information for '{1}'. The project file may be invalid or missing targets required for restore. [{0}]\n",
+                            call.argv[2], shared
+                        )
+                        .into_bytes(),
+                        stderr: Vec::new(),
+                    }
+                    .into());
+                }
+                "restore" => {
+                    let output = call
+                        .argv
+                        .iter()
+                        .find_map(|arg| arg.strip_prefix("-p:MSBuildProjectExtensionsPath="))
+                        .unwrap();
+                    fs::create_dir_all(output)?;
+                    fs::copy(ASSETS, Path::new(output).join("project.assets.json"))?;
+                    String::new()
+                }
+                other => panic!("Unexpected dotnet {other}"),
+            };
+            Ok(Output {
+                stdout,
+                stderr: String::new(),
+            })
+        })
+}
+
+#[test]
+fn a_skipped_projects_reason_names_the_checkouts_files_by_relative_paths() {
+    let fixture = Fixture::new("host-paths");
+    fixture.put("src/App/App.csproj", "<Project />");
+    fixture.put("src/Broken/Broken.csproj", "<Project />");
+    fixture.put("shared/Common.csproj", "<Project />");
+    let root = fixture.0.to_string_lossy().into_owned();
+    let checkout = Fixture::new("host-paths-checkout");
+    for (project, skipped) in [
+        (
+            "",
+            "Skipped src/Broken/Broken.csproj (NU1105: Unable to find project information for 'shared/Common.csproj'. The project file may be invalid or missing targets required for restore.): restoring it failed.",
+        ),
+        (
+            "src",
+            "Skipped Broken/Broken.csproj (NU1105: Unable to find project information for '../shared/Common.csproj'. The project file may be invalid or missing targets required for restore.): restoring it failed.",
+        ),
+    ] {
+        // The revision's own files, and the files of the checkout dependencies are borrowed from.
+        for named in [&fixture.0, &checkout.0] {
+            let extraction = collect(&host_paths(&fixture.0, &checkout.0, named, project)).unwrap();
+            assert!(labels(&extraction).contains(&"Example.Client"), "{extraction}");
+            let limitations = &extraction["metadata"]["limitations"];
+            assert_eq!(limitations[1], skipped, "{project:?}");
+            for host in [&root, &*checkout.0.to_string_lossy()] {
+                assert!(!extraction.to_string().contains(host), "{project:?}: {extraction}");
+            }
+        }
+    }
+}
+
 /// A trusted context whose `dotnet restore` restores `App.csproj` and fails the others as projects that need
 /// properties their build passes do.
 fn build_properties(root: &Path) -> Context {

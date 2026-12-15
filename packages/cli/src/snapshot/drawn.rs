@@ -8,7 +8,7 @@ use std::time::Instant;
 use anyhow::{Context, Result};
 use serde_json::{Value, json};
 
-use super::{Request, evaluate_string, navigate, open, prepare, wait_ready};
+use super::{Browser, Request, evaluate_string, navigate, open, prepare, wait_ready};
 use crate::browser;
 
 /// How much a picture draws, as its renderer reported it.
@@ -25,7 +25,13 @@ impl Drawn {
     /// than items.
     pub fn from_json(value: &Value) -> Option<Self> {
         let object = value.as_object()?;
-        if object.len() != 2 {
+        // Besides the two counts, only whether the picture opened on the item the snapshot names (`focused`).
+        let focused = match object.get("focused") {
+            None => 0,
+            Some(Value::Bool(_)) => 1,
+            Some(_) => return None,
+        };
+        if object.len() != 2 + focused {
             return None;
         }
         let (items, changes) = (value["items"].as_u64()?, value["changes"].as_u64()?);
@@ -39,6 +45,15 @@ impl Drawn {
 
 /// The page's report of what its picture draws, read once it is ready.
 const REPORT: &str = "document.documentElement.dataset.projectionsSnapshotDrawn ?? ''";
+
+/// Whether the ready page's renderers opened on the item its `--entity` names, as they reported it with what they draw
+/// (the SDK's `DrawnSize.focused`): `None` when they don't say.
+pub(super) fn focused(browser: &mut Browser, session: &str, deadline: Instant) -> Result<Option<bool>> {
+    let report = evaluate_string(browser, session, REPORT, deadline)?;
+    Ok(serde_json::from_str::<Value>(&report)
+        .ok()
+        .and_then(|value| value["focused"].as_bool()))
+}
 
 /// What `request`'s document draws once its renderer has painted it, opened in a browser from `browsers` as
 /// [`super::render_with`] opens it, and `None` when its renderer doesn't say (it sends no `drawn`). `None` too when the
@@ -79,11 +94,16 @@ mod tests {
             Drawn::from_json(&json!({"items": 40, "changes": 6})),
             Some(Drawn { items: 40, changes: 6 })
         );
+        assert_eq!(
+            Drawn::from_json(&json!({"items": 40, "changes": 6, "focused": false})),
+            Some(Drawn { items: 40, changes: 6 })
+        );
         for value in [
             json!({"items": 4, "changes": 6}),
             json!({"items": -1, "changes": 0}),
             json!({"items": 4}),
             json!({"items": 4, "changes": 1, "more": 1}),
+            json!({"items": 4, "changes": 1, "focused": "yes"}),
             json!("4/1"),
             Value::Null,
         ] {

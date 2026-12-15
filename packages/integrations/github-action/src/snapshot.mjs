@@ -1,13 +1,14 @@
 // Renders the projections the `snapshots` input lists as PNGs, light and dark,
-// from the documents collect.mjs saved: the projected commit's extractions. No
-// extractor runs again, and no token is available to this step; renderers run
-// sandboxed in the runner's own Chrome. A custom renderer is repository code, so
-// it draws only with `trust: true`; otherwise the CLI uses the built-in renderer
-// for its schema, with a note.
+// each laid out once and drawn in both themes, from the documents collect.mjs
+// saved: the projected commit's extractions. No extractor runs again, and no
+// token is available to this step; renderers run sandboxed in the runner's own
+// Chrome. A custom renderer is repository code, so it draws only with
+// `trust: true`; otherwise the CLI uses the built-in renderer for its schema,
+// with a note.
 import {spawnSync} from 'node:child_process'
 import {appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
-import {sha256, snapshotIds, snapshotIndex, snapshotName, snapshotNotes, snapshotPlan, snapshotThemes} from './lib.mjs'
+import {drawThemes, sha256, snapshotIds, snapshotIndex, snapshotName, snapshotNotes, snapshotPlan} from './lib.mjs'
 
 const environment = process.env
 const output = (name, value) => {
@@ -30,21 +31,25 @@ for (const {id, reason} of skipped) console.log(`::warning title=Projection snap
 
 const snapshots = []
 const failed = []
+/** Runs the CLI's `show` on `document` with `drawing`, the options saying what to draw where. */
+function draw(document, drawing) {
+  const args = ['-C', repo, 'show', '--from', document, ...drawing]
+  if (environment.INPUT_TRUST === 'true') args.push('--trust')
+  // Chrome won't start as root with its sandbox; only an explicit opt-in turns it off.
+  if (environment.INPUT_BROWSER_NO_SANDBOX === 'true') args.push('--browser-no-sandbox')
+  console.log(`projections ${args.join(' ')}`)
+  const result = spawnSync(cli, args, {
+    cwd: repo,
+    encoding: 'utf8',
+    env: {...environment, ...(environment.INPUT_BROWSER ? {PROJECTIONS_BROWSER: environment.INPUT_BROWSER} : {})},
+  })
+  if (result.error) throw result.error
+  return result
+}
 for (const render of renders) {
   const document = path.join(artifact, render.path)
-  for (const theme of snapshotThemes) {
-    const name = snapshotName(render.id, theme)
-    const args = ['-C', repo, 'show', '--from', document, '--png', path.join(directory, name), '--theme', theme]
-    if (environment.INPUT_TRUST === 'true') args.push('--trust')
-    // Chrome won't start as root with its sandbox; only an explicit opt-in turns it off.
-    if (environment.INPUT_BROWSER_NO_SANDBOX === 'true') args.push('--browser-no-sandbox')
-    console.log(`projections ${args.join(' ')}`)
-    const result = spawnSync(cli, args, {
-      cwd: repo,
-      encoding: 'utf8',
-      env: {...environment, ...(environment.INPUT_BROWSER ? {PROJECTIONS_BROWSER: environment.INPUT_BROWSER} : {})},
-    })
-    if (result.error) throw result.error
+  const runs = await drawThemes(directory, render.id, drawing => draw(document, drawing))
+  for (const {themes, result} of runs) {
     if (result.stderr) process.stderr.write(result.stderr)
     if (result.status !== 0) {
       // The error's own line; a hint or the extractor's stderr may follow it.
@@ -54,7 +59,7 @@ for (const render of renders) {
         '',
       )
       console.log(`::warning title=Projection snapshot ${render.id}::${message}`)
-      failed.push({id: render.id, theme, message})
+      for (const theme of themes) failed.push({id: render.id, theme, message})
       continue
     }
     // Such as that the image draws the content too small to read, or cuts it off: kept with the snapshot, and warnings
@@ -63,13 +68,16 @@ for (const render of renders) {
     for (const {message} of notes.filter(note => note.severity === 'warning')) {
       console.log(`::warning title=Projection snapshot ${render.id}::${message}`)
     }
-    snapshots.push({
-      id: render.id,
-      theme,
-      path: name,
-      sha256: sha256(readFileSync(path.join(directory, name))),
-      ...(notes.length ? {notes} : {}),
-    })
+    for (const theme of themes) {
+      const name = snapshotName(render.id, theme)
+      snapshots.push({
+        id: render.id,
+        theme,
+        path: name,
+        sha256: sha256(readFileSync(path.join(directory, name))),
+        ...(notes.length ? {notes} : {}),
+      })
+    }
   }
 }
 writeFileSync(

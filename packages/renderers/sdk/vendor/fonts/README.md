@@ -18,8 +18,8 @@ SIL Open Font License 1.1, of fonts by GitHub:
   `9d96bf1303b964cc9101ea2419de780204cb6ace16375b017b66d1fe98a3a435`). Licence:
   `LICENSE-Projector-Sans.txt`, the upstream `OFL.txt`. Axes: wdth pinned at
   100, opsz pinned at 20, wght 400-700. Default glyphs: Mona Sans's stylistic
-  sets ss02 (a wider capital I with serifs), ss03 (a lowercase l with a tail)
-  and ss05 (a double-storey a), frozen in.
+  sets ss02 (a wider capital I with serifs), ss03 (a lowercase l with a tail),
+  ss05 (a double-storey a) and ss06 (a double-storey g), frozen in.
 - `projector-mono.woff2`, **Projector Mono**, is Monaspace Neon from
   https://github.com/githubnext/monaspace at
   `f31794b6e9e65698a062262e2f826f679dcb7070`
@@ -47,5 +47,5 @@ measurement included, with no `font-feature-settings`. The chosen sets are
 listed in one place, `DEFAULT_ALTERNATES` in `scripts/fonts.py`.
 
 `scripts/fonts.py` writes this directory from the pinned upstream files; with
-the fontTools and Brotli versions `scripts/fonts-requirements.txt` pins, it
-writes the same bytes. See its docstring for how to run it.
+the fontTools, Brotli and uharfbuzz versions `scripts/fonts-requirements.txt`
+pins, it writes the same bytes. See its docstring for how to run it.

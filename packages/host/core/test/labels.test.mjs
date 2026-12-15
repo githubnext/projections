@@ -46,3 +46,12 @@ test('a removed relationship is named from the before revision, and descriptions
   assert.equal(describeChange(removed), 'Removed relationship API → Orders queue (publishes).')
   assert.ok(!describeChange(removed).includes('->'))
 })
+
+test("a change's description ends the comparator's summary with one period, never a second", () => {
+  const row = summary => ({collection: 'entities', status: 'added', id: 'db', label: 'db', summary})
+  assert.equal(describeChange(row('`db` joins the services.')), 'Added entity `db`: `db` joins the services.')
+  assert.equal(describeChange(row('`db` joins the services')), 'Added entity `db`: `db` joins the services.')
+  assert.equal(describeChange(row('Is `db` new?')), 'Added entity `db`: Is `db` new?')
+  assert.equal(describeChange(row('Breaking (see `db`.)')), 'Added entity `db`: Breaking (see `db`.)')
+  assert.equal(describeChange(row(undefined)), 'Added entity `db`.')
+})

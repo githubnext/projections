@@ -78,6 +78,68 @@ export const framePaddingQuote = 40
 /** Steps per CSS px a report rounds that text's inset to: tenths of a pixel. */
 export const framePaddingSteps = 10
 
+// checks (several): the progresses a check presents a comparison at, and how it quotes numbers
+
+/** Halfway through a transition, where change emphasis and status are on screen. */
+export const midProgress = 0.5
+/** A transition's start, quarters and end: where the status check presents an animated comparison. */
+export const quarterProgresses: readonly number[] = [0, 0.25, midProgress, 0.75, 1]
+/** A progress a report quotes is rounded to a thousandth, and a length to a hundredth of a CSS px. */
+export const progressQuoteScale = 1000
+export const pxQuoteScale = 100
+/** Most step ends a step or status check seeks to, spread evenly through them; the highlight check also takes the last. */
+export const sampledSteps = 12
+
+// checks/accents.ts
+
+/** Most step ends the accent check presents an animated comparison at, spread evenly through them. */
+export const accentViews = 8
+
+// checks/comparison/scales.ts
+
+/** Decimals a report gives a scale factor to. */
+export const factorDecimals = 3
+
+// checks/comparison/status.ts
+
+/** Most settles the status check waits for the frame to reach the height the renderer asked for. */
+export const sizeAttempts = 60
+/** After this many settles without a height request, the frame the renderer has counts as the one it keeps. */
+export const noHeightAttempts = 4
+
+// checks/comparison/steps.ts
+
+/** Step positions are rounded to a millionth, so the positions either side of a step end don't drift from it. */
+export const stepPrecision = 1e6
+/**
+ * How far either side of a step end `step-holds` seeks: at most `largest`, and at most the closest two ends' spacing
+ * divided by `spacingParts`, so it stays inside the hold.
+ */
+export const holdOffset = {largest: 0.003, spacingParts: 12} as const
+/** How long `step-holds` waits at a step end before sampling it again, to see it holds still. */
+export const holdStillMs = 250
+
+// checks/comparison/support.ts
+
+/** How much of a text, and of a paint description, a difference quotes, in characters. */
+export const quotedText = 60
+export const quotedPaint = 300
+
+// checks/craft.ts
+
+/**
+ * When a unit's chips are too dense: more than `boxes` chips, or at least `someBoxes` with fewer than `textPerBox`
+ * characters of text for each.
+ */
+export const chipDensity = {boxes: 6, someBoxes: 4, textPerBox: 15} as const
+
+// checks/frame/content.ts and checks/frame/summary.ts
+
+/** The legend and summary messages travel beside the paint acknowledgement; a check gives them this long to arrive. */
+export const besideAcknowledgementMs = 50
+/** CSS px the content's top may sit below its allowance, from rounding, before it counts as starting too low. */
+export const contentTopSlack = 0.5
+
 // checks/frame/opening.ts
 
 /** The frame a zoomable renderer must open fitted in: about a VS Code tab at full width, and a phone. */
@@ -89,6 +151,8 @@ export const floorTolerance = 0.05
  * fades in later (a status tab, say), which can be a little smaller than what is drawn as it opens.
  */
 export const floorReach = 1.25
+/** Most entities the opening measure lists as outside the view or cut at its start; a report of this many says "at least". */
+export const openingListed = 5
 
 // checks/style.ts
 
@@ -96,6 +160,24 @@ export const floorReach = 1.25
 export const textFloor = 11
 /** How far apart two colors may be (RGB distance, 0–255 channels) and still be the same theme token's. */
 export const colorTolerance = 4
+/** A styling check lists up to this many times `limit` findings: one line for each kind of element. */
+export const styleFindingsFactor = 3
+/** The largest value of a color channel (0–255), and the radix of its hex digits. */
+export const channelMax = 255
+export const hexRadix = 16
+/** The radix of a decimal integer a CSS property holds, such as a z-index. */
+export const decimalRadix = 10
+/** Alpha below which a color paints nothing, and above which it is opaque. */
+export const invisibleAlpha = 0.01
+export const opaqueAlpha = 0.99
+/** How much more opaque than its token a faded token color may measure. */
+export const fadeSlack = 0.02
+/** Two tokens closer than this (RGB distance) are too alike to tell a mix of them from either. */
+export const mixSpanLeast = 8
+/** A mix within this weight of either token counts as that token, not a mix. */
+export const mixWeightEdge = 0.02
+/** How far, in CSS px (or weight units), a measured value may be from a token and still be it. */
+export const styleSlack = {fontSize: 0.25, fontWeight: 0.5, space: 0.5, radius: 0.5, border: 0.25} as const
 
 // checks/support.ts
 
@@ -107,6 +189,108 @@ export const namedIds = 3
 
 /** Most items one problem names; the rest are elided (`…`). */
 export const namedItems = 5
+/** How long `until` waits for its predicate by default, and how often it asks. */
+export const untilTimeoutMs = 1500
+export const untilPollMs = 30
+
+// checks/runner.ts
+
+/** Most entities the affordance check hovers and selects, by default (`CheckOptions.maxEntities`). */
+export const defaultMaxEntities = 14
+/** The phone viewport's width, CSS px, by default (`CheckOptions.phoneWidth`): a current iPhone's. */
+export const defaultPhoneWidth = 390
+
+// measure (several): what paints, and what rounding allows
+
+/** An alpha or opacity at or below this paints nothing a person sees. */
+export const paintedAlpha = 0.01
+/** A CSS length (an offset, blur, spread or radius) at or below this is none: float noise. */
+export const noLength = 0.01
+/** CSS px two edges may be apart, from a client rect's rounding, and still count as meeting. */
+export const roundingSlack = 0.5
+/** The index of each side in a `[top, right, bottom, left]` list, the order CSS gives them in. */
+export const sideIndex = {top: 0, right: 1, bottom: 2, left: 3} as const
+/** What a CSS percentage is divided by to read as a fraction. */
+export const percentScale = 100
+/** A fill, border or stroke at or below this alpha is too faint to read as a surface or a line. */
+export const faintAlpha = 0.05
+/**
+ * The scale some reports round a gap or position by, as `Math.round(value * scale) / scale`: 10 rounds it to a tenth of
+ * a CSS px, enough to tell one gap from another.
+ */
+export const roughPxQuoteScale = 10
+/** How much of an element's text a report quotes, in characters. */
+export const quotedWords = 40
+/** How much of a control's accessible name a report quotes, in characters. */
+export const quotedName = 60
+/** How much of a line of text a craft report quotes, in characters. */
+export const quotedLine = 80
+/** An opacity a report quotes is rounded to a hundredth. */
+export const opacityQuoteScale = 100
+/** Two font sizes within this, CSS px, are the same size. */
+export const sameSize = 0.01
+/** Most findings a text probe (`textBreaks`, `subjectIcons`, `labelLines`) lists: enough to show the pattern. */
+export const listedFindings = 20
+
+// measure/accents/edges.ts
+
+/** A border accent is drawn on at least this many sides in one family: a table row may leave one to the cell beside it. */
+export const accentBorderSides = 3
+
+// measure/frames/sides.ts
+
+/** A box needs at least this many rows flush in it before its sides are read as drawn by its rows. */
+export const leastRows = 3
+/** A cell draws its row's side when it is at least the row's height less this, CSS px: borders and rounding. */
+export const rowCellSlack = 2.5
+
+// measure/growing.ts, measure/interaction.ts, measure/overflow.ts and measure/select-controls.ts
+
+/** Most moved elements `growingShifts` reports, by default. */
+export const growingReported = 12
+/** `clickBackground` tries the points of a grid this many cells across and down the viewport. */
+export const backgroundGrid = 16
+/**
+ * Most elements cutting off their content `overflow` names, and most clipped contents `clippedContent` reports (and
+ * cut texts `cutText` finds for it).
+ */
+export const overflowOffenders = 5
+export const clippedReported = 10
+/** Most items `hoverPaint` hovers and reports, and most pointer targets in each, by default. */
+export const hoverPaintLimits = {items: 40, targets: 8} as const
+
+// measure/craft.ts and measure/craft/*
+
+/** A selectable chip counts as half a box toward its unit's density: it is a control as much as a value. */
+export const selectableBoxWeight = 0.5
+/** How many of a unit's chips a craft report gives as examples. */
+export const craftExamples = 3
+/** A pill is at most this many times its font size tall (a line and its padding), and narrower than this share of its unit. */
+export const pillLines = 2.6
+export const pillWidthShare = 0.9
+/** The least font weight that reads as bold. */
+export const boldWeight = 600
+/** Runs of text are on one line when their middles fall in the same bucket this many CSS px tall. */
+export const lineBucketPx = 2
+/** A line with this many treatments (code, bold, color), or color and one more, is overdone. */
+export const mixedEmphases = 3
+/** A text color whose channels spread at least this far apart (0–255) is a hue, not a neutral. */
+export const huedTextChroma = 24
+
+// measure/dashes.ts
+
+/** A CSS `dashed` border or outline draws dashes this many times its width long. */
+export const cssDashLength = 3
+
+// measure/entities.ts
+
+/** Most texts in a proportional font `entities` names. */
+export const proportionalReported = 10
+
+// measure/text-breaks.ts
+
+/** How many characters either side of a line break a report quotes (`…before|after…`). */
+export const breakContext = 12
 
 // measure/accents/hues.ts
 
@@ -114,6 +298,11 @@ export const namedItems = 5
 export const leastChroma = 10
 /** How far, in degrees of hue, a color may be from an accent family's hue and still be that family's. */
 export const hueTolerance = 30
+/** A hue is read in degrees: a full turn, in six sectors of 60, green's starting at sector 2 and blue's at 4. */
+export const fullTurn = 360
+export const hueSectors = 6
+export const sectorDegrees = 60
+export const blueSector = 4
 
 // measure/craft/boxes.ts
 
@@ -138,6 +327,12 @@ export const growingTolerance = 0.5
 export const lineColorsApart = 48
 /** A shared stretch longer than this (CSS px) hides one: shorter is where two lines meet or cross. */
 export const hiddenLineLongest = 12
+/** Line points are grouped by the cell of this size, CSS px, they lie in, to find another line's points near them. */
+export const lineCell = 4
+/** A line fainter than this (its opacity and its color's alpha together) isn't checked for being hidden. */
+export const faintLine = 0.2
+/** A color's red, green and blue channels: how many lead its `[r, g, b, a]`. */
+export const rgbChannels = 3
 
 // measure/in-view.ts
 
@@ -155,6 +350,8 @@ export const centredLabelTallest = 48
  * off centre (half a device pixel at 2×), with room for layout's rounding to 1/64px.
  */
 export const labelTolerance = 0.55
+/** A surface taller than this many of its label's line heights is stretched by its row, not sized to the label. */
+export const stretchedSurface = 1.5
 
 // measure/pane-marks.ts
 
@@ -169,6 +366,10 @@ export const tallestChip = 48
 export const wholePixelLargest = 48
 /** The widest gap a centred child keeps from the box's edge: farther, it isn't centred in a control but laid out. */
 export const widestGap = 16
+/** How far from a whole pixel a gap may be and still be on one, and how far apart two gaps may be and still be equal. */
+export const wholePixelSlack = 0.02
+/** A child narrower or shorter than this, CSS px, isn't held to whole pixels: too small for a half pixel to show. */
+export const centredLeast = 4
 
 // measure/region-insets.ts
 
@@ -183,6 +384,37 @@ export const offsetSlop = 0.01
 export const rectSlop = 0.5
 /** How far short of `regionInset` a gap may fall and still pass: half a device pixel's antialiasing at 2x. */
 export const insetSlop = 0.25
+
+// measure/rings
+
+/** Most descendants of a unit the ring checks look through for one painting over its ring or drawing another edge. */
+export const ringScanLimit = 400
+/** Most descendants of a unit the ownership check looks through for an edge drawn inside it. */
+export const innerEdgeScanLimit = 300
+/** A positioned child this close to a unit's edge, CSS px (at it, or just inside a 1px border), covers the ring there. */
+export const ringCoverReach = 1.5
+/** A card a bare wrapper holds takes at least this share of the wrapper's width and of its height. */
+export const heldCard = {width: 0.85, height: 0.6} as const
+/** How many ancestors the ownership check climbs looking for an edged one around the unit. */
+export const edgedAncestorDepth = 8
+/** An edge this close around or inside a unit's, CSS px, reads as a second edge beside its ring. */
+export const concentricGap = 8
+/** An edge inside a unit counts as a second one only this far in, CSS px, past `roundingSlack`: closer, it is the unit's. */
+export const innerEdgeLeast = 3
+/** A closed SVG shape covering at least this share of a unit's box is the unit's outline, which its ring follows. */
+export const ringShapeShare = 0.6
+
+// measure/stage-insets.ts
+
+/** A fill more opaque than this, unlike the stage, makes a box a card standing on it. */
+export const solidFill = 0.5
+
+// measure/styles.ts and measure/styles/box.ts
+
+/** The weight `normal` text has, for a font weight that doesn't read as a number. */
+export const normalWeight = 400
+/** Browsers lay text out in units of 1/64 CSS px; a trimmed label's line box and inset are in them. */
+export const layoutUnit = 64
 
 // measure/styles/edges.ts
 
@@ -240,3 +472,24 @@ export const hashMinLength = 32
 
 /** How many digits of a hash too long for a line the kit shows before its ellipsis: the kit's `hashShownLength`. */
 export const hashShownLength = 12
+
+/** Most characters of a renderer's alert a stage's arrival diagnostics quote (`frameState`). */
+export const alertLength = 160
+
+// measure/dashes.ts
+
+/** The least alpha a stroke shows with: fainter, it draws nothing a reader sees, in a dash's gaps or anywhere. */
+export const strokeShownAlpha = 0.01
+/**
+ * How much more than the opacity around them a dashed edge and a stroke under it may be drawn with together, before
+ * the stroke counts as showing in the dashes' gaps rather than fading out as they fade in (`dashUnderlays`).
+ */
+export const dashCrossfadeSlack = 0.01
+/** How many points along each outline `dashUnderlays` compares two strokes' geometry at. */
+export const outlineSamples = 64
+/** The share of a stroke's outline that must run within a dashed edge's reach for it to show along that edge's gaps. */
+export const outlineShare = 0.9
+/** CSS px two outlines' matching points may lie apart and still be one outline drawn twice, its dashes in one place. */
+export const outlineCoincidence = 0.01
+/** The least alpha a fill hides what is under it with: a dashed shape filled this opaque covers a stroke inside it. */
+export const opaqueFillAlpha = 0.99

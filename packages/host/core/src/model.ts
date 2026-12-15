@@ -188,6 +188,18 @@ export function statusLabel(status: ChangeStatus): string {
   return statusWords[status]
 }
 
+/** How a sentence already ends: a period, `!`, `?` or `…`, perhaps inside closing quotes or brackets. */
+const sentenceEnd = /[.!?…]['"’”)\]]*$/u
+
+/**
+ * `text` ended as one sentence: with a period, unless it already ends with one. A comparator's change summary is a
+ * sentence and usually ends with its own period; it is never given a second.
+ */
+function endSentence(text: string): string {
+  const trimmed = text.trimEnd()
+  return sentenceEnd.test(trimmed) ? trimmed : `${trimmed}.`
+}
+
 /**
  * A one-sentence description of a change, shared by the text view and accessible
  * labels, as protocol prose: IDs are inline code, labels are escaped prose and the
@@ -200,13 +212,8 @@ export function describeChange(row: Row): string {
   if (row.status === 'unchanged' && row.correspondence === 'declared') verb = 'Renamed'
   else if (row.status === 'unchanged' && row.correspondence === 'split') verb = 'Split'
   else if (row.status === 'unchanged' && row.correspondence === 'merge') verb = 'Merged'
-  const identity =
-    row.correspondence === 'declared'
-      ? ` (was ${codes(row.before)})`
-      : row.correspondence === 'split' || row.correspondence === 'merge'
-        ? ` (${codes(row.before)} → ${codes(row.after)})`
-        : ''
-  return `${verb} ${noun} ${row.label === row.id ? codeSpan(row.label) : escapeProse(row.label)}${row.label === row.id || row.derivedLabel ? '' : ` [${codeSpan(row.id)}]`}${identity}${row.summary ? `: ${row.summary}` : ''}.`
+  const identity = identityNote(row)
+  return `${verb} ${noun} ${row.label === row.id ? codeSpan(row.label) : escapeProse(row.label)}${row.label === row.id || row.derivedLabel ? '' : ` [${codeSpan(row.id)}]`}${identity}${row.summary ? `: ${endSentence(row.summary)}` : '.'}`
 }
 
 /** How many changes varied, by kind (see `subjectVariation`). */
@@ -250,4 +257,10 @@ export function rowItems(subject: ViewSubject, row: Row): {before: (Entity | Rel
       .filter((item): item is Entity | Relationship => item !== undefined)
   if (subject.mode === 'extraction') return {before: [], after: find(subject.extraction, row.after)}
   return {before: find(subject.before, row.before), after: find(subject.after, row.after)}
+}
+
+/** How a row's identity changed, after its label: what a rename was, or what a split or merge joined; else nothing. */
+function identityNote(row: Row): string {
+  if (row.correspondence === 'declared') return ` (was ${codes(row.before)})`
+  return row.correspondence === 'split' || row.correspondence === 'merge' ? ` (${codes(row.before)} → ${codes(row.after)})` : ''
 }

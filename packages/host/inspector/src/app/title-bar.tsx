@@ -72,10 +72,16 @@ export function inspectorTitleBar({
       onChoose={id => (connected ? switcher.onChoose(id) : undefined)}
       colorMode={theme.colorMode}
       shortcut={shortcutLabel('p')}
-      empty={connected ? (switcher.loading ? 'Reading projections…' : 'No projection') : 'No artifact open'}
+      empty={emptySwitcher(connected, switcher.loading)}
     />
   )
   const mode = connected ? 'repository' : 'offline'
   const titleKey = `${mode}-${switcher.presented}-${switcher.failing}-${definitionChoice.value}-${activity.kind}-${artifactName ?? ''}-${loadingArtifact}-${situation.shownScenario ?? ''}`
   return {title, center, titleKey}
+}
+
+/** What the projection switcher says with nothing in it: offline, no artifact open; else still reading, or none defined. */
+function emptySwitcher(connected: boolean, loading: boolean | undefined): string {
+  if (!connected) return 'No artifact open'
+  return loading ? 'Reading projections…' : 'No projection'
 }

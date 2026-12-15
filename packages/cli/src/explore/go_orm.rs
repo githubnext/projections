@@ -2,10 +2,14 @@
 //! xorm's `RegisterModel`, `Sync` or `Sync2`, or GORM's `AutoMigrate`, called with a model (`new(T)`, `&T{}` or
 //! `T{}`), read by the extractor's own reader.
 
+use super::policies::Policy;
 use std::path::Path;
 
 /// The extractor this filters for.
 const EXTRACTOR: &str = "go-orm-schema";
+
+/// Proposed only where a source registers a model.
+pub(super) const POLICIES: &[Policy] = &[Policy::template(EXTRACTOR).detect(|scan, matched| sources(scan.id, scan.root, matched))];
 
 /// The files of `matched` that register a model, when `extractor` is `go-orm-schema`; else `matched` unchanged.
 pub(super) fn sources<'a>(extractor: &str, root: &Path, matched: Vec<(&'a str, &'a String)>) -> Vec<(&'a str, &'a String)> {
@@ -16,7 +20,7 @@ pub(super) fn sources<'a>(extractor: &str, root: &Path, matched: Vec<(&'a str, &
     matched
         .into_iter()
         .filter(|(_, file)| !file.ends_with("_test.go") && !file.split('/').any(|segment| segment == "vendor" || segment == "testdata"))
-        .filter(|(_, file)| super::tetragon::read(&project.join(file)).is_some_and(|text| registers(&text)))
+        .filter(|(_, file)| super::files::read(&project.join(file)).is_some_and(|text| registers(&text)))
         .collect()
 }
 

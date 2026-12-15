@@ -154,7 +154,8 @@ export async function builtins() {
       ['Renderer', 'What it draws', 'Also answers to'],
       found.map(({pkg, manifest}) => [
         link(builtinPage.renderer(manifest.name), manifest.title),
-        sentence(pkg.description.replace(/^Built-in Projections [^:]*renderer:\s*/iu, '').replace(/^./u, first => first.toUpperCase())),
+        // What follows the package's `Built-in Projections … renderer:` prefix, as written.
+        sentence(pkg.description.replace(/^Built-in Projections [^:]*renderer:\s*/iu, '')),
         manifest.handles
           .filter(handle => handle !== manifest.name)
           .map(code)

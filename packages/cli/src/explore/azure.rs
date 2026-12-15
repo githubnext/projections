@@ -3,11 +3,16 @@
 //! repository has. What-if previews a deployment against a live Azure scope that no file names, so a proposal always
 //! needs its target configured, and the template chosen when the project has several.
 
+use super::policies::{Policy, configuration};
 use serde_json::{Value, json};
 use std::path::Path;
 use std::sync::LazyLock;
 
 const EXTRACTOR: &str = "azure-what-if";
+
+/// Proposed for the deployment's one template, or needing it named.
+pub(super) const POLICIES: &[Policy] =
+    &[Policy::template(EXTRACTOR).prepare(|definition, scan, matched, _| configuration(prepare(definition, scan.id, scan.root, matched)))];
 
 /// The name Bicep's convention gives a deployment's entry template.
 const ENTRY: &str = "main.bicep";
@@ -28,7 +33,7 @@ pub(super) fn prepare(definition: &mut Value, extractor: &str, root: &Path, matc
             entries.join(", "), if matched.len() > entries.len() { ", …" } else { "" })})];
     };
     definition["inputs"]["templateFile"] = json!(template);
-    let source = super::tetragon::read(&crate::project::directory(root).join(template)).unwrap_or_default();
+    let source = super::files::read(&crate::project::directory(root).join(template)).unwrap_or_default();
     let (scope, target) = scope(&source);
     if scope != "group" {
         definition["inputs"]["scope"] = json!(scope);

@@ -2,9 +2,7 @@ import {parseTransportMessage, transportTag, type TransportReply} from '@githubn
 import type {WorkspaceChanges} from '@githubnext/projections-schemas/runner'
 import {customRendererPath, relayed, rendererFileOf, workspaceChanges, type Relayed, type RendererFile} from './bridge/responses.ts'
 import type {Runner} from './runner.js'
-
-/** How long a change subscription waits before answering that nothing changed, as `GET /api/changes` does. */
-export const changeWaitMs = 20_000
+import {changeWaitMs, statusOk} from './constants.ts'
 
 /**
  * The extension side of the webview's message transport. It accepts only `/api/` requests (see
@@ -86,12 +84,12 @@ export function createBridge(
     const timer = setTimeout(() => {
       waiting.delete(waiter)
       abort.signal.removeEventListener('abort', cancel)
-      settle(id, abort, {type: 'response', status: 200, body: {generation: since, changes: [], complete: true}})
+      settle(id, abort, {type: 'response', status: statusOk, body: {generation: since, changes: [], complete: true}})
     }, waitMs)
     function finish(changes: WorkspaceChanges | undefined) {
       clearTimeout(timer)
       abort.signal.removeEventListener('abort', cancel)
-      if (changes) settle(id, abort, {type: 'response', status: 200, body: changes})
+      if (changes) settle(id, abort, {type: 'response', status: statusOk, body: changes})
       else answer()
     }
     function cancel() {

@@ -1,7 +1,8 @@
-// Command helper loads and type-checks Go packages for the Go built-ins not yet
-// decomposed (go-public-api; see docs/design/decomposable-built-ins.md), using
-// only the Go standard library and the go command of the examined project's own
-// toolchain. A decomposed built-in is a program of its own in ../../cmd.
+// Command helper loads and type-checks Go packages with only the Go standard
+// library and the go command of the examined project's own toolchain, and
+// reports them: a smoke test of loading that the Go support crate's tests run.
+// Every Go built-in is a program of its own in ../../cmd (see
+// docs/design/decomposable-built-ins.md).
 //
 //	helper <mode> -dir <repository> [mode options...] [patterns...]
 //
@@ -32,7 +33,6 @@ type mode struct {
 // modes maps a mode argument to the mode that writes its output.
 var modes = map[string]func() mode{
 	"packages": func() mode { return mode{run: packagesMode} },
-	"api":      func() mode { return mode{run: apiMode} },
 }
 
 func fail(err error) { fmt.Fprintln(os.Stderr, err); os.Exit(1) }

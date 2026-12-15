@@ -19,7 +19,9 @@ License 1.1. Both are fetched at a pinned commit and checked against a pinned SH
 
 vendor/fonts/README.md, kept by hand, says the same for the fonts' users: keep it in step with FONTS below.
 
-Same inputs and the pinned fontTools and Brotli (scripts/fonts-requirements.txt), same bytes:
+Same inputs and the pinned fontTools, Brotli and uharfbuzz (scripts/fonts-requirements.txt), same bytes. fontTools lays
+out GSUB and GPOS with HarfBuzz's repacker, which uharfbuzz provides, and lays them out differently without it, so the
+script requires it rather than falling back:
 
     python3 -m venv /tmp/fonts && /tmp/fonts/bin/pip install -r packages/renderers/sdk/scripts/fonts-requirements.txt
     /tmp/fonts/bin/python packages/renderers/sdk/scripts/fonts.py            # fetches the pinned files from GitHub
@@ -89,9 +91,10 @@ FEATURES = ['kern', 'mark', 'mkmk', 'ccmp', 'locl', 'liga', 'calt', 'rlig', 'cas
 
 # Each font's default glyphs, chosen for the product's pictures: the upstream stylistic sets whose alternates replace
 # the default forms (see `freeze`). Projector Sans takes Mona Sans's wider, serifed capital I (ss02), lowercase l with
-# a tail (ss03) and double-storey a (ss05); Projector Mono keeps Monaspace Neon's. A later choice is a change here.
+# a tail (ss03), double-storey a (ss05) and double-storey g (ss06); Projector Mono keeps Monaspace Neon's. A later
+# choice is a change here.
 DEFAULT_ALTERNATES = {
-    'Projector Sans': ['ss02', 'ss03', 'ss05'],
+    'Projector Sans': ['ss02', 'ss03', 'ss05', 'ss06'],
     'Projector Mono': [],
 }
 
@@ -125,6 +128,9 @@ FONTS = [
         'unicodes': TEXT + BOXES,
     },
 ]
+
+# Lay out GSUB and GPOS with HarfBuzz's repacker, failing without uharfbuzz rather than writing other bytes.
+CONFIG = {'fontTools.ttLib.tables.otBase:USE_HARFBUZZ_REPACKER': True}
 
 # Names that must not survive in a modified font: the Reserved Font Names, and the upstream's own family names.
 RESERVED = ['Mona', 'Monaspace', 'Neon', 'Argon', 'Xenon', 'Radon', 'Krypton']
@@ -279,12 +285,12 @@ def freeze(ttfont, features):
 
 def build(font, source):
     data = fetch(font, font['path'], font['sha256'], source)
-    ttfont = TTFont(io.BytesIO(data), recalcTimestamp=False)
+    ttfont = TTFont(io.BytesIO(data), recalcTimestamp=False, cfg=CONFIG)
     ttfont = instancer.instantiateVariableFont(ttfont, font['axes'], updateFontNames=False)
     ttfont.recalcTimestamp = False
     instanced = io.BytesIO()
     ttfont.save(instanced)
-    ttfont = TTFont(instanced, recalcTimestamp=False)
+    ttfont = TTFont(instanced, recalcTimestamp=False, cfg=CONFIG)
     freeze(ttfont, DEFAULT_ALTERNATES[font['name']])
     options = subset.Options()
     options.layout_features = FEATURES

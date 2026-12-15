@@ -9,6 +9,7 @@ import {join} from 'node:path'
 import {createInterface} from 'node:readline'
 import {checked, cliPath, required} from './support.js'
 import {isCurrentView} from './viewer-state.js'
+import {controlHeaders} from './viewer-control.js'
 
 const cli = cliPath()
 let repository: string
@@ -74,10 +75,12 @@ test.afterAll(async () => {
   for (const directory of [repository, cache]) rmSync(directory, {recursive: true, force: true, maxRetries: 10, retryDelay: 200})
 })
 
+/** A request to the viewer as the CLI makes it: with its control key, which only its control endpoints need. */
 function request(path: string, body?: unknown) {
   return fetch(new URL(path, url), {
     method: body === undefined ? 'GET' : 'POST',
-    ...(body === undefined ? {} : {headers: {'content-type': 'application/json'}, body: JSON.stringify(body)}),
+    headers: {...controlHeaders(cache), ...(body === undefined ? {} : {'content-type': 'application/json'})},
+    ...(body === undefined ? {} : {body: JSON.stringify(body)}),
   })
 }
 

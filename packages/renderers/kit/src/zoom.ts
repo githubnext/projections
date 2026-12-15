@@ -9,9 +9,9 @@ export {zoomLimits, dotGridSpacing} from './constants.js'
  * zoom stay in the frame, and the stage scrolls to pan.
  */
 export const zoomControls = defineControls([
-  {id: 'zoom-out', label: 'Zoom out', type: 'action', icon: 'zoom-out', group: 'zoom'},
-  {id: 'zoom-fit', label: 'Fit to view', type: 'action', icon: 'fit', group: 'zoom'},
-  {id: 'zoom-in', label: 'Zoom in', type: 'action', icon: 'zoom-in', group: 'zoom'},
+  {id: 'zoom-out', label: 'Zoom out', type: 'action', icon: 'zoom-out', group: 'zoom', groupLabel: 'Zoom'},
+  {id: 'zoom-fit', label: 'Fit to view', type: 'action', icon: 'fit', group: 'zoom', groupLabel: 'Zoom'},
+  {id: 'zoom-in', label: 'Zoom in', type: 'action', icon: 'zoom-in', group: 'zoom', groupLabel: 'Zoom'},
 ])
 
 /** The largest zoom multiple for a stage fitted at `fit`. */
@@ -96,6 +96,8 @@ export interface StageZoom {
   scale: number
   /** Keeps the view where the caller just scrolled it, as though the person had: later changes of scale keep its middle. */
   keep: () => void
+  /** Whether the person has zoomed or panned since the view opened: until then it shows the opening view. */
+  moved: boolean
 }
 
 /** Where `useStageZoom` opens the view; by default fitted, or at the text floor when fitting draws text too small. */

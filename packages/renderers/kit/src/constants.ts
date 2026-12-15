@@ -211,8 +211,14 @@ export const focusMargin = 24
 
 // graph-canvas/view-change.ts
 
-/** How long the cards take to move to the new view, ms. */
-export const viewChangeMs = 420
+/** The shortest a view change takes, ms: a card's short hop (see `viewChangeDuration`). */
+export const viewChangeShortestMs = 400
+/** The longest a view change takes, ms: the whole graph rearranging (see `viewChangeDuration`). */
+export const viewChangeLongestMs = 1000
+/** A view change's duration before its travel, ms (see `viewChangeDuration`). */
+export const viewChangeBaseMs = 300
+/** How much longer a view change takes per square root of its farthest card's travel in CSS px, ms. */
+export const viewChangeMsPerRootPx = 10
 /** The least mix a view change's frame draws: its first frame is already under way, never exactly at its start. */
 export const firstFrameMix = 1e-6
 /** Where in a view change (0 to 1) a card only the old view draws has faded out, where it was. */
@@ -522,6 +528,23 @@ export const relabelRise = 8
 export const minimumKind = 6
 export const minimumNote = 4
 
+// version-roll.ts
+
+/**
+ * A changed version's roll on a card (`versionRollFrame`): each part that changed rolls like an odometer, its old
+ * digits rising out as they fade and its new ones rising in from below, while the room it takes opens or closes.
+ */
+export const versionRoll = {
+  /** How far a digit travels as it rolls out above, or in from below, its baseline, in card units. */
+  rise: 10,
+  /** The share of the card's step one part's roll takes: two thirds of the first cut's 0.8, a roll 1.5 times as fast. */
+  span: 0.8 / 1.5,
+  /** How much later each changed part starts rolling than the one before it, as a share of the card's step. */
+  stagger: 0.08,
+  /** A glyph's position and opacity are rounded to multiples of one over this, so a frame's markup is the same however it was reached. */
+  rounding: 10_000,
+} as const
+
 // react/graph-canvas/edge-origins.tsx
 
 /** The radius of an edge's origin dot, in the drawing's units. */
@@ -688,6 +711,40 @@ export const viewCentre = 0.5
 /** The least opacity at which a card is an obstacle that routes keep clear of: drawn more than half in. */
 export const obstacleOpacity = 0.5
 
+/** The fewest relationship kinds joining two cards one way that leave which arrow is which ambiguous (`kindsAmbiguous`). */
+export const ambiguousKinds = 2
+
+/**
+ * Edge labels (`placeEdgeLabels`): a pill on a relationship's longest straight run, in card units. The pill's text is
+ * sans at the theme's extra-small size, so its advance is the kit's prose advance at that size.
+ */
+export const edgeLabelMetrics = {
+  /** Advance of a character of the pill's text, where it can't be measured (outside a browser). */
+  advance: 6.6,
+  /** The pill's height: one line of text and its padding, at `fontSize`; it grows with the theme's text size. */
+  height: 18,
+  /** The text size, px, the pill's height and baseline are set for: the theme's extra-small size by default. */
+  fontSize: 12,
+  /** Space between the pill's sides and its text. */
+  inset: 6,
+  /** Space a pill keeps from every card and from every other pill. */
+  gap: 4,
+  /** Space a pill keeps from the ends of the run it sits on, so it never sits on a card's face or an arrowhead. */
+  endClearance: 10,
+  /** How far a pill slides along its run between the places tried, from the run's middle outward. */
+  slide: 8,
+  /** How far a cubic's handles may stray from its chord, as a share of the stroke, for it to count as straight. */
+  straightTolerance: 0.75,
+  /** The cosine above which two consecutive straight segments run the same way, and so form one run. */
+  sameDirection: 0.999,
+  /** Spacing of the points a route is sampled at, to tell a pill that would sit on another relationship's line. */
+  sampleSpacing: 4,
+  /** The baseline of the pill's text below its centre. */
+  baseline: 4,
+  /** How many points a cubic adds to a route's chain (`Spline`): two handles and its end. */
+  cubicStride: 3,
+} as const
+
 /**
  * How many lines a `DataTable` heading wraps onto before it ends in an ellipsis, its whole text its tooltip
  * (`DataTableProps.headingLines`, `DataTableColumn.headingLines`): enough for a heading of a few words in a narrow
@@ -790,3 +847,19 @@ export const changeArrowStroke = 1
  * stroke, so the head is a whole `space-2` (8) tall, ink included, and its arms meet the shaft at a right angle.
  */
 export const changeArrowHeadReach = 3.5
+
+/**
+ * Most entities a graph opened on one item (`RendererFocus.id`) lays out: the item and those nearest it (`graphCap`).
+ * About what an image's frame holds at a readable size, a few layers of a few cards each, with room for the view to
+ * centre on the item; a picture of more would draw the item's neighbours too small to read or cut most of them off.
+ */
+export const focusedEntityLimit = 40
+
+/**
+ * How far, in CSS px, a card may run past the edge of a view opened on one item and still count as shown: the width of
+ * a stroke or a ring, not a card cut short.
+ */
+export const shownCardSlackPx = 4
+
+/** How far down (and across) its scroll container a list opened on a focused row puts it: a fifth, so the rows before it give it context. */
+export const openingRevealDepth = 0.2

@@ -1,4 +1,5 @@
 import {useSyncExternalStore} from 'react'
+import {systemColorMode} from '../../theme.js'
 
 const query = '(prefers-color-scheme: dark)'
 const media = () => (typeof matchMedia === 'function' ? matchMedia(query) : undefined)
@@ -16,5 +17,5 @@ export function useColorMode(preference: 'light' | 'dark' | 'auto' = 'auto'): 'l
     () => media()?.matches ?? false,
     () => false,
   )
-  return preference === 'auto' ? (dark ? 'dark' : 'light') : preference
+  return preference === 'auto' ? systemColorMode(dark) : preference
 }

@@ -14,14 +14,10 @@ inputs:
     description: >-
       The parts to run, space-separated; each builds the workspace first. checks: the static checks, types, lint and the
       Storybook build, and on Linux the self-projection. node: the Node suites and the installed CLI proofs (and the
-      generated reference docs, with reference-docs). rust: the Rust suites (cargo-nextest, doctests, rules coverage, rustfmt, Clippy). Jobs run
-      them in parallel, one or two parts each, so no one job is the run's long pole. The merge queue splits rust in two:
-      rust-tests (cargo-nextest and doctests) and rust-checks (rules coverage, rustfmt and Clippy), and adds browser: the
-      CLI's browser suite in Chromium.
+      generated reference docs, with reference-docs). rust: the Rust suites (cargo-nextest, doctests, rules coverage,
+      rustfmt, Clippy). browser: the CLI's browser suite in Chromium. Jobs run them in parallel, one or two parts each,
+      so no one job is the run's long pole.
     default: checks node rust
-  self-projection:
-    description: With checks, on Linux, also check the repository's own projections (the merge queue leaves them out)
-    default: 'true'
 runs:
   using: composite
   steps:
@@ -157,13 +153,6 @@ runs:
         if part rust; then
           npm run test:rust:nextest
         fi
-        if part rust-tests; then
-          cargo nextest run --locked --workspace --no-fail-fast
-          cargo test --locked --workspace --doc
-        fi
-        if part rust-checks; then
-          npm run test:rust:checks
-        fi
         if part browser; then
           tools/scripts/install-browsers.sh chromium
           npm run test:browser --workspace @githubnext/projections-cli -- --project=chromium
@@ -181,7 +170,7 @@ runs:
         retention-days: 7
     # The repository's own projection (.github/projections/self-topology): its extractor's tests, then the CLI's
     # check of it end to end (extraction, determinism, scope, comparator tests and the renderer's checks in Chrome).
-    - if: runner.os == 'Linux' && contains(inputs.part, 'checks') && inputs.self-projection == 'true'
+    - if: runner.os == 'Linux' && contains(inputs.part, 'checks')
       name: Self-projection
       shell: bash
       working-directory: ${{ inputs.workspace }}
@@ -197,8 +186,7 @@ runs:
     # Structural verification (docs/guides/structural-verification.md): the repository's own rules,
     # .github/projections/<id>/rules.yaml, judge this revision's extractions. The rule tests of the projections the
     # self-projection doesn't check run first, then every projection's rules are enforced, as the projection step
-    # enforces them; a required rule's unexcepted violation, or a stale or loose exception, fails the job. It runs in
-    # the merge queue too, which checks the merge of every queued change.
+    # enforces them; a required rule's unexcepted violation, or a stale or loose exception, fails the job.
     - if: runner.os == 'Linux' && contains(inputs.part, 'checks')
       name: Structural verification
       shell: bash

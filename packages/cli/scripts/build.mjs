@@ -13,6 +13,7 @@ import {fileURLToPath} from 'node:url'
 import path from 'node:path'
 import {parseArgs} from 'node:util'
 import {publishHelper} from '../../extractors/dotnet-support/scripts/publish.mjs'
+import {cargoTargetDirectory} from '../../../tools/scripts/cargo-target-directory.mjs'
 
 const {values} = parseArgs({options: {target: {type: 'string'}}})
 const root = fileURLToPath(new URL('../../../', import.meta.url))
@@ -42,5 +43,5 @@ for (const stale of ['collectors', 'LICENSE', 'THIRD_PARTY_NOTICES.txt', 'platfo
 }
 // Replace rather than overwrite, so an already running executable keeps its own file.
 await rm(path.join(output, executable), {force: true})
-await copyFile(path.join(root, 'target', ...(target ? [target] : []), 'release', executable), path.join(output, executable))
+await copyFile(path.join(cargoTargetDirectory(root), ...(target ? [target] : []), 'release', executable), path.join(output, executable))
 await chmod(path.join(output, executable), 0o755)

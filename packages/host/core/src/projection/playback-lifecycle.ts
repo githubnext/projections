@@ -100,15 +100,14 @@ function stop(state: PlaybackLifecycle, ...effects: PlaybackEffect[]): Next {
 /** Moves the slider to `to`, stopping playback; the direction follows the move. */
 function seek(state: PlaybackLifecycle, to: number): Next {
   const position = unit(to)
-  const direction =
-    position > state.position + playbackPositionEpsilon ? 1 : position < state.position - playbackPositionEpsilon ? -1 : state.direction
+  const direction = directionToward(position, state.position, state.direction)
   return stop({...state, position, direction, travelled: true}, {type: 'requestPosition', position})
 }
 
 /** Plays `direction`: from the other end when at the one it goes to; under reduced motion, shows that end instead. */
 function play(state: PlaybackLifecycle, direction: 1 | -1, plan: PlaybackRun, reducedMotion: boolean): Next {
   if (reducedMotion) return seek({...state, direction}, endpoint(direction))
-  const at = direction === 1 && state.position >= 1 ? 0 : direction === -1 && state.position <= 0 ? 1 : state.position
+  const at = playStart(state.position, direction)
   const moved: PlaybackEffect[] = at === state.position ? [] : [{type: 'requestPosition', position: at}]
   const run = beginPlayback(at, direction, plan)
   if (state.kind === 'playing') return emit({...state, position: at, direction, run}, ...moved)
@@ -130,7 +129,7 @@ function started(state: Extract<PlaybackLifecycle, {kind: 'paused'}>, plan: Play
   if (armed && Math.abs(armed.progress - state.position) <= playbackPositionEpsilon && armed.direction === state.direction) {
     return {kind: 'playing', position: state.position, direction: state.direction, travelled: true, run: armed} as const
   }
-  const direction = state.position <= 0 ? 1 : state.position >= 1 ? -1 : state.direction
+  const direction = awayFromEnd(state.position, state.direction)
   const run = beginPlayback(state.position, direction, plan)
   return {kind: 'playing', position: state.position, direction, travelled: true, run} as const
 }
@@ -202,3 +201,21 @@ export const playbackLifecycle = defineMachine<PlaybackLifecycle, PlaybackEvent,
     },
   },
 })
+
+/** Which way playback faces after moving to `position` from `from`: forward past it, back before it, else as it faced. */
+function directionToward(position: number, from: number, direction: 1 | -1): 1 | -1 {
+  if (position > from + playbackPositionEpsilon) return 1
+  return position < from - playbackPositionEpsilon ? -1 : direction
+}
+
+/** Where playing `direction` starts: from the other end when at the end it goes to, else where it is. */
+function playStart(position: number, direction: 1 | -1): number {
+  if (direction === 1 && position >= 1) return 0
+  return direction === -1 && position <= 0 ? 1 : position
+}
+
+/** Which way playback goes from where it is: away from the end it is at, else as it faced. */
+function awayFromEnd(position: number, direction: 1 | -1): 1 | -1 {
+  if (position <= 0) return 1
+  return position >= 1 ? -1 : direction
+}

@@ -6,6 +6,9 @@ use serde_json::{Value, json};
 
 pub use projections_extractor_sdk::{Program, Trust};
 
+mod phrases;
+pub use phrases::{FIELD_PHRASES, FieldPhrase, field_phrases};
+
 /// Each built-in extractor's candidacy rules, by extractor: what it accepts and how it selects its inputs, for callers
 /// that propose definitions without running it (`projections explore`). They are the extractor's own rules, exposed by
 /// its crate, so a caller calls them rather than restating them and can't drift from the extractor.
@@ -541,6 +544,12 @@ pub fn django_app_labels(files: &[String], read: impl Fn(&str) -> Option<String>
 /// Whether `jpa-schema` discovers `path` when its inputs don't select sources, so explore needn't read it otherwise.
 pub fn jpa_discovers(path: &str) -> bool {
     projections_extractor_jpa_schema::discovers(path)
+}
+
+/// Whether a configuration key is a host setting, which `dotnet-di`'s `inputs.appConfiguration` refuses: explore
+/// proposes no placeholder for one.
+pub fn dotnet_di_host_setting(key: &str) -> bool {
+    projections_extractor_dotnet_di::host_setting(key)
 }
 
 /// Whether Go source registers a model with xorm or GORM, read as `go-orm-schema` reads registrations: explore

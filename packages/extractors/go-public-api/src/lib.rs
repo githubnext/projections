@@ -1,13 +1,15 @@
-//! Go public API from go/types.
+//! Go public API from go/types: every exported package-level declaration of the importable matched packages, with
+//! method sets and selectable fields, and the contract facts apidiff's compatibility rules inspect.
 //!
-//! Runs the shared Go helper's `api` mode with the project's own Go toolchain:
-//! every exported package-level declaration of the importable matched packages,
-//! with method sets and selectable fields, and the contract facts apidiff's
-//! compatibility rules inspect. The helper uses only the Go standard library.
+//! The built-in is composable (see docs/design/decomposable-built-ins.md): everything it extracts is the Go SDK's public
+//! `publicapi` package, and the program it runs, `cmd/go-public-api` in the Go SDK module, is that package's default
+//! composition, `publicapi.Main(publicapi.Default)`. This crate only describes it and starts that program with the
+//! project's own Go toolchain, passing it the extractor request, as the runner passes one to a custom extractor that
+//! composes its own passes on top. The program uses only the Go standard library.
 
-use anyhow::{Result, ensure};
-use projections_extractor_go_support::{module, patterns, run_helper};
-use projections_extractor_sdk::{Context, Descriptor, Trust, array, exported, extraction, object};
+use anyhow::Result;
+use projections_extractor_go_support::{module, patterns, run_program};
+use projections_extractor_sdk::{Context, Descriptor, Trust, exported, extraction, path};
 use serde_json::{Value, json};
 
 pub const ID: &str = "go-public-api";
@@ -73,74 +75,29 @@ pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
     )]
 }
 
+/// The Go SDK module's program that is this built-in.
+pub const PROGRAM: &str = "./cmd/go-public-api";
+
 pub fn collect(cx: &Context) -> Result<Value> {
     let d = cx.definition();
     let module = module(d)?;
-    let empty = || Ok(extraction("api/v0", vec![], vec![], Some(json!({"ecosystem": "go"}))));
-    // A revision without the module (before it was added) has no API: the module's go.mod, or at the root a
-    // go.work, says it is there.
+    // A revision without the module (before it was added) has no API, and needs no Go to say so: the module's go.mod,
+    // or at the root a go.work, says it is there.
     let manifest = match &module {
         Some(module) => format!("{module}/go.mod"),
         None => "go.mod".to_owned(),
     };
     if !cx.subject_exists(&manifest)? && (module.is_some() || !cx.subject_exists("go.work")?) {
-        return empty();
+        return Ok(extraction("api/v0", vec![], vec![], Some(json!({"ecosystem": "go"}))));
     }
-    // A path relative to the module, relative to the repository instead.
-    let in_repository = |relative: &str| match &module {
-        Some(module) if relative == "." => module.clone(),
-        Some(module) => format!("{module}/{}", relative.trim_start_matches("./")),
-        None => relative.to_owned(),
-    };
-    let mut present = vec![];
-    for pattern in patterns(d)? {
-        // `./pkg/...` and `./pkg` name a directory; a revision without it (before it
-        // was added) has no packages there. Import paths aren't checked.
-        let directory = pattern.strip_suffix("/...").unwrap_or(&pattern);
-        let local = directory == "." || directory.starts_with("./");
-        if !local || cx.subject_exists(&in_repository(directory))? {
-            present.push(pattern);
-        }
+    // Patterns that are flags fail here, before Go runs; the program checks which of the others are there.
+    patterns(d)?;
+    // The module must stay inside the repository, without symlinks on the way; the program reads it from the request.
+    if let Some(module) = &module {
+        path(cx.root(), module, false, false)?;
     }
-    // None of the selected packages is there: the API is absent, even in a module that is.
-    if present.is_empty() {
-        let mut absent = empty()?;
-        absent["presence"] = json!("absent");
-        return Ok(absent);
-    }
-    let model = exported(run_helper(cx, "api", present)?, "api/v0")?;
-    let mut entities = array(&model["entities"], "entities")?.clone();
-    // The helper names source files relative to the module it loaded.
-    if module.is_some() {
-        for evidence in entities
-            .iter_mut()
-            .filter_map(|entity| entity.get_mut("evidence").and_then(Value::as_array_mut))
-        {
-            for item in evidence {
-                if let Some(source) = item["source"].as_str() {
-                    item["source"] = json!(in_repository(source));
-                }
-            }
-        }
-    }
-    ensure!(
-        entities.iter().all(|entity| entity["data"]["signature"].is_string()),
-        "Every Go API declaration must have `data.signature`"
-    );
-    let metadata = object(&model["metadata"], "Go helper metadata")?.clone();
-    ensure!(
-        metadata.get("ecosystem") == Some(&json!("go")),
-        "The Go helper's `api` mode must declare the `go` ecosystem"
-    );
-    // Present, though import-path patterns aren't checked and some local ones may be missing.
-    let mut extraction = extraction(
-        "api/v0",
-        entities,
-        array(&model["relationships"], "relationships")?.clone(),
-        Some(Value::Object(metadata)),
-    );
-    extraction["presence"] = json!("present");
-    Ok(extraction)
+    let request = serde_json::to_string(cx.request())?;
+    exported(run_program(cx, PROGRAM, vec![], Some(&request))?, "api/v0")
 }
 
 #[cfg(test)]
@@ -180,98 +137,79 @@ mod tests {
         projections_extractor_sdk::canonical(&root).unwrap()
     }
 
-    /// Collects with `inputs` and a prebuilt helper that reports one declaration in
-    /// `ledger.go`; returns the extraction (or error) and the helper's `-dir`.
-    fn collect_with(root: &Path, inputs: Value) -> (Result<Value>, Option<String>) {
-        let mut inputs = inputs;
-        inputs["goHelperPath"] = json!("/opt/go-helper");
-        let definition = json!({"id": ID, "extractor": ID, "inputs": inputs});
-        let directory = Arc::new(Mutex::new(None));
-        let seen = directory.clone();
-        let cx = testing::trusted(root, definition).with_tools(move |call| {
-            *seen.lock().unwrap() = Some(call.argv[3].clone());
-            let entity = json!({"id": "go:example.com/ledger.New", "kind": "function", "label": "New",
-                "data": {"signature": "func New() *Ledger", "contract": {}}, "confidence": "authoritative",
-                "evidence": [{"kind": "source", "source": "ledger.go", "location": {"line": 3}}]});
-            let package = json!({"id": "go:example.com/ledger", "kind": "package", "label": "ledger",
-                "data": {"signature": "package ledger", "contract": {}}, "confidence": "authoritative"});
-            let model = json!({"protocolVersion": 0, "schema": "api/v0", "entities": [entity, package], "relationships": [],
-                "metadata": {"ecosystem": "go"}});
+    /// The built-in is the Go SDK's program: it gets the extractor request on stdin, as an extension would, and its
+    /// extraction is the built-in's, unchanged.
+    #[test]
+    fn the_program_gets_the_request_and_its_extraction_is_the_built_ins() {
+        let root = scratch();
+        fs::create_dir_all(root.join("samples/ledger")).unwrap();
+        fs::write(root.join("samples/ledger/go.mod"), "module example.com/ledger\n").unwrap();
+        let entity = json!({"id": "go:example.com/ledger", "kind": "package", "label": "example.com/ledger",
+            "data": {"signature": "package ledger", "contract": {}}, "confidence": "authoritative"});
+        let extraction = json!({"protocolVersion": 0, "schema": "api/v0", "presence": "present", "entities": [entity],
+            "relationships": [], "metadata": {"ecosystem": "go"}});
+        let returned = extraction.clone();
+        let definition = json!({"id": ID, "extractor": ID,
+            "inputs": {"goHelperPath": "/opt/go-public-api", "module": "samples/ledger", "patterns": ["./api/..."]}});
+        let cx = testing::trusted(&root, definition).with_tools(move |call| {
+            assert_eq!(call.argv, ["/opt/go-public-api"]);
+            let request: Value = serde_json::from_str(call.stdin.unwrap()).unwrap();
+            assert_eq!(request["projection"]["definition"]["inputs"]["patterns"], json!(["./api/..."]));
             Ok(Output {
-                stdout: model.to_string(),
+                stdout: returned.to_string(),
                 stderr: String::new(),
             })
         });
-        let result = collect(&cx).and_then(|extraction| cx.finish(extraction));
-        let directory = directory.lock().unwrap().clone();
-        (result, directory)
+        assert_eq!(collect(&cx).unwrap(), extraction);
+        fs::remove_dir_all(&root).unwrap();
     }
 
+    /// The module the program reads stays inside the repository, and its patterns are never flags.
     #[test]
-    fn a_module_below_the_root_is_loaded_and_its_sources_named_from_the_root() {
+    fn a_module_outside_the_repository_or_flags_for_patterns_are_refused() {
         let root = scratch();
-        fs::create_dir_all(root.join("samples/golang-api")).unwrap();
-        fs::write(root.join("samples/golang-api/go.mod"), "module example.com/ledger\n").unwrap();
-        let (extraction, directory) = collect_with(&root, json!({"module": "./samples/golang-api/"}));
-        let extraction = extraction.unwrap();
-        assert_eq!(directory.as_deref(), root.join("samples").join("golang-api").to_str());
-        assert_eq!(extraction["entities"][0]["evidence"][0]["source"], "samples/golang-api/ledger.go");
-        // A declaration without evidence gains none.
-        assert!(extraction["entities"][1].get("evidence").is_none());
-        assert_eq!(extraction["presence"], "present");
-
-        // Patterns are relative to the module; one naming a directory it lacks matches nothing.
-        let (extraction, directory) = collect_with(&root, json!({"module": "samples/golang-api", "patterns": ["./api/..."]}));
-        let extraction = extraction.unwrap();
-        assert_eq!(directory, None);
-        assert_eq!(extraction["entities"], json!([]));
-        assert_eq!(extraction["missingInputs"], json!(["samples/golang-api/api"]));
-        assert_eq!(extraction["presence"], "absent");
-
-        // A revision without the module has no API.
-        let (extraction, directory) = collect_with(&root, json!({"module": "services/ledger"}));
-        let extraction = extraction.unwrap();
-        assert_eq!(directory, None);
-        assert_eq!(extraction["entities"], json!([]));
-        assert_eq!(extraction["missingInputs"], json!(["services/ledger/go.mod"]));
-        assert_eq!(extraction["presence"], "absent");
-
-        // The module must stay inside the repository.
-        for outside in ["..", "../other", "/tmp"] {
-            let (extraction, directory) = collect_with(&root, json!({"module": outside}));
-            assert!(extraction.is_err(), "{outside}");
-            assert_eq!(directory, None);
+        fs::write(root.join("go.mod"), "module example.com/ledger\n").unwrap();
+        for inputs in [
+            json!({"module": "../elsewhere"}),
+            json!({"module": "/etc"}),
+            json!({"patterns": ["-mod=vendor"]}),
+            json!({"patterns": []}),
+        ] {
+            let mut inputs = inputs;
+            inputs["goHelperPath"] = json!("/opt/go-public-api");
+            let definition = json!({"id": ID, "extractor": ID, "inputs": inputs});
+            let cx = testing::trusted(&root, definition).with_tools(|_| unreachable!("the program never runs"));
+            assert!(collect(&cx).is_err(), "{inputs}");
         }
         fs::remove_dir_all(&root).unwrap();
     }
 
+    /// A revision without the module has no API, and the program, which would need Go, never runs. At the root, a
+    /// workspace's go.work is enough.
     #[test]
-    fn without_a_module_the_root_is_loaded() {
+    fn a_revision_without_the_module_is_absent_without_go() {
         let root = scratch();
-        // A revision before the root module was added has no API, rather than failing to load it.
-        let (extraction, directory) = collect_with(&root, json!({}));
-        assert_eq!(directory, None);
-        let extraction = extraction.unwrap();
-        assert_eq!(extraction["entities"], json!([]));
-        assert_eq!(extraction["presence"], "absent");
-        // A workspace's go.work is enough at the root.
+        for inputs in [json!({}), json!({"module": "services/ledger"})] {
+            let definition = json!({"id": ID, "extractor": ID, "inputs": inputs});
+            let cx = testing::trusted(&root, definition).with_tools(|_| unreachable!("Go never runs"));
+            let extraction = collect(&cx).and_then(|extraction| cx.finish(extraction)).unwrap();
+            assert_eq!(extraction["presence"], "absent");
+            assert_eq!(extraction["entities"], json!([]));
+            assert_eq!(extraction["metadata"], json!({"ecosystem": "go"}));
+        }
         fs::write(root.join("go.work"), "go 1.24\n").unwrap();
-        let (extraction, directory) = collect_with(&root, json!({}));
-        assert_eq!(directory.as_deref(), root.to_str());
-        assert_eq!(extraction.unwrap()["presence"], "present");
-        fs::remove_file(root.join("go.work")).unwrap();
-
-        fs::write(root.join("go.mod"), "module example.com/ledger\n").unwrap();
-        let (extraction, directory) = collect_with(&root, json!({}));
-        assert_eq!(directory.as_deref(), root.to_str());
-        let extraction = extraction.unwrap();
-        assert_eq!(extraction["entities"][0]["evidence"][0]["source"], "ledger.go");
-        assert_eq!(extraction["presence"], "present");
-        // An import path isn't checked, so a pattern of one is taken as present.
-        let (extraction, _) = collect_with(&root, json!({"patterns": ["example.com/ledger", "./missing"]}));
-        let extraction = extraction.unwrap();
-        assert_eq!(extraction["presence"], "present");
-        assert_eq!(extraction["missingInputs"], json!(["missing"]));
+        let ran = Arc::new(Mutex::new(false));
+        let seen = ran.clone();
+        let definition = json!({"id": ID, "extractor": ID, "inputs": {"goHelperPath": "/opt/go-public-api"}});
+        let cx = testing::trusted(&root, definition).with_tools(move |_| {
+            *seen.lock().unwrap() = true;
+            Ok(Output {
+                stdout: json!({"protocolVersion": 0, "schema": "api/v0", "entities": [], "relationships": []}).to_string(),
+                stderr: String::new(),
+            })
+        });
+        collect(&cx).unwrap();
+        assert!(*ran.lock().unwrap());
         fs::remove_dir_all(&root).unwrap();
     }
 }

@@ -1,0 +1,92 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "package",
+          "term": "package",
+          "visibility": "public"
+        },
+        "signature": "package ledger"
+      },
+      "id": "go:example.com/ledger",
+      "kind": "package",
+      "label": "example.com/ledger"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "struct",
+          "term": "type",
+          "visibility": "public"
+        },
+        "signature": "type Ledger struct"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 4
+          },
+          "source": "ledger.go"
+        }
+      ],
+      "id": "go:example.com/ledger.Ledger",
+      "kind": "type",
+      "label": "Ledger"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "function",
+          "term": "func",
+          "type": {
+            "text": "func() *Ledger"
+          },
+          "visibility": "public"
+        },
+        "signature": "func New() *Ledger"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 7
+          },
+          "source": "ledger.go"
+        }
+      ],
+      "id": "go:example.com/ledger.New",
+      "kind": "function",
+      "label": "New"
+    }
+  ],
+  "metadata": {
+    "analysis": "`go/types` exported package-level declarations, method sets and selectable fields of importable packages",
+    "ecosystem": "go"
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:example.com/ledger",
+      "id": "contains:go:example.com/ledger->go:example.com/ledger.Ledger",
+      "kind": "contains",
+      "to": "go:example.com/ledger.Ledger"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:example.com/ledger",
+      "id": "contains:go:example.com/ledger->go:example.com/ledger.New",
+      "kind": "contains",
+      "to": "go:example.com/ledger.New"
+    }
+  ],
+  "schema": "api/v0"
+}

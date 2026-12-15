@@ -1,0 +1,757 @@
+{
+  "status": 0,
+  "stdout": {
+    "protocolVersion": 0,
+    "schema": "architecture/v0",
+    "entities": [
+      {
+        "id": "implementation:app.ts:DatabaseLive:app.ts:bootstrap:1:1",
+        "kind": "implementation",
+        "label": "DatabaseLive",
+        "data": {
+          "factory": "DatabaseLive"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 26,
+              "column": 22
+            }
+          }
+        ]
+      },
+      {
+        "id": "implementation:app.ts:DatabaseLive:app.ts:composedTwice:1:1",
+        "kind": "implementation",
+        "label": "DatabaseLive",
+        "data": {
+          "factory": "DatabaseLive"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 26,
+              "column": 22
+            }
+          }
+        ]
+      },
+      {
+        "id": "implementation:app.ts:DatabaseLive:app.ts:freshTwice:1:1",
+        "kind": "implementation",
+        "label": "DatabaseLive",
+        "data": {
+          "factory": "DatabaseLive"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 26,
+              "column": 22
+            }
+          }
+        ]
+      },
+      {
+        "id": "implementation:app.ts:DatabaseLive:app.ts:freshTwice:1:2",
+        "kind": "implementation",
+        "label": "DatabaseLive",
+        "data": {
+          "factory": "DatabaseLive"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 26,
+              "column": 22
+            }
+          }
+        ]
+      },
+      {
+        "id": "implementation:app.ts:DatabaseLive:app.ts:pipedTwice:1:1",
+        "kind": "implementation",
+        "label": "DatabaseLive",
+        "data": {
+          "factory": "DatabaseLive"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 26,
+              "column": 22
+            }
+          }
+        ]
+      },
+      {
+        "id": "implementation:app.ts:DatabaseLive:app.ts:pipedTwice:1:2",
+        "kind": "implementation",
+        "label": "DatabaseLive",
+        "data": {
+          "factory": "DatabaseLive"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 26,
+              "column": 22
+            }
+          }
+        ]
+      },
+      {
+        "id": "implementation:app.ts:HostLive:app.ts:composedTwice:1:1",
+        "kind": "implementation",
+        "label": "HostLive",
+        "data": {
+          "factory": "HostLive"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 19,
+              "column": 18
+            }
+          }
+        ]
+      },
+      {
+        "id": "implementation:app.ts:HostLive:app.ts:mail:1:1",
+        "kind": "implementation",
+        "label": "HostLive",
+        "data": {
+          "factory": "HostLive"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 19,
+              "column": 18
+            }
+          }
+        ]
+      },
+      {
+        "id": "implementation:app.ts:PrimaryLive:app.ts:mail:1:1",
+        "kind": "implementation",
+        "label": "PrimaryLive",
+        "data": {
+          "factory": "PrimaryLive"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 17,
+              "column": 21
+            }
+          }
+        ]
+      },
+      {
+        "id": "implementation:app.ts:SecondaryLive:app.ts:mail:1:1",
+        "kind": "implementation",
+        "label": "SecondaryLive",
+        "data": {
+          "factory": "SecondaryLive"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 18,
+              "column": 23
+            }
+          }
+        ]
+      },
+      {
+        "id": "implementation:app.ts:first.live:app.ts:instances:1:1",
+        "kind": "implementation",
+        "label": "first.live",
+        "data": {
+          "factory": "first.live"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 56,
+              "column": 15
+            }
+          }
+        ]
+      },
+      {
+        "id": "implementation:app.ts:second.live:app.ts:instances:1:1",
+        "kind": "implementation",
+        "label": "second.live",
+        "data": {
+          "factory": "second.live"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 56,
+              "column": 27
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:config%2FHost",
+        "kind": "service",
+        "label": "string",
+        "data": {
+          "type": "string",
+          "token": "config/Host",
+          "tokenKind": "effect-tag"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 15,
+              "column": 14
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:config%2FHost:registration:app.ts:composedTwice:1:1",
+        "kind": "registration",
+        "label": "composedTwice",
+        "data": {
+          "lifetime": "scoped",
+          "scope": "memoized per run",
+          "module": "app.ts",
+          "ordinal": 1,
+          "registrationKind": "factory",
+          "implementation": "HostLive"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 43,
+              "column": 30
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:config%2FHost:registration:app.ts:mail:1:1",
+        "kind": "registration",
+        "label": "mail",
+        "data": {
+          "lifetime": "scoped",
+          "scope": "memoized per run",
+          "module": "app.ts",
+          "ordinal": 1,
+          "registrationKind": "factory",
+          "implementation": "HostLive"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 21,
+              "column": 21
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:mail%2FPrimary",
+        "kind": "service",
+        "label": "Mailer",
+        "data": {
+          "type": "Mailer",
+          "token": "mail/Primary",
+          "tokenKind": "effect-tag"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 8,
+              "column": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:mail%2FPrimary:registration:app.ts:mail:1:1",
+        "kind": "registration",
+        "label": "mail",
+        "data": {
+          "lifetime": "scoped",
+          "scope": "memoized per run",
+          "module": "app.ts",
+          "ordinal": 1,
+          "registrationKind": "factory",
+          "implementation": "PrimaryLive"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 21,
+              "column": 21
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:mail%2FSecondary",
+        "kind": "service",
+        "label": "Mailer",
+        "data": {
+          "type": "Mailer",
+          "token": "mail/Secondary",
+          "tokenKind": "effect-tag"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 8,
+              "column": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:mail%2FSecondary:registration:app.ts:mail:1:1",
+        "kind": "registration",
+        "label": "mail",
+        "data": {
+          "lifetime": "scoped",
+          "scope": "memoized per run",
+          "module": "app.ts",
+          "ordinal": 1,
+          "registrationKind": "factory",
+          "implementation": "SecondaryLive"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 21,
+              "column": 21
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:orders%2FDatabase",
+        "kind": "service",
+        "label": "Database",
+        "data": {
+          "type": "Database",
+          "token": "orders/Database",
+          "tokenKind": "effect-tag"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 3,
+              "column": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:bootstrap:1:1",
+        "kind": "registration",
+        "label": "bootstrap",
+        "data": {
+          "lifetime": "scoped",
+          "scope": "provided per call",
+          "module": "app.ts",
+          "ordinal": 1,
+          "registrationKind": "factory",
+          "implementation": "DatabaseLive"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 61,
+              "column": 10
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:composedTwice:1:1",
+        "kind": "registration",
+        "label": "composedTwice",
+        "data": {
+          "lifetime": "transient",
+          "scope": "Layer.fresh",
+          "module": "app.ts",
+          "ordinal": 1,
+          "registrationKind": "factory",
+          "implementation": "DatabaseLive"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 43,
+              "column": 30
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:freshTwice:1:1",
+        "kind": "registration",
+        "label": "freshTwice",
+        "data": {
+          "lifetime": "transient",
+          "scope": "Layer.fresh",
+          "module": "app.ts",
+          "ordinal": 1,
+          "registrationKind": "factory",
+          "implementation": "DatabaseLive"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 30,
+              "column": 27
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:freshTwice:1:2",
+        "kind": "registration",
+        "label": "freshTwice #2",
+        "data": {
+          "lifetime": "transient",
+          "scope": "Layer.fresh",
+          "module": "app.ts",
+          "ordinal": 2,
+          "registrationKind": "factory",
+          "implementation": "DatabaseLive"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 30,
+              "column": 27
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:instances:1:1",
+        "kind": "registration",
+        "label": "instances",
+        "data": {
+          "lifetime": "scoped",
+          "scope": "memoized per run",
+          "module": "app.ts",
+          "ordinal": 1,
+          "registrationKind": "factory",
+          "implementation": "first.live"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 54,
+              "column": 26
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:instances:1:2",
+        "kind": "registration",
+        "label": "instances #2",
+        "data": {
+          "lifetime": "scoped",
+          "scope": "memoized per run",
+          "module": "app.ts",
+          "ordinal": 2,
+          "registrationKind": "factory",
+          "implementation": "second.live"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 54,
+              "column": 26
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:pipedTwice:1:1",
+        "kind": "registration",
+        "label": "pipedTwice",
+        "data": {
+          "lifetime": "transient",
+          "scope": "Layer.fresh",
+          "module": "app.ts",
+          "ordinal": 1,
+          "registrationKind": "factory",
+          "implementation": "DatabaseLive"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 36,
+              "column": 27
+            }
+          }
+        ]
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:pipedTwice:1:2",
+        "kind": "registration",
+        "label": "pipedTwice #2",
+        "data": {
+          "lifetime": "transient",
+          "scope": "Layer.fresh",
+          "module": "app.ts",
+          "ordinal": 2,
+          "registrationKind": "factory",
+          "implementation": "DatabaseLive"
+        },
+        "evidence": [
+          {
+            "kind": "typescript",
+            "source": "app.ts",
+            "location": {
+              "line": 36,
+              "column": 27
+            }
+          }
+        ]
+      }
+    ],
+    "relationships": [
+      {
+        "id": "service:config%2FHost:registration:app.ts:composedTwice:1:1:binds",
+        "kind": "registration",
+        "from": "service:config%2FHost",
+        "to": "service:config%2FHost:registration:app.ts:composedTwice:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:config%2FHost:registration:app.ts:composedTwice:1:1:implements",
+        "kind": "implements",
+        "from": "service:config%2FHost:registration:app.ts:composedTwice:1:1",
+        "to": "implementation:app.ts:HostLive:app.ts:composedTwice:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:config%2FHost:registration:app.ts:mail:1:1:binds",
+        "kind": "registration",
+        "from": "service:config%2FHost",
+        "to": "service:config%2FHost:registration:app.ts:mail:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:config%2FHost:registration:app.ts:mail:1:1:implements",
+        "kind": "implements",
+        "from": "service:config%2FHost:registration:app.ts:mail:1:1",
+        "to": "implementation:app.ts:HostLive:app.ts:mail:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:mail%2FPrimary:registration:app.ts:mail:1:1:binds",
+        "kind": "registration",
+        "from": "service:mail%2FPrimary",
+        "to": "service:mail%2FPrimary:registration:app.ts:mail:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:mail%2FPrimary:registration:app.ts:mail:1:1:implements",
+        "kind": "implements",
+        "from": "service:mail%2FPrimary:registration:app.ts:mail:1:1",
+        "to": "implementation:app.ts:PrimaryLive:app.ts:mail:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:mail%2FSecondary:registration:app.ts:mail:1:1:binds",
+        "kind": "registration",
+        "from": "service:mail%2FSecondary",
+        "to": "service:mail%2FSecondary:registration:app.ts:mail:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:mail%2FSecondary:registration:app.ts:mail:1:1:implements",
+        "kind": "implements",
+        "from": "service:mail%2FSecondary:registration:app.ts:mail:1:1",
+        "to": "implementation:app.ts:SecondaryLive:app.ts:mail:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:bootstrap:1:1:binds",
+        "kind": "registration",
+        "from": "service:orders%2FDatabase",
+        "to": "service:orders%2FDatabase:registration:app.ts:bootstrap:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:bootstrap:1:1:implements",
+        "kind": "implements",
+        "from": "service:orders%2FDatabase:registration:app.ts:bootstrap:1:1",
+        "to": "implementation:app.ts:DatabaseLive:app.ts:bootstrap:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:composedTwice:1:1:binds",
+        "kind": "registration",
+        "from": "service:orders%2FDatabase",
+        "to": "service:orders%2FDatabase:registration:app.ts:composedTwice:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:composedTwice:1:1:implements",
+        "kind": "implements",
+        "from": "service:orders%2FDatabase:registration:app.ts:composedTwice:1:1",
+        "to": "implementation:app.ts:DatabaseLive:app.ts:composedTwice:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:freshTwice:1:1:binds",
+        "kind": "registration",
+        "from": "service:orders%2FDatabase",
+        "to": "service:orders%2FDatabase:registration:app.ts:freshTwice:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:freshTwice:1:1:implements",
+        "kind": "implements",
+        "from": "service:orders%2FDatabase:registration:app.ts:freshTwice:1:1",
+        "to": "implementation:app.ts:DatabaseLive:app.ts:freshTwice:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:freshTwice:1:2:binds",
+        "kind": "registration",
+        "from": "service:orders%2FDatabase",
+        "to": "service:orders%2FDatabase:registration:app.ts:freshTwice:1:2",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:freshTwice:1:2:implements",
+        "kind": "implements",
+        "from": "service:orders%2FDatabase:registration:app.ts:freshTwice:1:2",
+        "to": "implementation:app.ts:DatabaseLive:app.ts:freshTwice:1:2",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:instances:1:1:binds",
+        "kind": "registration",
+        "from": "service:orders%2FDatabase",
+        "to": "service:orders%2FDatabase:registration:app.ts:instances:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:instances:1:1:implements",
+        "kind": "implements",
+        "from": "service:orders%2FDatabase:registration:app.ts:instances:1:1",
+        "to": "implementation:app.ts:first.live:app.ts:instances:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:instances:1:2:binds",
+        "kind": "registration",
+        "from": "service:orders%2FDatabase",
+        "to": "service:orders%2FDatabase:registration:app.ts:instances:1:2",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:instances:1:2:implements",
+        "kind": "implements",
+        "from": "service:orders%2FDatabase:registration:app.ts:instances:1:2",
+        "to": "implementation:app.ts:second.live:app.ts:instances:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:pipedTwice:1:1:binds",
+        "kind": "registration",
+        "from": "service:orders%2FDatabase",
+        "to": "service:orders%2FDatabase:registration:app.ts:pipedTwice:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:pipedTwice:1:1:implements",
+        "kind": "implements",
+        "from": "service:orders%2FDatabase:registration:app.ts:pipedTwice:1:1",
+        "to": "implementation:app.ts:DatabaseLive:app.ts:pipedTwice:1:1",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:pipedTwice:1:2:binds",
+        "kind": "registration",
+        "from": "service:orders%2FDatabase",
+        "to": "service:orders%2FDatabase:registration:app.ts:pipedTwice:1:2",
+        "confidence": "derived"
+      },
+      {
+        "id": "service:orders%2FDatabase:registration:app.ts:pipedTwice:1:2:implements",
+        "kind": "implements",
+        "from": "service:orders%2FDatabase:registration:app.ts:pipedTwice:1:2",
+        "to": "implementation:app.ts:DatabaseLive:app.ts:pipedTwice:1:2",
+        "confidence": "derived"
+      }
+    ],
+    "metadata": {
+      "ecosystem": "effect"
+    },
+    "vocabularies": [
+      "dependency-injection/v0"
+    ]
+  }
+}

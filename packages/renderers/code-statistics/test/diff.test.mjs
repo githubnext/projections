@@ -12,6 +12,9 @@ import {compared} from './engine.mjs'
 import {loadPair} from './fixtures.mjs'
 import {plain} from '../../kit/test/markup.mjs'
 
+/** A change status as an accessible name says it. */
+const statusWords = {added: 'Added', removed: 'Removed', modified: 'Modified', renamed: 'Renamed'}
+
 const noop = () => undefined
 
 /** Diff mode as the shell presents it: one static frame at progress 1 with no schedule. */
@@ -134,7 +137,7 @@ test('every language of either revision keeps one row with its Before count stru
       }
       // The change is stated in words, not color alone.
       if (status !== 'unchanged') {
-        assert.match(row, new RegExp(`aria-label="Inspect [^"]*, ${status[0].toUpperCase()}${status.slice(1)}"`))
+        assert.match(row, new RegExp(`aria-label="Inspect [^"]*, ${statusWords[status]}"`))
         assert.match(row, new RegExp(`data-change-status="${status}"`))
       }
     }

@@ -7,12 +7,13 @@ import {NativeSelect} from './components/native-select.js'
 import {cn} from './lib/utils.js'
 import {ToolbarPopover} from './toolbar-popover.js'
 import {revisionLabelName} from '../revision-label.js'
+import {pickerFocusMs} from '../constants.js'
 
 // Choosing another pair remounts the picker (the view is recomputed), so the control the person used gets focus back.
 let pendingFocus: {slot: 'before' | 'after' | 'swap'; until: number} | undefined
 
 const remember = (slot: 'before' | 'after' | 'swap') => {
-  pendingFocus = {slot, until: Date.now() + 2000}
+  pendingFocus = {slot, until: Date.now() + pickerFocusMs}
 }
 
 /** The short part of a revision label: "v1 · base" → "v1". */

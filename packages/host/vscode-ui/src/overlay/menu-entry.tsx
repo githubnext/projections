@@ -22,7 +22,11 @@ export interface MenuItem {
   [data: `data-${string}`]: string | undefined
 }
 
-const itemRole = ({checked, checkbox}: MenuItem) => (checked === undefined ? 'menuitem' : checkbox ? 'menuitemcheckbox' : 'menuitemradio')
+/** A menu item's role: a plain item, or among choices a checkbox (any number chosen) or a radio (one). */
+function itemRole({checked, checkbox}: MenuItem) {
+  if (checked === undefined) return 'menuitem'
+  return checkbox ? 'menuitemcheckbox' : 'menuitemradio'
+}
 
 /** One menu item: its check column (in a menu of choices), codicon, label, detail and a submenu's chevron. */
 export function MenuEntry({

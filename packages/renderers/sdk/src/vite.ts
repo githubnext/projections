@@ -13,6 +13,7 @@ import {
   type RendererManifest,
 } from './protocol.js'
 import {lintRendererStyles} from './style-lint.js'
+import {devEntryScript, devProbeScript} from './vite-dev-probe.js'
 import {httpForbidden, shownWarnings, watchSettleMs} from './constants.js'
 
 /**
@@ -255,15 +256,6 @@ export const rendererDevServerFile = 'node_modules/.projections/renderer-dev-ser
 const loopback = /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/u
 
 /**
- * Loads the renderer check probe from a local Inspector (a loopback host
- * origin), as the Inspector injects it into the bundles it serves, so its
- * renderer checks also run against a development server.
- */
-const devProbeScript =
-  "try{var o=new URLSearchParams(location.hash.slice(1)).get('origin');" +
-  "if(o&&/^http:\\/\\/(localhost|127\\.0\\.0\\.1):\\d+$/.test(o)){var s=document.createElement('script');s.src=o+'/fixtures/probe.js';document.head.appendChild(s)}}catch(e){}"
-
-/**
  * The renderer policy for a development page served from `origin`: the same
  * as a bundle's, except that scripts, styles and assets may come from the
  * development server, the page may connect to it for hot updates, and a local
@@ -394,7 +386,7 @@ export function rendererDevServerPlugin(options: Omit<RendererBuildOptions, 'out
 <script>${preInitScript}</script>
 <script>${devProbeScript}</script>
 <script type="module" src="/@vite/client"></script>
-<script type="module" src="${escape(entry)}"></script>
+<script type="module">${devEntryScript(entry)}</script>
 </head>
 <body>
 <div id="root"></div>

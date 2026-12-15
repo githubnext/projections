@@ -72,12 +72,19 @@ again before then, the comment says the comparison is out of date: push to the
 pull request or re-run its workflow to compare it with the current base. A pull
 request that changes a projection's definition can't be compared from saved
 extractions, so the comment shows its head alone. A projection with a custom
-comparator is listed as not compared: CI's artifacts don't carry its
-comparator's rules yet, and Projections never compares it with the wrong ones.
-Custom renderers aren't in the artifacts either, so each projection is drawn
-with the built-in renderer for its schema. Because `workflow_run` runs the
-default branch's workflow with the base repository's token, and nothing checks
-out or extracts the pull request, pull requests from forks get the comment too.
+comparator is compared with its comparator file as the base commit has it, read
+from the repository through GitHub's API (`contents: read`), never from an
+artifact, which a pull request's run writes; the sandboxed rules interpreter
+runs it, as it does everywhere. So the base's comparator judges the pull
+request, which can't rewrite its own verdict: one that edits the comparator file
+changes the projection's definition, and is shown alone. The path is read from
+the repository's root, so the comment says a projection in a nested project
+(`working-directory`) couldn't be compared: its comparator file isn't in the
+base commit. Custom renderers, which are code, aren't in the artifacts, so each
+projection is drawn with the built-in renderer for its schema. Because
+`workflow_run` runs the default branch's workflow with the base repository's
+token, and nothing checks out or extracts the pull request, pull requests from
+forks get the comment too.
 
 **Interactive viewers.** With `html: true` (an input of the workflow and of the
 compare command), compare also exports each projection the pull request changes
@@ -86,10 +93,12 @@ renderer as the images and needing no server or network. It uploads them
 together as the `<comparison-artifact-name>-html` artifact (the workflow's is
 `projections-comparison-<run ID>-html`; an unarchived artifact holds a single
 file, so they're in one archive), and lists them in its `html` output. The
-workflow passes `html` and `html-artifact-url` on as outputs (when a base branch
-run's completion compares several pull requests, one comparison's), and
-compare's `cli-path` output names the CLI it installed, for later steps of its
-job.
+workflow's comment links that artifact (**Open the viewers**); arranging the
+jobs yourself, pass compare's `html-artifact-url` output to the comment
+command's input of the same name. The workflow passes `html` and
+`html-artifact-url` on as outputs (when a base branch run's completion compares
+several pull requests, one comparison's), and compare's `cli-path` output names
+the CLI it installed, for later steps of its job.
 
 To arrange the jobs yourself, use the commands directly, for example
 `githubnext/projections/compare@v0` in a job with `actions: read`,

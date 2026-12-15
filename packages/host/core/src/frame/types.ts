@@ -36,6 +36,8 @@ export type RendererFrameEvent =
   | {type: 'height'; px: number}
   /** The shape (width / height) of the content the renderer fits to its stage. */
   | {type: 'aspect'; ratio: number}
+  /** The frame width, CSS px, that draws the renderer's content whole at its own size. */
+  | {type: 'width'; px: number}
   | {type: 'steps'; ends: number[]; slots?: number}
   | {type: 'open'; path: string; line?: number}
   | {type: 'hover'; id: string | null}

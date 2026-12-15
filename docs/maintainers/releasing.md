@@ -224,6 +224,7 @@ first release:
    | `projections-cli-<target>.tar.xz`, `.zip` on Windows            | dist's archives; the installers download them                             |
    | `projections-cli-installer.sh`, `projections-cli-installer.ps1` | the installers                                                            |
    | `gh-projections-<os>-<arch>`, `.exe` on Windows                 | the executable as a `gh` precompiled extension, which the Action installs |
+   | `gh-projections-<os>-<arch>[.exe].sigstore.json`                | the approved job's attestation bundle, for verifying without the API      |
    | `projections-vscode-<version>-<vsce target>.vsix`               | the VS Code extension with that platform's executable inside              |
    | `githubnext-projections-sdk-<version>.tgz`                      | `@githubnext/projections-sdk`, which renderers install by URL             |
 
@@ -231,9 +232,30 @@ first release:
    attests its archives as they are built. Every asset except the installers
    also gets a `.sha256` file (dist generates the installers in a separate job
    without checksums, and each installer embeds its archives' SHA-256 hashes to
-   verify downloads). Notice that the CLI archive and `gh` asset names omit the
-   version number so installers, `gh extension install`, and the Action can
-   locate them reliably in any release; the release tag carries the version.
+   verify downloads). Each `.sha256` file, and `sha256.sum`, which lists them
+   all, is in `sha256sum`'s format, `<hex>  <file>` lines that
+   `shasum -a 256 --check` reads without warnings: dist marks its lines binary
+   and leaves a blank line after the last, so before the approval attests the
+   release's assets, release-approval's checksum jobs rewrite dist's files
+   (`tools/scripts/release-checksums.mjs`) and upload them over its artifacts,
+   which announce attaches. Notice that the CLI archive and `gh` asset names
+   omit the version number so installers, `gh extension install`, and the Action
+   can locate them reliably in any release; the release tag carries the version.
+
+   The approved job's attestation covers every asset in one Sigstore bundle,
+   which it attaches beside each `gh-projections-*` executable as
+   `<asset>.sigstore.json`. The Action installs the CLI only by verifying that
+   bundle, with no token and no GitHub API request, so the job fails unless
+   every executable the Action can install has one. Before attaching each copy,
+   it checks it as the Action does: `gh attestation verify --bundle` with the
+   approval workflow and the tag, then every certificate's exact signer identity
+   (`release-approval.yml` at the release's tag) and the repository's ID. It
+   also checks that githubnext/projections's ID is still the 1457238537 the
+   Action pins. Prereleases run the approved job too, so every release after
+   v0.6.0 has the bundles; the Action can't install v0.6.0 or earlier. The `@v0`
+   tag needs no API request either, because the Action reads its own version
+   from `packages/integrations/github-action/package.json` at the tag, which
+   `tools version --tag` holds to the release tag.
 
    `githubnext-projections-sdk-<version>.tgz` bundles both the renderer SDK and
    all three renderer kit entry points (`/kit`, framework-free; `/kit/react`;

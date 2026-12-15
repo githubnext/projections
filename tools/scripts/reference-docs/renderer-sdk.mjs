@@ -15,10 +15,22 @@ export async function rendererSdk() {
   // Authors import the SDK from `@githubnext/projections-sdk`: `/vite` and `/renderer/react` are entries of their own,
   // `/renderer` everything else.
   // Sections follow the SDK's modules, each named with the entry that exports it.
+  // Each documented module's heading, written out.
+  const moduleTitles = {
+    '.': 'Renderer',
+    './client': 'Client',
+    './interactions': 'Interactions',
+    './languages': 'Languages',
+    './notices': 'Notices',
+    './presentation': 'Presentation',
+    './protocol': 'Protocol',
+    './rings': 'Rings',
+  }
   const moduleName = subpath => {
     if (subpath === './vite') return `Vite build (${code(`${publicName}/vite`)})`
     if (subpath === './react') return `React (${code(`${publicName}/renderer/react`)})`
-    const module = subpath === '.' ? 'Renderer' : subpath.slice(2).replace(/^./u, letter => letter.toUpperCase())
+    // A module's heading as written out; any other subpath is named as written.
+    const module = moduleTitles[subpath] ?? subpath.slice(2)
     return `${module} (${code(`${publicName}/renderer`)})`
   }
   const subpath = entity => {

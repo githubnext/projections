@@ -1,6 +1,6 @@
 import {useMemo, useState} from 'react'
 import {boundaryNouns, countText, entityKindLine, kindCountText, type SummaryNouns} from '@githubnext/projections-renderer-kit'
-import {useKindNoun, type GraphAnchor, type RendererProps} from '@githubnext/projections-renderer-kit/react'
+import {useKindLabel, useKindNoun, type GraphAnchor, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {defineControls, type SubjectIconName} from '@githubnext/projections-renderer-sdk/protocol'
 import {FactGraph} from '../fact-graph.js'
@@ -176,6 +176,8 @@ export function ArchitectureRenderer(props: RendererProps) {
     } else if (link) activate(link)
     else onSelect(id)
   }
+  // The definition's word for a kind first, then the graph renderers' (`useKindLabel`).
+  const kindLabel = useKindLabel(graphKindLabel)
   const kindLine = useMemo(
     () => (entity: Entity) => {
       const card = view.cards.get(entity.id)
@@ -183,10 +185,10 @@ export function ArchitectureRenderer(props: RendererProps) {
       if (card.rest && !card.open) return {text: 'Unchanged'}
       const boundary = view.model.entities.find(row => row.id === card.boundary) ?? model.entities.find(row => row.id === card.boundary)
       const kind = (boundary?.after ?? boundary?.before)?.kind ?? 'module'
-      const line = entityKindLine(kind, graphKindLabel(kind))
+      const line = entityKindLine(kind, kindLabel(kind))
       return card.open ? line : {...line, note: countText(card.count, 'component', 'components', locale)}
     },
-    [view.cards, view.model, model, locale],
+    [view.cards, view.model, model, locale, kindLabel],
   )
   // The boundaries the presentation knows lead with their subject (`kindIcon`), and so does a summary card that names one;
   // so do an Aspire app model's resources.

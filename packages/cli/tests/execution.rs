@@ -199,6 +199,11 @@ fn a_host_directory_in_an_extraction_is_refused_whichever_revision_defines_it() 
             format!("{error:#}").contains("Extractor emitted a host directory"),
             "{definition:?}: {error:#}"
         );
+        // It names the field, not the value, that held the directory.
+        assert!(
+            format!("{error:#}").contains(" in entities[0].evidence[0].source;"),
+            "{definition:?}: {error:#}"
+        );
     }
 }
 
@@ -352,7 +357,7 @@ fn a_cached_extraction_made_by_another_build_or_identity_version_is_never_served
     assert_eq!(runner.cache_hits(), 1);
 }
 
-/// A stand-in for the Go helper's api mode, at `path`, reporting one interface named `label`.
+/// A stand-in for go-public-api's Go program, at `path`, reporting one interface named `label`.
 fn go_helper(path: &Path, label: &str) {
     test_support::write_executable(
         path,
@@ -2325,10 +2330,11 @@ fn rebuilt_build_outputs_change_the_working_identity_and_the_watched_state() {
     let (repository, _) = with_build_outputs();
     // A built-in needs no trust to say whether its result is current.
     let runner = Runner::new(repository.path().into(), false);
+    let default_branch = projections_cli::workspace::DefaultBranch::default();
     let observe = || {
         (
             runner.working_identity("outputs").unwrap(),
-            projections_cli::workspace::state(&runner, repository.path())["working-tree"].clone(),
+            projections_cli::workspace::state(&runner, repository.path(), &default_branch)["working-tree"].clone(),
         )
     };
     let (identity, mut state) = observe();

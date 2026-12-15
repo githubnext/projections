@@ -120,10 +120,9 @@ export function usePairSelection({
           return {...current, [projection]: {b: shownAfter}}
         }
         const restored = lastBefore.current[projection] ?? projectionDefault.a ?? 'HEAD'
-        return {
-          ...current,
-          [projection]: {a: restored === shownAfter ? (shownAfter === 'HEAD' ? 'HEAD~1' : 'HEAD') : restored, b: shownAfter},
-        }
+        // A restored before that is the after itself gives way: to HEAD's parent for HEAD, else to HEAD.
+        const instead = shownAfter === 'HEAD' ? 'HEAD~1' : 'HEAD'
+        return {...current, [projection]: {a: restored === shownAfter ? instead : restored, b: shownAfter}}
       })
     },
     [projection, projectionDefault, setSource, setMarks],

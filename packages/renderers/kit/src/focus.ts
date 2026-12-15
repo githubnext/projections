@@ -7,6 +7,13 @@ import type {ComparisonModel} from './model.js'
 /** Marks a scroll container whose renderer places its own opening view (see `useScrollAnchor`): the shell leaves it. */
 export const placedAttribute = 'data-projections-placed'
 
+/**
+ * Marks such a container (`placedAttribute`) whose renderer opens its view on the item the host's focus names
+ * (`RendererFocus.id`), as the graph canvas does: what it draws of the item counts as opened on (`drawsFocus`). An
+ * item drawn in a placed container without it may lie out of view, so the picture doesn't say it opened on it.
+ */
+export const opensFocusAttribute = 'data-projections-opens-focus'
+
 const changesFocus: RendererFocus = {on: 'changes'}
 
 /** The host's focus request, else the comparison's changes while it shows changes only. */

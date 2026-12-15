@@ -15,6 +15,7 @@ import type {
   PresenceChange,
   PresenceSide,
   ProjectionEngine,
+  Revision,
   Variation,
 } from '@githubnext/projections-schemas'
 import {decodeComparatorOutput} from './decoding.js'
@@ -41,6 +42,12 @@ const isPresenceChange = (value: unknown): value is PresenceChange =>
   isObject(value) && has(value, 'before', 'string') && has(value, 'change', 'string') && has(value, 'inferred', 'boolean')
 const isAttribution = (value: unknown): value is ComparisonAttribution =>
   isObject(value) && has(value, 'status', 'string') && isArrayAt(value, 'differences')
+const isRevision = (value: unknown): value is Revision =>
+  isObject(value) &&
+  has(value, 'kind', 'string') &&
+  has(value, 'ref', 'string') &&
+  has(value, 'commit', 'string') &&
+  has(value, 'dirty', 'boolean')
 /** One of the four pairings; a definition mismatch lists what differs. */
 const isPairing = (value: unknown): value is DefinitionPairing => {
   if (!isObject(value)) return false
@@ -129,6 +136,7 @@ export function engine(
       result({version: 0, operation: 'presence', before: presenceSide(before), after: presenceSide(after)}, isPresenceChange),
     attribute: (before, after) =>
       result({version: 0, operation: 'attribute', before: attributionSide(before), after: attributionSide(after)}, isAttribution),
+    validateRevision: revision => result({version: 0, operation: 'validate-revision', revision}, isRevision),
     pair: (before, after) => result({version: 0, operation: 'pair', before: pairingSide(before), after: pairingSide(after)}, isPairing),
     async compare(before, after, options: DefaultComparatorOptions = {}) {
       const input = encodeComparatorInput(before, after, options)

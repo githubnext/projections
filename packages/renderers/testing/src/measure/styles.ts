@@ -5,6 +5,7 @@ import {normalizeColors, visuallyHidden, visible, describe, px} from './paint.js
 import {borderWidths, radiiOf, spacingOf} from './styles/box.js'
 import {HardEdges} from './styles/edges.js'
 import {paintedColors} from './styles/colors.js'
+import {normalWeight, quotedWords} from '../constants.js'
 
 /** A token's value as this document resolves it: the custom property `applyEnvironment` sets on the root. */
 function tokenValue(name: string): string {
@@ -87,7 +88,12 @@ export function styleSystem(root: Element = document.body): StyleMeasurement {
       const spacing = svg ? {} : spacingOf(element, style, box, edges)
       const radii = svg ? {} : radiiOf(style, box)
       const font = text
-        ? {size: px(style.fontSize), family: style.fontFamily, weight: Number(style.fontWeight) || 400, text: text.slice(0, 40)}
+        ? {
+            size: px(style.fontSize),
+            family: style.fontFamily,
+            weight: Number(style.fontWeight) || normalWeight,
+            text: text.slice(0, quotedWords),
+          }
         : undefined
       elements.push({element: describe(element), index, colors, ...(font ? {font} : {}), spacing, radii, borders, category: inCategory})
     }

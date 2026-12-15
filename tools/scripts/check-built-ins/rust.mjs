@@ -76,13 +76,18 @@ function rustItemEnd(source, start) {
   return source.length
 }
 
-/** A Rust file's code without its test-only items (each `#[cfg(test)]` item: a `use`, a module, a function) or comments. */
-export function rustCode(source) {
+/** A Rust file's code without comments, each string and char literal emptied (`""`): its test-only items kept. */
+export function rustSource(source) {
   // Literals first, left to right with comments, so a `//` in a string or a `{` in a char is neither.
-  let code = source.replaceAll(
+  return source.replaceAll(
     /\/\/[^\n]*|\/\*[\s\S]*?\*\/|r(#*)"[\s\S]*?"\1|b?"(?:\\[\s\S]|[^"\\])*"|b?'(?:\\(?:x[0-9a-fA-F]{2}|u\{[0-9a-fA-F]+\}|.)|[^'\\\n])'/gu,
     token => (token.startsWith('/') ? ' ' : '""'),
   )
+}
+
+/** A Rust file's code without its test-only items (each `#[cfg(test)]` item: a `use`, a module, a function) or comments. */
+export function rustCode(source) {
+  let code = rustSource(source)
   for (let at = code.search(/#\[cfg\(test\)\]/u); at >= 0; at = code.search(/#\[cfg\(test\)\]/u)) {
     let item = at + '#[cfg(test)]'.length
     // Further attributes belong to the same item.

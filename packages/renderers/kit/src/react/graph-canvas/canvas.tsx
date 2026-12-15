@@ -1,5 +1,5 @@
 // The graph canvas: lays out each comparison step, then draws the transition.
-import {useEffect, useMemo, useState} from 'react'
+import {use, useEffect, useMemo, useState} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {statusParts} from '../../emphasis.js'
@@ -13,6 +13,7 @@ import type {DiffCardText} from '../../diff-card/metrics.js'
 import type {FieldLine} from '../../diff/lines.js'
 import {relationshipFieldLines} from '../../graph-canvas/relationship-fields.js'
 import {graphEntityLimit, type GraphCanvasProps} from './props.js'
+import {focusedEntityLimit} from '../../constants.js'
 import {graphCap, type GraphCap} from '../../graph-canvas/cap.js'
 import {LaidOutGraph} from './laid-out-graph.js'
 import {sameItems} from './same-items.js'
@@ -27,6 +28,7 @@ import {useNeighbourGroups} from './neighbour-groups.js'
 import {useIdenticalGroups} from './identical-groups.js'
 import {isMassFold} from '../../mass-fold.js'
 import {isIdenticalGroup} from '../../change-groups/model.js'
+import {DefinedFieldPhrases, useKindLabel} from '../kind-nouns.js'
 import {statusNode, useSettledCallbacks} from './settled-callbacks.js'
 
 /**
@@ -74,7 +76,9 @@ interface Laid {
  * only a callback that returns something else lays the graph out again.
  */
 export function GraphCanvas(props: GraphCanvasProps) {
-  const latest = useIdenticalGroups(useMassFolds(useNeighbourGroups(props)))
+  // A card's kind line says the definition's word for its kind first, then the renderer's (`useKindLabel`).
+  const kindLabel = useKindLabel(props.kindLabel)
+  const latest = useIdenticalGroups(useMassFolds(useNeighbourGroups({...props, kindLabel})))
   return <Canvas props={useSettledCallbacks(latest)} latest={latest} />
 }
 
@@ -90,8 +94,10 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
   const source = props.scope?.all ?? props.source
   const orientation = props.orientation ?? 'vertical'
   const compound = props.compound ?? false
-  // Past the limit, the changes and the most connected entities are laid out, with the relationships among them.
-  const cap = useMemo(() => graphCap(model, graphEntityLimit, visibleIds), [model, visibleIds])
+  // Past the limit, the changes and the most connected entities are laid out, with the relationships among them; opened
+  // on one item, the item and those nearest it.
+  const around = props.focusRequest?.id
+  const cap = useMemo(() => graphCap(model, graphEntityLimit, visibleIds, around, focusedEntityLimit), [model, visibleIds, around])
   const {include} = cap
   // Shared prerequisites join and split at one point in a pipeline's own layout (its jobs, and the trigger that starts
   // them); comparisons draw every link.
@@ -102,6 +108,8 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
   // A held pane of side by side or swipe draws one revision, so it lays out only that one.
   const held = comparing && !diff ? props.pane : undefined
   const {changedFields, changedRelationshipFields} = props
+  // A relationship's changed field reads in the phrase its kind declares for it, where it declares one.
+  const phrase = use(DefinedFieldPhrases)
   const fields = useMemo(() => {
     if (!diff) return undefined
     const lines = new Map<string, readonly FieldLine[]>()
@@ -111,12 +119,12 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
     }
     // The modified relationships into each card follow its own changes.
     if (changedRelationshipFields !== false) {
-      for (const [id, found] of relationshipFieldLines(model, changedRelationshipFields)) {
+      for (const [id, found] of relationshipFieldLines(model, changedRelationshipFields, phrase)) {
         lines.set(id, [...(lines.get(id) ?? []), ...found])
       }
     }
     return lines.size ? lines : undefined
-  }, [diff, changedFields, changedRelationshipFields, model])
+  }, [diff, changedFields, changedRelationshipFields, model, phrase])
   // A graph's cards share the width its longest card text needs (`graphCardsWidth`), and a diff card's text is laid out
   // whole, its card growing to hold it. The card's text functions are read as they are when what the cards are laid out
   // from changes, without relaying out when a renderer passes new but equivalent ones.
@@ -307,6 +315,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
       badgeGrowth={shown.badgeGrowth}
       subtitleGrowth={shown.subtitleGrowth}
       stale={shown.stale}
+      busy={!ready}
     />
   ) : (
     <div className="graph-container">

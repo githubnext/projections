@@ -37,13 +37,14 @@ for (const renderer of ['auto', 'minimal']) {
       await switchTo(page, 'Swipe', 'swipe')
       await switchTo(page, 'Animated', 'animated')
       expect((await frameReport(page)).created).toBe(0)
-      // Rapid switching.
+      // Rapid switching. The before pane is kept while animated shows, so returning creates no frame.
       for (let round = 0; round < 3; round++) {
         await chooseMode(page, 'Side by side')
         await chooseMode(page, 'Swipe')
         await chooseMode(page, 'Animated')
       }
       await expect(view(page)).toHaveAttribute('data-renderer-status', 'ready')
+      expect((await frameReport(page)).created).toBe(0)
       // Another pair reuses the frame.
       await resetCreated(page)
       await (await pairSelect(page, 'To')).selectOption('v2')

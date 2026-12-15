@@ -1,6 +1,7 @@
 use projections_cli::artifact::{
-    MAX_ARTIFACT_BYTES, MAX_DOCUMENT_BYTES, base64, byte_sha256, checked_comparison, compare_extractions, compare_extractions_with, parse,
-    read_artifact, read_document, validate_comparison, validate_comparison_with, validate_definition, validate_extraction,
+    MAX_ARTIFACT_BYTES, MAX_DOCUMENT_BYTES, base64, byte_sha256, checked_comparison, compare_extractions, compare_extractions_from,
+    compare_extractions_with, parse, read_artifact, read_document, validate_comparison, validate_comparison_with, validate_definition,
+    validate_extraction,
 };
 use serde_json::{Value, json};
 use std::fs;
@@ -65,7 +66,10 @@ fn refresh_digest(value: &mut Value) {
 
 fn error_contains<T: std::fmt::Debug>(result: anyhow::Result<T>, message: &str) {
     let error = format!("{:#}", result.unwrap_err());
-    assert!(error.contains(message), "expected {message:?}, got {error}");
+    assert!(
+        error.to_lowercase().contains(&message.to_lowercase()),
+        "expected {message:?}, got {error}"
+    );
 }
 
 #[test]
@@ -297,7 +301,7 @@ fn extraction_preserves_explicit_toolchain_title_and_working_tree_provenance() {
     value["provenance"]["revision"]["dirty"] = json!(true);
     assert_eq!(validate_extraction(&value).unwrap(), value);
     value["provenance"]["revision"]["ref"] = json!("HEAD");
-    error_contains(validate_extraction(&value), "Working-tree provenance");
+    error_contains(validate_extraction(&value), "working-tree revision's `ref`");
 }
 
 #[test]
@@ -561,6 +565,13 @@ fn comparator_files_are_definitions_and_join_the_digest() {
     }
 }
 
+/// The priority-order comparator file edited so that what it means, and so its digest, changes.
+fn edited_rules(rules: &[u8]) -> String {
+    String::from_utf8(rules.to_vec())
+        .unwrap()
+        .replace("most\n  important", "most\n  urgent")
+}
+
 #[test]
 fn rules_comparators_run_in_the_embedded_interpreter_and_are_validated() {
     if projections_cli::assets::rules_comparator_module().is_none() {
@@ -592,9 +603,35 @@ fn rules_comparators_run_in_the_embedded_interpreter_and_are_validated() {
     let mut forged = comparison.clone();
     forged["comparator"]["digest"] = json!(format!("sha256:{}", "0".repeat(64)));
     error_contains(validate_comparison_with(&forged, Some(&rules)), "different comparator");
+    // Supplied for a definition with the default comparator, a comparator file applies in its place, recorded by its
+    // file name, and the comparison leads with a notice saying so; it reruns, or is checked as saved without it.
+    let overridden = compare_extractions_from(
+        &saved("metric", "Before"),
+        &saved("metric", "After"),
+        Some(&rules),
+        Some("/tmp/trials/order.comparator.yaml"),
+    )
+    .unwrap();
+    assert_eq!(overridden["comparator"]["id"], "order.comparator.yaml");
+    assert_eq!(overridden["comparator"]["digest"], comparison["comparator"]["digest"]);
+    assert_eq!(
+        overridden["notices"][0],
+        "Compared with the comparator file `order.comparator.yaml` in place of the definition's default comparator: the definition names no comparator file."
+    );
+    assert_eq!(validate_comparison_with(&overridden, Some(&rules)).unwrap(), overridden);
+    assert_eq!(validate_comparison(&overridden).unwrap(), overridden);
     error_contains(
-        compare_extractions_with(&saved("metric", "Before"), &saved("metric", "After"), Some(&rules)),
-        "supplied unnecessarily",
+        validate_comparison_with(&overridden, Some(edited_rules(&rules).as_bytes())),
+        "different comparator",
+    );
+    error_contains(
+        compare_extractions_from(
+            &saved("metric", "Before"),
+            &saved("metric", "After"),
+            Some(&rules),
+            Some("order.yaml"),
+        ),
+        "isn't named as a comparator file is",
     );
     // Comments and layout don't change what the rules mean, or their digest.
     let mut commented = b"# Reformatted\n".to_vec();
@@ -602,9 +639,7 @@ fn rules_comparators_run_in_the_embedded_interpreter_and_are_validated() {
     commented.extend_from_slice(b"\n\n");
     assert_eq!(validate_comparison_with(&comparison, Some(&commented)).unwrap(), comparison);
     // A change to what they mean does.
-    let edited = String::from_utf8(rules.clone())
-        .unwrap()
-        .replace("most\n  important", "most\n  urgent");
+    let edited = edited_rules(&rules);
     assert_ne!(edited.as_bytes(), rules.as_slice());
     error_contains(
         validate_comparison_with(&comparison, Some(edited.as_bytes())),

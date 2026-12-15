@@ -1,0 +1,8 @@
+decomposed:
+  extractors/go-public-api:
+    library: [packages/extractors/sdk-go/publicapi, packages/extractors/sdk-go/goprogram]
+    entry: [packages/extractors/go-public-api/src/lib.rs, packages/extractors/sdk-go/cmd/go-public-api/main.go]
+    runtime: packages/extractors/go-support
+    composition: publicapi.Default
+    conformance: packages/extractors/sdk-go/publicapi/extend_test.go
+pending: []

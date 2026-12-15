@@ -76,9 +76,13 @@ tries per extractor tries them first.
   packages and build export data for dependencies, then type-checks the matched
   packages from source. Running the toolchain over your module (including any
   cgo) is why `--trust` is required.
-- **A small standard-library helper** shipped as source with Projections and
-  executed with `go run` (or a prebuilt binary at `goHelperPath`), so nothing
-  needs to be downloaded to run it.
+- **A small standard-library program**, the Go SDK's `cmd/go-public-api`,
+  shipped as source with Projections and executed with `go run` (or a prebuilt
+  binary at `goHelperPath`), so nothing needs to be downloaded to run it. Build
+  a `goHelperPath` program with the project's own Go
+  (`cd packages/extractors/sdk-go && go build -o <destination> ./cmd/go-public-api`);
+  one built from the Go SDK's old `internal/helper` no longer works for this
+  extractor.
 - **Projections' module and build caches.** Go never downloads another toolchain
   (`GOTOOLCHAIN=local`). It downloads modules into a
   [module cache Projections keeps](../../runner/caches.md#toolchain-caches) to a
@@ -133,6 +137,17 @@ type-checking errors fail the extraction rather than emitting a partial API.
 | `patterns`     | Go package patterns, relative to the module; default ["./..."].                       |
 
 <!-- end generated: inputs -->
+
+## Extending it with your conventions
+
+The built-in is composable: it is composed from the Go SDK's public
+[`publicapi`](../../../packages/extractors/sdk-go/publicapi/README.md)
+components. When your API follows a convention the built-in can't know, such as
+packages under `exp/` that are experimental, or test-helper packages that aren't
+published, write it as a pass of your own and assemble it with the built-in's
+components in a small typed program, run as a custom extractor, without forking
+the built-in. See
+[Extending](../../../packages/extractors/go-public-api/README.md#extending).
 
 ## What a comparison shows
 
@@ -270,7 +285,10 @@ surface you need to review:
   import graph.
 
 Try the lighter options first: `patterns` scopes the API to the packages you
-publish. To adjust what counts as breaking (for example, in a `v0` module), copy
+publish, and to keep these declarations while adding facts of your own (which
+packages carry a stability guarantee, say), extend the built-in instead (see
+[Extending it with your conventions](#extending-it-with-your-conventions)). To
+adjust what counts as breaking (for example, in a `v0` module), copy
 `api-compatibility.comparator.yaml` into the repository, edit its rules and name
 its path as the comparator. To change the visual layout, keep this extractor and
 write a custom renderer.

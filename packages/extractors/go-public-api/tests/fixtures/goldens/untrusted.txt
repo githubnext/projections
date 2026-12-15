@@ -1,0 +1,2 @@
+Extractor go-public-api exited with exit status: 1: Extractor go-public-api: native-tool-test executes ecosystem tools or repository code; review it and pass --trust.
+

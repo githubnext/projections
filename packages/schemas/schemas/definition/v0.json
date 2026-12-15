@@ -233,6 +233,20 @@
         "plural": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "\\S"}
       }
     },
+    "fieldPresentation": {
+      "description": "How viewers present one data field of the kind's items.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "phrase": {
+          "description": "The words that join the item a relationship comes from to this field's change, on the card the relationship points to, exactly as written: `requires` reads `@acme/web requires ^5.1.0 → ^5.2.0`. Without one the card says the field by name, led by where it comes from: `← @acme/web version`.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "\\S"
+        }
+      }
+    },
     "kindPresentation": {
       "description": "How viewers present one extraction kind.",
       "type": "object",
@@ -265,7 +279,7 @@
           ]
         },
         "noun": {
-          "description": "The words for one item and for any other count, such as `{\"singular\": \"hidden key\", \"plural\": \"hidden keys\"}`.",
+          "description": "The words for one item and for any other count, such as `{\"singular\": \"hidden key\", \"plural\": \"hidden keys\"}`: counts and folds say them, and a graph card's kind line says the singular, exactly as written, before the renderer's own word for the kind.",
           "type": "object",
           "additionalProperties": false,
           "required": ["singular", "plural"],
@@ -273,11 +287,18 @@
             "singular": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "\\S"},
             "plural": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "\\S"}
           }
+        },
+        "fields": {
+          "description": "How viewers present the data fields of its items, keyed by field name, such as `{\"version\": {\"phrase\": \"requires\"}}` for a dependency's version range.",
+          "type": "object",
+          "additionalProperties": {"$ref": "#/$defs/fieldPresentation"},
+          "maxProperties": 16,
+          "propertyNames": {"minLength": 1, "maxLength": 64}
         }
       }
     },
     "kinds": {
-      "description": "How viewers present extraction kinds, keyed by kind: a color for renderers that color items by kind, and the summary bar's noun. A kind's key also names the flag of that name (`data.flags`) where a renderer draws flags.",
+      "description": "How viewers present extraction kinds, keyed by kind: a color for renderers that color items by kind, the summary bar's noun, and how its data fields read. A kind's key also names the flag of that name (`data.flags`) where a renderer draws flags.",
       "type": "object",
       "additionalProperties": {"$ref": "#/$defs/kindPresentation"},
       "maxProperties": 64,

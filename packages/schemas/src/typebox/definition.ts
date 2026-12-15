@@ -9,6 +9,9 @@ import {
   maxDurationMs,
   maxEntities,
   maxExtractionBytes,
+  maxFieldPhraseLength,
+  maxKindFieldLength,
+  maxKindFields,
   maxKindLength,
   maxKindNounLength,
   maxKinds,
@@ -195,6 +198,26 @@ export const ProjectionNounSchema = define(
   ),
 )
 
+/** The JSON Schema of a `FieldPresentation`, the definition schema's `$defs/fieldPresentation`. */
+export const FieldPresentationSchema = define(
+  document,
+  'fieldPresentation',
+  Closed(
+    {
+      phrase: Type.Optional(
+        Type.String({
+          minLength: 1,
+          maxLength: maxFieldPhraseLength,
+          pattern: '\\S',
+          description:
+            "The words that join the item a relationship comes from to this field's change, on the card the relationship points to, exactly as written: `requires` reads `@acme/web requires ^5.1.0 → ^5.2.0`. Without one the card says the field by name, led by where it comes from: `← @acme/web version`.",
+        }),
+      ),
+    },
+    {description: "How viewers present one data field of the kind's items."},
+  ),
+)
+
 /** The JSON Schema of a `KindPresentation`, the definition schema's `$defs/kindPresentation`. */
 export const KindPresentationSchema = define(
   document,
@@ -210,8 +233,19 @@ export const KindPresentationSchema = define(
       noun: Type.Optional(
         Closed(
           {singular: KindNounText, plural: KindNounText},
-          {description: 'The words for one item and for any other count, such as `{"singular": "hidden key", "plural": "hidden keys"}`.'},
+          {
+            description:
+              'The words for one item and for any other count, such as `{"singular": "hidden key", "plural": "hidden keys"}`: counts and folds say them, and a graph card\'s kind line says the singular, exactly as written, before the renderer\'s own word for the kind.',
+          },
         ),
+      ),
+      fields: Type.Optional(
+        Dictionary(FieldPresentationSchema, {
+          description:
+            'How viewers present the data fields of its items, keyed by field name, such as `{"version": {"phrase": "requires"}}` for a dependency\'s version range.',
+          maxProperties: maxKindFields,
+          propertyNames: {minLength: 1, maxLength: maxKindFieldLength},
+        }),
       ),
     },
     {description: 'How viewers present one extraction kind.'},
@@ -227,7 +261,7 @@ export const KindsSchema = define(
   'kinds',
   Dictionary(KindPresentationSchema, {
     description:
-      "How viewers present extraction kinds, keyed by kind: a color for renderers that color items by kind, and the summary bar's noun. A kind's key also names the flag of that name (`data.flags`) where a renderer draws flags.",
+      "How viewers present extraction kinds, keyed by kind: a color for renderers that color items by kind, the summary bar's noun, and how its data fields read. A kind's key also names the flag of that name (`data.flags`) where a renderer draws flags.",
     maxProperties: maxKinds,
     propertyNames: {minLength: 1, maxLength: maxKindLength},
   }),

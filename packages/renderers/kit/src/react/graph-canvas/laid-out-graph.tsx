@@ -1,16 +1,17 @@
 // The graph drawn for one laid-out transition.
+import {opensFocusAttribute} from '../../focus.js'
 import {useMemo, useRef, useState, type CSSProperties} from 'react'
 import {entityLabels, keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererFocus} from '@githubnext/projections-renderer-sdk/protocol'
 import {emphasisInset} from '../../border.js'
-import {Notice} from '../components.js'
+import {Notice, StatusNotice} from '../components.js'
 import type {GraphCap} from '../../graph-canvas/cap.js'
 import {drawing, type LaidOutGraphProps} from './drawing.js'
 import {useFraming, useGraphZoom} from './framing.js'
 import {focusArea, type FocusArea} from '../../graph-canvas/focus.js'
 import {boundariesHoldingChanges} from '../../graph-canvas/holds-changes.js'
 import {EntityCard} from './entity-card.js'
-import {GraphFooter} from './graph-footer.js'
+import {GraphFooter, noStrip, useFocusBackOnClose, type StripRoom} from './graph-footer.js'
 import {EdgeOrigins} from './edge-origins.js'
 import {Arrowheads, drawnLinks, GraphLink, linkRecedes, RaisedLink, raisedLinks} from './graph-link.js'
 import {GroupNode} from './group-node.js'
@@ -18,9 +19,13 @@ import {BlockTray} from './block-tray.js'
 import type {TransitionEdge} from '../../graph-transition.js'
 import {foldsOf, provisional, useViewChange, type Drawn} from './moving-view.js'
 import {useAnchoredScroll} from './anchored-scroll.js'
+import {shownIn, useOpenedView} from './opened-view.js'
 import {useSelectable} from '../shell/frame.js'
 import {useDrawnPart} from '../drawn-report.js'
 import {changedEnds, drawnSize} from '../../drawn.js'
+import {labelledPairs} from '../../graph-canvas/relationship-fields.js'
+import {labelLinks, transitionHidden} from './labelled-links.js'
+import {EdgeLabelLayer, EdgeLabelNote} from './edge-labels.js'
 /** The footer's selection strip: none where nothing is selectable, else reserved where a focus can fill it, else as needed. */
 function footerStrip(selectable: boolean, focusable: boolean): 'none' | 'reserved' | 'needed' {
   if (!selectable) return 'none'
@@ -36,8 +41,8 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   const target = useMemo(() => (diff ? transition.diff : transition(progress)), [diff, transition, progress])
   const {framing, bounds, flush} = useFraming(transition, diff)
   const scroller = useRef<HTMLDivElement>(null)
-  // How far the footer strip, floating over the stage's foot, reaches up from the stage's bottom edge (`GraphFooter`).
-  const [strip, setStrip] = useState(0)
+  // The room the footer strip, floating over the stage's foot, takes there (`GraphFooter`).
+  const [strip, setStrip] = useState<StripRoom>(noStrip)
   // What was drawn last, as of the last render: a new view moves from it.
   const [drawnLast, setDrawnLast] = useState<Drawn>()
   // The synthetic relationships under the pointer and under keyboard focus, by key: the SDK rings only entities.
@@ -80,10 +85,8 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   const edges = frame.edges.filter(edge => !edge.containment && nodeById.has(edge.fromId) && nodeById.has(edge.toId))
   const shared = edges.filter(edge => edge.shared)
   const [sharedOpen, setSharedOpen] = useState(false)
-  const inspectEdge = (edge: TransitionEdge) => {
-    if (edge.shared) setSharedOpen(true)
-    else onSelect(edge.id)
-  }
+  // The arrow, by key, whose relationships (an edge label's, `DrawnLink.members`) the footer offers to inspect.
+  const [picking, setPicking] = useState<string | null>(null)
   const shown = props.scope?.shown
   // A layout drawn while the current props are laid out may hold items the new focus doesn't name, or more: framing
   // that focus within it would zoom the old drawing past its fit. Until its own layout arrives, it keeps the focus it
@@ -98,7 +101,7 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   )
   if (!stale && (!opened || opened.area !== area || opened.request !== request)) setOpened({area, request})
   const drawn = nodes.map(node => ({x: node.x - node.width / 2, y: node.y - node.height / 2, width: node.width, height: node.height}))
-  const {zoom, scale, borders, keep, top, bottom} = useGraphZoom(
+  const {zoom, scale, borders, keep, top, bottom, moved} = useGraphZoom(
     scroller,
     framing,
     bounds,
@@ -113,10 +116,52 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
     setDrawnLast({transition, target, bounds, scale, folds})
   }
   useAnchoredScroll(scroller, change, transition, target, bounds, scale, keep)
+  // Opened on one item, until the person moves the view, only what the view shows whole is drawn, and the relationships
+  // between what it draws: a line whose other end is out of view is just a line. An ID the graph doesn't present
+  // (`GraphCap.around` unset) opens it as it would without one.
+  const item = cap.around
+  const onItem = item !== undefined && !moved
+  const view = useOpenedView(scroller, onItem, bounds, scale)
+  const inView = shownIn({nodes, edges, junctions: frame.junctions}, view, scale, itemCards(item, nodeById, edges))
   const draw = drawing(props, diff, emphasisInset(borders), borders.normal, selectable)
   const caption = props.focus ? props.focus.label : ''
+  // A block's tray holds only the cards drawn, so a view opened on one item draws none round cards it leaves out.
+  const drawnById = new Map(inView.nodes.map(node => [node.id, node] as const))
   const blockOf = new Map(frame.blocks.flatMap(block => block.members.map(id => [id, block] as const)))
-  const links = drawnLinks(edges, nodeById, draw, labelsIn, borders, blockOf)
+  // Edge labels (`kindsAmbiguous`): each pair two kinds of relationship join is drawn as one route, with one label, where
+  // a declared vocabulary names every kind; whether any pair is labelled holds for the whole comparison.
+  const labelled = useMemo(() => labelledPairs(props.model), [props.model])
+  // In a comparison, each kind's words take their change hue as strongly as their own relationships are highlighted:
+  // in their step as it plays, none at the ends (where arrows are neutral) or with highlighting off.
+  const frameBox = {x: bounds.minX, y: bounds.minY, width: bounds.width, height: bounds.height}
+  const labelContext = {comparing, model: props.model, borders, frame: frameBox}
+  // While animated, a label with no room at either end is left out throughout (the diff is one layout).
+  const hidden = labelled && !diff ? transitionHidden(transition, {...labelContext, drawing: draw, labelsIn}) : undefined
+  const labels = labelLinks(drawnLinks(inView.edges, nodeById, draw, labelsIn, borders, blockOf), {
+    ...labelContext,
+    nodes: inView.nodes,
+    nodeById,
+    blocks: frame.blocks,
+    blockOf,
+    hidden,
+  })
+  const links = labels.links
+  // An edge label's arrow offers each relationship it draws; the rest are inspected directly.
+  const membersOf = new Map(links.flatMap(link => (link.members ? [[link.edge.key, link.members] as const] : [])))
+  const inspectEdge = (edge: TransitionEdge) => {
+    if (edge.shared) setSharedOpen(true)
+    // Its arrow activated again, the list of its relationships closes without choosing one.
+    else if (membersOf.has(edge.key)) setPicking(current => (current === edge.key ? null : edge.key))
+    else onSelect(edge.id)
+  }
+  // An arrow that no longer draws more than one relationship (a kind filtered out, or played past) has no list: it
+  // closes, rather than reopen when the arrow draws them again.
+  if (picking !== null && !membersOf.has(picking)) setPicking(null)
+  const picked = picking === null ? undefined : membersOf.get(picking)
+  useFocusBackOnClose(scroller, picking)
+  const linkByKey = new Map(links.map(link => [link.edge.key, link] as const))
+  // Each placed pill's box, by the arrow that carries it, which takes the pointer over the pill too.
+  const pills = new Map(labels.placed.map(({label, box}) => [label.key, box] as const))
   const hot = new Set([pointed, focused].filter(key => key !== null))
   // Sets a key while it is entered and clears it when the same one is left.
   const track = (set: typeof setPointed, key: string) => (entered: boolean) =>
@@ -131,13 +176,15 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
         <div
           className="graph-scroll pk-dot-grid"
           data-projections-scroll="graph"
+          {...(request?.id === undefined ? {} : {[opensFocusAttribute]: ''})}
           role="region"
           aria-label="Scrollable graph"
+          aria-busy={props.busy ? 'true' : undefined}
           tabIndex={0}
           ref={scroller}
           data-zoom={zoom}
           // What reveals a card (the SDK's `revealAlong`) keeps it clear of the strip floating over the stage's foot.
-          style={{'--pk-fit-top': `${top}px`, '--pk-fit-bottom': `${bottom}px`, scrollPaddingBottom: `${strip}px`} as CSSProperties}
+          style={{'--pk-fit-top': `${top}px`, '--pk-fit-bottom': `${bottom}px`, scrollPaddingBottom: `${strip.reach}px`} as CSSProperties}
         >
           {!nodes.length ? (
             <div className="empty-state" role="status">
@@ -160,13 +207,13 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
                 ...(overflow || flush ? {overflow: 'visible'} : {}),
               }}
             >
-              {nodes
+              {inView.nodes
                 .filter(node => node.group)
                 .map(node => (
                   <GroupNode key={node.id} node={node} drawing={draw} holdsChanges={holding.has(node.id)} />
                 ))}
               {frame.blocks.map(block => (
-                <BlockTray key={block.key} block={block} nodes={nodeById} drawing={draw} />
+                <BlockTray key={block.key} block={block} nodes={drawnById} drawing={draw} />
               ))}
               {links.map(link => {
                 const synthetic = draw.props.synthetic?.(link.edge.id) ?? false
@@ -175,8 +222,9 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
                     key={link.edge.key}
                     link={link}
                     drawing={draw}
-                    sharedOpen={sharedOpen}
+                    sharedOpen={link.members ? picking === link.edge.key : sharedOpen}
                     inspect={inspectEdge}
+                    pill={pills.get(link.edge.key)}
                     hot={hot.has(link.edge.key)}
                     {...(synthetic ? {onPointer: track(setPointed, link.edge.key), onFocusChange: track(setFocused, link.edge.key)} : {})}
                   />
@@ -187,10 +235,10 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
                   <RaisedLink key={link.edge.key} link={link} drawing={draw} hot={hot.has(link.edge.key)} />
                 ))}
               </g>
-              {keyed(frame.junctions, point => `${point.x},${point.y}`).map(([key, point]) => (
+              {keyed(inView.junctions, point => `${point.x},${point.y}`).map(([key, point]) => (
                 <circle key={key} className="graph-junction" cx={point.x} cy={point.y} r="2.5" aria-hidden="true" />
               ))}
-              {nodes
+              {inView.nodes
                 .filter(node => !node.group)
                 .map(node => (
                   <EntityCard key={node.id} node={node} drawing={draw} />
@@ -207,6 +255,14 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
                   receded: linkRecedes(link, draw),
                 }))}
               />
+              <EdgeLabelLayer
+                placed={labels.placed}
+                opacityOf={key => labels.opacities.get(key) ?? 0}
+                recedes={key => {
+                  const link = linkByKey.get(key)
+                  return link !== undefined && linkRecedes(link, draw)
+                }}
+              />
             </svg>
           )}
         </div>
@@ -219,14 +275,55 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
           setSharedOpen={setSharedOpen}
           onSelect={onSelect}
           onRoom={setStrip}
+          picked={picked}
+          onPicked={() => setPicking(null)}
         />
       </div>
       {/* Under the stage, which starts at the frame's top as every renderer's content does. */}
-      <Notice shown={cap.include.size} total={cap.total} noun="entities">
-        {leftOut(cap)}
-      </Notice>
+      <EdgeLabelNote hidden={labels.hidden} reserved={labelled && !diff} />
+      {/* Opened on one item, the notice is drawn from the first paint, before the view is measured, so the band it takes
+          never shrinks the stage the item was framed in. */}
+      {onItem ? (
+        <OpenedNotice shown={inView.nodes.length} total={cap.total} label={itemLabel(props.model, item)} />
+      ) : (
+        <Notice shown={cap.include.size} total={cap.total} noun="entities">
+          {leftOut(cap)}
+        </Notice>
+      )}
     </div>
   )
+}
+
+/**
+ * What a view opened on one item shows, in words: how many entities it draws of how many the graph presents, focused on
+ * the item and, when it draws any, its neighbors. Nothing when it draws every one.
+ */
+function OpenedNotice({shown, total, label}: {shown: number; total: number; label: string}) {
+  // Drawn whatever it says, and hidden when it draws every one, so its band never moves the stage the item is framed in.
+  return (
+    <StatusNotice {...(total <= shown ? {className: 'graph-notice-reserved'} : {})}>
+      Showing {shown.toLocaleString()} of {total.toLocaleString()} entities, focused on {focusedOn(shown, label)}.
+    </StatusNotice>
+  )
+}
+
+/** The cards a view opened on `item` keeps wherever they are: an entity's own, or a relationship's two ends. */
+function itemCards(item: string | undefined, nodeById: ReadonlyMap<string, unknown>, edges: readonly TransitionEdge[]): Set<string> {
+  if (item === undefined) return new Set()
+  if (nodeById.has(item)) return new Set([item])
+  return new Set(edges.flatMap(edge => (edge.id === item ? [edge.fromId, edge.toId] : [])))
+}
+
+/** What a view opened on one item is focused on: the item alone when it draws nothing else, else it and its neighbors. */
+function focusedOn(shown: number, label: string): string {
+  if (shown <= 1) return label
+  return `${label} and its neighbors`
+}
+
+/** The name of the item a view opened on: its entity's label, else its ID. */
+function itemLabel(model: LaidOutGraphProps['model'], id: string | undefined): string {
+  const row = model.entities.find(entity => entity.id === id)
+  return (row?.after ?? row?.before)?.label ?? id ?? ''
 }
 
 /** What a capped graph kept and what it left out, in words. */

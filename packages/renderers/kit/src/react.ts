@@ -21,6 +21,7 @@ export {
   useStageCover,
   useStageHeightCap,
   useContentAspect,
+  useContentWidth,
   usePaintGate,
   usePaintHold,
   useSelectable,
@@ -53,7 +54,7 @@ export {CardIconGlyph} from './react/graph-canvas/card-icon.js'
 export {Fold, useFolds, type FoldWords} from './react/fold.js'
 export {useScopeKept} from './react/shell/scope.js'
 export {useMassFolds, type MassFolding} from './react/mass-folds.js'
-export {KindNouns, useKindNoun} from './react/kind-nouns.js'
+export {DefinedFieldPhrases, DefinedKindNouns, KindNouns, useKindLabel, useKindNoun} from './react/kind-nouns.js'
 export {IdentifierText} from './react/identifiers.js'
 export {BreakableText} from './react/breakable.js'
 export * from './react/layout-components.js'
@@ -69,7 +70,7 @@ export type {GraphAnchor, GraphCanvasProps} from './react/graph-canvas/props.js'
 export {GraphCanvas} from './react/graph-canvas/canvas.js'
 export {CompactCard, CompactCardFace, type CompactCardFaceProps, type CompactCardProps} from './react/graph-canvas/compact-card.js'
 export {EdgeOrigins, edgeOriginRadius, type EdgeOrigin} from './react/graph-canvas/edge-origins.js'
-export {CardChangeMarks, cardCornerRadius} from './react/graph-canvas/card-change.js'
+export {CardChangeMarks, cardCornerRadius, plainBorderProps} from './react/graph-canvas/card-change.js'
 export {useBorderWidths} from './react/border.js'
 export {useDomainIndex} from './react/domain.js'
 export {useFitScale} from './react/fit.js'

@@ -15,6 +15,7 @@ import {follow, type DefinitionNode} from './configuration-model.js'
 import {definitionItem} from './definition/tree-item.js'
 import type {BuildState} from './renderer-build-model.js'
 import {comparatorTestsWatchGlob} from './definition-layout.js'
+import {definitionUpdateMs, extractionPrinted} from './constants.ts'
 
 /** A projection as a tab shows it: its folder, and the extractions shown. */
 export interface DefinitionTarget {
@@ -131,7 +132,7 @@ export class DefinitionView implements vscode.TreeDataProvider<Node>, vscode.Dis
   /** Updates soon: tab and editor changes come in bursts. */
   private schedule() {
     clearTimeout(this.timer)
-    this.timer = setTimeout(() => this.update(), 50)
+    this.timer = setTimeout(() => this.update(), definitionUpdateMs)
   }
 
   /**
@@ -213,7 +214,7 @@ export class DefinitionView implements vscode.TreeDataProvider<Node>, vscode.Dis
     for (const item of shown.documents) {
       const text = JSON.stringify(item.document, null, 2)
       this.output.info(
-        `${shown.projection} extraction, ${item.side} (${item.ref}):\n${text.length > 500_000 ? `${text.slice(0, 500_000)}\n…` : text}`,
+        `${shown.projection} extraction, ${item.side} (${item.ref}):\n${text.length > extractionPrinted ? `${text.slice(0, extractionPrinted)}\n…` : text}`,
       )
     }
     this.output.show(true)

@@ -121,6 +121,8 @@ export const rendererLimits = {
   /** Requested frame height bounds, in CSS pixels. */
   minHeight: 120,
   maxHeight: 20000,
+  /** Largest reported content `width`, in CSS pixels. */
+  maxWidth: 20000,
   /** Most declared controls, and most choices per control. */
   controls: 32,
   choices: 50,
@@ -282,7 +284,7 @@ export const smoothstepCoefficient = 3
 
 /**
  * The protocol's own lengths and counts: a control's description, a choice's or a control message's value, a range's
- * unit, the kinds a definition presents, the `accepts` entries, a manifest's title, `handles` and declared `nouns`,
+ * unit, the kinds a definition presents and their fields, the `accepts` entries, a manifest's title, `handles` and declared `nouns`,
  * and a label.
  */
 export const protocolLimits = {
@@ -291,6 +293,10 @@ export const protocolLimits = {
   unit: 16,
   controlValue: 64,
   kinds: 64,
+  /** Most data fields one kind presents (`presentation.kinds.<kind>.fields`), the longest field name, and phrase. */
+  kindFields: 16,
+  kindField: 64,
+  fieldPhrase: 64,
   accepts: 32,
   title: 200,
   handles: 100,

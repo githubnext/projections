@@ -1,9 +1,10 @@
 import {pageLines} from './page-text.ts'
 import {resolved, type TabFacts, type ShownSide} from './types.ts'
+import {shortCommitDigits} from '../constants.ts'
 
 /** A revision as the agent reads it: a commit's first 8 characters, else the ref. */
 export function shortRevision(ref: string): string {
-  return /^[0-9a-f]{40}$/u.test(ref) ? ref.slice(0, 8) : ref
+  return /^[0-9a-f]{40}$/u.test(ref) ? ref.slice(0, shortCommitDigits) : ref
 }
 
 /** A part as a definition names it: a built-in's ID, a command, a bundle or a comparator file. */
@@ -18,8 +19,7 @@ export function partText(part: unknown): string | undefined {
 }
 
 /** A side as the agent reads it: its short commit (or ref) and how the toolbar names it. */
-export const sideText = (side: ShownSide) =>
-  `${side.commit ? shortRevision(side.commit) : side.ref === 'working-tree' ? 'working-tree' : side.ref}${side.text ? ` (${side.text})` : ''}`
+export const sideText = (side: ShownSide) => `${side.commit ? shortRevision(side.commit) : side.ref}${side.text ? ` (${side.text})` : ''}`
 
 /** The result when no projection tab is open. */
 export const noProjectionTab =

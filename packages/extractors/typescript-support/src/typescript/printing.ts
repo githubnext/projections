@@ -1,8 +1,12 @@
 import ts from 'typescript'
 import {memberName} from './symbols.js'
+import {MAX_SINGLE_UNIT_CODE_POINT} from '../constants.js'
 
 /** Text in code-unit order: the order union constituents and object members are written in. */
-export const textOrder = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+export function textOrder(a: string, b: string): number {
+  if (a < b) return -1
+  return a > b ? 1 : 0
+}
 
 /** Nodes in the order of their keys' text; nodes with the same key keep their order. */
 const byKey = <T>(nodes: readonly T[], key: (node: T) => string): T[] =>
@@ -79,7 +83,7 @@ function isIdentifier(name: string): boolean {
     const code = name.codePointAt(index) ?? 0
     const valid = index ? ts.isIdentifierPart(code, ts.ScriptTarget.Latest) : ts.isIdentifierStart(code, ts.ScriptTarget.Latest)
     if (!valid) return false
-    index += code > 0xffff ? 2 : 1
+    index += code > MAX_SINGLE_UNIT_CODE_POINT ? 2 : 1
   }
   return name.length > 0
 }

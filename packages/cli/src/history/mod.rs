@@ -10,6 +10,7 @@
 //! knowing that would mean running the extractor, which is repository code
 //! (it needs trust and can take seconds), so the default is chosen without it.
 
+mod constants;
 pub mod describe;
 pub(crate) mod edits;
 pub mod files;

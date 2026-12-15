@@ -1,6 +1,7 @@
 import {accessSync, chmodSync, constants, existsSync} from 'node:fs'
 import {join} from 'node:path'
 import type {RunnerInfo} from '../runner.ts'
+import {executableMode} from '../constants.ts'
 
 /** Where the `projections` executable came from. */
 export type CliSource = 'bundled' | 'setting' | 'environment' | 'development' | 'path'
@@ -55,7 +56,7 @@ export function ensureExecutable(path: string) {
   try {
     accessSync(path, constants.X_OK)
   } catch {
-    chmodSync(path, 0o755)
+    chmodSync(path, executableMode)
   }
 }
 
@@ -68,15 +69,23 @@ export const supportedProtocols = [1]
  * any compatible release.
  */
 export function compatibleVersion(extension: string, cli: string): boolean {
-  const parse = (version: string) => /^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/u.exec(version.trim())?.slice(1, 4).map(Number)
+  const parse = (version: string) => /^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/u.exec(version.trim())?.slice(1).map(Number)
   const [a, b] = [parse(extension), parse(cli)]
   if (!a || !b) return false
   return a[0] === b[0] && (a[0] !== 0 || a[1] === b[1])
 }
 
+/** Where a CLI was found, as an incompatibility names it. */
+function cliOrigin(source: CliSource): string {
+  if (source === 'path') return 'on PATH'
+  if (source === 'setting') return 'from projections.cliPath'
+  if (source === 'environment') return 'from PROJECTIONS_CLI'
+  return `from the ${source} build`
+}
+
 /** Why a backend can't be used with this extension, or undefined when it can. */
 export function incompatibility(info: RunnerInfo, extensionVersion: string, cli: CliLocation): string | undefined {
-  const where = `${cli.path} (${cli.source === 'path' ? 'on PATH' : `from ${cli.source === 'setting' ? 'projections.cliPath' : cli.source === 'environment' ? 'PROJECTIONS_CLI' : `the ${cli.source} build`}`})`
+  const where = `${cli.path} (${cliOrigin(cli.source)})`
   const fix =
     cli.source === 'bundled'
       ? 'Reinstall the Projections extension.'

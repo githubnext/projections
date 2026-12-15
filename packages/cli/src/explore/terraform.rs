@@ -11,12 +11,28 @@
 //! which no repository has, and says what that plan needs: a directory to choose
 //! when there are several, and `terraform init` run in it.
 
+use super::policies::{Match, Policy, Scan, configuration};
+use super::steps::Toolchain;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::path::Path;
 
 const INFRASTRUCTURE: &str = "terraform-infrastructure";
 const MODULES: &str = "terraform-modules";
+
+/// `terraform-infrastructure` proposed where a plan can run, with its roots; `terraform-modules` where none can.
+pub(super) const POLICIES: &[Policy] = &[
+    Policy::template(INFRASTRUCTURE)
+        .applies(plannable_as_needed)
+        .prepare(|definition, scan, _, _| configuration(prepare(definition, scan.id, scan.root, scan.listing.files)))
+        .toolchain(Toolchain::Terraform),
+    Policy::template(MODULES).applies(plannable_as_needed),
+];
+
+/// Whether the project is plannable as the extractor needs ([`excluded`]).
+fn plannable_as_needed(scan: &Scan, _: &[Match]) -> bool {
+    !excluded(scan.id, scan.root, scan.listing.files)
+}
 
 /// Bytes of each `.tf` file read at most.
 const MAX_READ: u64 = 1024 * 1024;

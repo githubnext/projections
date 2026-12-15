@@ -217,7 +217,7 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
     ];
     #[cfg(unix)]
     {
-        // A stand-in for the Go helper's api mode: the helper protocol, without Go.
+        // A stand-in for go-public-api's Go program: the extractor protocol, without Go.
         let helper = root.join("tools/go-helper");
         fs::create_dir_all(helper.parent().unwrap()).unwrap();
         test_support::write_executable(

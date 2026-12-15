@@ -504,11 +504,12 @@ export default defineConfig(
     rules: {'no-nested-ternary': 'error'},
   },
   {
-    // No word is derived from another: a count's words are declared for one and for any other count, and a kind nothing
-    // names is written as written (tools/scripts/words-rule.mjs, docs/maintainers/linting.md#rules-of-our-own).
+    // No word is derived from another: a count's words are declared for one and for any other count, a word that starts a
+    // label is written out in its own case, and a kind nothing names is written as written (tools/scripts/words-rule.mjs,
+    // docs/maintainers/linting.md#rules-of-our-own).
     files: ['**/*.{ts,tsx,js,mjs}'],
     plugins: {words: wordsPlugin},
-    rules: {'words/no-derived-plurals': 'error'},
+    rules: {'words/no-derived-plurals': 'error', 'words/no-derived-casing': 'error'},
   },
   {
     // Sizes, thresholds, limits and timings are named and documented in a constants file (tools/scripts/constants-rule.mjs).

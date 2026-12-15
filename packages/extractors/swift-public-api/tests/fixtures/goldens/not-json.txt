@@ -1,0 +1,1 @@
+graphs/Broken.symbols.json isn't a symbol graph: Engine rejected input: [{"code":"invalid-json","message":"EOF while parsing a value at line 1 column 11","path":"/module","severity":"error"}]

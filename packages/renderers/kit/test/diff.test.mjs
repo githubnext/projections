@@ -6,6 +6,7 @@ import {renderToStaticMarkup} from 'react-dom/server'
 import {
   cardHeight,
   cardWidthRange,
+  changedDetails,
   changeMark,
   comparisonModel,
   createGraphTransition,
@@ -17,6 +18,7 @@ import {
   fieldLines,
   fieldLineWords,
   fieldStatus,
+  formatChange,
   formatValue,
   listChange,
   listDiff,
@@ -25,6 +27,7 @@ import {
   textBreaks,
   textSegments,
   transitionOnOneLine,
+  valueLiteral,
   wrapCut,
   wrapText,
   sameValue,
@@ -169,7 +172,7 @@ test('field changes compare values structurally and show them verbatim', () => {
   assert.deepEqual(fieldLines({id: 'r', status: 'modified', before, after}, {object: 'values'}), [
     {key: 'extra', after: 'true'},
     {key: 'name', before: 'x', after: 'y'},
-    {key: 'tags', before: '{"a":1}'},
+    {key: 'tags', before: '{ a: 1 }'},
   ])
   assert.deepEqual(fieldLines({id: 'r', status: 'modified', before, after}, {exclude: ['values']}), [
     {key: 'action', before: 'update', after: 'replace'},
@@ -177,6 +180,62 @@ test('field changes compare values structurally and show them verbatim', () => {
   assert.deepEqual(fieldLines({id: 'r', status: 'added', after}), [], 'an added entity has no field changes')
   assert.equal(formatValue('(known after apply)'), '(known after apply)')
   assert.equal(formatValue(undefined), 'null')
+})
+
+test('a changed value is a short literal, its shape or the paths that changed in it, never JSON', () => {
+  // Scalars as themselves; short lists and flat objects as literals, as code writes them: strings quoted, keys in order.
+  assert.equal(formatValue(3), '3')
+  assert.equal(formatValue(['web', 'api']), '["web", "api"]')
+  assert.equal(formatValue([1, '1', 'two words']), '[1, "1", "two words"]')
+  assert.equal(formatValue({memory: '4Gi', cpu: 2, 'max age': null}), '{ cpu: 2, "max age": null, memory: "4Gi" }')
+  assert.equal(formatValue({}), '{}')
+  // Deeper or longer: its shape, never JSON.
+  assert.equal(formatValue([{name: 'a'}]), 'list of 1 item')
+  assert.equal(formatValue({a: {b: 1}, c: 2}), 'object with 2 fields')
+  assert.equal(formatValue(Array.from({length: 40}, (_, index) => `package-${index}`)), 'list of 40 items')
+  assert.equal(valueLiteral({a: [1]}), undefined)
+  // Values that read alike are told apart by quoting the string, never by writing the list or object as JSON.
+  assert.deepEqual(formatChange(['web'], '["web"]'), {before: '["web"]', after: '"[\\"web\\"]"'})
+  // A contract change under the same signature text: the paths that changed, not the signatures as JSON.
+  const signature = members => [{parameters: [{name: 'mode', type: {text: 'Mode', union: members}}], returns: {text: 'void'}}]
+  const was = signature([{text: '"fast"'}, {text: '"safe"'}]),
+    now = signature([{text: '"fast"'}, {text: '"safe"'}, {text: '"strict"'}])
+  const line = fieldLine('signatures', was, now)
+  assert.deepEqual(line, {
+    key: 'signatures',
+    before: '',
+    after: '',
+    summary: true,
+    details: {paths: ['[0].parameters[0].type.union'], more: 0},
+  })
+  assert.equal(fieldLineWords(line), 'signatures details changed: [0].parameters[0].type.union')
+  // A list of objects that changed in many places names the first few and counts the rest.
+  const steps = run => Array.from({length: 6}, (_, index) => ({name: `step-${index}`, run}))
+  assert.deepEqual(changedDetails(steps('a'), steps('b')), {paths: ['[0].run', '[1].run', '[2].run'], more: 3})
+  // A list of objects that changed length says so by its shapes.
+  assert.deepEqual(fieldLine('steps', steps('a'), steps('a').slice(1)), {key: 'steps', before: 'list of 6 items', after: 'list of 5 items'})
+  // A diff card draws the summary's words, wrapped, and never the values.
+  const card = diffCardText({
+    before: {id: 'f', kind: 'function', label: 'run'},
+    after: {id: 'f', kind: 'function', label: 'run'},
+    kind: {text: 'Function'},
+    fields: [line],
+  })
+  const drawn = card.lines.map(item => item.spans.map(span => span.text).join('')).join(' ')
+  assert.ok(drawn.includes('details changed:') && !drawn.includes('{'), drawn)
+  // Its words are the change: marked as a changed value, which the changes-shown check reads.
+  const named = card.lines.flatMap(item => item.spans).filter(span => span.text.includes('details changed'))
+  assert.ok(named.length && named.every(span => span.changed), JSON.stringify(named))
+  // A summary without paths stays a note on one line.
+  const note = diffCardText({
+    before: {id: 'p', kind: 'package', label: 'ms'},
+    after: {id: 'p', kind: 'package', label: 'ms'},
+    kind: {text: 'Package'},
+    fields: [{key: 'Same version, different contents', summary: true}],
+  })
+  const said = note.lines.filter(item => item.spans.some(span => span.text.startsWith('Same version')))
+  assert.equal(said.length, 1)
+  assert.ok(said[0].spans.every(span => !span.changed))
 })
 
 test('a field only one revision has is added or removed, never a change from or to null', () => {

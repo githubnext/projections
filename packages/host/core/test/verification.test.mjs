@@ -341,3 +341,18 @@ test("a renderer that doesn't declare annotation shapes is sent its markers with
   const sent = replay(state, older).find(message => message.type === 'annotations')
   assert.equal(sent.items[0].shape, undefined)
 })
+
+test("a property's JSON value wraps between its values, never inside a word", () => {
+  const data = {members: ['ObjectRegistry', 'ServiceManager'], note: 'two words'}
+  const one = {...extraction, entities: [{...entity('registry'), data}]}
+  let controller
+  function Probe() {
+    controller = useProjection({subject: {mode: 'extraction', extraction: one}, projection: {id: 'p', title: 'P'}})
+    return null
+  }
+  renderToStaticMarkup(createElement(Probe))
+  const details = renderToStaticMarkup(createElement(RawDetails, {projection: controller, row: controller.rows[0]}))
+  assert.match(details, /\[<wbr\/>&quot;ObjectRegistry&quot;,<wbr\/>&quot;ServiceManager&quot;\]/u)
+  assert.match(details, />two words</u, 'a string wraps at its own spaces')
+  assert.doesNotMatch(details, /break-all[^>]*>\[/u)
+})

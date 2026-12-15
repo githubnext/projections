@@ -1,5 +1,5 @@
 import {codeSpan, escapeProse, type Entity} from '@githubnext/projections-schemas'
-import {compareIds, type IconName} from '@githubnext/projections-renderer-kit'
+import {compareIds, formatValue, type IconName} from '@githubnext/projections-renderer-kit'
 import {otherChanges} from './also-changed.js'
 
 /**
@@ -41,8 +41,7 @@ type Data = Record<string, unknown>
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
 const record = (value: unknown): Data => (typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Data) : {})
 function text(value: unknown): string {
-  if (typeof value === 'string') return value
-  return value === undefined || value === null ? '' : JSON.stringify(value)
+  return value === undefined || value === null ? '' : formatValue(value)
 }
 const code = (value: unknown) => codeSpan(text(value))
 /** A list's items as text; a single value is a list of one, as gh-aw reads a scalar `workflows` or `allowed`. */

@@ -173,6 +173,8 @@ export interface RendererProps<T extends DomainSchema | readonly RendererAccepts
   declareNouns: (nouns: SummaryNouns | undefined) => void
   /** The host's latest `options`, such as `showRelationships`; empty until it sends any. */
   options: RendererOptions
+  /** Icon overrides declared by the definition for its entry points. */
+  kindIcons?: ReadonlyMap<string, string> | undefined
   /** The frame's width and the host window's height, CSS px, as the host last reported them; undefined until then. */
   viewport: {width: number; height: number} | undefined
   /** Whether the person prefers reduced motion: present each frame without decorative movement. */

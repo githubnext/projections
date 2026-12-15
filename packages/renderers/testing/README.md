@@ -19,9 +19,8 @@ npm install --save-dev @githubnext/projections-sdk @playwright/test
 ```
 
 The tests run the native `projections` CLI: put it on `PATH` (a dev dependency
-on the CLI package does that under `npx`) or set `PROJECTIONS_CLI`. Node and
-Playwright are needed for the tests only; the CLI and your renderer don't need
-them.
+on the CLI package does that under `npx`) or set `PROJECTIONS_CLI`. Only the
+tests need Node and Playwright.
 
 ## Check every scenario
 
@@ -303,9 +302,10 @@ Build the bundle before the tests. The checks:
   the kit's `ValueChange`, `ValueText`, `SvgValueChange`, `ValueList`,
   `ChangePills`, `MatrixGrid` and graph cards add), nor a `<del>` or `<ins>`. A
   part drawn outside the item, such as a line on a card about a relationship
-  into it, names the items it shows with `changedValueOf(ids)`. Items the diff
-  doesn't draw, bare marks with no text of their own and aggregates such as a
-  fold are passed by.
+  into it, names the items it shows with `changedValueOf(ids)`. Items not drawn,
+  bare marks with no text and aggregates such as a fold are passed by.
+- `change-values`: In diff mode, no changed value is serialized JSON or a list
+  or object over 80 characters: write values with the kit's `formatValue`.
 
 ### Craft notes
 

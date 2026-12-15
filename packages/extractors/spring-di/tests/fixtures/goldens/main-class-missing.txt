@@ -1,0 +1,1 @@
+inputs.mainClass com.example.Missing is not on the application's runtime classpath

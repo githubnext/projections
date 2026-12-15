@@ -2,7 +2,7 @@
 // `settle` the state changes a render implies (a new subject starts over; a renderer's declared controls take the
 // definition's defaults). Both are pure, so React may render and discard a read; only `commit` keeps what one used.
 import {noChangesWords} from '@githubnext/projections-renderer-sdk/presentation'
-import {isControlValue, type AnnotationMark, type SummaryItem} from '@githubnext/projections-renderer-sdk/protocol'
+import {isControlValue, type AnnotationMark, type RendererOptions, type SummaryItem} from '@githubnext/projections-renderer-sdk/protocol'
 import type {RendererFrame} from '../frame.js'
 import {type ComparisonMode, type Side, twoPaneMode} from '../modes.js'
 import {type Variation, type ViewSubject, subjectRows, subjectVariation} from '../model.js'
@@ -195,6 +195,7 @@ export function createDerive(primitives: ProjectionPrimitives) {
   const rowFilter = createRowFilter()
   const payloadsOf = createRendererPayloads()
   const valuesOf = createControlValues(memos)
+  const frameOptions = byValue<RendererOptions>()
   const stageOf = createStageBinding(memos, primitives.stage)
   const rowsOf = memo(subjectRows)
   const variationOf = byValue<Variation | undefined>()
@@ -297,7 +298,9 @@ export function createDerive(primitives: ProjectionPrimitives) {
       latest().onAnnotationActivate?.({rowId, targets: row ? rowTargets(row, subject) : [], annotations: placed.byRow.get(rowId) ?? []})
     }
     const seek = (to: number) => playback().seek(to)
-    const stage = stageOf(payloads, controlValues, state.action, filter, interaction.anchors, selectedPath, annotationMarks)
+    const metrics = options.presentation?.rendererOptions?.metrics
+    const settingsForFrame = Array.isArray(metrics) ? frameOptions({...controlValues, metrics}) : controlValues
+    const stage = stageOf(payloads, settingsForFrame, state.action, filter, interaction.anchors, selectedPath, annotationMarks)
 
     const controller: ProjectionController = {
       subject,

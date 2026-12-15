@@ -6,7 +6,7 @@ This file guides you, a coding agent, to build a Projections projection for this
 
 ## Your task
 
-1. Check the CLI before you run `projections` yourself (a command, the viewer or an MCP server; the VS Code extension's tools use the CLI it bundles): `projections --version`, and use that installed `projections`; never build Projections from source to set up or view projections (only when you're working on Projections itself does its `AGENTS.md` say when a source build is needed). If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.6.0/docs/agents/install.md.
+1. Check the CLI before you run `projections` yourself (a command, the viewer or an MCP server; the VS Code extension's tools use the CLI it bundles): `projections --version`, and use that installed `projections`; never build Projections from source to set up or view projections (only when you're working on Projections itself does its `AGENTS.md` say when a source build is needed). If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.7.0-rc.1/docs/agents/install.md.
 2. Scaffold: `projections init <id>`, with a short ID for what the person wants to see (for example `service-map`). It writes the definition, a starter extractor in this project’s toolchain and the projections skill, which holds the guide below, in the skills directory the repository already uses (else `.agents/skills/`), and prints where. Tell the person where it went; if the repository keeps its skills somewhere else, pass `--skills-dir DIR`, and if they don’t want the skill, `--no-skill`. If you are Claude Code, or the person uses it, add `--claude` so Claude Code finds the skill too. Then run the repository’s own formatter and linter on the files it wrote, and install the renderer through the package registry the repository configures (“Make the files the repository’s own” below).
 3. Build the extractor and its renderer using the guide below, aiming for a picture a long-time maintainer recognizes as their codebase (see “Aim for recognition”). For a system characteristic of this codebase, write a custom renderer on the renderer kit (`projections init <id> --renderer custom`); built-ins suit standard systems such as Actions workflows, database schemas or package dependencies. Keep in `data` only facts about each item itself: a count or list of things elsewhere (“files importing this module”) or a line number makes an item modified on changes that didn’t touch it.
 4. Verify: `projections check -p <id> --trust` (or the `check` tool) passes. Fix everything it reports; don’t weaken the projection to make it pass.
@@ -1138,12 +1138,12 @@ width and in dark mode, and check:
 7. In the diff, is change color only on what changed, and does no change hue
    sit on another's fill?
 8. In the diff, does every modified item show the old and new value of each
-   field that changed, not only that it changed?
+   field that changed, not only that it changed, and never as JSON?
 9. Is every icon before a group's title or a card's kind word, never in a row?
 
 Fix what fails, redraw and check again before showing the person.
 `projections check` catches some of these: `touching`, `repeated-headers`,
-`status-bands`, `unchecked-surfaces`, `changes-shown` and `subject-icons` fail, and `chip-density`, `mixed-treatments` and `code-font` (code such as a path, `Class@method`, a `--flag`, a `snake_case` or dotted name, a `key:value` expression or a version in the sans font, or several words of prose in monospace) report craft notes as warnings (`code-font` only for a renderer of the definition's own, and never inside a font it declared with `font` or `valueFont`). Fix each note, or tell the person why you kept it.
+`status-bands`, `unchecked-surfaces`, `changes-shown`, `change-values` and `subject-icons` fail, and `chip-density`, `mixed-treatments` and `code-font` (code such as a path, `Class@method`, a `--flag`, a `snake_case` or dotted name, a `key:value` expression or a version in the sans font, or several words of prose in monospace) report craft notes as warnings (`code-font` only for a renderer of the definition's own, and never inside a font it declared with `font` or `valueFont`). Fix each note, or tell the person why you kept it.
 
 ### Comparator
 

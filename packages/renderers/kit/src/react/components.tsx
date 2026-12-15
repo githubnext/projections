@@ -13,7 +13,14 @@ import {
 import {BreakableText} from './breakable.js'
 import {type ChangeStatus, proseSpans} from '@githubnext/projections-schemas'
 import {rendererLimits} from '@githubnext/projections-renderer-sdk/protocol'
-import {identifier, keyed, variedBeyond, variedBeyondLabel, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {
+  changedValue,
+  identifier,
+  keyed,
+  variedBeyond,
+  variedBeyondLabel,
+  type EntityChange,
+} from '@githubnext/projections-renderer-sdk/presentation'
 import {arrowHead, arrowHeadLength, arrowHeadStyle} from '../arrowhead.js'
 import {LegendContext} from './legend-context.js'
 import {surfaceMark} from '../surfaces.js'
@@ -228,9 +235,18 @@ function fitWords(words: readonly string[], room: number | undefined, line: (wor
   while (fitted.length > 1 || (fitted.length === 1 && fitted[0] !== '')) {
     const index = fitted.length - 1
     const word = words[index]!
-    for (let keep = word.length - 1; keep >= 1; keep--) {
-      fitted[index] = `${word.slice(0, keep).trimEnd()}…`
-      if (line(fitted) <= room) return fitted
+    const characters = Array.from(word)
+    let low = 0
+    let high = characters.length
+    while (high - low > 1) {
+      const keep = Math.floor((low + high) / 2)
+      fitted[index] = `${characters.slice(0, keep).join('').trimEnd()}…`
+      if (line(fitted) <= room) low = keep
+      else high = keep
+    }
+    if (low) {
+      fitted[index] = `${characters.slice(0, low).join('').trimEnd()}…`
+      return fitted
     }
     if (fitted.length === 1) fitted[0] = ''
     else fitted.pop()
@@ -334,7 +350,7 @@ export function SvgChangeStatus({
       className="pk-svg-status"
       opacity={Math.min(1, emphasis)}
       aria-hidden={!isAnnounced(emphasis)}
-      {...(band ? surfaceMark('band') : {})}
+      {...surfaceMark(band ? 'band' : 'status')}
     >
       {cut && <title>{parts.map(part => part.label).join(', ')}</title>}
       {words.map((text, index) => {
@@ -343,7 +359,13 @@ export function SvgChangeStatus({
         return (
           <g key={part.status} className={`pk-status-part ${part.status}`} data-change-status={part.status}>
             <SvgIcon name={part.icon} x={left} y={y - svgIcon + 2} size={svgIcon} />
-            <text ref={index === 0 ? word : undefined} x={left + svgIcon + svgIconGap} y={y}>
+            <text
+              ref={index === 0 ? word : undefined}
+              x={left + svgIcon + svgIconGap}
+              y={y}
+              {...(part.explainsChange ? changedValue : {})}
+              data-projections-font={part.explainsChange ? 'text' : undefined}
+            >
               {text}
             </text>
           </g>

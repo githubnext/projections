@@ -1,3 +1,4 @@
+import type {ReactNode} from 'react'
 import {X} from 'lucide-react'
 import type {Evidence} from '@githubnext/projections-schemas'
 import type {ProjectionController} from '../../projection.js'
@@ -18,6 +19,24 @@ import type {ProjectionViewProps} from './props.js'
 /** A property value in one line: strings as written, everything else as JSON. */
 function propertyText(value: unknown): string {
   return typeof value === 'string' ? value : (json(value) ?? String(value))
+}
+
+/**
+ * A property value as it wraps: a string at its spaces, and JSON (which has none) also after each `,` and `:` and inside
+ * its brackets, so a line ends between values and never inside a word (`ObjectRegistry`). A word longer than the line
+ * still breaks, where it must.
+ */
+function PropertyValue({value, text}: {value: unknown; text: string}) {
+  if (typeof value === 'string') return text
+  const nodes: ReactNode[] = []
+  let at = 0
+  for (const part of text.split(/(?<=[,:[{])/u)) {
+    // Each break keyed by where it falls in the text.
+    if (at > 0) nodes.push(<wbr key={at} />)
+    nodes.push(part)
+    at += part.length
+  }
+  return nodes
 }
 
 /** The item's `data` properties, each selectable as a target with a property path. */
@@ -61,7 +80,9 @@ function Properties({
               }}
             >
               <span className="pj:break-words pj:font-mono pj:font-medium">{key}</span>
-              <span className="pj:line-clamp-3 pj:break-all pj:font-mono pj:text-muted-foreground">{text}</span>
+              <span className="pj:line-clamp-3 pj:break-words pj:font-mono pj:text-muted-foreground">
+                <PropertyValue value={value} text={text} />
+              </span>
               {count > 0 ? (
                 <span className="ph-property-annotation pj:inline-flex pj:h-4 pj:min-w-4 pj:items-center pj:justify-center pj:rounded-full pj:border pj:border-border pj:bg-muted pj:px-1 pj:text-[10px] pj:font-semibold pj:text-muted-foreground">
                   {count}

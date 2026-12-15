@@ -17,6 +17,16 @@ type Story = StoryObj<typeof meta>
 
 export const Api: Story = {name: 'API', ...rendererStory('api')}
 export const Architecture: Story = {name: 'Architecture', ...rendererStory('graph', 'architecture')}
+export const ArchitectureFacts: Story = {
+  name: 'Architecture: fact bands',
+  ...rendererStory('graph', 'architecture'),
+  args: {scenario: 'graph/go-request-flows-band'},
+}
+export const ArchitectureMetrics: Story = {
+  name: 'Architecture: card header metrics',
+  ...rendererStory('graph', 'architecture'),
+  args: {scenario: 'graph/architecture-metrics'},
+}
 export const CodeStatistics: Story = {name: 'Code statistics', ...rendererStory('code-statistics')}
 /** The table chart: sortable columns, a frozen first column and the changes as value pills. */
 export const CodeStatisticsTable: Story = {

@@ -4,7 +4,17 @@ import {identifier, keyed} from '@githubnext/projections-renderer-sdk/presentati
 import type {TransitionNode} from '../../graph-transition.js'
 import {cardFooterHeight} from '../../layout.js'
 import {cardTextMetrics} from '../../card-text.js'
-import {badgeMetrics, badgeRoom, badgeText, placeBadges, unionBadges, type CardAccent, type CardBadge} from '../../graph-canvas/badges.js'
+import {
+  badgeKeys,
+  badgeMetrics,
+  badgeRoom,
+  badgeText,
+  placeBadges,
+  unionBadges,
+  type CardAccent,
+  type CardBadge,
+} from '../../graph-canvas/badges.js'
+import {revisionMix} from './revision-mix.js'
 import type {Drawing} from './drawing.js'
 import {SvgIcon} from '../icons.js'
 import {isShown} from '../../policy/emphasis.js'
@@ -13,6 +23,12 @@ import {isShown} from '../../policy/emphasis.js'
 function pill(x: number, y: number, width: number): string {
   const r = badgeMetrics.height / 2
   return `M${x + r} ${y}H${x + width - r}A${r} ${r} 0 0 1 ${x + width - r} ${y + badgeMetrics.height}H${x + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`
+}
+
+/** A badge's text attributes: code is an identifier; words are centred on a pill and start where they are bare. */
+function textAttributes(prose: boolean, pilled: boolean) {
+  if (!prose) return identifier
+  return pilled ? {textAnchor: 'middle' as const} : {}
 }
 
 /**
@@ -25,20 +41,28 @@ export function CardBadges({node, drawing}: {node: TransitionNode; drawing: Draw
   const grow = props.badgeGrowth?.get(node.id)
   if (grow === undefined || grow === 0 || !props.badges) return null
   const [before, after] = [node.before, node.after].map(side => (side ? (props.badges!(side) ?? []) : []))
-  const top = node.height / 2 - (props.comparing ? cardFooterHeight : 0) - grow - badgeMetrics.gap
+  const section = props.sections?.get(node.id)
+  const footer = section?.footer ?? (props.comparing ? cardFooterHeight : 0)
+  const top = node.height / 2 - footer - (section?.height ?? 0) - grow - badgeMetrics.gap
   const left = -node.width / 2 + cardTextMetrics.inset
   const room = badgeRoom(node.width)
-  const group = (values: readonly CardBadge[], tone: (value: CardBadge) => string | undefined, opacity = 1, key = 'badges') => (
+  const group = (
+    values: readonly CardBadge[],
+    tone: (value: CardBadge, index: number) => string | undefined,
+    opacity = 1,
+    key = 'badges',
+  ) => (
     <g key={key} className="node-badges" opacity={opacity}>
       {keyed(placeBadges(values, room, props.textScale), badge => badge.text).map(([badgeKey, badge], index) => {
         const y = top + badge.row * badgeMetrics.row
-        const change = tone(values[index]!)
+        const change = tone(values[index]!, index)
         const x = left + badge.x
         const icon = badge.tone === 'highlight' ? badgeMetrics.icon + badgeMetrics.iconGap : 0
-        const inset = badge.tone === 'quiet' ? 0 : badgeMetrics.inset
+        const pilled = badge.tone === undefined || badge.tone === 'highlight'
+        const inset = pilled ? badgeMetrics.inset : 0
         return (
           <g key={badgeKey} className={`node-badge${badge.tone ? ` ${badge.tone}` : ''}${change ? ` ${change}` : ''}`}>
-            {badge.tone !== 'quiet' && <path className="node-badge-surface" d={pill(x, y, badge.width)} />}
+            {pilled && <path className="node-badge-surface" d={pill(x, y, badge.width)} />}
             {icon > 0 && (
               <SvgIcon
                 name="enforced"
@@ -48,12 +72,13 @@ export function CardBadges({node, drawing}: {node: TransitionNode; drawing: Draw
                 size={badgeMetrics.icon}
               />
             )}
-            {/* Words are centred: their pill is sized to the sans advance, which most text is narrower than. */}
+            {/* Words on a pill are centred: it is sized to the sans advance, which most text is narrower than. */}
+            {/* A caption reads as a card's kind does: a muted label (`pk-type-kind`). */}
             <text
-              className="node-badge-text pk-diff-text"
-              x={badge.prose ? x + inset + icon + (badge.width - 2 * inset - icon) / 2 : x + inset}
+              className={`node-badge-text pk-diff-text${badge.tone === 'caption' ? ' pk-type-kind' : ''}`}
+              x={badge.prose && pilled ? x + inset + icon + (badge.width - 2 * inset - icon) / 2 : x + inset}
               y={y + badgeMetrics.height / 2 + 4}
-              {...(badge.prose ? {textAnchor: 'middle'} : identifier)}
+              {...textAttributes(badge.prose, pilled)}
             >
               {badge.text}
             </text>
@@ -63,23 +88,28 @@ export function CardBadges({node, drawing}: {node: TransitionNode; drawing: Draw
     </g>
   )
   if (diff) {
-    const was = new Set(before!.map(badgeText)),
-      now = new Set(after!.map(badgeText))
+    // A badge is its caption and its text: the same words under another caption are another badge.
+    const was = new Set(badgeKeys(before!)),
+      now = new Set(badgeKeys(after!))
+    const united = unionBadges(before!, after!)
+    const keys = badgeKeys(united)
     // Only a modified card marks its badges: an added or removed card's change is the whole card.
     const marked = Boolean(node.before && node.after)
-    return group(unionBadges(before!, after!), value => {
-      if (!marked) return undefined
-      if (!was.has(badgeText(value))) return 'added'
-      return now.has(badgeText(value)) ? undefined : 'removed'
+    return group(united, (value, index) => {
+      const key = keys[index] ?? ''
+      if (!marked || (typeof value !== 'string' && value.tone === 'note')) return undefined
+      if (!was.has(key)) return 'added'
+      return now.has(key) ? undefined : 'removed'
     })
   }
   const same = before!.length === after!.length && before!.every((value, index) => badgeText(value) === badgeText(after![index]!))
   if (same || !node.before || !node.after) return group(node.after ? after! : before!, () => undefined)
-  // Mid-step both revisions' badges show, crossfading; settled, only the shown one is drawn.
+  // Mid-step both revisions' badges show, crossfading; settled, only the shown one is drawn (`revisionMix`).
+  const mix = revisionMix(node, props.progress)
   return (
     <>
-      {node.local < 1 && group(before!, () => undefined, 1 - node.local, 'before')}
-      {node.local > 0 && group(after!, () => undefined, node.local, 'after')}
+      {mix < 1 && group(before!, () => undefined, 1 - mix, 'before')}
+      {mix > 0 && group(after!, () => undefined, mix, 'after')}
     </>
   )
 }

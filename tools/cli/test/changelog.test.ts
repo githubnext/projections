@@ -47,6 +47,35 @@ test('a fragment names its section and holds one-line list items', () => {
   assert.deepEqual(parsed.fragment, {file: 'changelog.d/12.md', section: 'fixes', lines: ['- **A fix** (#12). Why.', '  - A detail.']})
 })
 
+test('release notes hold no text GitHub Actions masks, which would empty the release plan output', () => {
+  const masked = (line: string) => parseFragment('changelog.d/12.md', fragment('fixes', line)).problems.map(({line: at}) => at)
+  for (const line of [
+    '- **Keyed** (#12): sent as `Authorization: Bearer KEY`, as before.',
+    '- **Basic** (#12): `Authorization: Basic dXNlcjpwYXNzd29yZA==`.',
+    '- **Token** (#12): `Authorization: token abc`.',
+    '- **Header** (#12): `Authorization: Basic KEY`.',
+    '- **PAT** (#12): a `ghp_0123456789abcdef` in the log.',
+  ]) {
+    assert.deepEqual(masked(line), [5], line)
+  }
+  // Prose the runner left unmasked in v0.7.0-rc.1's plan.
+  for (const line of [
+    "- **Link** (#12): catch the link's token from a tab, and uses no token on any host.",
+    '- **Kit** (#12): basic renderers.',
+  ]) {
+    assert.deepEqual(masked(line), [], line)
+  }
+  const root = repository({}, `${changelog}\n- **Keyed** (#9): \`Authorization: Bearer KEY\`.\n`)
+  try {
+    assert.deepEqual(
+      changelogProblems(root).map(({file, line}) => [file, line]),
+      [['CHANGELOG.md', changelog.split('\n').length + 1]],
+    )
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
 test('a malformed fragment says what to fix, at its line', () => {
   const messages = (file: string, text: string) =>
     parseFragment(file, text).problems.map(({line, message}) => [line, message.split(':')[0]])

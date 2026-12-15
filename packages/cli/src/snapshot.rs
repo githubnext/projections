@@ -506,9 +506,25 @@ fn navigate(browser: &mut Browser, session: &str, url: &str, deadline: Instant) 
     Ok(())
 }
 
-/// Opens `url` and captures it once it has painted; returns the PNG and whether two consecutive captures matched.
+/// Has every process of the browser collect its garbage now (a critical memory-pressure notification), as a recording
+/// does before each frame's navigation. The browser keeps the renderer frame's process across those navigations, and
+/// the earlier frames' documents are garbage there that V8 doesn't collect as fast as a playback makes it: a three-step
+/// comparison at 12 frames a second ran the frame out of memory partway through, so it never painted.
+fn release_memory(browser: &mut Browser, session: &str, deadline: Instant) -> Result<()> {
+    browser.call(
+        "Memory.simulatePressureNotification",
+        json!({"level": "critical"}),
+        Some(session),
+        deadline,
+    )?;
+    Ok(())
+}
+
+/// Opens `url` and captures it once it has painted; returns the PNG and whether two consecutive captures matched. Each
+/// frame of a recording is one such navigation, so the previous frame's documents are released first (`release_memory`).
 fn shoot(browser: &mut Browser, session: &str, url: &str, options: &Capture) -> Result<(Vec<u8>, bool)> {
     let deadline = Instant::now() + options.timeout;
+    release_memory(browser, session, deadline)?;
     navigate(browser, session, url, deadline)?;
     wait_ready(browser, session, options, deadline)?;
     stable_capture(browser, session, options, deadline)

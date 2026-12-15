@@ -3,6 +3,7 @@ import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentati
 import {svgStatusWidth} from './svg-status.js'
 import {statusParts, type StatusPart} from './emphasis.js'
 import {cardIconRoom, hasIcon} from './card-icons.js'
+import {metricLayout, type CardMetrics} from './card-metrics.js'
 import {wrapCut, wrapText} from './wrap.js'
 import {cutKeepingEnd} from './cut.js'
 import {cardTextMetrics, cardWidthRange, subtitleMetrics, kindLineLength, titleLines} from './constants.js'
@@ -212,6 +213,8 @@ export interface GraphCardText {
   kindLabel?: ((kind: string) => string | undefined) | undefined
   /** A short code identifier right of the kind line, such as a version, cut to `cardTextMetrics.detailLength`. */
   detail?: ((entity: Entity) => string | undefined) | undefined
+  /** The card's header metrics in reading order (see `GraphCanvasProps.metrics`). */
+  metrics?: CardMetrics | undefined
   /** Whether an entity's label is human language, measured in semibold sans; otherwise it is measured as code. */
   prose?: ((entity: Entity) => boolean) | undefined
   /** A card's icon before its kind line (`GraphCanvasProps.icon`), which the kind line makes room for. */
@@ -245,6 +248,7 @@ export function graphCardWidth(row: EntityChange<Entity>, text: GraphCardText = 
   const details = sides.map(side => text.detail?.(side)).filter((value): value is string => Boolean(value))
   const detail = Math.max(0, ...details.map(value => cardTextWidth(detailText(value), 'mono', scale)))
   const iconRoom = hasIcon(row, text.icon) ? cardIconRoom : 0
+  const {reserve} = metricLayout(row, text.metrics, false, scale)
   let need = 0
   for (const entity of sides) {
     const style = text.prose?.(entity) ? 'label' : 'mono'
@@ -252,7 +256,7 @@ export function graphCardWidth(row: EntityChange<Entity>, text: GraphCardText = 
     const room = labelRoom(cardWidthRange.max, style === 'label', scale)
     const label = cardLabelWidth(entity.label, style, room, entity.kind === 'file' ? 1 : text.labelLines, scale)
     if (entity.kind === 'file') {
-      need = Math.max(need, m.fileInset + label + m.inset)
+      need = Math.max(need, m.fileInset + label + m.inset + reserve)
       continue
     }
     const kind = text.kindLine?.(entity) ?? entityKindLine(entity.kind, text.kindLabel?.(entity.kind))
@@ -261,14 +265,14 @@ export function graphCardWidth(row: EntityChange<Entity>, text: GraphCardText = 
       iconRoom +
       cardTextWidth(kind.text, kind.identifier ? 'mono' : 'prose', scale) +
       (note ? cardTextWidth(` · ${note}`, 'prose', scale) : 0)
-    need = Math.max(need, 2 * m.inset + Math.max(label, kindWidth + (detail ? m.detailGap + detail : 0)))
+    need = Math.max(need, 2 * m.inset + Math.max(label, kindWidth + (detail ? m.detailGap + detail : 0) + reserve))
   }
   if (text.comparing) {
     const parts = text.status?.(row) ?? statusParts(row)
     need = Math.max(need, 2 * m.inset + svgStatusWidth(parts, row, scale))
   }
   // An icon takes room of its own: the widest card is that much wider, so its text keeps the room it had.
-  return Math.min(cardWidthRange.max + Math.ceil(iconRoom), Math.max(cardWidthRange.min, Math.ceil(need / 4) * 4))
+  return Math.min(cardWidthRange.max + Math.ceil(iconRoom + reserve), Math.max(cardWidthRange.min, Math.ceil(need / 4) * 4))
 }
 
 /** The one width a graph's cards share: the widest any of its rows' text needs (see `graphCardWidth`). */

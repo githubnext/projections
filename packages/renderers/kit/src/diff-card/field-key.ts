@@ -1,7 +1,7 @@
 // A diff card's field key lines, and a phrased field's (`FieldLine.phrase`): the card a relationship comes from, the
 // phrase its kind declares for the field, then the change, as one sentence (`@acme/web requires ^5.1.0 → ^5.2.0`).
 
-import {fieldLineValues, type FieldLine} from '../diff/lines.js'
+import {fieldLineValues, summaryText, type FieldLine} from '../diff/lines.js'
 import {wrapCut, wrapText} from '../wrap.js'
 import {fieldValueLength, phrasedLeadWidth, presenceTone} from './field-presence.js'
 import type {CardLines} from './lines.js'
@@ -72,8 +72,15 @@ function phrasedLines(card: CardLines, field: FieldLine & {phrase: string}): Fie
  * the card, in words when it is prose and as an identifier otherwise, its change following.
  */
 export function fieldKeyLines(card: CardLines, field: FieldLine): FieldKeyLines {
-  // A summary says in words what changed, on one line, with no values to follow.
-  if (field.summary) return {lines: [[{text: field.key, tone: 'note'}]], identifier: false, withChange: true, gapAfter: 0}
+  // A summary says in words what changed, on one line, with no values to follow; one naming the paths that changed in
+  // a value (`details`) can run longer, so it wraps to the card.
+  if (field.summary) {
+    const text = summaryText(field)
+    const parts = field.details ? wrapped(card, text, Math.floor(card.width / card.prose)) : [text]
+    // Naming the paths that changed, the summary shows the change: a changed value, as a field's old and new values are.
+    const span = (part: string): DiffCardSpan => (field.details ? {text: part, tone: 'note', changed: true} : {text: part, tone: 'note'})
+    return {lines: parts.map(part => [span(part)]), identifier: false, withChange: true, gapAfter: 0}
+  }
   if (field.phrase !== undefined) return phrasedLines(card, {...field, phrase: field.phrase})
   const room = field.prose ? Math.floor(card.width / card.prose) : card.room
   const lines = wrapped(card, field.key, room).map((part): DiffCardSpan[] => [{text: part}])

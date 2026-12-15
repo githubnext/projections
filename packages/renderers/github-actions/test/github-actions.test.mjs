@@ -528,6 +528,12 @@ test('a matrix value that is an object reads as its keys and values, not JSON', 
   assert.notEqual(asText({a: 'b · c d'}), asText({a: 'b', c: 'd'}))
   assert.notEqual(asText({'a b': 'c'}), asText({a: 'b c'}))
   assert.notEqual(valueText({os: 'ubuntu'}), valueText('{os ubuntu}'))
+  // A list reads as its items, however deep, never as JSON or its shape, so lists that differ read differently.
+  assert.equal(asText(['ubuntu', '24.04', 'two words']), '[ubuntu, "24.04", "two words"]')
+  assert.notEqual(asText([[1]]), asText([[2]]))
+  assert.notEqual(asText([1]), asText(['1']))
+  assert.notEqual(asText(['a, b']), asText(['a', 'b']))
+  assert.equal(asText([{os: 'ubuntu'}, [1, 2]]), '[{os ubuntu}, [1, 2]]')
   assert.equal(asText('22'), '22')
   assert.equal(asText(22), '22')
 })

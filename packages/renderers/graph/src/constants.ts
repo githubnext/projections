@@ -34,6 +34,15 @@ export const listedKindFoldMinimum = 2
  */
 export const reachRowLimit = 12
 
+// architecture/dossier.ts
+
+/** How many calls away a card's **Reaches** looks for the outside systems a component reaches, unless the definition says. */
+export const defaultReachCalls = 5
+/** How many calls up a card's **Flags** looks for the flags its callers check, unless the definition says. */
+export const defaultFlagCalls = 3
+/** The most calls either fact can be set to look: past ten, a large service's call graph joins nearly every path. */
+export const factCallLimit = 10
+
 // dependencies/view.tsx
 
 /**

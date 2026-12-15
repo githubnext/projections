@@ -1,5 +1,6 @@
 //! Importing a revision's assets, and restoring each revision when they aren't part of it.
 
+use projections_extractor_dotnet_support::FIRST_RUN;
 use projections_extractor_nuget_dependencies::{collect, requires_trust};
 use projections_extractor_sdk::{Context, Failure, Output, canonical, testing};
 use serde_json::{Value, json};
@@ -68,6 +69,14 @@ fn explicit_assets_git_ignores_are_named_not_treated_as_missing() {
 fn restoring(root: &Path, inputs: Value, runs: Arc<Mutex<Vec<Vec<String>>>>) -> Context {
     testing::trusted(root, definition(inputs)).with_tools(move |call| {
         runs.lock().unwrap().push(call.argv.to_vec());
+        for (name, value) in FIRST_RUN {
+            assert_eq!(
+                call.environment.get(name).map(String::as_str),
+                Some(value),
+                "{name} for {:?}",
+                call.argv
+            );
+        }
         let stdout = match call.argv[1].as_str() {
             "nuget" => format!("global-packages: {}/.nuget/packages/\n", call.environment["DOTNET_CLI_HOME"]),
             "restore" => {

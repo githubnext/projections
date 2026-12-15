@@ -90,6 +90,8 @@ export interface StatusPart {
   icon: IconName
   /** The word, in sentence case (`Added`, or a domain's own such as `Replace`). */
   label: string
+  /** The label describes the actual change in prose, not just its classification. */
+  explainsChange?: boolean
 }
 
 /** A change's status as glyph-and-word parts: one, or two for a renamed and otherwise changed item. */

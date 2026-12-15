@@ -520,9 +520,9 @@ renderer-specific controls—unified into one menu model:
   Declared ranges open in a separate widget from their menu item ("Depth…").
 - **Definition defaults.** Projection definitions can provide
   `presentation: {highlighting?, changesOnly?, mode?, durationMs?, rendererOptions?}`
-  as initial values that viewers can still override. `rendererOptions` are
-  validated against declared controls, ignoring unknown IDs or invalid values
-  with a notice.
+  as viewer defaults. The host checks scalar options against declared controls
+  and reports invalid presets. It forwards `rendererOptions.metrics` arrays
+  directly to the renderer.
 
 ## Planned bars
 

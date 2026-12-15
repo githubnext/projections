@@ -1,0 +1,1 @@
+inputs.build must be gradle or maven, not ant

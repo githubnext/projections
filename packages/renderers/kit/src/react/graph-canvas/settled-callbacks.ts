@@ -99,11 +99,13 @@ export function useSettledCallbacks(props: GraphCanvasProps): GraphCanvasProps {
   return {
     ...props,
     detail: useSettled(props.detail, props, ofEntities),
+    metrics: useSettled(props.metrics, props, ofEntities),
     prose: useSettled(props.prose, props, ofEntities),
     kindLine: useSettled(props.kindLine, props, ofEntities),
     kindLabel: useSettled(props.kindLabel, props, ofKinds),
     describeStatus: useSettled(props.describeStatus, props, ofStatus),
     badges: useSettled(props.badges, props, ofEntities),
+    band: useSettled(props.band, props, ofEntities),
     subtitle: useSettled(props.subtitle, props, ofEntities),
     icon: useSettled(props.icon, props, ofEntities),
     accent: useSettled(props.accent, props, ofEntities),

@@ -38,6 +38,12 @@ extractors get, so `spring-di` runs for up to three minutes (180000 ms) unless
 the definition sets `execution.timeoutMs` (at most 3600000); give a first run,
 which downloads dependencies, the most.
 
+The built-in is composable: it is the default composition of the public
+[`spring-beans`](../spring-beans/README.md) library's passes, and this crate
+only describes it. A team's own conventions, such as a stereotype annotation or
+a company's `@Bean` factory pattern, are passes it adds in a small custom
+extractor; see [Extending](#extending).
+
 ## How it works
 
 Everything runs with the project's own toolchain, and Projections ships no
@@ -51,10 +57,10 @@ Spring and no third-party Java code:
    as its own build would. Test dependencies (Testcontainers, Spring Boot's
    Docker Compose support declared for tests) are never on the classpath.
    Dependencies resolve from the user's usual Gradle or Maven caches.
-2. **The helper** (`helper/`, about 1,000 lines of first-party Java) is compiled
-   from source with the project's own `javac` against that classpath, so it uses
-   the application's own Spring. The CLI ships the source, never a compiled
-   class.
+2. **The helper** ([`spring-beans/helper/`](../spring-beans/helper), about 1,600
+   lines of first-party Java) is compiled from source with the project's own
+   `javac` against that classpath, so it uses the application's own Spring. The
+   CLI ships the source, never a compiled class.
 3. **The application's main method runs** under a `SpringApplicationHook`, the
    mechanism Spring Boot's own AOT processing uses. The hook makes the
    application non-web (`spring.main.web-application-type=none`) and eager
@@ -69,7 +75,13 @@ Spring and no third-party Java code:
    request- or session-scoped targets, explicitly `@Lazy` beans) are resolved
    from their constructor, factory method and `@Autowired` members with the bean
    factory's own candidate selection, without creating them; those edges are
-   `derived`, the recorded ones `authoritative`.
+   `derived`, the recorded ones `authoritative`. The helper writes what it read
+   as the bean model: each bean's registration facts, the annotations on its
+   class and `@Bean` method, and its dependencies.
+5. **Passes draw the bean model**, in Rust: `select` keeps the beans `include`
+   asks for, `registrations` draws each one's service, registration and
+   implementation, `dependencies` its dependencies on the kept beans, and
+   `metadata` the versions, the main class and the limitations.
 
 ### Without services
 
@@ -117,9 +129,9 @@ generation run. When the context then reads a table that doesn't exist,
 extraction fails leading with the `inputs.properties` that lets Hibernate create
 the tables of the application's entities:
 `spring.jpa.properties.jakarta.persistence.schema-generation.database.action`,
-set to `create` (`helper/projections/spring/MissingSchema.java`). It says so
-only when the entity manager factory is Spring Boot's auto-configured one (which
-reads `spring.jpa.properties`), it had started before the failure, no
+set to `create` (`spring-beans/helper/projections/spring/MissingSchema.java`).
+It says so only when the entity manager factory is Spring Boot's auto-configured
+one (which reads `spring.jpa.properties`), it had started before the failure, no
 `HibernatePropertiesCustomizer` of the application's could change its settings,
 its schema generation is still off, and every `DataSource` is Spring Boot's own
 and connects to an in-memory database. The URL is the one each data source was
@@ -131,15 +143,16 @@ through a data source of its own (HikariCP's `dataSourceClassName`) has no known
 URL. Otherwise, or when any of this can't be read, the failure is Spring's own.
 
 The helper writes its diagnosis of any failure last, on the line after
-`Projections.Spring failure:` (`FAILURE_MARKER` in `src/constants.rs`), after
-whatever the application logged, so it survives a long stderr cut to its end.
-The extractor reports that line as its own error (`src/failure.rs`), which leads
-what it writes and is what a failure summary shows. The build's compiler
-warnings and notes can't stand in for it: they come after the error, and every
-Java compilation, the helper's and the Gradle build's, runs with `-nowarn` and
-`-XDsuppressNotes` (`QUIET_JAVAC`) so that they say nothing when it succeeds,
-and the Gradle build's compilations without the lint the build enables (`-Xlint`
-arguments and `options.deprecation`), which javac would report anyway.
+`Projections.Spring failure:` (`FAILURE_MARKER` in
+`spring-beans/src/constants.rs`), after whatever the application logged, so it
+survives a long stderr cut to its end. The extractor reports that line as its
+own error (`spring-beans/src/failure.rs`), which leads what it writes and is
+what a failure summary shows. The build's compiler warnings and notes can't
+stand in for it: they come after the error, and every Java compilation, the
+helper's and the Gradle build's, runs with `-nowarn` and `-XDsuppressNotes`
+(`QUIET_JAVAC`) so that they say nothing when it succeeds, and the Gradle
+build's compilations without the lint the build enables (`-Xlint` arguments and
+`options.deprecation`), which javac would report anyway.
 
 Running `main` and refreshing the context run application code (constructors,
 `@PostConstruct`, `@Bean` methods, auto-configuration), so the extractor
@@ -207,6 +220,65 @@ parameter name reflection made up (`arg0`, when the class was compiled without
 - A Maven `project` builds with `-f <project>/pom.xml`: sibling modules resolve
   from the local repository, as they do for `mvn -f`.
 
+## Extending
+
+The built-in draws what Spring knows. A team's own conventions are often where a
+change's meaning is: a stereotype annotation that says which bounded context a
+service belongs to (`@UseCase(context = "refunds")`), or a company's `@Bean`
+factory pattern that builds a client of another team's service
+(`@RemoteClient(service = "fx-rates")`). Spring registers those beans like any
+other, so the built-in draws them, but it can't know what the annotations mean.
+
+Encode the convention as a pass of your own. The helper records every annotation
+on a bean's class and `@Bean` method (with the annotations those are annotated
+with, and each attribute as Spring merges it) in the bean model, so a pass reads
+them without starting the application again. The extension is a custom
+extractor: a small Rust program that runs the library's `main` with the default
+composition and your pass. It draws every item the built-in draws, under the
+same IDs, plus what your pass adds:
+
+```rust
+use projections_extractor_spring_beans::{PASS_REGISTRATIONS, Pass, defaults, registration_id};
+use serde_json::json;
+
+fn main() -> std::process::ExitCode {
+    // `@UseCase(context = "refunds")`: the bean belongs to its bounded context's module.
+    let contexts = Pass::new("contexts", |container| {
+        let modules: Vec<(String, String)> = (container.model.beans.iter())
+            .filter_map(|bean| {
+                let context = bean.annotation("com.example.UseCase")?.text("context")?;
+                Some((registration_id(&bean.name), context.to_owned()))
+            })
+            .collect();
+        for (id, module) in modules {
+            if let Some(registration) = container.entities.get_mut(&id) {
+                registration["data"]["module"] = json!(module);
+            }
+        }
+        Ok(())
+    });
+    projections_extractor_spring_beans::main(defaults().after(PASS_REGISTRATIONS, [contexts]))
+}
+```
+
+```json
+{
+  "id": "beans",
+  "extractor": {
+    "command": ["cargo", "run", "--quiet", "--manifest-path", "tools/beans/Cargo.toml"],
+    "sources": ["tools/beans"]
+  },
+  "renderer": "dependency-injection",
+  "inputs": { "project": "services/orders" },
+  "execution": { "timeoutMs": 300000, "network": true, "environment": ["JAVA_HOME"] }
+}
+```
+
+The [`spring-beans` README](../spring-beans/README.md) describes the bean model,
+the passes and the drawing utilities, and the complete example its extension
+conformance test runs: the stereotype, the company's `@RemoteClient` factory
+convention and a platform library's beans kept as the application's own.
+
 ## Validation
 
 `tests/fixtures/app` is one sample application with a Gradle build on Spring
@@ -228,6 +300,20 @@ It passed on macOS arm64 with Temurin JDK 21.0.13, Gradle 9.8.2 and Maven
 3.9.16, and on Linux x64 with Temurin JDK 27.0.1, Gradle 9.9.3 and Maven 3.9.11
 (Spring Boot 4.1.2 and 3.5.16). `tests/fixtures/spring.json` is the Gradle
 build's extraction, imported by the Rust tests.
+
+`tests/output.rs` pins what the built-in writes in `tests/fixtures/goldens`,
+byte for byte: the extraction or failure, and the diagnostics, for each input
+and each way a tool can answer (a failed or missing build, JDK or helper). With
+`PROJECTIONS_NATIVE_SPRING=1` it also builds and runs the fixture application
+with Gradle and Maven, with and without the overlays, and pins each extraction
+or failure, and the bean model the helper writes for the Gradle build
+(`gradle.model.json`), which the default passes draw as `gradle.json` in every
+run, without a JDK. `PROJECTIONS_UPDATE_GOLDEN=1` rewrites them:
+
+```sh
+cargo test -p projections-extractor-spring-di
+PROJECTIONS_NATIVE_SPRING=1 cargo test -p projections-extractor-spring-di --test output
+```
 
 The fixture's builds resolve dependencies and plugins from Maven Central and the
 Gradle Plugin Portal for now. Microsoft's package feed proxy has a planned Maven

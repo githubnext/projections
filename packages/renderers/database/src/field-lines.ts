@@ -1,6 +1,6 @@
 // A row's other changed fields as change lines, and which lines the row already shows.
 import type {Entity} from '@githubnext/projections-schemas'
-import {fieldChanges, formatValue, type FieldStatus} from '@githubnext/projections-renderer-kit'
+import {changedDetails, detailsText, fieldChanges, formatChange, formatValue, type FieldStatus} from '@githubnext/projections-renderer-kit'
 import type {ChangeLine} from './change-lines.js'
 import {fieldLabel} from './field-labels.js'
 
@@ -40,10 +40,12 @@ export function otherFields(before: Entity, after: Entity, said: readonly string
         const line = {key: `field-${change.key}`, word: `${label.start} ${changed}`, phrase: `${label.phrase} ${changed}`}
         if (change.status === 'added') return {...line, after: fieldValue(change.after)}
         if (change.status === 'removed') return {...line, before: fieldValue(change.before)}
-        // Values that read alike though they differ (`null` and `"null"`) are told apart as JSON.
+        // Values too deep or long to write name the paths that changed in them; values that read alike though they
+        // differ (`null` and `"null"`) are told apart as the kit tells them (`formatChange`), never as JSON.
+        const details = changedDetails(change.before, change.after)
+        if (details) return {...line, word: `${label.start} ${detailsText(details)}`, phrase: `${label.phrase} ${detailsText(details)}`}
         const [was, now] = [fieldValue(change.before), fieldValue(change.after)]
-        const alike = was === now
-        return {...line, before: alike ? JSON.stringify(change.before) : was, after: alike ? JSON.stringify(change.after) : now}
+        return was === now ? {...line, ...formatChange(change.before, change.after)} : {...line, before: was, after: now}
       })
   )
 }

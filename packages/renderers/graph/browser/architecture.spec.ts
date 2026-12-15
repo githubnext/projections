@@ -746,6 +746,23 @@ for (const colorMode of ['light', 'dark'] as const) {
       })
       const card = renderer.frame.locator('[data-entity-id="func:(*example.com/shop/internal/api.Handler).getOrder"]')
       await expect(card).toHaveAttribute('data-change', status)
+      const modified = renderer.frame.locator('.graph-node[data-entity-id$=".createOrder"]')
+      const palette = await modified.evaluate(node => {
+        const probe = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+        node.append(probe)
+        const color = (token: string) => {
+          probe.style.fill = `var(${token})`
+          return getComputedStyle(probe).fill
+        }
+        const result = {edge: color('--amber-border'), foot: color('--amber-soft'), facts: color('--inset')}
+        probe.remove()
+        return result
+      })
+      await expect(modified.locator('.node-emphasis').first()).toHaveCSS('fill', 'none')
+      await expect(modified.locator('.node-emphasis-edge')).toHaveCSS('stroke', palette.edge)
+      await expect(modified.locator('.node-footer-rule')).toHaveCSS('stroke', palette.edge)
+      await expect(modified.locator('.node-footer-band')).toHaveCSS('fill', palette.foot)
+      await expect(modified.locator('.node-section-fill')).toHaveCSS('fill', palette.facts)
       const band = card.locator('.node-section-fill')
       const fill = await band.evaluate(element => getComputedStyle(element).fill)
       const channels = fill.match(/\d+/gu)?.map(Number) ?? []

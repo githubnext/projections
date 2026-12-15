@@ -72,12 +72,12 @@ function phrasedLines(card: CardLines, field: FieldLine & {phrase: string}): Fie
  * the card, in words when it is prose and as an identifier otherwise, its change following.
  */
 export function fieldKeyLines(card: CardLines, field: FieldLine): FieldKeyLines {
-  // A summary says in words what changed, wrapped to the card, with no values to follow.
+  // A summary says in words what changed, on one line, with no values to follow; one naming the paths that changed in
+  // a value (`details`) can run longer, so it wraps to the card.
   if (field.summary) {
-    const lines = wrapped(card, summaryText(field), Math.floor(card.width / card.prose)).map((part): DiffCardSpan[] => [
-      {text: part, tone: 'note'},
-    ])
-    return {lines, identifier: false, withChange: true, gapAfter: 0}
+    const text = summaryText(field)
+    const parts = field.details ? wrapped(card, text, Math.floor(card.width / card.prose)) : [text]
+    return {lines: parts.map((part): DiffCardSpan[] => [{text: part, tone: 'note'}]), identifier: false, withChange: true, gapAfter: 0}
   }
   if (field.phrase !== undefined) return phrasedLines(card, {...field, phrase: field.phrase})
   const room = field.prose ? Math.floor(card.width / card.prose) : card.room

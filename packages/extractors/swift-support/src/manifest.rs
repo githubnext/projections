@@ -7,6 +7,8 @@ pub mod dump;
 mod requirement;
 pub mod statics;
 
+use projections_extractor_sdk::redaction::without_credentials;
+
 pub use requirement::Requirement;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -94,6 +96,8 @@ impl Condition {
 
 /// SwiftPM's identity for a package at `location`, a URL or a path.
 pub fn identity(location: &str) -> String {
+    // A URL with no path (`https://token@host`) would otherwise name the package by its credentials.
+    let location = without_credentials(location);
     let trimmed = location.trim_end_matches('/');
     let last = trimmed.rsplit(['/', '\\', ':']).next().unwrap_or(trimmed);
     last.strip_suffix(".git").unwrap_or(last).to_lowercase()

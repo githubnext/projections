@@ -120,7 +120,7 @@ impl Declared<'_> {
         let shown = without_credentials(range);
         let mut data = json!({"type":kind,"version":shown});
         if let Some(resolved) = resolved {
-            data["resolved"] = json!(resolved);
+            data["resolved"] = json!(without_credentials(&resolved));
         }
         if key != target_name {
             data["alias"] = json!(key);

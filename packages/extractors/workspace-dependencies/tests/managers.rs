@@ -858,6 +858,27 @@ fn a_specifier_s_credentials_are_in_neither_its_version_nor_its_label() {
     );
 }
 
+#[test]
+fn bun_s_authenticated_versions_lose_their_credentials_in_data_and_ids() {
+    let url = "git+https://canary-bun@git.example.test/tool.git";
+    let scratch = Scratch::new(
+        "bun-credentials",
+        &[
+            ("package.json", &format!(r#"{{"name":"app","dependencies":{{"tool":"{url}#v1"}}}}"#)),
+            (
+                "bun.lock",
+                &format!(
+                    r#"{{"lockfileVersion": 1, "workspaces": {{"": {{"name": "app", "dependencies": {{"tool": "{url}#v1"}}}}}}, "packages": {{"tool": ["tool@{url}#abc123", {{}}, "abc123"]}}}}"#
+                ),
+            ),
+        ],
+    );
+    let extraction = extract(&scratch.0, json!({})).unwrap();
+    let text = extraction.to_string();
+    assert!(!text.contains("canary-bun"), "{text}");
+    assert!(text.contains("git+https://git.example.test/tool.git#abc123"), "{text}");
+}
+
 /// A workspace whose `ui` member declares `ui` (its manifest's text) beside `reports` and `db`.
 fn lined_workspace(name: &str, ui: &str) -> Scratch {
     Scratch::new(

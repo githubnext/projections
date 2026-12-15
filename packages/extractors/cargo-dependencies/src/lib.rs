@@ -116,24 +116,31 @@ fn cargo(root: &Path, d: &Value, cx: &Context) -> Result<Value> {
             place,
         });
     }
-    let identities = package_identities(&packages)?;
+    // Two copies whose sources differ only in their credentials are one package once those are dropped: both of
+    // Cargo's IDs name its node.
+    let mut unique: Vec<Package> = vec![];
+    let mut aliases = vec![];
+    for package in packages {
+        let raw = package.id;
+        let at = match unique.iter().position(|kept| kept.same(&package)) {
+            Some(at) => at,
+            None => {
+                unique.push(package);
+                unique.len() - 1
+            }
+        };
+        aliases.push((raw, at));
+    }
+    let identities = package_identities(&unique)?;
     let mut ids = BTreeMap::new();
-    let mut nodes = vec![];
-    for (
-        Package {
-            id: package_id,
-            name,
-            version,
-            source,
-            ..
-        },
-        id,
-    ) in packages.iter().zip(identities)
-    {
+    for (raw, at) in aliases {
         ensure!(
-            ids.insert((*package_id).to_owned(), id.clone()).is_none(),
+            ids.insert(raw.to_owned(), identities[at].clone()).is_none(),
             "Duplicate Cargo package ID"
         );
+    }
+    let mut nodes = vec![];
+    for (Package { name, version, source, .. }, id) in unique.iter().zip(identities) {
         nodes.push(json!({"id":id,"kind":"package","label":name,"data":{"name":name,"version":version,"source":source},"confidence":"authoritative"}));
     }
     object(&model["resolve"], "Cargo resolve (a resolved metadata graph is required)")?;
@@ -347,6 +354,13 @@ struct Package<'a> {
     version: &'a str,
     source: Cow<'a, str>,
     place: String,
+}
+
+impl Package<'_> {
+    /// Whether `other` is the same package: its name, version, source and place, whatever Cargo's ID says.
+    fn same(&self, other: &Package) -> bool {
+        self.name == other.name && self.version == other.version && self.source == other.source && self.place == other.place
+    }
 }
 
 /// `directory` relative to `workspace`, with `/` separators; `..` segments when it

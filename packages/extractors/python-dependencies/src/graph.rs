@@ -177,12 +177,9 @@ pub(crate) fn build(projects: &[Project], lockfile: Option<&Lockfile>) -> Result
             data["buildBackend"] = json!(backend);
         }
         if let Some(requires) = &project.build_requires {
-            data["buildRequires"] = json!(
-                requires
-                    .iter()
-                    .map(|requirement| without_credentials(requirement))
-                    .collect::<Vec<_>>()
-            );
+            // Sorted and deduplicated as shown, so a rotated credential never reorders them.
+            let shown: BTreeSet<_> = requires.iter().map(|requirement| without_credentials(requirement)).collect();
+            data["buildRequires"] = json!(shown);
         }
         let mut entity = json!({"id":id,"kind":"project","label":label,"data":data,"confidence":"authoritative"});
         if let Some(manifest) = &project.manifest {

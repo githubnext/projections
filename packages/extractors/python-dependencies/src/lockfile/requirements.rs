@@ -150,7 +150,10 @@ fn lines(file: &str, text: &str) -> (Vec<Pin>, Vec<String>, Vec<String>) {
                 .split_once([' ', '='])
                 .map_or((option, ""), |(flag, value)| (flag, value.trim()));
             match flag {
+                // A remote requirements file isn't the revision's to read.
+                "r" | "-requirement" if value.contains("://") => skipped.push(line.to_owned()),
                 "r" | "-requirement" => includes.push(relative(file, value)),
+                _ if flag.starts_with('r') && value.is_empty() && flag.contains("://") => skipped.push(line.to_owned()),
                 _ if flag.starts_with('r') && value.is_empty() => includes.push(relative(file, &flag[1..])),
                 "e" | "-editable" => skipped.push(line.to_owned()),
                 // Constraints, indexes and other options aren't requirements.
@@ -256,7 +259,7 @@ mod tests {
             &["requirements.txt".into()],
             &read(&[(
                 "requirements.txt",
-                "-e git+https://canary-python@git.example.test/a.git#egg=a\ntool @ https://user:canary-python@files.example.test/tool.whl\n",
+                "-e git+https://canary-python@git.example.test/a.git#egg=a\ntool @ https://user:canary-python@files.example.test/tool.whl\n-r https://user:canary-python@files.example.test/base.txt\n",
             )]),
         )
         .unwrap();
@@ -264,7 +267,8 @@ mod tests {
             lockfile.skipped,
             [
                 json!(["requirements.txt", "-e git+https://git.example.test/a.git#egg=a"]),
-                json!(["requirements.txt", "tool @ https://files.example.test/tool.whl"])
+                json!(["requirements.txt", "tool @ https://files.example.test/tool.whl"]),
+                json!(["requirements.txt", "-r https://files.example.test/base.txt"])
             ]
         );
     }

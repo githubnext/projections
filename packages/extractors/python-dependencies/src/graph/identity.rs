@@ -44,14 +44,45 @@ pub(super) fn identities(packages: &[Locked], reached: &BTreeMap<usize, BTreeSet
             named.entry(format!("package:{name}@{suffix}")).or_default().push(index);
         }
         for (id, copies) in named {
+            // Sources that differ only in their credentials read the same once those are dropped, so copies that would
+            // still share an ID are numbered in the order above.
+            let mut taken: BTreeMap<String, usize> = BTreeMap::new();
             for index in &copies {
                 let source = packages[*index].source.as_deref().filter(|_| copies.len() > 1);
-                ids.insert(
-                    *index,
-                    source.map_or_else(|| id.clone(), |source| format!("{id}@{}", without_credentials(source))),
-                );
+                let base = source.map_or_else(|| id.clone(), |source| format!("{id}@{}", without_credentials(source)));
+                let count = taken.entry(base.clone()).or_default();
+                *count += 1;
+                ids.insert(*index, if *count == 1 { base } else { format!("{base}#{count}") });
             }
         }
     }
     ids
+}
+
+#[cfg(test)]
+mod tests {
+    use super::identities;
+    use crate::model::Locked;
+    use std::collections::{BTreeMap, BTreeSet};
+
+    #[test]
+    fn copies_whose_sources_differ_only_in_credentials_get_their_own_ids() {
+        let locked = |version: &str, source: &str| Locked {
+            name: "tool".into(),
+            label: "tool".into(),
+            version: version.into(),
+            source: Some(source.into()),
+            ..Locked::default()
+        };
+        let packages = [
+            locked("2.0.0", "https://pypi.example.test/simple"),
+            locked("1.0.0", "https://pypi.example.test/simple"),
+            locked("1.0.0", "https://canary-one@files.example.test/simple"),
+            locked("1.0.0", "https://canary-two@files.example.test/simple"),
+        ];
+        let reached: BTreeMap<usize, BTreeSet<String>> = (0..packages.len()).map(|index| (index, BTreeSet::new())).collect();
+        let ids: BTreeSet<String> = identities(&packages, &reached).into_values().collect();
+        assert_eq!(ids.len(), 4, "{ids:?}");
+        assert!(ids.iter().all(|id| !id.contains("canary")), "{ids:?}");
+    }
 }

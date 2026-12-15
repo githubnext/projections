@@ -91,6 +91,52 @@ fn a_git_sources_credentials_are_in_neither_its_id_nor_its_data() {
 }
 
 #[test]
+fn copies_whose_sources_differ_only_in_credentials_are_one_package() {
+    let scratch = tempfile::tempdir().unwrap();
+    let source = |token: &str| format!("git+https://{token}@example.test/o/tool?rev=1#0123456789");
+    let (one, two) = (
+        format!("{}#tool@0.1.0", source("canary-one")),
+        format!("{}#tool@0.1.0", source("canary-two")),
+    );
+    let metadata = json!({
+        "version": 1,
+        "workspace_root": "/checkout",
+        "workspace_members": ["path+file:///checkout#app@0.1.0"],
+        "packages": [
+            {"id": "path+file:///checkout#app@0.1.0", "name": "app", "version": "0.1.0", "source": null, "manifest_path": "/checkout/Cargo.toml"},
+            {"id": one, "name": "tool", "version": "0.1.0", "source": source("canary-one")},
+            {"id": two, "name": "tool", "version": "0.1.0", "source": source("canary-two")}
+        ],
+        "resolve": {"nodes": [
+            {"id": "path+file:///checkout#app@0.1.0", "deps": [
+                {"name": "tool", "pkg": one, "dep_kinds": [{"kind": null, "target": null}]},
+                {"name": "tool", "pkg": two, "dep_kinds": [{"kind": "dev", "target": null}]}
+            ]},
+            {"id": one, "deps": []},
+            {"id": two, "deps": []}
+        ]}
+    });
+    fs::write(scratch.path().join("metadata.json"), metadata.to_string()).unwrap();
+    let definition = json!({"id": "deps", "extractor": "cargo-dependencies", "inputs": {"metadataPath": "metadata.json"}});
+    let cx = projections_extractor_sdk::testing::context(scratch.path(), definition.clone());
+    let extraction = cargo(scratch.path(), &definition, &cx).unwrap();
+    assert!(!extraction.to_string().contains("canary-"), "{extraction}");
+    let tool = format!("cargo:tool:{}@0.1", percent("git+https://example.test/o/tool"));
+    let entities: Vec<&str> = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(entities, ["cargo:app:local", tool.as_str()]);
+    let edges = extraction["relationships"].as_array().unwrap();
+    assert!(
+        !edges.is_empty() && edges.iter().all(|edge| edge["to"] == tool.as_str()),
+        "{edges:?}"
+    );
+}
+
+#[test]
 fn local_packages_sharing_a_name_are_told_apart_by_their_directory() {
     let ids = package_identities(&[local("util", "crates/a/util"), local("util", "crates/b/util"), local("app", ".")]).unwrap();
     assert_eq!(

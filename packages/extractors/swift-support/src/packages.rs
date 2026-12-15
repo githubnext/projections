@@ -124,6 +124,12 @@ mod tests {
             "https://user:canary-swift@git.example.test/kit.git".into(),
             None,
         );
+        externals.declare(
+            &crate::identity("https://canary-swift@bare.example.test"),
+            "repository",
+            "https://canary-swift@bare.example.test".into(),
+            None,
+        );
         let written = serde_json::to_string(&externals.entities()).unwrap();
         assert!(!written.contains("canary-swift"), "{written}");
         assert!(written.contains("https://git.example.test/kit.git") && written.contains("https://git.example.test/tool.git"));

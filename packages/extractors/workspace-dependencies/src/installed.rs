@@ -121,15 +121,25 @@ pub(crate) fn identities(installed: &[Installed], reached: &BTreeSet<usize>, dec
             })
             .expect("a name has an installed package");
         ids.insert(primary, format!("package:{name}"));
-        let lines: BTreeSet<String> = indexes.iter().map(|i| compatible_line(&installed[*i].version)).collect();
+        // Bun can record an authenticated Git or tarball URL as a version: IDs use it without its credentials.
+        let shown = |index: usize| without_credentials(&installed[index].version).into_owned();
+        let lines: BTreeSet<String> = indexes.iter().map(|i| compatible_line(&shown(*i))).collect();
+        let mut taken = BTreeSet::from([format!("package:{name}")]);
         for index in indexes.iter().copied().filter(|index| *index != primary) {
-            let version = &installed[index].version;
+            let version = shown(index);
             let suffix = if lines.len() == indexes.len() {
-                compatible_line(version)
+                compatible_line(&version)
             } else {
-                version.clone()
+                version
             };
-            ids.insert(index, format!("package:{name}@{suffix}"));
+            // Versions that differ only in their credentials are numbered, in the lockfile's order.
+            let base = format!("package:{name}@{suffix}");
+            let id = (1..)
+                .map(|n| if n == 1 { base.clone() } else { format!("{base}#{n}") })
+                .find(|id| !taken.contains(id))
+                .expect("an unused ID");
+            taken.insert(id.clone());
+            ids.insert(index, id);
         }
     }
     ids
@@ -151,7 +161,7 @@ impl Transitive<'_> {
         for index in self.reached {
             let package = &self.installed[*index];
             let from = &self.ids[index];
-            let mut data = json!({"name":package.name,"version":package.version});
+            let mut data = json!({"name":package.name,"version":without_credentials(&package.version)});
             if let Some(source) = package.sources.first() {
                 data["source"] = source.to_json();
             }

@@ -274,12 +274,12 @@ test("a modified card names the data changes it doesn't mark itself in plain wor
   )
   const listed = comparisonModel(listBefore, listAfter, await engine.compare(listBefore, listAfter)).entities[0]
   assert.deepEqual(cardChanges(listed, [], 'en'), [
-    {key: 'args', before: '[a, b]', after: '[c, d, e]', prose: true, members: {added: ['c', 'd', 'e'], removed: ['a', 'b']}},
+    {key: 'args', before: '["a", "b"]', after: '["c", "d", "e"]', prose: true, members: {added: ['c', 'd', 'e'], removed: ['a', 'b']}},
     {key: 'payload[1].type', before: 'string', after: 'number'},
     {
       key: 'suggests',
-      before: '[illuminate/http, league/flysystem, symfony/mime]',
-      after: '[illuminate/http, illuminate/image, league/flysystem, symfony/mime]',
+      before: '["illuminate/http", "league/flysystem", "symfony/mime"]',
+      after: '["illuminate/http", "illuminate/image", "league/flysystem", "symfony/mime"]',
       prose: true,
       members: {added: ['illuminate/image'], removed: []},
     },

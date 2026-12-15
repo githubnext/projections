@@ -1688,8 +1688,8 @@ test('change-values fails a changed value drawn as JSON or as a structure past a
   assert.match(failing.details[2], /a list or object over 80 characters/u)
   const [passing] = await runChecks(
     driver([
-      {id: 'run', text: '[web, api] → [web, api, db]'},
-      {id: 'run', text: '{ cpu: 2, memory: 4Gi }'},
+      {id: 'run', text: '["web", "api"] → ["web", "api", "db"]'},
+      {id: 'run', text: '{ cpu: 2, memory: "4Gi" }'},
       {id: 'run', text: '[1, "1"]'},
       {id: 'run', text: 'signatures details changed: [0].parameters[0].type.union'},
       // Text the item's data holds as a string is the author's, JSON or not, whole or cut.

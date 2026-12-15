@@ -298,7 +298,7 @@ export const checkDescriptions: Record<CheckId, string> = {
     "In diff mode, every changed value the renderer draws (an `<ins>` or `<del>`, a kit pill's side, a part marked `data-projections-changed-value`) reads as a value. " +
     'It is never serialized JSON (compact JSON of an object or of lists inside a list, `{"` or `[{`, or JSON holding a list or object inside another), and never a list or object written out (in brackets or braces) longer than 80 characters. ' +
     "Text an item's label or data holds as a string is the author's and passes as it is. " +
-    "Write values as the kit's `formatValue` does: a scalar as itself, a short list or flat object as a literal (`[web, api]`, `{ cpu: 2 }`), and anything deeper or longer by the paths that changed in it (`changedDetails`: `details changed: signatures[0].returns`).",
+    'Write values as the kit\'s `formatValue` does: a scalar as itself, a short list or flat object as a literal (`["web", "api"]`, `{ cpu: 2 }`), and anything deeper or longer by the paths that changed in it (`changedDetails`: `details changed: signatures[0].returns`).',
   'code-font':
     'Advice: monospace for code, the UI font for words. Reported for text in the UI font that holds code, a token that is ' +
     'a path (`/api/embeds/{embed}`, `./src`, `src/app/main.ts`, `a/b/c`, `@scope/name`), a handler or package reference ' +

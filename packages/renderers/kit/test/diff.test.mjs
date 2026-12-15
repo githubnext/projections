@@ -183,11 +183,11 @@ test('field changes compare values structurally and show them verbatim', () => {
 })
 
 test('a changed value is a short literal, its shape or the paths that changed in it, never JSON', () => {
-  // Scalars as themselves; short lists and flat objects as literals, a string quoted only where it would read as another value.
+  // Scalars as themselves; short lists and flat objects as literals, as code writes them: strings quoted, keys in order.
   assert.equal(formatValue(3), '3')
-  assert.equal(formatValue(['web', 'api']), '[web, api]')
+  assert.equal(formatValue(['web', 'api']), '["web", "api"]')
   assert.equal(formatValue([1, '1', 'two words']), '[1, "1", "two words"]')
-  assert.equal(formatValue({cpu: 2, memory: '4Gi', 'max age': null}), '{ cpu: 2, memory: 4Gi, "max age": null }')
+  assert.equal(formatValue({memory: '4Gi', cpu: 2, 'max age': null}), '{ cpu: 2, "max age": null, memory: "4Gi" }')
   assert.equal(formatValue({}), '{}')
   // Deeper or longer: its shape, never JSON.
   assert.equal(formatValue([{name: 'a'}]), 'list of 1 item')
@@ -195,7 +195,7 @@ test('a changed value is a short literal, its shape or the paths that changed in
   assert.equal(formatValue(Array.from({length: 40}, (_, index) => `package-${index}`)), 'list of 40 items')
   assert.equal(valueLiteral({a: [1]}), undefined)
   // Values that read alike are told apart by quoting the string, never by writing the list or object as JSON.
-  assert.deepEqual(formatChange(['web'], '[web]'), {before: '[web]', after: '"[web]"'})
+  assert.deepEqual(formatChange(['web'], '["web"]'), {before: '["web"]', after: '"[\\"web\\"]"'})
   // A contract change under the same signature text: the paths that changed, not the signatures as JSON.
   const signature = members => [{parameters: [{name: 'mode', type: {text: 'Mode', union: members}}], returns: {text: 'void'}}]
   const was = signature([{text: '"fast"'}, {text: '"safe"'}]),
@@ -238,7 +238,7 @@ test('a field only one revision has is added or removed, never a change from or 
     {key: 'indirect', source: 'data', before: true, after: undefined, status: 'removed'},
   ])
   assert.deepEqual(fieldLines({id: 'r', status: 'modified', before, after}), [
-    {key: 'calls', after: '[WithProperties]', members: {added: ['WithProperties'], removed: []}},
+    {key: 'calls', after: '["WithProperties"]', members: {added: ['WithProperties'], removed: []}},
     {key: 'indirect', before: 'true'},
   ])
   assert.deepEqual(fieldLine('version', null, '2'), {key: 'version', before: 'null', after: '2'})

@@ -1228,6 +1228,12 @@ test("a contract change under an unchanged signature lists what changed in the r
   assert.deepEqual(dataChanges(nested([{at: {line: 1}}]), nested([{at: {line: 2}}])), [
     {path: 'contract', before: undefined, after: undefined, details: ['native.merged']},
   ])
+  // Any other field's list of objects names the paths that changed in it, as the kit does (`changedDetails`).
+  const route = pipes => ({...pair(id('Server'))[0], data: {signature: 'interface Server', pipes}})
+  const pipes = guard => [{name: 'auth', guard}, {name: 'log'}]
+  assert.deepEqual(dataChanges(route(pipes('jwt')), route(pipes('session'))), [
+    {path: 'pipes', before: pipes('jwt'), after: pipes('session'), details: ['[0].guard'], more: 0},
+  ])
   // Items match whatever their keys' order: only the item gained is listed.
   const merged = items => ({...nested(items), id: 'm'})
   assert.deepEqual(

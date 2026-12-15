@@ -87,7 +87,7 @@ const word = (text: string, spaced: boolean) =>
 
 /**
  * A JSON value as text: a string as it is, an object (such as a matrix value that pairs versions) as its keys and values
- * in braces (`{os ubuntu · otp 27}`), anything else as the kit writes it (`formatValue`: `[a, b]`), never as JSON.
+ * in braces (`{os ubuntu · otp 27}`), anything else as the kit writes it (`formatValue`: `["a", "b"]`), never as JSON.
  */
 export function asText(value: unknown): string {
   if (typeof value === 'string') return value

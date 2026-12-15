@@ -100,7 +100,7 @@ export function listChange(before: unknown, after: unknown): ListChange | undefi
 }
 
 /**
- * A change's two values as `formatValue` writes them, a string quoted (`"false"`, `"1"`, `"[web]"`) where the two
+ * A change's two values as `formatValue` writes them, a string quoted (`"false"`, `"1"`, `"[]"`) where the two
  * would otherwise read alike, so the line still shows the change. Two lists or objects too long or deep to write
  * (`valueLiteral`) may still read alike (`list of 3 items`): `changedDetails` names what changed in them instead.
  */
@@ -113,7 +113,7 @@ export function formatChange(before: unknown, after: unknown): {before: string; 
 
 /**
  * An extracted value as it is written: a string as it is, an absent value as `null`, a number or boolean as itself, a
- * short list or flat object as a literal (`valueLiteral`), and anything deeper or longer by its shape (`valueShape`):
+ * short list or flat object as a literal (`valueLiteral`: `["web", "api"]`), and anything deeper or longer by its shape (`valueShape`):
  * never as JSON, and never longer than `changeValueLength` but for a string, which is the author's own text.
  */
 export function formatValue(value: unknown): string {
@@ -122,25 +122,18 @@ export function formatValue(value: unknown): string {
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** A word that reads as itself in a literal: no space or punctuation a literal uses, and not a number, boolean or `null`. */
-const bareWord = (text: string) =>
-  /^[^\s,:;[\]{}()"'\x60]+$/u.test(text) && !['true', 'false', 'null'].includes(text) && Number.isNaN(Number(text))
-
-/** A string inside a literal: bare when it reads as itself (`web`), quoted otherwise (`"1"`, `"two words"`). */
-const literalString = (text: string) => (bareWord(text) ? text : JSON.stringify(text))
-
 /** An object's key inside a literal: bare when it is a name (`memory`, `max-age`), quoted otherwise. */
 const literalKey = (key: string) => (/^[A-Za-z_$][\w$-]*$/u.test(key) ? key : JSON.stringify(key))
 
-/** A scalar inside a literal: a string by `literalString`, anything else as itself. */
-const literalItem = (value: Scalar) => (typeof value === 'string' ? literalString(value) : String(value))
+/** A scalar inside a literal as code writes it: a string quoted (so `"1"` never reads as `1`), anything else as itself. */
+const literalItem = (value: Scalar) => (typeof value === 'string' ? JSON.stringify(value) : String(value))
 
 /**
- * A value as a short literal that reads as itself: a string as it is, an absent value as `null`, a number or boolean as
- * itself, a list of strings, numbers or booleans in brackets (`[web, api]`) and an object of them in braces
- * (`{ cpu: 2, memory: 4Gi }`), a string inside them quoted only where it wouldn't read as itself (`[1, "1"]`), so no two
- * differing lists or objects read alike. Undefined for a list or object holding another, or one longer than
- * `changeValueLength`: too deep or too long to read on a line.
+ * A value as a short literal, as code writes it: a string as it is, an absent value as `null`, a number or boolean as
+ * itself, a list of strings, numbers or booleans in brackets (`["web", "api"]`) and an object of them in braces, by key
+ * (`{ cpu: 2, memory: "4Gi" }`), a string inside them quoted, so no two differing lists or objects read alike.
+ * Undefined for a list or object holding another, or one longer than `changeValueLength`: too deep or too long to read
+ * on a line.
  */
 export function valueLiteral(value: unknown): string | undefined {
   if (value === undefined || value === null) return 'null'
@@ -149,7 +142,8 @@ export function valueLiteral(value: unknown): string | undefined {
   const bounded = (text: string) => (text.length <= changeValueLength ? text : undefined)
   if (Array.isArray(value)) return value.every(isScalar) ? bounded(`[${value.map(literalItem).join(', ')}]`) : undefined
   if (!isRecord(value)) return undefined
-  const entries = Object.entries(value)
+  // By key, so two objects that differ only in key order read the same, as `sameValue` compares them.
+  const entries = Object.entries(value).toSorted(([a], [b]) => (a < b ? -1 : Number(a > b)))
   if (!entries.length) return '{}'
   const fields = entries.flatMap(([key, item]) => (isScalar(item) ? [`${literalKey(key)}: ${literalItem(item)}`] : []))
   return fields.length === entries.length ? bounded(`{ ${fields.join(', ')} }`) : undefined

@@ -2647,7 +2647,7 @@ Font weights: `normal` (400), `medium` (500), `semibold` (600) and `bold` (700).
 formatChange(before: unknown, after: unknown): { after: string; before: string }
 ```
 
-A change's two values as `formatValue` writes them, a string quoted (`"false"`, `"1"`, `"[web]"`) where the two
+A change's two values as `formatValue` writes them, a string quoted (`"false"`, `"1"`, `"[]"`) where the two
 would otherwise read alike, so the line still shows the change. Two lists or objects too long or deep to write
 (`valueLiteral`) may still read alike (`list of 3 items`): `changedDetails` names what changed in them instead.
 
@@ -2658,7 +2658,7 @@ formatValue(value: unknown): string
 ```
 
 An extracted value as it is written: a string as it is, an absent value as `null`, a number or boolean as itself, a
-short list or flat object as a literal (`valueLiteral`), and anything deeper or longer by its shape (`valueShape`):
+short list or flat object as a literal (`valueLiteral`: `["web", "api"]`), and anything deeper or longer by its shape (`valueShape`):
 never as JSON, and never longer than `changeValueLength` but for a string, which is the author's own text.
 
 ### `gapAlignedPort`
@@ -6102,11 +6102,11 @@ Window for rows a comparison does not place in any step.
 valueLiteral(value: unknown): string | undefined
 ```
 
-A value as a short literal that reads as itself: a string as it is, an absent value as `null`, a number or boolean as
-itself, a list of strings, numbers or booleans in brackets (`[web, api]`) and an object of them in braces
-(`{ cpu: 2, memory: 4Gi }`), a string inside them quoted only where it wouldn't read as itself (`[1, "1"]`), so no two
-differing lists or objects read alike. Undefined for a list or object holding another, or one longer than
-`changeValueLength`: too deep or too long to read on a line.
+A value as a short literal, as code writes it: a string as it is, an absent value as `null`, a number or boolean as
+itself, a list of strings, numbers or booleans in brackets (`["web", "api"]`) and an object of them in braces, by key
+(`{ cpu: 2, memory: "4Gi" }`), a string inside them quoted, so no two differing lists or objects read alike.
+Undefined for a list or object holding another, or one longer than `changeValueLength`: too deep or too long to read
+on a line.
 
 ### `valueShape`
 

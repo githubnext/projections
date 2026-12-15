@@ -56,8 +56,8 @@ already there, because it ran. The helper writes `Facts`:
   for.
 
 `Facts::from_value` reads them, and `build(facts, inputs, &passes)` runs a
-composition over them. `collect(cx, passes)` reads them from the application
-the definition names, as the built-in does: a pre-exported snapshot
+composition over them. `collect(cx, passes)` reads them from the application the
+definition names, as the built-in does: a pre-exported snapshot
 (`inputs.snapshot`) is the extraction as it is, and a revision without the
 project, assembly or snapshot named has an empty one. `requires_trust`,
 `app_configuration` and `host_setting` check the inputs as the built-in does.
@@ -69,21 +69,21 @@ definition's `inputs` (so a pass reads inputs of its own), the `registered`
 registrations drawn so far, and the extraction's `entities`, `relationships` and
 `metadata`. `defaults()` is, in order:
 
-| Pass              | What it draws                                                                                                                                                                              |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `registrations`   | Each registration, the service it registers (the first time) and the service's `registration` link to it, whose `ordinal` is its place among the service's registrations.                 |
-| `implementations` | The implementation type each type or instance registration binds its service to, and the registration's `implements` link to it.                                                           |
-| `dependencies`    | Each dependency of a constructed implementation (`dependsOn`, derived): the container's own constructor selection over the services drawn so far, and those it can't construct, listed.   |
-| `limitations`     | `metadata.limitations`: what the extraction always leaves out.                                                                                                                             |
+| Pass              | What it draws                                                                                                                                                                           |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `registrations`   | Each registration, the service it registers (the first time) and the service's `registration` link to it, whose `ordinal` is its place among the service's registrations.               |
+| `implementations` | The implementation type each type or instance registration binds its service to, and the registration's `implements` link to it.                                                        |
+| `dependencies`    | Each dependency of a constructed implementation (`dependsOn`, derived): the container's own constructor selection over the services drawn so far, and those it can't construct, listed. |
+| `limitations`     | `metadata.limitations`: what the extraction always leaves out.                                                                                                                          |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
 composition that names a pass it doesn't have fails, naming the passes it has.
 
-The `Collection` draws as the built-in does, so an extension's items read
-alike: `register(registration)` (`Registration::of_type`, `of_factory`,
-`with_key`), `implementation(registration, type)`, `add_entity`, `link` and
-`derive` (a relationship derived by the container's rules), `entity(id)` to
-change one and `remove(id)` with its relationships. `dependency(parameter)` and
+The `Collection` draws as the built-in does, so an extension's items read alike:
+`register(registration)` (`Registration::of_type`, `of_factory`, `with_key`),
+`implementation(registration, type)`, `add_entity`, `link` and `derive` (a
+relationship derived by the container's rules), `entity(id)` to change one and
+`remove(id)` with its relationships. `dependency(parameter)` and
 `constructor(type)` resolve as the container does, over the services drawn so
 far: a registration a pass adds before `dependencies` serves constructors as the
 collection's own do. `service_id`, `implementation_id` and `edge_id` write the

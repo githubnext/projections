@@ -330,8 +330,8 @@ core instead of each inventing one.
    then `nuget-dependencies`. `dotnet-di` was first: the helper reads the facts
    of the application's service collection (each registration, and each type's
    interfaces, attributes and constructors), and its library, the
-   `dotnet-services` crate, draws the extraction from them in named passes, so
-   a team's pass reads its own registration conventions there.
+   `dotnet-services` crate, draws the extraction from them in named passes, so a
+   team's pass reads its own registration conventions there.
 4. **Ruby and Elixir readers.** `ruby-support` and `elixir-support` become
    public Rust crates, followed by `rails-routes`, `rails-schema` and
    `bundler-dependencies`, then `phoenix-routes`, `ecto-schema` and

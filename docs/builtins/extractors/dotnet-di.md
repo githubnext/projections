@@ -158,8 +158,7 @@ components in a small typed program, run as a custom extractor, without forking
 the built-in. The pass reads the facts the built-in reads (each registration,
 and each type's interfaces, attributes and constructors), and draws what it
 means alongside every service, registration and dependency the built-in draws.
-See
-[Extending](../../../packages/extractors/dotnet-di/README.md#extending).
+See [Extending](../../../packages/extractors/dotnet-di/README.md#extending).
 
 ## What a comparison shows
 

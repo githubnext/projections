@@ -505,32 +505,22 @@ leave or change.
 
 ## HTTP routes
 
-`HttpRoute({method, path, was?, tint?})` draws a route as the request it
-answers: its method in a pill, then its path in the code font on one line, cut
-short with an ellipsis where it doesn't fit (the whole route is its tooltip).
-`HttpMethod({method, was?, tint?})` is the pill alone, for a row that draws the
-path itself. `parseHttpRoute(label)` (framework-free, from
-`@githubnext/projections-renderer-kit`) splits a label such as
-`GET /api/orders/{id}` into `{method, path}`, or returns `undefined` when it
-doesn't start with one of `httpMethods`. A route several methods share, as Rails
-writes one (`POST|PUT /webhooks/:provider`), draws a pill for each.
+`HttpRoute({method, path, was?, tint?})` draws a route as its method in a pill,
+then its path in the code font on one line, cut short where it doesn't fit (the
+whole route is its tooltip); `HttpMethod` is the pill alone. `parseHttpRoute`
+(framework-free) splits `GET /api/orders/{id}` into `{method, path}`, or returns
+`undefined` for a label that doesn't start with one of `httpMethods`. A route
+several methods share (`POST|PUT /webhooks/:provider`) gets a pill for each.
 
-- **Tint.** Every method is one neutral pill by default. `tint` colors it by
-  what the request does: writes (POST, PUT, PATCH) indigo and deletes pink, from
-  the categorical palette, which avoids the change hues. Reads stay neutral. The
-  method's name always says which it is, so the color is never the only sign.
-- **Change.** The route's own change is its container's: a `ValueList` item's
-  `change` or an `EntityCard`'s `mark`. The pill never takes that hue. In an
-  added item it stays as it is. In a removed one (a removed `ValueMark`, or
-  struck `pk-diff-text`) it follows the text around it: its method is struck
-  through and muted on a faint neutral veil, and its tint is set aside.
-- **A changed method.** With `was`, the method is drawn as its old pill struck
-  through, the change arrow and its new pill, as change pills, and is said in
-  words. A held pane shows its own side's method alone.
-
-```tsx
-<ValueList label="Runs in" layout="stack" font="code" items={routes.map(({id, method, path, was, change}) => ({key: id, change, label: <HttpRoute method={method} path={path} was={was} />}))} />
-```
+- **Tint.** Neutral by default. `tint` colors writes (POST, PUT, PATCH) indigo
+  and deletes pink, from the categorical palette, which avoids the change hues;
+  reads stay neutral, and the method's name always says which it is.
+- **Change.** The route's change is its container's (a `ValueList` item's
+  `change`, an `EntityCard`'s `mark`); the pill never takes that hue. In a
+  removed item it follows the text around it: struck through, muted on a faint
+  neutral veil, its tint set aside.
+- **A changed method.** With `was`, the old pill is struck through, then the
+  change arrow and the new pill, said in words. A held pane shows its own side.
 
 ## Data tables
 

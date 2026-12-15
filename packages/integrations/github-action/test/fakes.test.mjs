@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {closeSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync} from 'node:fs'
+import {mkdtempSync, readFileSync, readdirSync, rmSync, statSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {fakeGitHub as fakeGitDatabase} from './fake-github.mjs'
@@ -40,14 +40,10 @@ test('a state file is replaced whole, never rewritten in place', () => {
   try {
     const file = path.join(directory, 'state.json')
     writeState(file, {refs: {main: 'a'}})
-    // A reader that opened the previous state still reads all of it, as it would not if the file were truncated.
-    const reader = openSync(file, 'r')
-    try {
-      writeState(file, {refs: {main: 'b'}})
-      assert.deepEqual(JSON.parse(readFileSync(reader, 'utf8')), {refs: {main: 'a'}})
-    } finally {
-      closeSync(reader)
-    }
+    const previous = statSync(file, {bigint: true}).ino
+    writeState(file, {refs: {main: 'b'}})
+    // A new file took its place: a reader of the previous one never sees it truncated, as it would were it rewritten in place.
+    assert.notEqual(statSync(file, {bigint: true}).ino, previous)
     assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), {refs: {main: 'b'}})
     assert.deepEqual(readdirSync(directory), ['state.json'])
   } finally {

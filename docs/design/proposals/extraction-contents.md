@@ -121,11 +121,14 @@ surface above that shows diagnostics.
   outside. Terraform's providers leave a Lambda function's environment variables
   unmarked, for one.
 - **A provenance marking** is a tool showing where a value came from. A value
-  the tool traces to the repository is a repository value: an expression in a
-  Terraform plan's `configuration` with a `constant_value` and no `references`.
-  An expression that references a variable or a data source traces to
-  `TF_VAR_*`, an untracked `.tfvars` file or a remote secret, so it doesn't
-  qualify.
+  the tool traces to the repository is a repository value. In a Terraform plan,
+  that's a planned value equal to the `constant_value` the plan's
+  `configuration` gives that attribute, with no `references`. Equality matters:
+  with `lifecycle.ignore_changes`, the configuration can hold an innocent
+  literal while the planned value keeps what state holds, so a planned value
+  that differs from its configured literal is outside. An expression that
+  references a variable or a data source traces to `TF_VAR_*`, an untracked
+  `.tfvars` file or a remote secret, so it doesn't qualify either.
 - **A typed field** is one whose meaning the tool documents and whose values are
   constrained so that it can't hold a secret: a package version, a resource
   type, a CLR type name, a framework-defined lifetime. A string field with a
@@ -273,8 +276,13 @@ each golden that changes.
   signature) and `code` (an Azure Functions key) (`?sig=…`, `?access_token=…`,
   `&api_key=…`);
 - settings whose name holds a secret, written `name=value`, `name: value` or
-  `--name value`, up to `;`, `&`, whitespace or a quote, which covers ADO.NET
-  and ODBC connection strings (`Password=…;`) and command lines;
+  `--name value`, which covers ADO.NET and ODBC connection strings
+  (`Password=…;`) and command lines. A value that starts with a quote runs to
+  its closing quote, honoring the quoting rules of the format it's in (a doubled
+  quote inside a connection string, a backslash in a shell word); one that
+  starts with `{` (ODBC's `PWD={…}`) runs to its closing `}`, with `}}` read as
+  a literal brace; any other runs to `;`, `&` or whitespace. A quote that never
+  closes withholds the rest of the text, failing closed;
 - a DSN's password, `user:password@tcp(` and `user:password@(`;
 - every mark, whole or inside a longer string.
 
@@ -476,12 +484,18 @@ Consumers combine artifacts and run from the default branch's workflow (the pull
 request comment workflow runs on `workflow_run`), so they sit outside the pull
 request too. Before they draw, export or comment:
 
-- **`compare@v0`** compares each projection's effective grants in the head's
-  manifest with the base artifact's. A projection whose head grants anything the
-  base's doesn't, including one the pull request adds or redefines (both of
-  which draw the head alone today), isn't drawn, exported or put in the comment;
-  the comment says "This pull request widens what `staging-infrastructure` shows
-  (`state-endpoints`): it is drawn once that's merged."
+- **`compare@v0`** compares what each projection's head is granted with the base
+  artifact's. A group's name isn't enough, since a redefined custom extractor
+  can put new fields in a group already granted. So the manifest records, for
+  each effective grant, the group's scope digest: the built-in's name and
+  version, or the definition digest for a custom extractor, whose digest covers
+  its sources and its `extractor.groups`. A projection with any effective grant
+  isn't drawn, exported or put in the comment unless the base artifact has the
+  same grant with the same scope digest. That covers a projection the pull
+  request adds or redefines (both of which draw the head alone today) and a
+  group whose meaning changed. The comment says "This pull request widens what
+  `staging-infrastructure` shows (`state-endpoints`): it is drawn once that's
+  merged."
 - **Hosted views** apply the same rule, and label a projection with any
   effective grant: "shows values from outside the repository: state".
 - **HTML exports** of an extraction with an effective grant carry the same label
@@ -530,11 +544,17 @@ framework:
 - **Build with the toolchain's homes; run with an empty one.** Building may need
   `HOME`, `NUGET_PACKAGES` or `GRADLE_USER_HOME`. Running the application
   doesn't: the helper process gets a fresh, empty `HOME`, `USERPROFILE` and
-  `APPDATA`, unless an `application` group is granted. User secrets
+  `APPDATA`, unless an `application` group is granted. Each runtime is told in
+  its own terms too, since not every one reads those variables: the Java helper
+  starts with `-Duser.home` set to the empty directory, because the JVM takes
+  `user.home` from the account rather than `HOME` on Linux. On Windows, .NET
+  finds `APPDATA` through the shell's known folders, which no environment
+  variable redirects, so the .NET helper also removes the user-secrets
+  configuration source before the host builds. User secrets
   (`~/.microsoft/usersecrets`), cloud credential files, `.netrc` and package
-  credentials are then simply absent. The environment stays the `Development`
-  one these built-ins default to, since many applications register services only
-  there.
+  credentials are then absent, and `application` canaries on Linux, macOS and
+  Windows show it. The environment stays the `Development` one these built-ins
+  default to, since many applications register services only there.
 - **Values a running application computed need verbatim provenance.** A default,
   SQL fragment, key or condition message the application produced is emitted
   only when it appears verbatim in the revision's tracked files within the
@@ -578,7 +598,9 @@ Each scenario also plants:
 - one with URL-special characters (`p@ss/w:rd#1`), inside a URL's user
   information;
 - an Azure SAS signature (`?sv=…&sig=…`), an ADO.NET connection string
-  (`Password=…;`) and a DSN (`user:…@tcp(`);
+  (`Password=…;`), the same with a quoted value holding `;` and a doubled quote,
+  an ODBC brace value (`PWD={…;}}…}`), a quoted command-line value with a space,
+  and a DSN (`user:…@tcp(`);
 - one that would end up in an item's ID if a built-in built IDs from raw values
   (a Git source URL with credentials, a keyed service's key), to show IDs are
   built from stripped values.
@@ -622,13 +644,18 @@ for any built-in that runs a program. Built-ins without one are listed under
 `canaries-pending`, a ratchet like `pending`: it only shrinks, each entry names
 the phase that retires it, and a new built-in has canaries from the start.
 
-A declared test isn't the same as a test that ran. CI records each canary test's
-result in its test evidence, and `check:built-ins` fails when a declared test
-didn't run in the last `main` build, so a native suite that silently stops
-running is noticed. Tests that need a toolchain (`application`, real Terraform
-or `dotnet`) run in the native suites that pin those toolchains; every built-in
-also has a stub-tool variant that runs everywhere. The guide claims "every
-built-in is tested" only once `canaries-pending` is empty.
+A declared test isn't the same as a test that ran, so the check has two parts.
+`check:built-ins` stays offline and fast: it checks declarations only, that each
+built-in names its tests and kinds and that the tests exist. After a pull
+request's suites finish, a CI job compares that commit's own test evidence with
+the declarations and fails when a declared canary test didn't run or didn't
+pass, so a new or renamed test counts from the pull request that adds it.
+Separately, a scheduled job watches `main`'s recent runs and opens an issue when
+a native suite stops running its canaries. Tests that need a toolchain
+(`application`, real Terraform or `dotnet`) run in the native suites that pin
+those toolchains; every built-in also has a stub-tool variant that runs
+everywhere. The guide claims "every built-in is tested" only once
+`canaries-pending` is empty.
 
 ### Custom extractors
 
@@ -719,14 +746,14 @@ library a decomposed built-in composes is named where it differs. Severity:
 
 ### High
 
-| Built-in                                      | Values it can emit                                                                                               | From outside                                                                                                                                                                   | Current handling                                                        | Gap                                                                                                                                                                                                    | Fix                                                                                                                                                                                                                                                                                                           |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `terraform-infrastructure` (`terraform-plan`) | Every attribute value of every planned resource, including unchanged ones                                        | Yes: `terraform plan` reads remote state and refreshes it; `planJsonPath`, read without trust, holds the same                                                                  | Terraform's sensitive markings, and unmarked copies of marked values    | Unmarked attributes (a Lambda function's environment variables, rendered user data) and values set from variables or data sources are copied as they are                                               | Emit an attribute's value only where the plan's `configuration` gives it a `constant_value` without `references`; list other attributes without values, keeping Terraform's actions as the change signal; `state-attributes` group for the rest; keep `mark_tree`; add the name and text rules                |
-| `azure-what-if`                               | Resource properties, tags, SKU, location, IDs                                                                    | Yes: ARM returns each resource's live payload; `whatIfJsonPath`, read without trust, holds the same                                                                            | Its own name rule; template expressions read `(known after deployment)` | ARM marks nothing sensitive, so live values under innocent names are copied, including `{"name": …, "value": …}` settings (App Service `appSettings`, Container Apps `env`) and SAS signatures in URLs | For `Create`, the deployment's own payload (template and parameters) with the name and text rules; for `Modify`, the properties `delta` lists; for `NoChange`, `Ignore` and `NoEffect`, the structure without values unless `live-properties` is granted; `json()` for name/value pairs; SAS rule in `text()` |
-| `efcore-schema`                               | Column `defaultValue`, `defaultValueSql`, computed SQL, comments, index filters, check SQL                       | Yes: it runs the app host or a design-time factory in `Development`, with `HOME` passed, so user secrets are readable                                                          | Failure text loses URL credentials only                                 | Model values computed from configuration are copied; exception text (ADO.NET `Password=…;` included) reaches diagnostics                                                                               | [Running applications](#running-applications): empty home, verbatim provenance for defaults and SQL; envelopes for failures                                                                                                                                                                                   |
-| `dotnet-di`                                   | Type names, lifetimes, factory names, keyed-service keys (in `data.key` and in item IDs)                         | Yes: same host, same environment                                                                                                                                               | A typed allowlist; failure text loses URL credentials only              | A keyed-service key is serialized from the runtime object, which can come from configuration, into IDs too; exception messages reach diagnostics                                                       | Empty home; keys pass verbatim provenance before the ID is built; envelopes                                                                                                                                                                                                                                   |
-| `spring-di` (`spring-beans`)                  | Bean names and types, qualifiers, condition report messages                                                      | Yes: it builds and starts the application context, with `HOME` passed                                                                                                          | None                                                                    | Condition messages are free text the running framework writes from its environment; startup failures (data sources, brokers, vaults) reach diagnostics with no redaction at all                        | Empty home; condition names and outcomes only; envelopes                                                                                                                                                                                                                                                      |
-| `django-schema`                               | Column `default` and `dbDefault` as the imported model evaluates them, field options, `backend`, limitation text | Yes: it imports the settings module, which reads the environment or a `.env` file; a default can be `os.environ[...]` (callable defaults are serialized by name, never called) | None                                                                    | Evaluated defaults, constraint definitions and exception text (`type: message`) can hold environment values                                                                                            | Empty home; verbatim provenance for defaults and definitions; `backend` stays (a dotted module name); envelopes                                                                                                                                                                                               |
+| Built-in                                      | Values it can emit                                                                                               | From outside                                                                                                                                                                   | Current handling                                                        | Gap                                                                                                                                                                                                    | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `terraform-infrastructure` (`terraform-plan`) | Every attribute value of every planned resource, including unchanged ones                                        | Yes: `terraform plan` reads remote state and refreshes it; `planJsonPath`, read without trust, holds the same                                                                  | Terraform's sensitive markings, and unmarked copies of marked values    | Unmarked attributes (a Lambda function's environment variables, rendered user data) and values set from variables or data sources are copied as they are                                               | Emit an attribute's value only where it equals the `constant_value`, without `references`, that the plan's `configuration` gives it; list other attributes without values, keeping Terraform's actions as the change signal; `state-attributes` group for the rest; keep `mark_tree`; add the name and text rules                                                                                                                                                                                                                                                                                |
+| `azure-what-if`                               | Resource properties, tags, SKU, location, IDs                                                                    | Yes: ARM returns each resource's live payload; `whatIfJsonPath`, read without trust, holds the same                                                                            | Its own name rule; template expressions read `(known after deployment)` | ARM marks nothing sensitive, so live values under innocent names are copied, including `{"name": …, "value": …}` settings (App Service `appSettings`, Container Apps `env`) and SAS signatures in URLs | In every change type, keep the property paths and what-if's change classification (`Create`, `Modify`, `Delete`, `NoChange`, `Ignore`, `NoEffect`) and emit a value only when it equals a literal in the compiled template or a committed parameters file (the run path compiles the template itself; a `whatIfJsonPath` needs `templateJsonPath` beside it), else only with `live-properties` granted. `delta` shows that a property changes, not where its value came from: `before` is live state, and a parameter can come from outside; `json()` for name/value pairs; SAS rule in `text()` |
+| `efcore-schema`                               | Column `defaultValue`, `defaultValueSql`, computed SQL, comments, index filters, check SQL                       | Yes: it runs the app host or a design-time factory in `Development`, with `HOME` passed, so user secrets are readable                                                          | Failure text loses URL credentials only                                 | Model values computed from configuration are copied; exception text (ADO.NET `Password=…;` included) reaches diagnostics                                                                               | [Running applications](#running-applications): empty home, verbatim provenance for defaults and SQL; envelopes for failures                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `dotnet-di`                                   | Type names, lifetimes, factory names, keyed-service keys (in `data.key` and in item IDs)                         | Yes: same host, same environment                                                                                                                                               | A typed allowlist; failure text loses URL credentials only              | A keyed-service key is serialized from the runtime object, which can come from configuration, into IDs too; exception messages reach diagnostics                                                       | Empty home; keys pass verbatim provenance before the ID is built; envelopes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `spring-di` (`spring-beans`)                  | Bean names and types, qualifiers, condition report messages                                                      | Yes: it builds and starts the application context, with `HOME` passed                                                                                                          | None                                                                    | Condition messages are free text the running framework writes from its environment; startup failures (data sources, brokers, vaults) reach diagnostics with no redaction at all                        | Empty home; condition names and outcomes only; envelopes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `django-schema`                               | Column `default` and `dbDefault` as the imported model evaluates them, field options, `backend`, limitation text | Yes: it imports the settings module, which reads the environment or a `.env` file; a default can be `os.environ[...]` (callable defaults are serialized by name, never called) | None                                                                    | Evaluated defaults, constraint definitions and exception text (`type: message`) can hold environment values                                                                                            | Empty home; verbatim provenance for defaults and definitions; `backend` stays (a dotted module name); envelopes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 ### Medium
 
@@ -900,7 +927,14 @@ Code that is wrong today, whatever this proposal decides, is fixed in its own
 pull requests rather than here:
 
 - URL credentials in dependency sources and specifiers (the Medium dependency
-  rows): in its own pull request, linked from this one once it opens.
+  rows, and `terraform-modules`' URLs):
+  [#1188](https://github.com/githubnext/projections/pull/1188), which adds
+  `redaction::without_credentials` to the Rust SDK, the first piece of the
+  shared utility.
+
+The failure-text finding is a bug today too, but its fix is this proposal's
+diagnostics envelope, a product decision about what CI shows, so it lands as
+phase 1 once the envelope is agreed rather than as a separate fix.
 
 ## Alternatives considered
 
@@ -955,8 +989,8 @@ the audit in the code (C).
 | A minimal diagnostic contract now, not behind an exception                              | P, C | Adopted: [diagnostics](#diagnostics), phase 1                                                                                                                                                                                              |
 | `serve` doesn't always write a failure report                                           | C    | Confirmed in `sdk/src/entry.rs`. The first revision's claim was wrong; the boundary now makes it so                                                                                                                                        |
 | More surfaces carry raw stderr or extraction values                                     | C    | Adopted: [the surfaces table](#where-extractions-and-diagnostics-go), the boundary, and the canary check's list                                                                                                                            |
-| Terraform's `configuration` includes references, not only literals                      | C    | Adopted: only `constant_value` without `references` counts                                                                                                                                                                                 |
-| What-if's `delta` is empty for `Create` and `NoChange`                                  | C    | Adopted: per-change-type rules in the audit row                                                                                                                                                                                            |
+| Terraform's `configuration` includes references, not only literals                      | C    | Adopted: only a planned value equal to a `constant_value` without `references` counts                                                                                                                                                      |
+| What-if's `delta` is empty for `Create` and `NoChange`                                  | C    | Adopted, and tightened after the second Copilot review: every change type keeps paths and change classifications, and values need a template or parameters-file literal or a grant                                                         |
 | Framework reflection for .NET, Spring and Django is brittle                             | C    | Adopted: [running applications](#running-applications) uses an empty home, verbatim provenance and selection instead                                                                                                                       |
 | A pass could drop marks by replacing `Redaction`; no value-pattern hook                 | C    | Adopted: shared `Marks` read by the boundary; `with_text`                                                                                                                                                                                  |
 | Name rules must not override marks or credentials                                       | P    | Adopted: `Some(false)` answers only the name heuristic                                                                                                                                                                                     |
@@ -982,3 +1016,12 @@ the audit in the code (C).
 | No implementation finding should be dropped on a design review alone                    | P    | Agreed: every severity change above rests on the code reading, not the policy review                                                                                                                                                       |
 | Don't make a hosted deployment a prerequisite                                           | P    | Adopted: the manifest records grants; consumers apply the cap                                                                                                                                                                              |
 | Distinguish executing, selecting and publishing                                         | P    | Adopted: trust governs execution, selection is each built-in's, grants and the consumers' cap govern publication                                                                                                                           |
+
+A balanced Copilot review of the second revision then raised six more, all
+adopted: quoted and brace-delimited credential values are consumed whole
+([the text grammar](#the-text-grammar)); the publication cap compares each
+grant's scope, not only its name; the Java helper sets `user.home`, and the .NET
+helper removes the user-secrets source on Windows; canary execution is checked
+against the pull request's own CI evidence, with `check:built-ins` kept offline;
+a Terraform value must equal its configured literal; and what-if values need a
+template or parameters-file literal in every change type.

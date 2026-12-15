@@ -1,0 +1,274 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "aws_eip.this",
+        "module": ".",
+        "provider": "registry.terraform.io/hashicorp/aws",
+        "type": "aws_eip",
+        "values": {
+          "instance": "aws_instance.c.id"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 15
+          },
+          "source": "main.tf"
+        }
+      ],
+      "id": "aws_eip.this",
+      "kind": "resource",
+      "label": "this"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "aws_instance.c",
+        "module": ".",
+        "provider": "registry.terraform.io/hashicorp/aws",
+        "type": "aws_instance",
+        "values": {
+          "ami": "\"ami-fixture\""
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 1
+          },
+          "source": "main.tf"
+        }
+      ],
+      "id": "aws_instance.c",
+      "kind": "resource",
+      "label": "c",
+      "previousIds": [
+        "aws_instance.b",
+        "aws_instance.a"
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "module.network",
+        "localModule": "modules/network",
+        "module": ".",
+        "source": "./modules/network",
+        "values": {
+          "source": "\"./modules/network\""
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 19
+          },
+          "source": "main.tf"
+        }
+      ],
+      "id": "module.network",
+      "kind": "module",
+      "label": "network"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "directory": "."
+      },
+      "id": "module:.",
+      "kind": "module",
+      "label": "root module"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "directory": "modules/network"
+      },
+      "id": "module:modules/network",
+      "kind": "module",
+      "label": "modules/network"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "output.subnet_ids",
+        "module": "modules/network",
+        "values": {
+          "value": "[\"subnet-fixture\"]"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 5
+          },
+          "source": "modules/network/outputs.tf"
+        }
+      ],
+      "id": "modules/network:output.subnet_ids",
+      "kind": "output",
+      "label": "subnet_ids"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "output.vpc_id",
+        "module": "modules/network",
+        "values": {
+          "value": "\"vpc-fixture\""
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 1
+          },
+          "source": "modules/network/outputs.tf"
+        }
+      ],
+      "id": "modules/network:output.vpc_id",
+      "kind": "output",
+      "label": "vpc_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "output.network",
+        "module": ".",
+        "values": {
+          "value": "module.network"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 23
+          },
+          "source": "main.tf"
+        }
+      ],
+      "id": "output.network",
+      "kind": "output",
+      "label": "network"
+    }
+  ],
+  "metadata": {
+    "limitations": [
+      "This is what the code declares, not what a plan would change: count, for_each and conditions aren't evaluated, so each block is one entity however many instances it makes.",
+      "Values are the expressions as written; literal strings under secret-sounding names, and sensitive variables' defaults, are replaced.",
+      "References to a module call's outputs and arguments are followed into the called module when its source is a local directory the extraction reads.",
+      "JSON configuration files (.tf.json) and override files are not read."
+    ],
+    "modules": 2,
+    "planned": false,
+    "source": "Terraform configuration (.tf files)",
+    "unresolvedReferences": 0
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:aws_eip.this",
+      "kind": "contains",
+      "to": "aws_eip.this"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:aws_instance.c",
+      "kind": "contains",
+      "previousIds": [
+        "contains:module%3A.:aws_instance.b",
+        "contains:module%3A.:aws_instance.a"
+      ],
+      "to": "aws_instance.c"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:module.network",
+      "kind": "contains",
+      "to": "module.network"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:output.network",
+      "kind": "contains",
+      "to": "output.network"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:modules/network",
+      "id": "contains:module%3Amodules%2Fnetwork:modules%2Fnetwork%3Aoutput.subnet_ids",
+      "kind": "contains",
+      "to": "modules/network:output.subnet_ids"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:modules/network",
+      "id": "contains:module%3Amodules%2Fnetwork:modules%2Fnetwork%3Aoutput.vpc_id",
+      "kind": "contains",
+      "to": "modules/network:output.vpc_id"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "instance"
+        ]
+      },
+      "from": "aws_eip.this",
+      "id": "references:aws_eip.this:aws_instance.c",
+      "kind": "references",
+      "previousIds": [
+        "references:aws_eip.this:aws_instance.b",
+        "references:aws_eip.this:aws_instance.a"
+      ],
+      "to": "aws_instance.c"
+    },
+    {
+      "confidence": "derived",
+      "data": {},
+      "from": "module.network",
+      "id": "references:module.network:modules%2Fnetwork%3Aoutput.subnet_ids",
+      "kind": "references",
+      "to": "modules/network:output.subnet_ids"
+    },
+    {
+      "confidence": "derived",
+      "data": {},
+      "from": "module.network",
+      "id": "references:module.network:modules%2Fnetwork%3Aoutput.vpc_id",
+      "kind": "references",
+      "to": "modules/network:output.vpc_id"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "value"
+        ]
+      },
+      "from": "output.network",
+      "id": "references:output.network:module.network",
+      "kind": "references",
+      "to": "module.network"
+    }
+  ],
+  "schema": "architecture/v0",
+  "vocabularies": [
+    "infrastructure/v0"
+  ]
+}

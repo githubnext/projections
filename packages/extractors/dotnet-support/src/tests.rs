@@ -743,17 +743,14 @@ mod first_run_on_windows {
             });
         let dotnet = Dotnet::new(&cx, &scratch).unwrap();
         let before = user_path();
-        let listed = dotnet.run(
-            &cx,
-            &root,
-            ["nuget", "locals", "global-packages", "--list"].map(String::from).to_vec(),
-            None,
-        );
+        // A command extraction runs that needs nothing outside the runner's base environment: on Windows, NuGet's
+        // `nuget locals` also needs the user's profile folders, which a definition grants.
+        let ran = dotnet.run(&cx, &root, ["msbuild", "-version", "-nologo"].map(String::from).to_vec(), None);
         let after = user_path();
         if after != before {
             restore(before.as_ref());
         }
-        listed.unwrap();
+        ran.unwrap();
         // The SDK ran its first run in the private home, without the step that edits PATH.
         let sentinels = fs::read_dir(scratch.join("home/.dotnet"))
             .unwrap()

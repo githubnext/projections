@@ -1855,10 +1855,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-jpa"
+version = "0.7.0-rc.1"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-jpa-schema"
 version = "0.7.0-rc.1"
 dependencies = [
  "anyhow",
+ "projections-extractor-jpa",
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",

@@ -724,8 +724,26 @@ fn every_built_in_extracts_a_missing_declared_input_as_empty_and_names_it() {
             vec!["web/lib/shop_web/router.ex"],
         ),
         ("ecto-schema", json!({"paths":["web/lib"]}), false, vec!["web/lib"]),
-        ("laravel-routes", json!({}), false, vec!["**/routes/*.php"]),
-        ("laravel-routes", json!({"application":"web"}), false, vec!["web/routes/*.php"]),
+        (
+            "laravel-routes",
+            json!({}),
+            false,
+            vec![
+                "**/app/Providers/RouteServiceProvider.php",
+                "**/bootstrap/app.php",
+                "**/routes/*.php",
+            ],
+        ),
+        (
+            "laravel-routes",
+            json!({"application":"web"}),
+            false,
+            vec![
+                "web/app/Providers/RouteServiceProvider.php",
+                "web/bootstrap/app.php",
+                "web/routes/*.php",
+            ],
+        ),
         (
             "laravel-schema",
             json!({"application":"web"}),

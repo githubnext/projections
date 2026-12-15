@@ -2849,6 +2849,7 @@ up front; the transition itself is a pure function of progress.
 | `call` | `(progress: number): GraphFrame` |  |
 | `diff` | `diff: GraphFrame` | Diff mode's static frame: the union layout with every entity and relationship of both revisions at full presence, survivors in their After version, and a rewired relationship drawn twice, on its old route and its new one (`TransitionEdge.part`). An extraction's frame is its own layout. |
 | `layouts` | `layouts: Array<GraphLayout>` | Every layout a frame interpolates between, in step order (Before first, After last). Frames stay inside their combined bounds, so framing from them never changes while scrubbing. |
+| `paired` | `paired?: Array<GraphLayout>` | A held pane's (`GraphTransitionOptions.held`): both revisions' own layouts, Before first. The pane is framed to the larger of them, its own drawing centred across, so side by side's and swipe's panes, each drawing one revision, fit at one scale and line up at the top. |
 
 ### `GraphTransitionOptions`
 
@@ -2866,7 +2867,7 @@ How `createGraphTransition` lays out a comparison.
 | `footer` | `footer?: boolean` | Whether cards reserve a status footer (`cardFooterHeight`): a comparison's do; one revision's have no status, so by default an extraction's don't. |
 | `grow` | `grow?: ReadonlyMap<string, number>` | How much taller a row's card is than its kind's in every layout, for rows that draw more (badge rows, say). |
 | `heights` | `heights?: ReadonlyMap<string, number>` | Cards of a fixed height in every layout, whatever their kind, footer, growth or diff text, and whatever their layer's depth (they take no `layerBands` depth, nor a left-to-right layer's width), such as compact cards (`compactCard`). |
-| `held` | `held?: "after" \| "before"` | Lay out only the revision a held pane shows (`RendererEnvironment.pane`): every frame is that revision, placed in the union's order as the full transition places it, at the cost of two layouts instead of three. Its `layouts` hold that revision's alone, so a pane frames what it draws. |
+| `held` | `held?: "after" \| "before"` | Lay out only the revision a held pane shows (`RendererEnvironment.pane`): every frame is that revision, placed in the union's order as the full transition places it. Its `layouts` hold that revision's alone, and its `paired` both revisions', so both panes are framed alike. |
 | `include` | `include?: ReadonlySet<string>` | Entity rows to present; relationships need both endpoints. Defaults to every row. |
 | `junctions` | `junctions?: boolean` | Join complete shared-prerequisite stages (DAGs); see `GraphLayoutOptions.junctions`. |
 | `orientation` | `orientation?: "horizontal" \| "vertical"` | The layers' direction: `vertical` (the default) runs top to bottom, `horizontal` left to right. |

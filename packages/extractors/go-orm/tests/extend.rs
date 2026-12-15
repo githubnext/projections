@@ -62,8 +62,16 @@ fn compose() -> Passes {
 
 /// The extraction `passes` make of the shop.
 fn extraction(passes: Passes) -> Value {
+    extraction_of(
+        &[("go.mod", GO_MOD), ("cmd/server/main.go", MAIN), ("models/models.go", MODELS)],
+        passes,
+    )
+}
+
+/// The extraction `passes` make of an application of `files`.
+fn extraction_of(files: &[(&str, &str)], passes: Passes) -> Value {
     let root = tempfile::tempdir().unwrap();
-    for (path, text) in [("go.mod", GO_MOD), ("cmd/server/main.go", MAIN), ("models/models.go", MODELS)] {
+    for (path, text) in files {
         let path = root.path().join(path);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, text).unwrap();
@@ -106,6 +114,24 @@ fn a_teams_naming_strategy_composes_on_the_default() {
     // Everything else is as the built-in draws it, foreign keys included (the order's declared one, and the audit
     // entry's `order_id` still inferred to the renamed `orders`): the extension only renamed the tables the ORM named.
     let expected = renamed(&built_in, &[("customers", "shop_customers"), ("orders", "shop_orders")]);
+    assert_eq!(serde_json::to_string(&extended).unwrap(), expected);
+}
+
+#[test]
+fn an_inferred_foreign_key_keeps_its_table_when_two_models_share_a_name() {
+    let main = "package main\n\nimport (\n\t\"example.com/shop/billing\"\n\t\"example.com/shop/models\"\n\t\"gorm.io/gorm\"\n)\n\nfunc migrate(db *gorm.DB) error {\n\treturn db.AutoMigrate(&models.User{}, &billing.User{}, &models.Post{})\n}\n";
+    let models = "package models\n\ntype User struct {\n\tID uint `gorm:\"primaryKey\"`\n}\n\ntype Post struct {\n\tID     uint `gorm:\"primaryKey\"`\n\tUserID uint\n}\n";
+    let billing = "package billing\n\ntype User struct {\n\tID uint `gorm:\"primaryKey\"`\n}\n";
+    let files = [
+        ("go.mod", GO_MOD),
+        ("cmd/server/main.go", main),
+        ("models/models.go", models),
+        ("billing/billing.go", billing),
+    ];
+    let built_in = extraction_of(&files, defaults());
+    let extended = extraction_of(&files, compose());
+    assert!(built_in.to_string().contains("\"inferred\":true"), "{built_in}");
+    let expected = renamed(&built_in, &[("users", "shop_users"), ("posts", "shop_posts")]);
     assert_eq!(serde_json::to_string(&extended).unwrap(), expected);
 }
 

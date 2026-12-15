@@ -252,8 +252,9 @@ pub fn extraction(models: &[Model], infer: bool) -> (Vec<Value>, Vec<Value>) {
     }
     if infer {
         let mut by_name: BTreeMap<&str, &Table> = tables.iter().map(|table| (table.model.table.as_str(), table)).collect();
-        // A table a pass renamed is still found by the name it was given.
-        for table in &tables {
+        // A table a pass renamed is still found by the name it was given; of two given one name, the later, as by
+        // their current names.
+        for table in tables.iter().rev() {
             by_name.entry(table.model.given.as_str()).or_insert(table);
         }
         for table in &tables {

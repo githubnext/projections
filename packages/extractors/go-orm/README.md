@@ -35,8 +35,13 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 ## The core
 
 - `read(path, source)` reads a Go file into a `File`: its package, imports,
-  struct types, `TableName()` methods, model registrations and the ORM naming it
-  configures. `registers_models(source)` says whether a file registers any.
+  `Struct`s and their `Field`s, `TableName()` methods, `Registration`s and the
+  ORM naming it configures (`MapperTarget`). `declares(files)` says which
+  registrations declare models, and `registers_models(source)` whether a file
+  registers any. A pass after `files` can add the registrations a house wrapper
+  makes to `Database::sources`.
+- `tag_value(tag, key)` reads a struct tag's key as Go does, `orm_of(tag)` the
+  ORM it is written for, and `tag_spec(tag, orm)` the `Spec` it declares.
 - `models(files, modules)` resolves the registered models through each file's
   imports and the `Module`s `go.mod` files declare, into `Models`: each `Model`
   (its `Key`, `Orm`, `table`, whether a `TableName()` `named` it, the name it

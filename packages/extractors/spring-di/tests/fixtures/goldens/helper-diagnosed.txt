@@ -1,0 +1,1 @@
+com.example.App's application context can't start without a service it connects to while starting (java.net.ConnectException: Connection refused). Activate a profile that uses an embedded database or other in-process alternatives (inputs.profiles), or set inputs.properties to reach a running service.

@@ -2,14 +2,14 @@
 
 Pass `--html FILE` to `show` or `compare` to write one self-contained HTML file
 that presents the projection the way the Inspector does without its
-surroundings, drawn by its real renderer: hover and select items, switch the
-scope between changes and everything, and, for a comparison, switch between the
-renderer's modes (animated, side by side, its diff) and scrub or play the
-transition where the renderer supports it. The file opens from disk (`file://`)
-in a browser with no server and no network, so you can attach it to an issue,
-archive it with a build, or send it to someone without Projections. Normal text
-(or JSON) output is still printed as usual, and `--html` combines with `--png`
-in one run:
+surroundings, drawn by its real renderer: hover items, select one to see its
+details in a card beside it, switch the scope between changes and everything,
+and, for a comparison, switch between the renderer's modes (animated, side by
+side, its diff) and scrub or play the transition where the renderer supports it.
+The file opens from disk (`file://`) in a browser with no server and no network,
+so you can attach it to an issue, archive it with a build, or send it to someone
+without Projections. Normal text (or JSON) output is still printed as usual, and
+`--html` combines with `--png` in one run:
 
 ```sh
 projections show -p files --html files.html

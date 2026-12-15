@@ -2995,7 +2995,7 @@
   },
   "packages/renderers/sdk/src/schedule.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
+      "count": 4
     }
   },
   "packages/renderers/sdk/src/statistics.ts": {

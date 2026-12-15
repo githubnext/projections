@@ -543,6 +543,20 @@ test('a step of more slots moves for longer, keeping every hold and counting its
   // Fractions below one slot count as one.
   assert.equal(timelineSlots(compileTimeline([{index: 0, slots: 0.4}])), 1)
 })
+
+test('steps of many slots stay on [0, 1] and reach both endpoints in both directions', () => {
+  const step = (index, extra = {}) => ({index, kind: 'restructure', entities: [], relationships: [], ...extra})
+  for (const steps of [[step(0, {slots: 8})], [step(0, {kind: 'remove', removes: true, slots: 8}), step(1, {slots: 0}), step(2)]]) {
+    for (const direction of [1, -1]) {
+      const schedule = scheduleSteps({steps, reverse: 'mirror'}, direction)
+      for (const placed of schedule.filter(candidate => candidate.slots > 0)) {
+        assert.ok(placed.time - placed.radius >= 0 && placed.time + placed.radius <= 1)
+        assert.equal(stepProgress(placed, 0), 0)
+        assert.equal(stepProgress(placed, 1), 1)
+      }
+    }
+  }
+})
 test('present lists a row only where it exists, while current keeps a fading row drawn on both sides', async () => {
   const {before, after} = build(star)(1, 1)
   const model = comparisonModel(before, after, await compare(before, after))

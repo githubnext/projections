@@ -102,7 +102,9 @@ export function compileTimeline<T>(
   const timed = placed.filter(item => item.slots > 0)
   // From the first timed step's centre to the last's, in slots, their reading included.
   const span = timed.length > 0 ? total - ((timed[0]?.slots ?? 0) + (timed.at(-1)?.slots ?? 0)) / 2 : 0
-  const gap = Math.min(STEP_GAP, span > 0 ? (1 - 2 * EDGE_HEADROOM) / span : STEP_GAP)
+  // The whole schedule, every step's window, reading and hold, also fits on [0, 1]: centre spacing alone doesn't bound
+  // it once a step takes more than one slot. With one slot per step, the spacing is always the smaller.
+  const gap = Math.min(STEP_GAP, span > 0 ? (1 - 2 * EDGE_HEADROOM) / span : STEP_GAP, 1 / (total + stepHoldShare))
   let before = 0
   return placed.map(({step, slots, lead, tail, length}) => {
     const centre = before + length / 2

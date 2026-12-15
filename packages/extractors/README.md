@@ -8,27 +8,20 @@ icon: pickaxe
 Each built-in extractor is its own Rust crate, `projections-extractor-<id>`,
 with its code, README, fixtures and any ecosystem helper together:
 
+<!-- Per-built-in entries (a built-in's library, its status) belong in .built-ins and the built-in's README, not here. -->
 <!-- prettier-ignore -->
 | Directory | Contents |
 | --- | --- |
 | `<id>/` | One built-in extractor: `src/lib.rs` (descriptor, trust rule, `collect`), `README.md`, `tests/fixtures/` and, when it runs an ecosystem program, `helper/` |
+| `<library>/` | A composable built-in's public library, its core and passes: each one is named under `library:` in `.built-ins/extractors/<id>.yaml` and linked from the built-in's README |
 | `sdk/` | The public Rust [extractor SDK](sdk/README.md), the only Projections library extractors depend on |
 | `sdk-go/` | The public [Go extractor SDK](sdk-go/README.md), a Go module for custom extractors written in Go |
 | `catalog/` | The registry of the built-in extractors, in published order ([catalog](catalog/README.md)) |
 | `dotnet-support/` | The shared .NET helper and build orchestration for `dotnet-public-api`, `dotnet-di` and `efcore-schema` ([.NET support](dotnet-support/README.md)) |
-| `dotnet-services/` | The core of `dotnet-di`, the facts of a service collection and the passes that draw them, public so a team adds its own dependency injection conventions ([.NET services](dotnet-services/README.md)) |
 | `typescript-support/` | Builds the self-contained Node helper for `typescript-public-api`, `effect-di` and `nestjs-di`, and the Rust code that runs it ([TypeScript support](typescript-support/README.md)) |
 | `go-support/` | The toolchain runner for the Go extractors, whose programs are in the Go SDK ([Go support](go-support/README.md)) |
-| `openapi/` | The core of `openapi-spec`, its OpenAPI and Swagger document reader and passes, public so a team adds its own API conventions ([OpenAPI](openapi/README.md)) |
-| `go-orm/` | The core of `go-orm-schema`, its Go reader, model resolution, ORM naming and passes, public so a team applies its own naming strategy ([Go ORM](go-orm/README.md)) |
-| `active-record/` | The core of `rails-schema`, its schema.rb and structure.sql readers, schema DSL and passes, public so a team adds its own schema statements and conventions ([Active Record](active-record/README.md)) |
-| `spring-beans/` | The core of `spring-di`, its Spring helper, bean model and passes, public so a team adds its own Spring conventions ([Spring beans](spring-beans/README.md)) |
-| `rails-routing/` | The core of `rails-routes`, its routing DSL evaluator and passes, public so a team adds its own routing helpers ([Rails routing](rails-routing/README.md)) |
 | `ruby-support/` | The reader for declarative Ruby and ActiveSupport's inflections that `rails-schema` and `rails-routes` share ([Ruby support](ruby-support/README.md)) |
-| `phoenix-routing/` | The core of `phoenix-routes`, its router DSL evaluator and passes, public so a team adds its own routing macros ([Phoenix routing](phoenix-routing/README.md)) |
-| `ecto/` | The core of `ecto-schema`, its schema DSL reader, migrations and passes, public so a team adds its own field macros ([Ecto](ecto/README.md)) |
 | `elixir-support/` | The reader for Elixir source that `phoenix-routes` and `ecto-schema` share ([Elixir support](elixir-support/README.md)) |
-| `swift-api/` | The core of `swift-public-api`, its symbol-graph model and passes, public so a team applies its own API conventions ([Swift API](swift-api/README.md)) |
 | `swift-support/` | The Swift lexer, package manifest readers and `Package.resolved` shared by the Swift extractors ([Swift support](swift-support/README.md)) |
 
 Built-in extractors are deterministic: the same revision produces the same

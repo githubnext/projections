@@ -343,25 +343,38 @@ export class Stage {
     if (!frame || this.current.status !== 'ready') return
     const target = () => (this.filling ? frame.iframe.clientHeight : this.current.height)
     const deadline = performance.now() + arrivalLimitMs
+    const stall = stallWatch(frame.iframe)
+    let late: boolean
+    try {
+      late = await this.arrival(target, deadline, stall.measured)
+    } finally {
+      stall.stop()
+    }
+    if (!late) return
+    // The renderer lays out again at its new height and acknowledges that paint, if it held one for it.
+    await this.nextPaint(1000)
+  }
+
+  /**
+   * Polls the renderer's document until it is as tall as `target`, telling `measured` its height each time; whether it
+   * was late. Fails after `deadline`.
+   */
+  private async arrival(target: () => number | undefined, deadline: number, measured: (inner: number) => void): Promise<boolean> {
     let late = false
-    const unstall = stallWatch(frame.iframe)
     for (;;) {
       const height = target()
-      if (height === undefined) return
+      if (height === undefined) return false
       const {height: inner} = await this.probe.measure<{width: number; height: number}>('viewport')
-      if (Math.abs(inner - height) <= 1) break
+      if (Math.abs(inner - height) <= 1) return late
       if (performance.now() > deadline) {
         throw new Error(
           `The renderer's frame is ${inner}px tall ${arrivalLimitMs / 1000} s after it was given ${height}px; nothing is measured at the height before. ${await this.arrivalReport()}`,
         )
       }
       late = true
-      await unstall(inner)
+      measured(inner)
       await new Promise(resolve => setTimeout(resolve, 50))
     }
-    if (!late) return
-    // The renderer lays out again at its new height and acknowledges that paint, if it held one for it.
-    await this.nextPaint(1000)
   }
 
   /**

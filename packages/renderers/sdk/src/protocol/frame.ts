@@ -92,6 +92,9 @@ export interface RendererField {
   phrase?: string
 }
 
+/** The medium a frame is drawn for (`RendererEnvironment.medium`): a live view, or a static image or recording. */
+export type RendererMedium = 'interactive' | 'static'
+
 /**
  * The host's presentation context: theme, motion preference, locale and frame role. `init` carries it and
  * `environment` replaces it; `applyEnvironment` exposes it to CSS.
@@ -126,6 +129,14 @@ export interface RendererEnvironment {
    * `true`: selectable. The SDK marks a read-only view's document root `data-selectable="false"`.
    */
   selectable?: boolean
+  /**
+   * The medium the frame is drawn for. `static` while it is drawn as a static image or recording rather than shown to a
+   * person (the CLI's `--png`, `--apng` and `--frames`, and so a pull request's images): nothing can be clicked, zoomed
+   * or scrolled, so controls that only act (a "Show all", an expander) have no place in it, and a view that opens
+   * fitted below its readable text size opens at that size instead. Absent or `interactive`: a live view. The SDK marks
+   * a static frame's document root `data-medium="static"`.
+   */
+  medium?: RendererMedium
 }
 
 /**

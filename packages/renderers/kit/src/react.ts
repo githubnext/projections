@@ -25,6 +25,7 @@ export {
   usePaintGate,
   usePaintHold,
   useSelectable,
+  useMedium,
   HeldPane,
   useHeldPane,
   Comparing,

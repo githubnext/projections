@@ -10,8 +10,15 @@ import {selectMessage} from './replay.js'
 
 /** The environment an init carries, to send again on its own. */
 export function environmentOf(init: InitPayload): RendererEnvironment {
-  const {theme, reducedMotion, locale, pane, selectable} = init
-  return {theme, reducedMotion, locale, ...(pane ? {pane} : {}), ...(selectable === undefined ? {} : {selectable})}
+  const {theme, reducedMotion, locale, pane, selectable, medium} = init
+  return {
+    theme,
+    reducedMotion,
+    locale,
+    ...(pane ? {pane} : {}),
+    ...(selectable === undefined ? {} : {selectable}),
+    ...(medium === undefined ? {} : {medium}),
+  }
 }
 
 const selecting = new Set<string>(['select', 'hover'])

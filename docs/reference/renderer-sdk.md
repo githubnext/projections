@@ -2910,6 +2910,7 @@ The host's presentation context: theme, motion preference, locale and frame role
 | Member | Signature | Description |
 |---|---|---|
 | `locale` | `locale: string` | BCP 47 locale for formatting, for example `en-US`. |
+| `medium` | `medium?: RendererMedium` | The medium the frame is drawn for. `static` while it is drawn as a static image or recording rather than shown to a person (the CLI's `--png`, `--apng` and `--frames`, and so a pull request's images): nothing can be clicked, zoomed or scrolled, so controls that only act (a "Show all", an expander) have no place in it, and a view that opens fitted below its readable text size opens at that size instead. Absent or `interactive`: a live view. The SDK marks a static frame's document root `data-medium="static"`. |
 | `pane` | `pane?: "after" \| "before"` | Set while the frame is one held pane of a two-pane comparison mode (side by side or swipe): it shows only the `before` (progress 0) or `after` (progress 1) revision, which the host labels. Narration of the transition, such as step captions, doesn't apply there; omit it. Absent for a single frame (animated, diff or an extraction). |
 | `reducedMotion` | `reducedMotion: boolean` | Whether the person prefers reduced motion: skip the renderer's own animations (pulses, eased transitions) and draw each `progress` as it arrives. `applyEnvironment` marks it as `data-reduced-motion`. |
 | `selectable` | `selectable?: boolean` | `false` while nothing can be selected in the host's view, such as a read-only embed or a picture: the host sends no `select` or `hover`, and the renderer neither selects nor reports hover, and keeps no room for what a selection would show. The host sets it for the whole view, so every pane of a comparison receives the same value. Absent or `true`: selectable. The SDK marks a read-only view's document root `data-selectable="false"`. |
@@ -3009,6 +3010,14 @@ Manifest each renderer bundle ships as `renderer.json` beside its `index.html`.
 | `nouns` | `nouns?: Readonly<Record<string, DeclaredNoun \| false>>` | The renderer's words for the kinds it draws; absent means it declares none. See `DeclaredNouns`. |
 | `title` | `title: string` | The renderer's human-readable name, which hosts show in their messages and menus; 1 to 200 characters. |
 | `version` | `version: 0` | The manifest format version; hosts reject any other. |
+
+### `RendererMedium`
+
+```ts
+type RendererMedium = "interactive" | "static"
+```
+
+The medium a frame is drawn for (`RendererEnvironment.medium`): a live view, or a static image or recording.
 
 ### `RendererMessage`
 

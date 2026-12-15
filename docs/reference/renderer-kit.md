@@ -8330,6 +8330,15 @@ stays open while the same `document` is shown (by default the Changes scope's `a
 scope's views of it included. `options.byNeighbours: false` folds top-level items that share one namespace, such as a
 database schema's tables, by status and kind alone (`MassFoldOptions.byNeighbours`). A single revision folds nothing.
 
+### `useMedium`
+
+```ts
+useMedium(): RendererMedium
+```
+
+The medium the frame is drawn for (`RendererEnvironment.medium`): `static` in a static image or recording, where
+nothing can be clicked, zoomed or scrolled; else `interactive`. Read it, never guess it.
+
 ### `useOpeningFloor`
 
 ```ts

@@ -1,11 +1,15 @@
 using System.Collections;
-using System.Globalization;
 using System.Reflection;
 using static Projections.Dotnet.Program;
 
 namespace Projections.Dotnet;
 
-/// <summary>The service composition graph (`dotnet-di`) of an IServiceCollection.</summary>
+/// <summary>
+/// The facts of an IServiceCollection (`dotnet-di`): each registration as the container holds it, with the stable
+/// identities of its service, key and binding, and the facts of each type it names. The extractor's passes
+/// (`packages/extractors/dotnet-services`) draw the service graph from them, so a team composes its own conventions on
+/// top without reading the application again.
+/// </summary>
 internal static partial class Composition
 {
     private static string TypeId(Type type)
@@ -17,58 +21,76 @@ internal static partial class Composition
         return type.IsGenericType && !type.IsGenericTypeDefinition ? id + "[" + string.Join(",", type.GetGenericArguments().Select(TypeId)) + "]" : id;
     }
 
-    /**
-     * The container picks a constructor by resolvability, so inference has to use the
-     * same rule rather than guessing: the greediest public constructor whose every
-     * parameter is either registered or defaulted is the one that will actually run.
-     */
-    private static ConstructorInfo? SelectConstructor(Type implementation, Func<ParameterInfo, string?> resolve)
-    {
-        var constructors = implementation.GetConstructors(BindingFlags.Public | BindingFlags.Instance)
-            .OrderByDescending(candidate => candidate.GetParameters().Length).ToArray();
-        return constructors.FirstOrDefault(candidate =>
-            candidate.GetParameters().All(parameter => parameter.HasDefaultValue || resolve(parameter) is not null));
-    }
-
+    /// <summary>The key a parameter asks the container for: `unkeyed`, a key's identity, or null when it has none.</summary>
     private static string? ServiceKeyOf(ParameterInfo parameter)
     {
         var keyed = parameter.GetCustomAttributesData()
             .FirstOrDefault(attribute => attribute.AttributeType.FullName == Di + "FromKeyedServicesAttribute");
-        if (keyed is null) return "unkeyed";
+        if (keyed is null) return Constants.Unkeyed;
         var argument = keyed.ConstructorArguments.Count == 1 ? keyed.ConstructorArguments[0].Value : null;
         return KeyId(argument);
     }
 
     /**
-     * A closed generic parameter is served by an open generic registration, and a
-     * sequence parameter is served by every registration of its element type, so
-     * both are followed to the service the container will actually resolve.
+     * What a constructor parameter asks the container for. A sequence parameter is served by every registration of
+     * its element type, and a closed generic one by an open generic registration too, so both are named: the
+     * extractor follows them to the service the container will actually resolve.
      */
-    private static (string Service, bool Collection)? DependencyTarget(ParameterInfo parameter, HashSet<string> registered)
+    private static ParameterFacts Parameter(ParameterInfo parameter)
     {
-        // A key without a stable identity matches no recorded service.
-        if (ServiceKeyOf(parameter) is not { } key) return null;
         var type = parameter.ParameterType;
         var collection = type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IEnumerable<>);
         var requested = collection ? type.GetGenericArguments()[0] : type;
-        var candidates = requested.IsGenericType && !requested.IsGenericTypeDefinition
-            ? new[] { requested, requested.GetGenericTypeDefinition() } : new[] { requested };
-        foreach (var candidate in candidates)
-        {
-            var id = $"service:{TypeId(candidate)}:{key}";
-            if (registered.Contains(id)) return (id, collection);
-        }
-        return null;
+        var definition = requested.IsGenericType && !requested.IsGenericTypeDefinition ? TypeId(requested.GetGenericTypeDefinition()) : null;
+        return new(parameter.Name, parameter.Position, parameter.HasDefaultValue, ServiceKeyOf(parameter), TypeId(requested), definition, collection);
     }
 
-    private static Graph DependencyInjection(IEnumerable services)
+    /// <summary>The facts of `type`, which conventions read: its names, where it is declared, what it derives from and implements, and its attributes.</summary>
+    private static TypeFacts Describe(Type type)
     {
-        var graph = new Graph("architecture/v0");
-        var ordinals = new Dictionary<string, int>();
-        var occurrences = new Dictionary<(string Service, string Binds), int>();
-        var constructed = new Dictionary<string, Type>();
-        var registered = new HashSet<string>();
-        var skipped = new SortedSet<string>(StringComparer.Ordinal);
+        var bases = new List<string>();
+        for (var current = type.BaseType; current is not null && current != typeof(object); current = current.BaseType) bases.Add(TypeId(current));
+        var interfaces = type.GetInterfaces().Select(TypeId).Order(StringComparer.Ordinal).ToArray();
+        return new(type.ToString(), type.Name, type.Namespace, type.Assembly.GetName().Name ?? "", type.ContainsGenericParameters, [.. bases], interfaces, Attributes(type));
+    }
+
+    /// <summary>
+    /// The attributes declared on `type`, as their data: reading them never runs an attribute's constructor. An
+    /// attribute whose type can't be loaded is one the application can't read either, so it is left out.
+    /// </summary>
+    private static AttributeFacts[] Attributes(Type type)
+    {
+        try
+        {
+            return [.. type.GetCustomAttributesData().Select(attribute => new AttributeFacts(
+                TypeId(attribute.AttributeType),
+                [.. attribute.ConstructorArguments.Select(AttributeValue)],
+                new SortedDictionary<string, object?>(
+                    attribute.NamedArguments.ToDictionary(argument => argument.MemberName, argument => AttributeValue(argument.TypedValue)),
+                    StringComparer.Ordinal)))];
+        }
+        catch (Exception error) when (error is FileNotFoundException or FileLoadException or TypeLoadException)
+        {
+            // The application's own reflection fails on them the same way, so no convention can be read from them.
+            Console.Error.WriteLine($"Left out the attributes of {type}, which can't be loaded: {error.Message}");
+            return [];
+        }
+    }
+
+    /// <summary>An attribute argument as JSON: a scalar as it is, an enum by its members' names, a type by its ID, an array by its items.</summary>
+    private static object? AttributeValue(CustomAttributeTypedArgument argument) => argument.Value switch
+    {
+        null => null,
+        Type type => TypeId(type),
+        IReadOnlyCollection<CustomAttributeTypedArgument> items => items.Select(AttributeValue).ToArray(),
+        var value when argument.ArgumentType.IsEnum => Enum.ToObject(argument.ArgumentType, value).ToString(),
+        char character => character.ToString(),
+        var value => value,
+    };
+
+    private static ServiceFacts Services(IEnumerable services)
+    {
+        var facts = new ServiceFacts();
         foreach (var descriptor in services)
         {
             var descriptorType = descriptor.GetType();
@@ -78,98 +100,83 @@ internal static partial class Composition
             // unkeyed accessor of a keyed descriptor throws, so only the matching set is read.
             var keyed = Read("IsKeyedService") is true;
             var serviceType = (Type)Read("ServiceType")!;
-            var lifetime = Read("Lifetime")!.ToString();
+            var lifetime = Read("Lifetime")!.ToString()!;
             var serviceKey = keyed ? Read("ServiceKey") : null;
-            if ((keyed ? KeyId(serviceKey) : "unkeyed") is not { } key)
+            var registration = new RegistrationFacts(TypeId(serviceType), lifetime) { Keyed = keyed };
+            if (keyed)
             {
-                skipped.Add($"{TypeId(serviceType)} keyed by {TypeId(serviceKey!.GetType())}");
-                continue;
+                registration.Key = KeyId(serviceKey);
+                if (registration.Key is null) registration.KeyType = TypeId(serviceKey!.GetType());
+                else registration.KeyLabel = KeyLabel(serviceKey);
             }
-            var service = $"service:{TypeId(serviceType)}:{key}";
-            if (!ordinals.TryGetValue(service, out var ordinal))
-                graph.Add(service, "service", serviceType.ToString(), new() { ["type"] = TypeId(serviceType), ["key"] = keyed ? KeyLabel(serviceKey) : key });
-            registered.Add(service);
-            ordinals[service] = ordinal + 1;
+            facts.Registrations.Add(registration);
+            if (registration.Key is null) continue;
+            facts.Describe(registration.Service, serviceType, Describe);
             var implementationType = (Type?)Read(keyed ? "KeyedImplementationType" : "ImplementationType");
             var instance = Read(keyed ? "KeyedImplementationInstance" : "ImplementationInstance");
             var factory = (Delegate?)Read(keyed ? "KeyedImplementationFactory" : "ImplementationFactory");
-            var data = new Dictionary<string, object?> { ["lifetime"] = lifetime, ["keyed"] = keyed };
-            string binds;
-            string shown;
-            if (implementationType is not null)
-            {
-                data["registrationKind"] = "type"; data["implementation"] = binds = TypeId(implementationType);
-                shown = implementationType.Name;
-            }
-            else if (instance is not null)
-            {
-                data["registrationKind"] = "instance"; data["implementation"] = binds = TypeId(instance.GetType());
-                shown = instance.GetType().Name;
-            }
+            var implementation = implementationType ?? instance?.GetType();
+            if (implementationType is not null) registration.Kind = Constants.TypeRegistration;
+            else if (instance is not null) registration.Kind = Constants.InstanceRegistration;
             else if (factory is not null)
             {
-                data["registrationKind"] = "factory";
-                (binds, shown) = FactoryBinding(factory.Method);
-                binds = "factory:" + binds;
+                registration.Kind = Constants.FactoryRegistration;
+                var (binds, shown) = FactoryBinding(factory.Method);
+                registration.Factory = new(binds, shown);
             }
             else throw new InvalidOperationException($"Unsupported service descriptor for {serviceType}");
-            /*
-             * A registration is identified by what it binds its service to, not by its place: inserting
-             * one in the middle of a service's registrations would otherwise shift every later one's ID,
-             * and a comparison would read each of them as swapped. The same binding registered again is
-             * told apart by its occurrence (#2, #3, ...). Its place is the service's link to it
-             * (`ordinal`), so moving it changes the link, not the registration.
-             */
-            occurrences.TryGetValue((service, binds), out var seen);
-            occurrences[(service, binds)] = seen + 1;
-            var suffix = seen == 0 ? "" : $"#{seen + 1}";
-            var registration = $"{service}:registration:{binds}{suffix}";
-            // A factory reads as its source names it, and the same one registered again by its occurrence, so a
-            // service's factory registrations read apart.
-            if (factory is not null)
+            if (implementation is null) continue;
+            registration.Implementation = TypeId(implementation);
+            var described = facts.Describe(registration.Implementation, implementation, Describe);
+            // Only a closed type registration is constructed by the container; an instance already exists.
+            if (implementationType is not null && !implementationType.ContainsGenericParameters && described.Constructors is null)
             {
-                if (seen > 0) shown = $"{shown} {suffix}";
-                data["factory"] = shown;
-            }
-            graph.Add(registration, "registration", factory is null ? $"{serviceType.Name}: {shown}{suffix}" : $"{serviceType.Name}: {shown}", data);
-            graph.Link("registration", service, registration, new() { ["ordinal"] = ordinal });
-            var implementation = implementationType ?? instance?.GetType();
-            if (implementation is not null)
-            {
-                var id = "implementation:" + TypeId(implementation);
-                if (!graph.Entities.Any(node => node.Id == id)) graph.Add(id, "implementation", implementation.ToString(), new() { ["type"] = TypeId(implementation) });
-                graph.Link("implements", registration, id);
-                // Only a type registration is constructed by the container; an instance already exists.
-                if (implementationType is not null && !implementationType.ContainsGenericParameters) constructed.TryAdd(id, implementationType);
+                described.Constructors = [.. implementationType.GetConstructors(BindingFlags.Public | BindingFlags.Instance)
+                    .Select(constructor => constructor.GetParameters().Select(Parameter).ToArray())];
             }
         }
-
-        var unresolved = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (var (id, implementation) in constructed.OrderBy(entry => entry.Key, StringComparer.Ordinal))
-        {
-            var constructor = SelectConstructor(implementation, parameter => DependencyTarget(parameter, registered)?.Service);
-            if (constructor is null) { unresolved.Add(TypeId(implementation)); continue; }
-            foreach (var parameter in constructor.GetParameters())
-            {
-                if (DependencyTarget(parameter, registered) is not { } target) continue;
-                // A dependency is its parameter's name, never its position, and its position is no part of it either:
-                // inserting or reordering parameters adds, removes or changes no other dependency.
-                graph.Link("dependsOn", id, target.Service, parameter.Name ?? parameter.Position.ToString(CultureInfo.InvariantCulture), new()
-                {
-                    ["parameter"] = parameter.Name,
-                    ["collection"] = target.Collection,
-                    ["optional"] = parameter.HasDefaultValue,
-                }, "derived");
-            }
-        }
-
-        graph.Metadata["limitations"] = new[]
-        {
-            "Factory registrations are recorded, not invoked. Instance state is not serialized. Registration ordinal is scoped to service type and key.",
-            "Constructor dependencies are derived by applying the container's own constructor selection to type registrations; factory, instance and open generic registrations contribute no dependency edges.",
-        };
-        if (unresolved.Count > 0) graph.Metadata["unconstructableImplementations"] = unresolved.ToArray();
-        if (skipped.Count > 0) graph.Metadata["unidentifiedKeyedRegistrations"] = skipped.ToArray();
-        return graph;
+        return facts;
     }
 }
+
+/// <summary>The facts of a service collection: its registrations, in order, and the types they name, by ID.</summary>
+internal sealed class ServiceFacts
+{
+    public List<RegistrationFacts> Registrations { get; } = [];
+    public SortedDictionary<string, TypeFacts> Types { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>The facts of `type`, whose ID is `id`, described once.</summary>
+    public TypeFacts Describe(string id, Type type, Func<Type, TypeFacts> describe)
+    {
+        if (!Types.TryGetValue(id, out var facts)) Types[id] = facts = describe(type);
+        return facts;
+    }
+}
+
+/// <summary>
+/// One registration: its service type, its key's identity (`unkeyed`, or null with its type when it has none that is
+/// stable) and how C# writes it, its lifetime, and what it binds the service to: an implementation type, an instance
+/// of a type, or a factory, by the identity and name its source gives it.
+/// </summary>
+internal sealed record RegistrationFacts(string Service, string Lifetime)
+{
+    public bool Keyed { get; init; }
+    public string? Key { get; set; } = Constants.Unkeyed;
+    public string? KeyLabel { get; set; }
+    public string? KeyType { get; set; }
+    public string? Kind { get; set; }
+    public string? Implementation { get; set; }
+    public FactoryFacts? Factory { get; set; }
+}
+
+internal sealed record FactoryFacts(string Binds, string Shown);
+
+/// <summary>A type: how it reads, where it is declared, what it derives from and implements, its attributes, and, for one the container constructs, its public constructors.</summary>
+internal sealed record TypeFacts(string Label, string Name, string? Namespace, string Assembly, bool OpenGeneric, string[] BaseTypes, string[] Interfaces, AttributeFacts[] Attributes)
+{
+    public ParameterFacts[][]? Constructors { get; set; }
+}
+
+internal sealed record AttributeFacts(string Type, object?[] Arguments, SortedDictionary<string, object?> Named);
+
+internal sealed record ParameterFacts(string? Name, int Position, bool Optional, string? Key, string Type, string? Definition, bool Collection);

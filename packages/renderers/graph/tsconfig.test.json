@@ -15,6 +15,7 @@
     "src/architecture/lone-boundaries.ts",
     "src/architecture/dossier.ts",
     "src/architecture/reasons.ts",
+    "src/architecture/recorded-reasons.ts",
     "src/architecture/dossier-graph.ts",
     "src/architecture/dossier-paths.ts",
     "src/architecture/dossier-controls.ts",

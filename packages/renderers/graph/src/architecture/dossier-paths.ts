@@ -48,21 +48,28 @@ export function pathCards(
   packageOf: (id: string) => string | undefined,
 ): string[] | undefined {
   const names = (id: string) => pathNames(entities.get(id)?.label ?? id, packageOf(id))
-  const cards = [entry]
+  // Keep one path per reachable card at each step. A later name can disambiguate equal receiver labels.
+  let paths = new Map([[entry, [entry]]])
   for (const [index, name] of path.entries()) {
-    const current = cards.at(-1) ?? entry
-    const entity = entities.get(current)
     if (index === 0 && names(entry).includes(name)) continue
-    const callees = forward.get(current) ?? []
-    const next = callees.filter(id => names(id).includes(name)).toSorted(compareIds)[0] ?? unqualified(name, callees, entities)
-    if (next !== undefined) {
-      cards.push(next)
-    } else {
+    const next = new Map<string, string[]>()
+    for (const [current, cards] of paths) {
+      const callees = forward.get(current) ?? []
+      const matches = callees.filter(id => names(id).includes(name)).toSorted(compareIds)
+      if (!matches.length) {
+        const bare = unqualified(name, callees, entities)
+        if (bare !== undefined) matches.push(bare)
+      }
+      for (const id of matches) if (!next.has(id)) next.set(id, [...cards, id])
+      if (matches.length) continue
+      const entity = entities.get(current)
       const folds = strings(isRecord(entity?.data) ? entity.data.folds : undefined)
       const bare = name.slice(name.indexOf('.') + 1)
       const folded = (fold: string) => pathNames(fold, packageOf(current)).includes(name) || (fold === bare && !fold.includes('.'))
-      if (!folds.some(folded)) return undefined
+      if (folds.some(folded) && !next.has(current)) next.set(current, cards)
     }
+    if (!next.size) return undefined
+    paths = next
   }
-  return cards
+  return paths.values().next().value
 }

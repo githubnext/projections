@@ -22,6 +22,18 @@ test('card reasons prefer published comparator interpretations and then the chan
   assert.equal(architectureStatus(() => undefined, {changes: [removed]})(removed)[0].label, 'Removed · unused endpoint')
 })
 
+test('further split and merge parts inherit their own change reason despite row ID collisions', () => {
+  const common = {status: 'modified', collection: 'entities'}
+  const changes = [
+    {...common, id: 'divide', correspondence: 'split', before: ['one'], after: ['left', 'part']},
+    {...common, id: 'join', correspondence: 'merge', before: ['right', 'part'], after: ['two'], summary: 'combined'},
+  ]
+  const status = architectureStatus(() => undefined, {changes, metadata: {annotations: {divide: 'separated'}}})
+  const part = entity('part', 'function')
+  assert.equal(status({...common, id: 'part~1', correspondence: 'split', after: part})[0].label, 'Modified · separated')
+  assert.equal(status({...common, id: 'part~2', correspondence: 'merge', before: part})[0].label, 'Modified · combined')
+})
+
 test('only the comparator can mark a card modified, with a specific reason before an implementation detail', () => {
   const before = entity('save', 'function', {implementationDigest: 'old', parameters: ['user']})
   const after = entity('save', 'function', {implementationDigest: 'new', parameters: ['user']})
@@ -102,6 +114,17 @@ test('a component reaches the boundaries reach paths cross and the stores its ca
     {system: 'Payments', calls: 3},
     {system: 'sink:database:sql', calls: 3},
   ])
+})
+
+test('a later step disambiguates two callees with the same receiver label', () => {
+  const entities = new Map(['a', 'b'].map(id => [id, {...entity(id, 'function'), label: 'Client.Send'}]))
+  const edges = new Map([
+    ['route', ['a', 'b']],
+    ['b', ['deliver']],
+  ])
+  const follow = last => pathCards('route', ['Client.Send', last], entities, edges, () => undefined)
+  assert.deepEqual(follow('deliver'), ['route', 'b', 'deliver'])
+  assert.equal(follow('missing'), undefined)
 })
 
 test('a reach path follows successive same-named methods in different packages', () => {

@@ -27,7 +27,8 @@ export {expanderMetrics} from '../../constants.js'
 export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Drawing}) {
   const {props, inset, label, mark, select, receded} = drawing
   const {selectedId, onSelect} = props
-  const entity = displayed(node)
+  const mix = revisionMix(node, props.progress)
+  const entity = displayed(node, drawing.diff ? 1 : mix)
   const emphasis = props.emphasis(node)
   const {width, height} = node
   const card = props.cards?.get(node.id)
@@ -40,7 +41,6 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
   const compact = props.compact?.(node) ?? false
   const text = cardLinesLayout(node, entity, drawing, Boolean(card), expander ? expanderMetrics.size + 4 : 0)
   const {fileNode, top, labelY} = text
-  const mix = revisionMix(node, props.progress)
   const numbers = compact ? '' : metricWords(text.metrics, Boolean(card), mix)
   // Text cut short with an ellipsis, whole, for the tooltip: a diff card's long words, else the card's own text.
   const whole = card ? card.cut : text.whole

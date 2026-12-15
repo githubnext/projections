@@ -16,8 +16,8 @@ import type {DiffCardLine, DiffCardSpan, DiffCardText} from '../../diff-card/met
 import {excerptAttribute} from '../../cut.js'
 import {crossfaded} from '@githubnext/projections-renderer-sdk/crossover'
 
-export function displayed(node: TransitionNode): Entity {
-  return crossfaded(node, node.local)!
+export function displayed(node: TransitionNode, mix = node.local): Entity {
+  return crossfaded(node, mix)!
 }
 
 /** Marks a card's kind label and the note after it for the renderer checks (see `kindAttribute`). */

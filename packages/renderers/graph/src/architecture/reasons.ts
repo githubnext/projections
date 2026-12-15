@@ -4,45 +4,10 @@ import type {Comparison, Entity} from '@githubnext/projections-schemas'
 import type {InitPayload} from '@githubnext/projections-renderer-sdk/protocol'
 import {fieldWords} from '../facts/changes.js'
 import {fieldPointer} from '../facts/fields.js'
+import {recordedReasons} from './recorded-reasons.js'
 
 type Row = EntityChange<Entity>
 type Phrase = (kind: string, field: string) => string | undefined
-
-function record(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function verdict(value: unknown) {
-  const items: readonly unknown[] = Array.isArray(value) ? value : [value]
-  for (const item of items) {
-    const text = record(item) ? (item.verdict ?? item.name) : item
-    if (typeof text === 'string' && text.trim()) return text.trim()
-  }
-  return undefined
-}
-
-/** Annotations are local to a rules comparator unless it publishes them in metadata. */
-function recordedReasons(comparison: Comparison | undefined) {
-  const reasons = new Map<string, string>()
-  if (!comparison) return reasons
-  const metadata: Record<string, unknown> = comparison.metadata ?? {}
-  const tables = [metadata, ...Object.values(metadata).filter(record)].flatMap(namespace =>
-    [namespace.interpretations, namespace.annotations].filter(record),
-  )
-  for (const change of comparison.changes) {
-    if (change.collection !== 'entities' || change.status === 'unchanged') continue
-    for (const table of tables) {
-      if (!Object.hasOwn(table, change.id)) continue
-      const text = verdict(table[change.id])
-      if (text) {
-        reasons.set(change.id, text)
-        break
-      }
-    }
-    if (!reasons.has(change.id) && change.summary?.trim()) reasons.set(change.id, change.summary.trim())
-  }
-  return reasons
-}
 
 function reason(row: Row, phrase: Phrase) {
   const {before, after} = row
@@ -80,7 +45,7 @@ export function architectureStatus(phrase: Phrase, comparison?: Comparison) {
   const recorded = recordedReasons(comparison)
   return (row: Row) => {
     if (row.status === 'unchanged') return undefined
-    const authored = recorded.get(row.id)
+    const authored = recorded(row)
     const mechanical = !authored && row.status === 'modified' ? reason(row, phrase) : undefined
     if (!authored && !mechanical) return undefined
     return statusParts(row).map(part => {

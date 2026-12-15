@@ -893,6 +893,25 @@ test('a request flow card prefers the recorded verdict to the change sentence an
   await expect(card).toHaveAttribute('aria-label', /Modified · payment delegated/u)
 })
 
+test('an unchanged request flow card names the same source line it shows at either endpoint', async ({page}) => {
+  const before = fixture('go-request-flows-before')
+  const after = fixture('go-request-flows-after')
+  const moved = after.entities.find(entity => entity.id.endsWith('.authenticate'))
+  if (!moved) throw new Error('Missing middleware')
+  moved.evidence = [{kind: 'source', source: 'internal/api/auth.go', location: {line: 23}}]
+  const renderer = await openRenderer(page, {renderer: 'architecture', before, after, progress: 0, options: {source: true}})
+  const card = renderer.frame.locator('.graph-node[data-entity-id$=".authenticate"]')
+  for (const [progress, source] of [
+    [0, 'auth.go:6'],
+    [1, 'auth.go:23'],
+  ] as const) {
+    await renderer.seek(progress)
+    await expect(card.locator('.node-subtitle')).toHaveText(source)
+    await expect(card.locator(':scope > title')).toContainText(source)
+    await expect(card).toHaveAccessibleName(new RegExp(source, 'u'))
+  }
+})
+
 test("a request flow's card facts say what runs a component and what it reaches, marking what the change added", async ({page}) => {
   // go-request-flows's goldens: the order handler newly calls a payments client, which calls the payments API.
   const [before, after] = [fixture('go-request-flows-before'), fixture('go-request-flows-after')]

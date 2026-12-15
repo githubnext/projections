@@ -21,7 +21,9 @@ pub const PASS_SECURITY: &str = "security";
 
 /// One declaration of the API, an `api/v0` entity, and the object of the document it was read from, when it has one
 /// of its own: an operation, a parameter, a property's schema, a shared component or a security scheme. An extension
-/// reads what its convention keeps there, such as an `x-` extension.
+/// reads what its convention keeps there, such as an `x-` extension. An inline object that several media types of one
+/// body or response declare alike is read once, as members of the first media type in name order: their `object` is
+/// that media type's, so a convention that differs between the media types reads the first one's.
 pub struct Declaration<'a> {
     pub entity: Value,
     pub object: Option<&'a Value>,

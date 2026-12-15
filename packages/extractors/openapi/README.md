@@ -39,6 +39,9 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   `version`, the local `$ref`s it resolves (`resolve`, `schema_name`,
   `shared_name`), the `x-` extensions it keeps (`keep_extensions`) and what
   reading it left out (`notes`).
+- `type_of`, `member`, `parameter_text`, `request_body_text`, `response_text`,
+  `own_properties`, `schema_id` and `id_part` write what they read as the
+  built-in does, so a declaration an extension adds reads alike.
 - `extract_with(path, source, passes)` runs a composition over a document's
   text, and `collect(cx, compose)` over the document the definition names at the
   examined revision, as the built-in does: absent without it, and its notes
@@ -64,12 +67,14 @@ composition that names a pass it doesn't have fails, naming the passes it has.
 A `Declaration` is an `api/v0` entity and the `object` of the document it was
 read from, when it has one of its own (an operation, a parameter, a property's
 schema, a shared component, a security scheme), so a pass reads a convention
-there. `attribute(name, value)` adds an attribute where the built-in writes the
-extensions it keeps, after the others and before the quiet `format` and
-`pattern` details; `Api::remove(id)` removes a declaration, the members it
-contains and every relationship to them; `Api::declaration(id)` finds one.
-Declarations an extension adds use an ID prefix of its own, never the built-in's
-(`operation:`, `webhook:`, `schema:`, `parameter:`, `request-body:`,
+there. An inline object that several media types of one body or response declare
+alike is read once, from the first media type in name order, so its members'
+`object` is that media type's. `attribute(name, value)` adds an attribute where
+the built-in writes the extensions it keeps, after the others and before the
+quiet `format` and `pattern` details; `Api::remove(id)` removes a declaration,
+the members it contains and every relationship to them; `Api::declaration(id)`
+finds one. Declarations an extension adds use an ID prefix of its own, never the
+built-in's (`operation:`, `webhook:`, `schema:`, `parameter:`, `request-body:`,
 `response:`, `security:`).
 
 ## Extending

@@ -2,7 +2,7 @@
 //! the built-in's default composition, through the public library alone, without changing the built-in. Its passes are
 //! the example the README's "Extending" section shows.
 
-use projections_extractor_openapi::{PASS_SECURITY, Pass, Passes, defaults, extract_with};
+use projections_extractor_openapi::{PASS_SECURITY, Pass, Passes, defaults, extract_with, schema_id, type_of};
 use serde_json::{Map, Value, json};
 
 /// An API with an internal operation, whose own parameter and inline response properties are members of it, and an
@@ -144,5 +144,23 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
     assert!(
         error.contains("a pass before `paths`") && error.contains("extensions, operations, shared, schemas, security"),
         "{error}"
+    );
+}
+
+#[test]
+fn an_extension_writes_its_own_declarations_as_the_built_in_does() {
+    // Each audience a declaration names is a declaration of its own, listing the schemas it may use.
+    let audiences = Pass::new("audiences", |api| {
+        let pet = api.document.root["components"]["schemas"]["Pet"].clone();
+        let signature = format!("{}: {}", schema_id("Pet"), type_of(&api.document, &pet, 1));
+        api.declarations.push(projections_extractor_openapi::Declaration::new(
+            json!({"id": "audience:public", "kind": "audience", "label": "public", "data": {"signature": signature}}),
+        ));
+        Ok(())
+    });
+    let (extended, _) = extraction(defaults(&[]).after(PASS_SECURITY, [audiences]));
+    assert_eq!(
+        extended["audience:public"]["data"]["signature"],
+        "schema:Pet: { name?: string }"
     );
 }

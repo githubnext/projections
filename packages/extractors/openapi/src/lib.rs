@@ -56,6 +56,10 @@ pub use api::{
     extensions as keep_extensions,
 };
 pub use document::{Document, Shared, Specification};
+// How the built-in writes what it reads, for an extension's own declarations to read alike.
+pub use messages::{parameter_text, request_body_text, response_text};
+pub use schemas::{own_properties, schema_id};
+pub use types::{member, type_of};
 
 use anyhow::ensure;
 use anyhow::{Context as _, Result};
@@ -203,7 +207,7 @@ pub fn extensions(definition: &Value) -> Result<Vec<String>> {
 
 /// An ID segment for a name: `%` and spaces percent-encoded, since a space
 /// separates a schema from its properties in their IDs.
-fn id_part(name: &str) -> String {
+pub fn id_part(name: &str) -> String {
     name.replace('%', "%25").replace(' ', "%20")
 }
 

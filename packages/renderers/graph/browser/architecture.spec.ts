@@ -860,9 +860,12 @@ test('a long request flow verdict fits without changing the implementation-only 
       await expect(card.locator('.node-status title')).toHaveText(`Modified · ${reason}`)
       await expect(card).toHaveAttribute('aria-label', new RegExp(reason, 'u'))
     }
-    return card
-      .locator('.node-emphasis, .node-section-fill, .node-footer-band, .node-footer-rule')
-      .evaluateAll(parts => parts.map(part => [getComputedStyle(part).fill, getComputedStyle(part).stroke]))
+    return card.locator('.node-emphasis, .node-section-fill, .node-footer-band, .node-footer-rule').evaluateAll(parts =>
+      parts.map(part => {
+        const {fill, stroke} = getComputedStyle(part)
+        return part instanceof SVGLineElement ? [stroke] : [fill, stroke]
+      }),
+    )
   }
   const implementation = await colors(false)
   expect(await colors(true)).toEqual(implementation)

@@ -26,6 +26,7 @@ import {DrawnContext, useDrawnCard, useDrawnGroup} from './drawn-report.js'
 import {flushClass, GroupBody} from './group-body.js'
 import type {TextFont} from './type.js'
 import {titleClass} from './card-title.js'
+import {foldedRowHeightEm} from '../constants/react.js'
 
 /** The status a member's region says: renamed where it was renamed, else its change's status. */
 const statusOf = (change: {renamed?: boolean | undefined; status: Status}) => (change.renamed ? 'renamed' : change.status)
@@ -435,7 +436,7 @@ export function RelationshipItem({
   const selectControl = useSelectControl()
   const style = {
     ...(mark !== undefined ? {'--emphasis': emphasis} : {}),
-    ...(presence < 1 ? {opacity: presence, maxHeight: `${1.5 * presence}em`} : {}),
+    ...(presence < 1 ? {opacity: presence, maxHeight: `${foldedRowHeightEm * presence}em`} : {}),
   }
   return (
     <li

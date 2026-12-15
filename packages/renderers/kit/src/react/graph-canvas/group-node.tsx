@@ -10,6 +10,7 @@ import {cardIconRoom, hasIcon} from '../../card-icons.js'
 import type {Drawing} from './drawing.js'
 import {surfaceMark} from '../../surfaces.js'
 import {isDrawn} from '../../policy/emphasis.js'
+import {groupCard} from '../../constants/react.js'
 
 /** `holdsChanges`: changes are drawn inside it, so it is drawn neutral (see `boundariesHoldingChanges`). */
 export function GroupNode({node, drawing, holdsChanges = false}: {node: TransitionNode; drawing: Drawing; holdsChanges?: boolean}) {
@@ -55,15 +56,21 @@ export function GroupNode({node, drawing, holdsChanges = false}: {node: Transiti
           y={node.y - node.height / 2 + inset}
           width={node.width - 2 * inset}
           height={node.height - 2 * inset}
-          rx={Math.max(0, 8 - inset)}
+          rx={Math.max(0, groupCard.cornerRadius - inset)}
           opacity={emphasis}
         />
       )}
-      <CardIcon node={node} icon={props.icon} diff={diff} x={node.x - node.width / 2 + 16} baseline={node.y - node.height / 2 + 28} />
+      <CardIcon
+        node={node}
+        icon={props.icon}
+        diff={diff}
+        x={node.x - node.width / 2 + groupCard.inset}
+        baseline={node.y - node.height / 2 + groupCard.headingBaseline}
+      />
       <text
         className="node-label"
-        x={node.x - node.width / 2 + 16 + (hasIcon(node, props.icon) ? cardIconRoom : 0)}
-        y={node.y - node.height / 2 + 28}
+        x={node.x - node.width / 2 + groupCard.inset + (hasIcon(node, props.icon) ? cardIconRoom : 0)}
+        y={node.y - node.height / 2 + groupCard.headingBaseline}
       >
         {groupHeading(kindOf(entity), entity.kind, diff, props.kindLabel?.(entity.kind))}
         <tspan className="pk-diff-text" {...identifier}>
@@ -75,8 +82,8 @@ export function GroupNode({node, drawing, holdsChanges = false}: {node: Transiti
         change={node}
         emphasis={emphasis}
         parts={statusOf(node)}
-        x={node.x - node.width / 2 + 16}
-        y={node.y + node.height / 2 - 8}
+        x={node.x - node.width / 2 + groupCard.inset}
+        y={node.y + node.height / 2 - groupCard.statusLift}
         band
       />
     </g>

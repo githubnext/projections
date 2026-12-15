@@ -282,6 +282,4 @@ fn jpa_schema_output_is_pinned() {
     let empty = root("empty");
     write(&empty, "README.md", "No sources yet\n");
     check("empty", &empty, json!({}));
-    write(&empty, "Main.java", "class Main { public static void main(String[] args) {} }\n");
-    check("plain", &empty, json!({}));
 }

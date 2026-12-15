@@ -271,7 +271,15 @@ struct Parser<'a> {
     tokens: Vec<Token>,
     at: usize,
     source: &'a str,
+    /// How many statements and expressions the one being read is nested in, which [`MAX_NESTING`] bounds.
+    depth: usize,
 }
+
+/// How deeply statements and expressions may nest before the reader stops: past it, the statement is
+/// [`StmtKind::Unparsed`], rather than the reader exhausting its stack on a pathological file.
+const MAX_NESTING: usize = 128;
+/// Why a statement nested past [`MAX_NESTING`] is unparsed.
+const TOO_DEEP: &str = "nested too deeply to read";
 
 type Parsed<T> = std::result::Result<T, String>;
 
@@ -286,7 +294,12 @@ pub fn parse(source: &str, path: &str) -> Result<Vec<Stmt>> {
     let mut tokens = lex(source, path)?;
     // Doc comments document; nothing here reads them.
     tokens.retain(|token| token.kind != Kind::DocComment);
-    let mut parser = Parser { tokens, at: 0, source };
+    let mut parser = Parser {
+        tokens,
+        at: 0,
+        source,
+        depth: 0,
+    };
     Ok(parser.statements_until(None))
 }
 

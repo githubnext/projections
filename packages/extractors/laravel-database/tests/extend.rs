@@ -59,7 +59,7 @@ fn macros() -> Pass {
         );
         schema.macros.define(
             "money",
-            Macro::new(|call| match call.text(0) {
+            Macro::new(|call| match call.text(0, "name") {
                 Some(name) => Ok(format!("$table->decimal('{name}', 12, 2)->unsigned();")),
                 None => Err("money takes the column's name".into()),
             }),
@@ -71,8 +71,8 @@ fn macros() -> Pass {
 /// The team's tooling tables (Laravel Telescope's) aren't its schema.
 fn without_tooling() -> Pass {
     Pass::new("without-tooling", |schema| {
-        for (state, _) in &mut schema.states {
-            state.tables.retain(|table| !table.name.starts_with("telescope_"));
+        for applied in &mut schema.states {
+            applied.state.tables.retain(|table| !table.name.starts_with("telescope_"));
         }
         Ok(())
     })
@@ -157,6 +157,37 @@ fn a_macro_that_cant_apply_is_listed_at_its_call() {
     let reasons = unresolved(&extended);
     assert!(reasons.contains(&(12, "money takes the column's name".into())), "{reasons:?}");
     assert!(reasons.contains(&(13, "calls a method on what a macro adds".into())), "{reasons:?}");
+}
+
+#[test]
+fn each_state_keeps_its_application_when_a_pass_reorders_them() {
+    let root = tempfile::tempdir().unwrap();
+    for (app, migration) in [("admin", INVOICES), ("api", USERS)] {
+        let migrations = root.path().join(app).join("database/migrations");
+        fs::create_dir_all(&migrations).unwrap();
+        fs::write(
+            root.path().join(app).join("composer.json"),
+            r#"{"require": {"laravel/framework": "^11.0"}}"#,
+        )
+        .unwrap();
+        fs::write(migrations.join("2024_01_01_000000_create_tables.php"), migration).unwrap();
+    }
+    let reversed = Pass::new("reversed", |schema| {
+        schema.states.reverse();
+        Ok(())
+    });
+    let definition = json!({"id": "schema", "extractor": "laravel-schema", "inputs": {}});
+    let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
+    let extraction = testing::extract(&cx, |cx| extract(cx, defaults().after(PASS_APPLY, [reversed]))).unwrap();
+    let tables = entities(&extraction);
+    assert!(tables.contains_key("table:api/users"), "{:?}", tables.keys());
+    assert!(tables.contains_key("table:admin/invoices"), "{:?}", tables.keys());
+    let applications = &extraction["metadata"]["applications"];
+    assert_eq!(applications[0]["path"], "api");
+    assert_eq!(
+        applications[0]["migrations"][0]["source"],
+        "api/database/migrations/2024_01_01_000000_create_tables.php"
+    );
 }
 
 #[test]

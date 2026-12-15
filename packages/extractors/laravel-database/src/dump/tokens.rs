@@ -147,15 +147,38 @@ pub(super) fn statements(tokens: Vec<Token>) -> Vec<Vec<Token>> {
     }
     statements
 }
-/// The last part of a qualified name: `users` for `public.users`.
-pub(super) fn object(tokens: &[Token], at: &mut usize) -> Option<String> {
-    let mut name = tokens.get(*at)?.name()?.to_owned();
+/// A name a statement gives, and the schema it qualifies it with: `public.users`, or `users` alone.
+pub(super) struct Object {
+    pub(super) schema: Option<String>,
+    pub(super) name: String,
+}
+
+impl Object {
+    /// Its name, when it is in the dump's default schema `default` or unqualified: another schema's table of the same
+    /// name is another table.
+    pub(super) fn local(self, default: Option<&str>) -> Option<String> {
+        match (self.schema.as_deref(), default) {
+            (None, _) => Some(self.name),
+            (Some(schema), Some(default)) if schema.eq_ignore_ascii_case(default) => Some(self.name),
+            _ => None,
+        }
+    }
+}
+
+/// A name, possibly qualified: `users`, `public.users`, `` `app`.`users` ``. A database's name before a schema's is left
+/// out.
+pub(super) fn object(tokens: &[Token], at: &mut usize) -> Option<Object> {
+    let mut object = Object {
+        schema: None,
+        name: tokens.get(*at)?.name()?.to_owned(),
+    };
     *at += 1;
     while tokens.get(*at).is_some_and(|t| t.punct(".")) {
-        name = tokens.get(*at + 1)?.name()?.to_owned();
+        let name = tokens.get(*at + 1)?.name()?.to_owned();
+        object.schema = Some(std::mem::replace(&mut object.name, name));
         *at += 2;
     }
-    Some(name)
+    Some(object)
 }
 
 /// The tokens inside the parentheses that open at `at`, split at top-level commas; `at` moves past them.

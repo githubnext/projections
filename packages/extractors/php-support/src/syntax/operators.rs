@@ -60,6 +60,16 @@ impl Parser<'_> {
     }
 
     pub(super) fn unary(&mut self) -> Parsed<Expr> {
+        if self.depth >= MAX_NESTING {
+            return Err(TOO_DEEP.to_owned());
+        }
+        self.depth += 1;
+        let unary = self.unary_inner();
+        self.depth -= 1;
+        unary
+    }
+
+    fn unary_inner(&mut self) -> Parsed<Expr> {
         let start = self.start();
         let token = self.peek().cloned().ok_or("unexpected end of file")?;
         let op = if token.kind == Kind::Punct && ["!", "-", "+", "~", "@", "&", "++", "--"].contains(&token.text.as_str()) {

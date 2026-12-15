@@ -140,6 +140,17 @@ impl Table {
         true
     }
 
+    /// Renames the column `from` of the table `on` to `to` in this table's keys that reference it, as the database
+    /// keeps them pointing at the column.
+    pub fn rename_reference(&mut self, on: &str, from: &str, to: &str) {
+        let keys = self.foreign_keys.iter_mut();
+        for key in keys.filter(|key| key.on.as_deref().is_some_and(|table| table.eq_ignore_ascii_case(on))) {
+            for reference in key.references.iter_mut().filter(|r| r.eq_ignore_ascii_case(from)) {
+                *reference = to.to_owned();
+            }
+        }
+    }
+
     /// Adds an index, replacing one of the same name.
     pub fn add_index(&mut self, index: Index) {
         self.indexes.retain(|i| !i.name.eq_ignore_ascii_case(&index.name));
@@ -263,6 +274,16 @@ impl State {
                 origin.source, origin.line
             )),
             None => {}
+        }
+    }
+
+    /// Renames the column `from` of `table`, which a Blueprint callback is changing, to `to` in the keys that
+    /// reference it: its own, and those of the other tables of its connection.
+    pub fn rename_referenced(&mut self, table: &mut Table, from: &str, to: &str) {
+        let name = table.name.clone();
+        table.rename_reference(&name, from, to);
+        for other in self.tables.iter_mut().filter(|t| t.connection == table.connection) {
+            other.rename_reference(&name, from, to);
         }
     }
 

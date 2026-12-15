@@ -73,6 +73,19 @@ pub struct Application {
     pub migrations: Vec<(String, String)>,
 }
 
+/// One application's schema after its dump and migrations: what [`PASS_APPLY`] makes of an [`Application`], with the
+/// application it is, so a pass that filters or reorders [`Schema::states`] keeps each with its own.
+pub struct Applied {
+    /// The application's directory (`""` or ending in `/`), which its tables' IDs and metadata are under.
+    pub root: String,
+    /// The path of the schema dump it started from.
+    pub dump: Option<String>,
+    /// Its tables, and what wasn't applied.
+    pub state: State,
+    /// The migrations read, each with whether it was applied: one the dump already holds isn't.
+    pub migrations: Vec<Value>,
+}
+
 /// A migration's name: its file's name without `.php`, as the `migrations` table records it.
 fn migration_name(path: &str) -> &str {
     let file = path.rsplit('/').next().unwrap_or(path);
@@ -88,7 +101,7 @@ fn in_directory(path: &str, directory: &str) -> bool {
 
 /// The application's state after its dump and migrations, with the team's Blueprint `macros`, and the migrations it
 /// read.
-pub fn apply(application: &Application, macros: &Macros) -> (State, Vec<Value>) {
+pub fn apply(application: &Application, macros: &Macros) -> Applied {
     let (mut state, included) = match &application.dump {
         Some((path, source)) => {
             let (state, dump) = dump::read(source, path);
@@ -114,7 +127,12 @@ pub fn apply(application: &Application, macros: &Macros) -> (State, Vec<Value>) 
         }
         read.push(json!({"migration": name, "source": path, "applied": applied}));
     }
-    (state, read)
+    Applied {
+        root: application.root.clone(),
+        dump: application.dump.as_ref().map(|(path, _)| path.clone()),
+        state,
+        migrations: read,
+    }
 }
 
 fn listed(items: &[Unresolved]) -> Vec<Value> {
@@ -191,8 +209,9 @@ pub struct Schema<'c> {
     pub macros: Macros,
     /// Each application's schema dump and migrations, by [`PASS_FILES`].
     pub applications: Vec<Application>,
-    /// Each application's state and the migrations it read, by [`PASS_APPLY`].
-    pub states: Vec<(State, Vec<Value>)>,
+    /// Each application's state and the migrations it read, by [`PASS_APPLY`]: what [`PASS_TABLES`] draws and the
+    /// metadata describes, each under its own application.
+    pub states: Vec<Applied>,
     /// The extraction's entities and relationships, by [`PASS_TABLES`].
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
@@ -248,6 +267,10 @@ impl<'c> Schema<'c> {
             roots.len() <= 1 || extra.is_empty(),
             "inputs.paths names migrations of one application; select it with inputs.application"
         );
+        ensure!(
+            roots.len() <= 1 || inputs.get("dump").is_none(),
+            "inputs.dump names the schema dump of one application; select it with inputs.application"
+        );
         let mut applications = Vec::new();
         let mut listed = Vec::new();
         for root in &roots {
@@ -283,7 +306,7 @@ impl<'c> Schema<'c> {
             }
         }
         // A revision before the application had migrations has no tables.
-        let anchors: Vec<String> = match inputs.get("application") {
+        let mut anchors: Vec<String> = match inputs.get("application") {
             Some(_) => {
                 let root = roots.first().map_or("", String::as_str);
                 vec![
@@ -293,6 +316,7 @@ impl<'c> Schema<'c> {
             }
             None => vec!["**/database/migrations/*.php".into(), "**/database/schema/*-schema.sql".into()],
         };
+        anchors.extend(extra.iter().map(|directory| format!("{directory}*.php")));
         let anchors: Vec<&str> = anchors.iter().map(String::as_str).collect();
         cx.subject_matches_any(&anchors, &listed)?;
         self.applications = applications;
@@ -309,12 +333,7 @@ impl<'c> Schema<'c> {
 
     /// The tables pass: each application's tables, columns, indexes and foreign keys as entities and relationships.
     pub fn draw(&mut self) -> Result<()> {
-        let states: Vec<(String, &State)> = self
-            .applications
-            .iter()
-            .zip(&self.states)
-            .map(|(app, (state, _))| (app.root.clone(), state))
-            .collect();
+        let states: Vec<(String, &State)> = self.states.iter().map(|applied| (applied.root.clone(), &applied.state)).collect();
         let (entities, relationships) = build::extraction(&states);
         self.entities.extend(entities);
         self.relationships.extend(relationships);
@@ -326,7 +345,7 @@ impl<'c> Schema<'c> {
     /// statement not applied and each note reading them gave.
     fn extraction(self) -> Result<Value> {
         let (mut unresolved, mut skipped) = (Vec::new(), Vec::new());
-        for (state, _) in &self.states {
+        for Applied { state, .. } in &self.states {
             for item in &state.unresolved {
                 self.cx.diagnose(&format!(
                     "{}:{}: not applied ({}): {}",
@@ -340,14 +359,13 @@ impl<'c> Schema<'c> {
             skipped.extend(listed(&state.skipped));
         }
         let described: Vec<Value> = self
-            .applications
+            .states
             .iter()
-            .zip(&self.states)
-            .map(|(app, (_, migrations))| {
+            .map(|applied| {
                 json!({
-                    "path": app.root.trim_end_matches('/'),
-                    "dump": app.dump.as_ref().map(|(path, _)| path),
-                    "migrations": migrations,
+                    "path": applied.root.trim_end_matches('/'),
+                    "dump": applied.dump,
+                    "migrations": applied.migrations,
                 })
             })
             .collect();
@@ -359,7 +377,7 @@ impl<'c> Schema<'c> {
                 if unresolved.len() == 1 { " was" } else { "s were" }
             ));
         }
-        let authority = if self.applications.iter().any(|a| a.dump.is_some()) {
+        let authority = if self.states.iter().any(|applied| applied.dump.is_some()) {
             "Laravel schema dump and migrations, applied by Projections"
         } else {
             "Laravel migrations, applied by Projections"

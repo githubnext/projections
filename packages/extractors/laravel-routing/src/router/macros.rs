@@ -6,8 +6,12 @@ impl Router<'_> {
     /// Reads what the macro `expand` expands `link`'s call to, in `group` (the call's own group with the attributes
     /// chained before it). The routes it declares, and what it can't expand, are at the call's line.
     pub(super) fn expand(&mut self, env: &mut Env, expand: &Macro, link: &Link, expr: &Expr, group: &Group) {
+        if link.args.iter().any(|arg| arg.spread) {
+            return self.unresolved(env, expr, "spreads its arguments, so its macro can't tell which is which", group);
+        }
         let call = MacroCall {
             name: link.name,
+            names: link.args.iter().map(|arg| arg.name.clone()).collect(),
             arguments: link
                 .args
                 .iter()
@@ -36,7 +40,7 @@ impl Router<'_> {
         };
         let (routes, listed) = (self.out.routes.len(), self.out.unresolved.len());
         self.depth += 1;
-        self.run(&mut expanded, &statements, group);
+        self.body(&mut expanded, &statements, group);
         self.depth -= 1;
         for route in &mut self.out.routes[routes..] {
             route.line = expr.line;

@@ -79,6 +79,8 @@ pub struct Router<'r> {
     pub out: Read,
     /// The files being read, innermost last.
     stack: Vec<String>,
+    /// Whether a `return` was reached unconditionally in the body being run, which ends it.
+    returned: bool,
     /// `Route::pattern()`'s global parameter patterns.
     patterns: BTreeMap<String, String>,
     depth: usize,
@@ -92,6 +94,7 @@ impl<'r> Router<'r> {
             macros,
             out: Read::default(),
             stack: Vec::new(),
+            returned: false,
             patterns: BTreeMap::new(),
             depth: 0,
         }
@@ -224,7 +227,7 @@ impl<'r> Router<'r> {
         };
         self.stack.push(path.clone());
         self.depth += 1;
-        self.run(&mut env, &statements, group);
+        self.body(&mut env, &statements, group);
         self.depth -= 1;
         self.stack.pop();
     }
@@ -238,7 +241,7 @@ impl<'r> Router<'r> {
             return false;
         }
         self.depth += 1;
-        self.run(env, &function.body, group);
+        self.body(env, &function.body, group);
         self.depth -= 1;
         true
     }

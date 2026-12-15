@@ -183,3 +183,52 @@ fn the_api_renderer_scenario_is_this_extractor_s_output() {
         golden(&renderer.join(name), &extraction);
     }
 }
+
+#[test]
+fn a_registration_alone_presents_the_routes_it_loads_as_laravel_keeps_them() {
+    let root = tempfile::tempdir().unwrap();
+    let write = |path: &str, text: &str| {
+        let full = root.path().join(path);
+        std::fs::create_dir_all(full.parent().unwrap()).unwrap();
+        std::fs::write(full, text).unwrap();
+    };
+    write("composer.json", r#"{"require": {"laravel/framework": "^11.0"}}"#);
+    // No routes/ directory: the routing callback loads a file of its own.
+    write(
+        "bootstrap/app.php",
+        "<?php\nreturn Application::configure(basePath: dirname(__DIR__))\n    ->withRouting(using: function () {\n        Route::middleware('api')->group(base_path('app/Http/Routes/api.php'));\n    })\n    ->create();\n",
+    );
+    write(
+        "app/Http/Routes/api.php",
+        "<?php\n\
+         Route::get('/status', 'StatusController@old');\n\
+         Route::get('/status', 'StatusController@show');\n\
+         Route::get('/reports', ['uses' => 'ReportController@index', 'as' => 'reports', 'middleware' => ['auth', 'can:report']]);\n\
+         Route::resource('tickets', TicketController::class)->only(['index', 'destroy'])->withoutMiddlewareFor('destroy', 'api');\n\
+         if (true) {\n    return;\n}\n\
+         Route::get('/unreachable', 'UnreachableController@show');\n",
+    );
+    let (extraction, _) = extract_diagnosed(root.path(), json!({"application": "."}));
+    assert_eq!(extraction["presence"], "present");
+    let routes = table(&extraction, "route");
+    // The later registration of `/status` replaces the earlier, as Laravel's route collection does.
+    assert_eq!(
+        routes.iter().filter(|line| line.starts_with("GET|HEAD /status")).count(),
+        1,
+        "{routes:#?}"
+    );
+    has(&routes, "GET|HEAD /status  StatusController@show middleware [api]");
+    has(
+        &routes,
+        "GET|HEAD /reports  ReportController@index as reports middleware [api, auth, can:report]",
+    );
+    has(
+        &routes,
+        "GET|HEAD /tickets  TicketController@index as tickets.index middleware [api]",
+    );
+    has(
+        &routes,
+        "DELETE /tickets/{ticket}  TicketController@destroy as tickets.destroy middleware [api] withoutMiddleware [api]",
+    );
+    assert!(!routes.iter().any(|line| line.contains("/unreachable")), "{routes:#?}");
+}

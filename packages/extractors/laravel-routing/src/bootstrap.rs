@@ -122,7 +122,7 @@ fn with_routing(router: &mut Router, env: &mut Env, link: &projections_extractor
     let at = |name: &str| WITH_ROUTING.iter().position(|p| *p == name).and_then(|i| args[i]);
     if let Some(using) = at("using") {
         match middleware::closure(using) {
-            Some(function) => router.run(env, &function.body, &none),
+            Some(function) => router.body(env, &function.body, &none),
             None => router.unresolved(env, using, "the routing callback isn't a closure", &none),
         }
         return;
@@ -169,7 +169,7 @@ fn with_routing(router: &mut Router, env: &mut Env, link: &projections_extractor
     }
     if let Some(then) = at("then") {
         match middleware::closure(then) {
-            Some(function) => router.run(env, &function.body, &none),
+            Some(function) => router.body(env, &function.body, &none),
             None => router.unresolved(env, then, "the then callback isn't a closure", &none),
         }
     }

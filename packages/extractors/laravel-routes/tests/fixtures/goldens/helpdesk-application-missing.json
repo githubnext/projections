@@ -14,6 +14,8 @@
     "unresolved": 0
   },
   "missingInputs": [
+    "missing/app/Providers/RouteServiceProvider.php",
+    "missing/bootstrap/app.php",
     "missing/routes/*.php"
   ],
   "presence": "absent",

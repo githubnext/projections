@@ -22,7 +22,8 @@ renderer draws them.
 - `inputs.paths`: more migration directories, as a service provider's
   `loadMigrationsFrom` adds them; their migrations run in file-name order with
   the application's.
-- `inputs.dump`: the schema dump to start from.
+- `inputs.dump`: the schema dump to start from, of one application: with
+  several, select it with `inputs.application`.
 - Without `application`, every Laravel application in the repository: each
   directory whose `composer.json` requires `laravel/framework`, with
   `database/migrations/*_*.php` or a `database/schema/*-schema.sql` dump,
@@ -43,7 +44,11 @@ or database, and no trust, so it is quick and works on every revision.
   names one; `withoutForeignKeyConstraints` runs its callback, and
   `defaultStringLength` sets `string`'s default length.
 - **Conditions**: `Schema::hasTable`, `hasColumn`, `hasColumns` and `hasIndex`
-  are evaluated against the tables so far, with `!`, `&&` and `||`.
+  (by name or columns, and of the type its third argument names) are evaluated
+  against the tables so far, with `!`, `&&` and `||`, and with arguments by
+  position or name. In a Blueprint callback they ask of the table as it was
+  before the callback, as Laravel runs the callback before changing the table. A
+  `return` ends the `up()` or callback it is in, however deeply nested.
 - **Blueprint**: Laravel 11's column methods with their default arguments and
   column names (`id`, `timestamps`, `softDeletes`, `rememberToken`, `morphs`,
   `uuid`, `ulid`, `foreignId` and the rest), column modifiers (`nullable`,
@@ -51,8 +56,9 @@ or database, and no trust, so it is quick and works on every revision.
   `index`, `comment`, `after`, `first`, `change`, ...), foreign keys
   (`constrained`, `foreignIdFor`, `foreign()->references()->on()` and their
   actions), index commands named as `Blueprint::createIndexName` names them, and
-  the drops and renames of columns, indexes, keys and the table. A `->change()`
-  replaces the column's definition, as Laravel 11 does.
+  the drops and renames of columns, indexes, keys and the table (keys to a
+  renamed table or column follow it). A `->change()` replaces the column's
+  definition, as Laravel 11 does.
 - **Schema dumps**: `database/schema/<connection>-schema.sql` (the default
   connection's, as `config/database.php` names it, when there are several) is
   read first: `CREATE TABLE` with its columns, keys and indexes, `CREATE INDEX`,
@@ -60,7 +66,9 @@ or database, and no trust, so it is quick and works on every revision.
   auto-increment, with SQL types mapped to Blueprint types. MySQL's index on
   each foreign key is left out, as Laravel creates none. The rows its
   `INSERT INTO migrations` or `COPY ... migrations` add are the migrations it
-  holds, which aren't applied again.
+  holds, which aren't applied again. Its tables are those of PostgreSQL's
+  `public` schema (or the one schema they're all in); another schema's, and
+  `CHECK` and other constraints it doesn't read, are listed as unresolved.
 
 ## What it can't see
 
@@ -121,7 +129,7 @@ fn main() -> std::process::ExitCode {
         // `$table->money('total')` is a decimal in the team's precision, never negative.
         schema.macros.define(
             "money",
-            Macro::new(|call| match call.text(0) {
+            Macro::new(|call| match call.text(0, "name") {
                 Some(name) => Ok(format!("$table->decimal('{name}', 12, 2)->unsigned();")),
                 None => Err("money takes the column's name".into()),
             }),

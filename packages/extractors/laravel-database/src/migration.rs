@@ -19,6 +19,13 @@ pub(crate) const MAX_DEPTH: usize = 8;
 /// The longest an unresolved statement is quoted, in characters.
 const QUOTE_LENGTH: usize = 400;
 
+/// Whether the statements after one run: a `return` ends the method or callback it is in, however deeply nested.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Flow {
+    Next,
+    Return,
+}
+
 /// What a migration's statements are read in.
 pub struct Reader<'a> {
     pub path: &'a str,
@@ -98,42 +105,54 @@ impl Reader<'_> {
         });
     }
 
-    /// Applies statements to the schema.
-    pub fn run(&mut self, state: &mut State, statements: &[Stmt]) {
+    /// Applies statements to the schema, until one returns: a `return` in a branch taken ends the method it is in.
+    pub fn run(&mut self, state: &mut State, statements: &[Stmt]) -> Flow {
         for statement in statements {
-            match &statement.kind {
-                StmtKind::Expr(expr) => self.expr(state, expr),
-                StmtKind::If { branches, otherwise } => {
-                    let mut taken = None;
-                    let mut known = true;
-                    for (condition, body) in branches {
-                        match self.condition(state, None, condition) {
-                            Some(true) => {
-                                taken = Some(body.as_slice());
-                                break;
-                            }
-                            Some(false) => {}
-                            None => {
-                                known = false;
-                                break;
-                            }
-                        }
-                    }
-                    if !known {
-                        self.unresolved_statement(state, statement, "the condition depends on more than the schema");
-                        continue;
-                    }
-                    if let Some(body) = taken.or(otherwise.as_deref()) {
-                        self.run(state, body);
-                    }
+            let flow = match &statement.kind {
+                StmtKind::Expr(expr) => {
+                    self.expr(state, expr);
+                    Flow::Next
                 }
+                StmtKind::If { branches, otherwise } => self.branch(state, statement, branches, otherwise.as_deref()),
                 StmtKind::Block(body) => self.run(state, body),
                 StmtKind::Try { body, .. } => self.run(state, body),
-                StmtKind::Return(_) => return,
-                StmtKind::Loop { .. } => self.unresolved_statement(state, statement, "a loop's changes depend on its values"),
-                StmtKind::Unparsed(reason) => self.unresolved_statement(state, statement, reason),
-                StmtKind::Other | StmtKind::Use(_) | StmtKind::Namespace { .. } | StmtKind::Class(_) | StmtKind::Function(_) => {}
+                StmtKind::Return(_) => Flow::Return,
+                StmtKind::Loop { .. } => {
+                    self.unresolved_statement(state, statement, "a loop's changes depend on its values");
+                    Flow::Next
+                }
+                StmtKind::Unparsed(reason) => {
+                    self.unresolved_statement(state, statement, reason);
+                    Flow::Next
+                }
+                StmtKind::Other | StmtKind::Use(_) | StmtKind::Namespace { .. } | StmtKind::Class(_) | StmtKind::Function(_) => Flow::Next,
+            };
+            if flow == Flow::Return {
+                return Flow::Return;
             }
+        }
+        Flow::Next
+    }
+
+    /// An `if`: the branch its conditions on the schema take, or, when a condition depends on more, none, listed.
+    fn branch(&mut self, state: &mut State, statement: &Stmt, branches: &[(Expr, Vec<Stmt>)], otherwise: Option<&[Stmt]>) -> Flow {
+        let mut taken = None;
+        for (condition, body) in branches {
+            match self.condition(state, None, condition) {
+                Some(true) => {
+                    taken = Some(body.as_slice());
+                    break;
+                }
+                Some(false) => {}
+                None => {
+                    self.unresolved_statement(state, statement, "the condition depends on more than the schema");
+                    return Flow::Next;
+                }
+            }
+        }
+        match taken.or(otherwise) {
+            Some(body) => self.run(state, body),
+            None => Flow::Next,
         }
     }
 

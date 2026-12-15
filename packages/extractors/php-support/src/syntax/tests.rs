@@ -265,3 +265,33 @@ interface Shape { public function area(): float; }
     assert!(matches!(&function.body[1].kind, StmtKind::Loop { keyword, body, .. } if keyword == "switch" && body.len() == 3));
     assert!(matches!(&statements[2].kind, StmtKind::Class(class) if class.kind == "interface"));
 }
+
+#[test]
+fn pathological_nesting_is_unparsed_rather_than_overflowing() {
+    let deep = format!(
+        "<?php\n$x = {}1{};\nRoute::get('/a', A::class);\n",
+        "(".repeat(5000),
+        ")".repeat(5000)
+    );
+    let statements = parse(&deep, "routes/web.php").unwrap();
+    assert!(
+        matches!(&statements[0].kind, StmtKind::Unparsed(reason) if reason.contains("nested too deeply")),
+        "{statements:?}"
+    );
+    assert!(matches!(&statements[1].kind, StmtKind::Expr(_)), "{statements:?}");
+    let blocks = format!("<?php\n{}{}\nRoute::get('/b', B::class);\n", "{".repeat(5000), "}".repeat(5000));
+    let statements = parse(&blocks, "routes/web.php").unwrap();
+    assert!(
+        matches!(statements.last().map(|s| &s.kind), Some(StmtKind::Expr(_))),
+        "{statements:?}"
+    );
+}
+
+#[test]
+fn a_typed_class_constant_is_read_and_its_class_kept() {
+    let source =
+        "<?php\nreturn new class extends Migration {\n    private const string TABLE = 'tickets';\n    public function up(): void {}\n};\n";
+    let statements = parse(source, "m.php").unwrap();
+    let text = format!("{statements:?}");
+    assert!(text.contains("name: \"TABLE\"") && text.contains("\"up\""), "{text}");
+}

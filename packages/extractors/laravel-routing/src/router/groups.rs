@@ -22,7 +22,7 @@ impl Router<'_> {
         match &callback.kind {
             ExprKind::Closure(function) => {
                 let saved = env.variables.clone();
-                self.run(env, &function.body, &under);
+                self.body(env, &function.body, &under);
                 env.variables = saved;
             }
             _ => match self.string(env, Some(callback)) {

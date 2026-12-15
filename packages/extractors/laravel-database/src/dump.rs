@@ -14,11 +14,13 @@ use std::collections::BTreeSet;
 
 mod columns;
 mod keys;
+mod schemas;
 mod tokens;
 mod types;
 
 use columns::*;
 use keys::*;
+use schemas::*;
 use tokens::*;
 use types::*;
 
@@ -76,6 +78,8 @@ struct Reader<'a> {
     path: &'a str,
     state: State,
     migrations: BTreeSet<String>,
+    /// The schema the tables shown are in ([`default_schema`]).
+    default: Option<String>,
 }
 
 impl Reader<'_> {
@@ -120,14 +124,8 @@ impl Reader<'_> {
         if tokens.get(at).is_some_and(|t| t.is("INDEX")) {
             return self.create_index(tokens, at + 1, unique);
         }
-        if !tokens.get(at).is_some_and(|t| t.is("TABLE")) {
-            return false;
-        }
-        at += 1;
-        if tokens.get(at).is_some_and(|t| t.is("IF")) {
-            at += 3;
-        }
-        let Some(name) = object(tokens, &mut at) else { return false };
+        let Some((name, mut at)) = created(tokens) else { return false };
+        let Some(name) = self.local(tokens, name) else { return true };
         let origin = self.origin(tokens[0].line);
         let Some(items) = group(tokens, &mut at) else { return false };
         if name.eq_ignore_ascii_case(MIGRATIONS_TABLE) {
@@ -137,8 +135,13 @@ impl Reader<'_> {
         let mut keyed = Vec::new();
         for item in items {
             let origin = self.origin(item[0].line);
-            if constraint(&mut table, &item, &origin) {
-                continue;
+            match constraint(&mut table, &item, &origin, self.default.as_deref()) {
+                Item::Added => continue,
+                Item::Unread(reason) => {
+                    self.unresolved(&item, reason);
+                    continue;
+                }
+                Item::Column => {}
             }
             match column(&item, &origin) {
                 Some((column, primary, unique)) => {
@@ -186,7 +189,9 @@ impl Reader<'_> {
         if tokens.get(at).is_some_and(|t| t.is("IF")) {
             at += 3;
         }
-        let Some(name) = object(tokens, &mut at) else { return false };
+        let Some(name) = object(tokens, &mut at).map(|index| index.name) else {
+            return false;
+        };
         if !tokens.get(at).is_some_and(|t| t.is("ON")) {
             return false;
         }
@@ -195,6 +200,9 @@ impl Reader<'_> {
             at += 1;
         }
         let Some(table_name) = object(tokens, &mut at) else { return false };
+        let Some(table_name) = self.local(tokens, table_name) else {
+            return true;
+        };
         let mut algorithm = None;
         if tokens.get(at).is_some_and(|t| t.is("USING")) {
             algorithm = tokens.get(at + 1).map(|t| t.text.to_ascii_lowercase());
@@ -229,6 +237,7 @@ impl Reader<'_> {
             at += 1;
         }
         let Some(name) = object(tokens, &mut at) else { return false };
+        let Some(name) = self.local(tokens, name) else { return true };
         let origin = self.origin(tokens[0].line);
         let Some(index) = self.state.find("", &name) else {
             return name.eq_ignore_ascii_case(MIGRATIONS_TABLE);
@@ -256,14 +265,21 @@ impl Reader<'_> {
         if !rest.first().is_some_and(|t| t.is("ADD")) {
             return false;
         }
-        constraint(&mut self.state.tables[index], &rest[1..], &origin)
+        match constraint(&mut self.state.tables[index], &rest[1..], &origin, self.default.as_deref()) {
+            Item::Added => true,
+            Item::Unread(reason) => {
+                self.unresolved(tokens, reason);
+                true
+            }
+            Item::Column => false,
+        }
     }
 
     /// `INSERT INTO migrations ...`: the names of the migrations the dump holds.
     fn insert(&mut self, tokens: &[Token]) -> bool {
         let mut at = 2;
         let into = object(tokens, &mut at);
-        if !into.is_some_and(|name| name.eq_ignore_ascii_case(MIGRATIONS_TABLE)) {
+        if !into.is_some_and(|into| into.name.eq_ignore_ascii_case(MIGRATIONS_TABLE)) {
             return false;
         }
         for token in &tokens[at..] {
@@ -290,12 +306,14 @@ fn tail_options(tokens: &[Token], at: usize) -> Vec<(String, String)> {
 pub fn read(source: &str, path: &str) -> (State, Dump) {
     let mut migrations = BTreeSet::new();
     let source = copy_blocks(source, &mut migrations);
+    let statements = statements(tokenize(&source));
     let mut reader = Reader {
         path,
         state: State::default(),
         migrations,
+        default: default_schema(&statements),
     };
-    for statement in statements(tokenize(&source)) {
+    for statement in statements {
         reader.statement(&statement);
     }
     let migrations = reader.migrations;

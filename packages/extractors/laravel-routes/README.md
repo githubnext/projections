@@ -61,9 +61,10 @@ can't afford.
 - **Resources**: `resource`, `apiResource`, `singleton`, `apiSingleton` and
   their plural forms, expanded as `ResourceRegistrar` expands them, with `only`,
   `except`, `names`, `name`, `parameters`, `parameter`, `scoped`, `shallow`,
-  `creatable`, `destroyable`, `middleware`, `middlewareFor`, `withoutMiddleware`
-  and `where`, nested (`tickets.comments`) and prefixed (`admin/teams`) names,
-  and the options array.
+  `creatable`, `destroyable`, `middleware`, `middlewareFor`,
+  `withoutMiddleware`, `withoutMiddlewareFor` (each for its actions' routes) and
+  `where`, nested (`tickets.comments`) and prefixed (`admin/teams`) names, and
+  the options array.
 - **Middleware**: `bootstrap/app.php`'s `withMiddleware` callback (`web` and
   `api` with `append`, `prepend`, `remove` and `replace`, `group`,
   `appendToGroup`, `prependToGroup`, `removeFromGroup`, `alias`, the global
@@ -73,7 +74,18 @@ can't afford.
   `Route::middlewareGroup` and `aliasMiddleware`.
 - `if` blocks, whose routes carry the condition as written (later branches the
   earlier ones negated); a literal `true` or `false` is evaluated. A `foreach`
-  over a literal list is expanded once per value.
+  over a literal list is expanded once per value. A `return` reached
+  unconditionally ends its file or callback.
+- **Actions**: a controller, `Controller@method`,
+  `[Controller::class, 'method']`, a closure, or an action array with its
+  `uses`, `as` and `middleware`.
+- **Registering again**: a route registered again with the same verbs, domain
+  and path replaces the earlier one, as Laravel's route collection does; one
+  under a condition, or in a file the registration doesn't reach, is listed as
+  an alternative of its own.
+- An application is present when it has route files or a registration of them
+  (`bootstrap/app.php` or a `RouteServiceProvider`), which may load its routes
+  from any directory.
 
 ## What it can't see
 

@@ -32,8 +32,8 @@ fn macros() -> Pass {
         );
         routing.macros.define(
             "tenantResource",
-            Macro::new(|call| match call.arguments.as_slice() {
-                [name, controller] => Ok(format!(
+            Macro::new(|call| match (call.argument(0, "name"), call.argument(1, "controller")) {
+                (Some(name), Some(controller)) => Ok(format!(
                     "Route::prefix('t/{{tenant}}')->middleware('tenant')->apiResource({name}, {controller})->only(['index', 'show']);"
                 )),
                 _ => Err("tenantResource takes a name and a controller".into()),
@@ -147,6 +147,20 @@ fn a_macro_that_cant_expand_is_listed_at_its_call() {
     // PHP the reader can't parse is listed, at the call, with why.
     assert!(reasons.contains(&(5, "unexpected end of file")), "{reasons:?}");
     assert!(extended.contains_key("route:/up GET|HEAD"), "{:?}", extended.keys());
+}
+
+#[test]
+fn a_macros_arguments_bind_by_name_as_php_binds_them() {
+    let web = "<?php\nRoute::tenantResource(controller: \\App\\Http\\Controllers\\InvoiceController::class, name: 'invoices');\nRoute::tenantResource(...$resource);\n";
+    let extended = entities(compose(), web);
+    let index = &extended["route:/t/{tenant}/invoices GET|HEAD"];
+    assert_eq!(
+        index["data"]["signature"],
+        "App\\Http\\Controllers\\InvoiceController@index as invoices.index middleware [web, tenant]"
+    );
+    let spread: Vec<&Value> = extended.values().filter(|entity| entity["kind"] == "unresolved").collect();
+    assert_eq!(spread.len(), 1, "{spread:?}");
+    assert_eq!(spread[0]["evidence"][0]["location"]["line"], 3);
 }
 
 #[test]

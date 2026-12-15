@@ -126,10 +126,13 @@ impl Parser<'_> {
             return Ok(other(self));
         }
         if self.eat_word("const") {
-            // `const NAME = value;`, with an optional type before the name since PHP 8.3.
-            if self.peek_at(1).is_some_and(|t| t.kind == Kind::Name) {
-                self.skip_type()?;
+            // `const NAME = value;`, with an optional type before the name since PHP 8.3 (`const string TABLE = ...`,
+            // `const ?int LIMIT = ...`): the name is the token just before `=`, and what comes before it the type.
+            let mut ahead = 0;
+            while self.peek_at(ahead).is_some_and(|t| !t.is("=") && !t.is(";")) {
+                ahead += 1;
             }
+            self.at += ahead.saturating_sub(1);
             let name = self.name()?;
             self.expect("=")?;
             let value = self.expr(0)?;

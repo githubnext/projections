@@ -49,7 +49,10 @@ impl Reader<'_> {
                 }
             }
             "withoutforeignkeyconstraints" => match Self::callback(link.args.first().map(|a| &a.value)) {
-                Some((function, _)) => self.run(state, &function.body),
+                // A `return` in the callback ends only the callback.
+                Some((function, _)) => {
+                    self.run(state, &function.body);
+                }
                 None => self.unresolved(state, expr, "the callback isn't a closure"),
             },
             "defaultstringlength" => match self.string(link.args.first().map(|a| &a.value)).and_then(|l| l.parse().ok()) {

@@ -114,7 +114,7 @@ impl<'a> Lexer<'a> {
         let rest = self.rest();
         let found = rest.match_indices("<?").find_map(|(index, _)| {
             let after = &rest[index + 2..];
-            if after.len() >= 3 && after[..3].eq_ignore_ascii_case("php") {
+            if after.get(..3).is_some_and(|tag| tag.eq_ignore_ascii_case("php")) {
                 let next = after[3..].chars().next();
                 (next.is_none_or(char::is_whitespace)).then_some(index + 5)
             } else if after.starts_with('=') {
@@ -297,7 +297,8 @@ impl<'a> Lexer<'a> {
         let rest = &self.rest()[3..];
         let trimmed = rest.trim_start_matches([' ', '\t']);
         let skipped = rest.len() - trimmed.len();
-        let (nowdoc, quote, body) = match trimmed.chars().next()? {
+        let opener = trimmed.chars().next()?;
+        let (nowdoc, quote, body) = match opener {
             '\'' => (true, 1, &trimmed[1..]),
             '"' => (false, 1, &trimmed[1..]),
             _ => (false, 0, trimmed),
@@ -306,7 +307,12 @@ impl<'a> Lexer<'a> {
         if label.is_empty() || !label.starts_with(name_start) {
             return None;
         }
-        let after = &body[label.len() + quote..];
+        let after = &body[label.len()..];
+        // A quoted label is closed by the quote it opened with.
+        let after = match quote {
+            0 => after,
+            _ => after.strip_prefix(opener)?,
+        };
         if !(after.starts_with('\n') || after.starts_with("\r\n")) {
             return None;
         }
@@ -455,6 +461,17 @@ mod tests {
             .into_iter()
             .map(|token| (token.kind, token.text, token.value))
             .collect()
+    }
+
+    #[test]
+    fn malformed_tags_and_heredoc_labels_dont_panic() {
+        // `<?` before multibyte text isn't an opening tag.
+        assert!(kinds("<p><?éé</p><?php echo 1;").iter().any(|(_, text, _)| text == "echo"));
+        // A quoted heredoc label that's never closed, at the end of the file or by another character.
+        for source in ["<?php $x = <<<'END", "<?php $x = <<<'END\"\nEND;\n", "<?php $x = <<<\"END"] {
+            let _ = lex(source, "test.php");
+        }
+        assert!(lex("<?php $x = <<<'END'\nbody\nEND;\n", "test.php").is_ok());
     }
 
     #[test]

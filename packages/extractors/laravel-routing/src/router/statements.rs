@@ -3,8 +3,18 @@
 use super::*;
 
 impl Router<'_> {
+    /// Runs the body of a file, function or callback: a `return` in it ends it, not what called it.
+    pub fn body(&mut self, env: &mut Env, statements: &[Stmt], group: &Group) {
+        self.run(env, statements, group);
+        self.returned = false;
+    }
+
+    /// Runs statements, up to a `return` reached unconditionally ([`Router::returned`]).
     pub fn run(&mut self, env: &mut Env, statements: &[Stmt], group: &Group) {
         for statement in statements {
+            if self.returned {
+                return;
+            }
             match &statement.kind {
                 StmtKind::Expr(expr) => self.expr(env, expr, group),
                 StmtKind::Return(Some(expr)) => {
@@ -12,9 +22,13 @@ impl Router<'_> {
                     if matches!(expr.kind, ExprKind::Call { .. }) {
                         self.expr(env, expr, group);
                     }
+                    self.returned = true;
                     return;
                 }
-                StmtKind::Return(None) => return,
+                StmtKind::Return(None) => {
+                    self.returned = true;
+                    return;
+                }
                 StmtKind::If { branches, otherwise } => self.conditional(env, branches, otherwise.as_deref(), group),
                 StmtKind::Loop { keyword, header, body } if keyword == "foreach" => {
                     let values = header.first().and_then(|subject| self.literal(env, subject));
@@ -31,6 +45,9 @@ impl Router<'_> {
                         _ => (None, variable(&header[1])),
                     };
                     for (index, (item_key, item)) in items.iter().enumerate() {
+                        if self.returned {
+                            break;
+                        }
                         if let Some(value) = &value {
                             env.variables.insert(value.clone(), item.clone());
                         }
@@ -64,12 +81,17 @@ impl Router<'_> {
             let text = env.text(condition);
             under.conditions.push(format!("if ({text})"));
             self.run(env, body, &under);
+            // A `return` in a branch that may not run doesn't end what follows the `if`.
+            self.returned = false;
             previous.push(text);
         }
         if let Some(otherwise) = otherwise {
             let mut under = group.clone();
             under.conditions.extend(previous.iter().map(|p| format!("if !({p})")));
             self.run(env, otherwise, &under);
+            if !previous.is_empty() {
+                self.returned = false;
+            }
         }
     }
 
@@ -116,7 +138,7 @@ impl Router<'_> {
                 match link.name.to_ascii_lowercase().as_str() {
                     // A provider's `$this->routes(function () { ... })`.
                     "routes" => match link.args.first().map(|a| &a.value.kind) {
-                        Some(ExprKind::Closure(function)) => self.run(env, &function.body, group),
+                        Some(ExprKind::Closure(function)) => self.body(env, &function.body, group),
                         _ => self.unresolved(env, expr, "the routes callback isn't a closure", group),
                     },
                     "loadroutesfrom" => match self.string(env, link.args.first().map(|a| &a.value)) {

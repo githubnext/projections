@@ -107,6 +107,17 @@ impl Router<'_> {
             _ => self.action(env, at("action"), group),
         };
         let mut route = Route::new(verbs, &uri, action, group, env.path, link.expr.line);
+        // An action array may name the route and its middleware too: `['uses' => ..., 'as' => ..., 'middleware' => ...]`.
+        if let Some(array @ Literal::Array(_)) = at("action").and_then(|action| self.literal(env, action)) {
+            if let Some(middleware) = array.get("middleware") {
+                route
+                    .middleware
+                    .extend(middleware.strings().ok_or("the action's middleware is computed")?);
+            }
+            if let Some(name) = array.get("as").and_then(Literal::to_text) {
+                route.add_name(&name);
+            }
+        }
         if method == "fallback" {
             route.wheres.insert("fallback".into(), ".*".into());
             route.options.push("fallback".into());

@@ -52,8 +52,8 @@ impl Router<'_> {
                             resource.middleware_for.push((actions, middleware));
                             true
                         }
-                        (Some(_), Some(middleware)) => {
-                            resource.options.push(format!("withoutMiddlewareFor({})", middleware.join(", ")));
+                        (Some(actions), Some(middleware)) => {
+                            resource.without_middleware_for.push((actions, middleware));
                             true
                         }
                         _ => false,

@@ -2,7 +2,7 @@
 //! changes with their modifiers, the indexes and foreign keys it adds, and what it drops and renames.
 
 use crate::columns::{self, Value as Arg};
-use crate::migration::{MAX_DEPTH, Reader};
+use crate::migration::{Flow, MAX_DEPTH, Reader};
 use crate::state::{Column, ForeignKey, Index, Origin, State, Table, index_name};
 use projections_extractor_php_support::laravel::plural;
 use projections_extractor_php_support::{
@@ -18,11 +18,14 @@ use definitions::*;
 /// The variable a Blueprint macro's PHP calls the Blueprint.
 const MACRO_BLUEPRINT: &str = "table";
 
-/// What the callback does to the table as a whole, applied once it has run.
+/// What the callback does to the table as a whole, applied once it has run, and the table it started from.
 #[derive(Default)]
 struct Effects {
     drop: bool,
     rename: Option<String>,
+    /// The table as it was before the callback, which its `Schema::has*` conditions query: Laravel runs the callback
+    /// before it builds the Blueprint's SQL, so they see none of its commands. `None` while it creates the table.
+    before: Option<Table>,
 }
 
 /// Runs the callback `function`, whose Blueprint is `$variable`, on table `name`: a new one when `create`.
@@ -44,7 +47,10 @@ pub fn apply(
         let index = state.find(connection, name).unwrap_or_default();
         (state.tables.remove(index), Some(index))
     };
-    let mut effects = Effects::default();
+    let mut effects = Effects {
+        before: (!create).then(|| table.clone()),
+        ..Effects::default()
+    };
     let saved = reader.variables.clone();
     run(reader, state, &mut table, variable, &function.body, &mut effects);
     reader.variables = saved;
@@ -68,55 +74,65 @@ pub fn apply(
     }
 }
 
-fn run(reader: &mut Reader, state: &mut State, table: &mut Table, variable: &str, body: &[Stmt], effects: &mut Effects) {
+/// Applies the callback's statements to the table, until one returns: a `return` in a branch taken ends the callback.
+fn run(reader: &mut Reader, state: &mut State, table: &mut Table, variable: &str, body: &[Stmt], effects: &mut Effects) -> Flow {
     for statement in body {
-        match &statement.kind {
-            StmtKind::Expr(expr) => command(reader, state, table, variable, expr, effects),
-            StmtKind::If { branches, otherwise } => {
-                let mut taken = None;
-                for (condition, branch) in branches {
-                    match reader.condition(state, Some(table), condition) {
-                        Some(true) => {
-                            taken = Some(Some(branch.as_slice()));
-                            break;
-                        }
-                        Some(false) => {}
-                        None => {
-                            reader.unresolved(state, condition, "the condition depends on more than the schema");
-                            taken = Some(None);
-                            break;
-                        }
-                    }
-                }
-                match taken {
-                    Some(Some(branch)) => run(reader, state, table, variable, branch, effects),
-                    Some(None) => {}
-                    None => {
-                        if let Some(otherwise) = otherwise {
-                            run(reader, state, table, variable, otherwise, effects);
-                        }
-                    }
-                }
+        let flow = match &statement.kind {
+            StmtKind::Expr(expr) => {
+                command(reader, state, table, variable, expr, effects);
+                Flow::Next
             }
+            StmtKind::If { branches, otherwise } => match taken(reader, state, effects, branches, otherwise.as_deref()) {
+                Some(branch) => run(reader, state, table, variable, branch, effects),
+                None => Flow::Next,
+            },
             StmtKind::Block(inner) | StmtKind::Try { body: inner, .. } => run(reader, state, table, variable, inner, effects),
             // An arrow function's body is its returned expression: `fn (Blueprint $table) => $table->text('notes')`.
             StmtKind::Return(value) => {
                 if let Some(expr) = value {
                     command(reader, state, table, variable, expr, effects);
                 }
-                return;
+                Flow::Return
             }
             StmtKind::Loop { header, .. } => {
                 let quoted = header.first().map_or_else(|| statement_expr(statement), Clone::clone);
-                reader.unresolved(state, &quoted, "a loop's changes depend on its values")
+                reader.unresolved(state, &quoted, "a loop's changes depend on its values");
+                Flow::Next
             }
             StmtKind::Unparsed(reason) => {
                 let quoted = statement_expr(statement);
-                reader.unresolved(state, &quoted, reason)
+                reader.unresolved(state, &quoted, reason);
+                Flow::Next
             }
-            _ => {}
+            _ => Flow::Next,
+        };
+        if flow == Flow::Return {
+            return Flow::Return;
         }
     }
+    Flow::Next
+}
+
+/// The branch of an `if` in the callback its conditions take, asked of the table as it was before the callback; none
+/// when a condition depends on more than the schema, listed.
+fn taken<'b>(
+    reader: &Reader,
+    state: &mut State,
+    effects: &Effects,
+    branches: &'b [(Expr, Vec<Stmt>)],
+    otherwise: Option<&'b [Stmt]>,
+) -> Option<&'b [Stmt]> {
+    for (condition, branch) in branches {
+        match reader.condition(state, effects.before.as_ref(), condition) {
+            Some(true) => return Some(branch),
+            Some(false) => {}
+            None => {
+                reader.unresolved(state, condition, "the condition depends on more than the schema");
+                return None;
+            }
+        }
+    }
+    otherwise
 }
 
 /// A statement as an expression spanning it, to quote.
@@ -244,8 +260,12 @@ fn expand_macro(
     expr: &Expr,
     effects: &mut Effects,
 ) {
+    if link.args.iter().any(|arg| arg.spread) {
+        return reader.unresolved(state, expr, "spreads its arguments, so its macro can't tell which is which");
+    }
     let call = MacroCall {
         name: link.name,
+        names: link.args.iter().map(|arg| arg.name.clone()).collect(),
         arguments: link
             .args
             .iter()

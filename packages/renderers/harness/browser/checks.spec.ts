@@ -27,10 +27,16 @@ const filePackingCells =
 const databaseScenarios = everyScenario.filter(({directory}) => directory === 'database').map(({key}) => key)
 
 /**
- * Known failures of the built-in checks, each with its cause. A listed check
+ * A known failure of a scoped part of a check: only the failure details `details` matches are waived, so any other
+ * failure of that check (a tint, a status word, another endpoint) still fails.
+ */
+type ScopedIssue = {cause: string; details: RegExp}
+
+/**
+ * Known failures of the built-in checks, each with its cause, or scoped to the details it explains. A listed check
  * must still fail, so fixing the renderer means removing its entry here.
  */
-const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
+const knownIssues: Record<string, Partial<Record<CheckId, string | ScopedIssue>>> = {
   'graph/bicep-private-endpoint': {'link-craft': canvasBoundaries},
   'graph/boundary-transports': {'link-craft': canvasBoundaries},
   'graph/go-request-flows': {'link-craft': canvasBoundaries},
@@ -61,8 +67,12 @@ const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
     'extraction-status': databaseStatusRoom,
   },
   'database/laravel-helpdesk': {
-    'neutral-endpoints':
-      'Every stage shares one card width, from the ranks of all of them: the arriving categories and ticket_events tables add a rank, so at Before the cards are narrower than Before alone draws them and a column typed unsignedBigInteger wraps.',
+    'neutral-endpoints': {
+      cause:
+        'Every stage shares one card width, from the ranks of all of them: the arriving categories and ticket_events tables add a rank, so at Before the cards are narrower than Before alone draws them and a column typed unsignedBigInteger wraps.',
+      // Only the wrap's geometry at Before: an item's box moves, and nothing else about it differs.
+      details: /^At Before, "[^"]+" is emphasized: compared with an unchanged comparison, it moves from /u,
+    },
     'extraction-status': databaseStatusRoom,
   },
 }
@@ -98,8 +108,13 @@ for (const [index, {key}] of everyScenario.entries()) {
       const known = Object.fromEntries(Object.entries(knownIssues[key] ?? {}).filter(([id]) => checks.some(check => check === id)))
       const results = await checkScenario(page, harnessInspector(), key, {checks})
       const failures = results.filter(result => result.status === 'fail')
+      /** Whether a known issue waives `detail` of its check: every detail, or only those it is scoped to. */
+      const waived = (issue: string | ScopedIssue | undefined, detail: string) =>
+        typeof issue === 'string' || (issue !== undefined && issue.details.test(detail))
       expect(
-        failures.filter(result => !known[result.id]).flatMap(result => result.details.map(detail => `${result.title}: ${detail}`)),
+        failures.flatMap(result =>
+          result.details.filter(detail => !waived(known[result.id], detail)).map(detail => `${result.title}: ${detail}`),
+        ),
       ).toEqual([])
       expect(
         Object.keys(known).filter(id => !failures.some(result => result.id === id)),

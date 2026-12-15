@@ -245,6 +245,169 @@ fn an_arrow_function_blueprint_applies_its_column() {
     );
 }
 
+/// A repository of `files`, each a path and its contents.
+fn repository(files: &[(&str, &str)]) -> tempfile::TempDir {
+    let root = tempfile::tempdir().unwrap();
+    for (path, text) in files {
+        let full = root.path().join(path);
+        std::fs::create_dir_all(full.parent().unwrap()).unwrap();
+        std::fs::write(full, text).unwrap();
+    }
+    root
+}
+
+const LARAVEL: &str = r#"{"require": {"laravel/framework": "^11.0"}}"#;
+
+/// A migration whose `up()` is `up`.
+fn migration(up: &str) -> String {
+    format!(
+        "<?php\nuse Illuminate\\Database\\Schema\\Blueprint;\nuse Illuminate\\Support\\Facades\\Schema;\n\nreturn new class extends Illuminate\\Database\\Migrations\\Migration {{\n    public function up(): void\n    {{\n{up}\n    }}\n}};\n"
+    )
+}
+
+const USERS: &str = "Schema::create('users', function (Blueprint $table) {\n    $table->id();\n    $table->string('email')->unique();\n});";
+
+#[test]
+fn conditions_bind_by_name_and_ask_of_the_table_before_its_callback() {
+    let conditions = migration(
+        "if (Schema::hasColumns(table: 'users', columns: ['id', 'email'])) {
+    Schema::table('users', function (Blueprint $table) {
+        $table->string('slug');
+        if (! Schema::hasColumn('users', 'slug')) {
+            $table->index('slug');
+        }
+        if (Schema::hasIndex(table: 'users', index: 'users_email_unique')) {
+            $table->string('handle');
+        }
+        if (Schema::hasIndex('users', 'users_email_unique', 'primary')) {
+            $table->string('not_primary');
+        }
+        if (Schema::hasIndex('users', ['id'], type: 'primary')) {
+            $table->string('keyed');
+        }
+    });
+}
+Schema::create('drafts', function (Blueprint $table) {
+    $table->id();
+    if (Schema::hasTable('drafts')) {
+        $table->string('not_created_yet');
+    }
+});",
+    );
+    let root = repository(&[
+        ("composer.json", LARAVEL),
+        ("database/migrations/2024_01_01_000000_create_users_table.php", &migration(USERS)),
+        ("database/migrations/2024_01_02_000000_conditions.php", &conditions),
+    ]);
+    let extraction = extract(root.path(), json!({}));
+    assert_eq!(extraction["metadata"]["unresolved"], json!([]), "{extraction:#}");
+    let summary = summary(&extraction);
+    for expected in [
+        "users.slug string(255)",
+        // `hasColumn` in the callback asks of the table before `string('slug')` adds it.
+        "users index users_slug_index (slug)",
+        "users.handle string(255)",
+        "users.keyed string(255)",
+    ] {
+        assert!(summary.contains(&expected.to_owned()), "{expected} not in {summary:#?}");
+    }
+    for gone in ["users.not_primary", "drafts.not_created_yet"] {
+        assert!(!summary.iter().any(|line| line.starts_with(gone)), "{gone} in {summary:#?}");
+    }
+}
+
+#[test]
+fn a_return_in_a_branch_ends_its_method_or_callback() {
+    let guarded = migration(
+        "if (Schema::hasTable('users')) {
+    return;
+}
+Schema::create('users', function (Blueprint $table) {
+    $table->id();
+});
+Schema::create('never', function (Blueprint $table) {
+    $table->id();
+});",
+    );
+    let callback = migration(
+        "Schema::table('users', function (Blueprint $table) {
+    if (Schema::hasColumn('users', 'email')) {
+        return;
+    }
+    $table->string('email_address');
+});",
+    );
+    let root = repository(&[
+        ("composer.json", LARAVEL),
+        ("database/migrations/2024_01_01_000000_create_users_table.php", &migration(USERS)),
+        ("database/migrations/2024_01_02_000000_guarded.php", &guarded),
+        ("database/migrations/2024_01_03_000000_callback.php", &callback),
+    ]);
+    let (extraction, diagnostics) = extract_diagnosed(root.path(), json!({}));
+    let summary = summary(&extraction);
+    assert!(summary.contains(&"users.email string(255)".to_owned()), "{summary:#?}");
+    for gone in ["never.", "users.email_address"] {
+        assert!(!summary.iter().any(|line| line.starts_with(gone)), "{gone} in {summary:#?}");
+    }
+    assert!(!diagnostics.contains("already exists"), "{diagnostics}");
+}
+
+#[test]
+fn keys_follow_a_renamed_column() {
+    let teams = migration(
+        "Schema::create('teams', function (Blueprint $table) {
+    $table->id();
+    $table->foreignId('parent_id')->nullable()->constrained('teams');
+});
+Schema::create('tickets', function (Blueprint $table) {
+    $table->id();
+    $table->foreignId('team_id')->constrained();
+});
+Schema::table('teams', function (Blueprint $table) {
+    $table->renameColumn('id', 'team_key');
+});",
+    );
+    let root = repository(&[
+        ("composer.json", LARAVEL),
+        ("database/migrations/2024_01_01_000000_create_teams_table.php", &teams),
+    ]);
+    let extraction = extract(root.path(), json!({}));
+    let summary = summary(&extraction);
+    for expected in [
+        "tickets foreign-key tickets_team_id_foreign (team_id) -> teams(team_key)",
+        "teams foreign-key teams_parent_id_foreign (parent_id) -> teams(team_key)",
+    ] {
+        assert!(summary.contains(&expected.to_owned()), "{expected} not in {summary:#?}");
+    }
+    let linked = extraction["relationships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|r| r["kind"] == "foreign-key" && r["from"] == "column:tickets/team_id" && r["to"] == "column:teams/team_key");
+    assert!(linked, "{:#}", extraction["relationships"]);
+}
+
+#[test]
+fn a_dump_input_needs_its_application_and_paths_alone_anchor_one() {
+    let notes = migration("Schema::create('notes', function (Blueprint $table) {\n    $table->id();\n});");
+    let root = repository(&[
+        ("api/composer.json", LARAVEL),
+        ("api/database/migrations/2024_01_01_000000_create_notes_table.php", &notes),
+        ("admin/composer.json", LARAVEL),
+        ("admin/database/migrations/2024_01_01_000000_create_notes_table.php", &notes),
+    ]);
+    let definition = json!({"id": "schema", "extractor": "laravel-schema", "inputs": {"dump": "api/database/schema/mysql-schema.sql"}});
+    let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
+    let error = testing::extract(&cx, collect).unwrap_err().to_string();
+    assert!(error.contains("select it with inputs.application"), "{error}");
+
+    // An application whose migrations are all in `inputs.paths`, with no database/migrations or dump.
+    let root = repository(&[("modules/notes/migrations/2024_01_01_000000_create_notes_table.php", &notes)]);
+    let extraction = extract(root.path(), json!({"application": ".", "paths": "modules/notes/migrations"}));
+    assert_eq!(extraction["presence"], "present");
+    assert!(summary(&extraction).contains(&"notes.id unsignedBigInteger PK".to_owned()));
+}
+
 /// The `database` renderer's scenario fixtures are these revisions' extractions, as the runner normalizes them.
 #[test]
 fn the_database_renderer_scenario_is_this_extractor_s_output() {

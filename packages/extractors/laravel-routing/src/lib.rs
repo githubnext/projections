@@ -44,7 +44,7 @@ mod router;
 pub use build::{entities, signature};
 pub use passes::{PASS_APPLICATIONS, PASS_ENTITIES, PASS_READ, Pass, Passes, defaults};
 pub use projections_extractor_php_support::{Literal, Macro, MacroCall, Macros};
-pub use resources::{Resource, expand};
+pub use resources::{Names as ResourceNames, Resource, expand};
 pub use route::{Action, Group, Middleware, Route, Unresolved};
 
 use anyhow::Result;
@@ -84,6 +84,7 @@ pub fn read_application(root: &str, files: &[String], read: &dyn Fn(&str) -> Opt
     let mut router = router::Router::new(root, read, macros);
     let registration = bootstrap::register(&mut router, files);
     let mut read = router.finish();
+    read.routes = registered_last(read.routes, &read.files);
     read.routes.sort_by(|a, b| (&a.path, &a.verbs).cmp(&(&b.path, &b.verbs)));
     Application {
         root: root.to_owned(),
@@ -95,12 +96,43 @@ pub fn read_application(root: &str, files: &[String], read: &dyn Fn(&str) -> Opt
     }
 }
 
-/// Whether an application has route files to read.
+/// `routes` (in the order they were registered) as Laravel's route collection keeps them: a route registered again with
+/// the same verbs, domain and path replaces the earlier one. Only unconditional routes from registered files replace
+/// each other; a route under a condition, or in a file the registration doesn't reach, is an alternative of its own.
+fn registered_last(routes: Vec<Route>, files: &[(String, bool)]) -> Vec<Route> {
+    let replaceable =
+        |route: &Route| route.conditions.is_empty() && files.iter().any(|(file, registered)| *registered && *file == route.source);
+    let mut last = std::collections::HashMap::new();
+    for (index, route) in routes.iter().enumerate().filter(|(_, route)| replaceable(route)) {
+        last.insert((&route.verbs, &route.domain, &route.path), index);
+    }
+    let kept: Vec<bool> = routes
+        .iter()
+        .enumerate()
+        .map(|(index, route)| !replaceable(route) || last[&(&route.verbs, &route.domain, &route.path)] == index)
+        .collect();
+    routes
+        .into_iter()
+        .zip(kept)
+        .filter_map(|(route, kept)| kept.then_some(route))
+        .collect()
+}
+
+/// Route files, under an application's directory.
+const ROUTE_FILES: &str = "routes/*.php";
+/// The files that register an application's routes (Laravel 11's and an older application's), under its directory.
+const REGISTRATIONS: [&str; 2] = ["bootstrap/app.php", "app/Providers/RouteServiceProvider.php"];
+
+/// Whether an application has routes to read: route files, or a registration that may load them from elsewhere
+/// (`withRouting(using: ...)`, a provider's `loadRoutesFrom`).
 fn has_routes(files: &[String], root: &str) -> bool {
     files.iter().any(|file| {
-        file.strip_prefix(root)
-            .and_then(|rest| rest.strip_prefix("routes/"))
-            .is_some_and(|name| !name.contains('/') && name.ends_with(".php"))
+        file.strip_prefix(root).is_some_and(|rest| {
+            REGISTRATIONS.contains(&rest)
+                || rest
+                    .strip_prefix("routes/")
+                    .is_some_and(|name| !name.contains('/') && name.ends_with(".php"))
+        })
     })
 }
 
@@ -135,7 +167,7 @@ impl<'c> Routing<'c> {
     }
 
     /// The applications pass: `inputs.application`, or each application whose composer.json requires
-    /// laravel/framework, that has route files.
+    /// laravel/framework, that has route files or a registration of them.
     pub fn find_applications(&mut self) -> Result<()> {
         let (cx, files, definition) = (self.cx, self.cx.files()?, self.cx.definition());
         let read = |path: &str| -> Option<String> {
@@ -153,22 +185,29 @@ impl<'c> Routing<'c> {
             }
             None => laravel::applications(files, &read),
         };
-        let anchor = match definition["inputs"].get("application") {
-            Some(_) => format!("{}routes/*.php", roots.first().map_or("", String::as_str)),
-            None => "**/routes/*.php".to_owned(),
+        // The route files, and the files that register them, which may load routes from anywhere.
+        let subjects: Vec<String> = [ROUTE_FILES].iter().chain(&REGISTRATIONS).map(|file| (*file).to_owned()).collect();
+        let anchors: Vec<String> = match definition["inputs"].get("application") {
+            Some(_) => {
+                let root = roots.first().map_or("", String::as_str);
+                subjects.iter().map(|file| format!("{root}{file}")).collect()
+            }
+            None => subjects.iter().map(|file| format!("**/{file}")).collect(),
         };
         let roots: Vec<String> = roots.into_iter().filter(|root| has_routes(files, root)).collect();
         let listed: Vec<String> = files
             .iter()
             .filter(|file| {
-                roots
-                    .iter()
-                    .any(|root| file.strip_prefix(root.as_str()).is_some_and(|f| f.starts_with("routes/")))
+                roots.iter().any(|root| {
+                    file.strip_prefix(root.as_str())
+                        .is_some_and(|f| f.starts_with("routes/") || REGISTRATIONS.contains(&f))
+                })
             })
             .cloned()
             .collect();
         // A revision before the application had routes has none.
-        cx.subject_matches(&anchor, &listed)?;
+        let anchors: Vec<&str> = anchors.iter().map(String::as_str).collect();
+        cx.subject_matches_any(&anchors, &listed)?;
         self.roots = roots;
         Ok(())
     }

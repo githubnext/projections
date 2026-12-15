@@ -51,11 +51,14 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 - `Macros` are the team's `Route::macro`s, by exact name. A `Route::` method
   Laravel doesn't have is looked up there; a `Macro` returns the PHP a call to
   it stands for (`Route::get('/up', HealthController::class);`), given the
-  call's `MacroCall` (its `name`, each argument's PHP source in `arguments`, and
-  `literals` with `text(index)` for those written as data). That PHP is read in
-  the call's group, with the attributes chained before it, and what it declares
-  is at the call's line. A macro that returns an error, PHP the reader can't
-  parse, or a call chained after a macro is listed as unresolved, with why.
+  call's `MacroCall`: its `name`, and each argument's PHP source (`arguments`),
+  name when passed by name (`names`) and literal value (`literals`).
+  `argument(index, name)` and `text(index, name)` bind a parameter as PHP does,
+  by name or else by position. That PHP is read in the call's group, with the
+  attributes chained before it, and what it declares is at the call's line. A
+  macro that returns an error, PHP the reader can't parse, a call that spreads
+  its arguments, or a call chained after a macro is listed as unresolved, with
+  why.
 
 ## Passes
 
@@ -96,8 +99,8 @@ fn macros() -> Pass {
         );
         routing.macros.define(
             "tenantResource",
-            Macro::new(|call| match call.arguments.as_slice() {
-                [name, controller] => Ok(format!(
+            Macro::new(|call| match (call.argument(0, "name"), call.argument(1, "controller")) {
+                (Some(name), Some(controller)) => Ok(format!(
                     "Route::prefix('t/{{tenant}}')->middleware('tenant')->apiResource({name}, {controller})->only(['index', 'show']);"
                 )),
                 _ => Err("tenantResource takes a name and a controller".into()),

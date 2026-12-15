@@ -63,9 +63,11 @@ name things as Laravel's `Str` helpers and Eloquent's defaults do.
 `Macros` are the methods a team adds to Laravel's router or Blueprint with
 `Route::macro` or `Blueprint::macro`, which only running the application would
 define. Each `Macro`, by exact name, returns the PHP statements a call stands
-for, given its `MacroCall`: the method's `name`, each argument's PHP source
-(`arguments`) and literal value (`literals`, `text(index)`), or an error the
-reader lists as the call's unresolved reason. A reader looks a method up there
+for, given its `MacroCall`: the method's `name`, and each argument's PHP source
+(`arguments`), name when passed by name (`names`) and literal value
+(`literals`), with `argument(index, name)` and `text(index, name)` binding a
+parameter as PHP does; or an error the reader lists as the call's unresolved
+reason. A call that spreads its arguments is listed as unresolved. A reader looks a method up there
 only when Laravel has no method of that name, so without macros it reads as
 before.
 

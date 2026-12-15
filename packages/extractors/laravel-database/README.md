@@ -39,8 +39,9 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   schema `dump` and its `migrations`, each a path and its contents.
 - `apply(application, macros)` applies its dump, then its migrations in
   file-name order (those the dump holds aren't applied again), to the `State` a
-  new database would have, and returns the migrations it read. The `State` has
-  its `tables` (each `Table` with its `columns`, `indexes`, `foreign_keys`,
+  new database would have, and returns it as an `Applied`: the application's
+  `root` and `dump` path, its `state` and the `migrations` it read. The `State`
+  has its `tables` (each `Table` with its `columns`, `indexes`, `foreign_keys`,
   `options` and `origin`), the statements not applied (`unresolved`), those
   `skipped` because they change rows, and `notes`.
 - `default_connection(config)` reads the default connection
@@ -49,18 +50,23 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 - `Macros` are the team's `Blueprint::macro`s, by exact name. A Blueprint method
   Laravel doesn't have is looked up there; a `Macro` returns the PHP a call to
   it stands for, with the Blueprint as `$table`
-  (`$table->decimal('total', 12, 2);`), given the call's `MacroCall` (its
-  `name`, each argument's PHP source in `arguments`, and `literals` with
-  `text(index)` for those written as data). That PHP is applied to the call's
-  table, and what it adds is at the call's line. A macro that returns an error,
-  PHP the reader can't parse, or a call chained after a macro is listed as
+  (`$table->decimal('total', 12, 2);`), given the call's `MacroCall`: its
+  `name`, and each argument's PHP source (`arguments`), name when passed by name
+  (`names`) and literal value (`literals`). `argument(index, name)` and
+  `text(index, name)` bind a parameter as PHP does, by name or else by position.
+  That PHP is applied to the call's table, and what it adds is at the call's
+  line. A macro that returns an error, PHP the reader can't parse, a call that
+  spreads its arguments, or a call chained after a macro is listed as
   unresolved, with why.
 
 ## Passes
 
 A `Pass` is a named step over the `Schema` passes share: the extractor's context
-(`cx`), the team's `macros`, the `applications` read, each one's `states`, the
-`entities`, `relationships` and more `metadata`. `defaults()` is, in order:
+(`cx`), the team's `macros`, the `applications` read, the `states` applied (each
+an `Applied`: the application's `root`, its `dump`, its `state` and the
+`migrations` read, so a pass that filters or reorders them keeps each with its
+own application), the `entities`, `relationships` and more `metadata`.
+`defaults()` is, in order:
 
 | Pass     | What it does                                                                                                     |
 | -------- | ---------------------------------------------------------------------------------------------------------------- |
@@ -98,7 +104,7 @@ fn macros() -> Pass {
         );
         schema.macros.define(
             "money",
-            Macro::new(|call| match call.text(0) {
+            Macro::new(|call| match call.text(0, "name") {
                 Some(name) => Ok(format!("$table->decimal('{name}', 12, 2)->unsigned();")),
                 None => Err("money takes the column's name".into()),
             }),
@@ -109,8 +115,8 @@ fn macros() -> Pass {
 
 fn without_tooling() -> Pass {
     Pass::new("without-tooling", |schema| {
-        for (state, _) in &mut schema.states {
-            state.tables.retain(|table| !table.name.starts_with("telescope_"));
+        for applied in &mut schema.states {
+            applied.state.tables.retain(|table| !table.name.starts_with("telescope_"));
         }
         Ok(())
     })

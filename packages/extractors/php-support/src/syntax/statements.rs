@@ -25,7 +25,13 @@ impl Parser<'_> {
     pub(super) fn statement(&mut self) -> Stmt {
         let (start, line) = self.start();
         let at = self.at;
-        let kind = match self.statement_kind() {
+        self.depth += 1;
+        let read = match self.depth > MAX_NESTING {
+            true => Err(TOO_DEEP.to_owned()),
+            false => self.statement_kind(),
+        };
+        self.depth -= 1;
+        let kind = match read {
             Ok(kind) => kind,
             Err(reason) => {
                 self.at = at;

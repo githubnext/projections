@@ -63,3 +63,62 @@ fn reads_mysql_and_postgres_dumps() {
     assert_eq!(users.indexes.len(), 2);
     assert!(state.unresolved.is_empty(), "{:?}", state.unresolved);
 }
+
+#[test]
+fn another_schema_s_tables_and_unread_constraints_are_listed_not_conflated() {
+    let pg = concat!(
+        "CREATE TABLE archive.orders (\n",
+        "    id bigint NOT NULL,\n",
+        "    archived_at timestamp(0) without time zone\n",
+        ");\n",
+        "CREATE TABLE public.orders (\n",
+        "    id bigint NOT NULL,\n",
+        "    total integer NOT NULL,\n",
+        "    CONSTRAINT positive_total CHECK ((total >= 0)),\n",
+        "    CHECK ((id > 0))\n",
+        ");\n",
+        "CREATE TABLE public.refunds (\n",
+        "    id bigint NOT NULL,\n",
+        "    order_id bigint NOT NULL\n",
+        ");\n",
+        "ALTER TABLE ONLY archive.orders\n",
+        "    ADD CONSTRAINT orders_pkey PRIMARY KEY (id);\n",
+        "CREATE INDEX orders_archived_at_index ON archive.orders USING btree (archived_at);\n",
+        "ALTER TABLE ONLY public.refunds\n",
+        "    ADD CONSTRAINT refunds_order_id_foreign FOREIGN KEY (order_id) REFERENCES archive.orders(id);\n",
+        "ALTER TABLE ONLY public.orders\n",
+        "    ADD CONSTRAINT orders_total_check CHECK ((total < 1000000));\n",
+    );
+    let (state, _) = read(pg, "database/schema/pgsql-schema.sql");
+    let tables: Vec<&str> = state.tables.iter().map(|t| t.name.as_str()).collect();
+    assert_eq!(tables, ["orders", "refunds"]);
+    let orders = &state.tables[0];
+    let columns: Vec<&str> = orders.columns.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(columns, ["id", "total"], "a constraint isn't a column");
+    assert!(
+        orders.indexes.is_empty(),
+        "archive.orders' key isn't public.orders': {:?}",
+        orders.indexes
+    );
+    assert!(state.tables[1].foreign_keys.is_empty(), "{:?}", state.tables[1].foreign_keys);
+    let (schema, constraint) = (
+        "a table in a schema other than the dump's default, which Projections doesn't show",
+        "a table constraint Projections doesn't read",
+    );
+    let reasons: Vec<(usize, &str)> = state.unresolved.iter().map(|u| (u.origin.line, u.reason.as_str())).collect();
+    assert_eq!(
+        reasons,
+        [
+            (1, schema),
+            (8, constraint),
+            (9, constraint),
+            (15, schema),
+            (17, schema),
+            (
+                18,
+                "a foreign key to a table in a schema other than the dump's default, which Projections doesn't show"
+            ),
+            (20, constraint),
+        ]
+    );
+}

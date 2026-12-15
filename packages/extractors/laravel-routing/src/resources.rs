@@ -44,6 +44,8 @@ pub struct Resource {
     pub without_middleware: Vec<String>,
     /// `middlewareFor(['create', 'store'], 'can:create,App\Models\Ticket')`.
     pub middleware_for: Vec<(Vec<String>, Vec<String>)>,
+    /// `withoutMiddlewareFor(['index', 'show'], 'auth')`: middleware those actions' routes go without.
+    pub without_middleware_for: Vec<(Vec<String>, Vec<String>)>,
     pub wheres: BTreeMap<String, String>,
     pub options: Vec<String>,
 }
@@ -155,6 +157,11 @@ pub fn expand(resource: &Resource, group: &Group, source: &str, line: usize) -> 
             }
         }
         route.without_middleware.extend(resource.without_middleware.iter().cloned());
+        for (actions, middleware) in &resource.without_middleware_for {
+            if actions.iter().any(|a| a == action) {
+                route.without_middleware.extend(middleware.iter().cloned());
+            }
+        }
         route.wheres.extend(resource.wheres.clone());
         route.options.extend(resource.options.iter().cloned());
         routes.push(route);

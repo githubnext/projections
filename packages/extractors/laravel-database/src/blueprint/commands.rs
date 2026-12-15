@@ -193,7 +193,8 @@ pub(super) fn drop_column_command(
     Ok(())
 }
 
-/// `renameColumn` and `renameIndex`.
+/// `renameColumn`, and the keys that reference the column, on its table or another of its connection; and
+/// `renameIndex`.
 pub(super) fn rename_command(
     reader: &Reader,
     state: &mut State,
@@ -211,7 +212,12 @@ pub(super) fn rename_command(
         return Err("the names are computed".into());
     };
     let renamed = if method == "renamecolumn" {
-        table.rename_column(&from, &to)
+        let renamed = table.rename_column(&from, &to);
+        // An external table's columns aren't all known; keys to it still follow the rename.
+        if renamed || table.external {
+            state.rename_referenced(table, &from, &to);
+        }
+        renamed
     } else {
         match table.indexes.iter_mut().find(|i| i.name.eq_ignore_ascii_case(&from)) {
             Some(index) => {

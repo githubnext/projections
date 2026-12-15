@@ -5,20 +5,36 @@
 use crate::Literal;
 use std::collections::BTreeMap;
 
-/// One call to a macro, as the reader met it.
+/// One call to a macro, as the reader met it. A call that spreads its arguments (`...$options`) isn't one: the reader
+/// lists it as unresolved, since which argument is which isn't known.
 pub struct MacroCall<'a> {
     /// The method's name, as written.
     pub name: &'a str,
-    /// Each argument's PHP source, as written: `'price'`, `$name`, `[8, 2]`.
+    /// Each argument's PHP source, as written and in order: `'price'`, `$name`, `[8, 2]`.
     pub arguments: Vec<String>,
+    /// Each argument's name when it is passed by name (`controller: TicketController::class`), else `None`.
+    pub names: Vec<Option<String>>,
     /// Each argument's literal value, when it has one the reader can evaluate.
     pub literals: Vec<Option<Literal>>,
 }
 
 impl MacroCall<'_> {
-    /// The argument at `index` as text: a string or number written literally, or a variable the reader knows.
-    pub fn text(&self, index: usize) -> Option<String> {
-        self.literals.get(index)?.as_ref()?.to_text()
+    /// Which argument is the macro's parameter `name`, the one at `index` in its signature, as PHP binds them: the
+    /// argument passed by that name, or else the positional one at `index`.
+    pub fn position(&self, index: usize, name: &str) -> Option<usize> {
+        let named = self.names.iter().position(|given| given.as_deref() == Some(name));
+        named.or_else(|| self.names.get(index).filter(|given| given.is_none()).map(|_| index))
+    }
+
+    /// The PHP source of the macro's parameter `name`, the one at `index` in its signature ([`MacroCall::position`]).
+    pub fn argument(&self, index: usize, name: &str) -> Option<&str> {
+        self.arguments.get(self.position(index, name)?).map(String::as_str)
+    }
+
+    /// The macro's parameter `name`, the one at `index` in its signature, as text: a string or number written
+    /// literally, or a variable the reader knows.
+    pub fn text(&self, index: usize, name: &str) -> Option<String> {
+        self.literals.get(self.position(index, name)?)?.as_ref()?.to_text()
     }
 }
 

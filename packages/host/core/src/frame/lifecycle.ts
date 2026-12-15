@@ -1,6 +1,6 @@
 import {rendererLimits} from '@githubnext/projections-renderer-sdk/protocol'
 import type {RendererFrameEvent, RendererFrameStatus} from './types.js'
-import {msPerSecond, unansweredLoadMs} from '../constants.js'
+import {msPerSecond, revealPresentFallbackMs, revealPresentFrames, unansweredLoadMs} from '../constants.js'
 export {unansweredLoadMs} from '../constants.js'
 
 /**
@@ -17,6 +17,8 @@ export class FrameLifecycle {
   private readyTimer: number
   private unansweredTimer: number | undefined
   private revealTimer: number | undefined
+  /** Cancels the wait for the shown frame to be presented (`reveal`). */
+  private presenting: (() => void) | undefined
 
   private readonly view: Window
   private readonly iframe: HTMLIFrameElement
@@ -100,9 +102,14 @@ export class FrameLifecycle {
     if (this.revealed || this.status !== 'ready') return
     this.revealed = true
     this.view.clearTimeout(this.revealTimer)
+    // Shown under its pane's loading status, which covers it: a frame the browser didn't render while it was
+    // transparent is drawn only in the frames after this, so the status leaves (`revealed`) once those have passed.
     this.iframe.style.opacity = ''
     this.iframe.dataset.revealed = 'true'
-    this.onEvent({type: 'revealed'})
+    this.presenting = afterFrames(this.view, revealPresentFrames, revealPresentFallbackMs, () => {
+      this.presenting = undefined
+      this.onEvent({type: 'revealed'})
+    })
   }
 
   fail(message: string): void {
@@ -123,6 +130,7 @@ export class FrameLifecycle {
     this.view.clearTimeout(this.readyTimer)
     this.view.clearTimeout(this.unansweredTimer)
     this.view.clearTimeout(this.revealTimer)
+    this.presenting?.()
     this.teardown()
   }
 
@@ -137,5 +145,30 @@ export class FrameLifecycle {
         if (this.status === 'loading') this.retry()
       }, unansweredLoadMs)
     }
+  }
+}
+
+/**
+ * Calls back once `view` has run `count` animation frames, or after `fallbackMs` if it runs none (a hidden page);
+ * returns a function that cancels it.
+ */
+function afterFrames(view: Window, count: number, fallbackMs: number, callback: () => void): () => void {
+  let request = 0
+  let left = count
+  const tick = () => {
+    left -= 1
+    if (left > 0) request = view.requestAnimationFrame(tick)
+    else finish()
+  }
+  const finish = () => {
+    view.cancelAnimationFrame(request)
+    view.clearTimeout(timer)
+    callback()
+  }
+  const timer = view.setTimeout(finish, fallbackMs)
+  request = view.requestAnimationFrame(tick)
+  return () => {
+    view.cancelAnimationFrame(request)
+    view.clearTimeout(timer)
   }
 }

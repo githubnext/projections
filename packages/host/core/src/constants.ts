@@ -125,6 +125,17 @@ export const nonceBytes = 24
  */
 export const unansweredLoadMs = 1500
 
+/**
+ * How many of the host's frames a renderer's frame is shown under its pane's loading status before the status leaves
+ * (`FrameLifecycle.reveal`). A browser doesn't render a frame while it's transparent (it counts as hidden), so a
+ * renderer's paint acknowledgement then says nothing was drawn; shown, the frame is rendered in the next frame and
+ * presented in the one after.
+ */
+export const revealPresentFrames = 2
+
+/** How long, ms, a shown frame waits for those frames before its status leaves anyway: a hidden page runs none. */
+export const revealPresentFallbackMs = 500
+
 // loading.tsx
 
 /** The height a renderer frame starts at before the renderer requests its own (`RendererFrame`). */

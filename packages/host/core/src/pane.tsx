@@ -323,8 +323,8 @@ export function RendererPane(props: RendererPaneProps) {
     if (action) frame.current?.action(action.id)
   }, [action])
 
-  // The status slot always precedes the frame. While the frame loads (transparent), its status overlays the frame's
-  // whole area, centered in it, so revealing the frame doesn't move anything.
+  // The status slot always precedes the frame. While the frame loads, its status covers the frame's whole area,
+  // centered in it, so revealing the frame doesn't move anything.
   const loading = state.status === 'loading'
   return (
     <div
@@ -355,6 +355,8 @@ export function RendererPane(props: RendererPaneProps) {
                 flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
+                // Opaque: the frame is shown under it for a few frames before it leaves (`FrameLifecycle.reveal`).
+                background: frameHostSurface,
               }
             : {display: 'contents'}
         }

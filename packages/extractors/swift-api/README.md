@@ -1,0 +1,104 @@
+---
+description: "The core of swift-public-api, public so a team composes its own API conventions on top"
+---
+
+# Swift API
+
+`projections-extractor-swift-api` is the core of the
+[`swift-public-api`](../swift-public-api/README.md) built-in, public so a team
+can encode its own API conventions on top of it rather than fork it. The
+built-in is this crate's default composition:
+
+```rust
+projections_extractor_swift_api::extract(cx, projections_extractor_swift_api::defaults())
+```
+
+An extension is a custom extractor in Rust: the same composition with passes of
+its own, run as an extractor process by `main`:
+
+```rust
+fn main() -> std::process::ExitCode {
+    projections_extractor_swift_api::main(defaults().before(PASS_DECLARATIONS, [underscored()]))
+}
+```
+
+It uses [`swift-support`](../swift-support/README.md) to read the package
+manifest and the [Rust extractor SDK](../sdk/README.md). Add it from this
+repository at the release of the Projections that runs it:
+
+```toml
+[dependencies]
+projections-extractor-swift-api = { git = "https://github.com/githubnext/projections", tag = "v<version>" }
+projections-extractor-sdk = { git = "https://github.com/githubnext/projections", tag = "v<version>" }
+```
+
+## The core
+
+- The symbol graphs are the compiler's own JSON (`*.symbols.json`, format 0.x),
+  one per module and one per module it extends: each symbol with its identifier,
+  path, names, declaration fragments, access level and location, and the
+  relationships between them (`memberOf`, `conformsTo`, `inheritsFrom`,
+  `defaultImplementationOf`, ...).
+- `api(graphs, modules, sources)` converts the public symbols of `modules` in
+  `graphs` into `api/v0`: a module entity each, and a declaration for each
+  symbol, contained by its module or the type it is a member of, with the
+  [contract facts](../../../docs/reference/schemas/api.md#contract). `Sources`
+  says where the package's files are, for evidence.
+- `retain_symbols(graphs, keep)` keeps the symbols `keep` accepts and drops the
+  relationships from or to the others, so a pass leaves declarations out of the
+  API with it.
+
+## Passes
+
+A `Pass` is a named step over the `Database` passes share: the extractor's
+context (`cx`), the symbol `graphs`, the `modules` whose declarations are the
+API, the `sources`, and the `entities`, `relationships` and more `metadata`.
+`defaults()` is, in order:
+
+| Pass           | What it does                                                                                                          |
+| -------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `graphs`       | Reads `inputs.symbolGraphPath`'s graphs, or runs `swift package dump-symbol-graph` (with trust); chooses the modules. |
+| `declarations` | Converts the modules' public symbols into declarations with their contract facts.                                     |
+
+Compose with `before`, `after`, `replace` and `without`, by pass name. A
+composition that names a pass it doesn't have fails, naming the passes it has.
+Leave symbols out of the API, or change them, before `declarations`; annotate
+the declarations after it. A revision without the package (or the graphs) has no
+graphs, and its extraction is absent.
+
+## Extending
+
+Swift has no access level between `public` and `package` for code its clients
+shouldn't use, so packages mark such declarations by convention: a leading
+underscore, as the standard library does. The built-in shows them as API. This
+pass leaves them out, with every relationship to them:
+
+```rust
+use projections_extractor_swift_api::{PASS_DECLARATIONS, Pass, defaults, retain_symbols};
+
+fn underscored() -> Pass {
+    Pass::new("underscored", |database| {
+        retain_symbols(&mut database.graphs, |symbol| {
+            !symbol["names"]["title"].as_str().is_some_and(|name| name.starts_with('_'))
+        });
+        Ok(())
+    })
+}
+
+fn main() -> std::process::ExitCode {
+    projections_extractor_swift_api::main(defaults().before(PASS_DECLARATIONS, [underscored()]))
+}
+```
+
+[`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
+test: it composes this pass on top of the default and checks that the extraction
+is the built-in's without the underscored declaration and what refers to it.
+
+## Tests
+
+```sh
+cargo test -p projections-extractor-swift-api
+```
+
+The built-in's output, pinned on its fixtures, is
+[`swift-public-api`](../swift-public-api/README.md#tests)' test.

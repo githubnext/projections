@@ -24,6 +24,7 @@ with its code, README, fixtures and any ecosystem helper together:
 | `phoenix-routing/` | The core of `phoenix-routes`, its router DSL evaluator and passes, public so a team adds its own routing macros ([Phoenix routing](phoenix-routing/README.md)) |
 | `ecto/` | The core of `ecto-schema`, its schema DSL reader, migrations and passes, public so a team adds its own field macros ([Ecto](ecto/README.md)) |
 | `elixir-support/` | The reader for Elixir source that `phoenix-routes` and `ecto-schema` share ([Elixir support](elixir-support/README.md)) |
+| `swift-api/` | The core of `swift-public-api`, its symbol-graph model and passes, public so a team applies its own API conventions ([Swift API](swift-api/README.md)) |
 | `swift-support/` | The Swift lexer, package manifest readers and `Package.resolved` shared by the Swift extractors ([Swift support](swift-support/README.md)) |
 
 Built-in extractors are deterministic: the same revision produces the same

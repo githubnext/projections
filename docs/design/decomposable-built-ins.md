@@ -263,7 +263,7 @@ the `graph` renderer's architecture layout without forking it.
 | `mix-dependencies`           | Rust (`elixir-support`)                    | term/manifest readers → apps, dependencies                                                                    | M      |
 | `phoenix-routes`             | Rust (`elixir-support`)                    | Elixir reader, router model, router DSL → files, evaluate, entities                                           | done   |
 | `ecto-schema`                | Rust (`elixir-support`)                    | Elixir reader, schema and migration model, schema DSL → files, schemas, migrations, entities                  | done   |
-| `swift-public-api`           | Rust (`swift-support`)                     | symbol-graph model → modules, declarations                                                                    | M      |
+| `swift-public-api`           | Rust (`swift-support`)                     | symbol-graph model → graphs, declarations                                                                     | done   |
 | `swift-package-dependencies` | Rust (`swift-support`)                     | manifest and pin readers → graph                                                                              | M      |
 | `xcode-modules`              | Rust (`swift-support`)                     | project, target, plist and pin readers → targets, packages, modules                                           | L      |
 | `python-public-api`          | Rust runner + Python helper                | module layout, `ast` reader → modules, symbols                                                                | L      |
@@ -349,7 +349,9 @@ core instead of each inventing one.
    Spring and Terraform. `openapi-spec` was first: its library is the `openapi`
    crate, whose declarations keep the part of the document each was read from,
    so a team's pass reads its `x-` conventions there; `inputs.extensions` is
-   sugar for its `extensions` pass.
+   sugar for its `extensions` pass. `swift-public-api` became the `swift-api`
+   crate, whose passes a team adds its API conventions to, before the symbol
+   graphs are converted.
 7. **Small and development-only built-ins.** `code-statistics`,
    `repository-map`, `command-output`, `renderer-scenarios` and `gallery` come
    last because they have little to extend.

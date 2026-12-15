@@ -1,0 +1,1 @@
+Cannot read JSON input bad/broken.json: Engine rejected input: [{"code":"invalid-json","message":"EOF while parsing a value at line 1 column 19","path":"/format_version","severity":"error"}]

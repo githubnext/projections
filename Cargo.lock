@@ -1671,13 +1671,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-django"
+version = "0.7.0-rc.1"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "regex",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-django-migrations"
 version = "0.7.0-rc.1"
 dependencies = [
  "anyhow",
  "projections-engine",
+ "projections-extractor-django",
  "projections-extractor-sdk",
- "regex",
  "serde_json",
  "tempfile",
 ]

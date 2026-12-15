@@ -7,7 +7,7 @@
 //! - `remote-clients`: the company's `@Bean @RemoteClient(service = "fx-rates")` factory convention draws the other
 //!   team's service the client calls, as a `remote:` entity the client's implementation `calls`.
 //! - `platform`: beans of the company's platform library, `@PlatformComponent`, are the team's own too, so the
-//!   extraction keeps them as it keeps the application's.
+//!   extraction keeps them as it keeps the application's. It runs before `select`, which keeps the beans they inject.
 
 use projections_extractor_sdk::{Context, testing};
 use projections_extractor_spring_beans::{
@@ -70,7 +70,8 @@ fn remote_clients() -> Pass {
     })
 }
 
-/// `@PlatformComponent`: the company's platform beans are kept as the application's are.
+/// `@PlatformComponent`: the company's platform beans are kept as the application's are, before `select` keeps the
+/// beans the kept beans inject.
 fn platform() -> Pass {
     Pass::new("platform", |container: &mut Container| {
         let platform: Vec<String> = (container.model.beans.iter())
@@ -85,7 +86,7 @@ fn platform() -> Pass {
 /// The conventions on top of the built-in.
 fn conventions() -> Passes {
     defaults()
-        .after(PASS_SELECT, [platform()])
+        .before(PASS_SELECT, [platform()])
         .after(PASS_REGISTRATIONS, [contexts()])
         .after(PASS_DEPENDENCIES, [remote_clients()])
 }
@@ -153,7 +154,10 @@ fn model() -> Model {
                 injects("rates", "com.example.orders.house.FxRates", "fxRates"),
             ]),
             component("remoteClients", "com.example.platform.RemoteClients", vec![platform.clone()], vec![]),
-            component("tracing", "com.example.platform.Tracing", vec![platform], vec![]),
+            component("tracing", "com.example.platform.Tracing", vec![platform], vec![
+                injects("meters", "io.micrometer.core.instrument.MeterRegistry", "meterRegistry"),
+            ]),
+            component("meterRegistry", "io.micrometer.core.instrument.MeterRegistry", vec![], vec![]),
         ],
     });
     serde_json::from_value(model).unwrap()
@@ -189,9 +193,13 @@ fn a_teams_conventions_compose_on_the_default() {
         (calls["from"].as_str(), calls["to"].as_str()),
         (Some("implementation:fxRates"), Some("remote:fx-rates"))
     );
-    // A platform bean nothing injects is kept too; the one the client injects is kept by the built-in already.
-    assert!(!built_in.contains_key(&service_id("tracing")));
-    assert!(extended.contains_key(&service_id("tracing")));
+    // A platform bean nothing injects is kept too, with the bean it injects and its dependency on it; the one the
+    // client injects is kept by the built-in already.
+    let meters = "implementation:tracing:dependsOn:constructor:io.micrometer.core.instrument.MeterRegistry";
+    for id in [service_id("tracing"), service_id("meterRegistry"), meters.to_owned()] {
+        assert!(!built_in.contains_key(&id), "{id}");
+        assert!(extended.contains_key(&id), "{id}");
+    }
     assert!(built_in.contains_key(&service_id("remoteClients")));
 
     // Everything the built-in draws is there, as the built-in draws it, but for the context the stereotype adds.
@@ -217,6 +225,21 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
     );
     let without = items(&defaults().without(PASS_DEPENDENCIES));
     assert!(!without.values().any(|item| item["kind"] == "dependsOn"));
+}
+
+#[test]
+fn a_pass_may_reorder_and_remove_beans() {
+    let reordered = defaults().before(
+        PASS_SELECT,
+        [Pass::new("reorder", |container: &mut Container| {
+            container.model.beans.reverse();
+            container.model.beans.retain(|bean| bean.name != "ordersService");
+            Ok(())
+        })],
+    );
+    let mut expected = items(&defaults());
+    expected.retain(|id, _| !id.contains("ordersService"));
+    assert_eq!(items(&reordered), expected);
 }
 
 /// Copies the directory `from` to `to`.

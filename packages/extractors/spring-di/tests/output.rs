@@ -64,8 +64,20 @@ fn portable(text: &str, root: &Path) -> String {
         let end = text[name..].find(std::path::MAIN_SEPARATOR).map_or(text.len(), |at| name + at);
         text.replace_range(start..end, "<scratch>");
     }
+    // A missing file, as the system says it (a build that wrote no report), spelled as Linux does.
+    for code in MISSING_FILE_CODES {
+        text = text.replace(&std::io::Error::from_raw_os_error(*code).to_string(), MISSING_FILE);
+    }
     text
 }
+
+/// How Linux says a file is missing, as the goldens spell it.
+const MISSING_FILE: &str = "No such file or directory (os error 2)";
+/// The system's error codes for a missing file: Windows also says a missing directory on its path with its own.
+#[cfg(windows)]
+const MISSING_FILE_CODES: &[i32] = &[2, 3];
+#[cfg(not(windows))]
+const MISSING_FILE_CODES: &[i32] = &[2];
 
 /// The start of an extraction's scratch directory's name, in the system's temporary directory.
 const SCRATCH: &str = ".projections-spring-";

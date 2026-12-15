@@ -102,7 +102,8 @@ composes three conventions on top of the defaults:
   service; after `dependencies`, a pass draws that service as a `remote:` entity
   the client's implementation `calls`.
 - **A platform library.** Beans of the company's platform library,
-  `@PlatformComponent`, are kept as the application's are, after `select`.
+  `@PlatformComponent`, are kept as the application's are, before `select`,
+  which keeps the beans they inject.
 
 ```rust
 fn remote_clients() -> Pass {
@@ -123,7 +124,7 @@ fn remote_clients() -> Pass {
 
 fn conventions() -> Passes {
     defaults()
-        .after(PASS_SELECT, [platform()])
+        .before(PASS_SELECT, [platform()])
         .after(PASS_REGISTRATIONS, [contexts()])
         .after(PASS_DEPENDENCIES, [remote_clients()])
 }

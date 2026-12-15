@@ -214,7 +214,7 @@ pub struct Container {
     pub metadata: Map<String, Value>,
     /// What the extraction leaves out, in `metadata.limitations`.
     pub limitations: Vec<String>,
-    /// Each bean's place in `model.beans`, by name.
+    /// Each bean's place in `model.beans`, by name, when the container was made.
     index: BTreeMap<String, usize>,
 }
 
@@ -234,9 +234,13 @@ impl Container {
         }
     }
 
-    /// The bean named `name`.
+    /// The bean named `name`. A pass may change `model.beans`, so a bean that is no longer where the index built when
+    /// the container was made is looked up by name.
     pub fn bean(&self, name: &str) -> Option<&Bean> {
-        self.index.get(name).map(|at| &self.model.beans[*at])
+        let indexed = (self.index.get(name))
+            .and_then(|at| self.model.beans.get(*at))
+            .filter(|bean| bean.name == name);
+        indexed.or_else(|| self.model.beans.iter().find(|bean| bean.name == name))
     }
 
     /// Where `bean` comes from: the application when the class that defines it is in one of the application's

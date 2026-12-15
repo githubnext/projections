@@ -4,7 +4,7 @@ import {Fragment, useMemo} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {BreakableText, Code, Fact, Facts, Replacement, Text} from '@githubnext/projections-renderer-kit/react'
-import {formatValue, valueLiteral} from '@githubnext/projections-renderer-kit'
+import {formatValue} from '@githubnext/projections-renderer-kit'
 import {dataChanges} from './model.js'
 import {isStrings} from './contract-shapes.js'
 import {dataChangeLimit} from './constants.js'
@@ -32,14 +32,14 @@ export function fieldIsCode(path: string): boolean {
 }
 
 /**
- * A changed value as text: an empty string quoted, so it still reads, a nonempty list of strings short enough to write
- * (`valueLiteral`) joined, and anything else as the kit writes it (`formatValue`: itself, a literal or its shape), never
+ * A changed value as text: an empty string quoted, so it still reads, a nonempty list of strings joined (a route's
+ * plugs, its pipelines), and anything else as the kit writes it (`formatValue`: itself, a literal or its shape), never
  * as JSON; nothing only for a side without the field.
  */
 function valueText(value: unknown): string | undefined {
   if (value === undefined) return undefined
   if (value === '') return '""'
-  if (isStrings(value) && value.length && valueLiteral(value) !== undefined) return value.join(', ')
+  if (isStrings(value) && value.length) return value.join(', ')
   return formatValue(value)
 }
 

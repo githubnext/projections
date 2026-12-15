@@ -54,12 +54,13 @@ handshake by sending `ready`.
   whole view so every pane receives the same value, and sends no `select` or
   `hover` messages. `medium: 'static'` says the frame is drawn as a static image
   or recording (the CLI's `--png`, `--apng` and `--frames`) rather than shown to
-  a person: nothing can be clicked, zoomed or scrolled, so a renderer leaves out
-  controls that only act and keeps text readable at the size it opens at. Absent
-  or `interactive`, the view is live. The SDK marks a static frame's document
-  root `data-medium="static"`, and kit renderers read it with `useMedium()`.
-  Declare a control that only acts once, where it is defined, with the React
-  SDK's `Interactive` (the kit exports it too):
+  a person: nothing can be clicked, zoomed or scrolled. It changes nothing by
+  itself; a renderer can use it to leave out controls that only act, or to open
+  at a readable size rather than fitted. Absent or `interactive`, the view is
+  live. The SDK marks a static frame's document root `data-medium="static"`, and
+  kit renderers read it with `useMedium()`. Declare a control that only acts
+  once, where it is defined, with the React SDK's `Interactive` (the kit exports
+  it too):
   `<Interactive still={<span>28 unchanged packages</span>}>…</Interactive>`
   draws the control in a live view and, in a static one, its static form (what
   it says, without the call to act) or nothing. It chooses as it renders, so the

@@ -113,19 +113,6 @@ test('a renderer that echoes no generation is taken at its word, as before', () 
   assert.equal(frame.renderedProgress, 0.5)
 })
 
-test('a frame drawn for an image and then shown live stays live through a later fill and document', () => {
-  const {frame, sent, answer, init} = setup()
-  answer({type: 'ready', capabilities: {changeHighlighting: 'supported'}})
-  const environment = {theme: {colorMode: 'light', tokens: {}}, reducedMotion: false, locale: 'en'}
-  frame.setEnvironment({...environment, medium: 'static'})
-  frame.setEnvironment(environment)
-  frame.setFill(true)
-  const environments = sent.filter(message => message.type === 'environment')
-  assert.notEqual(environments.at(-1).medium, 'static')
-  frame.setInit(init(2))
-  assert.notEqual(inits(sent).at(-1).medium, 'static')
-})
-
 test('a view that is not selectable passes no selection or hover either way, and every init says so', () => {
   const {frame, events, sent, answer, init} = setup()
   answer({type: 'ready', capabilities: {changeHighlighting: 'supported', hover: true}})
@@ -162,6 +149,21 @@ test('a view that is not selectable passes no selection or hover either way, and
   frame.setEnvironment({theme: {colorMode: 'light', tokens: {}}, reducedMotion: false, locale: 'en'})
   answer({type: 'select', id: 'a'})
   assert.equal(events.filter(event => event.type === 'select').length, 1)
+})
+
+test('an environment without a medium makes a static frame interactive again, through later inits and resizes', () => {
+  const {frame, sent, answer, init} = setup()
+  answer({type: 'ready', capabilities: {changeHighlighting: 'supported'}})
+  const environment = {theme: {colorMode: 'light', tokens: {}}, reducedMotion: false, locale: 'en'}
+  frame.setEnvironment({...environment, medium: 'static'})
+  frame.setInit(init(2))
+  assert.equal(inits(sent).at(-1).medium, 'static')
+  frame.setEnvironment(environment)
+  assert.equal(sent.findLast(message => message.type === 'environment').medium, undefined)
+  frame.setInit(init(3))
+  assert.equal(inits(sent).at(-1).medium, 'interactive')
+  frame.setFill(true)
+  assert.equal(sent.findLast(message => message.type === 'environment').medium, 'interactive')
 })
 
 test("an init that changes whether the view is selectable clears or replays the selection, and the host's environment wins", () => {

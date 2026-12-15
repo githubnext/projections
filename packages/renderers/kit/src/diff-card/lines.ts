@@ -7,6 +7,8 @@ import {markOf, shownFields} from './of.js'
 import {inlineChange, transitionOnOneLine} from './transition.js'
 import {fieldKeyLines} from './field-key.js'
 import {cardTextMetrics, excerptBudget, excerptContext} from '../constants.js'
+import {methodLineExtra} from '../card-text.js'
+import {pillRoomUnder} from './pill-line.js'
 
 /** A diff card's text as it is laid out, line by line: each line's baseline follows the one before. */
 export interface CardLines {
@@ -38,9 +40,17 @@ export function wrapIn(card: CardLines, text: string, room: number): string[] {
 /** The `wrap` key of a line of a value wrapped onto more lines (see `DiffCardLine.wrap`), or nothing on one line. */
 const wrapKey = (key: string, count: number) => (count > 1 ? {wrap: key} : {})
 
-/** Starts a line `gap` below the usual line spacing and returns its baseline. */
+/**
+ * Starts a line `gap` below the usual line spacing and returns its baseline. Under a line a request method's pill leads,
+ * at least the pill's pitch (`methodLineExtra`), so the pill clears the line's text.
+ */
 export function nextLine(card: CardLines, gap = 0): number {
-  return (card.y += diffCardMetrics.line + gap)
+  return (card.y += diffCardMetrics.line + Math.max(gap, pillRoomUnder(card.lines)))
+}
+
+/** Starts a line a request method's pill leads (`nextLine`): the pill's pitch under the line above, or `gap`. */
+export function nextPillLine(card: CardLines, gap = 0): number {
+  return nextLine(card, Math.max(gap, methodLineExtra(diffCardMetrics.line)))
 }
 
 /** A change too long for one line: the old value's lines, then the new value's after an arrow. */

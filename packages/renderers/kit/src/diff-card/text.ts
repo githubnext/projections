@@ -10,14 +10,13 @@ import {
   labelMethod,
   methodLabel,
   methodLeast,
-  methodLineExtra,
   methodRoom,
 } from '../card-text.js'
 import {cardIconRoom} from '../card-icons.js'
 import {metricLayout} from '../card-metrics.js'
 import {svgStatusWidth} from '../svg-status.js'
 import {cardFooterHeight, cardHeight} from '../layout.js'
-import {nextLine, wrapIn, writeDetail, writeFields, writeKindLine, type CardLines, type KindLine} from './lines.js'
+import {nextLine, nextPillLine, wrapIn, writeDetail, writeFields, writeKindLine, type CardLines, type KindLine} from './lines.js'
 import {fieldValueLength, phrasedLeadWidth} from './field-presence.js'
 import {diffCardMetrics, type DiffCardInput, type DiffCardText} from './metrics.js'
 import {summaryText, type FieldLine} from '../diff/lines.js'
@@ -199,22 +198,17 @@ export function diffCardText(input: DiffCardInput): DiffCardText {
       // The first line of a route's label is its method's pill, then the rest after the pill's room.
       const method = line === 0 && label.method !== undefined && part.startsWith(`${label.method} `) ? label.method : undefined
       const text = method === undefined ? part : part.slice(method.length).trimStart()
-      // A line its pill leads stands the pill's pitch (`svgMethodMetrics.pitch`) from the lines beside it: room above
-      // it, past the gap it already has, unless the line above leads with a pill too and left that room under it, and
-      // room below it.
-      const around = method === undefined ? 0 : methodLineExtra(m.line)
-      const above = card.lines.at(-1)?.method === undefined ? around : 0
+      // A line its pill leads stands the pill's pitch (`svgMethodMetrics.pitch`) from the lines beside it (`nextLine`).
       const gap = !file && index === 0 && line === 0 ? m.labelGap : 0
       card.lines.push({
         ...(parts.length > 1 ? {wrap: `label-${index}`} : {}),
         x: method === undefined ? left : left + methodRoom(method, scale) * mono,
-        y: nextLine(card, Math.max(gap, above)),
+        y: method === undefined ? nextLine(card, gap) : nextPillLine(card, gap),
         className: `node-label${file ? ' file-path' : ''}`,
         identifier: !input.prose,
         spans: [{text, ...(label.tone ? {tone: label.tone} : {})}],
         ...(method === undefined ? {} : {method: {name: method, x: left, textScale: scale}}),
       })
-      card.y += around
     })
   })
   // A file has no kind line: its detail (a size, a version) takes a line of its own under its path.

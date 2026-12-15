@@ -258,7 +258,7 @@ the `graph` renderer's architecture layout without forking it.
 | `effect-di`                  | Rust runner + Node (`typescript-support`)  | loader, layer model → services, provisions, layers                                                            | done   |
 | `nestjs-di`                  | Rust runner + Node (`typescript-support`)  | container loader, registration model → modules, registrations, dependencies                                   | done   |
 | `bundler-dependencies`       | Rust (`ruby-support`)                      | `Gemfile.lock`/gemspec readers → graph, sources                                                               | M      |
-| `rails-schema`               | Rust (`ruby-support`)                      | Ruby reader, SQL reader, schema model → tables, columns, relations                                            | L      |
+| `rails-schema`               | Rust (`ruby-support`)                      | Ruby reader, SQL reader, schema model, schema DSL → files, schemas, entities                                  | done   |
 | `rails-routes`               | Rust (`ruby-support`)                      | Ruby reader, mapper/resource/scope model, routing DSL → files, evaluate, entities                             | done   |
 | `mix-dependencies`           | Rust (`elixir-support`)                    | term/manifest readers → apps, dependencies                                                                    | M      |
 | `phoenix-routes`             | Rust (`elixir-support`)                    | Elixir reader, router model, router DSL → files, evaluate, entities                                           | done   |
@@ -337,7 +337,8 @@ core instead of each inventing one.
    `ruby-support`'s reader, which it re-exports. `phoenix-routes` followed the
    same way, as the `phoenix-routing` crate on `elixir-support`'s reader.
    `ecto-schema` followed, as the `ecto` crate, whose schema DSL a team adds its
-   field macros to.
+   field macros to. `rails-schema` became the `active-record` crate, whose
+   schema DSL a team adds its gems' statements to.
 5. **Large renderers.** `graph` (architecture and dependency layouts), `api`,
    `database`, `dependency-injection` and `github-actions` move their models and
    passes into SDK exports.

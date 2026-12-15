@@ -38,6 +38,12 @@ description: A Rails application's db/schema.rb or db/structure.sql as a databas
 - `inputs.snapshot`: a pre-exported `database/v0` extraction, read as
   `prisma-schema` reads one.
 
+The built-in is composable: it is the default composition of the public
+[`active-record`](../active-record/README.md) library's passes, and this crate
+only describes it. A gem's or a team's own schema statements, and the foreign
+keys a team's naming implies, are passes it adds in a small custom extractor;
+see [Extending](#extending).
+
 ## How schemas are read
 
 Projections reads `db/schema.rb` itself, with
@@ -73,9 +79,10 @@ and inside them:
 
 Any other statement (`execute`, a plugin's `create_function`, a conditional) is
 listed in `metadata.skipped` with its file and line, and reported as a
-diagnostic, rather than interpreted. A file without a `define` block, a foreign
-key from a table the schema doesn't create, and unbalanced Ruby fail with the
-file and line.
+diagnostic, rather than interpreted, unless you teach the reader it (see
+[Extending](#extending)). A file without a `define` block, a foreign key from a
+table the schema doesn't create, and unbalanced Ruby fail with the file and
+line.
 
 ## How structure.sql is read
 
@@ -162,8 +169,64 @@ the extensions they enable, each one's format and migration version
 a `structure.sql` has no format and records its `dialect`), skipped statements
 and the extraction's limitations.
 
+## Extending
+
+A gem's statement in `db/schema.rb`, such as TimescaleDB's `create_hypertable`
+or a partitioning gem's, is skipped: the reader can't know what it declares.
+Teach it the statement instead, as a declaration of the schema DSL defined by a
+pass of your own before `schemas`. Foreign keys your naming implies but the
+database doesn't declare are keys a pass adds after `schemas`. The extension is
+a custom extractor: a small Rust program that runs the library's `main` with the
+default composition and your passes. It draws every table, column and key the
+built-in draws, under the same IDs, plus what your passes add:
+
+```rust
+use projections_extractor_active_record::{Declaration, PASS_SCHEMAS, Pass, defaults};
+
+fn main() -> std::process::ExitCode {
+    let timescale = Pass::new("timescale", |database| {
+        // `create_hypertable "metrics", time_column: "recorded_at"` marks the table it names.
+        database.dsl.define(
+            "create_hypertable",
+            Declaration::new(|schema, statement| {
+                let name = statement.call.positional().next().and_then(|name| name.name()).map(str::to_owned);
+                match name.and_then(|name| schema.table_mut(&name)) {
+                    Some(table) => {
+                        table.data.insert("hypertable".into(), true.into());
+                    }
+                    None => schema.skip(statement.expr.line, &statement.expr.text),
+                }
+                Ok(())
+            }),
+        );
+        Ok(())
+    });
+    projections_extractor_active_record::main(defaults().before(PASS_SCHEMAS, [timescale]))
+}
+```
+
+```json
+{
+  "id": "database",
+  "extractor": {
+    "command": ["cargo", "run", "--quiet", "--manifest-path", "tools/database/Cargo.toml"],
+    "sources": ["tools/database"]
+  },
+  "renderer": "database"
+}
+```
+
+The [`active-record` README](../active-record/README.md) describes the core (the
+readers, the `Dsl` and what a declaration uses), the passes, and the complete
+example its extension conformance test runs, which also adds a team's foreign
+keys.
+
 ## Tests
 
 ```sh
 cargo test -p projections-extractor-rails-schema
 ```
+
+`tests/output.rs` pins the extraction (or failure) and the diagnostics the
+built-in writes for each fixture and input in `tests/fixtures/goldens`, byte for
+byte.

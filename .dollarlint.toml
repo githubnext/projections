@@ -48,6 +48,8 @@ exclude = [
   "packages/extractors/typescript-support/test/fixtures/effect-output/*.json",
   # nestjs-di helper output goldens, likewise.
   "packages/extractors/typescript-support/test/fixtures/nestjs-output/*.json",
+  # typescript-public-api helper output goldens, likewise.
+  "packages/extractors/typescript-support/test/fixtures/typescript-output/*/*.json",
   # The .NET helper's service facts, which the dotnet-services conformance test reads: the library's own format, with
   # no published schema. `Facts::from_value` reads them into typed values, and dotnet-di's output test pins them byte
   # for byte.

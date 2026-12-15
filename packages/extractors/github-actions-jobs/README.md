@@ -51,11 +51,11 @@ name contains expressions.
   matrix records that entry under `unresolved` (for example,
   `include: os: ${{ inputs.os }}`) and includes no runs.
 
-Only matrix values are evaluated (src/expression.rs): a property missing from a
-run evaluates to empty, matching run-time behavior, while any other expression
-(another context, an operator, a function, or an object value) stays as written.
-Shell commands from steps, environment values, and secrets are not copied into
-the extraction.
+Only matrix values are evaluated (the library's `expression`): a property
+missing from a run evaluates to empty, matching run-time behavior, while any
+other expression (another context, an operator, a function, or an object value)
+stays as written. Shell commands from steps, environment values, and secrets are
+not copied into the extraction.
 
 Rather than guessing, extraction fails on malformed YAML, duplicate keys, a
 missing or empty `jobs` mapping, `needs` references to an undeclared job or an
@@ -68,6 +68,60 @@ runtime, a release pipeline that adds a signing job, and a delivery workflow
 whose single-dimension test matrix updates to newer Node.js versions. The
 [`github-actions` renderer](../../renderers/github-actions/README.md) reuses
 these fixtures for its scenarios and tests.
+
+The extractor is the default composition of the
+[`github-actions`](../github-actions/README.md) library's passes (`workflow`,
+`jobs` and `graph`); `src/lib.rs` is its descriptor and
+`extract(cx, defaults())`. `tests/output.rs` pins its extraction, or its
+failure, for every fixture and for workflows that fail or use forms the fixtures
+don't, byte for byte, in `tests/fixtures/goldens`.
+
+## Extending
+
+Teams wrap their pipelines in conventions the declaration alone doesn't say: a
+shared deploy workflow that takes its environment as an input, runner labels
+that name a pool, a job naming scheme. Add the convention as a pass of your own
+after `jobs`: it reads each job's `declaration` (`Job::uses`, `Job::with`) and
+changes its `label` or `data` before the graph is drawn. The extension is a
+custom extractor: a small Rust program that runs the library's `main` with the
+default composition and your pass. Every job keeps its ID, and the graph is the
+built-in's:
+
+```rust
+use projections_extractor_github_actions::{PASS_JOBS, Pass, defaults};
+use serde_json::{Value, json};
+
+fn main() -> std::process::ExitCode {
+    let deploys = Pass::new("deploys", |workflow| {
+        for job in &mut workflow.jobs {
+            if !job.uses().is_some_and(|uses| uses.starts_with("shop/platform/.github/workflows/deploy.yml@")) {
+                continue;
+            }
+            if let Some(environment) = job.with("environment").and_then(Value::as_str).map(str::to_owned) {
+                job.data.insert("environment".to_owned(), json!(environment));
+            }
+        }
+        Ok(())
+    });
+    projections_extractor_github_actions::main(defaults().after(PASS_JOBS, [deploys]))
+}
+```
+
+```json
+{
+  "id": "release-jobs",
+  "extractor": {
+    "command": ["cargo", "run", "--quiet", "--manifest-path", "tools/jobs/Cargo.toml"],
+    "sources": ["tools/jobs"]
+  },
+  "renderer": "github-actions",
+  "inputs": { "workflowPath": ".github/workflows/release.yml" }
+}
+```
+
+The [`github-actions` README](../github-actions/README.md) describes the core
+(the `Workflow`, its `Job`s, and the event, job, matrix and expression readers),
+the passes, and the example its extension conformance test runs.
 
 If you need an evaluated pipeline (for another CI system or for what actually
 ran), write a custom extractor that emits `dag/v0` jobs and `precedes`

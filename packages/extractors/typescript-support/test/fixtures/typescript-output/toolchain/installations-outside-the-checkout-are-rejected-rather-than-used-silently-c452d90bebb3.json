@@ -1,0 +1,15 @@
+{
+  "test": "installations outside the checkout are rejected rather than used silently",
+  "runs": [
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "The repository's typescript package resolved outside the repository checkout (<fixtures>/.checkout-<id>/node_modules/typescript/package.json). Install typescript in the repository itself; Projections never uses global or ancestor installations."
+        }
+      },
+      "stderr": "The repository's typescript package resolved outside the repository checkout (<fixtures>/.checkout-<id>/node_modules/typescript/package.json). Install typescript in the repository itself; Projections never uses global or ancestor installations.\n"
+    }
+  ]
+}

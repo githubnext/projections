@@ -1,2 +1,7 @@
-decomposed: {}
-pending: [extractors/aspire-app-model]
+decomposed:
+  extractors/aspire-app-model:
+    library: [packages/extractors/aspire]
+    entry: [packages/extractors/aspire-app-model/src/lib.rs]
+    composition: defaults
+    conformance: packages/extractors/aspire/tests/extend.rs
+pending: []

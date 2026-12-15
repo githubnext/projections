@@ -9,6 +9,7 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
 
+pub mod grouped;
 pub mod manifest;
 
 /// How to install the Node.js the TypeScript compiler extractors run: the project's own.

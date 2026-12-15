@@ -3,7 +3,7 @@ import type {RoutingContext, Segment} from './context.js'
 import {build} from './build.js'
 import {runAt} from './runs.js'
 import {samePoint} from '../../tolerance.js'
-import {pixelTolerance} from '../../constants.js'
+import {hidingOverlap, pixelTolerance, sameRunReach, sharedEndRadius} from '../../constants.js'
 
 /** A route's trunk: every route leaving the same port the same way, turning at the same place. */
 function trunkOf(ctx: RoutingContext, segment: Segment): Segment[] {
@@ -77,7 +77,11 @@ function hidden(ctx: RoutingContext, moving: readonly Segment[]): number {
             (other.bundle ?? '') !== (segment.bundle ?? '') &&
             ctx
               .crossRuns(route)
-              .some(near => Math.abs(near.along - run.along) < 1.5 && Math.min(near.high, run.high) - Math.max(near.low, run.low) > 2),
+              .some(
+                near =>
+                  Math.abs(near.along - run.along) < sameRunReach &&
+                  Math.min(near.high, run.high) - Math.max(near.low, run.low) > hidingOverlap,
+              ),
         ),
       ).length,
     0,
@@ -91,7 +95,7 @@ export function swapCrossingTrunks(ctx: RoutingContext): void {
       for (let j = i + 1; j < list.length; j++) {
         if (!ctx.polishing()) return
         const [a, b] = [list[i]!, list[j]!]
-        if (a.band && b.band && ctx.quickCross(a.route!, b.route!, [a.end!, b.end!], 3)) swapTrunks(ctx, a, b)
+        if (a.band && b.band && ctx.quickCross(a.route!, b.route!, [a.end!, b.end!], sharedEndRadius.other)) swapTrunks(ctx, a, b)
       }
     }
   }

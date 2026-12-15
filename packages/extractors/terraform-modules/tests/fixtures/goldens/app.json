@@ -1,0 +1,323 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "aws_secretsmanager_secret.db",
+        "module": ".",
+        "provider": "registry.terraform.io/hashicorp/aws",
+        "type": "aws_secretsmanager_secret",
+        "values": {
+          "for_each": "toset([\"primary\", \"replica\"])",
+          "kms_key_id": "\"alias/app\"",
+          "name": "\"db-${each.key}\"",
+          "secret_string": "(sensitive value)"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 42
+          },
+          "source": "main.tf"
+        }
+      ],
+      "id": "aws_secretsmanager_secret.db",
+      "kind": "resource",
+      "label": "db"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "aws_security_group.app",
+        "module": ".",
+        "provider": "registry.terraform.io/hashicorp/aws",
+        "type": "aws_security_group",
+        "values": {
+          "dynamic.ingress[0].content[0].from_port": "ingress.value",
+          "dynamic.ingress[0].content[0].to_port": "ingress.value",
+          "dynamic.ingress[0].for_each": "var.ports",
+          "name": "module.labels.id",
+          "provider": "aws.west",
+          "vpc_id": "module.vpc.vpc_id"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 28
+          },
+          "source": "main.tf"
+        }
+      ],
+      "id": "aws_security_group.app",
+      "kind": "resource",
+      "label": "app",
+      "previousIds": [
+        "aws_security_group.web"
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "data.aws_caller_identity.current",
+        "module": ".",
+        "provider": "registry.terraform.io/hashicorp/aws",
+        "type": "aws_caller_identity"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 54
+          },
+          "source": "main.tf"
+        }
+      ],
+      "id": "data.aws_caller_identity.current",
+      "kind": "data-source",
+      "label": "current"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "module.labels",
+        "module": ".",
+        "source": "git::https://example.com/labels.git?ref=v1",
+        "values": {
+          "source": "\"git::https://example.com/labels.git?ref=v1\""
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 24
+          },
+          "source": "main.tf"
+        }
+      ],
+      "id": "module.labels",
+      "kind": "module",
+      "label": "labels"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "module.vpc",
+        "module": ".",
+        "source": "terraform-aws-modules/vpc/aws",
+        "values": {
+          "name": "\"app\"",
+          "source": "\"terraform-aws-modules/vpc/aws\"",
+          "version": "\"5.1.0\""
+        },
+        "version": "5.1.0"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 18
+          },
+          "source": "main.tf"
+        }
+      ],
+      "id": "module.vpc",
+      "kind": "module",
+      "label": "vpc"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "directory": ".",
+        "values": {
+          "required_version": "\">= 1.6\""
+        }
+      },
+      "id": "module:.",
+      "kind": "module",
+      "label": "root module"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "output.account",
+        "module": ".",
+        "values": {
+          "value": "data.aws_caller_identity.current.account_id"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 56
+          },
+          "source": "main.tf"
+        }
+      ],
+      "id": "output.account",
+      "kind": "output",
+      "label": "account"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "var.ports",
+        "module": ".",
+        "values": {
+          "default": "[80, 443]",
+          "type": "list(number)"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 49
+          },
+          "source": "main.tf"
+        }
+      ],
+      "id": "var.ports",
+      "kind": "variable",
+      "label": "ports"
+    }
+  ],
+  "metadata": {
+    "limitations": [
+      "This is what the code declares, not what a plan would change: count, for_each and conditions aren't evaluated, so each block is one entity however many instances it makes.",
+      "Values are the expressions as written; literal strings under secret-sounding names, and sensitive variables' defaults, are replaced.",
+      "References to a module call's outputs and arguments are followed into the called module when its source is a local directory the extraction reads.",
+      "JSON configuration files (.tf.json) and override files are not read."
+    ],
+    "modules": 1,
+    "planned": false,
+    "skipped": [
+      "dev_override.tf",
+      "override.tf"
+    ],
+    "source": "Terraform configuration (.tf files)",
+    "unresolvedReferences": 0
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:aws_secretsmanager_secret.db",
+      "kind": "contains",
+      "to": "aws_secretsmanager_secret.db"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:aws_security_group.app",
+      "kind": "contains",
+      "previousIds": [
+        "contains:module%3A.:aws_security_group.web"
+      ],
+      "to": "aws_security_group.app"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:data.aws_caller_identity.current",
+      "kind": "contains",
+      "to": "data.aws_caller_identity.current"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:module.labels",
+      "kind": "contains",
+      "to": "module.labels"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:module.vpc",
+      "kind": "contains",
+      "to": "module.vpc"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:output.account",
+      "kind": "contains",
+      "to": "output.account"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:.",
+      "id": "contains:module%3A.:var.ports",
+      "kind": "contains",
+      "to": "var.ports"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "name"
+        ]
+      },
+      "from": "aws_security_group.app",
+      "id": "references:aws_security_group.app:module.labels",
+      "kind": "references",
+      "previousIds": [
+        "references:aws_security_group.web:module.labels"
+      ],
+      "to": "module.labels"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "vpc_id"
+        ]
+      },
+      "from": "aws_security_group.app",
+      "id": "references:aws_security_group.app:module.vpc",
+      "kind": "references",
+      "previousIds": [
+        "references:aws_security_group.web:module.vpc"
+      ],
+      "to": "module.vpc"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "dynamic.ingress"
+        ]
+      },
+      "from": "aws_security_group.app",
+      "id": "references:aws_security_group.app:var.ports",
+      "kind": "references",
+      "previousIds": [
+        "references:aws_security_group.web:var.ports"
+      ],
+      "to": "var.ports"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "value"
+        ]
+      },
+      "from": "output.account",
+      "id": "references:output.account:data.aws_caller_identity.current",
+      "kind": "references",
+      "to": "data.aws_caller_identity.current"
+    }
+  ],
+  "schema": "architecture/v0",
+  "vocabularies": [
+    "infrastructure/v0"
+  ]
+}

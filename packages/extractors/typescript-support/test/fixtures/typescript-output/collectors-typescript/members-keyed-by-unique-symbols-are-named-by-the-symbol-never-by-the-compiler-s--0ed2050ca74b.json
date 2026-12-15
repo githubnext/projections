@@ -1,0 +1,967 @@
+{
+  "test": "members keyed by unique symbols are named by the symbol, never by the compiler's id for it",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Emitter",
+            "kind": "type",
+            "label": "Emitter",
+            "data": {
+              "signature": "interface Emitter",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Emitter:instance:%5B%20captureRejection%20%5D",
+            "kind": "member",
+            "label": "[ captureRejection ]",
+            "data": {
+              "signature": "[ captureRejection ]?(error: Error): void",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "((error: Error) => void) | undefined",
+                  "union": [
+                    {
+                      "text": "(error: Error) => void"
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 32
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Extended",
+            "kind": "type",
+            "label": "Extended",
+            "data": {
+              "signature": "interface Extended extends Record<typeof captureRejection, number>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Record<typeof captureRejection, number>"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Extended:instance:%5B%20captureRejection%20%5D",
+            "kind": "member",
+            "label": "[ captureRejection ]",
+            "data": {
+              "signature": "[ captureRejection ]: number",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Extended:instance:own",
+            "kind": "member",
+            "label": "own",
+            "data": {
+              "signature": "own: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 81
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Keys",
+            "kind": "type",
+            "label": "Keys",
+            "data": {
+              "signature": "interface Keys extends Record<typeof key | typeof key, number>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Record<typeof key | typeof key, number>"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 8,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Keys:instance:%5B%20key%20%5D",
+            "kind": "member",
+            "label": "[ key ]",
+            "data": {
+              "signature": "[ key ]: number",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 8,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Keys:instance:%5B%20key%20%5D%20%232",
+            "kind": "member",
+            "label": "[ key ]",
+            "data": {
+              "signature": "[ key ]: number",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 8,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Written",
+            "kind": "type",
+            "label": "Written",
+            "data": {
+              "signature": "interface Written",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 7,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Written:instance:__%40foo%401",
+            "kind": "member",
+            "label": "__@foo@1",
+            "data": {
+              "signature": "\"__@foo@1\": number",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 7,
+                  "column": 32
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Written:instance:__%40foo%402",
+            "kind": "member",
+            "label": "__@foo@2",
+            "data": {
+              "signature": "\"__@foo@2\": string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 7,
+                  "column": 52
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:keyed",
+            "kind": "export",
+            "label": "keyed",
+            "data": {
+              "signature": "keyed: Record<typeof Symbol.asyncIterator | typeof captureRejection, number>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "Record<typeof Symbol.asyncIterator | typeof captureRejection, number>",
+                  "union": [
+                    {
+                      "text": "Record<typeof Symbol.asyncIterator | typeof captureRejection, number>"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 18
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:spread",
+            "kind": "export",
+            "label": "spread",
+            "data": {
+              "signature": "spread: { [ Symbol . asyncIterator ]: number; [ captureRejection ]: number; plain: number }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "{ [ Symbol . asyncIterator ]: number; [ captureRejection ]: number; plain: number }",
+                  "union": [
+                    {
+                      "text": "{ [ Symbol . asyncIterator ]: number; [ captureRejection ]: number; plain: number }"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 18
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Emitter:ts-api:%40example%2Fapp:.:Emitter:instance:%5B%20captureRejection%20%5D",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Emitter",
+            "to": "ts-api:%40example%2Fapp:.:Emitter:instance:%5B%20captureRejection%20%5D"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Extended:ts-api:%40example%2Fapp:.:Extended:instance:%5B%20captureRejection%20%5D",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Extended",
+            "to": "ts-api:%40example%2Fapp:.:Extended:instance:%5B%20captureRejection%20%5D"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Extended:ts-api:%40example%2Fapp:.:Extended:instance:own",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Extended",
+            "to": "ts-api:%40example%2Fapp:.:Extended:instance:own"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Keys:ts-api:%40example%2Fapp:.:Keys:instance:%5B%20key%20%5D",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Keys",
+            "to": "ts-api:%40example%2Fapp:.:Keys:instance:%5B%20key%20%5D"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Keys:ts-api:%40example%2Fapp:.:Keys:instance:%5B%20key%20%5D%20%232",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Keys",
+            "to": "ts-api:%40example%2Fapp:.:Keys:instance:%5B%20key%20%5D%20%232"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Written:ts-api:%40example%2Fapp:.:Written:instance:__%40foo%401",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Written",
+            "to": "ts-api:%40example%2Fapp:.:Written:instance:__%40foo%401"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Written:ts-api:%40example%2Fapp:.:Written:instance:__%40foo%402",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Written",
+            "to": "ts-api:%40example%2Fapp:.:Written:instance:__%40foo%402"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Emitter",
+            "kind": "type",
+            "label": "Emitter",
+            "data": {
+              "signature": "interface Emitter",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Emitter:instance:%5B%20captureRejection%20%5D",
+            "kind": "member",
+            "label": "[ captureRejection ]",
+            "data": {
+              "signature": "[ captureRejection ]?(error: Error): void",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "((error: Error) => void) | undefined",
+                  "union": [
+                    {
+                      "text": "(error: Error) => void"
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 32
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Extended",
+            "kind": "type",
+            "label": "Extended",
+            "data": {
+              "signature": "interface Extended extends Record<typeof captureRejection, number>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Record<typeof captureRejection, number>"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Extended:instance:%5B%20captureRejection%20%5D",
+            "kind": "member",
+            "label": "[ captureRejection ]",
+            "data": {
+              "signature": "[ captureRejection ]: number",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Extended:instance:own",
+            "kind": "member",
+            "label": "own",
+            "data": {
+              "signature": "own: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 81
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Keys",
+            "kind": "type",
+            "label": "Keys",
+            "data": {
+              "signature": "interface Keys extends Record<typeof key | typeof key, number>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Record<typeof key | typeof key, number>"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 8,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Keys:instance:%5B%20key%20%5D",
+            "kind": "member",
+            "label": "[ key ]",
+            "data": {
+              "signature": "[ key ]: number",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 8,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Keys:instance:%5B%20key%20%5D%20%232",
+            "kind": "member",
+            "label": "[ key ]",
+            "data": {
+              "signature": "[ key ]: number",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 8,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Written",
+            "kind": "type",
+            "label": "Written",
+            "data": {
+              "signature": "interface Written",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 7,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Written:instance:__%40foo%401",
+            "kind": "member",
+            "label": "__@foo@1",
+            "data": {
+              "signature": "\"__@foo@1\": number",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 7,
+                  "column": 32
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Written:instance:__%40foo%402",
+            "kind": "member",
+            "label": "__@foo@2",
+            "data": {
+              "signature": "\"__@foo@2\": string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 7,
+                  "column": 52
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:keyed",
+            "kind": "export",
+            "label": "keyed",
+            "data": {
+              "signature": "keyed: Record<typeof Symbol.asyncIterator | typeof captureRejection, number>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "Record<typeof Symbol.asyncIterator | typeof captureRejection, number>",
+                  "union": [
+                    {
+                      "text": "Record<typeof Symbol.asyncIterator | typeof captureRejection, number>"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 18
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:spread",
+            "kind": "export",
+            "label": "spread",
+            "data": {
+              "signature": "spread: { [ Symbol . asyncIterator ]: number; [ captureRejection ]: number; plain: number }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "{ [ Symbol . asyncIterator ]: number; [ captureRejection ]: number; plain: number }",
+                  "union": [
+                    {
+                      "text": "{ [ Symbol . asyncIterator ]: number; [ captureRejection ]: number; plain: number }"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 18
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Emitter:ts-api:%40example%2Fapp:.:Emitter:instance:%5B%20captureRejection%20%5D",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Emitter",
+            "to": "ts-api:%40example%2Fapp:.:Emitter:instance:%5B%20captureRejection%20%5D"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Extended:ts-api:%40example%2Fapp:.:Extended:instance:%5B%20captureRejection%20%5D",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Extended",
+            "to": "ts-api:%40example%2Fapp:.:Extended:instance:%5B%20captureRejection%20%5D"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Extended:ts-api:%40example%2Fapp:.:Extended:instance:own",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Extended",
+            "to": "ts-api:%40example%2Fapp:.:Extended:instance:own"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Keys:ts-api:%40example%2Fapp:.:Keys:instance:%5B%20key%20%5D",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Keys",
+            "to": "ts-api:%40example%2Fapp:.:Keys:instance:%5B%20key%20%5D"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Keys:ts-api:%40example%2Fapp:.:Keys:instance:%5B%20key%20%5D%20%232",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Keys",
+            "to": "ts-api:%40example%2Fapp:.:Keys:instance:%5B%20key%20%5D%20%232"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Written:ts-api:%40example%2Fapp:.:Written:instance:__%40foo%401",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Written",
+            "to": "ts-api:%40example%2Fapp:.:Written:instance:__%40foo%401"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Written:ts-api:%40example%2Fapp:.:Written:instance:__%40foo%402",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Written",
+            "to": "ts-api:%40example%2Fapp:.:Written:instance:__%40foo%402"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

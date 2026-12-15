@@ -4,11 +4,6 @@
       "count": 1
     }
   },
-  "examples/renderers/minimal/src/main.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
-    }
-  },
   "packages/comparators/runtime/js/src/abi.ts": {
     "constants/no-bare-numbers": {
       "count": 11
@@ -17,21 +12,6 @@
   "packages/comparators/runtime/js/src/execute.ts": {
     "constants/no-bare-numbers": {
       "count": 3
-    }
-  },
-  "packages/engine/js/src/comparator-transport.ts": {
-    "constants/no-bare-numbers": {
-      "count": 3
-    }
-  },
-  "packages/engine/js/src/transport.ts": {
-    "constants/no-bare-numbers": {
-      "count": 125
-    }
-  },
-  "packages/engine/js/src/wasm-transport.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/extractors/typescript-support/src/compiler.ts": {
@@ -2273,9 +2253,6 @@
   "packages/renderers/kit/src/arrowhead.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 7
     }
   },
   "packages/renderers/kit/src/card-icons.ts": {
@@ -2340,25 +2317,16 @@
   "packages/renderers/kit/src/edge-arrows/box-edge.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
-    },
-    "constants/no-bare-numbers": {
-      "count": 13
     }
   },
   "packages/renderers/kit/src/edge-arrows/corridor.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
-    },
-    "constants/no-bare-numbers": {
-      "count": 6
     }
   },
   "packages/renderers/kit/src/edge-arrows/flowing.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 24
-    },
-    "constants/no-bare-numbers": {
-      "count": 20
     }
   },
   "packages/renderers/kit/src/edge-arrows/grid.ts": {
@@ -2369,9 +2337,6 @@
   "packages/renderers/kit/src/edge-arrows/paths.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 9
-    },
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/renderers/kit/src/emphasis.ts": {
@@ -2488,26 +2453,6 @@
       "count": 10
     }
   },
-  "packages/renderers/kit/src/layout/back-edge-ports.ts": {
-    "constants/no-bare-numbers": {
-      "count": 7
-    }
-  },
-  "packages/renderers/kit/src/layout/back-edge-runs.ts": {
-    "constants/no-bare-numbers": {
-      "count": 3
-    }
-  },
-  "packages/renderers/kit/src/layout/back-edges.ts": {
-    "constants/no-bare-numbers": {
-      "count": 6
-    }
-  },
-  "packages/renderers/kit/src/layout/blocks.ts": {
-    "constants/no-bare-numbers": {
-      "count": 3
-    }
-  },
   "packages/renderers/kit/src/layout/elk-input.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
@@ -2529,17 +2474,11 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 11
     }
   },
   "packages/renderers/kit/src/layout/grid.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 18
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/renderers/kit/src/layout/lay-out.ts": {
@@ -2550,22 +2489,11 @@
   "packages/renderers/kit/src/layout/layout-graph.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 3
-    }
-  },
-  "packages/renderers/kit/src/layout/model.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/renderers/kit/src/layout/placement.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/renderers/kit/src/layout/routing.ts": {
@@ -2576,43 +2504,21 @@
   "packages/renderers/kit/src/layout/routing/build.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 12
-    },
-    "constants/no-bare-numbers": {
-      "count": 3
     }
   },
   "packages/renderers/kit/src/layout/routing/bundles.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 14
-    },
-    "constants/no-bare-numbers": {
-      "count": 4
-    }
-  },
-  "packages/renderers/kit/src/layout/routing/clearance.ts": {
-    "constants/no-bare-numbers": {
-      "count": 6
     }
   },
   "packages/renderers/kit/src/layout/routing/context.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
-    },
-    "constants/no-bare-numbers": {
-      "count": 4
-    }
-  },
-  "packages/renderers/kit/src/layout/routing/corridor-attempt.ts": {
-    "constants/no-bare-numbers": {
       "count": 6
     }
   },
   "packages/renderers/kit/src/layout/routing/corridor.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
-    },
-    "constants/no-bare-numbers": {
-      "count": 10
     }
   },
   "packages/renderers/kit/src/layout/routing/ports.ts": {
@@ -2623,51 +2529,26 @@
   "packages/renderers/kit/src/layout/routing/runs.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
-    },
-    "constants/no-bare-numbers": {
-      "count": 3
     }
   },
   "packages/renderers/kit/src/layout/routing/separate.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 10
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/renderers/kit/src/layout/routing/trunk-moves.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 7
-    },
-    "constants/no-bare-numbers": {
-      "count": 4
     }
   },
   "packages/renderers/kit/src/layout/routing/trunk-swaps.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 7
-    },
-    "constants/no-bare-numbers": {
-      "count": 2
-    }
-  },
-  "packages/renderers/kit/src/layout/routing/unhide.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
-    }
-  },
-  "packages/renderers/kit/src/layout/self-loops.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/renderers/kit/src/layout/unlinked-columns.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/renderers/kit/src/layout/unlinked.ts": {
@@ -2676,9 +2557,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/renderers/kit/src/motion.ts": {
@@ -2861,17 +2739,9 @@
       "count": 5
     }
   },
-  "packages/renderers/kit/src/routes/courses.ts": {
-    "constants/no-bare-numbers": {
-      "count": 3
-    }
-  },
   "packages/renderers/kit/src/routes/crossings.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 16
-    },
-    "constants/no-bare-numbers": {
-      "count": 21
     }
   },
   "packages/renderers/kit/src/routes/s-bend.ts": {
@@ -2880,17 +2750,11 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 13
     }
   },
   "packages/renderers/kit/src/routes/smooth.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 17
-    },
-    "constants/no-bare-numbers": {
-      "count": 6
     }
   },
   "packages/renderers/kit/src/routes/tracks.ts": {
@@ -2901,9 +2765,6 @@
   "packages/renderers/kit/src/routes/turns.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
-    },
-    "constants/no-bare-numbers": {
-      "count": 3
     }
   },
   "packages/renderers/kit/src/scope-parts.ts": {
@@ -3406,11 +3267,6 @@
       "count": 7
     }
   },
-  "tools/storybook/.storybook/main.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
   "tools/storybook/browser/arrangement.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
@@ -3458,14 +3314,6 @@
   "tools/storybook/harness/host/core.tsx": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 5
-    }
-  },
-  "tools/storybook/harness/host/embed.tsx": {
-    "constants/no-bare-numbers": {
-      "count": 7
     }
   },
   "tools/storybook/harness/host/explorer.tsx": {
@@ -3474,14 +3322,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 4
-    }
-  },
-  "tools/storybook/harness/host/fit-plan.tsx": {
-    "constants/no-bare-numbers": {
-      "count": 8
     }
   },
   "tools/storybook/harness/host/fixtures.ts": {
@@ -3495,14 +3335,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 4
-    }
-  },
-  "tools/storybook/harness/host/tour.tsx": {
-    "constants/no-bare-numbers": {
-      "count": 5
     }
   },
   "tools/storybook/src/default-render.tsx": {
@@ -3523,14 +3355,6 @@
       "count": 1
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 12
-    }
-  },
-  "tools/storybook/src/runtime.ts": {
-    "constants/no-bare-numbers": {
       "count": 1
     }
   },

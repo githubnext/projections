@@ -1,0 +1,6 @@
+Cannot parse main.tf:  --> HCL parse error in line 2, column 16
+  |
+2 |   cidr_block = 
+  |                ^---
+  |
+  = invalid expression; expected `"`, `[`, `{`, `-`, `!`, `(`, `_`, `<`, letter or digit

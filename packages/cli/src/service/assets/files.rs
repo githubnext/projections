@@ -94,7 +94,12 @@ pub(in crate::service) fn validate_assets(assets: &Path, fixtures: bool) -> Resu
         bail!("Inspector assets are incompatible: mount.js is empty or not UTF-8");
     }
     read("mount.css")?;
-    for filename in ["engine/worker-entry.js", "engine/wasm-transport.js", "engine/transport.js"] {
+    for filename in [
+        "engine/worker-entry.js",
+        "engine/wasm-transport.js",
+        "engine/transport.js",
+        "engine/constants/worker.js",
+    ] {
         let bytes = read(filename)?;
         if bytes.is_empty() || std::str::from_utf8(&bytes).is_err() {
             bail!("Inspector browser Engine asset is empty or incompatible: {filename}");

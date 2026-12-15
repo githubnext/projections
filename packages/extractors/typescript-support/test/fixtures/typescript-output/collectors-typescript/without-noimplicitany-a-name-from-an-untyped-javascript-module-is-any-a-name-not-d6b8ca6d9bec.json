@@ -1,0 +1,282 @@
+{
+  "test": "without `noImplicitAny`, a name from an untyped JavaScript module is `any`; a name nothing declares is unresolved",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:library:.:counted",
+            "kind": "export",
+            "label": "counted",
+            "data": {
+              "signature": "counted(count?: number): Thing",
+              "package": "library",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "count",
+                        "type": {
+                          "text": "number",
+                          "union": [
+                            {
+                              "text": "number",
+                              "primitive": "number"
+                            }
+                          ]
+                        },
+                        "optional": true,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Thing",
+                      "union": [
+                        {
+                          "text": "Thing"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.:create",
+            "kind": "export",
+            "label": "create",
+            "data": {
+              "signature": "create(): Thing",
+              "package": "library",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "Thing",
+                      "union": [
+                        {
+                          "text": "Thing"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.:made",
+            "kind": "export",
+            "label": "made",
+            "data": {
+              "signature": "made: any",
+              "package": "library",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "any",
+                  "union": [
+                    {
+                      "text": "any"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.:read",
+            "kind": "export",
+            "label": "read",
+            "data": {
+              "signature": "read(value: any, count: any): string",
+              "package": "library",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "value",
+                        "type": {
+                          "text": "any",
+                          "union": [
+                            {
+                              "text": "any"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      },
+                      {
+                        "name": "count",
+                        "type": {
+                          "text": "any",
+                          "union": [
+                            {
+                              "text": "any"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "string",
+                      "union": [
+                        {
+                          "text": "string",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "2 types the public API uses didn't resolve; install the dependencies that declare them",
+          "first": {
+            "message": "The type `Missing` didn't resolve",
+            "path": "src/types.d.ts",
+            "line": 3
+          }
+        }
+      },
+      "stderr": "TypeScript analysis failed. Fix the project or select `inputs.tsconfig` or `inputs.entrypoints`. Public API collection requires resolved dependencies and valid types. Types the public API uses didn't resolve: `Missing` (src/types.d.ts:3), `Thing` (src/types.d.ts:3). Install the dependencies that declare them, or fix the names; TypeScript reports no error for them in a declaration file it skips under `skipLibCheck`. If the errors are in files the public API doesn't import, such as tests or scripts, set `inputs.entrypoints` to its source entry points (for example `{\".\": \"src/index.ts\"}`), so the program holds only what they import.\n\n"
+    },
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "1 type the public API uses didn't resolve; install the dependencies that declare them",
+          "first": {
+            "message": "The type `the type of both` didn't resolve",
+            "path": "src/index.ts",
+            "line": 3
+          }
+        }
+      },
+      "stderr": "TypeScript analysis failed. Fix the project or select `inputs.tsconfig` or `inputs.entrypoints`. Public API collection requires resolved dependencies and valid types. Some modules didn't resolve: install the repository's dependencies. Types the public API uses didn't resolve: `the type of both` (src/index.ts:3). Install the dependencies that declare them, or fix the names; TypeScript reports no error for them in a declaration file it skips under `skipLibCheck`. If the errors are in files the public API doesn't import, such as tests or scripts, set `inputs.entrypoints` to its source entry points (for example `{\".\": \"src/index.ts\"}`), so the program holds only what they import.\nsrc/helper.ts:1: TS2307: Cannot find module 'not-installed' or its corresponding type declarations.\n"
+    },
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "1 type the public API uses didn't resolve; install the dependencies that declare them",
+          "first": {
+            "message": "The type `Absent` didn't resolve",
+            "path": "src/types.d.ts",
+            "line": 1
+          }
+        }
+      },
+      "stderr": "TypeScript analysis failed. Fix the project or select `inputs.tsconfig` or `inputs.entrypoints`. Public API collection requires resolved dependencies and valid types. Types the public API uses didn't resolve: `Absent` (src/types.d.ts:1). Install the dependencies that declare them, or fix the names; TypeScript reports no error for them in a declaration file it skips under `skipLibCheck`. If the errors are in files the public API doesn't import, such as tests or scripts, set `inputs.entrypoints` to its source entry points (for example `{\".\": \"src/index.ts\"}`), so the program holds only what they import.\n\n"
+    },
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "TypeScript reported 4 errors in the sources the public API reads; modules resolved to JavaScript without type declarations, so install their `@types` packages, declare them in a `.d.ts` file or set `allowJs`",
+          "first": {
+            "message": "Could not find a declaration file for module 'untyped'. '<repository>/node_modules/untyped/index.js' implicitly has an 'any' type.",
+            "path": "src/index.ts",
+            "line": 1,
+            "code": "TS7016"
+          }
+        }
+      },
+      "stderr": "TypeScript analysis failed. Fix the project or select `inputs.tsconfig` or `inputs.entrypoints`. Public API collection requires resolved dependencies and valid types. Modules resolved to JavaScript without type declarations: install their `@types` packages, declare them in a `.d.ts` file or set `allowJs`. Types the public API uses didn't resolve: `untyped.Thing` (src/index.ts:3), `make` (src/index.ts:4), `import(\"untyped\").Value` (src/index.ts:5), `untyped.Thing` (src/index.ts:6). Install the dependencies that declare them, or fix the names; TypeScript reports no error for them in a declaration file it skips under `skipLibCheck`. If the errors are in files the public API doesn't import, such as tests or scripts, set `inputs.entrypoints` to its source entry points (for example `{\".\": \"src/index.ts\"}`), so the program holds only what they import.\nsrc/index.ts:1: TS7016: Could not find a declaration file for module 'untyped'. '<repository>/node_modules/untyped/index.js' implicitly has an 'any' type.\nsrc/index.ts:2: TS7016: Could not find a declaration file for module 'untyped'. '<repository>/node_modules/untyped/index.js' implicitly has an 'any' type.\nsrc/index.ts:5: TS7016: Could not find a declaration file for module 'untyped'. '<repository>/node_modules/untyped/index.js' implicitly has an 'any' type.\nsrc/index.ts:5: TS7006: Parameter 'count' implicitly has an 'any' type.\n"
+    }
+  ]
+}

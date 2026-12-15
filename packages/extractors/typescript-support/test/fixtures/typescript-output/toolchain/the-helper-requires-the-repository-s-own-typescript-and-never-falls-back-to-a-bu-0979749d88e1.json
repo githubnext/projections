@@ -1,0 +1,15 @@
+{
+  "test": "the helper requires the repository's own typescript and never falls back to a bundled compiler",
+  "runs": [
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "typescript-public-api uses the TypeScript 5.x or 6.x compiler API from the repository's own installation, resolved from . in the repository checkout. No `typescript` package is installed there. Run your package manager's install (for example `npm ci`), or, if the project doesn't depend on TypeScript, add it: `npm install --save-dev typescript@6`. Projections does not bundle a TypeScript compiler."
+        }
+      },
+      "stderr": "typescript-public-api uses the TypeScript 5.x or 6.x compiler API from the repository's own installation, resolved from . in the repository checkout. No `typescript` package is installed there. Run your package manager's install (for example `npm ci`), or, if the project doesn't depend on TypeScript, add it: `npm install --save-dev typescript@6`. Projections does not bundle a TypeScript compiler.\n"
+    }
+  ]
+}

@@ -14,13 +14,16 @@ import {
   type ViewSubject,
 } from '@githubnext/projections-host'
 import {demonstration, laterRevision} from './fixtures.js'
+import {customHost, utilityStandIn} from '../../src/constants.js'
 
 const params = new URLSearchParams(location.search)
 // `?fill` puts the stage in a fixed-height container it fills; `?mode=animated|swipe` picks another mode;
 // `?paneLabels=chips|hidden` labels the panes another way; `?labels=revisions` names them as a pair picker does (a commit
 // and its subject), `?labels=sides` only by their sides; `?utility` floats a stand-in bar in the stage's utility area.
 const fill = params.has('fill')
-const utility = params.has('utility') ? <span aria-label="Utility content" style={{display: 'block', width: 320, height: 40}} /> : undefined
+const utility = params.has('utility') ? (
+  <span aria-label="Utility content" style={{display: 'block', width: utilityStandIn.width, height: utilityStandIn.height}} />
+) : undefined
 const paneLabels =
   params.get('paneLabels') === 'chips' || params.get('paneLabels') === 'hidden'
     ? (params.get('paneLabels') as 'chips' | 'hidden')
@@ -53,8 +56,8 @@ function Review({subject, renderer}: {subject: ViewSubject; renderer: RendererEn
     initialChangesOnly: false,
   })
   return (
-    <main style={{fontFamily: 'system-ui', maxWidth: 1100, margin: '24px auto', padding: '0 16px'}}>
-      <h1 style={{fontSize: 20}}>Custom host: side by side only</h1>
+    <main style={{fontFamily: 'system-ui', maxWidth: customHost.maxWidth, margin: '24px auto', padding: '0 16px'}}>
+      <h1 style={{fontSize: customHost.headingSize}}>Custom host: side by side only</h1>
       <p>
         <label>
           Find <input aria-label="Find" value={projection.search} onChange={event => projection.setSearch(event.target.value)} />
@@ -70,7 +73,7 @@ function Review({subject, renderer}: {subject: ViewSubject; renderer: RendererEn
         </span>
       </p>
       {fill ? (
-        <div className="core-fill" style={{height: 520, border: '1px solid #d1d9e0'}}>
+        <div className="core-fill" style={{height: customHost.fillHeight, border: '1px solid #d1d9e0'}}>
           <ProjectionStage projection={projection} labels={labels} paneLabels={paneLabels} utility={utility} fill />
         </div>
       ) : (

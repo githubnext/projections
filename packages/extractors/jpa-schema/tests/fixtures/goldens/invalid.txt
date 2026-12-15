@@ -1,0 +1,1 @@
+Invalid JPA source: Cannot parse Broken.java at line 2: unclosed declaration of Broken

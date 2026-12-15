@@ -110,3 +110,41 @@ test('an exported comparison opens from disk with no network, and hovers, select
   expect(fetched).toEqual([])
   expect(errors).toEqual([])
 })
+
+test("selecting an item or a relationship in an exported page opens the view's detail card", async ({page: tab}) => {
+  await tab.goto(pathToFileURL(page).href)
+  const frame = tab.locator('iframe.ph-frame').first().contentFrame()
+  const card = tab.locator('[data-detail-card]')
+
+  // An item: the card is about it, with no docked Details panel to take its place.
+  const item = frame.locator('[data-entity-id^="package:"][role="button"]').first()
+  await expect(item).toBeVisible({timeout: 30_000})
+  const itemId = await item.getAttribute('data-entity-id')
+  expect(itemId).toMatch(/^package:/u)
+  await item.click()
+  await expect(card).toHaveAttribute('data-detail-card', itemId ?? '')
+  await expect(card.getByRole('heading', {level: 3})).toBeVisible()
+  await card.getByRole('button', {name: 'Close details'}).click()
+  await expect(card).toHaveCount(0)
+
+  // A relationship, clicked on its line where nothing covers it: the card is about it and lists its endpoints.
+  const graph = frame.locator('svg.graph')
+  const target = await graph.evaluate((svg: SVGSVGElement) => {
+    const bounds = svg.getBoundingClientRect()
+    for (const path of svg.querySelectorAll<SVGPathElement>('.edge-hit[role="button"]')) {
+      const id = path.closest('.graph-link')?.getAttribute('data-entity-id')
+      const matrix = path.getScreenCTM()
+      if (!id || !matrix) continue
+      const middle = path.getPointAtLength(path.getTotalLength() / 2)
+      const at = new DOMPoint(middle.x, middle.y).matrixTransform(matrix)
+      if (path.ownerDocument.elementFromPoint(at.x, at.y) !== path) continue
+      return {id, x: at.x - bounds.left, y: at.y - bounds.top}
+    }
+    return undefined
+  })
+  if (!target) throw new Error('no relationship has its middle uncovered')
+  // Pressed where the line is: the graph is what Playwright sees there, and the line inside it takes the click.
+  await graph.click({position: {x: target.x, y: target.y}})
+  await expect(card).toHaveAttribute('data-detail-card', target.id)
+  await expect(card.getByRole('button', {name: /^From: /u})).toBeVisible()
+})

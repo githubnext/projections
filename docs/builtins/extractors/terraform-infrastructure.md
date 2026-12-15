@@ -103,6 +103,18 @@ omitted from the post-apply graph and listed in `metadata.destroyed`.
 
 <!-- end generated: inputs -->
 
+## Extending it with your conventions
+
+The built-in is composable: it is composed from the public
+[`terraform-plan`](../../../packages/extractors/terraform-plan/README.md)
+library. A plan carries each resource's tags, where teams record their
+conventions: the team that owns a resource, the service it belongs to. Surface
+the one your team relies on beside each resource, so a review of a plan shows
+whose resources it changes. You write this in a small typed program, run as a
+custom extractor, without forking the built-in; it keeps every resource, module
+and reference the built-in draws, under the same IDs. See
+[Extending](../../../packages/extractors/terraform-infrastructure/README.md#extending).
+
 ## What a comparison shows
 
 When the base revision is already applied, its plan is a no-op—so comparing base

@@ -1,0 +1,1 @@
+Invalid Prisma schema at schema.prisma:2: @default requires a Int value

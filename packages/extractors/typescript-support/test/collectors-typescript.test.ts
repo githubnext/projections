@@ -4,6 +4,7 @@ import path from 'node:path'
 import {randomUUID} from 'node:crypto'
 import {execFileSync} from 'node:child_process'
 import {test, type TestContext} from 'node:test'
+import {pinApiOutput} from './api-output.ts'
 import {
   type HelperFailure,
   collectTypeScript,
@@ -15,6 +16,8 @@ import {
 } from './support.ts'
 import type {WorkerExtractorId} from '../src/ids.js'
 import type {Entity, Extraction, Json} from '../src/types.js'
+
+pinApiOutput('collectors-typescript')
 type Repository = HelperContext['input']['repository']
 /** A fixture's invocation, its repository on disk at `root`. */
 type Fixture = HelperContext & {input: HelperContext['input'] & {repository: Repository & {root: string}}}

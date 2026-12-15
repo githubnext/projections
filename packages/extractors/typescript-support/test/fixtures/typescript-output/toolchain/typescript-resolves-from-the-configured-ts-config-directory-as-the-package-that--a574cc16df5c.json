@@ -1,0 +1,90 @@
+{
+  "test": "typescript resolves from the configured tsconfig directory, as the package that owns it would",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:greet",
+            "kind": "export",
+            "label": "greet",
+            "data": {
+              "signature": "greet(name: string): string",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "name",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "string",
+                      "union": [
+                        {
+                          "text": "string",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/app/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "typescript-public-api uses the TypeScript 5.x or 6.x compiler API from the repository's own installation, resolved from . in the repository checkout. No `typescript` package is installed there. Run your package manager's install (for example `npm ci`), or, if the project doesn't depend on TypeScript, add it: `npm install --save-dev typescript@6`. Projections does not bundle a TypeScript compiler."
+        }
+      },
+      "stderr": "typescript-public-api uses the TypeScript 5.x or 6.x compiler API from the repository's own installation, resolved from . in the repository checkout. No `typescript` package is installed there. Run your package manager's install (for example `npm ci`), or, if the project doesn't depend on TypeScript, add it: `npm install --save-dev typescript@6`. Projections does not bundle a TypeScript compiler.\n"
+    }
+  ]
+}

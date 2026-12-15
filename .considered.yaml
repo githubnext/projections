@@ -22,6 +22,8 @@ exclude:
     - 'packages/host/vscode-ui/fixtures/**'
     - 'packages/renderers/*/fixtures/**'
     - '.github/projections/*/renderer/fixtures/**'
+    # A self-projection's built renderer bundle (one minified page), committed until #996.
+    - '.github/projections/*/renderer/dist/**'
     - 'packages/renderers/harness/browser/fixtures/**'
     - 'packages/schemas/fixtures/**'
     - '**/snapshots/**'

@@ -159,8 +159,5 @@ fn an_extension_writes_its_own_declarations_as_the_built_in_does() {
         Ok(())
     });
     let (extended, _) = extraction(defaults(&[]).after(PASS_SECURITY, [audiences]));
-    assert_eq!(
-        extended["audience:public"]["data"]["signature"],
-        "schema:Pet: { name?: string }"
-    );
+    assert_eq!(extended["audience:public"]["data"]["signature"], "schema:Pet: { name?: string }");
 }

@@ -215,6 +215,18 @@ an operator).
 
 <!-- end generated: inputs -->
 
+## Extending it with your conventions
+
+The built-in is composable: it is composed from the public
+[`aspire`](../../../packages/extractors/aspire/README.md) library. When your
+AppHosts add resources through integration packages of your own
+(`builder.AddAcmeBus("bus")`), name the kind each of your `Add*` methods adds (a
+`broker`, a `database-server`), so they are drawn as what they are rather than
+as plain resources. You write this in a small typed program, run as a custom
+extractor, without forking the built-in; every resource keeps its ID and what
+the built-in reads of it. See
+[Extending](../../../packages/extractors/aspire-app-model/README.md#extending).
+
 For example, `"include": ["src/Shop.AppHost/**"]` reads one AppHost of a
 repository with several, and `"includeTests": true` also draws the AppHosts test
 fixtures build.
@@ -271,7 +283,8 @@ its resources and, in a large app model, collapses unchanged parts of it.
   shared `.AddDatabase(…)`) is read as one chain, and a helper declared once in
   each branch is followed only as the first declaration.
 - Kinds come from method names. An integration that isn't in the table above is
-  a `resource`, with its method in `data.method`.
+  a `resource`, with its method in `data.method`, unless you name its kind (see
+  [Extending](#extending-it-with-your-conventions)).
 - Parameter and connection-string values are never read; only whether a
   parameter is secret.
 

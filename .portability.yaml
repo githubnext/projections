@@ -11,7 +11,7 @@ allow:
   - path: packages/extractors/typescript-support/src/nestjs/root.ts
     rule: posix-path-module
     reason: Joins a repository path with an import specifier and looks the result up in context.files, which are repository paths.
-  - path: packages/extractors/typescript-support/src/typescript.ts
+  - path: packages/sdk/src/extractors/typescript-public-api/analysis.ts
     rule: posix-path-module
     reason: The tsconfig input is a repository path, '/'-separated on every platform; startDirectory resolves the result natively.
   - path: packages/integrations/github-action/src/tools.mjs

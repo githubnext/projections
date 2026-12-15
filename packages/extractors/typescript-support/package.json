@@ -6,6 +6,7 @@
   "license": "MIT",
   "description": "Builds the self-contained Node helper the native CLI ships for the TypeScript public API extractor",
   "exports": {
+    "./api": "./src/api/index.ts",
     "./effect": "./src/effect/index.ts",
     "./nestjs": "./src/nestjs/index.ts"
   },

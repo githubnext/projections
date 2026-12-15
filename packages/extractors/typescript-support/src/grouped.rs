@@ -9,9 +9,9 @@
 //! results merged. The helper reads each with the group's request, so entry points belong to the tsconfigs they do in
 //! the group and the compiler is the group's.
 
+use crate::is_out_of_memory;
 use anyhow::{Result, anyhow, bail};
 use projections_extractor_sdk::apart::{announce_part, retry_apart};
-use projections_extractor_typescript_support::is_out_of_memory;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -147,9 +147,9 @@ fn merge(extractions: Vec<Value>) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::OutOfMemory;
     use projections_extractor_sdk::Failed;
     use projections_extractor_sdk::apart::asks_to_read_apart;
-    use projections_extractor_typescript_support::OutOfMemory;
     use std::cell::RefCell;
 
     /// What the runner does: runs it, and runs it again reading apart when it asks to.

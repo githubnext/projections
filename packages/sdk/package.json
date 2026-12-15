@@ -76,6 +76,10 @@
       "types": "./dist/extractors/nestjs-di.d.ts",
       "import": "./dist/extractors/nestjs-di.js"
     },
+    "./extractors/typescript-public-api": {
+      "types": "./dist/extractors/typescript-public-api.d.ts",
+      "import": "./dist/extractors/typescript-public-api.js"
+    },
     "./package.json": "./package.json"
   },
   "imports": {

@@ -48,6 +48,8 @@ exclude = [
   "packages/extractors/typescript-support/test/fixtures/effect-output/*.json",
   # nestjs-di helper output goldens, likewise.
   "packages/extractors/typescript-support/test/fixtures/nestjs-output/*.json",
+  # typescript-public-api helper output goldens, likewise.
+  "packages/extractors/typescript-support/test/fixtures/typescript-output/*/*.json",
   # Bicep-generated ARM templates. They declare Azure's deployment-template schema, but its Microsoft.Network
   # provider schema takes minutes to compile (dollarlint/dollarlint#238).
   "packages/extractors/azure-what-if/tests/fixtures/*/main.json",

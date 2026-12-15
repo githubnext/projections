@@ -1447,10 +1447,18 @@ tokenVar(name: ThemeTokenName): string
 
 `var(--projections-<name>)`: a theme token as a CSS value, for the rare inline style.
 
+### `VariantIconName`
+
+```ts
+type VariantIconName = "added" | "blocked" | "breaking" | "changed" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "upgraded"
+```
+
+A drawn icon's name (`variantIconNames`): one Projections draws itself, in every variant.
+
 ### `variantIconNames`
 
 ```ts
-variantIconNames: Array<"added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload">
+variantIconNames: Array<"added" | "blocked" | "breaking" | "changed" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "upgraded">
 ```
 
 The icons Projections draws itself, each in every variant (`iconVariants`): the change kinds (`added` to `moved`,

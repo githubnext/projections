@@ -275,8 +275,9 @@ export type IconVariant = (typeof iconVariants)[number]
  * the disc and the ring alike. Every other icon (severity, compatibility levels, the notes a comparator adds after a
  * change's status, `varied`, the subjects and the projection parts) has one form, its glyph alone.
  */
-export const variantIconNames: readonly IconName[] = badges
-type VariantIconName = (typeof badges)[number]
+export const variantIconNames: readonly VariantIconName[] = badges
+/** A drawn icon's name (`variantIconNames`): one Projections draws itself, in every variant. */
+export type VariantIconName = (typeof badges)[number]
 
 /** Whether an icon is drawn in every variant (`variantIconNames`). */
 export function isVariantIconName(name: string): name is VariantIconName {

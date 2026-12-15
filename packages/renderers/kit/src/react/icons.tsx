@@ -13,9 +13,43 @@ export function Icon({name, variant, className}: {name: IconName; variant?: Icon
   return <span className={`pk-icon${className ? ` ${className}` : ''}`} data-icon={name} data-icon-variant={variant} aria-hidden="true" />
 }
 
+/** A computed `mask-image`'s layers, split at the commas between them (not those inside a `url()` or a string). */
+function maskLayers(value: string): string[] {
+  const layers: string[] = []
+  let depth = 0
+  let quote = ''
+  let start = 0
+  for (let index = 0; index < value.length; index++) {
+    const character = value.charAt(index)
+    if (quote) {
+      if (character === '\\') index++
+      else if (character === quote) quote = ''
+    } else if (character === '"' || character === "'") quote = character
+    else if (character === '(') depth++
+    else if (character === ')') depth--
+    else if (character === ',' && depth === 0) {
+      layers.push(value.slice(start, index))
+      start = index + 1
+    }
+  }
+  layers.push(value.slice(start))
+  return layers
+}
+
+/** A mask layer's image URL, or '' for a layer that draws nothing (`none`, an empty gradient). */
+function layerImage(layer: string): string {
+  const trimmed = layer.trim()
+  if (!trimmed.startsWith('url(') || !trimmed.endsWith(')')) return ''
+  const inner = trimmed.slice('url('.length, -1).trim()
+  const quote = inner.charAt(0)
+  const quoted = (quote === '"' || quote === "'") && inner.endsWith(quote)
+  return (quoted ? inner.slice(1, -1) : inner).replaceAll(/\\(.)/gu, '$1').trim()
+}
+
 /**
- * The image layers `icons.css` masks an icon with, resolved in the document: its glyph, then its variant's frame if
- * it has one (a filled icon's disc or an outline icon's ring).
+ * The image layers `icons.css` masks an icon with, resolved in the document, each in its place: its glyph, then its
+ * variant's frame if it has one (a filled icon's disc or an outline icon's ring). A layer that draws nothing, such
+ * as a token a host sets to `none`, is '', so the frame is never taken for the glyph.
  */
 const resolvedLayers = new Map<string, string[]>()
 function iconLayers(name: IconName, variant: IconVariant | undefined): string[] {
@@ -33,9 +67,7 @@ function iconLayers(name: IconName, variant: IconVariant | undefined): string[] 
   const style = getComputedStyle(probe)
   const value = style.getPropertyValue('mask-image') || style.getPropertyValue('-webkit-mask-image')
   probe.remove()
-  const layers = [...value.matchAll(/url\(\s*(?:"((?:[^"\\]|\\.)*)"\s*|'((?:[^'\\]|\\.)*)'\s*|([^)\s][^)]*)?)\)/gu)].map(match =>
-    (match[1] ?? match[2] ?? match[3] ?? '').replaceAll(/\\(.)/gu, '$1').trim(),
-  )
+  const layers = maskLayers(value).map(layerImage)
   if (resolvedLayers.size > 200) resolvedLayers.clear()
   resolvedLayers.set(key, layers)
   return layers
@@ -72,8 +104,9 @@ export function SvgIcon({
     const resolved = iconLayers(name, variant)
     setLayers(current => (current.join('\n') === resolved.join('\n') ? current : resolved))
   }, [name, variant, environment])
-  const [glyph, frame] = layers
+  const [glyph = '', frame = ''] = layers
   const drawn = resolveIconVariant(name, variant)
+  const cut = drawn === 'filled' && frame !== ''
   // A variant at another stroke than the badge's draws its glyph scaled about the centre.
   const scale = iconGlyphScale(name, variant)
   const inset = (1 - scale) / 2
@@ -92,7 +125,7 @@ export function SvgIcon({
   )
   return (
     <g className={`pk-svg-icon${className ? ` ${className}` : ''}`} data-icon={name} data-icon-variant={variant} aria-hidden="true">
-      {glyph && (
+      {(glyph || frame) && (
         <>
           <defs>
             {/* Images are black shapes on transparent: white where the icon paints, black where a filled glyph cuts out. */}
@@ -100,19 +133,9 @@ export function SvgIcon({
               <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0" />
             </filter>
             <mask id={id} maskUnits="objectBoundingBox" maskContentUnits="objectBoundingBox" x="0" y="0" width="1" height="1">
-              {frame && drawn === 'filled' && (
-                <>
-                  {image(frame, true)}
-                  {image(glyph, false)}
-                </>
-              )}
-              {frame && drawn === 'outline' && (
-                <>
-                  {image(frame, true)}
-                  {image(glyph, true, true)}
-                </>
-              )}
-              {!frame && image(glyph, true, true)}
+              {/* The frame at full size; the glyph cut out of a filled icon's disc, else painted, scaled for its variant. */}
+              {frame && image(frame, true)}
+              {glyph && image(glyph, !cut, true)}
             </mask>
           </defs>
           <rect x={x} y={y} width={size} height={size} fill="currentColor" stroke="none" mask={`url(#${id})`} />

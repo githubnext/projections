@@ -31,7 +31,7 @@ export {
   svgIconValue,
   variantIconNames,
 } from './icons.js'
-export type {IconName, IconTokenName, IconVariant, SubjectIconName} from './icons.js'
+export type {IconName, IconTokenName, IconVariant, SubjectIconName, VariantIconName} from './icons.js'
 export type {ColorTokenName, FontSizeStep, FontWeightStep, RadiusStep, SpaceStep, ThemeTokenName} from './tokens.js'
 export {
   rendererProtocolVersion,

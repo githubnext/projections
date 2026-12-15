@@ -195,6 +195,26 @@ for (const ui of ['default-ui', 'vs-code-ui']) {
   })
 }
 
+/**
+ * A host may set a drawn icon's token to `none`. Its outline `SvgIcon` then draws only the ring, at full size as
+ * icons.css does, never the ring taken for the glyph and scaled.
+ */
+test('an outline SvgIcon whose glyph token is none draws its ring at full size', async ({page, theme}) => {
+  await page.addInitScript(() =>
+    document.addEventListener('DOMContentLoaded', () => {
+      const style = document.createElement('style')
+      style.textContent = ':root { --projections-icon-added: none !important; }'
+      document.head.append(style)
+    }),
+  )
+  await page.goto(
+    new URL(`iframe.html?id=default-ui-icons--variants&viewMode=story&globals=theme:${theme}`, process.env.PROJECTIONS_STORYBOOK_URL).href,
+  )
+  const icon = page.locator('[data-gallery-icon="added"] [data-gallery-variant="outline"][data-gallery-size="svg"] .pk-svg-icon').first()
+  await expect(icon.locator('mask image')).toHaveCount(1)
+  expect(await icon.locator('mask image').getAttribute('width')).toBe('1')
+})
+
 /** Every computed style of the story's page: the document, the body and each element the story rendered. */
 const pageStyles = (page: Page) =>
   page.evaluate(() =>

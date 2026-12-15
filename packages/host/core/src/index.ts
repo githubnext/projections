@@ -270,6 +270,7 @@ export type {
   IconName,
   IconTokenName,
   IconVariant,
+  VariantIconName,
 } from '@githubnext/projections-renderer-sdk/protocol'
 export {
   kindCountText,

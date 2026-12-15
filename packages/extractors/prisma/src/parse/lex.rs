@@ -32,6 +32,9 @@ pub(super) fn describe(token: &Token) -> String {
     }
 }
 
+/// Documentation comments, each its line and text.
+pub(super) type Docs = Vec<(usize, String)>;
+
 /// What starts a documentation comment, which Prisma keeps with the block, field or value below it.
 const DOC_COMMENT: &str = "///";
 
@@ -55,7 +58,7 @@ struct Lexer<'a> {
     path: &'a str,
     tokens: Vec<Lexed>,
     /// The documentation comments (`/// text`), each its line and text.
-    docs: Vec<(usize, String)>,
+    docs: Docs,
 }
 
 impl Lexer<'_> {
@@ -144,7 +147,7 @@ impl Lexer<'_> {
 }
 
 /// The tokens of `source`, and its documentation comments, each its line and text.
-pub(super) fn lex(source: &str, path: &str) -> Result<(Vec<Lexed>, Vec<(usize, String)>)> {
+pub(super) fn lex(source: &str, path: &str) -> Result<(Vec<Lexed>, Docs)> {
     let mut lexer = Lexer {
         chars: source.chars().collect(),
         i: 0,

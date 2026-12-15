@@ -1,0 +1,304 @@
+{
+  "test": "another package's declared types are named, and unexported ones expand only while short",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40acme%2Fclient:.:create",
+            "kind": "export",
+            "label": "create",
+            "data": {
+              "signature": "create(settings: Settings, handler: Handler): { id: number }",
+              "package": "@acme/client",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "settings",
+                        "type": {
+                          "text": "Settings",
+                          "union": [
+                            {
+                              "text": "Settings"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      },
+                      {
+                        "name": "handler",
+                        "type": {
+                          "text": "Handler",
+                          "union": [
+                            {
+                              "text": "Handler"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "{ id: number }",
+                      "union": [
+                        {
+                          "text": "{ id: number }"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "client/index.ts",
+                "location": {
+                  "line": 7,
+                  "column": 9
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fclient:.:log",
+            "kind": "export",
+            "label": "log",
+            "data": {
+              "signature": "log(level: Level): void",
+              "package": "@acme/client",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "level",
+                        "type": {
+                          "text": "Level",
+                          "union": [
+                            {
+                              "text": "\"level-0\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-1\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-10\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-11\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-12\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-13\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-14\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-15\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-16\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-17\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-18\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-19\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-2\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-20\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-21\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-22\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-23\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-24\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-25\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-26\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-27\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-28\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-29\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-3\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-30\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-31\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-32\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-33\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-34\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-35\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-36\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-37\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-38\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-39\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-4\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-5\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-6\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-7\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-8\"",
+                              "primitive": "string"
+                            },
+                            {
+                              "text": "\"level-9\"",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "void",
+                      "union": [
+                        {
+                          "text": "void",
+                          "primitive": "void"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "client/index.ts",
+                "location": {
+                  "line": 8,
+                  "column": 9
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

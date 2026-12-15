@@ -1,0 +1,317 @@
+{
+  "test": "inherited library members cite the repository declaration, never the compiler's lib files",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:HttpError",
+            "kind": "export",
+            "label": "HttpError",
+            "data": {
+              "signature": "class HttpError extends Error",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "class",
+                "term": "class",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Error"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:HttpError:constructor",
+            "kind": "member",
+            "label": "constructor",
+            "data": {
+              "signature": "new (status: number): HttpError",
+              "contract": {
+                "declaration": "constructor",
+                "term": "constructor",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "status",
+                        "type": {
+                          "text": "number",
+                          "union": [
+                            {
+                              "text": "number",
+                              "primitive": "number"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "HttpError",
+                      "union": [
+                        {
+                          "text": "HttpError"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:HttpError:instance:cause",
+            "kind": "member",
+            "label": "cause",
+            "data": {
+              "signature": "cause?: unknown",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "unknown",
+                  "union": [
+                    {
+                      "text": "unknown"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:HttpError:instance:message",
+            "kind": "member",
+            "label": "message",
+            "data": {
+              "signature": "message: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:HttpError:instance:name",
+            "kind": "member",
+            "label": "name",
+            "data": {
+              "signature": "name: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:HttpError:instance:stack",
+            "kind": "member",
+            "label": "stack",
+            "data": {
+              "signature": "stack?: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "string | undefined",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:HttpError:instance:status",
+            "kind": "member",
+            "label": "status",
+            "data": {
+              "signature": "readonly status: number",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "readonly": true,
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 15
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:HttpError:ts-api:%40example%2Fapp:.:HttpError:constructor",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:HttpError",
+            "to": "ts-api:%40example%2Fapp:.:HttpError:constructor"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:HttpError:ts-api:%40example%2Fapp:.:HttpError:instance:cause",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:HttpError",
+            "to": "ts-api:%40example%2Fapp:.:HttpError:instance:cause"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:HttpError:ts-api:%40example%2Fapp:.:HttpError:instance:message",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:HttpError",
+            "to": "ts-api:%40example%2Fapp:.:HttpError:instance:message"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:HttpError:ts-api:%40example%2Fapp:.:HttpError:instance:name",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:HttpError",
+            "to": "ts-api:%40example%2Fapp:.:HttpError:instance:name"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:HttpError:ts-api:%40example%2Fapp:.:HttpError:instance:stack",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:HttpError",
+            "to": "ts-api:%40example%2Fapp:.:HttpError:instance:stack"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:HttpError:ts-api:%40example%2Fapp:.:HttpError:instance:status",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:HttpError",
+            "to": "ts-api:%40example%2Fapp:.:HttpError:instance:status"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

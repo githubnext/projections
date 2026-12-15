@@ -1,0 +1,600 @@
+{
+  "test": "a wildcard subpath reports each declaration once, and leaves out tests and tooling",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:library:.%2Fa:a",
+            "kind": "export",
+            "label": "a",
+            "data": {
+              "signature": "a: number",
+              "package": "library",
+              "subpath": "./a",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/a.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.%2Finternal%2Fdeep:deep",
+            "kind": "export",
+            "label": "deep",
+            "data": {
+              "signature": "deep: boolean",
+              "package": "library",
+              "subpath": "./internal/deep",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "boolean",
+                  "union": [
+                    {
+                      "text": "false",
+                      "primitive": "boolean"
+                    },
+                    {
+                      "text": "true",
+                      "primitive": "boolean"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/internal/deep.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.:Button",
+            "kind": "type",
+            "label": "Button",
+            "data": {
+              "signature": "interface Button",
+              "package": "library",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/button.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.:Button:instance:label",
+            "kind": "member",
+            "label": "label",
+            "data": {
+              "signature": "label: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/button.ts",
+                "location": {
+                  "line": 1,
+                  "column": 27
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.:Reexported",
+            "kind": "export",
+            "label": "Reexported",
+            "data": {
+              "signature": "Reexported: string",
+              "package": "library",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/b.ts",
+                "location": {
+                  "line": 1,
+                  "column": 40
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:library:.:Button:ts-api:library:.:Button:instance:label",
+            "kind": "contains",
+            "from": "ts-api:library:.:Button",
+            "to": "ts-api:library:.:Button:instance:label"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape.",
+            "A wildcard subpath (`./*`) reaches every module it matches, except tests and tooling directories under its pattern, but each declaration is reported once: under a subpath of its own when one exports it, else under the wildcard subpath of the module declaring it, else under the first that re-exports it."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:library:.%2Fa:a",
+            "kind": "export",
+            "label": "a",
+            "data": {
+              "signature": "a: number",
+              "package": "library",
+              "subpath": "./a",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/a.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.%2Finternal%2Fdeep:deep",
+            "kind": "export",
+            "label": "deep",
+            "data": {
+              "signature": "deep: boolean",
+              "package": "library",
+              "subpath": "./internal/deep",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "boolean",
+                  "union": [
+                    {
+                      "text": "false",
+                      "primitive": "boolean"
+                    },
+                    {
+                      "text": "true",
+                      "primitive": "boolean"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/internal/deep.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.:Button",
+            "kind": "type",
+            "label": "Button",
+            "data": {
+              "signature": "interface Button",
+              "package": "library",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/button.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.:Button:instance:label",
+            "kind": "member",
+            "label": "label",
+            "data": {
+              "signature": "label: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/button.ts",
+                "location": {
+                  "line": 1,
+                  "column": 27
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.:Reexported",
+            "kind": "export",
+            "label": "Reexported",
+            "data": {
+              "signature": "Reexported: string",
+              "package": "library",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/b.ts",
+                "location": {
+                  "line": 1,
+                  "column": 40
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:library:.:Button:ts-api:library:.:Button:instance:label",
+            "kind": "contains",
+            "from": "ts-api:library:.:Button",
+            "to": "ts-api:library:.:Button:instance:label"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape.",
+            "A wildcard subpath (`./*`) reaches every module it matches, except tests and tooling directories under its pattern, but each declaration is reported once: under a subpath of its own when one exports it, else under the wildcard subpath of the module declaring it, else under the first that re-exports it."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:library:.%2Fa:a",
+            "kind": "export",
+            "label": "a",
+            "data": {
+              "signature": "a: number",
+              "package": "library",
+              "subpath": "./a",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/a.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.%2Finternal%2Fdeep:deep",
+            "kind": "export",
+            "label": "deep",
+            "data": {
+              "signature": "deep: boolean",
+              "package": "library",
+              "subpath": "./internal/deep",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "boolean",
+                  "union": [
+                    {
+                      "text": "false",
+                      "primitive": "boolean"
+                    },
+                    {
+                      "text": "true",
+                      "primitive": "boolean"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/internal/deep.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.:Button",
+            "kind": "type",
+            "label": "Button",
+            "data": {
+              "signature": "interface Button",
+              "package": "library",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/button.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.:Button:instance:label",
+            "kind": "member",
+            "label": "label",
+            "data": {
+              "signature": "label: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/button.ts",
+                "location": {
+                  "line": 1,
+                  "column": 27
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.:Reexported",
+            "kind": "export",
+            "label": "Reexported",
+            "data": {
+              "signature": "Reexported: string",
+              "package": "library",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/b.ts",
+                "location": {
+                  "line": 1,
+                  "column": 40
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:library:.:Button:ts-api:library:.:Button:instance:label",
+            "kind": "contains",
+            "from": "ts-api:library:.:Button",
+            "to": "ts-api:library:.:Button:instance:label"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape.",
+            "A wildcard subpath (`./*`) reaches every module it matches, except tests and tooling directories under its pattern, but each declaration is reported once: under a subpath of its own when one exports it, else under the wildcard subpath of the module declaring it, else under the first that re-exports it."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "`inputs.entrypoints` pattern `src/*.ts` needs a subpath key with exactly one `*` (for example `{\"./*\": \"src/*.ts\"}`), not `.`"
+        }
+      },
+      "stderr": "`inputs.entrypoints` pattern `src/*.ts` needs a subpath key with exactly one `*` (for example `{\"./*\": \"src/*.ts\"}`), not `.`\n"
+    }
+  ]
+}

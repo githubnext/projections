@@ -1,0 +1,60 @@
+{
+  "test": "run on a checkout, installed packages and tagged build caches are not program sources",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:value",
+            "kind": "export",
+            "label": "value",
+            "data": {
+              "signature": "value: 1",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "1",
+                  "union": [
+                    {
+                      "text": "1",
+                      "primitive": "number"
+                    }
+                  ]
+                },
+                "value": "1"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

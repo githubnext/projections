@@ -4,8 +4,11 @@ import {cp, mkdir, rm, symlink, writeFile} from 'node:fs/promises'
 import path from 'node:path'
 import {fileURLToPath, pathToFileURL} from 'node:url'
 import {test, type TestContext} from 'node:test'
+import {pinApiOutput} from './api-output.ts'
 import {installToolchain, runHelper, toolchain} from './support.ts'
 import type {Extraction} from '../src/types.js'
+
+pinApiOutput('toolchain')
 
 const fixtures = fileURLToPath(new URL('./fixtures/', import.meta.url))
 

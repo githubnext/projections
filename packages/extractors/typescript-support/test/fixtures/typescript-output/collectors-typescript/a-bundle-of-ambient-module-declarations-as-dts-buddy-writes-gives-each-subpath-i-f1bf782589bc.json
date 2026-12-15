@@ -1,0 +1,1120 @@
+{
+  "test": "a bundle of ambient module declarations, as dts-buddy writes, gives each subpath its own block",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:bundle:.%2Fcompiler:compile",
+            "kind": "export",
+            "label": "compile",
+            "data": {
+              "signature": "compile(source: string): Component",
+              "package": "bundle",
+              "subpath": "./compiler",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "source",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Component",
+                      "union": [
+                        {
+                          "text": "Component"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/index.d.ts",
+                "location": {
+                  "line": 9,
+                  "column": 2
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:bundle:.:Component",
+            "kind": "type",
+            "label": "Component",
+            "data": {
+              "signature": "interface Component",
+              "package": "bundle",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/index.d.ts",
+                "location": {
+                  "line": 3,
+                  "column": 2
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:bundle:.:Component:instance:destroy",
+            "kind": "member",
+            "label": "destroy",
+            "data": {
+              "signature": "destroy(): void",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "void",
+                      "union": [
+                        {
+                          "text": "void",
+                          "primitive": "void"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/index.d.ts",
+                "location": {
+                  "line": 3,
+                  "column": 31
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:bundle:.:mount",
+            "kind": "export",
+            "label": "mount",
+            "data": {
+              "signature": "mount(target: string): Component",
+              "package": "bundle",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "target",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Component",
+                      "union": [
+                        {
+                          "text": "Component"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/index.d.ts",
+                "location": {
+                  "line": 2,
+                  "column": 2
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:bundle:.:Component:ts-api:bundle:.:Component:instance:destroy",
+            "kind": "contains",
+            "from": "ts-api:bundle:.:Component",
+            "to": "ts-api:bundle:.:Component:instance:destroy"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:bundle:.%2Fcompiler:compile",
+            "kind": "export",
+            "label": "compile",
+            "data": {
+              "signature": "compile(source: string): Component",
+              "package": "bundle",
+              "subpath": "./compiler",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "source",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Component",
+                      "union": [
+                        {
+                          "text": "Component"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/index.d.ts",
+                "location": {
+                  "line": 9,
+                  "column": 2
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:bundle:.:Component",
+            "kind": "type",
+            "label": "Component",
+            "data": {
+              "signature": "interface Component",
+              "package": "bundle",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/index.d.ts",
+                "location": {
+                  "line": 3,
+                  "column": 2
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:bundle:.:Component:instance:destroy",
+            "kind": "member",
+            "label": "destroy",
+            "data": {
+              "signature": "destroy(): void",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "void",
+                      "union": [
+                        {
+                          "text": "void",
+                          "primitive": "void"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/index.d.ts",
+                "location": {
+                  "line": 3,
+                  "column": 31
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:bundle:.:mount",
+            "kind": "export",
+            "label": "mount",
+            "data": {
+              "signature": "mount(target: string): Component",
+              "package": "bundle",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "target",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Component",
+                      "union": [
+                        {
+                          "text": "Component"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/index.d.ts",
+                "location": {
+                  "line": 2,
+                  "column": 2
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:bundle:.:Component:ts-api:bundle:.:Component:instance:destroy",
+            "kind": "contains",
+            "from": "ts-api:bundle:.:Component",
+            "to": "ts-api:bundle:.:Component:instance:destroy"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "Public API entrypoint `types/index.d.ts` declares `bundle`, but not `bundle/compiler`, the module its subpath `./compiler` stands for; declare it, or set `inputs.entrypoints`"
+        }
+      },
+      "stderr": "Public API entrypoint `types/index.d.ts` declares `bundle`, but not `bundle/compiler`, the module its subpath `./compiler` stands for; declare it, or set `inputs.entrypoints`\n"
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:bundle:.%2Fcompiler:compile",
+            "kind": "export",
+            "label": "compile",
+            "data": {
+              "signature": "compile(source: string): Component",
+              "package": "bundle",
+              "subpath": "./compiler",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "source",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Component",
+                      "union": [
+                        {
+                          "text": "Component"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/index.d.ts",
+                "location": {
+                  "line": 9,
+                  "column": 2
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:bundle:.%2Finternal:Internal",
+            "kind": "type",
+            "label": "Internal",
+            "data": {
+              "signature": "type Internal = number",
+              "package": "bundle",
+              "subpath": "./internal",
+              "contract": {
+                "declaration": "alias",
+                "term": "alias",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/internal.d.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:bundle:.:Component",
+            "kind": "type",
+            "label": "Component",
+            "data": {
+              "signature": "interface Component",
+              "package": "bundle",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/index.d.ts",
+                "location": {
+                  "line": 3,
+                  "column": 2
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:bundle:.:Component:instance:destroy",
+            "kind": "member",
+            "label": "destroy",
+            "data": {
+              "signature": "destroy(): void",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "void",
+                      "union": [
+                        {
+                          "text": "void",
+                          "primitive": "void"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/index.d.ts",
+                "location": {
+                  "line": 3,
+                  "column": 31
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:bundle:.:mount",
+            "kind": "export",
+            "label": "mount",
+            "data": {
+              "signature": "mount(target: string): Component",
+              "package": "bundle",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "target",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Component",
+                      "union": [
+                        {
+                          "text": "Component"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/index.d.ts",
+                "location": {
+                  "line": 2,
+                  "column": 2
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:bundle:.:Component:ts-api:bundle:.:Component:instance:destroy",
+            "kind": "contains",
+            "from": "ts-api:bundle:.:Component",
+            "to": "ts-api:bundle:.:Component:instance:destroy"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:bundle:.%2Fcompiler:compile",
+            "kind": "export",
+            "label": "compile",
+            "data": {
+              "signature": "compile(source: string): Component",
+              "package": "bundle",
+              "subpath": "./compiler",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "source",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Component",
+                      "union": [
+                        {
+                          "text": "Component"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/index.d.ts",
+                "location": {
+                  "line": 9,
+                  "column": 2
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:bundle:.%2Finternal:Internal",
+            "kind": "type",
+            "label": "Internal",
+            "data": {
+              "signature": "type Internal = number",
+              "package": "bundle",
+              "subpath": "./internal",
+              "contract": {
+                "declaration": "alias",
+                "term": "alias",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/internal.d.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:bundle:.:Component",
+            "kind": "type",
+            "label": "Component",
+            "data": {
+              "signature": "interface Component",
+              "package": "bundle",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/index.d.ts",
+                "location": {
+                  "line": 3,
+                  "column": 2
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:bundle:.:Component:instance:destroy",
+            "kind": "member",
+            "label": "destroy",
+            "data": {
+              "signature": "destroy(): void",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "void",
+                      "union": [
+                        {
+                          "text": "void",
+                          "primitive": "void"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/index.d.ts",
+                "location": {
+                  "line": 3,
+                  "column": 31
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:bundle:.:mount",
+            "kind": "export",
+            "label": "mount",
+            "data": {
+              "signature": "mount(target: string): Component",
+              "package": "bundle",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "target",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Component",
+                      "union": [
+                        {
+                          "text": "Component"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/index.d.ts",
+                "location": {
+                  "line": 2,
+                  "column": 2
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:bundle:.:Component:ts-api:bundle:.:Component:instance:destroy",
+            "kind": "contains",
+            "from": "ts-api:bundle:.:Component",
+            "to": "ts-api:bundle:.:Component:instance:destroy"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:bundle:.%2Fcompiler:compile",
+            "kind": "export",
+            "label": "compile",
+            "data": {
+              "signature": "compile(source: string): Component",
+              "package": "bundle",
+              "subpath": "./compiler",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "source",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Component",
+                      "union": [
+                        {
+                          "text": "Component"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/index.d.ts",
+                "location": {
+                  "line": 9,
+                  "column": 2
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:bundle:.%2Finternal:Internal",
+            "kind": "type",
+            "label": "Internal",
+            "data": {
+              "signature": "type Internal = number",
+              "package": "bundle",
+              "subpath": "./internal",
+              "contract": {
+                "declaration": "alias",
+                "term": "alias",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/internal.d.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:bundle:.:Component",
+            "kind": "type",
+            "label": "Component",
+            "data": {
+              "signature": "interface Component",
+              "package": "bundle",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/index.d.ts",
+                "location": {
+                  "line": 3,
+                  "column": 2
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:bundle:.:Component:instance:destroy",
+            "kind": "member",
+            "label": "destroy",
+            "data": {
+              "signature": "destroy(): void",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "void",
+                      "union": [
+                        {
+                          "text": "void",
+                          "primitive": "void"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/index.d.ts",
+                "location": {
+                  "line": 3,
+                  "column": 31
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:bundle:.:mount",
+            "kind": "export",
+            "label": "mount",
+            "data": {
+              "signature": "mount(target: string): Component",
+              "package": "bundle",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "target",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Component",
+                      "union": [
+                        {
+                          "text": "Component"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/index.d.ts",
+                "location": {
+                  "line": 2,
+                  "column": 2
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:bundle:.:Component:ts-api:bundle:.:Component:instance:destroy",
+            "kind": "contains",
+            "from": "ts-api:bundle:.:Component",
+            "to": "ts-api:bundle:.:Component:instance:destroy"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

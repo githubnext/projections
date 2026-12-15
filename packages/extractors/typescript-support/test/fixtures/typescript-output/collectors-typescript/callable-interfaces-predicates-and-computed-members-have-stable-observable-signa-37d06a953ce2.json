@@ -1,0 +1,696 @@
+{
+  "test": "callable interfaces, predicates and computed members have stable, observable signatures",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Callable",
+            "kind": "type",
+            "label": "Callable",
+            "data": {
+              "signature": "interface Callable",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Callable:call",
+            "kind": "member",
+            "label": "call",
+            "data": {
+              "signature": "(value: string): number",
+              "contract": {
+                "declaration": "call",
+                "term": "call",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "value",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "number",
+                      "union": [
+                        {
+                          "text": "number",
+                          "primitive": "number"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:IterableValue",
+            "kind": "type",
+            "label": "IterableValue",
+            "data": {
+              "signature": "interface IterableValue",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:IterableValue:instance:%5B%20Symbol%20.%20iterator%20%5D",
+            "kind": "member",
+            "label": "[ Symbol . iterator ]",
+            "data": {
+              "signature": "[ Symbol . iterator ](): Iterator<string>",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "Iterator<string>",
+                      "union": [
+                        {
+                          "text": "Iterator<string>"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 38
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:isText",
+            "kind": "export",
+            "label": "isText",
+            "data": {
+              "signature": "isText(value: unknown): value is string",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "value",
+                        "type": {
+                          "text": "unknown",
+                          "union": [
+                            {
+                              "text": "unknown"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "value is string",
+                      "union": [
+                        {
+                          "text": "value is string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Callable:ts-api:%40example%2Fapp:.:Callable:call",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Callable",
+            "to": "ts-api:%40example%2Fapp:.:Callable:call"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:IterableValue:ts-api:%40example%2Fapp:.:IterableValue:instance:%5B%20Symbol%20.%20iterator%20%5D",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:IterableValue",
+            "to": "ts-api:%40example%2Fapp:.:IterableValue:instance:%5B%20Symbol%20.%20iterator%20%5D"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Callable",
+            "kind": "type",
+            "label": "Callable",
+            "data": {
+              "signature": "interface Callable",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "moved.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Callable:call",
+            "kind": "member",
+            "label": "call",
+            "data": {
+              "signature": "(value: string): number",
+              "contract": {
+                "declaration": "call",
+                "term": "call",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "value",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "number",
+                      "union": [
+                        {
+                          "text": "number",
+                          "primitive": "number"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "moved.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:IterableValue",
+            "kind": "type",
+            "label": "IterableValue",
+            "data": {
+              "signature": "interface IterableValue",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "moved.ts",
+                "location": {
+                  "line": 2,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:IterableValue:instance:%5B%20Symbol%20.%20iterator%20%5D",
+            "kind": "member",
+            "label": "[ Symbol . iterator ]",
+            "data": {
+              "signature": "[ Symbol . iterator ](): Iterator<string>",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "Iterator<string>",
+                      "union": [
+                        {
+                          "text": "Iterator<string>"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "moved.ts",
+                "location": {
+                  "line": 2,
+                  "column": 38
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:isText",
+            "kind": "export",
+            "label": "isText",
+            "data": {
+              "signature": "isText(value: unknown): value is string",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "value",
+                        "type": {
+                          "text": "unknown",
+                          "union": [
+                            {
+                              "text": "unknown"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "value is string",
+                      "union": [
+                        {
+                          "text": "value is string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "moved.ts",
+                "location": {
+                  "line": 3,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Callable:ts-api:%40example%2Fapp:.:Callable:call",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Callable",
+            "to": "ts-api:%40example%2Fapp:.:Callable:call"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:IterableValue:ts-api:%40example%2Fapp:.:IterableValue:instance:%5B%20Symbol%20.%20iterator%20%5D",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:IterableValue",
+            "to": "ts-api:%40example%2Fapp:.:IterableValue:instance:%5B%20Symbol%20.%20iterator%20%5D"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Callable",
+            "kind": "type",
+            "label": "Callable",
+            "data": {
+              "signature": "interface Callable",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Callable:call",
+            "kind": "member",
+            "label": "call",
+            "data": {
+              "signature": "(value: string): boolean",
+              "contract": {
+                "declaration": "call",
+                "term": "call",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "value",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "boolean",
+                      "union": [
+                        {
+                          "text": "false",
+                          "primitive": "boolean"
+                        },
+                        {
+                          "text": "true",
+                          "primitive": "boolean"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:IterableValue",
+            "kind": "type",
+            "label": "IterableValue",
+            "data": {
+              "signature": "interface IterableValue",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:IterableValue:instance:%5B%20Symbol%20.%20iterator%20%5D",
+            "kind": "member",
+            "label": "[ Symbol . iterator ]",
+            "data": {
+              "signature": "[ Symbol . iterator ](): Iterator<string>",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "Iterator<string>",
+                      "union": [
+                        {
+                          "text": "Iterator<string>"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 38
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:isText",
+            "kind": "export",
+            "label": "isText",
+            "data": {
+              "signature": "isText(value: unknown): value is string",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "value",
+                        "type": {
+                          "text": "unknown",
+                          "union": [
+                            {
+                              "text": "unknown"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "value is string",
+                      "union": [
+                        {
+                          "text": "value is string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Callable:ts-api:%40example%2Fapp:.:Callable:call",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Callable",
+            "to": "ts-api:%40example%2Fapp:.:Callable:call"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:IterableValue:ts-api:%40example%2Fapp:.:IterableValue:instance:%5B%20Symbol%20.%20iterator%20%5D",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:IterableValue",
+            "to": "ts-api:%40example%2Fapp:.:IterableValue:instance:%5B%20Symbol%20.%20iterator%20%5D"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

@@ -6,6 +6,7 @@ import {cp, mkdir, readFile} from 'node:fs/promises'
 import {createRequire} from 'node:module'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {checkApiOutput, PINNED} from './api-output.ts'
 
 export const packageRoot = fileURLToPath(new URL('../', import.meta.url))
 export const helper = path.join(packageRoot, 'dist/extractor.mjs')
@@ -43,7 +44,9 @@ export async function runHelper(
     child.once('error', reject)
     child.once('close', resolve)
   })
-  return {status, stdout, stderr}
+  const result = {status, stdout, stderr}
+  if (id === PINNED) await checkApiOutput(result)
+  return result
 }
 
 /**

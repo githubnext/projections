@@ -1,0 +1,1687 @@
+{
+  "test": "an indexed access through a named type is written as it is, so a change at another key leaves its users alone",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Base",
+            "kind": "export",
+            "label": "Base",
+            "data": {
+              "signature": "class Base<T>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "class",
+                "term": "class",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 15,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Base:constructor",
+            "kind": "member",
+            "label": "constructor",
+            "data": {
+              "signature": "new (): Base<T>",
+              "contract": {
+                "declaration": "constructor",
+                "term": "constructor",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "Base<T>",
+                      "union": [
+                        {
+                          "text": "Base<T>"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 15,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Base:instance:boxed",
+            "kind": "member",
+            "label": "boxed",
+            "data": {
+              "signature": "boxed(): Array<T>",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "Array<T>",
+                      "union": [
+                        {
+                          "text": "Array<T>"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 15,
+                  "column": 36
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Box",
+            "kind": "type",
+            "label": "Box",
+            "data": {
+              "signature": "interface Box<T>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 14,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Box:instance:value",
+            "kind": "member",
+            "label": "value",
+            "data": {
+              "signature": "value: Array<T>",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "Array<T>",
+                  "union": [
+                    {
+                      "text": "Array<T>"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 14,
+                  "column": 31
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Child",
+            "kind": "export",
+            "label": "Child",
+            "data": {
+              "signature": "class Child extends Base<string, Child>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "class",
+                "term": "class",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Base<string, Child>"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 16,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Child:constructor",
+            "kind": "member",
+            "label": "constructor",
+            "data": {
+              "signature": "new (): Child",
+              "contract": {
+                "declaration": "constructor",
+                "term": "constructor",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "Child",
+                      "union": [
+                        {
+                          "text": "Child"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 16,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Child:instance:boxed",
+            "kind": "member",
+            "label": "boxed",
+            "data": {
+              "signature": "boxed(): Array<string>",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "Array<string>",
+                      "union": [
+                        {
+                          "text": "Array<string>"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 15,
+                  "column": 36
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ClientOptions",
+            "kind": "type",
+            "label": "ClientOptions",
+            "data": {
+              "signature": "interface ClientOptions",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ClientOptions:instance:options",
+            "kind": "member",
+            "label": "options",
+            "data": {
+              "signature": "options?: { host: string } | { url: string }",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "undefined | { host: string } | { url: string }",
+                  "union": [
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    },
+                    {
+                      "text": "{ host: string }"
+                    },
+                    {
+                      "text": "{ url: string }"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 65
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ClientOptions:instance:transport",
+            "kind": "member",
+            "label": "transport",
+            "data": {
+              "signature": "transport: \"mqtt\" | \"tcp\"",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "\"mqtt\" | \"tcp\"",
+                  "union": [
+                    {
+                      "text": "\"mqtt\"",
+                      "primitive": "string"
+                    },
+                    {
+                      "text": "\"tcp\"",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 38
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ClientProxy",
+            "kind": "export",
+            "label": "ClientProxy",
+            "data": {
+              "signature": "class ClientProxy",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "class",
+                "term": "class",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ClientProxy:constructor",
+            "kind": "member",
+            "label": "constructor",
+            "data": {
+              "signature": "new (): ClientProxy",
+              "contract": {
+                "declaration": "constructor",
+                "term": "constructor",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "ClientProxy",
+                      "union": [
+                        {
+                          "text": "ClientProxy"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ClientProxy:instance:connect",
+            "kind": "member",
+            "label": "connect",
+            "data": {
+              "signature": "connect(options: ClientOptions[\"options\"]): void",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "options",
+                        "type": {
+                          "text": "ClientOptions[\"options\"]",
+                          "union": [
+                            {
+                              "text": "ClientOptions[\"options\"]"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "void",
+                      "union": [
+                        {
+                          "text": "void",
+                          "primitive": "void"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ClientProxy:instance:current",
+            "kind": "member",
+            "label": "current",
+            "data": {
+              "signature": "current(): ClientOptions[\"options\"]",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "ClientOptions[\"options\"]",
+                      "union": [
+                        {
+                          "text": "ClientOptions[\"options\"]"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 8,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ClientProxy:instance:either",
+            "kind": "member",
+            "label": "either",
+            "data": {
+              "signature": "either: (() => void) | ClientOptions[\"transport\"]",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "(() => void) | ClientOptions[\"transport\"]",
+                  "union": [
+                    {
+                      "text": "() => void"
+                    },
+                    {
+                      "text": "ClientOptions[\"transport\"]"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 10,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ClientProxy:instance:getOptionsProp",
+            "kind": "member",
+            "label": "getOptionsProp",
+            "data": {
+              "signature": "protected getOptionsProp<Options extends ClientOptions[\"options\"]>(options: Options): Options",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "protected",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "options",
+                        "type": {
+                          "text": "Options",
+                          "union": [
+                            {
+                              "text": "Options"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Options",
+                      "union": [
+                        {
+                          "text": "Options"
+                        }
+                      ]
+                    },
+                    "typeParameters": [
+                      {
+                        "name": "Options",
+                        "constraints": [
+                          "ClientOptions[\"options\"]"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ClientProxy:instance:grouped",
+            "kind": "member",
+            "label": "grouped",
+            "data": {
+              "signature": "grouped?: ClientOptions[\"options\"] | null",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "ClientOptions[\"options\"] | null",
+                  "union": [
+                    {
+                      "text": "ClientOptions[\"options\"]"
+                    },
+                    {
+                      "text": "null",
+                      "primitive": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 9,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ClientProxy:instance:hidden",
+            "kind": "member",
+            "label": "hidden",
+            "data": {
+              "signature": "hidden(): number | string",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "number | string",
+                      "union": [
+                        {
+                          "text": "number",
+                          "primitive": "number"
+                        },
+                        {
+                          "text": "string",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 11,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ClientProxy:instance:maybe",
+            "kind": "member",
+            "label": "maybe",
+            "data": {
+              "signature": "maybe?: ClientOptions[\"options\"] | null",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "ClientOptions[\"options\"] | null",
+                  "union": [
+                    {
+                      "text": "ClientOptions[\"options\"]"
+                    },
+                    {
+                      "text": "null",
+                      "primitive": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 7,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Base:ts-api:%40example%2Fapp:.:Base:constructor",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Base",
+            "to": "ts-api:%40example%2Fapp:.:Base:constructor"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Base:ts-api:%40example%2Fapp:.:Base:instance:boxed",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Base",
+            "to": "ts-api:%40example%2Fapp:.:Base:instance:boxed"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Box:ts-api:%40example%2Fapp:.:Box:instance:value",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Box",
+            "to": "ts-api:%40example%2Fapp:.:Box:instance:value"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Child:ts-api:%40example%2Fapp:.:Child:constructor",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Child",
+            "to": "ts-api:%40example%2Fapp:.:Child:constructor"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Child:ts-api:%40example%2Fapp:.:Child:instance:boxed",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Child",
+            "to": "ts-api:%40example%2Fapp:.:Child:instance:boxed"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ClientOptions:ts-api:%40example%2Fapp:.:ClientOptions:instance:options",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ClientOptions",
+            "to": "ts-api:%40example%2Fapp:.:ClientOptions:instance:options"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ClientOptions:ts-api:%40example%2Fapp:.:ClientOptions:instance:transport",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ClientOptions",
+            "to": "ts-api:%40example%2Fapp:.:ClientOptions:instance:transport"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ClientProxy:ts-api:%40example%2Fapp:.:ClientProxy:constructor",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ClientProxy",
+            "to": "ts-api:%40example%2Fapp:.:ClientProxy:constructor"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ClientProxy:ts-api:%40example%2Fapp:.:ClientProxy:instance:connect",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ClientProxy",
+            "to": "ts-api:%40example%2Fapp:.:ClientProxy:instance:connect"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ClientProxy:ts-api:%40example%2Fapp:.:ClientProxy:instance:current",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ClientProxy",
+            "to": "ts-api:%40example%2Fapp:.:ClientProxy:instance:current"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ClientProxy:ts-api:%40example%2Fapp:.:ClientProxy:instance:either",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ClientProxy",
+            "to": "ts-api:%40example%2Fapp:.:ClientProxy:instance:either"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ClientProxy:ts-api:%40example%2Fapp:.:ClientProxy:instance:getOptionsProp",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ClientProxy",
+            "to": "ts-api:%40example%2Fapp:.:ClientProxy:instance:getOptionsProp"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ClientProxy:ts-api:%40example%2Fapp:.:ClientProxy:instance:grouped",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ClientProxy",
+            "to": "ts-api:%40example%2Fapp:.:ClientProxy:instance:grouped"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ClientProxy:ts-api:%40example%2Fapp:.:ClientProxy:instance:hidden",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ClientProxy",
+            "to": "ts-api:%40example%2Fapp:.:ClientProxy:instance:hidden"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ClientProxy:ts-api:%40example%2Fapp:.:ClientProxy:instance:maybe",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ClientProxy",
+            "to": "ts-api:%40example%2Fapp:.:ClientProxy:instance:maybe"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Base",
+            "kind": "export",
+            "label": "Base",
+            "data": {
+              "signature": "class Base<T>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "class",
+                "term": "class",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 15,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Base:constructor",
+            "kind": "member",
+            "label": "constructor",
+            "data": {
+              "signature": "new (): Base<T>",
+              "contract": {
+                "declaration": "constructor",
+                "term": "constructor",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "Base<T>",
+                      "union": [
+                        {
+                          "text": "Base<T>"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 15,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Base:instance:boxed",
+            "kind": "member",
+            "label": "boxed",
+            "data": {
+              "signature": "boxed(): Array<T>",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "Array<T>",
+                      "union": [
+                        {
+                          "text": "Array<T>"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 15,
+                  "column": 36
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Box",
+            "kind": "type",
+            "label": "Box",
+            "data": {
+              "signature": "interface Box<T>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 14,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Box:instance:value",
+            "kind": "member",
+            "label": "value",
+            "data": {
+              "signature": "value: Array<T>",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "Array<T>",
+                  "union": [
+                    {
+                      "text": "Array<T>"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 14,
+                  "column": 31
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Child",
+            "kind": "export",
+            "label": "Child",
+            "data": {
+              "signature": "class Child extends Base<string, Child>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "class",
+                "term": "class",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Base<string, Child>"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 16,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Child:constructor",
+            "kind": "member",
+            "label": "constructor",
+            "data": {
+              "signature": "new (): Child",
+              "contract": {
+                "declaration": "constructor",
+                "term": "constructor",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "Child",
+                      "union": [
+                        {
+                          "text": "Child"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 16,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Child:instance:boxed",
+            "kind": "member",
+            "label": "boxed",
+            "data": {
+              "signature": "boxed(): Array<string>",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "Array<string>",
+                      "union": [
+                        {
+                          "text": "Array<string>"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 15,
+                  "column": 36
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ClientOptions",
+            "kind": "type",
+            "label": "ClientOptions",
+            "data": {
+              "signature": "interface ClientOptions",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ClientOptions:instance:options",
+            "kind": "member",
+            "label": "options",
+            "data": {
+              "signature": "options?: { host: string } | { url: string; vhost?: string }",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "undefined | { host: string } | { url: string; vhost?: string }",
+                  "union": [
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    },
+                    {
+                      "text": "{ host: string }"
+                    },
+                    {
+                      "text": "{ url: string; vhost?: string }"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 65
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ClientOptions:instance:transport",
+            "kind": "member",
+            "label": "transport",
+            "data": {
+              "signature": "transport: \"mqtt\" | \"tcp\"",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "\"mqtt\" | \"tcp\"",
+                  "union": [
+                    {
+                      "text": "\"mqtt\"",
+                      "primitive": "string"
+                    },
+                    {
+                      "text": "\"tcp\"",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 38
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ClientProxy",
+            "kind": "export",
+            "label": "ClientProxy",
+            "data": {
+              "signature": "class ClientProxy",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "class",
+                "term": "class",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ClientProxy:constructor",
+            "kind": "member",
+            "label": "constructor",
+            "data": {
+              "signature": "new (): ClientProxy",
+              "contract": {
+                "declaration": "constructor",
+                "term": "constructor",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "ClientProxy",
+                      "union": [
+                        {
+                          "text": "ClientProxy"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ClientProxy:instance:connect",
+            "kind": "member",
+            "label": "connect",
+            "data": {
+              "signature": "connect(options: ClientOptions[\"options\"]): void",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "options",
+                        "type": {
+                          "text": "ClientOptions[\"options\"]",
+                          "union": [
+                            {
+                              "text": "ClientOptions[\"options\"]"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "void",
+                      "union": [
+                        {
+                          "text": "void",
+                          "primitive": "void"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ClientProxy:instance:current",
+            "kind": "member",
+            "label": "current",
+            "data": {
+              "signature": "current(): ClientOptions[\"options\"]",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "ClientOptions[\"options\"]",
+                      "union": [
+                        {
+                          "text": "ClientOptions[\"options\"]"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 8,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ClientProxy:instance:either",
+            "kind": "member",
+            "label": "either",
+            "data": {
+              "signature": "either: (() => void) | ClientOptions[\"transport\"]",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "(() => void) | ClientOptions[\"transport\"]",
+                  "union": [
+                    {
+                      "text": "() => void"
+                    },
+                    {
+                      "text": "ClientOptions[\"transport\"]"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 10,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ClientProxy:instance:getOptionsProp",
+            "kind": "member",
+            "label": "getOptionsProp",
+            "data": {
+              "signature": "protected getOptionsProp<Options extends ClientOptions[\"options\"]>(options: Options): Options",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "protected",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "options",
+                        "type": {
+                          "text": "Options",
+                          "union": [
+                            {
+                              "text": "Options"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Options",
+                      "union": [
+                        {
+                          "text": "Options"
+                        }
+                      ]
+                    },
+                    "typeParameters": [
+                      {
+                        "name": "Options",
+                        "constraints": [
+                          "ClientOptions[\"options\"]"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ClientProxy:instance:grouped",
+            "kind": "member",
+            "label": "grouped",
+            "data": {
+              "signature": "grouped?: ClientOptions[\"options\"] | null",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "ClientOptions[\"options\"] | null",
+                  "union": [
+                    {
+                      "text": "ClientOptions[\"options\"]"
+                    },
+                    {
+                      "text": "null",
+                      "primitive": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 9,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ClientProxy:instance:hidden",
+            "kind": "member",
+            "label": "hidden",
+            "data": {
+              "signature": "hidden(): number | string",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "number | string",
+                      "union": [
+                        {
+                          "text": "number",
+                          "primitive": "number"
+                        },
+                        {
+                          "text": "string",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 11,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ClientProxy:instance:maybe",
+            "kind": "member",
+            "label": "maybe",
+            "data": {
+              "signature": "maybe?: ClientOptions[\"options\"] | null",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "ClientOptions[\"options\"] | null",
+                  "union": [
+                    {
+                      "text": "ClientOptions[\"options\"]"
+                    },
+                    {
+                      "text": "null",
+                      "primitive": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 7,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Base:ts-api:%40example%2Fapp:.:Base:constructor",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Base",
+            "to": "ts-api:%40example%2Fapp:.:Base:constructor"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Base:ts-api:%40example%2Fapp:.:Base:instance:boxed",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Base",
+            "to": "ts-api:%40example%2Fapp:.:Base:instance:boxed"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Box:ts-api:%40example%2Fapp:.:Box:instance:value",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Box",
+            "to": "ts-api:%40example%2Fapp:.:Box:instance:value"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Child:ts-api:%40example%2Fapp:.:Child:constructor",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Child",
+            "to": "ts-api:%40example%2Fapp:.:Child:constructor"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Child:ts-api:%40example%2Fapp:.:Child:instance:boxed",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Child",
+            "to": "ts-api:%40example%2Fapp:.:Child:instance:boxed"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ClientOptions:ts-api:%40example%2Fapp:.:ClientOptions:instance:options",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ClientOptions",
+            "to": "ts-api:%40example%2Fapp:.:ClientOptions:instance:options"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ClientOptions:ts-api:%40example%2Fapp:.:ClientOptions:instance:transport",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ClientOptions",
+            "to": "ts-api:%40example%2Fapp:.:ClientOptions:instance:transport"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ClientProxy:ts-api:%40example%2Fapp:.:ClientProxy:constructor",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ClientProxy",
+            "to": "ts-api:%40example%2Fapp:.:ClientProxy:constructor"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ClientProxy:ts-api:%40example%2Fapp:.:ClientProxy:instance:connect",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ClientProxy",
+            "to": "ts-api:%40example%2Fapp:.:ClientProxy:instance:connect"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ClientProxy:ts-api:%40example%2Fapp:.:ClientProxy:instance:current",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ClientProxy",
+            "to": "ts-api:%40example%2Fapp:.:ClientProxy:instance:current"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ClientProxy:ts-api:%40example%2Fapp:.:ClientProxy:instance:either",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ClientProxy",
+            "to": "ts-api:%40example%2Fapp:.:ClientProxy:instance:either"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ClientProxy:ts-api:%40example%2Fapp:.:ClientProxy:instance:getOptionsProp",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ClientProxy",
+            "to": "ts-api:%40example%2Fapp:.:ClientProxy:instance:getOptionsProp"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ClientProxy:ts-api:%40example%2Fapp:.:ClientProxy:instance:grouped",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ClientProxy",
+            "to": "ts-api:%40example%2Fapp:.:ClientProxy:instance:grouped"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ClientProxy:ts-api:%40example%2Fapp:.:ClientProxy:instance:hidden",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ClientProxy",
+            "to": "ts-api:%40example%2Fapp:.:ClientProxy:instance:hidden"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ClientProxy:ts-api:%40example%2Fapp:.:ClientProxy:instance:maybe",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ClientProxy",
+            "to": "ts-api:%40example%2Fapp:.:ClientProxy:instance:maybe"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 // A workflow card's facts, read from its entity's data: what its meta line shows.
 import {codeSpan} from '@githubnext/projections-schemas'
+import {formatValue} from '@githubnext/projections-renderer-kit'
 import {dataOf} from './sections.js'
 import type {WorkflowItem} from './model.js'
 
@@ -12,8 +13,8 @@ const lockWords: Record<string, string> = {
 
 const record = (value: unknown): Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
-/** A JSON value as text: a string as it is, anything else as JSON. */
-export const asText = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value))
+/** A JSON value as text, as the kit writes a value (`formatValue`): a string as it is, never JSON. */
+export const asText = (value: unknown): string => formatValue(value)
 
 /** A workflow's engine and model (text with inline code), whether strict mode is off, and its lock file's state. */
 export function facts(entity: WorkflowItem['entity'] | undefined) {

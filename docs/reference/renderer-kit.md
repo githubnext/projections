@@ -750,6 +750,30 @@ type ChangeClassification = "renamed" | ChangeStatus
 
 Identity change and content change are orthogonal; presentation folds them into one label.
 
+### `changedDetails`
+
+```ts
+changedDetails(before: unknown, after: unknown): ChangedDetails | undefined
+```
+
+What changed within two values too deep or long to write as literals (`valueLiteral`): the paths within them that
+differ (`leafChanges`: objects by key, lists of one length by index), so the change is named rather than drawn as
+JSON. Undefined when both values can be written, or when they differ as wholes (a list that changed length, a value
+that changed type), which their shapes say (`formatValue`: `list of 3 items → list of 4 items`).
+
+### `ChangedDetails`
+
+```ts
+interface ChangedDetails
+```
+
+The paths within a value that changed (`changedDetails`): the first few, and how many more there are.
+
+| Member | Signature | Description |
+|---|---|---|
+| `more` | `more: number` | How many more paths changed than `paths` names. |
+| `paths` | `paths: Array<string>` | Paths within the value, in order (`signatures[0].returns`, `[2].name`), at most `changedPathLimit`. |
+
 ### `changedEnds`
 
 ```ts
@@ -1579,6 +1603,14 @@ item added or removed whole has one side: it says its change itself, so its deta
 | `before` | `before?: T \| undefined` | The value on Before's side, if its item has it. |
 | `both` | `both: boolean` | Whether both sides have the item (a modified or unchanged row, or an extraction's). |
 
+### `detailsText`
+
+```ts
+detailsText({ paths, more }: ChangedDetails): string
+```
+
+What changed within a value in words: `details changed: signatures[0].returns, attributes and 2 more`.
+
 ### `detailText`
 
 ```ts
@@ -2296,7 +2328,9 @@ fieldLine(key: string, before: unknown, after: unknown): FieldLine
 One field's change as a line (see `FieldLine`), the field presence rule applied (`fieldStatus`): a field only one
 revision has is added or removed, its one value written and the absent side `undefined`, and a list of strings,
 numbers or booleans it gained or lost whole lists every member as added or removed (`listMembers`); a field both have
-is modified, its two values written apart (`formatChange`) with the members its list gained and lost.
+is modified, its two values written apart (`formatChange`) with the members its list gained and lost. Two values too
+deep or long to write (`valueLiteral`) are a summary line naming the paths that changed in them (`changedDetails`:
+`payload details changed: [5].type`), so no change is ever drawn as JSON.
 
 ### `FieldLine`
 
@@ -2310,6 +2344,7 @@ One field change as text, for drawing inline (see `ValueChange` and GraphCanvas 
 |---|---|---|
 | `after` | `after?: string \| undefined` | The After value as written (`formatValue`); `undefined` when only Before has the field, which it then shows as removed (see `fieldStatus`). |
 | `before` | `before?: string \| undefined` | The Before value as written (`formatValue`); `undefined` when only After has the field, which it then shows as added (see `fieldStatus`). |
+| `details` | `details?: ChangedDetails` | The paths within the field's value that changed (`changedDetails`), for two values too deep or long to draw: the line is then a summary that names them after `key` (`summaryText`: `payload details changed: [5].type`). |
 | `key` | `key: string` | The field's name, or a leaf's path within an object field (`hardwareProfile.vmSize`, `ingress[0].from_port`). |
 | `members` | `members?: ListMembers` | A list's change as the members it gained and lost (see `listMembers`), each as written: drawn as those members rather than the two lists whole, where one changed item hides among the rest. |
 | `of` | `of?: Array<string>` | The items whose change the line shows, when they aren't the card it is drawn on: a relationship into the card (see `GraphCanvasProps.changedRelationshipFields`). Its values are marked as theirs (the SDK's `changedValueOf`). |
@@ -2325,7 +2360,7 @@ fieldLines(row: EntityChange<Entity>, options?: { exclude?: Array<string>; field
 
 Field changes between two versions as text lines (see `fieldChanges`),
 `data` fields only unless `fields` names others, each one added, removed or
-modified (`fieldLine`): values verbatim (`formatValue`), and a list of
+modified (`fieldLine`): values as the kit writes them (`formatValue`), and a list of
 strings, numbers or booleans with the members it gained and lost
 (`listMembers`). Pass `object` to compare the fields of one object-valued
 `data` field instead, such as a resource's `values`, down to the leaves
@@ -2612,8 +2647,9 @@ Font weights: `normal` (400), `medium` (500), `semibold` (600) and `bold` (700).
 formatChange(before: unknown, after: unknown): { after: string; before: string }
 ```
 
-A change's two values as `formatValue` writes them, as JSON both when that would write different values alike
-(`false` and `"false"`, `1` and `"1"`), so the line still shows the change.
+A change's two values as `formatValue` writes them, a string quoted (`"false"`, `"1"`, `"[web]"`) where the two
+would otherwise read alike, so the line still shows the change. Two lists or objects too long or deep to write
+(`valueLiteral`) may still read alike (`list of 3 items`): `changedDetails` names what changed in them instead.
 
 ### `formatValue`
 
@@ -2621,7 +2657,9 @@ A change's two values as `formatValue` writes them, as JSON both when that would
 formatValue(value: unknown): string
 ```
 
-An extracted value as it is written: strings as they are, everything else as JSON, and an absent value as `null`.
+An extracted value as it is written: a string as it is, an absent value as `null`, a number or boolean as itself, a
+short list or flat object as a literal (`valueLiteral`), and anything deeper or longer by its shape (`valueShape`):
+never as JSON, and never longer than `changeValueLength` but for a string, which is the author's own text.
 
 ### `gapAlignedPort`
 
@@ -5591,6 +5629,14 @@ summarySentence(items: Array<{ added?: number | undefined; count: number; kind?:
 The summary as one sentence, the same words the summary bar shows: `12 workspaces · 18 dependencies` for one
 revision, `12 workspaces +1 −1 · 18 dependencies +2` for a comparison (changes that didn't happen are left out).
 
+### `summaryText`
+
+```ts
+summaryText(line: Pick<FieldLine, "details" | "key">): string
+```
+
+A summary line's words: its key, then the paths that changed in its value when it names them (`details`).
+
 ### `surfaceAttribute`
 
 ```ts
@@ -6049,6 +6095,26 @@ unscheduledWindow: Window
 ```
 
 Window for rows a comparison does not place in any step.
+
+### `valueLiteral`
+
+```ts
+valueLiteral(value: unknown): string | undefined
+```
+
+A value as a short literal that reads as itself: a string as it is, an absent value as `null`, a number or boolean as
+itself, a list of strings, numbers or booleans in brackets (`[web, api]`) and an object of them in braces
+(`{ cpu: 2, memory: 4Gi }`), a string inside them quoted only where it wouldn't read as itself (`[1, "1"]`), so no two
+differing lists or objects read alike. Undefined for a list or object holding another, or one longer than
+`changeValueLength`: too deep or too long to read on a line.
+
+### `valueShape`
+
+```ts
+valueShape(value: unknown): string
+```
+
+A list or object by its shape, for one too deep or long to write (`list of 40 items`, `object with 3 fields`).
 
 ### `variedBeyond`
 

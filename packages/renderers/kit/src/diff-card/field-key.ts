@@ -1,7 +1,7 @@
 // A diff card's field key lines, and a phrased field's (`FieldLine.phrase`): the card a relationship comes from, the
 // phrase its kind declares for the field, then the change, as one sentence (`@acme/web requires ^5.1.0 → ^5.2.0`).
 
-import {fieldLineValues, type FieldLine} from '../diff/lines.js'
+import {fieldLineValues, summaryText, type FieldLine} from '../diff/lines.js'
 import {wrapCut, wrapText} from '../wrap.js'
 import {fieldValueLength, phrasedLeadWidth, presenceTone} from './field-presence.js'
 import type {CardLines} from './lines.js'
@@ -72,8 +72,13 @@ function phrasedLines(card: CardLines, field: FieldLine & {phrase: string}): Fie
  * the card, in words when it is prose and as an identifier otherwise, its change following.
  */
 export function fieldKeyLines(card: CardLines, field: FieldLine): FieldKeyLines {
-  // A summary says in words what changed, on one line, with no values to follow.
-  if (field.summary) return {lines: [[{text: field.key, tone: 'note'}]], identifier: false, withChange: true, gapAfter: 0}
+  // A summary says in words what changed, wrapped to the card, with no values to follow.
+  if (field.summary) {
+    const lines = wrapped(card, summaryText(field), Math.floor(card.width / card.prose)).map((part): DiffCardSpan[] => [
+      {text: part, tone: 'note'},
+    ])
+    return {lines, identifier: false, withChange: true, gapAfter: 0}
+  }
   if (field.phrase !== undefined) return phrasedLines(card, {...field, phrase: field.phrase})
   const room = field.prose ? Math.floor(card.width / card.prose) : card.room
   const lines = wrapped(card, field.key, room).map((part): DiffCardSpan[] => [{text: part}])

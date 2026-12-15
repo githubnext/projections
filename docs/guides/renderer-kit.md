@@ -370,9 +370,9 @@ Building a solid diff mode takes seven steps:
      ones. Pills with an `entityId` are selectable parts.
    - `fieldChanges(before, after, {fields})` and
      `fieldLines(row, {fields, exclude, object})` extract differing fields,
-     those you don't usually list too (`formatValue` formats values as
-     extracted; `sameValue` compares structurally). With `object`, diffs drill
-     down to changed leaves (`leafChanges`: `properties.hardwareProfile.vmSize`,
+     those you don't usually list too (`formatValue` writes literals, never
+     JSON; `sameValue` compares structurally). With `object`, diffs drill down
+     to changed leaves (`leafChanges`: `properties.hardwareProfile.vmSize`,
      `ingress[0].from_port`) instead of printing whole objects twice.
    - Wrap long values instead of truncating them: `wrapText(text, chars)` and,
      in HTML, `BreakableText` break only between words (`textBreaks`), and cut a

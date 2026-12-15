@@ -142,6 +142,18 @@ export const kindLineLength = 25
  */
 export const titleLines = 3
 
+// diff/values.ts and diff/lines.ts
+
+/**
+ * The most characters a list or an object written as a literal may take (`valueLiteral`: `[web, api]`,
+ * `{ cpu: 2, memory: 4Gi }`): past it, the value is named by its shape (`list of 40 items`), and a change between two
+ * such values by the paths that changed in it (`changedDetails`), never drawn as JSON or as an unbounded string.
+ */
+export const changeValueLength = 80
+
+/** The most paths within a value a change names (`changedDetails`) before it counts the rest (`and 3 more`). */
+export const changedPathLimit = 3
+
 // cut.ts
 
 /**

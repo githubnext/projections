@@ -1,9 +1,21 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {fieldChanges, fieldStatus, sameValue} from './fields.js'
-import {formatChange, formatValue, listMembers, type ListMembers} from './values.js'
+import {changedPathLimit, changeValueLength} from '../constants.js'
+import {formatChange, formatValue, listMembers, valueLiteral, type ListMembers} from './values.js'
 
-export {formatChange, formatValue, listChange, listMembers, listSigns, type ListChange, type ListItem, type ListMembers} from './values.js'
+export {
+  formatChange,
+  formatValue,
+  listChange,
+  listMembers,
+  listSigns,
+  valueLiteral,
+  valueShape,
+  type ListChange,
+  type ListItem,
+  type ListMembers,
+} from './values.js'
 
 /** One field change as text, for drawing inline (see `ValueChange` and GraphCanvas `changedFields`). */
 export interface FieldLine {
@@ -24,6 +36,11 @@ export interface FieldLine {
    * changes too bulky for a card, which the host's details show.
    */
   summary?: true
+  /**
+   * The paths within the field's value that changed (`changedDetails`), for two values too deep or long to draw: the
+   * line is then a summary that names them after `key` (`summaryText`: `payload details changed: [5].type`).
+   */
+  details?: ChangedDetails
   /** `key` is in plain words (`test tokens`), drawn as human text rather than as the field's identifier. */
   prose?: true
   /**
@@ -48,7 +65,9 @@ export interface FieldLine {
  * One field's change as a line (see `FieldLine`), the field presence rule applied (`fieldStatus`): a field only one
  * revision has is added or removed, its one value written and the absent side `undefined`, and a list of strings,
  * numbers or booleans it gained or lost whole lists every member as added or removed (`listMembers`); a field both have
- * is modified, its two values written apart (`formatChange`) with the members its list gained and lost.
+ * is modified, its two values written apart (`formatChange`) with the members its list gained and lost. Two values too
+ * deep or long to write (`valueLiteral`) are a summary line naming the paths that changed in them (`changedDetails`:
+ * `payload details changed: [5].type`), so no change is ever drawn as JSON.
  */
 export function fieldLine(key: string, before: unknown, after: unknown): FieldLine {
   const status = fieldStatus(before, after)
@@ -60,8 +79,52 @@ export function fieldLine(key: string, before: unknown, after: unknown): FieldLi
     const members = listMembers(before, [])
     return {key, before: formatValue(before), ...(members ? {members} : {})}
   }
+  const details = changedDetails(before, after)
+  if (details) return {key, before: '', after: '', summary: true, details}
   const members = listMembers(before, after)
   return {key, ...formatChange(before, after), ...(members ? {members} : {})}
+}
+
+/** The paths within a value that changed (`changedDetails`): the first few, and how many more there are. */
+export interface ChangedDetails {
+  /** Paths within the value, in order (`signatures[0].returns`, `[2].name`), at most `changedPathLimit`. */
+  paths: string[]
+  /** How many more paths changed than `paths` names. */
+  more: number
+}
+
+/**
+ * What changed within two values too deep or long to write as literals (`valueLiteral`): the paths within them that
+ * differ (`leafChanges`: objects by key, lists of one length by index), so the change is named rather than drawn as
+ * JSON. Undefined when both values can be written, or when they differ as wholes (a list that changed length, a value
+ * that changed type), which their shapes say (`formatValue`: `list of 3 items → list of 4 items`).
+ */
+export function changedDetails(before: unknown, after: unknown): ChangedDetails | undefined {
+  if (before === undefined || after === undefined) return undefined
+  if (valueLiteral(before) !== undefined && valueLiteral(after) !== undefined) return undefined
+  const lists = Array.isArray(before) && Array.isArray(after) && before.length === after.length
+  const changes = lists ? before.flatMap((item, index) => leafChanges(item, after[index], `[${index}]`)) : leafChanges(before, after, '')
+  if (!changes.length || changes.some(change => change.key === '')) return undefined
+  const paths = changes.map(change => change.key)
+  // Whole paths, each that fits in turn, the first always (cut when it alone is too long).
+  const shown: string[] = []
+  let length = 0
+  for (const path of paths.slice(0, changedPathLimit)) {
+    if (shown.length && length + path.length > changeValueLength) break
+    shown.push(shown.length || path.length <= changeValueLength ? path : `${path.slice(0, changeValueLength - 1)}…`)
+    length += path.length + ', '.length
+  }
+  return {paths: shown, more: paths.length - shown.length}
+}
+
+/** A summary line's words: its key, then the paths that changed in its value when it names them (`details`). */
+export function summaryText(line: Pick<FieldLine, 'key' | 'details'>): string {
+  return line.details ? `${line.key} ${detailsText(line.details)}` : line.key
+}
+
+/** What changed within a value in words: `details changed: signatures[0].returns, attributes and 2 more`. */
+export function detailsText({paths, more}: ChangedDetails): string {
+  return `details changed: ${paths.join(', ')}${more ? ` and ${more} more` : ''}`
 }
 
 /** A line's values by how its field changed (`fieldStatus`): the one value an added or removed field has, or both. */
@@ -80,7 +143,7 @@ export function fieldLineValues(line: Pick<FieldLine, 'before' | 'after'>): Fiel
  * `indirect true removed` or, with a phrase, `@acme/web requires ^5.1.0 to ^5.2.0`; a summary line is its words alone.
  */
 export function fieldLineWords(line: FieldLine): string {
-  if (line.summary) return line.key
+  if (line.summary) return summaryText(line)
   const key = line.phrase === undefined ? line.key : `${line.key} ${line.phrase}`
   const values = fieldLineValues(line)
   if (values.status === 'modified') return `${key} ${values.before} to ${values.after}`
@@ -111,7 +174,7 @@ export function leafChanges(a: unknown, b: unknown, path: string): {key: string;
 /**
  * Field changes between two versions as text lines (see `fieldChanges`),
  * `data` fields only unless `fields` names others, each one added, removed or
- * modified (`fieldLine`): values verbatim (`formatValue`), and a list of
+ * modified (`fieldLine`): values as the kit writes them (`formatValue`), and a list of
  * strings, numbers or booleans with the members it gained and lost
  * (`listMembers`). Pass `object` to compare the fields of one object-valued
  * `data` field instead, such as a resource's `values`, down to the leaves

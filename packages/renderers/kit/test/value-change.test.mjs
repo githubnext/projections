@@ -337,7 +337,7 @@ test('two values differing inside one long word are excerpted where they differ'
   assert.ok(was.endsWith('1') && now.endsWith('2'))
 })
 
-test('lists that read alike show as JSON, and a relationship data field named like its kind is its own line', () => {
+test('lists that read alike show as literals, and a relationship data field named like its kind is its own line', () => {
   assert.equal(plain(html(createElement(ValueChange, {before: [1], after: ['1'], variant: 'text'}))), 'was [1], now [&quot;1&quot;]')
   const relationship = data => ({id: 'r', kind: 'calls', from: 'a', to: 'b', data})
   const row = {id: 'r', status: 'modified', before: relationship({kind: 'sync'}), after: relationship({kind: 'async'})}
@@ -364,7 +364,7 @@ test('list members cut alike are told apart however many share their start', () 
   assert.notEqual(shown[0], shown[1], shown.join(' / '))
 })
 
-test('values that would read alike are written as JSON, so the line still shows the change', () => {
+test('values that would read alike quote the string, so the line still shows the change', () => {
   const relationship = data => ({id: 'r', kind: 'uses', from: 'a', to: 'b', data})
   const row = {id: 'r', status: 'modified', before: relationship({optional: false}), after: relationship({optional: 'false'})}
   assert.deepEqual(relationshipLines(row), [{key: 'optional', before: 'false', after: '"false"'}])

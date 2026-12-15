@@ -34,6 +34,9 @@ export function describeColumn(change: EntityChange<Entity>): string {
   return retyped ? `${describeChange(change)}, ${retyped}` : describeChange(change)
 }
 
+/** Whether a field's line names what changed in its words alone, its value too deep or long to draw (`otherFields`). */
+const namesChange = (line: ChangeLine) => line.key.startsWith('field-') && line.before === undefined && line.after === undefined
+
 /**
  * A row's change lines in the diff, each in its own row slot under the row:
  * what changed in words (`Type changed`, `Made required`), then the old value
@@ -68,7 +71,10 @@ export function ChangeLines({
     }
     return (
       <span key={line.key} className={`database-slot database-change-line${fits ? '' : ' wrapped'}`}>
-        <span className="database-change-word">{line.word}</span>
+        {/* A field's line without values names what changed in its words (`Options details changed: retry.limit`). */}
+        <span className="database-change-word" {...(namesChange(line) ? changedValue : {})}>
+          {line.word}
+        </span>
         {(line.before !== undefined || line.after !== undefined) && (
           <ValueChange
             code

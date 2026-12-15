@@ -2,6 +2,7 @@ import type {ReactNode} from 'react'
 import {changedValue, identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
 import {statusLabels} from '../emphasis.js'
 import {formatValue, listMembers, type ListMembers} from '../diff/lines.js'
+import {sameValue} from '../diff/fields.js'
 import {cutChange} from '../cut.js'
 import {excerptMark, MemberChange, scalarList, type Scalar} from './value-change-parts.js'
 import {cutBoth, wholeChange, type Cut} from './value-cuts.js'
@@ -83,12 +84,13 @@ export function ValueChange({
   const lists = scalarList(before) && scalarList(after)
   const members = pane ? undefined : (given ?? (lists ? listMembers(before, after) : undefined))
   if (members) return <MemberChange members={members} variant={variant} code={isCode} limit={limit} className={className} />
-  // Lists read as their members, comma-separated; as JSON where that would read the same for different members (`1`, `'1'`).
+  // Lists read as their members, comma-separated; as literals where that would read the same for different members
+  // (`[1]`, `["1"]`), which quote a string that would read as another value (`formatValue`).
   const listed = (value: readonly Scalar[]) => value.map(item => formatValue(item)).join(', ')
-  const ambiguous = lists && listed(before) === listed(after) && JSON.stringify(before) !== JSON.stringify(after)
+  const ambiguous = lists && listed(before) === listed(after) && !sameValue(before, after)
   const asRead = (value: ReactNode | readonly Scalar[]): ReactNode => {
     if (!scalarList(value)) return value
-    return ambiguous ? JSON.stringify(value) : listed(value)
+    return ambiguous ? formatValue(value) : listed(value)
   }
   const [read, reread] = [asRead(before), asRead(after)]
   const [was, now] = limit === false ? wholeChange(read, reread) : cutBoth(read, reread, limit)

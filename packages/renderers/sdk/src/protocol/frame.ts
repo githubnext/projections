@@ -132,9 +132,9 @@ export interface RendererEnvironment {
   /**
    * The medium the frame is drawn for. `static` while it is drawn as a static image or recording rather than shown to a
    * person (the CLI's `--png`, `--apng` and `--frames`, and so a pull request's images): nothing can be clicked, zoomed
-   * or scrolled, so controls that only act (a "Show all", an expander) have no place in it, and a view that opens
-   * fitted below its readable text size opens at that size instead. Absent or `interactive`: a live view. The SDK marks
-   * a static frame's document root `data-medium="static"`.
+   * or scrolled. The signal changes nothing by itself; a renderer can use it to leave out controls that only act (a
+   * "Show all", an expander), or to open at a readable size rather than fitted. Absent or `interactive`: a live view.
+   * The SDK marks a static frame's document root `data-medium="static"`.
    */
   medium?: RendererMedium
 }

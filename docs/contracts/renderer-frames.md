@@ -54,9 +54,10 @@ handshake by sending `ready`.
   whole view so every pane receives the same value, and sends no `select` or
   `hover` messages. `medium: 'static'` says the frame is drawn as a static image
   or recording (the CLI's `--png`, `--apng` and `--frames`) rather than shown to
-  a person: nothing can be clicked, zoomed or scrolled, so a renderer leaves out
-  controls that only act and keeps text readable at the size it opens at. Absent
-  or `interactive`, the view is live. The SDK marks a static frame's document
+  a person: nothing can be clicked, zoomed or scrolled. It changes nothing by
+  itself; a renderer can use it to leave out controls that only act, or to open
+  at a readable size rather than fitted. Absent or `interactive`, the view is
+  live. The SDK marks a static frame's document
   root `data-medium="static"`, and kit renderers read it with `useMedium()`.
 - `hover` * relays the hovered entity (`id` or `null`) from any pane.
 - `scroll` * asks a container to scroll to `x`, `y` (CSS px), with an optional

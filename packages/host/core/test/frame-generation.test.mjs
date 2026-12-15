@@ -151,6 +151,21 @@ test('a view that is not selectable passes no selection or hover either way, and
   assert.equal(events.filter(event => event.type === 'select').length, 1)
 })
 
+test('an environment without a medium makes a static frame interactive again, through later inits and resizes', () => {
+  const {frame, sent, answer, init} = setup()
+  answer({type: 'ready', capabilities: {changeHighlighting: 'supported'}})
+  const environment = {theme: {colorMode: 'light', tokens: {}}, reducedMotion: false, locale: 'en'}
+  frame.setEnvironment({...environment, medium: 'static'})
+  frame.setInit(init(2))
+  assert.equal(inits(sent).at(-1).medium, 'static')
+  frame.setEnvironment(environment)
+  assert.equal(sent.findLast(message => message.type === 'environment').medium, undefined)
+  frame.setInit(init(3))
+  assert.equal(inits(sent).at(-1).medium, 'interactive')
+  frame.setFill(true)
+  assert.equal(sent.findLast(message => message.type === 'environment').medium, 'interactive')
+})
+
 test("an init that changes whether the view is selectable clears or replays the selection, and the host's environment wins", () => {
   const {frame, sent, answer, init} = setup()
   answer({type: 'ready', capabilities: {changeHighlighting: 'supported'}})

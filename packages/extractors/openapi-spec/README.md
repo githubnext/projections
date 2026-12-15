@@ -33,6 +33,12 @@ signature that reads like a declaration in code.
 - `inputs.extensions`: the `x-` extensions to keep as attributes, each a name
   (`x-permission`) or a prefix ending in `*` (`x-acme-*`); none by default.
 
+The built-in is composable: it is the default composition of the public
+[`openapi`](../openapi/README.md) library's passes, and this crate only
+describes it. A convention of your own, such as leaving out the operations your
+document marks `x-internal`, is a pass a small custom extractor adds on top; see
+[Extending](#extending).
+
 ## How the document is read
 
 Statically, and only the document: no generator, toolchain, network or trust, so
@@ -187,11 +193,63 @@ nothing. Neither are servers, callbacks, links and parameter serialization
 [`api-compatibility`](../../comparators/api-compatibility/README.md) comparator
 doesn't classify their changes.
 
+## Extending
+
+`inputs.extensions` keeps an `x-` extension as it is written. A convention says
+more: an operation marked `x-internal: true` isn't part of the published API, or
+an `x-audience` should read as who may use a declaration. Write it as a pass of
+your own on top of the built-in. The extension is a custom extractor: a small
+Rust program that runs the library's `main` with the default composition and
+your pass. Each declaration keeps the object of the document it was read from,
+so the pass reads the convention there, then removes the declaration (with its
+members) or adds an attribute. It writes every other declaration as the built-in
+does, under the same IDs:
+
+```rust
+use projections_extractor_openapi::{PASS_SECURITY, Pass, defaults};
+
+fn main() -> std::process::ExitCode {
+    let internal = Pass::new("internal", |api| {
+        let hidden: Vec<String> = api
+            .declarations
+            .iter()
+            .filter(|declaration| declaration.object.is_some_and(|object| object["x-internal"] == true))
+            .map(|declaration| declaration.id().to_owned())
+            .collect();
+        for id in hidden {
+            api.remove(&id);
+        }
+        Ok(())
+    });
+    projections_extractor_openapi::main(|options| defaults(&options.extensions).after(PASS_SECURITY, [internal]))
+}
+```
+
+```json
+{
+  "id": "api",
+  "extractor": {
+    "command": ["cargo", "run", "--quiet", "--manifest-path", "tools/api/Cargo.toml"],
+    "sources": ["tools/api"]
+  },
+  "renderer": "api",
+  "inputs": { "document": "api/openapi.yaml" }
+}
+```
+
+The [`openapi` README](../openapi/README.md) describes the core (`Document`, the
+`Api` passes share, `Declaration`), the passes, and the complete example its
+extension conformance test runs.
+
 ## Tests
 
 ```sh
 cargo test -p projections-extractor-openapi-spec
 ```
+
+`tests/output.rs` pins the extraction (or failure) and the diagnostics the
+built-in writes for each fixture and input in `tests/fixtures/goldens`, byte for
+byte; `PROJECTIONS_UPDATE_GOLDEN=1` rewrites them.
 
 `tests/fixtures/petstore` is an OpenAPI 3.0 YAML document at two revisions;
 their extractions are goldens and the api renderer's OpenAPI scenario

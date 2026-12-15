@@ -1,13 +1,14 @@
 //! Security: the schemes a document declares, each a `security-scheme` entity,
 //! and the requirements each operation is under.
 
+use crate::api::Declaration;
 use crate::document::{Document, Specification};
 use crate::{attributes, id_part};
 use projections_extractor_sdk::json_pointer;
 use serde_json::{Map, Value, json};
 
 /// Every security scheme: `components.securitySchemes`, or Swagger's `securityDefinitions`.
-pub fn schemes(document: &Document, source: &str) -> Vec<Value> {
+pub fn schemes<'a>(document: &Document<'a>, source: &str) -> Vec<Declaration<'a>> {
     let at: &[&str] = match document.specification {
         Specification::OpenApi3 => &["components", "securitySchemes"],
         Specification::Swagger2 => &["securityDefinitions"],
@@ -22,14 +23,15 @@ pub fn schemes(document: &Document, source: &str) -> Vec<Value> {
             let scheme = document.resolve(scheme)?;
             let mut data = json!({"signature": signature(scheme)});
             attributes::set(&mut data, attributes::attributes(None, vec![], document.extensions(scheme), vec![]));
-            Some(json!({
+            let entity = json!({
                 "id": format!("security:{}", id_part(name)),
                 "kind": "security-scheme",
                 "label": name,
                 "confidence": "authoritative",
                 "data": data,
                 "evidence": document.evidence(source, &json_pointer(&[at, &[name.as_str()]].concat())),
-            }))
+            });
+            Some(Declaration::of(entity, scheme))
         })
         .collect()
 }

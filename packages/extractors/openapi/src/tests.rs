@@ -139,7 +139,8 @@ fn an_enum_schema_is_its_values() {
     let (entities, relationships) = schemas(&document, "openapi.yaml");
     let rows: Vec<String> = entities
         .iter()
-        .map(|entity| {
+        .map(|declaration| {
+            let entity = &declaration.entity;
             format!(
                 "{} {} {} {}",
                 entity["kind"], entity["id"], entity["label"], entity["data"]["signature"]

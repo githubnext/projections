@@ -11,6 +11,7 @@
 //! declare different objects there (`operation:upload body multipart/form-data file`). A Swagger 2.0 form field is a
 //! property of the body, as an OpenAPI 3 form's is.
 
+use crate::api::Declaration;
 use crate::document::Document;
 use crate::messages::{Located, parameter_text};
 use crate::schemas::own_properties;
@@ -32,17 +33,17 @@ pub fn has_members(schema: &Value) -> bool {
 }
 
 /// An operation's members as they are found, then as entities and the relationships to them.
-pub struct Members<'a> {
-    document: &'a Document<'a>,
-    source: &'a str,
+pub struct Members<'m, 'a> {
+    document: &'m Document<'a>,
+    source: &'m str,
     /// The operation's ID and its JSON pointer in the document.
-    operation: (&'a str, String),
-    pub entities: Vec<Value>,
+    operation: (&'m str, String),
+    pub entities: Vec<Declaration<'a>>,
     pub relationships: Vec<Value>,
 }
 
-impl<'a> Members<'a> {
-    pub fn new(document: &'a Document<'a>, source: &'a str, operation: &'a str, pointer: String) -> Self {
+impl<'m, 'a> Members<'m, 'a> {
+    pub fn new(document: &'m Document<'a>, source: &'m str, operation: &'m str, pointer: String) -> Self {
         Members {
             document,
             source,
@@ -53,7 +54,7 @@ impl<'a> Members<'a> {
     }
 
     /// One of the operation's own parameters: `query limit?: integer = 20`, its details its own.
-    pub fn parameter(&mut self, located: &Located) {
+    pub fn parameter(&mut self, located: &Located<'a>) {
         let document = self.document;
         document.take_details();
         let signature = parameter_text(document, &located.location, &located.name, located.parameter);
@@ -69,12 +70,13 @@ impl<'a> Members<'a> {
             &located.name,
             data,
             &format!("{}{}", located.pointer, json_pointer(&["name"])),
+            located.parameter,
         );
     }
 
     /// A Swagger 2.0 `formData` field the operation declares itself: a property of its body, `alt?: string`, as an
     /// OpenAPI 3 form's object declares it.
-    pub fn form_field(&mut self, located: &Located) {
+    pub fn form_field(&mut self, located: &Located<'a>) {
         let document = self.document;
         document.take_details();
         let required = located.parameter.get("required") == Some(&Value::Bool(true));
@@ -91,12 +93,13 @@ impl<'a> Members<'a> {
             &located.name,
             data,
             &format!("{}{}", located.pointer, json_pointer(&["name"])),
+            located.parameter,
         );
     }
 
     /// The properties of the inline objects a `content` map (an OpenAPI 3 body or response) declares at `place`
     /// (`body`, or a response's status code), under `at`, its JSON pointer from the operation.
-    pub fn content(&mut self, place: &str, content: Option<&Map<String, Value>>, at: &str) {
+    pub fn content(&mut self, place: &str, content: Option<&'a Map<String, Value>>, at: &str) {
         let mut objects: Vec<(&String, &Value)> = content
             .into_iter()
             .flatten()
@@ -123,11 +126,11 @@ impl<'a> Members<'a> {
     }
 
     /// The properties of the inline object `schema` declares at `place`, under `at`, its JSON pointer in the document.
-    pub fn object(&mut self, place: &str, schema: &Value, at: &str) {
+    pub fn object(&mut self, place: &str, schema: &'a Value, at: &str) {
         let (properties, _) = own_properties(schema);
-        for ((name, (_, declared_at)), (label, data)) in properties.into_iter().zip(self.read(schema).into_iter().map(split)) {
+        for ((name, (definition, declared_at)), (label, data)) in properties.into_iter().zip(self.read(schema).into_iter().map(split)) {
             let id = format!("{} {place} {}", self.operation.0, id_part(name));
-            self.push(id, "property", &label, data, &format!("{at}{declared_at}"));
+            self.push(id, "property", &label, data, &format!("{at}{declared_at}"), definition);
         }
     }
 
@@ -151,13 +154,15 @@ impl<'a> Members<'a> {
             .collect()
     }
 
-    fn push(&mut self, id: String, kind: &str, label: &str, data: Value, pointer: &str) {
+    /// Adds a member, declared by `object` at `pointer`.
+    fn push(&mut self, id: String, kind: &str, label: &str, data: Value, pointer: &str, object: &'a Value) {
         self.relationships.push(relationship("contains", self.operation.0, &id));
-        self.entities.push(json!({
+        let entity = json!({
             "id": id, "kind": kind, "label": label, "confidence": "authoritative",
             "data": data,
             "evidence": self.document.evidence(self.source, pointer),
-        }));
+        });
+        self.entities.push(Declaration::of(entity, object));
     }
 }
 

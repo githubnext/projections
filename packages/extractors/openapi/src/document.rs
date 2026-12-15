@@ -130,6 +130,11 @@ impl<'a> Document<'a> {
         self
     }
 
+    /// Keeps the `x-` extensions `patterns` names as attributes too, of the declarations read from now on.
+    pub fn keep_extensions(&mut self, patterns: impl IntoIterator<Item = String>) {
+        self.extensions.extend(patterns);
+    }
+
     /// The extensions of `object` its patterns keep, by name, each value as text: a string as itself, anything else as
     /// JSON. A string that would read as JSON (`"true"`, `"10"`, `"\"a\""`) is written as JSON too, quoted, so a value
     /// whose type changes always reads differently.

@@ -4,6 +4,7 @@
 //!
 //! `listPets(query limit?: integer = 20) → 200: Pet[], default: Error`
 
+use crate::api::Declaration;
 use crate::document::Document;
 use crate::document::Shared;
 use crate::inline::{Members, has_members};
@@ -18,7 +19,7 @@ use std::collections::BTreeMap;
 const METHODS: [&str; 8] = ["get", "put", "post", "delete", "options", "head", "patch", "trace"];
 
 /// One operation: its path item's key and the method under it.
-pub struct Operation<'a> {
+pub(crate) struct Operation<'a> {
     /// `paths`, or `webhooks` for a webhook.
     pub container: &'a str,
     /// A path (`/pets/{petId}`) or, for a webhook, its name.
@@ -59,7 +60,7 @@ impl Operation<'_> {
 
 /// Every operation of the document's paths and webhooks, and the members each declares in place (`inline`), with the
 /// relationships to them.
-pub fn operations(document: &Document, source: &str) -> (Vec<Value>, Vec<Value>) {
+pub fn operations<'a>(document: &Document<'a>, source: &str) -> (Vec<Declaration<'a>>, Vec<Value>) {
     let mut found = Vec::new();
     for (container, webhook) in [("paths", false), ("webhooks", true)] {
         for (key, item) in document.root.get(container).and_then(Value::as_object).into_iter().flatten() {
@@ -94,24 +95,27 @@ pub fn operations(document: &Document, source: &str) -> (Vec<Value>, Vec<Value>)
             ));
         }
     }
-    let mut entities = Vec::new();
+    let mut declarations = Vec::new();
     let mut relationships = Vec::new();
     for operation in &found {
         let unique = operation.operation_id().is_none_or(|id| counts.get(id) == Some(&1));
         let id = operation.id(unique);
-        entities.push(entity(document, operation, id.clone(), source));
+        declarations.push(Declaration::of(
+            entity(document, operation, id.clone(), source),
+            operation.operation,
+        ));
         let pointer = json_pointer(&[operation.container, operation.key, operation.method]);
         let mut members = Members::new(document, source, &id, pointer);
         inline_members(document, operation, &mut members);
-        entities.extend(members.entities);
+        declarations.extend(members.entities);
         relationships.extend(members.relationships);
     }
-    (entities, relationships)
+    (declarations, relationships)
 }
 
 /// The members an operation declares in place (`inline`): its own parameters and form fields, then the properties of
 /// the objects its own request body and responses declare. Shared ones are declarations of their own.
-fn inline_members(document: &Document, operation: &Operation, members: &mut Members) {
+fn inline_members<'a>(document: &Document<'a>, operation: &Operation<'a>, members: &mut Members<'_, 'a>) {
     let parameters = parameters(document, operation);
     for located in parameters.others.iter().filter(|located| located.shared.is_none()) {
         members.parameter(located);

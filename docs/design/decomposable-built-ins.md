@@ -283,7 +283,7 @@ the `graph` renderer's architecture layout without forking it.
 | `github-actions-jobs`        | Rust                                       | workflow and job model, expression and matrix evaluation → jobs, needs, services                              | M      |
 | `github-agentic-workflows`   | Rust                                       | document and import model, capability and trigger model → workflows, capabilities                             | L      |
 | `tetragon-policies`          | Rust (+ `helm`/`kustomize` when rendering) | CRD and policy model, selectors → hooks, scopes, enrichment                                                   | L      |
-| `openapi-spec`               | Rust                                       | document, schema and reference model → operations, security, schemas                                          | L      |
+| `openapi-spec`               | Rust                                       | document, schema and reference model → extensions, operations, shared, schemas, security                      | done   |
 | `openrewrite-data-tables`    | Rust                                       | CSV and table readers, run model → recipes, changes                                                           | L      |
 | `prisma-schema`              | Rust                                       | parser, model → models, relations                                                                             | M      |
 | `scip-file-references`       | Rust (+ the project's indexer)             | SCIP index reader → files, references                                                                         | M      |
@@ -343,7 +343,10 @@ core instead of each inventing one.
    `rust-public-api`, `workspace-dependencies`, `cargo-dependencies` and the
    rest. Each gets its parser and model published as a library crate with a
    default composition. Do the ones teams extend most often first: OpenAPI, JPA,
-   Spring and Terraform.
+   Spring and Terraform. `openapi-spec` was first: its library is the `openapi`
+   crate, whose declarations keep the part of the document each was read from,
+   so a team's pass reads its `x-` conventions there; `inputs.extensions` is
+   sugar for its `extensions` pass.
 7. **Small and development-only built-ins.** `code-statistics`,
    `repository-map`, `command-output`, `renderer-scenarios` and `gallery` come
    last because they have little to extend.

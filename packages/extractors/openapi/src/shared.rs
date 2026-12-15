@@ -6,6 +6,7 @@
 //! refers to as its name, as it does a schema, so a change to a shared
 //! response shows once, on that response, not on every operation using it.
 
+use crate::api::Declaration;
 use crate::document::{Document, Shared};
 use crate::media::{listed, with_media};
 use crate::messages::{optional, parameter_text, request_body_text, response_text, swagger_body, text};
@@ -13,7 +14,7 @@ use crate::{attributes, headers, id_part};
 use projections_extractor_sdk::json_pointer;
 use serde_json::{Value, json};
 
-pub fn shared(document: &Document, source: &str) -> Vec<Value> {
+pub fn shared<'a>(document: &Document<'a>, source: &str) -> Vec<Declaration<'a>> {
     let mut entities = Vec::new();
     for shared in Shared::ALL {
         let Some(pointer) = shared.pointer(document.specification) else {
@@ -44,14 +45,15 @@ pub fn shared(document: &Document, source: &str) -> Vec<Value> {
                 &mut data,
                 attributes::attributes(None, headers, document.extensions(own), document.take_details()),
             );
-            entities.push(json!({
+            let entity = json!({
                 "id": format!("{}:{}", shared.kind(), id_part(name)),
                 "kind": shared.kind(),
                 "label": name,
                 "confidence": "authoritative",
                 "data": data,
                 "evidence": document.evidence(source, &format!("{pointer}{}", json_pointer(&[name]))),
-            }));
+            });
+            entities.push(Declaration::of(entity, own));
         }
     }
     entities

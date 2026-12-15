@@ -3,6 +3,7 @@
 //! declares, each a `property` entity it `contains`, and the values an enum
 //! schema allows, each a `value` entity it `contains`.
 
+use crate::api::Declaration;
 use crate::document::{Document, Specification};
 use crate::types::{self, literal, member, type_of};
 use crate::{attributes, id_part};
@@ -25,7 +26,7 @@ fn property_id(schema: &str, property: &str) -> String {
 }
 
 /// Every named schema and its properties, and the `contains` relationships between them.
-pub fn schemas(document: &Document, source: &str) -> (Vec<Value>, Vec<Value>) {
+pub fn schemas<'a>(document: &Document<'a>, source: &str) -> (Vec<Declaration<'a>>, Vec<Value>) {
     let at: &[&str] = match document.specification {
         Specification::OpenApi3 => &["components", "schemas"],
         Specification::Swagger2 => &["definitions"],
@@ -44,11 +45,12 @@ pub fn schemas(document: &Document, source: &str) -> (Vec<Value>, Vec<Value>) {
             &mut data,
             attributes::attributes(None, vec![], document.extensions(schema), document.take_details()),
         );
-        entities.push(json!({
+        let entity = json!({
             "id": id, "kind": "schema", "label": name, "confidence": "authoritative",
             "data": data,
             "evidence": document.evidence(source, &schema_at),
-        }));
+        });
+        entities.push(Declaration::of(entity, schema));
         for (property, (definition, declared_at)) in properties {
             let property_id = property_id(name, property);
             let mut data = json!({"signature": member(document, property, definition, required.contains(property), 1)});
@@ -56,22 +58,23 @@ pub fn schemas(document: &Document, source: &str) -> (Vec<Value>, Vec<Value>) {
                 &mut data,
                 attributes::attributes(None, vec![], document.extensions(definition), document.take_details()),
             );
-            entities.push(json!({
+            let entity = json!({
                 "id": property_id, "kind": "property", "label": property, "confidence": "authoritative",
                 "data": data,
                 "evidence": document.evidence(source, &format!("{schema_at}{declared_at}")),
-            }));
+            });
+            entities.push(Declaration::of(entity, definition));
             relationships.push(relationship("contains", &id, &property_id));
         }
         if !declares_properties {
             for value in values(schema) {
                 let value_id = format!("{id} {}", id_part(&literal(value)));
-                entities.push(json!({
+                entities.push(Declaration::new(json!({
                     "id": value_id, "kind": "value", "label": label(value),
                     "confidence": "authoritative",
                     "data": {"signature": literal(value)},
                     "evidence": document.evidence(source, &schema_at),
-                }));
+                })));
                 relationships.push(relationship("contains", &id, &value_id));
             }
         }

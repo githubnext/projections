@@ -242,8 +242,12 @@ fn installed(name: &str) -> Fixture {
 fn every_dotnet_command_turns_off_the_sdks_first_run_changes_to_the_machine() {
     let fixture = installed("first-run");
     let mut fake = Fake::new(Some(fixture.0.join("collectors")), false);
-    // A definition granting the variables doesn't turn the changes back on.
-    fake.user = FIRST_RUN.iter().map(|(name, _)| (name.to_string(), "1".to_owned())).collect();
+    // A definition granting the variables, in any spelling Windows treats as theirs, doesn't turn the changes back on.
+    fake.user = FIRST_RUN
+        .iter()
+        .flat_map(|(name, _)| [name.to_string(), name.to_lowercase()])
+        .map(|name| (name, "1".to_owned()))
+        .collect();
     fixture.collect(&fake).unwrap();
     let (runs, environments) = (fake.runs(), fake.environments());
     let commands = runs.iter().map(|argv| argv[1].as_str()).collect::<Vec<_>>();
@@ -251,7 +255,12 @@ fn every_dotnet_command_turns_off_the_sdks_first_run_changes_to_the_machine() {
     assert!(runs[3][1].ends_with(HELPER), "{runs:?}");
     for (argv, environment) in runs.iter().zip(&environments) {
         for (name, value) in FIRST_RUN {
-            assert_eq!(environment.get(name).map(String::as_str), Some(value), "{name} for {argv:?}");
+            let spellings = environment
+                .iter()
+                .filter(|(key, _)| key.eq_ignore_ascii_case(name))
+                .collect::<Vec<_>>();
+            assert_eq!(spellings.len(), 2, "{name} for {argv:?}");
+            assert!(spellings.iter().all(|(_, set)| *set == value), "{spellings:?} for {argv:?}");
         }
     }
 }

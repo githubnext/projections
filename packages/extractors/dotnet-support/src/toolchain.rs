@@ -57,7 +57,6 @@ impl Dotnet {
             ("MSBUILDDISABLENODEREUSE".into(), "1".into()),
             ("DOTNET_CLI_HOME".into(), scratch.join("home").to_string_lossy().into_owned()),
         ]);
-        env.extend(FIRST_RUN.map(|(name, value)| (name.to_owned(), value.to_owned())));
         let forwarded = cx.environment(&["SystemRoot".into(), "DOTNET_ROOT".into()]);
         for name in ["SystemRoot", "DOTNET_ROOT"] {
             if let Some(value) = forwarded.get(name) {
@@ -70,6 +69,12 @@ impl Dotnet {
             .transpose()?
             .unwrap_or_default();
         let granted = cx.environment(&names);
+        for (name, value) in FIRST_RUN {
+            // And every spelling of it the definition grants: Windows' environment ignores case, so a granted
+            // `dotnet_add_global_tools_to_path` would otherwise reach dotnet in its place.
+            let spellings = granted.keys().filter(|granted| granted.eq_ignore_ascii_case(name)).cloned();
+            env.extend(std::iter::once(name.to_owned()).chain(spellings).map(|key| (key, value.to_owned())));
+        }
         if let Some(value) = granted.get("DOTNET_CLI_HOME") {
             env.insert("DOTNET_CLI_HOME".into(), value.clone());
         }

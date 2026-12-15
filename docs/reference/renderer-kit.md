@@ -6492,7 +6492,7 @@ segment's title has it rather than the text, so hovering it says what hovering w
 ### `CardChangeMarks`
 
 ```ts
-CardChangeMarks({ change, classification, parts, emphasis, x, y, width, height, inset, footer, fill }: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; classification: ChangeClassification; emphasis: number; fill?: boolean; footer?: number; height: number; inset: number; parts?: Array<StatusPart> | undefined; width: number; x: number; y: number }): Element | null
+CardChangeMarks({ change, classification, parts, emphasis, x, y, width, height, inset, footer, fill }: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; classification: ChangeClassification; emphasis: number; fill?: boolean; footer?: number | undefined; height: number; inset: number; parts?: Array<StatusPart> | undefined; width: number; x: number; y: number }): Element | null
 ```
 
 A changed card's marks, as every kit card draws them: the card filled with its change's soft hue under a strong

@@ -909,12 +909,21 @@ test("a request flow's card facts say what runs a component and what it reaches,
   })
   expect(padding).toBeLessThan(1)
   // Played through, each endpoint shows its own revision's facts.
+  const active = await openRenderer(page, {renderer: 'architecture', before, after, progress: 0.75, options})
+  const handler = active.frame.locator('.graph-node[data-entity-id$=".createOrder"]')
+  await expect(handler.locator('.node-status')).toHaveCount(1)
+  const bodyHeight =
+    Number(await handler.locator('.node-surface').getAttribute('height')) -
+    Number(await handler.locator('.node-footer-band').getAttribute('height'))
   const fact = (progress: number) => async () => {
     const played = await openRenderer(page, {renderer: 'architecture', before, after, progress, options})
     const unchanged = played.frame.locator('.graph-node[data-entity-id$=".authenticate"]')
     if (progress === 1) await expect(unchanged).toHaveAttribute('aria-label', /GET \/api\/orders\/\{id\}/u)
     else await expect(unchanged).not.toHaveAttribute('aria-label', /GET \/api\/orders\/\{id\}/u)
     const id = 'func:(*example.com/shop/internal/api.Handler).createOrder'
+    const playedCard = played.frame.locator(`[data-entity-id="${id}"]`)
+    await expect(playedCard.locator('.node-status')).toHaveCount(0)
+    expect(Number(await playedCard.locator('.node-surface').getAttribute('height'))).toBeCloseTo(bodyHeight)
     return played.frame.locator(`[data-entity-id="${id}"] .node-disc`).filter({hasText: 'api.payments.example'}).count()
   }
   await expect.poll(fact(1)).toBe(1)

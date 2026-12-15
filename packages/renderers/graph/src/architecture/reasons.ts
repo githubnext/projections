@@ -62,6 +62,8 @@ function reason(row: Row, phrase: Phrase) {
     return 'Implementation modified'
   }
   const field = fields[0]
+  if (field?.key === 'icon') return 'Icon changed'
+  if (field?.key === 'replicas') return 'Replicas changed'
   if (field?.key === 'folds') return 'Folds changed'
   if (field) return `Field ${fieldWords(field.key)} changed`
   if (before.label !== after.label) return 'Name changed'

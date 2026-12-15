@@ -6,8 +6,48 @@ import type {GraphCanvasProps} from './props.js'
 import {cardSection, type CardBand} from '../../graph-canvas/band.js'
 import {bandMetrics, cardFooterHeight} from '../../constants.js'
 import {classifyChange} from '../../emphasis.js'
+import type {GraphFrame, TransitionNode} from '../../graph-transition.js'
+import type {Point} from '../../edge-arrows.js'
+import {followEndpoints, inwardNormal} from '../../splines.js'
+import {isDrawn} from '../../policy/emphasis.js'
 
 export type MeasuredSection = ReturnType<typeof cardSection> & {footer: number; growth: number}
+
+/** Keep the layout's headroom for playback, but grow the visible footer down from the last fact. */
+export function playbackFooters(frame: GraphFrame, sections: ReadonlyMap<string, MeasuredSection>, sign: GraphCanvasProps['sign']) {
+  const visible = new Map(sections)
+  const shrinking = new Map<string, {node: TransitionNode; trim: number}>()
+  const nodes = frame.nodes.map(node => {
+    const section = sections.get(node.id)
+    if (!section || section.footer === 0 || node.group) return node
+    const strength = sign(node)
+    const footer = isDrawn(strength) ? Math.round(section.footer * Math.min(1, strength)) : 0
+    const trim = section.footer - footer
+    if (!trim) return node
+    visible.set(node.id, {...section, footer})
+    shrinking.set(node.id, {node, trim})
+    return {...node, height: node.height - trim, y: node.y - trim / 2}
+  })
+  // Top ports stay fixed, bottom ports follow the rim, and side ports keep their relative position.
+  const offset = (id: string, point: Point) => {
+    const change = shrinking.get(id)
+    if (!change) return {x: 0, y: 0}
+    const {node, trim} = change
+    const box = {...node, x: node.x - node.width / 2, y: node.y - node.height / 2}
+    const normal = inwardNormal(point, box)
+    const fraction = normal.x ? (point.y - box.y) / node.height : (1 - normal.y) / 2
+    return {x: 0, y: -trim * fraction}
+  }
+  const edges = frame.edges.map(edge => {
+    if (!shrinking.has(edge.fromId) && !shrinking.has(edge.toId)) return edge
+    const first = edge.points[0]
+    const last = edge.points.at(-1)
+    if (!first || !last) return edge
+    const points = followEndpoints(edge.points, offset(edge.fromId, first), offset(edge.toId, last))
+    return {...edge, points}
+  })
+  return {frame: {...frame, nodes, edges}, sections: visible}
+}
 
 /** Measure once, then share the placed rows with the drawing. */
 export function cardSections(

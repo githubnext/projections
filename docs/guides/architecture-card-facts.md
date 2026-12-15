@@ -89,7 +89,9 @@ Without a comparator verdict or summary, **Modified** uses the changed field's
 `Signature changed`. Authored wording follows the status, as in
 `Modified · serves cached results`. The renderer doesn't infer reasons from
 graph relationships. Changed facts stay marked in the band, and unchanged cards
-have no status footer.
+have no status footer. During playback, a changed card's footer grows below the
+facts with its step and retracts at the neutral endpoints. Switching
+highlighting on or off doesn't move the cards or their links.
 
 `go-request-flows` records `data.implementationDigest` for each function's own
 body, not the bodies of helpers folded into its card. The card says

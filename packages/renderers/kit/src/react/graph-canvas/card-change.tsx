@@ -56,17 +56,16 @@ export function CardChangeMarks({
   height: number
   /** How far the change edge is inset, so its outer edge is the plain border's (see `emphasisInset`). */
   inset: number
-  footer?: number
+  footer?: number | undefined
   fill?: boolean
 }) {
-  if (!isDrawn(emphasis)) return null
+  if (!isDrawn(emphasis) || footer === 0) return null
   // Named by its geometry, not by render order (`useId`), so a frame's markup is the same however it was reached. Cards
   // of one size share it: a clip path is in the user space of what uses it, so theirs are the same shape.
   const shape = `pk-card-shape-${[x, y, width, height].map(value => String(Math.round(value * 100) / 100).replaceAll(/[^0-9-]/gu, '_')).join('-')}`
   const bottom = y + height
-  const room = parts?.some(part => part.explainsChange)
-    ? Math.min(width, bandMetrics.width) - 2 * cardTextMetrics.inset
-    : width - 2 * cardTextMetrics.footerInset
+  const available = width - 2 * cardTextMetrics.footerInset
+  const room = parts?.some(part => part.explainsChange) ? Math.min(available, bandMetrics.width - 2 * cardTextMetrics.inset) : available
   const rule = bottom - footer
   const edge = {x: x + inset, y: y + inset, width: width - 2 * inset, height: height - 2 * inset, rx: Math.max(0, cardCornerRadius - inset)}
   return (
@@ -101,9 +100,17 @@ export function CardChangeMarks({
         opacity={emphasis}
         style={{fill: 'none'}}
       />
-      <g className="node-status" {...surfaceMark('band')}>
+      <g className="node-status" {...surfaceMark('band')} clipPath={footer < cardFooterHeight ? `url(#${shape})` : undefined}>
         {/* Centred in its band, at every size the card is drawn, and cut short only when wider than it. */}
-        <SvgChangeStatus change={change} emphasis={emphasis} parts={parts} x={x + width / 2} y={bottom - 5.5} anchor="middle" room={room} />
+        <SvgChangeStatus
+          change={change}
+          emphasis={emphasis}
+          parts={parts}
+          x={x + width / 2}
+          y={rule + Math.max(footer, cardFooterHeight) - 5.5}
+          anchor="middle"
+          room={room}
+        />
       </g>
     </>
   )

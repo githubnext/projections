@@ -27,12 +27,34 @@ const filePackingCells =
 const databaseScenarios = everyScenario.filter(({directory}) => directory === 'database').map(({key}) => key)
 
 /**
- * A known failure of a scoped part of a check: only the failure details `details` matches are waived, so any other
+ * A known failure of a scoped part of a check: only the failure details `waives` accepts are waived, so any other
  * failure of that check (a tint, a status word, another endpoint) still fails.
  */
 interface ScopedIssue {
   cause: string
-  details: RegExp
+  waives: (detail: string) => boolean
+}
+
+/** How much of a text a neutral-endpoints failure quotes, in characters: `quotedText` in the testing package. */
+const quotedText = 60
+
+/** A text as a wrap leaves it: without the line breaks (`\a`) the check writes where a line wrapped. */
+const unwrapped = (text: string) => text.replaceAll(String.raw`\a`, '').replaceAll(' ', '')
+
+/**
+ * Whether `detail` says only that an item wraps differently at Before: its text the same but for where its lines
+ * break (when a quoted text is cut short, one may be the start of the other), or its box moved by a wrap above it.
+ */
+function wrapsAtBefore(detail: string): boolean {
+  const at = /^At Before \(progress 0\), "[^"]+" is emphasized: compared with an unchanged comparison, (?<what>.*)\.$/u.exec(detail)
+  const what = at?.groups?.what
+  if (what === undefined) return false
+  if (what.startsWith('it moves from ')) return true
+  const texts = /^its text changes from "(?<from>.*)" to "(?<to>.*)"$/u.exec(what)?.groups
+  if (texts?.from === undefined || texts.to === undefined) return false
+  const [from, to] = [unwrapped(texts.from), unwrapped(texts.to)]
+  if (texts.from.length < quotedText && texts.to.length < quotedText) return from === to
+  return from.startsWith(to) || to.startsWith(from)
 }
 
 /**
@@ -73,8 +95,7 @@ const knownIssues: Record<string, Partial<Record<CheckId, string | ScopedIssue>>
     'neutral-endpoints': {
       cause:
         'Every stage shares one card width, from the ranks of all of them: the arriving categories and ticket_events tables add a rank, so at Before the cards are narrower than Before alone draws them and a column typed unsignedBigInteger wraps.',
-      // Only the wrap's geometry at Before: an item's box moves, and nothing else about it differs.
-      details: /^At Before, "[^"]+" is emphasized: compared with an unchanged comparison, it moves from /u,
+      waives: wrapsAtBefore,
     },
     'extraction-status': databaseStatusRoom,
   },
@@ -113,7 +134,7 @@ for (const [index, {key}] of everyScenario.entries()) {
       const failures = results.filter(result => result.status === 'fail')
       /** Whether a known issue waives `detail` of its check: every detail, or only those it is scoped to. */
       const waived = (issue: string | ScopedIssue | undefined, detail: string) =>
-        typeof issue === 'string' || (issue?.details.test(detail) ?? false)
+        typeof issue === 'string' || (issue?.waives(detail) ?? false)
       expect(
         failures.flatMap(result =>
           result.details.filter(detail => !waived(known[result.id], detail)).map(detail => `${result.title}: ${detail}`),

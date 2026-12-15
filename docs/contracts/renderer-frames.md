@@ -57,8 +57,8 @@ handshake by sending `ready`.
   a person: nothing can be clicked, zoomed or scrolled. It changes nothing by
   itself; a renderer can use it to leave out controls that only act, or to open
   at a readable size rather than fitted. Absent or `interactive`, the view is
-  live. The SDK marks a static frame's document
-  root `data-medium="static"`, and kit renderers read it with `useMedium()`.
+  live. The SDK marks a static frame's document root `data-medium="static"`, and
+  kit renderers read it with `useMedium()`.
 - `hover` * relays the hovered entity (`id` or `null`) from any pane.
 - `scroll` * asks a container to scroll to `x`, `y` (CSS px), with an optional
   `key`, to mirror another pane.

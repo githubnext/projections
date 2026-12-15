@@ -113,6 +113,7 @@ Every input is optional.
 | `artifact-name` | `projections` | The artifact the Projections Action uploads in both runs (its artifact-name). |
 | `comparison-artifact-name` | `projections-comparison` | The name to upload the comparison under. |
 | `html` | `false` | Also export each projection the pull request changes as a self-contained interactive viewer, <id>.html, drawn as the images are, and upload them as the <comparison-artifact-name>-html artifact. 'true' exports them. |
+| `apng` | `false` | Also record each projection the pull request changes as it plays, from before to after and back, as a looping animated PNG, light and dark (<id>.<theme>.animated.png), drawn as the images are, into the comparison: the publish command commits them and the comment shows them in place of the still images. Off by default: each takes seconds to a minute to record and is typically a few hundred KB, a very wide diagram's several MB. 'true' records them; it needs Projections 0.7.0 or later. |
 | `max-width` |  | The most each image's width is, in CSS pixels; wider content is scaled down to fit. Empty hugs the content, up to the CLI's limit of 4000. The CLI checks the range. |
 | `retention-days` | `0` | Days to keep the comparison artifact (0 uses the repository default). |
 | `token` | `${{ github.token }}` | Token that reads the runs, their artifacts and the pull request (actions read); installing the CLI takes none. |
@@ -123,7 +124,7 @@ Every input is optional.
 |---|---|
 | `skip` | 'true' when there was nothing to compare (the run wasn't a pull request's, say); the log says why. |
 | `number` | The pull request's number. |
-| `directory` | The comparison directory (comparison.json, snapshots.json and the images). |
+| `directory` | The comparison directory (comparison.json, snapshots.json and the images; with apng, the animated images too, listed in each as the images are). |
 | `notable` | 'true' when the pull request affects a projection, or the base wasn't projected yet. |
 | `html` | With html, a JSON array of the viewers exported, [{id, path}], each path relative to html-directory and to the html artifact. |
 | `html-directory` | With html, the directory holding the viewers. |
@@ -151,7 +152,7 @@ Every input is optional.
 |---|---|---|
 | `comparison` |  | Directory of the comparison: the compare command's directory output, in the same job. Empty downloads artifact-name from this workflow run instead. |
 | `artifact-name` | `projections-comparison` | The comparison artifact to download when comparison is empty (the compare command's comparison-artifact-name). |
-| `images` |  | The publish command's images output, for the comparison's images. Empty links the comparison artifact instead. |
+| `images` |  | The publish command's images output, for the comparison's images (and, with compare's apng, its animated images, shown in place of the stills). Empty links the comparison artifact instead. |
 | `artifact-url` |  | URL of the comparison artifact, for the comment to link (the compare command's artifact-url output). |
 | `html-artifact-url` |  | URL of the interactive viewers' artifact, for the comment to link (the compare command's html-artifact-url output, with html). Empty leaves the viewers out of the comment. |
 | `token` | `${{ github.token }}` | Token that comments; it needs pull-requests write, and actions read unless the compared pull request run triggered this one, to read that run. |

@@ -407,6 +407,44 @@ export async function drawThemes(directory, id, run, {maxWidth} = {}) {
   return runs
 }
 
+/**
+ * An animated image's file name: `<id>.<theme>.animated.png`. It ends in `.png`, as an animated PNG may, so GitHub
+ * serves it as an image, and never names a still (`snapshotName`), whose theme comes last.
+ */
+export function animationName(id, theme) {
+  return `${id}.${theme}.animated.png`
+}
+
+/**
+ * Draws the playback of the comparison `id` in every theme (`snapshotThemes`) into `directory`, as one looping animated
+ * PNG each at its `animationName`, by calling `run` with the `show` options that say what to draw where: the CLI
+ * records one theme a run (`--apng FILE --theme THEME`), with the same `maxWidth` as `drawThemes`. A CLI from before
+ * `--apng` refuses it before doing anything (`predatesAnimation`), and the next theme isn't tried. Returns each run's
+ * `{theme, result}`.
+ * @param {string} directory
+ * @param {string} id
+ * @param {(drawing: string[]) => any} run
+ * @param {{maxWidth?: string}} [options]
+ */
+export async function drawAnimations(directory, id, run, {maxWidth} = {}) {
+  const sizing = maxWidthArguments(maxWidth)
+  const runs = []
+  for (const theme of snapshotThemes) {
+    const result = explainMaxWidth(await run(['--apng', joinPath(directory, animationName(id, theme)), '--theme', theme, ...sizing]))
+    runs.push({theme, result})
+    if (result.status !== 0) break
+  }
+  return runs
+}
+
+/** Whether a CLI run refused `--apng`, as a CLI from before it (0.7.0) does (see `drawAnimations`). */
+export function predatesAnimation(result) {
+  return result.status === 2 && /unexpected argument '--apng'/u.test(String(result.stderr ?? ''))
+}
+
+/** Whether a CLI run refused an option a newer CLI takes, `--theme light,dark` or `--apng`, before doing anything. */
+export const refusedOption = result => predatesBothThemes(result) || predatesAnimation(result)
+
 /** Whether a CLI run refused `--theme light,dark`, as a CLI from before it does (see `drawThemes`). */
 export function predatesBothThemes(result) {
   return result.status === 2 && /invalid value '[a-z,]+' for '--theme/u.test(String(result.stderr ?? ''))

@@ -1,0 +1,28 @@
+// The comment command's images of one projection (comment.mjs): its stills, or with the compare command's apng its
+// animated images, light switching to dark with the reader's theme. URLs and text are escaped. No dependencies.
+import {animationName, imageName} from './lib.mjs'
+
+const attribute = value => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+
+/**
+ * A projection's images: light, switching to dark with the reader's theme, linked to the full-size light image. With
+ * apng, a changed projection whose animated images were published shows them in place of its stills, and links the
+ * still under them: one image a projection keeps the comment short, and a reader that doesn't play animated PNGs (an
+ * email client, say) shows an animation's first frame, the before side.
+ */
+export function picture(projection, images) {
+  const still = theme => images?.[imageName(projection.id, theme)]
+  if (!still('light')) return []
+  const animation = theme => images?.[animationName(projection.id, theme)]
+  const animated = Boolean(animation('light') && animation('dark'))
+  const url = animated ? animation : still
+  const what = projection.status === 'changed' ? 'what this pull request changes' : 'at the head'
+  const alt = `${projection.title ?? projection.id}: ${what}${animated ? ', played from before to after and back' : ''}`
+  const dark = url('dark') ? `<source media="(prefers-color-scheme: dark)" srcset="${attribute(url('dark'))}">` : ''
+  const lines = [
+    '',
+    `<a href="${attribute(still('light'))}"><picture>${dark}<img src="${attribute(url('light'))}" alt="${attribute(alt)}"></picture></a>`,
+  ]
+  if (animated) lines.push('', `<sub>It plays from before to after and back. [Still image](${still('light')})</sub>`)
+  return lines
+}

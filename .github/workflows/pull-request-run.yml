@@ -30,6 +30,10 @@ on:
         description: Also export each projection the pull request changes as a self-contained interactive viewer
         type: boolean
         default: false
+      apng:
+        description: Also record each projection the pull request changes as a looping animated PNG, light and dark
+        type: boolean
+        default: false
       max-width:
         description: The most each image's width is, in CSS pixels; 0 hugs the content
         type: number
@@ -67,6 +71,7 @@ jobs:
           comparison-artifact-name: projections-comparison-${{ inputs.run-id }}
           retention-days: ${{ inputs.retention-days }}
           html: ${{ inputs.html }}
+          apng: ${{ inputs.apng }}
           # Only 0 hugs the content (compare's empty); any other value reaches compare, which rejects a negative one.
           max-width: ${{ inputs.max-width != 0 && inputs.max-width || '' }}
   publish:

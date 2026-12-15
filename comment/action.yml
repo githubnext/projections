@@ -17,7 +17,9 @@ inputs:
     description: The comparison artifact to download when comparison is empty (the compare command's comparison-artifact-name)
     default: projections-comparison
   images:
-    description: The publish command's images output, for the comparison's images. Empty links the comparison artifact instead.
+    description: >-
+      The publish command's images output, for the comparison's images (and, with compare's apng, its animated images,
+      shown in place of the stills). Empty links the comparison artifact instead.
     default: ''
   artifact-url:
     description: URL of the comparison artifact, for the comment to link (the compare command's artifact-url output)

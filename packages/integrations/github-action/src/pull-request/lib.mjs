@@ -4,7 +4,7 @@
 // request. No dependencies; Node 20 or later.
 import {builtinComparators} from '../builtin-comparators.generated.mjs'
 import {pageSize} from '../github.mjs'
-import {artifactManifest, commitSha, markdownText} from '../lib.mjs'
+import {artifactManifest, commitSha, markdownText, snapshotNotes} from '../lib.mjs'
 import {compareTags} from '../release.mjs'
 
 export {artifactManifest, compareTags}
@@ -215,3 +215,15 @@ export const htmlName = id => `${id}.html`
 
 /** A projection's image in the artifact and on the snapshots branch: a snapshot's own name. */
 export {snapshotName as imageName} from '../lib.mjs'
+
+/** A changed projection's animated image, with apng, in the artifact and on the snapshots branch. */
+export {animationName} from '../lib.mjs'
+
+/** Adds the notes and warnings the CLI printed drawing `id` to `notes`, once each, warning of its warnings. */
+export function keepNotes(id, stderr, notes) {
+  for (const note of snapshotNotes(stderr)) {
+    if (note.severity === 'warning') console.log(annotation('warning', `Projection ${id}`, note.message))
+    // The sandbox is the runner's own business.
+    if (!/sandbox is off/u.test(note.message) && !notes.includes(note.message)) notes.push(note.message)
+  }
+}

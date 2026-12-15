@@ -2,7 +2,8 @@
 // trusts any of it. Repository text is escaped; the body fits GitHub's limit. No dependencies.
 import {commentLimit, commitSha, htmlText, markdownCode, markdownText, projectionId} from '../lib.mjs'
 import {invalidBaseField} from './base-state.mjs'
-import {htmlName, imageName, maxChangeText, maxNoteText, maxNotes, themes} from './lib.mjs'
+import {picture} from './picture.mjs'
+import {animationName, htmlName, imageName, maxChangeText, maxNoteText, maxNotes, themes} from './lib.mjs'
 
 /** Starts the sticky comment, so a later run finds and updates it; the Action's own `comment` input uses another. */
 export const comparisonMarker = '<!-- projections:pull-request-comparison -->'
@@ -22,6 +23,13 @@ const statuses = new Set([
   'error',
   'custom-comparator',
 ])
+
+/** Whether `files` (a projection's images, or its animations with apng) each name a theme, at `name`, and a SHA-256. */
+function listsImages(id, files, name) {
+  return (files ?? []).every(
+    file => themes.includes(file.theme) && file.path === name(id, file.theme) && /^[0-9a-f]{64}$/u.test(file.sha256 ?? ''),
+  )
+}
 
 /**
  * Checks an index the compare command wrote before the comment command trusts any of it, throwing on anything
@@ -50,15 +58,8 @@ export function checkIndex(index) {
     if (projection.counts !== undefined && !['added', 'removed', 'modified'].every(key => count(projection.counts?.[key]))) {
       fail(`${projection.id}'s change counts are invalid`)
     }
-    for (const image of projection.images ?? []) {
-      if (
-        !themes.includes(image.theme) ||
-        image.path !== imageName(projection.id, image.theme) ||
-        !/^[0-9a-f]{64}$/u.test(image.sha256 ?? '')
-      ) {
-        fail(`${projection.id} lists an invalid image`)
-      }
-    }
+    if (!listsImages(projection.id, projection.images, imageName)) fail(`${projection.id} lists an invalid image`)
+    if (!listsImages(projection.id, projection.animations, animationName)) fail(`${projection.id} lists an invalid animation`)
     if (
       projection.html !== undefined &&
       (projection.html?.path !== htmlName(projection.id) || !/^[0-9a-f]{64}$/u.test(projection.html?.sha256 ?? ''))
@@ -86,7 +87,6 @@ export function shownState(body) {
 
 const short = sha => markdownCode(String(sha).slice(0, 7))
 const plural = (number, one, many) => `${number} ${number === 1 ? one : many}`
-const attribute = value => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 /** A fenced code block holding any text: its fence is longer than any run of backticks in it. */
 function fenced(text) {
   const fence = '`'.repeat(Math.max(3, ...(text.match(/\x60+/gu) ?? []).map(run => run.length + 1)))
@@ -125,18 +125,6 @@ const tableResult = {
   unavailable: 'not extracted at the base',
   error: "couldn't be compared",
   'custom-comparator': "not compared: its custom comparator isn't in the artifacts",
-}
-
-/** A projection's images: light, switching to dark with the reader's theme, linked to the full-size light image. */
-function picture(projection, images) {
-  const url = theme => images?.[imageName(projection.id, theme)]
-  if (!url('light')) return []
-  const alt = `${projection.title ?? projection.id}: ${projection.status === 'changed' ? 'what this pull request changes' : 'at the head'}`
-  const dark = url('dark') ? `<source media="(prefers-color-scheme: dark)" srcset="${attribute(url('dark'))}">` : ''
-  return [
-    '',
-    `<a href="${attribute(url('light'))}"><picture>${dark}<img src="${attribute(url('light'))}" alt="${attribute(alt)}"></picture></a>`,
-  ]
 }
 
 /**

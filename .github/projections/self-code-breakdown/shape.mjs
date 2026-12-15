@@ -16,6 +16,8 @@ export function codeShape(text, language) {
 
 /** Characters after which a `/` starts a regular expression rather than dividing. */
 const REGEX_PRECEDERS = new Set(['', '(', ',', '=', ':', '[', '!', '&', '|', '?', '{', '}', ';', '+', '-', '*', '%', '<', '>', '~', '^'])
+/** What stands for each nonblank character inside a literal. */
+const LITERAL_PLACEHOLDER = '_'
 const JS_LIKE = new Set(['TypeScript', 'TSX', 'JavaScript'])
 /** The characters that open a string literal, by language; `"'` for the rest. Rust's `'` is a char or a lifetime. */
 const QUOTES = {Rust: '"', TypeScript: '"\'`', TSX: '"\'`', JavaScript: '"\'`', Go: '"\'`'}
@@ -125,10 +127,14 @@ function regexEnd(text, start) {
   return -1
 }
 
-/** Copies a literal from `start` to `end` as its first and last characters with blanks between, keeping its line breaks. */
+/**
+ * Copies a literal from `start` to `end` with its quotes and line breaks kept, its blanks kept blank and every other
+ * character as a placeholder that is neither a brace nor a comment delimiter, so each nonblank line of a multiline
+ * string still counts and nothing inside it opens a comment or a block.
+ */
 function blankLiteral(text, start, end, out) {
   out.push(text[start])
-  for (let index = start + 1; index < end - 1; index += 1) out.push(text[index] === '\n' ? '\n' : ' ')
+  for (let index = start + 1; index < end - 1; index += 1) out.push(/\s/u.test(text[index]) ? text[index] : LITERAL_PLACEHOLDER)
   if (end - 1 > start) out.push(text[end - 1])
   return end
 }

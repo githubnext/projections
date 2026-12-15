@@ -51,6 +51,19 @@
   color: var(--projections-color-fg);
 }
 
+/*
+ * The verification line keeps its room while the levels it names arrive or leave in an animated step: one line of a
+ * fixed height, and while it names none, the body's padding in its place (the gap above it and its height), so nothing
+ * below it moves when it fills and nothing is drawn in its place.
+ */
+.cb-reserved {
+  min-height: var(--projections-space-5);
+}
+
+.cb-body[data-reserve-line] {
+  padding-bottom: var(--projections-space-6);
+}
+
 .cb-count {
   display: inline-flex;
   align-items: baseline;

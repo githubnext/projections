@@ -26,7 +26,8 @@ function emptyTotals() {
 export function countFile(file, text, {area, proved, mutation, property}) {
   const language = languageOf(file)
   const path = classifyPath(file, area)
-  const {category, kind} = path.category !== 'other' && isGenerated(text) ? {category: 'other', kind: 'generated'} : path
+  // A generated header outranks every path rule, as `generated` is the first rule (constants.mjs `RULES`).
+  const {category, kind} = isGenerated(text) ? {category: 'other', kind: 'generated'} : path
   const lines = codeShape(text, language)
   const levels = Object.fromEntries(VERIFICATION_LEVELS.map(level => [level, 0]))
   if (category !== 'product') return {category, kind, language, lines: lines.filter(counts).length, test: 0, levels}

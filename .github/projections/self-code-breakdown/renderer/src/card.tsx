@@ -78,8 +78,10 @@ export function BreakdownCard(props: CardProps) {
     ) : (
       lines(shows[key])
     )
-  // Animated mode names a level only while the bar has some, so each endpoint reads as that revision alone.
-  const verified = VERIFIED.filter(level => (showsChange ? before[level.key] || after[level.key] : shows[level.key]))
+  // The line holds every level either revision has, so it never mounts partway through a step; animated mode names a
+  // level only while the bar has some, so each endpoint reads as that revision alone, in the line's reserved room.
+  const verified = VERIFIED.filter(level => before[level.key] || after[level.key])
+  const named = verified.filter(level => showsChange || shows[level.key] > 0)
   const note = otherNote(shows)
   const kinds = showsChange ? fieldLines(row, {object: 'otherKinds'}) : []
   const rest = showsChange ? fieldLines(row).filter(line => !DRAWN.has(line.key)) : []
@@ -99,7 +101,7 @@ export function BreakdownCard(props: CardProps) {
       presence={props.presence}
       mark={props.mark}
     >
-      <div className="cb-body">
+      <div className="cb-body" data-reserve-line={verified.length > 0 && named.length === 0 ? '' : undefined}>
         {code && (
           <span className="cb-bars">
             {props.mark !== undefined && both && <StackedBar breakdown={before} quiet />}
@@ -123,9 +125,9 @@ export function BreakdownCard(props: CardProps) {
             {value('other')} other{note && ` (${note})`}
           </span>
         </p>
-        {verified.length > 0 && (
-          <p className="cb-line">
-            {verified.map(level => (
+        {named.length > 0 && (
+          <p className="cb-line cb-reserved">
+            {named.map(level => (
               <span key={level.key} className="cb-count">
                 {swatch(level.key)}
                 <strong>{value(level.key)}</strong> {level.words}

@@ -48,18 +48,19 @@ automatic many-to-many table) is already there, because it ran. It writes
   - `class` and `bases`: the model class's qualified name and its bases in
     method resolution order (`inherits(class)`), so a mixin or abstract model is
     named, such as `shop.models.SoftDeleteModel`;
-  - `attributes`: the plain public class attributes of the model and its bases
-    (constants, and lists, tuples, sets or dictionaries of them), the nearest
-    declaration of each name winning, such as `retention_days = 30`;
-  - `declared`: the `Meta` options the model's own `Meta` declares
+  - `attributes`: the names of the plain public class attributes of the model
+    and its bases (constants and collections) whose nearest declaration is
+    plain, such as `retention_days` (`has_attribute(name)`);
+  - `declared`: the names of the `Meta` options the model's own `Meta` declares
     (`declares(option)`), so an explicit `db_table` is told from the one Django
     derives;
   - `managers`: each manager's name and class.
 - `Field`: each field with a column, in declaration order. It holds its `name`,
   `column`, `class` and `bases` (`is_a(class)`: a custom field type such as
   `shop.fields.EncryptedTextField`), how it `deconstructed`, as migrations write
-  it (its `path`, `args` and `kwargs`; `option(name)`), its `primary_key`,
-  `unique` and `db_index`, and the column `data` the built-in draws.
+  it (its `path` and the names of its `options`; `has_option(name)`), its
+  `primary_key`, `unique` and `db_index`, and the column `data` the built-in
+  draws.
 - The keys a model declares, as Django resolves them to columns: its composite
   `primary_key`, `unique_together`, `index_together`, its `Index`es and
   `Constraint`s with their deconstructed definitions.
@@ -71,12 +72,14 @@ automatic many-to-many table) is already there, because it ran. It writes
   the apps kept, and each value recorded as null because it has no stable form
   (`limitations`).
 
-Values are serialized as the built-in has always serialized them: defaults are
-never evaluated, a callable is named by its import path, and a value with no
-stable form is null. A convention fact with no stable form (an attribute, a
-declared `Meta` option, a deconstructed option) is null too, and adds no
-limitation, so the built-in's extraction is the same whatever the convention
-facts hold.
+The convention facts are an allowlist of structural facts: class names, method
+resolution orders, and the names of class attributes, declared `Meta` options
+and field options, never their values. A running project can set any value from
+its settings, environment or secrets, and an extraction never holds such a value
+unless a tool marks it safe or the definition opts in. The column `data` the
+built-in draws is serialized as it always has been: defaults are never
+evaluated, a callable is named by its import path, and a value with no stable
+form is null.
 
 `read(cx)` runs the helper for the definition `cx` runs: it returns
 `Read::Facts`, or `Read::Extraction` for a pre-exported `inputs.snapshot` and
@@ -130,16 +133,15 @@ deleted rows with a soft-delete mixin, and names each table after its app:
 
 ```rust
 use projections_extractor_django_models::{PASS_METADATA, PASS_TABLES, Pass, column_id, defaults, table_id};
-use serde_json::{Value, json};
+use serde_json::json;
 
-/// Marks each encrypted column, with the key it is encrypted under.
+/// Marks each encrypted column, and whether it names a key of its own (`key_id`).
 fn encrypted() -> Pass {
     Pass::new("encrypted", |schema| {
         for model in &schema.facts.models {
             for field in model.fields.iter().filter(|field| field.is_a("ledger.fields.EncryptedTextField")) {
-                let key = field.option("key_id").cloned().unwrap_or(Value::Null);
                 if let Some(column) = schema.graph.entity(&column_id(&model.table, &field.column)) {
-                    column["data"]["encrypted"] = json!({"key": key});
+                    column["data"]["encrypted"] = json!({"ownKey": field.has_option("key_id")});
                 }
             }
         }
@@ -147,13 +149,14 @@ fn encrypted() -> Pass {
     })
 }
 
-/// Marks each soft-deleted table with the column that stamps a deleted row and how long such a row is kept.
+/// Marks each soft-deleted table with the column that stamps a deleted row, and whether it says how long such rows
+/// are kept (`retention_days`).
 fn soft_delete() -> Pass {
     Pass::new("soft-delete", |schema| {
         for model in schema.facts.models.iter().filter(|model| model.inherits("ledger.models.SoftDeleteModel")) {
-            let retention = model.attributes.get("retention_days").cloned().unwrap_or(Value::Null);
+            let retention = model.has_attribute("retention_days");
             if let Some(table) = schema.graph.entity(&table_id(&model.table)) {
-                table["data"]["softDelete"] = json!({"column": "deleted_at", "retentionDays": retention});
+                table["data"]["softDelete"] = json!({"column": "deleted_at", "retention": retention});
             }
         }
         Ok(())

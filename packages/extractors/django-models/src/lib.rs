@@ -6,8 +6,9 @@
 //! with the project's own Python, calls `django.setup()` with database access blocked and writes the registry's
 //! [`Facts`]: each concrete [`Model`] of the apps the inputs keep, with its [`Field`]s, [`Index`]es, [`Constraint`]s and
 //! [`Relation`]s as Django resolves them, and the convention facts a team's conventions are made of: the model's class
-//! and bases (its mixins), its plain class attributes, the `Meta` options it declares and its managers, and each
-//! field's class, bases and deconstructed options.
+//! and bases (its mixins), the names of its plain class attributes and of the `Meta` options it declares, its managers,
+//! and each field's class, bases and the names of its options. The convention facts are structural, never values: a
+//! running project can take any value from its settings, environment or secrets.
 //!
 //! The built-in is [`defaults`], a composition of named passes over a [`Schema`]: [`PASS_TABLES`] draws each table, its
 //! columns and their own keys, [`PASS_CONSTRAINTS`] the keys, indexes and constraints a model declares,

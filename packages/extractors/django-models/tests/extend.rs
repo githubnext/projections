@@ -11,20 +11,20 @@ use projections_extractor_django_models::{
 use serde_json::{Value, json};
 use std::path::Path;
 
-/// Thistledown's encrypted field: the column holds ciphertext under the key its `key_id` names.
+/// Thistledown's encrypted field: the column holds ciphertext, under a key of its own when it names one (`key_id`).
 const ENCRYPTED: &str = "ledger.fields.EncryptedTextField";
 
-/// Thistledown's soft-delete mixin: rows are stamped `deleted_at`, never deleted, and kept `retention_days`.
+/// Thistledown's soft-delete mixin: rows are stamped `deleted_at`, never deleted, and a model can say how long they're
+/// kept (`retention_days`).
 const SOFT_DELETE: &str = "ledger.models.SoftDeleteModel";
 
-/// Marks each encrypted column, with the key it is encrypted under.
+/// Marks each encrypted column, and whether it names a key of its own.
 fn encrypted() -> Pass {
     Pass::new("encrypted", |schema| {
         for model in &schema.facts.models {
             for field in model.fields.iter().filter(|field| field.is_a(ENCRYPTED)) {
-                let key = field.option("key_id").cloned().unwrap_or(Value::Null);
                 if let Some(column) = schema.graph.entity(&column_id(&model.table, &field.column)) {
-                    column["data"]["encrypted"] = json!({"key": key});
+                    column["data"]["encrypted"] = json!({"ownKey": field.has_option("key_id")});
                 }
             }
         }
@@ -32,13 +32,14 @@ fn encrypted() -> Pass {
     })
 }
 
-/// Marks each soft-deleted table with the column that stamps a deleted row and how long such a row is kept.
+/// Marks each soft-deleted table with the column that stamps a deleted row, and whether it says how long such rows
+/// are kept.
 fn soft_delete() -> Pass {
     Pass::new("soft-delete", |schema| {
         for model in schema.facts.models.iter().filter(|model| model.inherits(SOFT_DELETE)) {
-            let retention = model.attributes.get("retention_days").cloned().unwrap_or(Value::Null);
+            let retention = model.has_attribute("retention_days");
             if let Some(table) = schema.graph.entity(&table_id(&model.table)) {
-                table["data"]["softDelete"] = json!({"column": "deleted_at", "retentionDays": retention});
+                table["data"]["softDelete"] = json!({"column": "deleted_at", "retention": retention});
             }
         }
         Ok(())
@@ -107,26 +108,24 @@ fn a_team_composes_its_conventions_on_the_built_in() {
 
     assert_eq!(
         entity(&extended, &column_id("ledger_accounts", "tax_id"))["data"]["encrypted"],
-        json!({"key": "pii"})
+        json!({"ownKey": true})
     );
     assert_eq!(
         entity(&extended, &column_id("ledger_invoice", "memo"))["data"]["encrypted"],
-        json!({"key": "notes"})
+        json!({"ownKey": true})
     );
     assert!(
         entity(&extended, &column_id("ledger_accounts", "name"))["data"]
             .get("encrypted")
             .is_none()
     );
-    // The nearest declaration of `retention_days` wins: the invoice's own.
-    assert_eq!(
-        entity(&extended, &table_id("ledger_accounts"))["data"]["softDelete"],
-        json!({"column": "deleted_at", "retentionDays": 30})
-    );
-    assert_eq!(
-        entity(&extended, &table_id("ledger_invoice"))["data"]["softDelete"],
-        json!({"column": "deleted_at", "retentionDays": 3650})
-    );
+    // The facts name the attribute, inherited or declared again, never its value.
+    for table in ["ledger_accounts", "ledger_invoice"] {
+        assert_eq!(
+            entity(&extended, &table_id(table))["data"]["softDelete"],
+            json!({"column": "deleted_at", "retention": true})
+        );
+    }
     assert!(entity(&extended, &table_id("audit"))["data"].get("softDelete").is_none());
     // `audit` is declared against the rule; `ledger_accounts` is declared by it, and `ledger_invoice` derived.
     assert_eq!(

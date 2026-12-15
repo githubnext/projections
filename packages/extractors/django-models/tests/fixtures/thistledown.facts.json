@@ -7,9 +7,9 @@
   "models": [
     {
       "app": "ledger",
-      "attributes": {
-        "retention_days": 30
-      },
+      "attributes": [
+        "retention_days"
+      ],
       "autoCreated": false,
       "bases": [
         "ledger.models.SoftDeleteModel",
@@ -19,9 +19,9 @@
       "class": "ledger.models.Account",
       "comment": null,
       "constraints": [],
-      "declared": {
-        "db_table": "ledger_accounts"
-      },
+      "declared": [
+        "db_table"
+      ],
       "fields": [
         {
           "bases": [
@@ -57,13 +57,12 @@
           },
           "dbIndex": false,
           "deconstructed": {
-            "args": [],
-            "kwargs": {
-              "auto_created": true,
-              "primary_key": true,
-              "serialize": false,
-              "verbose_name": "ID"
-            },
+            "options": [
+              "auto_created",
+              "primary_key",
+              "serialize",
+              "verbose_name"
+            ],
             "path": "django.db.models.BigAutoField"
           },
           "name": "id",
@@ -103,11 +102,10 @@
           },
           "dbIndex": false,
           "deconstructed": {
-            "args": [],
-            "kwargs": {
-              "blank": true,
-              "null": true
-            },
+            "options": [
+              "blank",
+              "null"
+            ],
             "path": "django.db.models.DateTimeField"
           },
           "name": "deleted_at",
@@ -145,10 +143,9 @@
           },
           "dbIndex": false,
           "deconstructed": {
-            "args": [],
-            "kwargs": {
-              "max_length": 120
-            },
+            "options": [
+              "max_length"
+            ],
             "path": "django.db.models.CharField"
           },
           "name": "name",
@@ -187,10 +184,9 @@
           },
           "dbIndex": false,
           "deconstructed": {
-            "args": [],
-            "kwargs": {
-              "key_id": "pii"
-            },
+            "options": [
+              "key_id"
+            ],
             "path": "ledger.fields.EncryptedTextField"
           },
           "name": "tax_id",
@@ -214,9 +210,9 @@
     },
     {
       "app": "ledger",
-      "attributes": {
-        "retention_days": 3650
-      },
+      "attributes": [
+        "retention_days"
+      ],
       "autoCreated": false,
       "bases": [
         "ledger.models.SoftDeleteModel",
@@ -226,9 +222,9 @@
       "class": "ledger.models.Invoice",
       "comment": null,
       "constraints": [],
-      "declared": {
-        "abstract": false
-      },
+      "declared": [
+        "abstract"
+      ],
       "fields": [
         {
           "bases": [
@@ -264,13 +260,12 @@
           },
           "dbIndex": false,
           "deconstructed": {
-            "args": [],
-            "kwargs": {
-              "auto_created": true,
-              "primary_key": true,
-              "serialize": false,
-              "verbose_name": "ID"
-            },
+            "options": [
+              "auto_created",
+              "primary_key",
+              "serialize",
+              "verbose_name"
+            ],
             "path": "django.db.models.BigAutoField"
           },
           "name": "id",
@@ -310,11 +305,10 @@
           },
           "dbIndex": false,
           "deconstructed": {
-            "args": [],
-            "kwargs": {
-              "blank": true,
-              "null": true
-            },
+            "options": [
+              "blank",
+              "null"
+            ],
             "path": "django.db.models.DateTimeField"
           },
           "name": "deleted_at",
@@ -355,13 +349,10 @@
           },
           "dbIndex": true,
           "deconstructed": {
-            "args": [],
-            "kwargs": {
-              "on_delete": {
-                "callable": "django.db.models.deletion.PROTECT"
-              },
-              "to": "ledger.account"
-            },
+            "options": [
+              "on_delete",
+              "to"
+            ],
             "path": "django.db.models.ForeignKey"
           },
           "name": "account",
@@ -399,11 +390,10 @@
           },
           "dbIndex": false,
           "deconstructed": {
-            "args": [],
-            "kwargs": {
-              "decimal_places": 2,
-              "max_digits": 12
-            },
+            "options": [
+              "decimal_places",
+              "max_digits"
+            ],
             "path": "django.db.models.DecimalField"
           },
           "name": "total",
@@ -442,11 +432,10 @@
           },
           "dbIndex": false,
           "deconstructed": {
-            "args": [],
-            "kwargs": {
-              "blank": true,
-              "key_id": "notes"
-            },
+            "options": [
+              "blank",
+              "key_id"
+            ],
             "path": "ledger.fields.EncryptedTextField"
           },
           "name": "memo",
@@ -497,7 +486,7 @@
     },
     {
       "app": "ledger",
-      "attributes": {},
+      "attributes": [],
       "autoCreated": false,
       "bases": [
         "django.db.models.base.Model",
@@ -506,9 +495,9 @@
       "class": "ledger.models.AuditEntry",
       "comment": null,
       "constraints": [],
-      "declared": {
-        "db_table": "audit"
-      },
+      "declared": [
+        "db_table"
+      ],
       "fields": [
         {
           "bases": [
@@ -544,13 +533,12 @@
           },
           "dbIndex": false,
           "deconstructed": {
-            "args": [],
-            "kwargs": {
-              "auto_created": true,
-              "primary_key": true,
-              "serialize": false,
-              "verbose_name": "ID"
-            },
+            "options": [
+              "auto_created",
+              "primary_key",
+              "serialize",
+              "verbose_name"
+            ],
             "path": "django.db.models.BigAutoField"
           },
           "name": "id",
@@ -588,10 +576,9 @@
           },
           "dbIndex": false,
           "deconstructed": {
-            "args": [],
-            "kwargs": {
-              "max_length": 40
-            },
+            "options": [
+              "max_length"
+            ],
             "path": "django.db.models.CharField"
           },
           "name": "action",
@@ -632,14 +619,11 @@
           },
           "dbIndex": true,
           "deconstructed": {
-            "args": [],
-            "kwargs": {
-              "null": true,
-              "on_delete": {
-                "callable": "django.db.models.deletion.SET_NULL"
-              },
-              "to": "ledger.invoice"
-            },
+            "options": [
+              "null",
+              "on_delete",
+              "to"
+            ],
             "path": "django.db.models.ForeignKey"
           },
           "name": "invoice",

@@ -1,6 +1,11 @@
 //! The facts the Django helper reads from the initialized model registry, as typed values: each model the inputs keep,
 //! with its table, columns, keys, indexes, constraints and relations as Django resolves them, and the convention facts
 //! a team's conventions are made of.
+//!
+//! The convention facts are structural: class names, method resolution orders, and the names of class attributes,
+//! declared `Meta` options and field options, never their values. A running project can set any value from its
+//! settings, environment or secrets, and an extraction never holds such a value unless a tool marks it safe or the
+//! definition opts in.
 
 use crate::constants::FACTS_VERSION;
 use anyhow::{Context as _, Result, ensure};
@@ -64,13 +69,13 @@ pub struct Model {
     /// The model class's bases in method resolution order, by qualified name, without itself and `object`: the
     /// mixins and abstract models it inherits from (`shop.models.SoftDeleteModel`), and Django's own.
     pub bases: Vec<String>,
-    /// The plain public class attributes of the model and its bases (constants, and lists, tuples, sets or
-    /// dictionaries of them), the nearest declaration of each name winning. Fields, managers, methods and classes are
-    /// not attributes; a value with no stable form is null.
-    pub attributes: BTreeMap<String, Value>,
-    /// The `Meta` options the model's own `Meta` declares, as Django keeps them (`original_attrs`), serialized as
-    /// migrations write them. A derived `db_table` isn't one; a value with no stable form is null.
-    pub declared: BTreeMap<String, Value>,
+    /// The names of the plain public class attributes of the model and its bases (constants and collections, not
+    /// fields, managers, methods, classes or descriptors) whose nearest declaration is plain, sorted. Never their
+    /// values.
+    pub attributes: Vec<String>,
+    /// The names of the `Meta` options the model's own `Meta` declares (`original_attrs`), sorted: a derived `db_table`
+    /// isn't one. Never their values.
+    pub declared: Vec<String>,
     /// Each manager, by name, and its class's qualified name.
     pub managers: BTreeMap<String, String>,
     pub managed: bool,
@@ -107,7 +112,12 @@ impl Model {
 
     /// Whether the model's own `Meta` declares the option `option` (`db_table`), rather than Django deriving it.
     pub fn declares(&self, option: &str) -> bool {
-        self.declared.contains_key(option)
+        self.declared.iter().any(|declared| declared == option)
+    }
+
+    /// Whether the model or a base declares the plain class attribute `name` (`soft_delete = True`).
+    pub fn has_attribute(&self, name: &str) -> bool {
+        self.attributes.iter().any(|attribute| attribute == name)
     }
 }
 
@@ -136,9 +146,11 @@ impl Field {
         self.class == class || self.bases.iter().any(|base| base == class)
     }
 
-    /// The option `name` the field was declared with (`max_length`), as `deconstruct()` gives it.
-    pub fn option(&self, name: &str) -> Option<&Value> {
-        self.deconstructed.as_ref()?.kwargs.get(name)
+    /// Whether the field was declared with the option `name` (`max_length`), as `deconstruct()` gives its options.
+    pub fn has_option(&self, name: &str) -> bool {
+        self.deconstructed
+            .as_ref()
+            .is_some_and(|deconstructed| deconstructed.options.iter().any(|option| option == name))
     }
 }
 
@@ -147,10 +159,8 @@ impl Field {
 pub struct Deconstructed {
     /// The import path migrations write (`django.db.models.CharField`, `shop.fields.EncryptedTextField`).
     pub path: String,
-    /// Its positional arguments, each null when it has no stable form.
-    pub args: Vec<Value>,
-    /// Its keyword arguments, each null when it has no stable form.
-    pub kwargs: Map<String, Value>,
+    /// The names of the options it was declared with, sorted. Never their values.
+    pub options: Vec<String>,
 }
 
 /// One `Meta.indexes` index.

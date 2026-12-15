@@ -177,19 +177,21 @@ metadata alone does not sandbox Python.
 
 The built-in draws what Django knows. A team's own conventions are often where a
 change's meaning is: a custom field type that stores ciphertext
-(`EncryptedTextField(key_id="pii")`), a soft-delete mixin whose tables keep
-deleted rows, or a rule for naming tables. Django builds those models like any
-other, so the built-in draws their tables and columns, but it can't know what
-the field class or the mixin means.
+(`EncryptedTextField`), a soft-delete mixin whose tables keep deleted rows, or a
+rule for naming tables. Django builds those models like any other, so the
+built-in draws their tables and columns, but it can't know what the field class
+or the mixin means.
 
 Encode the convention as a pass of your own. The helper records the facts
-conventions are made of: each model's class and bases (its mixins), its plain
-class attributes, the `Meta` options it declares itself (so an explicit
-`db_table` is told from a derived one) and its managers, and each field's class,
-bases and deconstructed options. A pass reads them without running Django again.
-The extension is a custom extractor: a small Rust program that runs the
-library's `main` with the default composition and your pass. It draws every item
-the built-in draws, under the same IDs, plus what your pass adds:
+conventions are made of: each model's class and bases (its mixins), the names of
+its plain class attributes and of the `Meta` options it declares itself (so an
+explicit `db_table` is told from a derived one), its managers, and each field's
+class, bases and the names of its options. They are structural: never a value,
+which a running project can take from its settings, environment or secrets. A
+pass reads them without running Django again. The extension is a custom
+extractor: a small Rust program that runs the library's `main` with the default
+composition and your pass. It draws every item the built-in draws, under the
+same IDs, plus what your pass adds:
 
 ```rust
 use projections_extractor_django_models::{PASS_TABLES, Pass, column_id, defaults, table_id};
@@ -198,11 +200,10 @@ use serde_json::json;
 fn main() -> std::process::ExitCode {
     let conventions = Pass::new("conventions", |schema| {
         for model in &schema.facts.models {
-            // `EncryptedTextField(key_id=…)`: the column holds ciphertext under that key.
+            // `EncryptedTextField`: the column holds ciphertext.
             for field in model.fields.iter().filter(|field| field.is_a("shop.fields.EncryptedTextField")) {
-                let key = field.option("key_id").cloned();
                 if let Some(column) = schema.graph.entity(&column_id(&model.table, &field.column)) {
-                    column["data"]["encrypted"] = json!({"key": key});
+                    column["data"]["encrypted"] = json!(true);
                 }
             }
             // `SoftDeleteModel` rows are stamped `deleted_at`, never deleted.

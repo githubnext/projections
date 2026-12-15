@@ -1,9 +1,12 @@
 """The facts of the initialized Django model registry: each model's table, columns, keys, indexes, constraints and
-relations as Django resolves them, and the convention facts a team's conventions are made of (its classes, mixins,
-class attributes, declared Meta options, managers, and each field's class and deconstructed options). The Rust library
+relations as Django resolves them, and the convention facts a team's conventions are made of. The Rust library
 (`packages/extractors/django-models`) draws the database/v0 graph from them, so a team composes its own conventions on
-top without running Django again."""
-import math
+top without running Django again.
+
+The convention facts are an allowlist of structural facts: class names, method resolution orders, and the *names* of
+class attributes, declared Meta options and field options. They never hold a value, since a running project can set any
+value from its settings, its environment or its secrets, and an extraction never holds such a value unless a tool marks
+it safe or the definition opts in."""
 
 from projections_django_values import Unserializable, qualified, serialize, symbol
 
@@ -25,43 +28,27 @@ class Facts:
         return None
 
 
-def quiet(value):
-    """A convention fact's stable serialization, or null when it has none. Unlike the values the built-in draws, a
-    convention fact without one adds no limitation: the built-in's extraction is the same whatever it records."""
-    try:
-        return serialize(value)
-    except Exception:
-        return None
-
-
 def ancestors(cls):
     """A class's bases in method resolution order, by qualified name, without itself and `object`."""
     return [qualified(base) for base in cls.__mro__[1:] if base is not object]
 
 
-def plain(value):
-    """Whether a class attribute is a plain value a convention can be declared with: a constant, or a list, tuple, set
-    or string-keyed dictionary of them. Fields, managers, methods, classes and descriptors are not."""
-    if value is None or isinstance(value, (str, bool, int)):
-        return True
-    if isinstance(value, float):
-        return math.isfinite(value)
-    if isinstance(value, (list, tuple, set, frozenset)):
-        return all(plain(item) for item in value)
-    if isinstance(value, dict):
-        return all(isinstance(key, str) and plain(item) for key, item in value.items())
-    return False
+# The types of a plain class attribute: a constant, or a collection, whose items aren't examined.
+PLAIN = (type(None), str, bool, int, float, list, tuple, set, frozenset, dict)
 
 
 def attributes(model):
-    """The plain public class attributes of a model and its bases, the nearest declaration of each name winning."""
-    found = {}
+    """The names of the plain public class attributes of a model and its bases (constants and collections, not fields,
+    managers, methods, classes or descriptors), where the nearest declaration of each name is plain. Never their values."""
+    seen, found = set(), []
     for cls in model.__mro__:
         for name, value in vars(cls).items():
-            if name.startswith("_") or name in found or not plain(value):
+            if name.startswith("_") or name in seen:
                 continue
-            found[name] = quiet(value)
-    return found
+            seen.add(name)
+            if type(value) in PLAIN:
+                found.append(name)
+    return sorted(found)
 
 
 def columns(model, names):
@@ -75,7 +62,7 @@ def model_facts(facts, model, connection):
     result = {
         "label": opts.label, "app": opts.app_label, "name": opts.object_name, "table": opts.db_table,
         "class": qualified(model), "bases": ancestors(model), "attributes": attributes(model),
-        "declared": {name: quiet(value) for name, value in sorted(opts.original_attrs.items())},
+        "declared": sorted(opts.original_attrs),
         "managers": {manager.name: qualified(type(manager)) for manager in opts.managers},
         "managed": opts.managed, "autoCreated": bool(opts.auto_created),
         "tablespace": opts.db_tablespace or None,
@@ -92,7 +79,7 @@ def model_facts(facts, model, connection):
         result["fields"].append({
             "name": field.name, "column": field.column, "class": qualified(type(field)),
             "bases": ancestors(type(field)), "deconstructed": deconstructed(field),
-            "primaryKey": field.primary_key, "unique": field.unique, "dbIndex": field.db_index,
+            "primaryKey": bool(field.primary_key), "unique": bool(field.unique), "dbIndex": bool(field.db_index),
             "data": data,
         })
     try:
@@ -103,14 +90,13 @@ def model_facts(facts, model, connection):
 
 
 def deconstructed(field):
-    """How a field deconstructs, as migrations write it: its import path and the arguments it was declared with, each
-    null when it has no stable form."""
+    """How a field deconstructs, as migrations write it: its import path and the names of the options it was declared
+    with, never their values."""
     try:
-        _, path, args, kwargs = field.deconstruct()
+        _, path, _, kwargs = field.deconstruct()
     except Exception:
         return None
-    return {"path": path, "args": [quiet(arg) for arg in args],
-            "kwargs": {name: quiet(value) for name, value in sorted(kwargs.items())}}
+    return {"path": path, "options": sorted(kwargs)}
 
 
 def column(facts, where, field, connection, NOT_PROVIDED):

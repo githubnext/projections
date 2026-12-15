@@ -42,7 +42,7 @@ fn facts(models: serde_json::Value) -> Facts {
 fn model(label: &str, table: &str) -> serde_json::Value {
     json!({
         "label": label, "app": "shop", "name": "Order", "table": table, "class": "shop.models.Order", "bases": [],
-        "attributes": {}, "declared": {}, "managers": {}, "managed": true, "autoCreated": false, "tablespace": null,
+        "attributes": [], "declared": [], "managers": {}, "managed": true, "autoCreated": false, "tablespace": null,
         "comment": null, "primaryKey": null, "uniqueTogether": [], "indexTogether": [], "indexes": [], "constraints": [],
         "relations": [],
         "fields": [{

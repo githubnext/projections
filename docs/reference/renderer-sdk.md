@@ -3358,6 +3358,17 @@ type ExtractionAccepted<A extends Array<RendererAccepts> | undefined> = A extend
 
 The extraction a renderer that accepts `A` receives: any extraction when it declares nothing.
 
+### `Interactive`
+
+```ts
+Interactive({ children, still }: { children: ReactNode; still?: ReactNode }): ReactNode
+```
+
+UI that only means something to a person who can act on it, such as Show all, an expand glyph or a menu's trigger.
+In a static medium (`useMedium`) it draws `still`, its static form (what the control says, without the call to act on
+it), or nothing. The choice is made as it renders, not hidden afterwards, so the layout is the medium's own. HTML and
+SVG alike: wrap a `<g>` as readily as a `<button>`.
+
 ### `isDiff`
 
 ```ts
@@ -3365,6 +3376,16 @@ isDiff(init: InitPayload | undefined): boolean
 ```
 
 Whether the host presents this comparison in `diff` mode: one static frame, no `progress`.
+
+### `Medium`
+
+```ts
+Medium(props: ProviderProps<RendererMedium>): ReactNode
+```
+
+The medium the views below are drawn for: `interactive` unless a host says `static` (`RendererEnvironment.medium`).
+The renderer kit provides it from the host's environment, and the host's own views from their projection; a renderer
+without the kit provides `renderer.environment?.medium ?? 'interactive'` around what it draws.
 
 ### `refusal`
 
@@ -3419,6 +3440,14 @@ annotation badges. Pass the renderer's current selection so its anchor
 follows it, and `options.select` (usually the renderer's own select
 handler, which also calls `client.select`) so activating a badge updates
 it. Declare `interactionCapabilities` in `useRenderer`'s capabilities.
+
+### `useMedium`
+
+```ts
+useMedium(): RendererMedium
+```
+
+What the view is drawn for (`Medium`): `static` in an image or recording, else `interactive`.
 
 ### `useRenderer`
 

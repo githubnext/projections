@@ -7492,6 +7492,17 @@ Inline({ children, gap, align, as: As }: { align?: "baseline" | "center" | "end"
 
 Children in a row that wraps, `gap` steps of the space scale apart.
 
+### `Interactive`
+
+```ts
+Interactive({ children, still }: { children: ReactNode; still?: ReactNode }): ReactNode
+```
+
+UI that only means something to a person who can act on it, such as Show all, an expand glyph or a menu's trigger.
+In a static medium (`useMedium`) it draws `still`, its static form (what the control says, without the call to act on
+it), or nothing. The choice is made as it renders, not hidden afterwards, so the layout is the medium's own. HTML and
+SVG alike: wrap a `<g>` as readily as a `<button>`.
+
 ### `KindLegend`
 
 ```ts
@@ -8336,8 +8347,7 @@ database schema's tables, by status and kind alone (`MassFoldOptions.byNeighbour
 useMedium(): RendererMedium
 ```
 
-The medium the frame is drawn for (`RendererEnvironment.medium`): `static` in a static image or recording, where
-nothing can be clicked, zoomed or scrolled; else `interactive`. Read it, never guess it.
+What the view is drawn for (`Medium`): `static` in an image or recording, else `interactive`.
 
 ### `useOpeningFloor`
 

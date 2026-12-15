@@ -1,0 +1,170 @@
+//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's conventions composed on top of the
+//! built-in's default composition, through the public library alone, without changing the built-in. Its passes are
+//! the example the README's "Extending" section shows.
+//!
+//! The facts are the helper's of an invented company's ledger, `django-schema/tests/fixtures/thistledown`, as
+//! `django-schema/tests/output.rs` pins them, so this test needs no Django.
+
+use projections_extractor_django_models::{
+    Facts, PASS_CONSTRAINTS, PASS_METADATA, PASS_RELATIONS, PASS_TABLES, Pass, Passes, build, column_id, defaults, table_id,
+};
+use serde_json::{Value, json};
+use std::path::Path;
+
+/// Thistledown's encrypted field: the column holds ciphertext under the key its `key_id` names.
+const ENCRYPTED: &str = "ledger.fields.EncryptedTextField";
+
+/// Thistledown's soft-delete mixin: rows are stamped `deleted_at`, never deleted, and kept `retention_days`.
+const SOFT_DELETE: &str = "ledger.models.SoftDeleteModel";
+
+/// Marks each encrypted column, with the key it is encrypted under.
+fn encrypted() -> Pass {
+    Pass::new("encrypted", |schema| {
+        for model in &schema.facts.models {
+            for field in model.fields.iter().filter(|field| field.is_a(ENCRYPTED)) {
+                let key = field.option("key_id").cloned().unwrap_or(Value::Null);
+                if let Some(column) = schema.graph.entity(&column_id(&model.table, &field.column)) {
+                    column["data"]["encrypted"] = json!({"key": key});
+                }
+            }
+        }
+        Ok(())
+    })
+}
+
+/// Marks each soft-deleted table with the column that stamps a deleted row and how long such a row is kept.
+fn soft_delete() -> Pass {
+    Pass::new("soft-delete", |schema| {
+        for model in schema.facts.models.iter().filter(|model| model.inherits(SOFT_DELETE)) {
+            let retention = model.attributes.get("retention_days").cloned().unwrap_or(Value::Null);
+            if let Some(table) = schema.graph.entity(&table_id(&model.table)) {
+                table["data"]["softDelete"] = json!({"column": "deleted_at", "retentionDays": retention});
+            }
+        }
+        Ok(())
+    })
+}
+
+/// Thistledown names each table after its app (`ledger_…`): one a model names otherwise breaks the rule. A table Django
+/// names itself (`ledger_invoice`) always keeps it.
+fn naming() -> Pass {
+    Pass::new("naming", |schema| {
+        let mut broken = vec![];
+        for model in schema.facts.models.iter().filter(|model| model.declares("db_table")) {
+            if !model.table.starts_with(&format!("{}_", model.app)) {
+                broken.push(model.table.clone());
+                if let Some(table) = schema.graph.entity(&table_id(&model.table)) {
+                    table["data"]["namingViolation"] = json!(format!("expected a name starting {}_", model.app));
+                }
+            }
+        }
+        if !broken.is_empty() {
+            let limitations = schema.metadata.entry("limitations").or_insert_with(|| json!([]));
+            if let Some(limitations) = limitations.as_array_mut() {
+                limitations.push(json!(format!("Tables named against Thistledown's rule: {}.", broken.join(", "))));
+            }
+        }
+        Ok(())
+    })
+}
+
+fn facts() -> Facts {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/thistledown.facts.json");
+    Facts::from_value(serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()).unwrap()
+}
+
+/// Thistledown's conventions on top of the built-in.
+fn thistledown() -> Passes {
+    defaults()
+        .after(PASS_TABLES, [encrypted(), soft_delete()])
+        .after(PASS_METADATA, [naming()])
+}
+
+fn entity<'a>(extraction: &'a Value, id: &str) -> &'a Value {
+    (extraction["entities"].as_array().unwrap().iter())
+        .find(|entity| entity["id"] == id)
+        .unwrap_or_else(|| panic!("no {id}"))
+}
+
+/// `extraction` without what Thistledown's passes add to it.
+fn without_conventions(mut extraction: Value) -> Value {
+    for entity in extraction["entities"].as_array_mut().unwrap() {
+        if let Some(data) = entity["data"].as_object_mut() {
+            for key in ["encrypted", "softDelete", "namingViolation"] {
+                data.remove(key);
+            }
+        }
+    }
+    let limitations = extraction["metadata"]["limitations"].as_array_mut().unwrap();
+    limitations.retain(|limitation| !limitation.as_str().unwrap().contains("Thistledown"));
+    extraction
+}
+
+#[test]
+fn a_team_composes_its_conventions_on_the_built_in() {
+    let built_in = build(facts(), &defaults()).unwrap();
+    let extended = build(facts(), &thistledown()).unwrap();
+
+    assert_eq!(
+        entity(&extended, &column_id("ledger_accounts", "tax_id"))["data"]["encrypted"],
+        json!({"key": "pii"})
+    );
+    assert_eq!(
+        entity(&extended, &column_id("ledger_invoice", "memo"))["data"]["encrypted"],
+        json!({"key": "notes"})
+    );
+    assert!(
+        entity(&extended, &column_id("ledger_accounts", "name"))["data"]
+            .get("encrypted")
+            .is_none()
+    );
+    // The nearest declaration of `retention_days` wins: the invoice's own.
+    assert_eq!(
+        entity(&extended, &table_id("ledger_accounts"))["data"]["softDelete"],
+        json!({"column": "deleted_at", "retentionDays": 30})
+    );
+    assert_eq!(
+        entity(&extended, &table_id("ledger_invoice"))["data"]["softDelete"],
+        json!({"column": "deleted_at", "retentionDays": 3650})
+    );
+    assert!(entity(&extended, &table_id("audit"))["data"].get("softDelete").is_none());
+    // `audit` is declared against the rule; `ledger_accounts` is declared by it, and `ledger_invoice` derived.
+    assert_eq!(
+        entity(&extended, &table_id("audit"))["data"]["namingViolation"],
+        "expected a name starting ledger_"
+    );
+    assert!(
+        entity(&extended, &table_id("ledger_accounts"))["data"]
+            .get("namingViolation")
+            .is_none()
+    );
+    assert!(
+        extended["metadata"]["limitations"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("Tables named against Thistledown's rule: audit."))
+    );
+    // Every item the built-in draws is there, unchanged, under the same ID.
+    assert_eq!(without_conventions(extended), built_in);
+}
+
+#[test]
+fn passes_are_replaced_and_left_out_by_name() {
+    // Without relations, no foreign key is drawn; everything else is.
+    let keyless = build(facts(), &defaults().without(PASS_RELATIONS)).unwrap();
+    let types: Vec<&Value> = (keyless["entities"].as_array().unwrap().iter())
+        .map(|entity| &entity["data"]["type"])
+        .collect();
+    assert!(!types.contains(&&json!("foreign-key")));
+    assert!(types.contains(&&json!("primary-key")));
+
+    // Thistledown's models declare no keys, indexes or constraints of their own, so without that pass it draws the same.
+    let replaced = build(facts(), &defaults().replace(PASS_CONSTRAINTS, Pass::new("none", |_| Ok(())))).unwrap();
+    assert_eq!(replaced, build(facts(), &defaults()).unwrap());
+
+    let error = build(facts(), &defaults().before("views", [naming()])).unwrap_err();
+    assert_eq!(
+        format!("{error:#}"),
+        "the composition was to run a pass before `views`, which it doesn't have; its passes are tables, constraints, relations, metadata"
+    );
+}

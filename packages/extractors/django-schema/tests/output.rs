@@ -7,6 +7,7 @@
 //! test says so and checks nothing. The Django and Python versions in the metadata are written as `<django>` and
 //! `<python>`, and the scratch project and the interpreter as `<root>` and `<python-path>`.
 
+use projections_extractor_django_models::{Read, read};
 use projections_extractor_django_schema::collect;
 use projections_extractor_sdk::{Context, repository_files, testing};
 use serde_json::{Value, json};
@@ -124,6 +125,9 @@ class Club(models.Model):
     sponsors = models.ManyToManyField(Author, related_name="sponsored", db_table="club_sponsors")
 "#;
 
+/// The facts the `django-models` library's extension conformance test reads: the helper's of [`THISTLEDOWN`].
+const LIBRARY_FACTS: &str = "../django-models/tests/fixtures/thistledown.facts.json";
+
 /// An invented company's ledger, with conventions of its own: an encrypted field type, a soft-delete mixin and a table
 /// naming rule.
 const THISTLEDOWN: &str = "tests/fixtures/thistledown";
@@ -234,6 +238,22 @@ impl Suite {
 
     /// Pins what collecting `root` with `inputs` writes: the extraction as `<name>.json`, or the failure as
     /// `<name>.txt`.
+    /// Pins the facts the helper writes for `root` with `inputs` as [`LIBRARY_FACTS`], its versions written as
+    /// placeholders.
+    fn facts(&self, root: &Path, mut inputs: Value) {
+        inputs["python"] = json!(self.python);
+        let root = root.canonicalize().unwrap();
+        let Read::Facts(mut facts) = read(&self.context(&root, inputs, true)).unwrap() else {
+            panic!("{} has no facts", root.display());
+        };
+        facts["django"] = json!("<django>");
+        facts["python"] = json!("<python>");
+        golden(
+            &manifest().join(LIBRARY_FACTS),
+            &normalized(&format!("{}\n", serde_json::to_string_pretty(&facts).unwrap()), &root, &self.python),
+        );
+    }
+
     fn check(&self, name: &str, root: &Path, inputs: Value) {
         self.check_with(name, root, inputs, true);
     }
@@ -382,6 +402,7 @@ class Second(models.Model):
     let thistledown = tempfile::tempdir().unwrap();
     copy(&manifest().join(THISTLEDOWN), thistledown.path());
     suite.check("thistledown", thistledown.path(), settings.clone());
+    suite.facts(thistledown.path(), settings.clone());
 
     let snapshot = tempfile::tempdir().unwrap();
     fs::copy(

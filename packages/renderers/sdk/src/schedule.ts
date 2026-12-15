@@ -137,8 +137,12 @@ export function timelineSlots(schedule: readonly (Pick<ScheduledStep, 'hold' | '
   return Math.round((slots + reading) * lengthPrecision) / lengthPrecision
 }
 
-/** Whether a scheduled step takes time: one of 0 slots has neither window nor hold. */
-const timed = (step: Pick<ScheduledStep, 'radius' | 'hold'>) => step.radius > 0 || step.hold > 0
+/**
+ * Whether a scheduled step takes time: one of 0 slots (`PresentedStep.slots`) has neither window nor hold, and changes
+ * at one progress. What moves the whole picture (a layout clock, a graph's layout) follows only the steps that take
+ * time, so nothing moves while the host holds.
+ */
+export const takesTime = (step: Pick<ScheduledStep, 'radius' | 'hold'>): boolean => step.radius > 0 || step.hold > 0
 
 /**
  * The steps placed on the progress axis, in ascending time. Playing forward,
@@ -198,7 +202,7 @@ export function emphasisRise(step: Timed | undefined, progress: number): number 
  */
 export function stepEnds(schedule: readonly Pick<ScheduledStep, 'time' | 'radius' | 'hold'>[], direction: 1 | -1 = 1): number[] {
   const ends = schedule
-    .filter(timed)
+    .filter(takesTime)
     .map(step => (direction === 1 ? step.time + step.radius + step.hold / 2 : step.time - step.radius - step.hold / 2))
     .map(value => Math.round(value * timePrecision) / timePrecision)
     .filter(value => value > 0 && value < 1)

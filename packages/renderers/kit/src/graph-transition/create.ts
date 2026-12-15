@@ -1,7 +1,7 @@
 // Lays out a staged graph transition's stages up front and returns the transition, a pure function of progress.
 import type {GraphLayout} from '../layout.js'
 import type {ComparisonModel} from '../model.js'
-import type {ScheduledStep} from '../timeline.js'
+import {takesTime, type ScheduledStep} from '../timeline.js'
 import {unscheduledWindow, type StepWindows} from '../stages.js'
 import type {GraphTransition, GraphTransitionOptions} from '../graph-transition.js'
 import {classifyChange} from '../emphasis.js'
@@ -82,16 +82,19 @@ export async function createGraphTransition(
   // and its alignment, so the steps place cards alike.
   const pending: Promise<GraphLayout>[] = [layout(active, 0, union?.points, false, union)]
   const settled = layout(finalActive, 1, union?.points, false, union)
-  const moves: {easing: StepWindows['easing']; time: number; radius: number}[] = windows.map(entry => ({
+  // Only steps that take time move the layout (`takesTime`): a step of 0 slots changes its rows at one progress, inside
+  // a hold, so the first move and the last are the first and last timed steps'.
+  const moving = windows.filter(entry => takesTime(entry.step))
+  const moves: {easing: StepWindows['easing']; time: number; radius: number}[] = moving.map(entry => ({
     easing: entry.easing,
     time: entry.move.time,
     radius: entry.move.radius,
   }))
-  for (let index = 1; index < windows.length; index++) pending.push(Promise.resolve(union!))
+  for (let index = 1; index < moving.length; index++) pending.push(Promise.resolve(union!))
   const changes = [...finalActive].some(id => !active.has(id)) || [...active].some(id => !finalActive.has(id))
-  if (windows.length || changes) pending.push(settled)
-  // Rows a comparison places in no step still arrive and leave, in the unscheduled window.
-  if (!windows.length && changes) moves.push({easing: 'restructure', ...unscheduledWindow})
+  if (moving.length || changes) pending.push(settled)
+  // Rows a comparison places in no step that takes time still arrive and leave, in the unscheduled window.
+  if (!moving.length && changes) moves.push({easing: 'restructure', ...unscheduledWindow})
   const stages = await Promise.all(pending)
   if (union) keepApart(stages, union)
   const ends = new Map<string, Ends>()

@@ -1770,6 +1770,16 @@ sumQuantities(values: Array<number | undefined>): number | undefined
 
 The total of `values`, or `undefined` when any is missing or the sum isn't finite: a partial total would mislead.
 
+### `takesTime`
+
+```ts
+takesTime(step: Pick<ScheduledStep, "hold" | "radius">): boolean
+```
+
+Whether a scheduled step takes time: one of 0 slots (`PresentedStep.slots`) has neither window nor hold, and changes
+at one progress. What moves the whole picture (a layout clock, a graph's layout) follows only the steps that take
+time, so nothing moves while the host holds.
+
 ### `timelineSlots`
 
 ```ts

@@ -20,6 +20,7 @@ import {
   nodeSpacing,
   sampleSpline,
   scheduleSteps,
+  stepHolds,
   wrapAcross,
 } from '../dist/index.js'
 import {wrapRows} from '../dist/layout/wraps.js'
@@ -617,6 +618,42 @@ test('a card that loses or gains its last relationship moves nothing else, and k
         isolated.map(frame => `${Math.round(frame.get('x').x - frame.get('c').x)},${Math.round(frame.get('x').y - frame.get('c').y)}`),
       )
       assert.equal(offsets.size, 1, `${name}: x keeps beside c (${[...offsets]})`)
+    }
+  }
+})
+
+test('a step of 0 slots, first or last, moves no card while the host holds: the timed steps move the layout', async () => {
+  const from = extraction(
+    'graph/v0',
+    ['a', 'b', 'c'].map(id => entity(id)),
+    [relationship('a->b', 'a', 'b'), relationship('b->c', 'b', 'c')],
+  )
+  const to = extraction(
+    'graph/v0',
+    ['a', 'b', 'd', 'e'].map(id => entity(id)),
+    [relationship('a->b', 'a', 'b'), relationship('a->d', 'a', 'd'), relationship('a->e', 'a', 'e')],
+  )
+  const model = comparisonModel(from, to, await compare(from, to))
+  assert.ok(model.steps.length >= 2, 'the comparison has a step to give 0 slots and one that moves')
+  for (const zero of [0, model.steps.length - 1]) {
+    const weighted = {...model, steps: model.steps.map((step, index) => (index === zero ? {...step, slots: 0} : step))}
+    for (const direction of [1, -1]) {
+      const schedule = scheduleSteps(weighted, direction)
+      const transition = await createGraphTransition(weighted, schedule)
+      // The cards both revisions have: only a layout move moves them (the step's own cards come and go at its time).
+      const places = t =>
+        transition(t)
+          .nodes.filter(node => node.id === 'a' || node.id === 'b')
+          .map(node => `${node.id}:${Math.round(node.x)},${Math.round(node.y)}`)
+          .toSorted()
+          .join(' ')
+      for (const {start, end} of stepHolds(schedule)) {
+        const reference = places((start + end) / 2)
+        for (let index = 0; index <= 20; index++) {
+          const t = start + ((end - start) * index) / 20
+          assert.equal(places(t), reference, `step ${zero} of 0 slots, direction ${direction}: cards move at ${t} in ${start}..${end}`)
+        }
+      }
     }
   }
 })

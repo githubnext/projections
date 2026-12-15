@@ -5906,6 +5906,16 @@ type TableValue = boolean | null | number | string | undefined
 
 A cell's value, as a column reads it from one version of a row: what it sorts by and, by default, shows.
 
+### `takesTime`
+
+```ts
+takesTime(step: Pick<ScheduledStep, "hold" | "radius">): boolean
+```
+
+Whether a scheduled step takes time: one of 0 slots (`PresentedStep.slots`) has neither window nor hold, and changes
+at one progress. What moves the whole picture (a layout clock, a graph's layout) follows only the steps that take
+time, so nothing moves while the host holds.
+
 ### `textBreaks`
 
 ```ts

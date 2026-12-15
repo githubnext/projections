@@ -1,8 +1,8 @@
 // Where each relationship leaves its source: one dot per start point, which the edges leaving there share.
 import type {Point} from '../../edge-arrows.js'
 import {surfaceMark} from '../../surfaces.js'
-import {edgeOriginRadius} from '../../constants.js'
-export {edgeOriginRadius} from '../../constants.js'
+import {edgeOriginRadius} from '../../constants/react.js'
+export {edgeOriginRadius} from '../../constants/react.js'
 
 /** An edge as its origin dot needs it. */
 export interface EdgeOrigin {

@@ -134,6 +134,17 @@ Upgrade `@githubnext/projections-sdk` to `https://github.com/githubnext/projecti
 - **Release comparisons prefer product tags** (#1044). When product and Go module tags coexist, the viewer chooses bare version tags rather than path-prefixed module tags; repositories with only module tags still work.
 - **Xcode module graphs keep their targets when a local package is outside the repository.** The extractor skips that package and records the limitation. The other targets and dependencies remain in the graph.
 - **Long playbacks record again at the default frame rate**. `--apng` and `--frames` (and so the Action's animated comments) ran the renderer frame out of memory partway through a long playback, such as a three-step comparison at 12 frames a second, and failed with "The renderer did not finish painting". Each frame is a fresh navigation, but the browser keeps the renderer frame's process across them, and the earlier frames' garbage piled up there faster than it was collected. The recorder now has the browser collect it before each frame, so every renderer records the whole loop.
+- **.NET extraction no longer adds an entry to your Windows `PATH` every time it runs** (#1154). Each extraction gives `dotnet` a private CLI home, so the SDK ran its first-run setup every time, and on Windows that appended the private home's `.dotnet\tools` to your persistent user `PATH`. After enough extractions, the `PATH` grew past `cmd.exe`'s limit and unrelated commands stopped resolving. Every `dotnet` an extraction runs now turns off the first-run steps that outlive it (`DOTNET_ADD_GLOBAL_TOOLS_TO_PATH=false`, `DOTNET_GENERATE_ASPNET_CERTIFICATE=false` and `DOTNET_SKIP_WORKLOAD_INTEGRITY_CHECK=true`). Entries already added stay until you remove them. To remove them, run this in PowerShell, which prints the entries it removes:
+
+  ```powershell
+  $k = Get-Item HKCU:\Environment
+  $p = $k.GetValue('Path', '', 'DoNotExpandEnvironmentNames') -split ';'
+  $stale = $p | Where-Object { $_ -match '\\\.projections-(dotnet|nuget)-\d+-\d+-\d+\\home\\\.dotnet\\tools\\?$' -and -not (Test-Path -LiteralPath ([Environment]::ExpandEnvironmentVariables($_))) }
+  $stale
+  Set-ItemProperty HKCU:\Environment Path (($p | Where-Object { $_ -notin $stale }) -join ';') -Type $k.GetValueKind('Path')
+  ```
+
+  It's safe: it removes only entries that end in the scratch directory names Projections generates for .NET extraction (`\.projections-dotnet-<n>-<n>-<n>\home\.dotnet\tools`, or `.projections-nuget-` for NuGet restores, where each `<n>` is a number) and whose directory no longer exists, and it keeps every other entry exactly as it was, including unexpanded variables such as `%USERPROFILE%` and the value's registry type. New terminals see the change after you sign out and back in.
 
 ## v0.6.0
 

@@ -9,7 +9,10 @@ import type {RendererMedium} from './protocol.js'
  */
 export const Medium = createContext<RendererMedium>('interactive')
 
-/** What the view is drawn for (`Medium`): `static` in an image or recording, else `interactive`. */
+/**
+ * What the view is drawn for (`Medium`): `static` in an image or recording, where nothing can be clicked, zoomed or
+ * scrolled, else `interactive`. Read it, never guess it.
+ */
 export function useMedium(): RendererMedium {
   return use(Medium)
 }

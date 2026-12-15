@@ -64,10 +64,11 @@ handshake by sending `ready`.
   draws the control in a live view and, in a static one, its static form (what
   it says, without the call to act) or nothing. It chooses as it renders, so the
   layout is the medium's own. It wraps SVG as readily as HTML, and a renderer
-  without the kit provides the medium around what it draws with
-  `<Medium value={environment.medium ?? 'interactive'}>`. The host's own chrome
-  uses it the same way: Show all and the summary bar's "…" aren't drawn in an
-  image.
+  without the kit provides the medium around what it draws, from `useRenderer()`
+  (whose `environment` is undefined until `init`):
+  `<Medium value={renderer.environment?.medium ?? 'interactive'}>`. The host's
+  own chrome uses it the same way: Show all and the summary bar's "…" aren't
+  drawn in an image.
 - `hover` * relays the hovered entity (`id` or `null`) from any pane.
 - `scroll` * asks a container to scroll to `x`, `y` (CSS px), with an optional
   `key`, to mirror another pane.

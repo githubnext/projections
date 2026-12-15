@@ -2,7 +2,7 @@ import {useId, useMemo, useState} from 'react'
 import {exceptionAdvice} from '@githubnext/projections-schemas'
 import {ListChecks, ShieldAlert, ShieldCheck} from 'lucide-react'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
-import {Interactive} from '@githubnext/projections-renderer-sdk/react'
+import {Interactive, Medium} from '@githubnext/projections-renderer-sdk/react'
 import type {ProjectionController} from '../projection.js'
 import {rowTitles, type Row} from '../model.js'
 import {sameSummaryFilter} from '../summary.js'
@@ -257,12 +257,42 @@ export function verificationFitKey(p: ProjectionController): string {
  * then it stays, pressed, so the filter can be turned off. In a static medium both are text: the violations, or how the
  * rules stand, with nothing that opens the verification (`Interactive`).
  */
-export function VerificationFigure({projection: p}: {projection: ProjectionController}) {
+export function VerificationFigure({projection}: {projection: ProjectionController}) {
+  const v = projection.verification
+  if (!v) return null
+  return (
+    <Medium value={projection.medium}>
+      <span data-summary-fixed="" data-verification={v.enforcement} className="pj:flex pj:shrink-0 pj:items-center">
+        <Interactive still={<VerificationStill verification={v} />}>
+          <VerificationControls projection={projection} verification={v} />
+        </Interactive>
+      </span>
+    </Medium>
+  )
+}
+
+/** A verification the summary bar shows (`ProjectionController.verification`). */
+type Shown = NonNullable<ProjectionController['verification']>
+
+/**
+ * The verification's figure in a static medium, with nothing to press: the violations while there are any, else how the
+ * rules stand ("Rules pass", "1 rule inconclusive").
+ */
+function VerificationStill({verification: v}: {verification: Shown}) {
+  const violating = v.violations > 0
+  return (
+    <span className={cn(figureStill, 'pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')} data-violations={v.violations}>
+      {violating || !verificationPasses(v) ? <ShieldAlert aria-hidden="true" /> : <ShieldCheck aria-hidden="true" />}
+      <span className="ph-cap">{violating ? violationsText(v.violations) : verificationStatus(v)}</span>
+    </span>
+  )
+}
+
+/** The verification's figure where it can be used: the violations toggle and the button that opens the panel. */
+function VerificationControls({projection: p, verification: v}: {projection: ProjectionController; verification: Shown}) {
   const [open, setOpen] = useState(false)
   // The panel's items, indexed once while it is open (`violationItemsOf`).
   const items = useMemo(() => (open ? violationItemsOf(p.subject, p.rows) : noItems), [open, p.subject, p.rows])
-  const v = p.verification
-  if (!v) return null
   const {pressed, filterable} = figureShown(p)
   const status = verificationStatus(v)
   // Showing an item from the panel selects it and opens its details, even if closed on it before, and closes the panel
@@ -278,69 +308,48 @@ export function VerificationFigure({projection: p}: {projection: ProjectionContr
       }
     : undefined
   return (
-    <span data-summary-fixed="" data-verification={v.enforcement} className="pj:flex pj:shrink-0 pj:items-center">
+    <>
       {filterable && (
-        <Interactive
-          still={
-            <span className={cn(figureStill, 'pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')} data-violations={v.violations}>
-              <ShieldAlert aria-hidden="true" />
-              <span className="ph-cap">{violationsText(v.violations)}</span>
-            </span>
-          }
+        <button
+          type="button"
+          className={cn(figureButton, 'ph-violations-toggle pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')}
+          aria-pressed={pressed}
+          title={pressed ? 'Show every item' : 'Show only the items that break a structural rule'}
+          data-violations={v.violations}
+          onClick={() => p.setSummaryFilter(pressed ? null : violationsFilter)}
         >
+          <ShieldAlert aria-hidden="true" />
+          <span className="ph-cap">{violationsText(v.violations)}</span>
+        </button>
+      )}
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
           <button
             type="button"
-            className={cn(figureButton, 'ph-violations-toggle pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')}
-            aria-pressed={pressed}
-            title={pressed ? 'Show every item' : 'Show only the items that break a structural rule'}
-            data-violations={v.violations}
-            onClick={() => p.setSummaryFilter(pressed ? null : violationsFilter)}
+            className={cn(figureButton, 'ph-verification-open pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')}
+            aria-label={filterable ? 'Structural rules' : `Structural rules: ${status}`}
+            title="Structural rules"
           >
-            <ShieldAlert aria-hidden="true" />
-            <span className="ph-cap">{violationsText(v.violations)}</span>
+            {filterable ? (
+              <ListChecks aria-hidden="true" />
+            ) : (
+              <>
+                {verificationPasses(v) ? <ShieldCheck aria-hidden="true" /> : <ShieldAlert aria-hidden="true" />}
+                <span className="ph-cap">{status}</span>
+              </>
+            )}
           </button>
-        </Interactive>
-      )}
-      {/* A picture keeps how the rules stand, when the violations toggle doesn't say it, and leaves out what opens them. */}
-      <Interactive
-        still={
-          !filterable && (
-            <span className={cn(figureStill, 'pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')}>
-              {verificationPasses(v) ? <ShieldCheck aria-hidden="true" /> : <ShieldAlert aria-hidden="true" />}
-              <span className="ph-cap">{status}</span>
-            </span>
-          )
-        }
-      >
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              className={cn(figureButton, 'ph-verification-open pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')}
-              aria-label={filterable ? 'Structural rules' : `Structural rules: ${status}`}
-              title="Structural rules"
-            >
-              {filterable ? (
-                <ListChecks aria-hidden="true" />
-              ) : (
-                <>
-                  {verificationPasses(v) ? <ShieldCheck aria-hidden="true" /> : <ShieldAlert aria-hidden="true" />}
-                  <span className="ph-cap">{status}</span>
-                </>
-              )}
-            </button>
-          </PopoverTrigger>
-          <PopoverContent
-            side="top"
-            align="end"
-            collisionPadding={8}
-            aria-label="Structural rules"
-            className="ph-verification-popover pj:max-h-(--radix-popover-content-available-height) pj:w-auto pj:max-w-[calc(100vw-1rem)] pj:overflow-y-auto pj:p-1"
-          >
-            <VerificationPanel verification={v} showing={showing} />
-          </PopoverContent>
-        </Popover>
-      </Interactive>
-    </span>
+        </PopoverTrigger>
+        <PopoverContent
+          side="top"
+          align="end"
+          collisionPadding={8}
+          aria-label="Structural rules"
+          className="ph-verification-popover pj:max-h-(--radix-popover-content-available-height) pj:w-auto pj:max-w-[calc(100vw-1rem)] pj:overflow-y-auto pj:p-1"
+        >
+          <VerificationPanel verification={v} showing={showing} />
+        </PopoverContent>
+      </Popover>
+    </>
   )
 }

@@ -283,9 +283,10 @@ function ScopeHiddenSegment({projection: p, first}: {projection: ProjectionContr
   const words = p.comparing && p.scope === 'changes' ? scopeHiddenFigure(p.scopeHidden) : undefined
   if (!words) return null
   return (
-    <li data-summary-figure="" data-scope-hidden="" className={rowClass(false)}>
+    // It may wrap its own words, when narrower than them, rather than be cut (`summaryBarLeast` reads it so).
+    <li data-summary-figure="" data-summary-wraps="" data-scope-hidden="" className="ph-summary-figure pj:flex pj:min-w-0 pj:items-center">
       {!first && <Separator />}
-      <span className={figureStill}>
+      <span className="pj:inline-flex pj:min-h-5 pj:min-w-0 pj:items-center pj:px-1">
         <span className="ph-cap">{words}</span>
       </span>
     </li>

@@ -997,6 +997,9 @@ test('a snapshot says what the Changes scope hides as one of its figures, with n
     const frame = page.locator('iframe.ph-frame').first().contentFrame()
     await expect(frame.locator('html')).toHaveAttribute('data-medium', 'static')
     await expect(frame.locator('html')).toHaveAttribute('data-selectable', 'false')
+    // And the renderer takes it at its word: no item is drawn as a button that selects it.
+    await expect(frame.locator('[data-entity-id]').first()).toBeAttached()
+    await expect(frame.locator('button[data-entity-id], [role="button"][data-entity-id], [aria-pressed]')).toHaveCount(0)
   } finally {
     await hiding.close()
   }

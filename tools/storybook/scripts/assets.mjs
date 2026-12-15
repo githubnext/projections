@@ -40,8 +40,8 @@ export async function prepareStatic(directory = staticDirectory) {
   await cp(fileURLToPath(new URL('../test-renderers/', import.meta.url)), `${directory}test-renderers/`, {recursive: true})
   // The comparator runtime's Worker is served as plain same-origin modules, not bundled.
   const runtime = new URL('./', import.meta.resolve('@githubnext/projections-comparator-runtime/browser'))
-  await mkdir(`${directory}comparator`, {recursive: true})
-  for (const name of ['worker-entry.js', 'execute.js', 'abi.js', 'rules.wasm']) {
+  await mkdir(`${directory}comparator/constants`, {recursive: true})
+  for (const name of ['worker-entry.js', 'execute.js', 'abi.js', 'constants/worker.js', 'rules.wasm']) {
     await copyFile(new URL(name, runtime), `${directory}comparator/${name}`)
   }
   // Scenario comparator files; the rules runtime computes each one's digest when it checks it.

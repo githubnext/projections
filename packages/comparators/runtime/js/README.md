@@ -34,7 +34,9 @@ try {
 - `.` resolves to `./node` under Node (`worker_threads`) and to `./browser`
   otherwise (Web Worker, created with
   `new Worker(new URL('./worker-entry.js', import.meta.url), {type: 'module'})`;
-  pass `workerUrl` to override).
+  pass `workerUrl` to override). The Worker script imports `execute.js`,
+  `abi.js` and `constants/worker.js`; serve them beside it, as the package's
+  `dist/` lays them out.
 - Before any interpreter code runs, the module is compiled and checked: any
   import is rejected (`forbidden-import`), and the `memory`, `projections_alloc`
   and `projections_compare` exports must match the ABI.

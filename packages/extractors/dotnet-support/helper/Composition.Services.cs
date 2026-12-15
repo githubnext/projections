@@ -77,7 +77,10 @@ internal static partial class Composition
         }
     }
 
-    /// <summary>An attribute argument as JSON: a scalar as it is, an enum by its members' names, a type by its ID, an array by its items.</summary>
+    /// <summary>
+    /// An attribute argument as JSON: a scalar as it is, an enum by its members' names, a type by its ID, an array by its
+    /// items, and a number JSON can't write (`double.NaN`, `float.PositiveInfinity`) as C# writes it.
+    /// </summary>
     private static object? AttributeValue(CustomAttributeTypedArgument argument) => argument.Value switch
     {
         null => null,
@@ -85,6 +88,8 @@ internal static partial class Composition
         IReadOnlyCollection<CustomAttributeTypedArgument> items => items.Select(AttributeValue).ToArray(),
         var value when argument.ArgumentType.IsEnum => Enum.ToObject(argument.ArgumentType, value).ToString(),
         char character => character.ToString(),
+        double value when !double.IsFinite(value) => "double." + NonFinite(value),
+        float value when !float.IsFinite(value) => "float." + NonFinite(value),
         var value => value,
     };
 

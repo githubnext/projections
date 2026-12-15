@@ -133,7 +133,7 @@ impl Collection {
         });
     }
 
-    /// Draws `registration` as the built-in draws each one of the collection: its service, the first time; the
+    /// Draws `registration` as the built-in draws each one of the collection: its service, unless it is drawn; the
     /// registration, identified by its service and what it binds it to (and its occurrence, when the service binds
     /// that again); and the service's link to it, whose `ordinal` is its place among the service's registrations. A
     /// registration whose key has no stable identity is listed in `metadata.unidentifiedKeyedRegistrations` instead.
@@ -151,7 +151,7 @@ impl Collection {
         let service = service_id(&registration.service, key);
         let service_name = self.type_name(&registration.service);
         let ordinal = self.ordinals.get(&service).copied().unwrap_or_default();
-        if ordinal == 0 {
+        if !self.has_entity(&service) {
             let label = self.type_label(&registration.service);
             let data = json!({"type": registration.service, "key": registration.key_shown()});
             self.add_entity(&service, SERVICE, &label, data);
@@ -203,9 +203,10 @@ impl Collection {
         self.link(IMPLEMENTS, registration, &id, json!({}));
     }
 
-    /// Whether a drawn registration registers the service `id`, so it serves the dependencies that ask for it.
+    /// Whether the service `id` is drawn and a drawn registration registers it, so it serves the dependencies that ask
+    /// for it. A service a pass removed serves none.
     pub fn serves(&self, id: &str) -> bool {
-        self.served.contains_key(id)
+        self.served.contains_key(id) && self.has_entity(id)
     }
 
     /// The service the container resolves for `parameter` among those drawn, and whether it resolves all its

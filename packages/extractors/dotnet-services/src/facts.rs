@@ -192,8 +192,8 @@ fn type_arguments(list: &str) -> Vec<String> {
 }
 
 /// An attribute declared on a type, as its data: its type's ID, its constructor arguments and its named arguments. A
-/// scalar is as it is, an enum by its members' names (`Lifetime.Scoped` writes `Scoped`), a type by its ID and an
-/// array by its items.
+/// scalar is as it is, an enum by its members' names (`Lifetime.Scoped` writes `Scoped`), a type by its ID, an array
+/// by its items, and a number JSON can't write as C# writes it (`double.NaN`, `float.PositiveInfinity`).
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Attribute {

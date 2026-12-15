@@ -11,8 +11,19 @@ public sealed class ModuleAttribute(string name) : Attribute
     public string Name => name;
 }
 
+/// <summary>How the platform retries a class's work: its backoff factor, each attempt's weight and its ceiling, any of which may be unbounded.</summary>
+[AttributeUsage(AttributeTargets.Class)]
+public sealed class RetryAttribute(double backoff, double[] weights) : Attribute
+{
+    public double Backoff => backoff;
+    public double[] Weights => weights;
+    public float Ceiling { get; set; }
+}
+
 public interface IMessageHandler<TMessage> { }
 public interface IChannel { }
+// Numbers JSON can't write, as a constructor, array and named argument.
+[Retry(double.NaN, new[] { 1.5, double.NegativeInfinity }, Ceiling = float.PositiveInfinity)]
 public sealed class Channel : IChannel { }
 public interface IClock { }
 

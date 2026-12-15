@@ -134,13 +134,18 @@ pub fn implementations() -> Pass {
     })
 }
 
-/// The dependencies pass: draws what each closed implementation type the container constructs depends on, through the
-/// constructor it would call ([`Collection::constructor`], [`Collection::depend`]). Those it can't construct are
+/// The dependencies pass: draws what each drawn closed implementation type the container constructs depends on, through
+/// the constructor it would call ([`Collection::constructor`], [`Collection::depend`]). Those it can't construct are
 /// listed in `metadata.unconstructableImplementations`.
 pub fn dependencies() -> Pass {
     Pass::new(PASS_DEPENDENCIES, |collection| {
         let mut unconstructable = vec![];
         for (id, implementation) in collection.constructed() {
+            // An implementation that isn't drawn (a composition without `implementations`, or a pass removed it) has
+            // no dependencies to draw.
+            if !collection.has_entity(&id.0) {
+                continue;
+            }
             match collection.constructor(&implementation).map(<[_]>::to_vec) {
                 Some(parameters) => collection.depend(&id.0, &parameters),
                 // Only a type whose constructors the helper read can be told unconstructable.

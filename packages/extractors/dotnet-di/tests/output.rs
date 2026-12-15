@@ -54,8 +54,20 @@ fn selected() -> bool {
         .any(|name| std::env::var(name).as_deref() == Ok("1"))
 }
 
+/// The `dotnet` the extractions run, as an absolute path: `PROJECTIONS_DOTNET_EXECUTABLE`, or `dotnet` found on `PATH`.
+/// A bare command name would be normalized wherever its letters appear (in `dotnet-di`, say), so it is resolved.
 fn dotnet() -> String {
-    std::env::var("PROJECTIONS_DOTNET_EXECUTABLE").unwrap_or_else(|_| "dotnet".into())
+    let executable = std::env::var("PROJECTIONS_DOTNET_EXECUTABLE").unwrap_or_else(|_| "dotnet".into());
+    if Path::new(&executable).components().count() > 1 {
+        return executable;
+    }
+    std::env::var_os("PATH")
+        .iter()
+        .flat_map(std::env::split_paths)
+        .map(|directory| directory.join(&executable))
+        .find(|candidate| candidate.is_file())
+        .map(|found| found.to_string_lossy().into_owned())
+        .unwrap_or_else(|| panic!("{executable} isn't on PATH; set PROJECTIONS_DOTNET_EXECUTABLE"))
 }
 
 fn support() -> PathBuf {
@@ -179,7 +191,9 @@ impl Run {
     /// and without the helper's stack frames, which name its own methods, or the count of the lines omitted after them.
     fn normalized(&self, text: &str) -> String {
         let executable = dotnet();
-        let root = Path::new(&executable)
+        // The installation its SDK paths are under: the directory of the executable a link (`/usr/bin/dotnet`) names.
+        let root = fs::canonicalize(&executable)
+            .unwrap_or_else(|_| PathBuf::from(&executable))
             .parent()
             .map(|root| root.to_string_lossy().into_owned())
             .filter(|root| !root.is_empty());

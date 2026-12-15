@@ -98,7 +98,21 @@
     },
     "Fernhollow:Fernhollow.Platform.Channel": {
       "assembly": "Fernhollow",
-      "attributes": [],
+      "attributes": [
+        {
+          "arguments": [
+            "double.NaN",
+            [
+              1.5,
+              "double.NegativeInfinity"
+            ]
+          ],
+          "named": {
+            "Ceiling": "float.PositiveInfinity"
+          },
+          "type": "Fernhollow:Fernhollow.Platform.RetryAttribute"
+        }
+      ],
       "baseTypes": [],
       "constructors": [
         []

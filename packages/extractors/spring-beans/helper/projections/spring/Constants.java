@@ -21,7 +21,7 @@ final class Constants {
     /**
      * The property that turns Hibernate's schema generation on or off, which Hibernate prefers to its legacy
      * {@code hibernate.hbm2ddl.auto}. spring-di sets both to {@code none} ({@code WITHOUT_SERVICES} in
-     * {@code src/lib.rs}), and {@code inputs.properties} overrides them.
+     * {@code src/constants.rs}), and {@code inputs.properties} overrides them.
      */
     static final String SCHEMA_GENERATION_ACTION = "spring.jpa.properties.jakarta.persistence.schema-generation.database.action";
 
@@ -76,4 +76,10 @@ final class Constants {
      * (H2), H2's 42S04 for a database that has no tables yet, and Derby's 42X05.
      */
     static final Set<String> MISSING_TABLE_STATES = Set.of("42S02", "42S04", "42X05");
+
+    /**
+     * Annotations {@link Annotations} doesn't record: Kotlin's {@code kotlin.Metadata}, on every Kotlin class, whose
+     * attributes are the compiler's serialized declarations and say nothing about a convention.
+     */
+    static final Set<String> UNRECORDED_ANNOTATIONS = Set.of("kotlin.Metadata");
 }

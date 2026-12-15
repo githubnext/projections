@@ -2022,11 +2022,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-spring-beans"
+version = "0.6.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "projections-extractor-spring-di"
 version = "0.6.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-spring-beans",
  "serde_json",
 ]
 

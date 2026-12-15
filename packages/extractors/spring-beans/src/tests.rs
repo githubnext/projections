@@ -1,31 +1,16 @@
 use super::*;
+use crate::constants::{FAILURE_MARKER, RELEASE};
+use crate::helper::SOURCES;
 use projections_extractor_sdk::{Output, testing};
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-fn fixtures() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
-}
-
-#[test]
-fn running_the_application_requires_trust() {
-    let definition = json!({"id":"beans","extractor":ID,"inputs":{"project":"app"}});
-    let error = format!("{:#}", collect(&testing::context(&fixtures(), definition.clone())).unwrap_err());
-    assert!(error.contains("pass --trust"), "{error}");
-    assert!(requires_trust(&definition["inputs"]));
-}
-
-#[test]
-fn a_pre_exported_snapshot_needs_no_trust_or_jdk() {
-    let definition = json!({"id":"beans","extractor":ID,"inputs":{"snapshot":"spring.json"}});
-    assert!(!requires_trust(&definition["inputs"]));
-    let state = collect(&testing::context(&fixtures(), definition)).unwrap();
-    assert!(
-        state["entities"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|entity| entity["kind"] == "registration")
-    );
+/// The extraction of the built-in's composition, as spring-di runs it.
+fn collect(cx: &projections_extractor_sdk::Context) -> anyhow::Result<Value> {
+    extract(cx, defaults())
 }
 
 #[test]
@@ -64,10 +49,26 @@ fn the_helper_is_first_party_java_source_using_only_the_jdk_and_the_applications
 
 #[test]
 fn builds_are_detected_and_wrappers_preferred() {
-    let gradle = fixtures().join("app");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../target/spring-beans-unit-tests")
+        .join(format!("{}-detect", std::process::id()));
+    let (gradle, maven) = (root.join("gradle"), root.join("maven"));
+    for (directory, file) in [(&gradle, "settings.gradle.kts"), (&maven, "pom.xml")] {
+        fs::create_dir_all(directory).unwrap();
+        fs::write(directory.join(file), "").unwrap();
+    }
     assert_eq!(detect(&gradle), Some(Build::Gradle));
-    assert_eq!(detect(&fixtures()), None);
+    assert_eq!(detect(&maven), Some(Build::Maven));
+    assert_eq!(detect(&root), None);
     assert_eq!(launcher(&gradle, &gradle, "gradlew", "gradle"), "gradle");
+    let wrapper = if cfg!(windows) { "gradlew.cmd" } else { "gradlew" };
+    fs::write(root.join(wrapper), "").unwrap();
+    assert_eq!(
+        launcher(&root, &gradle, "gradlew", "gradle"),
+        root.join(wrapper).to_string_lossy(),
+        "the wrapper in a parent directory within the repository"
+    );
+    let _ = fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -97,7 +98,7 @@ fn orchestrate(build: &str, java_home: Option<&'static str>) -> Vec<Vec<String>>
 fn orchestrate_with(inputs: Value, java_home: Option<&'static str>) -> (Vec<Vec<String>>, BTreeMap<String, String>) {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../target/spring-di-unit-tests")
+        .join("../../../target/spring-beans-unit-tests")
         .join(format!(
             "{}-{}",
             std::process::id(),
@@ -109,7 +110,7 @@ fn orchestrate_with(inputs: Value, java_home: Option<&'static str>) -> (Vec<Vec<
     let recorded = runs.clone();
     let properties = Arc::new(Mutex::new(BTreeMap::new()));
     let started = properties.clone();
-    let definition = json!({"id":"beans","extractor":ID,"inputs":inputs});
+    let definition = json!({"id":"beans","extractor":EXTRACTOR,"inputs":inputs});
     let environment = java_home
         .map(|home| BTreeMap::from([("JAVA_HOME".to_owned(), home.to_owned())]))
         .unwrap_or_default();
@@ -131,7 +132,7 @@ fn orchestrate_with(inputs: Value, java_home: Option<&'static str>) -> (Vec<Vec<
                     let (name, value) = line.split_once('=').unwrap();
                     started.lock().unwrap().insert(name.to_owned(), value.to_owned());
                 }
-                r#"{"protocolVersion":0,"schema":"architecture/v0","entities":[],"relationships":[]}"#.into()
+                r#"{"mainClass":"com.example.App","applicationPackages":["com.example"],"beans":[]}"#.into()
             } else {
                 String::new()
             };
@@ -412,11 +413,11 @@ fn a_parameter_inserted_before_the_others_shifts_no_dependencys_identity() {
 /// The error a build that fails the way `stdout` and `stderr` say gives.
 fn failed_build(build: &'static str, stdout: &'static str, stderr: &'static str) -> String {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../target/spring-di-unit-tests")
+        .join("../../../target/spring-beans-unit-tests")
         .join(format!("{}-failed-{build}", std::process::id()));
     fs::create_dir_all(&root).unwrap();
     let root = root.canonicalize().unwrap();
-    let definition = json!({"id":"beans","extractor":ID,"inputs":{"build":build,"mainClass":"com.example.App"}});
+    let definition = json!({"id":"beans","extractor":EXTRACTOR,"inputs":{"build":build,"mainClass":"com.example.App"}});
     let cx = testing::trusted(&root, definition).with_tools(move |call| {
         Err(projections_extractor_sdk::Failure {
             message: format!("{} exited with exit status: 1", call.argv[0]),
@@ -450,12 +451,12 @@ fn a_failed_build_says_what_the_build_tool_said() {
 /// then fails, writing `helper` to stderr.
 fn failed_helper(helper: &str) -> String {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../target/spring-di-unit-tests")
+        .join("../../../target/spring-beans-unit-tests")
         .join(format!("{}-failed-helper", std::process::id()));
     fs::create_dir_all(&root).unwrap();
     let root = root.canonicalize().unwrap();
     let helper = helper.to_owned();
-    let definition = json!({"id":"beans","extractor":ID,"inputs":{"build":"gradle"}});
+    let definition = json!({"id":"beans","extractor":EXTRACTOR,"inputs":{"build":"gradle"}});
     let cx = testing::trusted(&root, definition).with_tools(move |call| {
         let argv = call.argv;
         let tool = Path::new(&argv[0]).file_stem().unwrap().to_string_lossy().into_owned();
@@ -490,7 +491,7 @@ fn a_failed_helpers_diagnosis_is_the_extractors_own_error() {
          \tat org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:1)\n\
          Caused by: java.net.ConnectException: Connection refused\n\n{}\n{diagnosis}\n\
          2026-12-08T10:00:00.100Z INFO 1 --- [ionShutdownHook] o.s.b.SpringApplicationShutdownHook : closed\n",
-        constants::FAILURE_MARKER
+        FAILURE_MARKER
     );
     assert_eq!(failed_helper(&stderr), diagnosis);
     // A helper that failed before it could diagnose anything (its JVM didn't start it) is reported as the tool's failure.
@@ -504,8 +505,5 @@ fn a_failed_helpers_diagnosis_is_the_extractors_own_error() {
 #[test]
 fn the_helper_writes_its_diagnosis_after_the_marker_the_extractor_reads() {
     let helper = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("helper/projections/spring/Constants.java")).unwrap();
-    assert!(
-        helper.contains(&format!("FAILURE_MARKER = \"{}\";", constants::FAILURE_MARKER)),
-        "{helper}"
-    );
+    assert!(helper.contains(&format!("FAILURE_MARKER = \"{}\";", FAILURE_MARKER)), "{helper}");
 }

@@ -33,7 +33,8 @@ import org.springframework.core.env.MapPropertySource;
  * <p>The main method runs under a {@link SpringApplicationHook} (the mechanism Spring
  * Boot's AOT processing uses) that makes the application non-web and eager, records
  * every dependency the bean factory resolves, and abandons the run once the context
- * is refreshed: no web server starts and no runner is called.
+ * is refreshed: no web server starts and no runner is called. It writes the bean model
+ * ({@link Composition#model}), which the extractor's passes draw.
  */
 public final class Extractor {
     private Extractor() {}
@@ -42,7 +43,7 @@ public final class Extractor {
      * The extraction's options. {@code properties} are every property the application starts with, and
      * {@code withoutServices} the defaults among them that keep it from starting or reaching its services.
      */
-    record Options(String mainClass, String include, List<Path> classes, Map<String, Object> properties,
+    record Options(String mainClass, List<Path> classes, Map<String, Object> properties,
             Map<String, Object> withoutServices, List<String> arguments) {}
 
     public static void main(String[] args) throws Exception {
@@ -77,21 +78,19 @@ public final class Extractor {
 
     static Options options(String[] args) throws IOException {
         String mainClass = null;
-        String include = "application";
         List<Path> classes = new ArrayList<>();
         Map<String, Object> properties = new LinkedHashMap<>();
         Map<String, Object> withoutServices = new LinkedHashMap<>();
         for (int index = 0; index < args.length; index++) {
             switch (args[index]) {
                 case "--main-class" -> mainClass = args[++index];
-                case "--include" -> include = args[++index];
                 case "--classes" -> classes.add(Path.of(args[++index]));
                 case "--properties" -> read(Path.of(args[++index]), properties);
                 case "--without-services" -> read(Path.of(args[++index]), withoutServices);
                 default -> throw new IllegalArgumentException("Unknown argument " + args[index]);
             }
         }
-        return new Options(mainClass, include, classes, properties, withoutServices, List.of());
+        return new Options(mainClass, classes, properties, withoutServices, List.of());
     }
 
     /** Reads a file of {@code name=value} lines into {@code properties}. */
@@ -179,7 +178,7 @@ public final class Extractor {
             throw new Failure("The application replaced Spring Boot's application context factory; spring-di needs its own to record dependency resolution");
         }
         try {
-            return Json.write(new Composition(factory, application, options).extraction());
+            return Json.write(new Composition(factory, application).model());
         } finally {
             try { context.close(); } catch (RuntimeException ignored) { /* Shutdown failures do not change the composition. */ }
         }

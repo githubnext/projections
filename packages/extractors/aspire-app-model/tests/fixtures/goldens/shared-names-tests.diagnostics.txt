@@ -1,0 +1,1 @@
+1 AppHost calls couldn't be resolved statically; they are listed in metadata.unresolved

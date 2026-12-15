@@ -103,9 +103,9 @@ test('a measurement waits for the frame to arrive at its height however late, ne
 
 /**
  * Chrome can stop delivering a sandboxed frame's size to its document for good: the frame's element is laid out at its
- * new height while its document keeps the old one until the frame is hidden and shown again (see `reshow` in the
- * Inspector's stage). Here a frame's document hears only its first resize, and the height it was given only once the
- * stage has hidden the frame.
+ * new height while its document keeps the old one until the frame is hidden and shown again (see `frameStallMachine`
+ * in the Inspector's fixtures). Here a frame's document hears only its first resize, and the height it was given only
+ * once the stage has hidden the frame.
  */
 async function stallResizes(page: Page): Promise<void> {
   await page.addInitScript(() => {

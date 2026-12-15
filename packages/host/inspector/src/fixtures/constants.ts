@@ -3,7 +3,8 @@ export const PROBE_ANSWER_MS = 10_000
 
 /**
  * How long a renderer's frame may be laid out at a height its document doesn't have before the stage shows it again,
- * ms (see `reshow` in stage.ts). A busy machine delivers a resize within this; Chrome sometimes never does.
+ * ms (see `frameStallMachine` in frame-stall.ts). A busy machine delivers a resize within this; Chrome sometimes never
+ * does.
  */
 export const FRAME_STALL_MS = 3000
 

@@ -52,7 +52,9 @@ complete example its extension conformance test runs.
 built-in writes for each fixture and input in `tests/fixtures/goldens`, byte for
 byte, and the facts the `dotnet-services` conformance test reads. It builds and
 runs the fixtures' applications, so it runs only with the native .NET suites
-selected and a .NET 8 SDK:
+selected. The goldens are written with the .NET SDK CI's Linux runner has, .NET
+11: the helper runs on the latest runtime installed, and what the hosts'
+frameworks register is that runtime's.
 
 ```sh
 PROJECTIONS_NATIVE_DOTNET=1 cargo test -p projections-extractor-dotnet-di --test output
@@ -61,4 +63,4 @@ PROJECTIONS_NATIVE_DOTNET=1 cargo test -p projections-extractor-dotnet-di --test
 The fixtures' packages are restored once from `PROJECTIONS_NUGET_SOURCE`
 (default the package feed proxy CI uses); extraction then restores only from
 that cache. `PROJECTIONS_UPDATE_GOLDEN=1` rewrites the goldens, for example when
-a .NET servicing release changes what its frameworks register.
+a .NET release changes what its frameworks register.

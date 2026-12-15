@@ -153,6 +153,16 @@
     {
       "confidence": "authoritative",
       "data": {
+        "type": "Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.ContentEncodingNegotiationMatcherPolicy"
+      },
+      "evidence": [],
+      "id": "implementation:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.ContentEncodingNegotiationMatcherPolicy",
+      "kind": "implementation",
+      "label": "Microsoft.AspNetCore.Routing.Matching.ContentEncodingNegotiationMatcherPolicy"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
         "type": "Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.DataSourceDependentMatcher+Lifetime"
       },
       "evidence": [],
@@ -273,6 +283,16 @@
     {
       "confidence": "authoritative",
       "data": {
+        "type": "Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics"
+      },
+      "evidence": [],
+      "id": "implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics",
+      "kind": "implementation",
+      "label": "Microsoft.AspNetCore.MemoryPoolMetrics"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
         "type": "Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.HttpsConfigurationService"
       },
       "evidence": [],
@@ -313,6 +333,16 @@
     {
       "confidence": "authoritative",
       "data": {
+        "type": "Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory"
+      },
+      "evidence": [],
+      "id": "implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory",
+      "kind": "implementation",
+      "label": "Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
         "type": "Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerImpl"
       },
       "evidence": [],
@@ -323,12 +353,32 @@
     {
       "confidence": "authoritative",
       "data": {
+        "type": "Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Internal.DefaultSimpleMemoryPoolFactory"
+      },
+      "evidence": [],
+      "id": "implementation:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Internal.DefaultSimpleMemoryPoolFactory",
+      "kind": "implementation",
+      "label": "Microsoft.AspNetCore.Server.Kestrel.Internal.DefaultSimpleMemoryPoolFactory"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
         "type": "Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportFactory"
       },
       "evidence": [],
       "id": "implementation:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportFactory",
       "kind": "implementation",
       "label": "Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportFactory"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "type": "Microsoft.AspNetCore:Microsoft.AspNetCore.Antiforgery.DefaultCsrfProtection"
+      },
+      "evidence": [],
+      "id": "implementation:Microsoft.AspNetCore:Microsoft.AspNetCore.Antiforgery.DefaultCsrfProtection",
+      "kind": "implementation",
+      "label": "Microsoft.AspNetCore.Antiforgery.DefaultCsrfProtection"
     },
     {
       "confidence": "authoritative",
@@ -968,6 +1018,43 @@
       "confidence": "authoritative",
       "data": {
         "key": "unkeyed",
+        "type": "Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory`1[System.Private.CoreLib:System.Byte]"
+      },
+      "evidence": [],
+      "id": "service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory`1[System.Private.CoreLib:System.Byte]:unkeyed",
+      "kind": "service",
+      "label": "Microsoft.AspNetCore.Connections.IMemoryPoolFactory`1[System.Byte]"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "implementation": "Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Internal.DefaultSimpleMemoryPoolFactory",
+        "keyed": false,
+        "lifetime": "Singleton",
+        "registrationKind": "type"
+      },
+      "evidence": [],
+      "id": "service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory`1[System.Private.CoreLib:System.Byte]:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Internal.DefaultSimpleMemoryPoolFactory",
+      "kind": "registration",
+      "label": "IMemoryPoolFactory`1: DefaultSimpleMemoryPoolFactory"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "factory": "lambda in WebHostBuilderKestrelExtensions.UseKestrelCore",
+        "keyed": false,
+        "lifetime": "Singleton",
+        "registrationKind": "factory"
+      },
+      "evidence": [],
+      "id": "service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory`1[System.Private.CoreLib:System.Byte]:unkeyed:registration:factory:Microsoft.AspNetCore.Server.Kestrel:Microsoft.AspNetCore.Hosting.WebHostBuilderKestrelExtensions::UseKestrelCore:lambda",
+      "kind": "registration",
+      "label": "IMemoryPoolFactory`1: lambda in WebHostBuilderKestrelExtensions.UseKestrelCore"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "key": "unkeyed",
         "type": "Microsoft.AspNetCore.Hosting.Abstractions:Microsoft.AspNetCore.Hosting.IApplicationLifetime"
       },
       "evidence": [],
@@ -1144,6 +1231,30 @@
       "id": "service:Microsoft.AspNetCore.Hosting:Microsoft.AspNetCore.Hosting.HostingMetrics:unkeyed:registration:Microsoft.AspNetCore.Hosting:Microsoft.AspNetCore.Hosting.HostingMetrics",
       "kind": "registration",
       "label": "HostingMetrics: HostingMetrics"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "key": "unkeyed",
+        "type": "Microsoft.AspNetCore.Http.Abstractions:Microsoft.AspNetCore.Antiforgery.ICsrfProtection"
+      },
+      "evidence": [],
+      "id": "service:Microsoft.AspNetCore.Http.Abstractions:Microsoft.AspNetCore.Antiforgery.ICsrfProtection:unkeyed",
+      "kind": "service",
+      "label": "Microsoft.AspNetCore.Antiforgery.ICsrfProtection"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "implementation": "Microsoft.AspNetCore:Microsoft.AspNetCore.Antiforgery.DefaultCsrfProtection",
+        "keyed": false,
+        "lifetime": "Singleton",
+        "registrationKind": "type"
+      },
+      "evidence": [],
+      "id": "service:Microsoft.AspNetCore.Http.Abstractions:Microsoft.AspNetCore.Antiforgery.ICsrfProtection:unkeyed:registration:Microsoft.AspNetCore:Microsoft.AspNetCore.Antiforgery.DefaultCsrfProtection",
+      "kind": "registration",
+      "label": "ICsrfProtection: DefaultCsrfProtection"
     },
     {
       "confidence": "authoritative",
@@ -1384,6 +1495,19 @@
       "id": "service:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.MatcherPolicy:unkeyed:registration:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.AcceptsMatcherPolicy",
       "kind": "registration",
       "label": "MatcherPolicy: AcceptsMatcherPolicy"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "implementation": "Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.ContentEncodingNegotiationMatcherPolicy",
+        "keyed": false,
+        "lifetime": "Singleton",
+        "registrationKind": "type"
+      },
+      "evidence": [],
+      "id": "service:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.MatcherPolicy:unkeyed:registration:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.ContentEncodingNegotiationMatcherPolicy",
+      "kind": "registration",
+      "label": "MatcherPolicy: ContentEncodingNegotiationMatcherPolicy"
     },
     {
       "confidence": "authoritative",
@@ -1679,6 +1803,30 @@
       "confidence": "authoritative",
       "data": {
         "key": "unkeyed",
+        "type": "Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics"
+      },
+      "evidence": [],
+      "id": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics:unkeyed",
+      "kind": "service",
+      "label": "Microsoft.AspNetCore.MemoryPoolMetrics"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "implementation": "Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics",
+        "keyed": false,
+        "lifetime": "Singleton",
+        "registrationKind": "type"
+      },
+      "evidence": [],
+      "id": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics",
+      "kind": "registration",
+      "label": "MemoryPoolMetrics: MemoryPoolMetrics"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "key": "unkeyed",
         "type": "Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.HttpsConfigurationService+IInitializer"
       },
       "evidence": [],
@@ -1727,6 +1875,30 @@
       "confidence": "authoritative",
       "data": {
         "key": "unkeyed",
+        "type": "Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.IHeartbeatHandler"
+      },
+      "evidence": [],
+      "id": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.IHeartbeatHandler:unkeyed",
+      "kind": "service",
+      "label": "Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.IHeartbeatHandler"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "factory": "lambda in WebHostBuilderKestrelExtensions.UseKestrelCore",
+        "keyed": false,
+        "lifetime": "Singleton",
+        "registrationKind": "factory"
+      },
+      "evidence": [],
+      "id": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.IHeartbeatHandler:unkeyed:registration:factory:Microsoft.AspNetCore.Server.Kestrel:Microsoft.AspNetCore.Hosting.WebHostBuilderKestrelExtensions::UseKestrelCore:lambda",
+      "kind": "registration",
+      "label": "IHeartbeatHandler: lambda in WebHostBuilderKestrelExtensions.UseKestrelCore"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "key": "unkeyed",
         "type": "Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.KestrelMetrics"
       },
       "evidence": [],
@@ -1746,6 +1918,30 @@
       "id": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.KestrelMetrics:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.KestrelMetrics",
       "kind": "registration",
       "label": "KestrelMetrics: KestrelMetrics"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "key": "unkeyed",
+        "type": "Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory"
+      },
+      "evidence": [],
+      "id": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory:unkeyed",
+      "kind": "service",
+      "label": "Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "implementation": "Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory",
+        "keyed": false,
+        "lifetime": "Singleton",
+        "registrationKind": "type"
+      },
+      "evidence": [],
+      "id": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory",
+      "kind": "registration",
+      "label": "PinnedBlockMemoryPoolFactory: PinnedBlockMemoryPoolFactory"
     },
     {
       "confidence": "authoritative",
@@ -2642,6 +2838,30 @@
       "id": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.AspNetCore.Server.Kestrel.Transport.Quic:Microsoft.AspNetCore.Server.Kestrel.Transport.Quic.QuicTransportOptions]:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.ConfigureNamedOptions`1[Microsoft.AspNetCore.Server.Kestrel.Transport.Quic:Microsoft.AspNetCore.Server.Kestrel.Transport.Quic.QuicTransportOptions]",
       "kind": "registration",
       "label": "IConfigureOptions`1: ConfigureNamedOptions`1"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "key": "unkeyed",
+        "type": "Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportOptions]"
+      },
+      "evidence": [],
+      "id": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportOptions]:unkeyed",
+      "kind": "service",
+      "label": "Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportOptions]"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "factory": "lambda in OptionsBuilder<SocketTransportOptions>.Configure<IMemoryPoolFactory<byte>>",
+        "keyed": false,
+        "lifetime": "Transient",
+        "registrationKind": "factory"
+      },
+      "evidence": [],
+      "id": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder`1[Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportOptions]::Configure<Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory`1[System.Private.CoreLib:System.Byte]>:lambda",
+      "kind": "registration",
+      "label": "IConfigureOptions`1: lambda in OptionsBuilder<SocketTransportOptions>.Configure<IMemoryPoolFactory<byte>>"
     },
     {
       "confidence": "authoritative",
@@ -4050,6 +4270,18 @@
       "data": {
         "collection": false,
         "optional": false,
+        "parameter": "meterFactory"
+      },
+      "from": "implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics",
+      "id": "edge:dependsOn:[\"implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics\",\"service:System.Diagnostics.DiagnosticSource:System.Diagnostics.Metrics.IMeterFactory:unkeyed\",\"meterFactory\"]",
+      "kind": "dependsOn",
+      "to": "service:System.Diagnostics.DiagnosticSource:System.Diagnostics.Metrics.IMeterFactory:unkeyed"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "collection": false,
+        "optional": false,
         "parameter": "initializer"
       },
       "from": "implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.HttpsConfigurationService",
@@ -4104,6 +4336,30 @@
       "id": "edge:dependsOn:[\"implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.KestrelMetrics\",\"service:System.Diagnostics.DiagnosticSource:System.Diagnostics.Metrics.IMeterFactory:unkeyed\",\"meterFactory\"]",
       "kind": "dependsOn",
       "to": "service:System.Diagnostics.DiagnosticSource:System.Diagnostics.Metrics.IMeterFactory:unkeyed"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "collection": false,
+        "optional": false,
+        "parameter": "metrics"
+      },
+      "from": "implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory",
+      "id": "edge:dependsOn:[\"implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory\",\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics:unkeyed\",\"metrics\"]",
+      "kind": "dependsOn",
+      "to": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics:unkeyed"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "collection": false,
+        "optional": true,
+        "parameter": "logger"
+      },
+      "from": "implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory",
+      "id": "edge:dependsOn:[\"implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory\",\"service:Microsoft.Extensions.Logging.Abstractions:Microsoft.Extensions.Logging.ILogger\\u00601:unkeyed\",\"logger\"]",
+      "kind": "dependsOn",
+      "to": "service:Microsoft.Extensions.Logging.Abstractions:Microsoft.Extensions.Logging.ILogger`1:unkeyed"
     },
     {
       "confidence": "derived",
@@ -4524,6 +4780,14 @@
     {
       "confidence": "authoritative",
       "data": {},
+      "from": "service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory`1[System.Private.CoreLib:System.Byte]:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Internal.DefaultSimpleMemoryPoolFactory",
+      "id": "edge:implements:[\"service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory\\u00601[System.Private.CoreLib:System.Byte]:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Internal.DefaultSimpleMemoryPoolFactory\",\"implementation:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Internal.DefaultSimpleMemoryPoolFactory\"]",
+      "kind": "implements",
+      "to": "implementation:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Internal.DefaultSimpleMemoryPoolFactory"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
       "from": "service:Microsoft.AspNetCore.Hosting.Abstractions:Microsoft.AspNetCore.Hosting.IApplicationLifetime:unkeyed:registration:Microsoft.AspNetCore.Hosting:Microsoft.AspNetCore.Hosting.GenericWebHostApplicationLifetime",
       "id": "edge:implements:[\"service:Microsoft.AspNetCore.Hosting.Abstractions:Microsoft.AspNetCore.Hosting.IApplicationLifetime:unkeyed:registration:Microsoft.AspNetCore.Hosting:Microsoft.AspNetCore.Hosting.GenericWebHostApplicationLifetime\",\"implementation:Microsoft.AspNetCore.Hosting:Microsoft.AspNetCore.Hosting.GenericWebHostApplicationLifetime\"]",
       "kind": "implements",
@@ -4584,6 +4848,14 @@
       "id": "edge:implements:[\"service:Microsoft.AspNetCore.Hosting:Microsoft.AspNetCore.Hosting.HostingMetrics:unkeyed:registration:Microsoft.AspNetCore.Hosting:Microsoft.AspNetCore.Hosting.HostingMetrics\",\"implementation:Microsoft.AspNetCore.Hosting:Microsoft.AspNetCore.Hosting.HostingMetrics\"]",
       "kind": "implements",
       "to": "implementation:Microsoft.AspNetCore.Hosting:Microsoft.AspNetCore.Hosting.HostingMetrics"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "service:Microsoft.AspNetCore.Http.Abstractions:Microsoft.AspNetCore.Antiforgery.ICsrfProtection:unkeyed:registration:Microsoft.AspNetCore:Microsoft.AspNetCore.Antiforgery.DefaultCsrfProtection",
+      "id": "edge:implements:[\"service:Microsoft.AspNetCore.Http.Abstractions:Microsoft.AspNetCore.Antiforgery.ICsrfProtection:unkeyed:registration:Microsoft.AspNetCore:Microsoft.AspNetCore.Antiforgery.DefaultCsrfProtection\",\"implementation:Microsoft.AspNetCore:Microsoft.AspNetCore.Antiforgery.DefaultCsrfProtection\"]",
+      "kind": "implements",
+      "to": "implementation:Microsoft.AspNetCore:Microsoft.AspNetCore.Antiforgery.DefaultCsrfProtection"
     },
     {
       "confidence": "authoritative",
@@ -4656,6 +4928,14 @@
       "id": "edge:implements:[\"service:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.MatcherPolicy:unkeyed:registration:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.AcceptsMatcherPolicy\",\"implementation:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.AcceptsMatcherPolicy\"]",
       "kind": "implements",
       "to": "implementation:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.AcceptsMatcherPolicy"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "service:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.MatcherPolicy:unkeyed:registration:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.ContentEncodingNegotiationMatcherPolicy",
+      "id": "edge:implements:[\"service:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.MatcherPolicy:unkeyed:registration:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.ContentEncodingNegotiationMatcherPolicy\",\"implementation:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.ContentEncodingNegotiationMatcherPolicy\"]",
+      "kind": "implements",
+      "to": "implementation:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.ContentEncodingNegotiationMatcherPolicy"
     },
     {
       "confidence": "authoritative",
@@ -4748,6 +5028,14 @@
     {
       "confidence": "authoritative",
       "data": {},
+      "from": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics",
+      "id": "edge:implements:[\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics\",\"implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics\"]",
+      "kind": "implements",
+      "to": "implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
       "from": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.HttpsConfigurationService+IInitializer:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.HttpsConfigurationService+Initializer",
       "id": "edge:implements:[\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.HttpsConfigurationService\\u002BIInitializer:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.HttpsConfigurationService\\u002BInitializer\",\"implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.HttpsConfigurationService\\u002BInitializer\"]",
       "kind": "implements",
@@ -4768,6 +5056,14 @@
       "id": "edge:implements:[\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.KestrelMetrics:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.KestrelMetrics\",\"implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.KestrelMetrics\"]",
       "kind": "implements",
       "to": "implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.KestrelMetrics"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory",
+      "id": "edge:implements:[\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory\",\"implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory\"]",
+      "kind": "implements",
+      "to": "implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory"
     },
     {
       "confidence": "authoritative",
@@ -5328,6 +5624,26 @@
       "data": {
         "ordinal": 0
       },
+      "from": "service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory`1[System.Private.CoreLib:System.Byte]:unkeyed",
+      "id": "edge:registration:[\"service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory\\u00601[System.Private.CoreLib:System.Byte]:unkeyed\",\"service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory\\u00601[System.Private.CoreLib:System.Byte]:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Internal.DefaultSimpleMemoryPoolFactory\"]",
+      "kind": "registration",
+      "to": "service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory`1[System.Private.CoreLib:System.Byte]:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Internal.DefaultSimpleMemoryPoolFactory"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 1
+      },
+      "from": "service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory`1[System.Private.CoreLib:System.Byte]:unkeyed",
+      "id": "edge:registration:[\"service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory\\u00601[System.Private.CoreLib:System.Byte]:unkeyed\",\"service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory\\u00601[System.Private.CoreLib:System.Byte]:unkeyed:registration:factory:Microsoft.AspNetCore.Server.Kestrel:Microsoft.AspNetCore.Hosting.WebHostBuilderKestrelExtensions::UseKestrelCore:lambda\"]",
+      "kind": "registration",
+      "to": "service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory`1[System.Private.CoreLib:System.Byte]:unkeyed:registration:factory:Microsoft.AspNetCore.Server.Kestrel:Microsoft.AspNetCore.Hosting.WebHostBuilderKestrelExtensions::UseKestrelCore:lambda"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Microsoft.AspNetCore.Hosting.Abstractions:Microsoft.AspNetCore.Hosting.IApplicationLifetime:unkeyed",
       "id": "edge:registration:[\"service:Microsoft.AspNetCore.Hosting.Abstractions:Microsoft.AspNetCore.Hosting.IApplicationLifetime:unkeyed\",\"service:Microsoft.AspNetCore.Hosting.Abstractions:Microsoft.AspNetCore.Hosting.IApplicationLifetime:unkeyed:registration:Microsoft.AspNetCore.Hosting:Microsoft.AspNetCore.Hosting.GenericWebHostApplicationLifetime\"]",
       "kind": "registration",
@@ -5402,6 +5718,16 @@
       "id": "edge:registration:[\"service:Microsoft.AspNetCore.Hosting:Microsoft.AspNetCore.Hosting.HostingMetrics:unkeyed\",\"service:Microsoft.AspNetCore.Hosting:Microsoft.AspNetCore.Hosting.HostingMetrics:unkeyed:registration:Microsoft.AspNetCore.Hosting:Microsoft.AspNetCore.Hosting.HostingMetrics\"]",
       "kind": "registration",
       "to": "service:Microsoft.AspNetCore.Hosting:Microsoft.AspNetCore.Hosting.HostingMetrics:unkeyed:registration:Microsoft.AspNetCore.Hosting:Microsoft.AspNetCore.Hosting.HostingMetrics"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 0
+      },
+      "from": "service:Microsoft.AspNetCore.Http.Abstractions:Microsoft.AspNetCore.Antiforgery.ICsrfProtection:unkeyed",
+      "id": "edge:registration:[\"service:Microsoft.AspNetCore.Http.Abstractions:Microsoft.AspNetCore.Antiforgery.ICsrfProtection:unkeyed\",\"service:Microsoft.AspNetCore.Http.Abstractions:Microsoft.AspNetCore.Antiforgery.ICsrfProtection:unkeyed:registration:Microsoft.AspNetCore:Microsoft.AspNetCore.Antiforgery.DefaultCsrfProtection\"]",
+      "kind": "registration",
+      "to": "service:Microsoft.AspNetCore.Http.Abstractions:Microsoft.AspNetCore.Antiforgery.ICsrfProtection:unkeyed:registration:Microsoft.AspNetCore:Microsoft.AspNetCore.Antiforgery.DefaultCsrfProtection"
     },
     {
       "confidence": "authoritative",
@@ -5502,6 +5828,16 @@
       "id": "edge:registration:[\"service:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.MatcherPolicy:unkeyed\",\"service:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.MatcherPolicy:unkeyed:registration:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.AcceptsMatcherPolicy\"]",
       "kind": "registration",
       "to": "service:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.MatcherPolicy:unkeyed:registration:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.AcceptsMatcherPolicy"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 3
+      },
+      "from": "service:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.MatcherPolicy:unkeyed",
+      "id": "edge:registration:[\"service:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.MatcherPolicy:unkeyed\",\"service:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.MatcherPolicy:unkeyed:registration:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.ContentEncodingNegotiationMatcherPolicy\"]",
+      "kind": "registration",
+      "to": "service:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.MatcherPolicy:unkeyed:registration:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.ContentEncodingNegotiationMatcherPolicy"
     },
     {
       "confidence": "authoritative",
@@ -5638,6 +5974,16 @@
       "data": {
         "ordinal": 0
       },
+      "from": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics:unkeyed",
+      "id": "edge:registration:[\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics:unkeyed\",\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics\"]",
+      "kind": "registration",
+      "to": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.HttpsConfigurationService+IInitializer:unkeyed",
       "id": "edge:registration:[\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.HttpsConfigurationService\\u002BIInitializer:unkeyed\",\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.HttpsConfigurationService\\u002BIInitializer:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.HttpsConfigurationService\\u002BInitializer\"]",
       "kind": "registration",
@@ -5658,10 +6004,30 @@
       "data": {
         "ordinal": 0
       },
+      "from": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.IHeartbeatHandler:unkeyed",
+      "id": "edge:registration:[\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.IHeartbeatHandler:unkeyed\",\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.IHeartbeatHandler:unkeyed:registration:factory:Microsoft.AspNetCore.Server.Kestrel:Microsoft.AspNetCore.Hosting.WebHostBuilderKestrelExtensions::UseKestrelCore:lambda\"]",
+      "kind": "registration",
+      "to": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.IHeartbeatHandler:unkeyed:registration:factory:Microsoft.AspNetCore.Server.Kestrel:Microsoft.AspNetCore.Hosting.WebHostBuilderKestrelExtensions::UseKestrelCore:lambda"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.KestrelMetrics:unkeyed",
       "id": "edge:registration:[\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.KestrelMetrics:unkeyed\",\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.KestrelMetrics:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.KestrelMetrics\"]",
       "kind": "registration",
       "to": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.KestrelMetrics:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.KestrelMetrics"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 0
+      },
+      "from": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory:unkeyed",
+      "id": "edge:registration:[\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory:unkeyed\",\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory\"]",
+      "kind": "registration",
+      "to": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory"
     },
     {
       "confidence": "authoritative",
@@ -6072,6 +6438,16 @@
       "id": "edge:registration:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions\\u00601[Microsoft.AspNetCore.Server.Kestrel.Transport.Quic:Microsoft.AspNetCore.Server.Kestrel.Transport.Quic.QuicTransportOptions]:unkeyed\",\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions\\u00601[Microsoft.AspNetCore.Server.Kestrel.Transport.Quic:Microsoft.AspNetCore.Server.Kestrel.Transport.Quic.QuicTransportOptions]:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.ConfigureNamedOptions\\u00601[Microsoft.AspNetCore.Server.Kestrel.Transport.Quic:Microsoft.AspNetCore.Server.Kestrel.Transport.Quic.QuicTransportOptions]\"]",
       "kind": "registration",
       "to": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.AspNetCore.Server.Kestrel.Transport.Quic:Microsoft.AspNetCore.Server.Kestrel.Transport.Quic.QuicTransportOptions]:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.ConfigureNamedOptions`1[Microsoft.AspNetCore.Server.Kestrel.Transport.Quic:Microsoft.AspNetCore.Server.Kestrel.Transport.Quic.QuicTransportOptions]"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 0
+      },
+      "from": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportOptions]:unkeyed",
+      "id": "edge:registration:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions\\u00601[Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportOptions]:unkeyed\",\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions\\u00601[Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder\\u00601[Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportOptions]::Configure\\u003CMicrosoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory\\u00601[System.Private.CoreLib:System.Byte]\\u003E:lambda\"]",
+      "kind": "registration",
+      "to": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder`1[Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportOptions]::Configure<Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory`1[System.Private.CoreLib:System.Byte]>:lambda"
     },
     {
       "confidence": "authoritative",

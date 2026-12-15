@@ -1221,6 +1221,30 @@
       "confidence": "authoritative",
       "data": {
         "key": "unkeyed",
+        "type": "Microsoft.Extensions.Options:Microsoft.Extensions.Options.IAsyncStartupValidator"
+      },
+      "evidence": [],
+      "id": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IAsyncStartupValidator:unkeyed",
+      "kind": "service",
+      "label": "Microsoft.Extensions.Options.IAsyncStartupValidator"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "factory": "lambda in OptionsBuilderExtensions.ValidateOnStart<MetricsServiceExtensions.NoOpOptions>",
+        "keyed": false,
+        "lifetime": "Singleton",
+        "registrationKind": "factory"
+      },
+      "evidence": [],
+      "id": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IAsyncStartupValidator:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.DependencyInjection.OptionsBuilderExtensions::ValidateOnStart<Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions>:lambda",
+      "kind": "registration",
+      "label": "IAsyncStartupValidator: lambda in OptionsBuilderExtensions.ValidateOnStart<MetricsServiceExtensions.NoOpOptions>"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "key": "unkeyed",
         "type": "Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.Extensions.Diagnostics.Abstractions:Microsoft.Extensions.Diagnostics.Metrics.MetricsOptions]"
       },
       "evidence": [],
@@ -1473,28 +1497,28 @@
     {
       "confidence": "authoritative",
       "data": {
-        "factory": "lambda in OptionsBuilder<StartupValidatorOptions>.Configure<IOptionsMonitor<MetricsServiceExtensions.NoOpOptions>>",
+        "factory": "lambda in OptionsBuilder<StartupValidatorOptions>.Configure<IOptions<MetricsServiceExtensions.NoOpOptions>, IOptionsMonitor<MetricsServiceExtensions.NoOpOptions>, IOptionsFactory<MetricsServiceExtensions.NoOpOptions>, IOptionsMonitorCache<MetricsServiceExtensions.NoOpOptions>>",
         "keyed": false,
         "lifetime": "Transient",
         "registrationKind": "factory"
       },
       "evidence": [],
-      "id": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]::Configure<Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitor`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions]>:lambda",
+      "id": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]::Configure<Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptions`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitor`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsFactory`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitorCache`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions]>:lambda",
       "kind": "registration",
-      "label": "IConfigureOptions`1: lambda in OptionsBuilder<StartupValidatorOptions>.Configure<IOptionsMonitor<MetricsServiceExtensions.NoOpOptions>>"
+      "label": "IConfigureOptions`1: lambda in OptionsBuilder<StartupValidatorOptions>.Configure<IOptions<MetricsServiceExtensions.NoOpOptions>, IOptionsMonitor<MetricsServiceExtensions.NoOpOptions>, IOptionsFactory<MetricsServiceExtensions.NoOpOptions>, IOptionsMonitorCache<MetricsServiceExtensions.NoOpOptions>>"
     },
     {
       "confidence": "authoritative",
       "data": {
-        "factory": "lambda in OptionsBuilder<StartupValidatorOptions>.Configure<IOptionsMonitor<MetricsServiceExtensions.NoOpOptions>> #2",
+        "factory": "lambda in OptionsBuilder<StartupValidatorOptions>.Configure<IOptions<MetricsServiceExtensions.NoOpOptions>, IOptionsMonitor<MetricsServiceExtensions.NoOpOptions>, IOptionsFactory<MetricsServiceExtensions.NoOpOptions>, IOptionsMonitorCache<MetricsServiceExtensions.NoOpOptions>> #2",
         "keyed": false,
         "lifetime": "Transient",
         "registrationKind": "factory"
       },
       "evidence": [],
-      "id": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]::Configure<Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitor`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions]>:lambda#2",
+      "id": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]::Configure<Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptions`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitor`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsFactory`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitorCache`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions]>:lambda#2",
       "kind": "registration",
-      "label": "IConfigureOptions`1: lambda in OptionsBuilder<StartupValidatorOptions>.Configure<IOptionsMonitor<MetricsServiceExtensions.NoOpOptions>> #2"
+      "label": "IConfigureOptions`1: lambda in OptionsBuilder<StartupValidatorOptions>.Configure<IOptions<MetricsServiceExtensions.NoOpOptions>, IOptionsMonitor<MetricsServiceExtensions.NoOpOptions>, IOptionsFactory<MetricsServiceExtensions.NoOpOptions>, IOptionsMonitorCache<MetricsServiceExtensions.NoOpOptions>> #2"
     },
     {
       "confidence": "authoritative",
@@ -1787,28 +1811,39 @@
     {
       "confidence": "authoritative",
       "data": {
-        "implementation": "Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator",
+        "factory": "lambda in OptionsBuilderExtensions.ValidateOnStart<MetricsServiceExtensions.NoOpOptions>",
         "keyed": false,
-        "lifetime": "Transient",
-        "registrationKind": "type"
+        "lifetime": "Singleton",
+        "registrationKind": "factory"
       },
       "evidence": [],
-      "id": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator",
+      "id": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.DependencyInjection.OptionsBuilderExtensions::ValidateOnStart<Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions>:lambda",
       "kind": "registration",
-      "label": "IStartupValidator: StartupValidator"
+      "label": "IStartupValidator: lambda in OptionsBuilderExtensions.ValidateOnStart<MetricsServiceExtensions.NoOpOptions>"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "key": "unkeyed",
+        "type": "Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator"
+      },
+      "evidence": [],
+      "id": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator:unkeyed",
+      "kind": "service",
+      "label": "Microsoft.Extensions.Options.StartupValidator"
     },
     {
       "confidence": "authoritative",
       "data": {
         "implementation": "Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator",
         "keyed": false,
-        "lifetime": "Transient",
+        "lifetime": "Singleton",
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator#2",
+      "id": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator",
       "kind": "registration",
-      "label": "IStartupValidator: StartupValidator#2"
+      "label": "StartupValidator: StartupValidator"
     },
     {
       "confidence": "authoritative",
@@ -2603,16 +2638,8 @@
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator",
-      "id": "edge:implements:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator\",\"implementation:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator\"]",
-      "kind": "implements",
-      "to": "implementation:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {},
-      "from": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator#2",
-      "id": "edge:implements:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator#2\",\"implementation:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator\"]",
+      "from": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator",
+      "id": "edge:implements:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator\",\"implementation:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator\"]",
       "kind": "implements",
       "to": "implementation:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator"
     },
@@ -2959,6 +2986,16 @@
       "data": {
         "ordinal": 0
       },
+      "from": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IAsyncStartupValidator:unkeyed",
+      "id": "edge:registration:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IAsyncStartupValidator:unkeyed\",\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IAsyncStartupValidator:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.DependencyInjection.OptionsBuilderExtensions::ValidateOnStart\\u003CMicrosoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions\\u002BNoOpOptions\\u003E:lambda\"]",
+      "kind": "registration",
+      "to": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IAsyncStartupValidator:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.DependencyInjection.OptionsBuilderExtensions::ValidateOnStart<Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions>:lambda"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 0
+      },
       "from": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.Extensions.Diagnostics.Abstractions:Microsoft.Extensions.Diagnostics.Metrics.MetricsOptions]:unkeyed",
       "id": "edge:registration:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions\\u00601[Microsoft.Extensions.Diagnostics.Abstractions:Microsoft.Extensions.Diagnostics.Metrics.MetricsOptions]:unkeyed\",\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions\\u00601[Microsoft.Extensions.Diagnostics.Abstractions:Microsoft.Extensions.Diagnostics.Metrics.MetricsOptions]:unkeyed:registration:Microsoft.Extensions.Diagnostics:Microsoft.Extensions.Diagnostics.Metrics.Configuration.MetricsConfigureOptions\"]",
       "kind": "registration",
@@ -3070,9 +3107,9 @@
         "ordinal": 0
       },
       "from": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed",
-      "id": "edge:registration:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions\\u00601[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed\",\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions\\u00601[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder\\u00601[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]::Configure\\u003CMicrosoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitor\\u00601[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions\\u002BNoOpOptions]\\u003E:lambda\"]",
+      "id": "edge:registration:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions\\u00601[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed\",\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions\\u00601[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder\\u00601[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]::Configure\\u003CMicrosoft.Extensions.Options:Microsoft.Extensions.Options.IOptions\\u00601[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions\\u002BNoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitor\\u00601[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions\\u002BNoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsFactory\\u00601[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions\\u002BNoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitorCache\\u00601[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions\\u002BNoOpOptions]\\u003E:lambda\"]",
       "kind": "registration",
-      "to": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]::Configure<Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitor`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions]>:lambda"
+      "to": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]::Configure<Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptions`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitor`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsFactory`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitorCache`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions]>:lambda"
     },
     {
       "confidence": "authoritative",
@@ -3080,9 +3117,9 @@
         "ordinal": 1
       },
       "from": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed",
-      "id": "edge:registration:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions\\u00601[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed\",\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions\\u00601[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder\\u00601[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]::Configure\\u003CMicrosoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitor\\u00601[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions\\u002BNoOpOptions]\\u003E:lambda#2\"]",
+      "id": "edge:registration:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions\\u00601[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed\",\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions\\u00601[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder\\u00601[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]::Configure\\u003CMicrosoft.Extensions.Options:Microsoft.Extensions.Options.IOptions\\u00601[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions\\u002BNoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitor\\u00601[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions\\u002BNoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsFactory\\u00601[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions\\u002BNoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitorCache\\u00601[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions\\u002BNoOpOptions]\\u003E:lambda#2\"]",
       "kind": "registration",
-      "to": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]::Configure<Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitor`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions]>:lambda#2"
+      "to": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]::Configure<Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptions`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitor`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsFactory`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitorCache`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions]>:lambda#2"
     },
     {
       "confidence": "authoritative",
@@ -3210,19 +3247,19 @@
         "ordinal": 0
       },
       "from": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed",
-      "id": "edge:registration:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed\",\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator\"]",
+      "id": "edge:registration:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed\",\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.DependencyInjection.OptionsBuilderExtensions::ValidateOnStart\\u003CMicrosoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions\\u002BNoOpOptions\\u003E:lambda\"]",
       "kind": "registration",
-      "to": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator"
+      "to": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.DependencyInjection.OptionsBuilderExtensions::ValidateOnStart<Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions>:lambda"
     },
     {
       "confidence": "authoritative",
       "data": {
-        "ordinal": 1
+        "ordinal": 0
       },
-      "from": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed",
-      "id": "edge:registration:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed\",\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator#2\"]",
+      "from": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator:unkeyed",
+      "id": "edge:registration:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator:unkeyed\",\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator\"]",
       "kind": "registration",
-      "to": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator#2"
+      "to": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator"
     },
     {
       "confidence": "authoritative",

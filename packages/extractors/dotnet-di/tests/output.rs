@@ -2,9 +2,11 @@
 //! byte for byte, so a change to how it is built can prove its output unchanged.
 //!
 //! It builds and runs real applications, so it runs only when the native .NET suites are selected
-//! (`PROJECTIONS_NATIVE_DOTNET=1` or `PROJECTIONS_NATIVE_TESTS=1`), with a .NET 8 SDK (`PROJECTIONS_DOTNET_EXECUTABLE`,
-//! default `dotnet`). The fixtures' packages are restored once from `PROJECTIONS_NUGET_SOURCE` (default the package
-//! feed proxy CI uses), then extraction restores only from that cache.
+//! (`PROJECTIONS_NATIVE_DOTNET=1` or `PROJECTIONS_NATIVE_TESTS=1`), with the .NET SDK (`PROJECTIONS_DOTNET_EXECUTABLE`,
+//! default `dotnet` on `PATH`) CI's Linux runner has, .NET 11. The helper runs on the latest runtime installed, and what
+//! the hosts' frameworks register is that runtime's, so the goldens are written with it. The fixtures' packages are
+//! restored once from `PROJECTIONS_NUGET_SOURCE` (default the package feed proxy CI uses), then extraction restores only
+//! from that cache.
 
 use projections_extractor_dotnet_di::collect;
 use projections_extractor_dotnet_support::{Contract, Read, read};
@@ -27,6 +29,9 @@ const FRAME: &str = "   at ";
 
 /// The line .NET writes between the frames of a stack trace's parts.
 const TRACE_SEPARATOR: &str = "--- End of ";
+
+/// What precedes the line and column of a diagnostic in an MSBuild targets file, which an SDK's servicing release moves.
+const TARGETS_POSITION: &str = ".targets(";
 
 /// The start of the name of an extraction's own scratch directory, which a process ID and a sequence follow.
 const EXTRACTION_SCRATCH: &str = ".projections-dotnet-";
@@ -187,7 +192,8 @@ struct Run {
 
 impl Run {
     /// `text` as any machine writes it: this run's directories written `<scratch>` and `<packages>`, the extraction's
-    /// own scratch directory `<temp>/<extraction>`, the `dotnet` it ran `<dotnet>` and its SDK's version `<version>`;
+    /// own scratch directory `<temp>/<extraction>`, the `dotnet` it ran `<dotnet>`, its SDK's version `<version>` and a
+    /// position in a targets file `<position>`;
     /// and without the helper's stack frames, which name its own methods, or the count of the lines omitted after them.
     fn normalized(&self, text: &str) -> String {
         let executable = dotnet();
@@ -205,6 +211,12 @@ impl Run {
             text = text.replace(&root, "<dotnet-root>");
         }
         let text = replaced_after(&text, "<dotnet-root>/sdk/", |character| character != '/', "<version>");
+        let text = replaced_after(
+            &text,
+            TARGETS_POSITION,
+            |character| character.is_ascii_digit() || character == ',',
+            "<position>",
+        );
         let temp = std::env::temp_dir().to_string_lossy().trim_end_matches('/').to_owned();
         let text = replaced_after(
             &text.replace(&format!("{temp}/{EXTRACTION_SCRATCH}"), &format!("<temp>/{EXTRACTION_SCRATCH}")),

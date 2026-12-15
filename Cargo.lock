@@ -1779,6 +1779,7 @@ dependencies = [
  "anyhow",
  "projections-extractor-sdk",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]

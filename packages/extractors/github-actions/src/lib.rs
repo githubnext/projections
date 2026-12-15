@@ -183,8 +183,7 @@ impl<'c> Workflow<'c> {
         }
         for job in &self.jobs {
             let id = key(&[JOB, &job.id]);
-            let mut entity =
-                json!({"id": id, "kind": JOB, "label": job.label, "confidence": "authoritative", "evidence": evidence});
+            let mut entity = json!({"id": id, "kind": JOB, "label": job.label, "confidence": "authoritative", "evidence": evidence});
             if !job.data.is_empty() {
                 entity["data"] = Value::Object(job.data.clone());
             }

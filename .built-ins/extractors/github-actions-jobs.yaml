@@ -1,2 +1,7 @@
-decomposed: {}
-pending: [extractors/github-actions-jobs]
+decomposed:
+  extractors/github-actions-jobs:
+    library: [packages/extractors/github-actions]
+    entry: [packages/extractors/github-actions-jobs/src/lib.rs]
+    composition: defaults
+    conformance: packages/extractors/github-actions/tests/extend.rs
+pending: []

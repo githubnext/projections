@@ -37,6 +37,7 @@ mod nestjs;
 pub mod not_proposed;
 mod nuget;
 mod openapi;
+mod php_api;
 mod policies;
 mod prisma;
 mod python;

@@ -21,6 +21,7 @@ exclude:
     - 'docs/images/sources/encrypt-database/*/plan.json'
     - 'packages/host/vscode-ui/fixtures/**'
     - 'packages/renderers/*/fixtures/**'
+    - '.github/projections/*/renderer/fixtures/**'
     - 'packages/renderers/harness/browser/fixtures/**'
     - 'packages/schemas/fixtures/**'
     - '**/snapshots/**'

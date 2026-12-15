@@ -120,14 +120,6 @@ function labelRoomOn(input: DiffCardInput, cardWidth: number, left: number): num
   )
 }
 
-/**
- * The room a line that leads with a request method's pill takes above it and again below it, past a diff card's line,
- * so its baselines stand the pill's pitch (`svgMethodMetrics.pitch`) from the lines beside it.
- */
-function methodLineRoom(scale: number): number {
-  return Math.ceil(methodLineExtra(diffCardMetrics.line, scale) / 2)
-}
-
 /** Lays out a diff card's text (see `DiffCardText`). Deterministic: the same entities always give the same lines. */
 export function diffCardText(input: DiffCardInput): DiffCardText {
   const m = diffCardMetrics
@@ -207,13 +199,16 @@ export function diffCardText(input: DiffCardInput): DiffCardText {
       // The first line of a route's label is its method's pill, then the rest after the pill's room.
       const method = line === 0 && label.method !== undefined && part.startsWith(`${label.method} `) ? label.method : undefined
       const text = method === undefined ? part : part.slice(method.length).trimStart()
-      // A line its pill leads takes the pill's pitch: room above it, past the gap it already has, and below it.
-      const around = method === undefined ? 0 : methodLineRoom(scale)
+      // A line its pill leads stands the pill's pitch (`svgMethodMetrics.pitch`) from the lines beside it: room above
+      // it, past the gap it already has, unless the line above leads with a pill too and left that room under it, and
+      // room below it.
+      const around = method === undefined ? 0 : methodLineExtra(m.line)
+      const above = card.lines.at(-1)?.method === undefined ? around : 0
       const gap = !file && index === 0 && line === 0 ? m.labelGap : 0
       card.lines.push({
         ...(parts.length > 1 ? {wrap: `label-${index}`} : {}),
         x: method === undefined ? left : left + methodRoom(method, scale) * mono,
-        y: nextLine(card, Math.max(gap, around)),
+        y: nextLine(card, Math.max(gap, above)),
         className: `node-label${file ? ' file-path' : ''}`,
         identifier: !input.prose,
         spans: [{text, ...(label.tone ? {tone: label.tone} : {})}],

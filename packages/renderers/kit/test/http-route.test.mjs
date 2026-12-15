@@ -92,6 +92,10 @@ test("in SVG a method is a pill and its text, centred on the capitals of the lin
   // It is `HttpMethod`'s box: a line of the extra-small size (12 at 1.5) tall, padded either side, its edges on whole units.
   assert.equal(rect.height, 18)
   assert.ok(Number.isInteger(rect.y) && Number.isInteger(rect.width), markup)
+  // At a larger text size it widens with its method, but stays a line tall in card units, as every line pitch does.
+  const scaled = html(createElement('svg', null, createElement(SvgHttpMethod, {method: 'GET', x: 10, baseline: 30, textScale: 2})))
+  assert.match(scaled, / height="18"/u)
+  assert.ok(Number(/ width="([\d.]+)"/u.exec(scaled)?.[1]) > rect.width, scaled)
   assert.match(
     html(createElement('svg', null, createElement(SvgHttpMethod, {method: 'GET', x: 0, baseline: 0, change: 'removed'}))),
     /data-change="removed"/u,
@@ -128,4 +132,16 @@ test('a diff card line its pill leads stands far enough from the lines beside it
   // A line's text reaches a cap height (about 9 at 12) above its baseline, and a descender (3) under it.
   assert.ok(labels[1].y - 9 - (Number(y) + Number(height)) >= 2, JSON.stringify({labels, y, height}))
   assert.ok(Number(y) - (kind.y + 3) >= 2, JSON.stringify({kind, y}))
+  // A renamed route whose old label wraps: the new pill clears the old label's last line too.
+  const path = '/api/v2/organizations/{organizationId}/projects/{projectId}'
+  const renamed = diffCardText({
+    before: {id: 'route', kind: 'route', label: `GET ${path}`},
+    after: {id: 'route', kind: 'route', label: `POST ${path}`},
+    method: side => side.label.split(' ')[0],
+  }).lines.filter(line => line.className === 'node-label')
+  const next = renamed.findIndex((line, index) => index > 0 && line.method)
+  assert.ok(next > 1, JSON.stringify(renamed))
+  const pill = html(createElement('svg', null, createElement(SvgHttpMethod, {method: 'POST', x: 0, baseline: renamed[next].y})))
+  const [, top] = /<rect x="0" y="([\d.]+)"/u.exec(pill) ?? []
+  assert.ok(Number(top) - (renamed[next - 1].y + 3) >= 2, JSON.stringify({renamed, top}))
 })

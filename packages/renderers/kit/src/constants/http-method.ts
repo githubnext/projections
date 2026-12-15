@@ -17,10 +17,11 @@ export const httpMethodPill = {
 /** Space between the pills of two lines that each lead with one, as a list of `HttpRoute`s keeps. */
 const methodLineGap = 2
 /**
- * A request method's pill in an SVG card (`SvgHttpMethod`), in card units at the default text size (`textScale` scales
- * its height): `httpMethodPill`'s box, centred on the capitals of the line it leads. `pitch` is the space a line that
- * leads with one takes in a diff card, whose lines are closer than the pill is tall (`diffCardMetrics.line`), so a
- * relabeled route's old and new pills keep a gap and the lines beside them clear it. `longest` is the most characters
+ * A request method's pill in an SVG card (`SvgHttpMethod`), in card units: `httpMethodPill`'s box, centred on the
+ * capitals of the line it leads. Its height and `pitch` are fixed card units like every line pitch a card lays out by;
+ * a larger text size (`textScale`) widens it with its method, as it does text. `pitch` is how far a line that leads
+ * with one stands from the lines beside it where they are closer than the pill is tall (a diff card's line, a label's
+ * wrapped line), so a relabeled route's old and new pills keep a gap and the lines beside them clear it. `longest` is the most characters
  * a pill holds (`OPTIONS|HEAD`): a longer method, such as a route many methods share, stays text, so no pill is wider
  * than a card can hold. `pathLeast` is the fewest characters a line must keep for the path after its pill (an ellipsis
  * and a character); a line with less room draws its method as text.

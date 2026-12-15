@@ -31,12 +31,12 @@ export function SvgHttpMethod({
   textScale?: number
 }) {
   const width = svgMethodWidth(method, textScale)
-  const height = m.height * textScale
-  // Its edges on whole units, its middle as near the capitals' as that allows.
-  const top = Math.round(baseline - capMiddle * textScale - height / 2)
+  // Its edges on whole units, its middle as near the capitals' as that allows. Its height is a line's, in card units
+  // like every line pitch, whatever the text size: only its width follows the text.
+  const top = Math.round(baseline - capMiddle * textScale - m.height / 2)
   return (
     <g className="pk-svg-http-verb" data-method={method} {...(change ? {'data-change': change} : {})}>
-      <rect x={x} y={top} width={width} height={height} {...(opacity === undefined ? {} : {opacity})} />
+      <rect x={x} y={top} width={width} height={m.height} {...(opacity === undefined ? {} : {opacity})} />
       <text x={x + width / 2} y={baseline} textAnchor="middle" {...identifier} {...(opacity === undefined ? {} : {opacity})}>
         {method}
       </text>

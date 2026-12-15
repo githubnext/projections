@@ -139,7 +139,7 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
   const method = own.method
   const labels = sides.map(side => side.lines)
   const methods = sides.map(side => side.method)
-  const labelBottom = labelY + Math.max(...sides.map(side => labelLinesSpan(side.lines, side.method, textScale)))
+  const labelBottom = labelY + Math.max(...sides.map(side => labelLinesSpan(side.lines, side.method)))
   const cutDetails = details.filter((text, index) => text !== undefined && fileDetails[index] !== shownDetails[index])
   const whole = [
     !card && !fileNode && kindShown !== kindLine.text ? kindLine.text : undefined,
@@ -241,9 +241,9 @@ export function CardLines({node, text, reducedMotion = false}: {node: Transition
 }
 
 /** How far a label's line stands under the line before it: the pill's pitch under a first line that leads with one. */
-function lineStep(index: number, pilled: boolean, textScale: number): number {
+function lineStep(index: number, pilled: boolean): number {
   if (index === 0) return 0
-  const extra = pilled && index === 1 ? methodLineExtra(cardTextMetrics.labelLine, textScale) : 0
+  const extra = pilled && index === 1 ? methodLineExtra(cardTextMetrics.labelLine) : 0
   return cardTextMetrics.labelLine + extra
 }
 
@@ -271,12 +271,7 @@ function LabelLines({
   return keyed(lines, line => line).map(([key, line], index) => {
     const lead = pilled && index === 0
     return (
-      <tspan
-        key={key}
-        x={x + (lead ? start : 0)}
-        dy={lineStep(index, pilled, textScale)}
-        {...(lines.length > 1 ? {[wrapAttribute]: wrap} : {})}
-      >
+      <tspan key={key} x={x + (lead ? start : 0)} dy={lineStep(index, pilled)} {...(lines.length > 1 ? {[wrapAttribute]: wrap} : {})}>
         {lead ? line.slice(method.length).trimStart() : line}
       </tspan>
     )

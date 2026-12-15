@@ -95,7 +95,7 @@ export function labelGrowth(
       ...sides.map(side => {
         const room = labelRoom(widths.get(row.id) ?? 0, props.prose?.(side) ?? false, textScale, reserve(row))
         const {lines, method} = methodLabelLines(side.label, props.method?.(side), room, max, textScale)
-        return labelLinesSpan(lines, method, textScale)
+        return labelLinesSpan(lines, method)
       }),
     )
     if (span > 0) growth.set(row.id, span)

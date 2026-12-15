@@ -81,17 +81,17 @@ export function leadsWithMethod(lines: readonly string[], method: string | undef
  * How much further than `line` apart a line that leads with a request method's pill stands from the line beside it,
  * so the two keep the pill's pitch (`svgMethodMetrics.pitch`) and the pill clears the other line's text.
  */
-export function methodLineExtra(line: number, textScale = 1): number {
-  return Math.max(0, Math.ceil(svgMethodMetrics.pitch * textScale) - line)
+export function methodLineExtra(line: number): number {
+  return Math.max(0, svgMethodMetrics.pitch - line)
 }
 
 /**
  * How far a graph card's label's last baseline stands under its first: `cardTextMetrics.labelLine` for each line past
  * the first, and the pill's pitch (`methodLineExtra`) under a first line that leads with one.
  */
-export function labelLinesSpan(lines: readonly string[], method: string | undefined, textScale = 1): number {
+export function labelLinesSpan(lines: readonly string[], method: string | undefined): number {
   if (lines.length <= 1) return 0
-  const extra = leadsWithMethod(lines, method) ? methodLineExtra(cardTextMetrics.labelLine, textScale) : 0
+  const extra = leadsWithMethod(lines, method) ? methodLineExtra(cardTextMetrics.labelLine) : 0
   return (lines.length - 1) * cardTextMetrics.labelLine + extra
 }
 

@@ -83,6 +83,15 @@ export const emphasisThresholds = {drawn: 0.01, announced: 0.05, present: 0.001}
 export const arrowHeadLength = 8.5
 /** Radius of the head's rounded corners. */
 export const arrowHeadCornerRadius = 1.25
+/**
+ * Shrinking an equilateral triangle by a distance on every side shortens its height by this many times it: the
+ * arrowhead's inner outline is the head shrunk by its corner radius.
+ */
+export const insetHeightFactor = 3
+/** √3: an equilateral triangle's height is √3/2 of its side, and its half base its height over √3. */
+export const rootThree = Math.sqrt(3)
+/** The side of `arrowheadPath`'s arrowhead by default. */
+export const arrowheadSide = 7
 
 // card-icons.ts
 
@@ -722,6 +731,12 @@ export const portSpacings: readonly number[] = [portSpacing, 12, 8, 6]
 /** Least distance from a port to the corners of its side. */
 export const portInset = 16
 
+// routes/crossings.ts
+
+/** Each segment's bounds take this many slots in a sampled route's `bounds`, in this order. */
+export const boundsStride = 4
+export const boundsSlot = {left: 0, right: 1, top: 2, bottom: 3} as const
+
 // routes/s-bend.ts
 
 /**
@@ -741,6 +756,20 @@ export const shortestStretch = 0.5
 
 /** Space between the crossing runs of S routes that share a gap and would otherwise lie on one another. */
 export const trackSpacing = 10
+// routes/s-bend.ts (arcs) and routes/turns.ts
+
+/**
+ * A circular arc turning by an angle is drawn as a cubic whose handles are (4/3) · tan(angle / 4) of its radius: the
+ * standard approximation.
+ */
+export const arcHandleFactor = 4 / 3
+export const arcAngleParts = 4
+/** The most room an S's middle keeps from either end of its band, so both turns fit however far a track moves it. */
+export const sBendMargin = 4
+/** Degrees in a half turn, to read a turn in radians as degrees. */
+export const halfTurnDegrees = 180
+/** Runs of turns smaller than this many degrees in all are the imperceptible bends of a nearly straight stretch (`inflections`). */
+export const inflectionThreshold = 3
 
 // splines.ts
 

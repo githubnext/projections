@@ -2268,9 +2268,6 @@
   "packages/renderers/kit/src/arrowhead.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 7
     }
   },
   "packages/renderers/kit/src/card-icons.ts": {
@@ -2335,25 +2332,16 @@
   "packages/renderers/kit/src/edge-arrows/box-edge.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
-    },
-    "constants/no-bare-numbers": {
-      "count": 13
     }
   },
   "packages/renderers/kit/src/edge-arrows/corridor.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
-    },
-    "constants/no-bare-numbers": {
-      "count": 6
     }
   },
   "packages/renderers/kit/src/edge-arrows/flowing.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 24
-    },
-    "constants/no-bare-numbers": {
-      "count": 20
     }
   },
   "packages/renderers/kit/src/edge-arrows/grid.ts": {
@@ -2364,9 +2352,6 @@
   "packages/renderers/kit/src/edge-arrows/paths.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 9
-    },
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/renderers/kit/src/emphasis.ts": {
@@ -2769,17 +2754,9 @@
       "count": 5
     }
   },
-  "packages/renderers/kit/src/routes/courses.ts": {
-    "constants/no-bare-numbers": {
-      "count": 3
-    }
-  },
   "packages/renderers/kit/src/routes/crossings.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 16
-    },
-    "constants/no-bare-numbers": {
-      "count": 21
     }
   },
   "packages/renderers/kit/src/routes/s-bend.ts": {
@@ -2788,17 +2765,11 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 13
     }
   },
   "packages/renderers/kit/src/routes/smooth.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 17
-    },
-    "constants/no-bare-numbers": {
-      "count": 6
     }
   },
   "packages/renderers/kit/src/routes/tracks.ts": {
@@ -2809,9 +2780,6 @@
   "packages/renderers/kit/src/routes/turns.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
-    },
-    "constants/no-bare-numbers": {
-      "count": 3
     }
   },
   "packages/renderers/kit/src/scope-parts.ts": {

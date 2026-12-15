@@ -425,14 +425,9 @@ cards already in the bar. Each presentation then appends its own summary facts:
   count pending actions the same way, excluding modules and resource groups.
 - `dependencies` counts workspaces (or projects and target frameworks),
   packages, and dependency kinds (`dev dependency`, `peer dependency`). In
-  comparisons, it leads with changes of source, with a warning icon: packages
-  from a host no package came from before (`1 package from a new host`),
-  packages now from another registry host or kind of source
-  (`2 sources changed`), and packages with new contents at the same version
-  (`1 package with new contents at the same version`). Their cards say so first
-  (**Source changed**, **New source host**, **Contents changed**) with a line
-  such as `Source changed registry.npmjs.org → npm.example.net`. Then it breaks
-  down version bumps by semver level
+  comparisons, it counts changes of source first (`2 sources changed`, see the
+  [renderer's README](../../../packages/renderers/graph/README.md#dependency-graphs)),
+  then breaks down version bumps by semver level
   (`18 major upgrades · 6 minor upgrades · 4 patch upgrades · 1 patch downgrade`),
   notes non-orderable or renamed packages (`2 packages changed otherwise`), and
   highlights direct dependency changes (`3 direct dependencies changed`). Cards

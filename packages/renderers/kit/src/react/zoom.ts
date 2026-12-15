@@ -20,7 +20,8 @@ import {inputEvents, scrollKeys} from './scroll-input.js'
 import {useStageCover, useStageInsetTop} from './shell/frame.js'
 import {useControlActions} from './shell/mount.js'
 import type {RendererProps} from './shell/props.js'
-import {cssPrecision, viewCentre, wheelZoomScale, zoomPrecision} from '../constants.js'
+import {cssPrecision, wheelZoomScale, zoomPrecision} from '../constants.js'
+import {viewCentre} from '../constants/react.js'
 
 const topLeft: ScrollStart = {x: 0, y: 0}
 

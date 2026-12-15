@@ -1,7 +1,7 @@
 // Panning a content-sized stage by dragging, so the host page keeps the wheel and touch scrolling.
 import {useEffect, type RefObject} from 'react'
 import {useFrameSizing, useStageHeightCap} from './shell/frame.js'
-import {dragClickSwallowMs, dragPanThreshold, keyPanStep} from '../constants.js'
+import {dragClickSwallowMs, dragPanThreshold, keyPanStep} from '../constants/react.js'
 
 /**
  * In a content-sized frame laid in its host's scrolling page (`active`: the host sends `stage-max-height`, see

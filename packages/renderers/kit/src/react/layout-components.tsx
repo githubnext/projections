@@ -26,7 +26,7 @@ import {DrawnContext, useDrawnCard, useDrawnGroup} from './drawn-report.js'
 import {flushClass, GroupBody} from './group-body.js'
 import type {TextFont} from './type.js'
 import {titleClass} from './card-title.js'
-import {foldedRowHeightEm} from '../constants.js'
+import {foldedRowHeightEm} from '../constants/react.js'
 
 /** The status a member's region says: renamed where it was renamed, else its change's status. */
 const statusOf = (change: {renamed?: boolean | undefined; status: Status}) => (change.renamed ? 'renamed' : change.status)

@@ -11,17 +11,8 @@ import {useOpeningFloor, useStageZoom} from '../zoom.js'
 import type {LaidOutGraphProps} from './drawing.js'
 import type {FocusArea} from '../../graph-canvas/focus.js'
 import {noStrip, type StripRoom} from './graph-footer.js'
-import {
-  changedCardWeight,
-  contentStartMargin,
-  cutCardMargin,
-  graphPadding,
-  pixelTolerance,
-  placementSlackParts,
-  layoutEpsilon,
-  strokeRoom,
-  unframedBounds,
-} from '../../constants.js'
+import {contentStartMargin, cutCardMargin, pixelTolerance, layoutEpsilon} from '../../constants.js'
+import {changedCardWeight, graphPadding, placementSlackParts, strokeRoom, unframedBounds} from '../../constants/react.js'
 
 /**
  * The space around a fitted graph, CSS px: `graphPadding`, or across the host's `stage-inset` (`styles/graph.css`

@@ -1,7 +1,7 @@
 import {useLayoutEffect, useMemo, useState, type RefObject} from 'react'
 import {coveredPadding, scrolledPadding, type FitPadding} from '../fit.js'
 import {useFrameSizing, useStageCover, useStageInsetBottom, useStageInsetTop} from './shell/frame.js'
-import {scrolledBeyondFit} from '../constants.js'
+import {scrolledBeyondFit} from '../constants/react.js'
 
 /**
  * `padding` for content of `size` fitted to the stage element `stage` (as `useFitScale` fits it), with its top moved

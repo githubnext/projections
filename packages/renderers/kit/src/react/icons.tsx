@@ -1,6 +1,6 @@
 import {useLayoutEffect, useState} from 'react'
 import type {IconName} from '@githubnext/projections-renderer-sdk/protocol'
-import {resolvedLayersLimit} from '../constants.js'
+import {resolvedLayersLimit} from '../constants/react.js'
 
 /**
  * An icon from the host's icon vocabulary (the SDK's `iconNames`): a

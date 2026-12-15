@@ -4,7 +4,8 @@ import {fitPadding, fitPaddingDown, fitScale, type Fit, type FitOptions} from '.
 import {openingZoom} from '../zoom.js'
 import {stageFit} from './stage-fit.js'
 import {useContentAspect, useContentWidth, useFrameFill, useFrameSizing, usePaintHold, useStageHeightCap} from './shell/frame.js'
-import {arrivalTimeout, defaultFitPadding, fitMinHeight, pixelTolerance} from '../constants.js'
+import {defaultFitPadding, pixelTolerance} from '../constants.js'
+import {arrivalTimeout, fitMinHeight} from '../constants/react.js'
 
 /**
  * Fits content of `size` (in its own units) to the stage element `stage`,

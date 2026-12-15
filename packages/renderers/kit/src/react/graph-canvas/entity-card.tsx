@@ -19,10 +19,11 @@ import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/inter
 import {isMassFold} from '../../mass-fold.js'
 import {isIdenticalGroup} from '../../change-groups/model.js'
 import {surfaceMark} from '../../surfaces.js'
-import {fileIconLift, fileIconOrigin, presenceScale, expanderGap, expanderMetrics} from '../../constants.js'
+import {presenceScale, expanderGap} from '../../constants.js'
+import {fileIconLift, fileIconOrigin, expanderMetrics} from '../../constants/react.js'
 import {SizedCompactFace} from './compact-card.js'
 import {rowIcons} from '../../card-icons.js'
-export {expanderMetrics} from '../../constants.js'
+export {expanderMetrics} from '../../constants/react.js'
 
 export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Drawing}) {
   const {props, inset, label, mark, select, receded} = drawing

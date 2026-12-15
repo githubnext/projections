@@ -11,7 +11,7 @@ import {
 } from '@githubnext/projections-renderer-sdk/protocol'
 import {type RendererClient, afterPaint} from '@githubnext/projections-renderer-sdk/client'
 import type {FrameFillControl} from './frame.js'
-import {aspectPrecision} from '../../constants.js'
+import {aspectPrecision} from '../../constants/react.js'
 
 /**
  * The renderer's controls: the static ones from its mount options until it declares others (see

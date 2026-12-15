@@ -18,7 +18,7 @@ import {revisionMix} from './revision-mix.js'
 import type {Drawing} from './drawing.js'
 import {SvgIcon} from '../icons.js'
 import {isShown} from '../../policy/emphasis.js'
-import {badgeTextDrop} from '../../constants.js'
+import {badgeTextDrop} from '../../constants/react.js'
 
 /** A pill path with fully rounded ends. */
 function pill(x: number, y: number, width: number): string {

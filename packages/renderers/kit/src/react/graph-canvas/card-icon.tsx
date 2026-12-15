@@ -5,7 +5,7 @@ import {cardIconMetrics, cardIconNode, isLucideCardIconName, rowIcons, type Card
 import type {TransitionNode} from '../../graph-transition.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {SvgIcon} from '../icons.js'
-import {capMiddle, iconCrossfadeEnd, iconGrid} from '../../constants.js'
+import {capMiddle, iconCrossfadeEnd, iconGrid} from '../../constants/react.js'
 import {isShown} from '../../policy/emphasis.js'
 
 /**

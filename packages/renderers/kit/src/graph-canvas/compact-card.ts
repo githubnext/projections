@@ -2,7 +2,8 @@
 // one quiet line, so it is present and opens, but reads as less than the items around it.
 import {cardTextWidth, cutText} from '../card-text.js'
 import {cardIconRoom} from '../card-icons.js'
-import {cardWidthRange, compactCardMetrics, expanderMetrics} from '../constants.js'
+import {cardWidthRange, compactCardMetrics} from '../constants.js'
+import {expanderMetrics} from '../constants/react.js'
 export {compactCardMetrics} from '../constants.js'
 
 /** What a compact card shows: its label, whether it has an icon before it, and whether it opens (an expander). */

@@ -4,9 +4,10 @@ import {SvgChangeStatus} from '../components.js'
 import type {ChangeClassification, StatusPart} from '../../emphasis.js'
 import {cardFooterHeight} from '../../layout.js'
 import {surfaceMark} from '../../surfaces.js'
-import {pathPrecision, bandMetrics, cardCornerRadius, statusBaselineLift} from '../../constants.js'
+import {pathPrecision, bandMetrics} from '../../constants.js'
+import {cardCornerRadius, statusBaselineLift} from '../../constants/react.js'
 import {isDrawn} from '../../policy/emphasis.js'
-export {cardCornerRadius} from '../../constants.js'
+export {cardCornerRadius} from '../../constants/react.js'
 
 /**
  * The attributes of a card's plain border (its surface's stroke) under its change marks: a removed card's edge is

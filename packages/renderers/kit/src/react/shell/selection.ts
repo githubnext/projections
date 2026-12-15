@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject} from 'react'
 import type {RendererClient} from '@githubnext/projections-renderer-sdk/client'
 import {useInteractions} from '@githubnext/projections-renderer-sdk/react'
-import {dragPanThreshold} from '../../constants.js'
+import {dragPanThreshold} from '../../constants/react.js'
 
 /**
  * What a renderer's own controls are; a click on one is that control's (a toggle, a menu, an expander, an item's

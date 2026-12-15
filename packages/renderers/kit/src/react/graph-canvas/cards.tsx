@@ -91,7 +91,7 @@ export function DiffCardLines({card, top, left, fieldOffset = 0}: {card: DiffCar
                 key={at}
                 className={tones[span.tone]}
                 {...(span.tone === 'note' && line.className === 'node-kind' ? kindNoteOf(span) : {})}
-                {...(span.tone === 'was' || span.tone === 'now' ? changedValueFor(line) : {})}
+                {...(span.tone === 'was' || span.tone === 'now' || span.changed ? changedValueFor(line) : {})}
               >
                 {span.text}
               </tspan>

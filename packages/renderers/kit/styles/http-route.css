@@ -1,0 +1,120 @@
+/*
+ * `HttpMethod` and `HttpRoute`: a request's method in a pill, and a route as the method then its path in the code font
+ * on one line, cut short with an ellipsis. The pill is as tall as the line it sits on (a whole pixel, centred in a route
+ * a whole pixel tall), so a list of routes keeps its line height, and it never takes its item's change hue: an added
+ * item leaves it as it is, and a removed one turns it muted and struck through like the text around it, so a change
+ * color never sits on the pill's fill or the fill under change-colored text. A method that changed is drawn as two
+ * change pills, old struck through, an arrow, then new (`Replacement`), in place of its own colors.
+ */
+.pk .pk-http-route {
+  display: inline-flex;
+  align-items: center;
+  /*
+   * A whole pixel tall, at least its line (a 13px line of 19.5 takes 20), so the routes of a list stand a whole pixel
+   * apart and each pill, centred in its route, lands on a whole pixel.
+   */
+  min-height: round(up, 1lh, 1px);
+  gap: var(--projections-space-1);
+  max-width: 100%;
+  min-width: 0;
+  vertical-align: top;
+}
+.pk .pk-http-verb {
+  /* The pill's colors: neutral, or a tint (`data-tint`). */
+  --pk-verb-fill: var(--band);
+  --pk-verb-ink: var(--text);
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  height: round(1lh, 1px);
+  margin: 0;
+  padding: 0 var(--projections-space-1);
+  border: var(--projections-border-width) solid var(--pk-verb-fill);
+  border-radius: var(--projections-radius-sm);
+  background: var(--pk-verb-fill);
+  color: var(--pk-verb-ink);
+  font-family: var(--font-mono);
+  font-size: var(--projections-font-size-xs);
+  font-weight: var(--projections-font-weight-semibold);
+  line-height: var(--projections-line-height);
+  /* The row's own line doesn't cross the pill (an atomic box); a removed item strikes the method's text itself, below. */
+  text-decoration: none;
+}
+/* The pills of a route several methods share, side by side. */
+.pk .pk-http-verbs {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--projections-space-1);
+}
+/* Whole pixels wide too, where the engine can round a content size (`calc-size`), so its right edge is never blurred. */
+@supports (width: calc-size(max-content, size)) {
+  .pk .pk-http-verb {
+    width: calc-size(max-content, round(up, size, 1px));
+  }
+}
+.pk .pk-http-verb-text {
+  /* The pill's text sits on the line's centre, its capitals centred, not its ascenders and descenders. */
+  text-box: trim-both cap alphabetic;
+}
+.pk .pk-http-path {
+  font-family: var(--font-mono);
+}
+/* A changed method's two pills stay on the route's line, old then new: the path gives way, cut short, rather than they. */
+.pk .pk-http-route > .pk-replacement {
+  flex: none;
+}
+/*
+ * A card's name that is a route holds its pill on its line's own box, as a name holding a value change does
+ * (status.css): trimmed to the capitals, the pill would stand out of the name by the trim.
+ */
+.pk .pk-entity-card-label.pk-label:has(.pk-http-route) {
+  text-box: none;
+  padding-block: 0;
+}
+
+/*
+ * Tinted (`tint`): a soft fill in the hue of what the request does and an ink of the same hue dark enough to read on
+ * it. Writes are indigo and deletes pink: two of the categorical palette's hues that avoid the change hues and stay
+ * apart from each other and from the neutral reads with deuteranopia. The method's name always says which it is.
+ */
+.pk .pk-http-verb[data-tint] {
+  --pk-verb-hue: var(--chart-7);
+  --pk-verb-fill: color-mix(in srgb, var(--pk-verb-hue) 16%, var(--raised));
+  --pk-verb-ink: color-mix(in srgb, var(--pk-verb-hue) 62%, var(--text));
+}
+.pk .pk-http-verb[data-tint][data-method='DELETE'] {
+  --pk-verb-hue: var(--chart-3);
+}
+
+/*
+ * In a removed item (its struck text, `pk-diff-text`, or a removed `ValueMark`) the pill follows the text around it,
+ * fading with the change's emphasis: its method struck through and muted, and its fill, tinted or not, a faint neutral
+ * veil (a tenth of the muted ink) over whatever it stands on. On a card that is about the header band's step, quieter;
+ * on a removed card's fill it takes that fill rather than standing out of it as an opaque box would, in either theme.
+ * The veil is neutral: the hue under it is the card's. The path is struck too, which the mark's own line can't reach in
+ * the route, an atomic box. A held pane (`data-pane`) shows Before as it is, so nothing there is struck or dimmed.
+ */
+.pk:not([data-pane]) :is([data-change='removed'] .pk-diff-text, del.pk-value-mark) .pk-http-verb:not([data-change]) {
+  --pk-verb-gone: calc(var(--emphasis, 1) * 100%);
+  /* Drawn once, under the border too, so the veil has no darker rim. */
+  border-color: color-mix(in srgb, transparent var(--pk-verb-gone), var(--pk-verb-fill));
+  background: color-mix(in srgb, color-mix(in srgb, var(--muted) 10%, transparent) var(--pk-verb-gone), var(--pk-verb-fill));
+  color: color-mix(in srgb, var(--muted) var(--pk-verb-gone), var(--pk-verb-ink));
+}
+.pk:not([data-pane])
+  :is([data-change='removed'] .pk-diff-text, del.pk-value-mark)
+  :is(.pk-http-verb:not([data-change]) > .pk-http-verb-text, .pk-http-path) {
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, currentcolor calc(var(--emphasis, 1) * 100%), transparent);
+}
+
+/* A method that changed: a change pill in its hue, as `ValueChange`'s; the old one struck through. */
+.pk .pk-http-verb[data-change] {
+  --pk-verb-fill: color-mix(in srgb, var(--pk-region-fill) calc(var(--emphasis, 1) * 100%), var(--raised));
+  --pk-verb-ink: var(--text);
+  border-color: color-mix(in srgb, var(--pk-region-edge) calc(var(--emphasis, 1) * 100%), var(--divider));
+}
+.pk del.pk-http-verb > .pk-http-verb-text {
+  text-decoration: line-through;
+}

@@ -6,6 +6,7 @@ import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join, resolve} from 'node:path'
 import {createInterface} from 'node:readline'
+import {stop} from './support.js'
 import {controlHeaders} from './viewer-control.js'
 
 const cli = process.env.PROJECTIONS_CLI ?? 'projections'
@@ -64,14 +65,7 @@ test.beforeAll(async () => {
 })
 
 test.afterAll(async () => {
-  const running = viewer as ChildProcess | undefined
-  if (running?.exitCode === null && running.signalCode === null) {
-    const exited = new Promise(done => {
-      running.once('exit', done)
-    })
-    running.kill()
-    await exited
-  }
+  await stop(viewer)
   rmSync(root, {recursive: true, force: true, maxRetries: 10, retryDelay: 200})
 })
 

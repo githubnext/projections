@@ -8,7 +8,7 @@ import {cardFooterHeight, cardHeight} from '../layout.js'
 import {nextLine, wrapIn, writeDetail, writeFields, writeKindLine, type CardLines, type KindLine} from './lines.js'
 import {fieldValueLength, phrasedLeadWidth} from './field-presence.js'
 import {diffCardMetrics, type DiffCardInput, type DiffCardText} from './metrics.js'
-import type {FieldLine} from '../diff/lines.js'
+import {summaryText, type FieldLine} from '../diff/lines.js'
 import {markOf, shownFields} from './of.js'
 import {transitionText} from './transition.js'
 
@@ -72,7 +72,7 @@ function naturalWidth(
       .flatMap(field => [
         // A phrased field's lead, the card it comes from and the phrase, as its own line takes it (`writePhrased`).
         field.phrase === undefined
-          ? field.key.length * (field.prose || field.summary ? prose : mono)
+          ? (field.summary ? summaryText(field).length : field.key.length) * (field.prose || field.summary ? prose : mono)
           : phrasedLeadWidth(field, mono, prose),
         field.members
           ? (2 + Math.max(0, ...[...field.members.added, ...field.members.removed].map(member => member.length))) * mono

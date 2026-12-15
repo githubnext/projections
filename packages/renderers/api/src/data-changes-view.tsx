@@ -4,7 +4,9 @@ import {Fragment, useMemo} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {BreakableText, Code, Fact, Facts, Replacement, Text} from '@githubnext/projections-renderer-kit/react'
+import {formatValue} from '@githubnext/projections-renderer-kit'
 import {dataChanges} from './model.js'
+import {isStrings} from './contract-shapes.js'
 import {dataChangeLimit} from './constants.js'
 
 /** The `data` fields that hold words (a description, why a path is computed); every other field holds code. */
@@ -30,14 +32,15 @@ export function fieldIsCode(path: string): boolean {
 }
 
 /**
- * A changed value as text: a nonempty string, number or boolean as itself, a nonempty list of strings joined, anything
- * else (null, an empty string or list, an object) as JSON, so it still reads; nothing only for a side without the field.
+ * A changed value as text: an empty string quoted, so it still reads, a nonempty list of strings joined (a route's
+ * plugs, its pipelines), and anything else as the kit writes it (`formatValue`: itself, a literal or its shape), never
+ * as JSON; nothing only for a side without the field.
  */
 function valueText(value: unknown): string | undefined {
   if (value === undefined) return undefined
-  if ((typeof value === 'string' && value !== '') || typeof value === 'number' || typeof value === 'boolean') return String(value)
-  if (Array.isArray(value) && value.length && value.every(item => typeof item === 'string')) return value.join(', ')
-  return JSON.stringify(value)
+  if (value === '') return '""'
+  if (isStrings(value) && value.length) return value.join(', ')
+  return formatValue(value)
 }
 
 /**
@@ -99,6 +102,7 @@ export function DataChanges({row, emphasis}: {row: EntityChange<Entity>; emphasi
                     <Code>{path}</Code>
                   </Fragment>
                 ))}
+                {change.more !== undefined && change.more > 0 ? ` and ${change.more} more` : ''}
               </Text>
             ) : (
               <FieldChange code={fieldIsCode(change.path)} before={valueText(change.before)} after={valueText(change.after)} />

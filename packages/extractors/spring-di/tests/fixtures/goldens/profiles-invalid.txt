@@ -1,0 +1,1 @@
+inputs.profiles must be an array

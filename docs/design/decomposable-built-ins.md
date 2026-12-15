@@ -270,7 +270,7 @@ the `graph` renderer's architecture layout without forking it.
 | `django-schema`              | Rust runner + Python (the project's)       | model loader, schema model → apps, models, fields                                                             | M      |
 | `django-migrations`          | Rust (reads migrations without Python)     | operation reader, state model → replay, schema                                                                | L      |
 | `python-dependencies`        | Rust                                       | `pyproject` and lockfile readers, version model → graph                                                       | L      |
-| `spring-di`                  | Rust runner + Java helper                  | bean model → beans, injections                                                                                | L      |
+| `spring-di`                  | Rust runner + Java helper                  | bean model, convention facts (annotations) → select, registrations, dependencies, metadata                    | done   |
 | `jpa-schema`                 | Rust (reads Java/Kotlin without a JDK)     | lexer, annotation model, naming → entities, relations                                                         | L      |
 | `rust-public-api`            | Rust (rustdoc JSON)                        | Cargo loader, rustdoc model → targets, items                                                                  | L      |
 | `cargo-dependencies`         | Rust                                       | Cargo metadata and lockfile model → members, edges                                                            | M      |
@@ -353,7 +353,9 @@ core instead of each inventing one.
    so a team's pass reads its `x-` conventions there; `inputs.extensions` is
    sugar for its `extensions` pass. `swift-public-api` became the `swift-api`
    crate, whose passes a team adds its API conventions to, before the symbol
-   graphs are converted.
+   graphs are converted. `spring-di` became the `spring-beans` crate, whose Java
+   helper writes the bean model (each bean's facts, with the annotations on its
+   class and `@Bean` method as convention facts) and whose passes draw it.
 7. **Small and development-only built-ins.** `code-statistics`,
    `repository-map`, `command-output`, `renderer-scenarios` and `gallery` come
    last because they have little to extend.

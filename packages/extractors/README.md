@@ -21,6 +21,7 @@ with its code, README, fixtures and any ecosystem helper together:
 | `openapi/` | The core of `openapi-spec`, its OpenAPI and Swagger document reader and passes, public so a team adds its own API conventions ([OpenAPI](openapi/README.md)) |
 | `go-orm/` | The core of `go-orm-schema`, its Go reader, model resolution, ORM naming and passes, public so a team applies its own naming strategy ([Go ORM](go-orm/README.md)) |
 | `active-record/` | The core of `rails-schema`, its schema.rb and structure.sql readers, schema DSL and passes, public so a team adds its own schema statements and conventions ([Active Record](active-record/README.md)) |
+| `spring-beans/` | The core of `spring-di`, its Spring helper, bean model and passes, public so a team adds its own Spring conventions ([Spring beans](spring-beans/README.md)) |
 | `rails-routing/` | The core of `rails-routes`, its routing DSL evaluator and passes, public so a team adds its own routing helpers ([Rails routing](rails-routing/README.md)) |
 | `ruby-support/` | The reader for declarative Ruby and ActiveSupport's inflections that `rails-schema` and `rails-routes` share ([Ruby support](ruby-support/README.md)) |
 | `phoenix-routing/` | The core of `phoenix-routes`, its router DSL evaluator and passes, public so a team adds its own routing macros ([Phoenix routing](phoenix-routing/README.md)) |
@@ -56,7 +57,7 @@ verifies it on every use (see
 | `helpers/dotnet` | The slim prebuilt `dotnet-support/helper` (`Projections.Dotnet.dll`, `.deps.json` and `.runtimeconfig.json`, first-party code only), published by `dotnet-support/scripts/publish.mjs` |
 | `helpers/python` | `django-schema/helper` |
 | `helpers/python-public-api` | `python-public-api/helper`, which uses only Python's standard library |
-| `helpers/spring` | `spring-di/helper`, first-party Java source compiled with the project's own JDK |
+| `helpers/spring` | `spring-beans/helper`, first-party Java source compiled with the project's own JDK |
 | `helpers/node/extractor.mjs` | `typescript-support/dist/extractor.mjs` (one bundled file) |
 
 ## Runtime requirements

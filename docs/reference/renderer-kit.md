@@ -815,6 +815,30 @@ type ChangeClassification = "renamed" | ChangeStatus
 
 Identity change and content change are orthogonal; presentation folds them into one label.
 
+### `changedDetails`
+
+```ts
+changedDetails(before: unknown, after: unknown): ChangedDetails | undefined
+```
+
+What changed within two values too deep or long to write as literals (`valueLiteral`): the paths within them that
+differ (`leafChanges`: objects by key, lists of one length by index), so the change is named rather than drawn as
+JSON. Undefined when both values can be written, or when they differ as wholes (a list that changed length, a value
+that changed type), which their shapes say (`formatValue`: `list of 3 items → list of 4 items`).
+
+### `ChangedDetails`
+
+```ts
+interface ChangedDetails
+```
+
+The paths within a value that changed (`changedDetails`): the first few, and how many more there are.
+
+| Member | Signature | Description |
+|---|---|---|
+| `more` | `more: number` | How many more paths changed than `paths` names. |
+| `paths` | `paths: Array<string>` | Paths within the value, in order (`signatures[0].returns`, `[2].name`), at most `changedPathLimit`. |
+
 ### `changedEnds`
 
 ```ts
@@ -1644,6 +1668,14 @@ item added or removed whole has one side: it says its change itself, so its deta
 | `before` | `before?: T \| undefined` | The value on Before's side, if its item has it. |
 | `both` | `both: boolean` | Whether both sides have the item (a modified or unchanged row, or an extraction's). |
 
+### `detailsText`
+
+```ts
+detailsText({ paths, more }: ChangedDetails): string
+```
+
+What changed within a value in words: `details changed: signatures[0].returns, attributes and 2 more`.
+
 ### `detailText`
 
 ```ts
@@ -1715,6 +1747,7 @@ A run of a diff card line's text in one tone.
 
 | Member | Signature | Description |
 |---|---|---|
+| `changed` | `changed?: boolean` | A note that names what changed in a value (a summary's changed paths, `FieldLine.details`): a changed value. |
 | `context` | `context?: boolean` | A note that describes the view around the card rather than the card (see `KindLineText.context`). |
 | `text` | `text: string` | The text, verbatim. |
 | `tone` | `tone?: "arrow" \| "note" \| "now" \| "was"` | `was` (struck, removed hue), `now` (added hue), `arrow` or `note` (muted sans). |
@@ -2370,7 +2403,9 @@ fieldLine(key: string, before: unknown, after: unknown): FieldLine
 One field's change as a line (see `FieldLine`), the field presence rule applied (`fieldStatus`): a field only one
 revision has is added or removed, its one value written and the absent side `undefined`, and a list of strings,
 numbers or booleans it gained or lost whole lists every member as added or removed (`listMembers`); a field both have
-is modified, its two values written apart (`formatChange`) with the members its list gained and lost.
+is modified, its two values written apart (`formatChange`) with the members its list gained and lost. Two values too
+deep or long to write (`valueLiteral`) are a summary line naming the paths that changed in them (`changedDetails`:
+`payload details changed: [5].type`), so no change is ever drawn as JSON.
 
 ### `FieldLine`
 
@@ -2384,6 +2419,7 @@ One field change as text, for drawing inline (see `ValueChange` and GraphCanvas 
 |---|---|---|
 | `after` | `after?: string \| undefined` | The After value as written (`formatValue`); `undefined` when only Before has the field, which it then shows as removed (see `fieldStatus`). |
 | `before` | `before?: string \| undefined` | The Before value as written (`formatValue`); `undefined` when only After has the field, which it then shows as added (see `fieldStatus`). |
+| `details` | `details?: ChangedDetails` | The paths within the field's value that changed (`changedDetails`), for two values too deep or long to draw: the line is then a summary that names them after `key` (`summaryText`: `payload details changed: [5].type`). |
 | `key` | `key: string` | The field's name, or a leaf's path within an object field (`hardwareProfile.vmSize`, `ingress[0].from_port`). |
 | `members` | `members?: ListMembers` | A list's change as the members it gained and lost (see `listMembers`), each as written: drawn as those members rather than the two lists whole, where one changed item hides among the rest. |
 | `of` | `of?: Array<string>` | The items whose change the line shows, when they aren't the card it is drawn on: a relationship into the card (see `GraphCanvasProps.changedRelationshipFields`). Its values are marked as theirs (the SDK's `changedValueOf`). |
@@ -2399,7 +2435,7 @@ fieldLines(row: EntityChange<Entity>, options?: { exclude?: Array<string>; field
 
 Field changes between two versions as text lines (see `fieldChanges`),
 `data` fields only unless `fields` names others, each one added, removed or
-modified (`fieldLine`): values verbatim (`formatValue`), and a list of
+modified (`fieldLine`): values as the kit writes them (`formatValue`), and a list of
 strings, numbers or booleans with the members it gained and lost
 (`listMembers`). Pass `object` to compare the fields of one object-valued
 `data` field instead, such as a resource's `values`, down to the leaves
@@ -2686,8 +2722,9 @@ Font weights: `normal` (400), `medium` (500), `semibold` (600) and `bold` (700).
 formatChange(before: unknown, after: unknown): { after: string; before: string }
 ```
 
-A change's two values as `formatValue` writes them, as JSON both when that would write different values alike
-(`false` and `"false"`, `1` and `"1"`), so the line still shows the change.
+A change's two values as `formatValue` writes them, a string quoted (`"false"`, `"1"`, `"[]"`) where the two
+would otherwise read alike, so the line still shows the change. Two lists or objects too long or deep to write
+(`valueLiteral`) may still read alike (`list of 3 items`): `changedDetails` names what changed in them instead.
 
 ### `formatValue`
 
@@ -2695,7 +2732,9 @@ A change's two values as `formatValue` writes them, as JSON both when that would
 formatValue(value: unknown): string
 ```
 
-An extracted value as it is written: strings as they are, everything else as JSON, and an absent value as `null`.
+An extracted value as it is written: a string as it is, an absent value as `null`, a number or boolean as itself, a
+short list or flat object as a literal (`valueLiteral`: `["web", "api"]`), and anything deeper or longer by its shape (`valueShape`):
+never as JSON, and never longer than `changeValueLength` but for a string, which is the author's own text.
 
 ### `gapAlignedPort`
 
@@ -3009,6 +3048,31 @@ heldZoom(value: number, fit: number, below?: boolean): number
 
 The zoom that draws a held scale (`value`, a multiple of `fit`): within the zoom range (`clampZoom`), except that
 one held `below` the fit stays there, so the cards keep their size when the content shrinks below the view.
+
+### `httpMethods`
+
+```ts
+httpMethods: readonly ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE", "CONNECT", "ANY"]
+```
+
+The request methods a route names (`parseHttpRoute`), and `ANY`, a route that answers every method (Rails' `via: :all`,
+a mount or a Phoenix `forward`).
+
+### `httpMethodSeparator`
+
+```ts
+httpMethodSeparator: "|"
+```
+
+Between the methods of a route several share, as Rails writes one (`POST|PUT /webhooks/:provider`).
+
+### `httpMethodsOf`
+
+```ts
+httpMethodsOf(method: string): Array<string>
+```
+
+The methods of a route's method: one (`GET`), or each of several it shares (`POST|PUT`).
 
 ### `IconName`
 
@@ -4184,6 +4248,15 @@ Whether a held pane marks a change: each pane marks only the changes on its side
 changed or renamed; After what was added, changed or renamed. Nothing else is marked, and unchanged items are neutral
 in both, so a removed item is marked only in Before and an added one only in After. Outside a pane (`undefined`: the
 diff, a transition), every change is marked.
+
+### `parseHttpRoute`
+
+```ts
+parseHttpRoute(label: string): undefined | { method: string; path: string }
+```
+
+A route's label split into its method and path (`GET /api/cart`, or `POST|PUT /webhooks` for a route several methods
+share), or nothing when it doesn't start with known methods and a space.
 
 ### `parseStageCover`
 
@@ -5690,6 +5763,14 @@ summarySentence(items: Array<{ added?: number | undefined; count: number; kind?:
 The summary as one sentence, the same words the summary bar shows: `12 workspaces · 18 dependencies` for one
 revision, `12 workspaces +1 −1 · 18 dependencies +2` for a comparison (changes that didn't happen are left out).
 
+### `summaryText`
+
+```ts
+summaryText(line: Pick<FieldLine, "details" | "key">): string
+```
+
+A summary line's words: its key, then the paths that changed in its value when it names them (`details`).
+
 ### `surfaceAttribute`
 
 ```ts
@@ -6165,6 +6246,26 @@ unscheduledWindow: Window
 ```
 
 Window for rows a comparison does not place in any step.
+
+### `valueLiteral`
+
+```ts
+valueLiteral(value: unknown): string | undefined
+```
+
+A value as a short literal, as code writes it: a string as it is, an absent value as `null`, a number or boolean as
+itself, a list of strings, numbers or booleans in brackets (`["web", "api"]`) and an object of them in braces, by key
+(`{ cpu: 2, memory: "4Gi" }`), a string inside them quoted, so no two differing lists or objects read alike.
+Undefined for a list or object holding another, or one longer than `changeValueLength`: too deep or too long to read
+on a line.
+
+### `valueShape`
+
+```ts
+valueShape(value: unknown): string
+```
+
+A list or object by its shape, for one too deep or long to write (`list of 40 items`, `object with 3 fields`).
 
 ### `variedBeyond`
 
@@ -7296,6 +7397,61 @@ HeldPane(props: ProviderProps<"after" | "before" | undefined>): ReactNode
 The held pane of side by side or swipe this frame shows (`RendererProps.pane`), undefined in the diff, an animated
 transition or a single extraction. The kit's change marks read it, so a pane marks only its side's changes, each
 value as that side has it, in its change's hue, with no signs and nothing struck through.
+
+### `HttpMethod`
+
+```ts
+HttpMethod({ method, was, tint }: HttpMethodProps): ReactNode
+```
+
+A request method in a pill, as a route leads with it (`HttpRoute` composes it with the path): a neutral fill, or with
+`tint` a soft one in the hue of what the request does. It never takes its item's change hue. In an added item it
+stays as it is; in a removed one (struck text, `pk-diff-text`, or a removed `ValueMark`) it follows the text around
+it, its method struck through and muted on a faint neutral veil, its tint set aside. A method that changed (`was`) is
+its old pill struck through, the kit's change arrow and its new pill (`Replacement`), each a change pill, said in
+words; a held pane shows its own side's method alone.
+
+### `HttpMethodProps`
+
+```ts
+interface HttpMethodProps
+```
+
+Props of `HttpMethod`.
+
+| Member | Signature | Description |
+|---|---|---|
+| `method` | `method: string` | The request method, as extracted (`GET`), or the methods a route shares (`POST\|PUT`), a pill each. |
+| `tint` | `tint?: boolean` | Colors the pill by what the request does: writes (POST, PUT, PATCH) indigo and deletes pink, from the categorical palette, which avoids the change hues; reads stay neutral. Off (the default), every method is one neutral pill. |
+| `was` | `was?: string \| undefined` | The method before, when it changed: drawn as the old pill struck through, an arrow, then the new one. |
+
+### `HttpRoute`
+
+```ts
+HttpRoute({ method, path, was, tint }: HttpRouteProps): Element
+```
+
+A route as the request it answers: its method in a pill (`HttpMethod`), then its path in the code font on one line,
+cut short with an ellipsis where it is wider than its room, the whole route in its tooltip (in a held pane, as that
+side has it). Its own change (added,
+removed) is its container's (a `ValueList` item's, an `EntityCard`'s mark): the path takes it as the text around it
+does, struck through when removed, and the pill keeps clear of its hue. Parse a route's label with
+`parseHttpRoute`.
+
+### `HttpRouteProps`
+
+```ts
+interface HttpRouteProps extends HttpMethodProps
+```
+
+Props of `HttpRoute`.
+
+| Member | Signature | Description |
+|---|---|---|
+| `method` | `method: string` | The request method, as extracted (`GET`), or the methods a route shares (`POST\|PUT`), a pill each. |
+| `path` | `path: string` | The path the route answers, as extracted (`/api/orders/{id}`). |
+| `tint` | `tint?: boolean` | Colors the pill by what the request does: writes (POST, PUT, PATCH) indigo and deletes pink, from the categorical palette, which avoids the change hues; reads stay neutral. Off (the default), every method is one neutral pill. |
+| `was` | `was?: string \| undefined` | The method before, when it changed: drawn as the old pill struck through, an arrow, then the new one. |
 
 ### `Icon`
 

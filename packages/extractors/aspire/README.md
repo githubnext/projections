@@ -53,7 +53,9 @@ with is public:
 - `Kinds` is what kind of resource each `Add*` method adds: `Kinds::aspire()`
   names Aspire's integrations' methods by name and suffix, and
   `define(method, kind)` names a team's own, which come first. An `Add*` method
-  it doesn't name adds a `resource`, with its method in `data.method`.
+  it doesn't name adds a `resource`, with its method in `data.method`. A kind
+  defined names the resource's kind only: its arguments are read, and a secret
+  parameter's value redacted, as the method's own kind says.
 - `declares_app_host(source)` tells whether C# source declares an AppHost, and
   `scope` what an AppHost reads, as `projections explore` uses them.
 

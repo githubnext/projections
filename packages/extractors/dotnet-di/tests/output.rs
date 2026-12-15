@@ -7,6 +7,7 @@
 //! feed proxy CI uses), then extraction restores only from that cache.
 
 use projections_extractor_dotnet_di::collect;
+use projections_extractor_dotnet_support::{Contract, Read, read};
 use projections_extractor_sdk::{Context, testing};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -59,6 +60,19 @@ fn dotnet() -> String {
 
 fn support() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../dotnet-support")
+}
+
+/// What the helper reads for `dotnet-di`: the facts its passes draw from.
+const FACTS: Contract = Contract {
+    id: "dotnet-di",
+    schema: "architecture/v0",
+    composition: true,
+    validate: |_| Ok(()),
+};
+
+/// The fixtures of the `dotnet-services` library, whose conformance test reads the facts pinned here.
+fn library_fixtures() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../dotnet-services/tests/fixtures")
 }
 
 fn goldens() -> PathBuf {
@@ -312,6 +326,22 @@ fn native_dotnet_di_output_is_pinned() {
         &application,
         json!({"project": "Fixture.csproj", "assembly": "bin/Missing.dll", "factoryType": "Fixture.Composition", "factoryMethod": "Services"}),
     );
+    // An application registered by house conventions: what the built-in draws, and the facts the library's
+    // conformance test composes its own conventions over.
+    let fernhollow = scratch.0.join("fernhollow");
+    copy(&library_fixtures().join("fernhollow"), &fernhollow);
+    prime(&fernhollow, &["Fernhollow.csproj"], &packages, &home);
+    let conventions = json!({"project": "Fernhollow.csproj", "factoryType": "Fernhollow.Composition", "factoryMethod": "Services"});
+    run.check("fernhollow", &fernhollow, conventions.clone());
+    let cx = run.context(&fernhollow, conventions, true, &GRANTED, &BTreeMap::new());
+    let Read::Facts(facts) = read(&cx, &FACTS).unwrap() else {
+        panic!("the helper read no facts of the Fernhollow fixture")
+    };
+    golden(
+        &library_fixtures().join("fernhollow.facts.json"),
+        &format!("{}\n", serde_json::to_string_pretty(&facts).unwrap()),
+    );
+
     // A pre-exported snapshot, and a revision without it.
     let snapshot = scratch.0.join("snapshot");
     fs::create_dir_all(snapshot.join("exports")).unwrap();

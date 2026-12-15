@@ -1,0 +1,257 @@
+{
+  "registrations": [
+    {
+      "factory": null,
+      "implementation": "Fernhollow:Fernhollow.Platform.Channel",
+      "key": "unkeyed",
+      "keyLabel": null,
+      "keyType": null,
+      "keyed": false,
+      "kind": "type",
+      "lifetime": "Singleton",
+      "service": "Fernhollow:Fernhollow.Platform.IChannel"
+    },
+    {
+      "factory": null,
+      "implementation": "Fernhollow:Fernhollow.Billing.InvoiceHandler",
+      "key": "unkeyed",
+      "keyLabel": null,
+      "keyType": null,
+      "keyed": false,
+      "kind": "type",
+      "lifetime": "Scoped",
+      "service": "Fernhollow:Fernhollow.Platform.IMessageHandler`1[Fernhollow:Fernhollow.Billing.InvoiceIssued]"
+    },
+    {
+      "factory": null,
+      "implementation": "Fernhollow:Fernhollow.Shipping.ParcelHandler",
+      "key": "unkeyed",
+      "keyLabel": null,
+      "keyType": null,
+      "keyed": false,
+      "kind": "type",
+      "lifetime": "Scoped",
+      "service": "Fernhollow:Fernhollow.Platform.IMessageHandler`1[Fernhollow:Fernhollow.Shipping.ParcelDispatched]"
+    },
+    {
+      "factory": {
+        "binds": "Fernhollow:Fernhollow.Platform.FernhollowServiceCollectionExtensions::AddFernhollowClient<Fernhollow:Fernhollow.Shipping.LedgerClient>:lambda",
+        "shown": "lambda in FernhollowServiceCollectionExtensions.AddFernhollowClient<LedgerClient>"
+      },
+      "implementation": null,
+      "key": "unkeyed",
+      "keyLabel": null,
+      "keyType": null,
+      "keyed": false,
+      "kind": "factory",
+      "lifetime": "Singleton",
+      "service": "Fernhollow:Fernhollow.Shipping.LedgerClient"
+    }
+  ],
+  "types": {
+    "Fernhollow:Fernhollow.Billing.InvoiceHandler": {
+      "assembly": "Fernhollow",
+      "attributes": [
+        {
+          "arguments": [
+            1
+          ],
+          "named": {},
+          "type": "System.Private.CoreLib:System.Runtime.CompilerServices.NullableContextAttribute"
+        },
+        {
+          "arguments": [
+            0
+          ],
+          "named": {},
+          "type": "System.Private.CoreLib:System.Runtime.CompilerServices.NullableAttribute"
+        },
+        {
+          "arguments": [
+            "Billing"
+          ],
+          "named": {},
+          "type": "Fernhollow:Fernhollow.Platform.ModuleAttribute"
+        }
+      ],
+      "baseTypes": [],
+      "constructors": [
+        [
+          {
+            "collection": false,
+            "definition": null,
+            "key": "unkeyed",
+            "name": "channel",
+            "optional": false,
+            "position": 0,
+            "type": "Fernhollow:Fernhollow.Platform.IChannel"
+          }
+        ]
+      ],
+      "interfaces": [
+        "Fernhollow:Fernhollow.Platform.IMessageHandler`1[Fernhollow:Fernhollow.Billing.InvoiceIssued]"
+      ],
+      "label": "Fernhollow.Billing.InvoiceHandler",
+      "name": "InvoiceHandler",
+      "namespace": "Fernhollow.Billing",
+      "openGeneric": false
+    },
+    "Fernhollow:Fernhollow.Platform.Channel": {
+      "assembly": "Fernhollow",
+      "attributes": [],
+      "baseTypes": [],
+      "constructors": [
+        []
+      ],
+      "interfaces": [
+        "Fernhollow:Fernhollow.Platform.IChannel"
+      ],
+      "label": "Fernhollow.Platform.Channel",
+      "name": "Channel",
+      "namespace": "Fernhollow.Platform",
+      "openGeneric": false
+    },
+    "Fernhollow:Fernhollow.Platform.IChannel": {
+      "assembly": "Fernhollow",
+      "attributes": [],
+      "baseTypes": [],
+      "constructors": null,
+      "interfaces": [],
+      "label": "Fernhollow.Platform.IChannel",
+      "name": "IChannel",
+      "namespace": "Fernhollow.Platform",
+      "openGeneric": false
+    },
+    "Fernhollow:Fernhollow.Platform.IMessageHandler`1[Fernhollow:Fernhollow.Billing.InvoiceIssued]": {
+      "assembly": "Fernhollow",
+      "attributes": [
+        {
+          "arguments": [
+            2
+          ],
+          "named": {},
+          "type": "System.Private.CoreLib:System.Runtime.CompilerServices.NullableContextAttribute"
+        }
+      ],
+      "baseTypes": [],
+      "constructors": null,
+      "interfaces": [],
+      "label": "Fernhollow.Platform.IMessageHandler`1[Fernhollow.Billing.InvoiceIssued]",
+      "name": "IMessageHandler`1",
+      "namespace": "Fernhollow.Platform",
+      "openGeneric": false
+    },
+    "Fernhollow:Fernhollow.Platform.IMessageHandler`1[Fernhollow:Fernhollow.Shipping.ParcelDispatched]": {
+      "assembly": "Fernhollow",
+      "attributes": [
+        {
+          "arguments": [
+            2
+          ],
+          "named": {},
+          "type": "System.Private.CoreLib:System.Runtime.CompilerServices.NullableContextAttribute"
+        }
+      ],
+      "baseTypes": [],
+      "constructors": null,
+      "interfaces": [],
+      "label": "Fernhollow.Platform.IMessageHandler`1[Fernhollow.Shipping.ParcelDispatched]",
+      "name": "IMessageHandler`1",
+      "namespace": "Fernhollow.Platform",
+      "openGeneric": false
+    },
+    "Fernhollow:Fernhollow.Shipping.LedgerClient": {
+      "assembly": "Fernhollow",
+      "attributes": [
+        {
+          "arguments": [
+            1
+          ],
+          "named": {},
+          "type": "System.Private.CoreLib:System.Runtime.CompilerServices.NullableContextAttribute"
+        },
+        {
+          "arguments": [
+            0
+          ],
+          "named": {},
+          "type": "System.Private.CoreLib:System.Runtime.CompilerServices.NullableAttribute"
+        }
+      ],
+      "baseTypes": [],
+      "constructors": null,
+      "interfaces": [],
+      "label": "Fernhollow.Shipping.LedgerClient",
+      "name": "LedgerClient",
+      "namespace": "Fernhollow.Shipping",
+      "openGeneric": false
+    },
+    "Fernhollow:Fernhollow.Shipping.ParcelHandler": {
+      "assembly": "Fernhollow",
+      "attributes": [
+        {
+          "arguments": [
+            1
+          ],
+          "named": {},
+          "type": "System.Private.CoreLib:System.Runtime.CompilerServices.NullableContextAttribute"
+        },
+        {
+          "arguments": [
+            0
+          ],
+          "named": {},
+          "type": "System.Private.CoreLib:System.Runtime.CompilerServices.NullableAttribute"
+        },
+        {
+          "arguments": [
+            "Shipping"
+          ],
+          "named": {},
+          "type": "Fernhollow:Fernhollow.Platform.ModuleAttribute"
+        }
+      ],
+      "baseTypes": [],
+      "constructors": [
+        [
+          {
+            "collection": false,
+            "definition": null,
+            "key": "unkeyed",
+            "name": "channel",
+            "optional": false,
+            "position": 0,
+            "type": "Fernhollow:Fernhollow.Platform.IChannel"
+          }
+        ],
+        [
+          {
+            "collection": false,
+            "definition": null,
+            "key": "unkeyed",
+            "name": "channel",
+            "optional": false,
+            "position": 0,
+            "type": "Fernhollow:Fernhollow.Platform.IChannel"
+          },
+          {
+            "collection": false,
+            "definition": null,
+            "key": "unkeyed",
+            "name": "clock",
+            "optional": false,
+            "position": 1,
+            "type": "Fernhollow:Fernhollow.Platform.IClock"
+          }
+        ]
+      ],
+      "interfaces": [
+        "Fernhollow:Fernhollow.Platform.IMessageHandler`1[Fernhollow:Fernhollow.Shipping.ParcelDispatched]"
+      ],
+      "label": "Fernhollow.Shipping.ParcelHandler",
+      "name": "ParcelHandler",
+      "namespace": "Fernhollow.Shipping",
+      "openGeneric": false
+    }
+  }
+}

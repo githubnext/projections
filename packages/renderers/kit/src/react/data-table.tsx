@@ -212,8 +212,14 @@ export function tableTracks<T>(columns: readonly DataTableColumn<T>[], comparing
  * counted among item rows alone (not a group's heading or a fold), so the pattern holds in any sort.
  */
 function stripedRows<T>(entries: readonly TableEntry<T>[]): Set<string> {
-  const items = entries.flatMap(entry => (entry.type === 'item' ? [entry.item.id] : []))
-  return new Set(items.filter((_, index) => index % 2 === 1))
+  const striped = new Set<string>()
+  let index = 0
+  for (const entry of entries) {
+    if (entry.type !== 'item') continue
+    if (index % 2 === 1) striped.add(entry.item.id)
+    index += 1
+  }
+  return striped
 }
 
 /** The sort mark after a sortable heading: both ways unsorted, else the direction, in a box that never changes size. */

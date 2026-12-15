@@ -4,16 +4,10 @@ import {boundaryKinds} from './groups.js'
 import {layerGap, layerGapAttempts, layerGapGrowth} from './placement.js'
 import {layOut} from './lay-out.js'
 import {unrelieved, type Redone} from './routing.js'
-import {unrelievedGrowthLimit} from '../constants.js'
-
-/** Above this many cards, a graph with boundaries grows its layer gap only once (see `layOutFitting`). */
-const compoundGrowthLimit = 80
-/** Crowding, in pixels, a layout lets be rather than grow its layer gap for. */
-const redoneAbove = 0.5
+import {compoundGrowthLimit, recentLayouts, redoneAbove, unrelievedGrowthLimit} from '../constants.js'
 
 // Recent layouts by input: a new step order or direction reuses them instead of laying out again.
 const recent = new Map<string, Promise<GraphLayout>>()
-const recentLimit = 24
 
 /**
  * Layouts a host keeps across frames: the check stage's, which the check probe offers as `projectionsLayouts` so a
@@ -76,7 +70,7 @@ export function layoutGraph(
     })
   }
   recent.set(key, result)
-  if (recent.size > recentLimit) recent.delete(recent.keys().next().value!)
+  if (recent.size > recentLayouts) recent.delete(recent.keys().next().value!)
   return result
 }
 

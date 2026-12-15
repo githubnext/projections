@@ -28,11 +28,13 @@ Write each item on a single line, however long, because GitHub can render a hard
 line break in release notes as a visible line break. Write links relative to the
 repository root (`docs/guide.md`), as `CHANGELOG.md` sees them. Links to a
 heading (`#behaviour-changes-in-032`) are checked once the release assembles the
-notes. Indent two spaces to nest an item under the previous one. Lead with what
-changed in bold, cite the pull request as `(#271)`, then explain what someone
-upgrading needs to know. For a change that spans sections, such as a behaviour
-change that is also a fix, use one fragment per section (`271.md` and
-`271-behaviour-changes.md`).
+notes. Never quote a credential, even a placeholder
+(`Authorization: Bearer KEY`): GitHub Actions masks it, which breaks the release
+(see [Releasing](../docs/maintainers/releasing.md#release-notes)). Indent two
+spaces to nest an item under the previous one. Lead with what changed in bold,
+cite the pull request as `(#271)`, then explain what someone upgrading needs to
+know. For a change that spans sections, such as a behaviour change that is also
+a fix, use one fragment per section (`271.md` and `271-behaviour-changes.md`).
 
 ## Sections
 

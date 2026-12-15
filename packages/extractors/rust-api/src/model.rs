@@ -445,6 +445,27 @@ mod tests {
         assert_eq!(named_crates(&glob_fixture::facade()), BTreeSet::from(["facade_inner".to_owned()]));
     }
 
+    /// A dependency's own re-exports of crates that aren't loaded, which a facade's glob brings, are drawn from the
+    /// dependency's `use` items: their sources are the dependency's document, not the facade's.
+    #[test]
+    fn a_globbed_dependencys_unloaded_re_exports_are_drawn_from_its_own_items() {
+        use glob_fixture::*;
+        let mut inner = inner();
+        inner["index"]["7"] = import(7, "http::Status", "Status", 40, false);
+        inner["index"]["8"] = import(8, "tokio", "tokio", 41, true);
+        inner["index"]["0"]["inner"]["module"]["items"] = json!([1, 2, 4, 5, 7, 8]);
+        inner["paths"]["40"] = json!({"crate_id": 21, "path": ["http", "Status"], "kind": "struct"});
+        inner["paths"]["41"] = json!({"crate_id": 22, "path": ["tokio"], "kind": "module"});
+        inner["external_crates"] = json!({"21": {"name": "http"}, "22": {"name": "tokio"}});
+        let dependency = Dependency {
+            document: inner,
+            names: vec![(0, "facade_inner".to_owned())],
+        };
+        let converted = convert(&facade(), &[dependency], ".").unwrap();
+        assert_eq!(converted.sources["rust:facade::Status"], (1, "7".to_owned()));
+        assert_eq!(converted.sources["rust:facade::*"], (1, "8".to_owned()));
+    }
+
     #[test]
     fn a_glob_re_export_without_the_crates_rustdoc_json_is_a_limitation() {
         let extraction = api(&glob_fixture::facade(), &[], ".").unwrap();

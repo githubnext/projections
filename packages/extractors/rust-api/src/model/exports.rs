@@ -16,10 +16,15 @@ const MACROS: u8 = 4;
 enum Target<'a> {
     /// Item `id` of document `document`.
     Item { document: usize, id: String },
-    /// A named `use` of an item in no loaded document.
-    ReExport { item: &'a Value, source: String },
-    /// A glob `use` of crate `name`, whose rustdoc JSON isn't loaded.
-    Unexpanded { item: &'a Value, source: String, name: String },
+    /// A named `use` of an item in no loaded document: the `use` item, of document `document`.
+    ReExport { document: usize, item: &'a Value, source: String },
+    /// A glob `use` of crate `name`, whose rustdoc JSON isn't loaded: the `use` item, of document `document`.
+    Unexpanded {
+        document: usize,
+        item: &'a Value,
+        source: String,
+        name: String,
+    },
 }
 
 /// A name a module exports, the namespaces it's in and what it refers to.
@@ -80,9 +85,19 @@ impl<'a> Builder<'a> {
                         Ok(())
                     })?
                 }
-                Target::ReExport { item, source } => self.re_export(&format!("rust:{path}::{name}"), parent, &name, &source, item),
-                Target::Unexpanded { item, source, name } => {
-                    self.re_export(&format!("rust:{path}::*"), parent, "*", &format!("{source}::*"), item);
+                // Emitted in the document whose `use` it is, so the entity's source is that document's item.
+                Target::ReExport { document, item, source } => self.within(document, |builder| {
+                    builder.re_export(&format!("rust:{path}::{name}"), parent, &name, &source, item)
+                }),
+                Target::Unexpanded {
+                    document,
+                    item,
+                    source,
+                    name,
+                } => {
+                    self.within(document, |builder| {
+                        builder.re_export(&format!("rust:{path}::*"), parent, "*", &format!("{source}::*"), item)
+                    });
                     self.limitations.insert(format!(
                         "`pub use {source}::*` in `{path}` is not expanded: no rustdoc JSON for crate `{name}`"
                     ));
@@ -252,7 +267,12 @@ impl<'a> Builder<'a> {
                     return Ok(vec![Export {
                         name: "*".into(),
                         namespaces: 0,
-                        target: Target::Unexpanded { item, source, name },
+                        target: Target::Unexpanded {
+                            document: self.current,
+                            item,
+                            source,
+                            name,
+                        },
                     }]);
                 }
                 Err(None) => return Ok(Vec::new()),
@@ -304,7 +324,11 @@ impl<'a> Builder<'a> {
         Export {
             name,
             namespaces: TYPES | VALUES | MACROS,
-            target: Target::ReExport { item, source },
+            target: Target::ReExport {
+                document: self.current,
+                item,
+                source,
+            },
         }
     }
 }

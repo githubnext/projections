@@ -273,7 +273,12 @@ for (const id of ids) {
     if (images.length) projection.images = images
     if (text && projection.status === 'changed') projection.text = changeList(text).slice(0, maxChangeText)
     if (animates) {
-      const recorded = await animateProjection(out, projection, options => show(drawing, options), {maxWidth, notes, failure})
+      const recorded = await animateProjection(out, projection, options => show(drawing, options), {
+        maxWidth,
+        notes,
+        failure,
+        spent: animationSeconds,
+      })
       if (recorded.refused) refuseAnimation()
       animationSeconds += recorded.seconds
     }

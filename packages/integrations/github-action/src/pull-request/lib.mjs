@@ -38,6 +38,11 @@ export const maxCliOutput = 4 * 1024 * 1024
 export const maxChangeText = 4000
 /** The most bytes of one image the comment shows; a larger one stays in the artifact. */
 export const maxImageBytes = 10 * 1024 * 1024
+/**
+ * The most seconds the compare command spends recording animations (apng), about a second a recorded frame: none starts
+ * after it, so the comparison finishes with its stills well within the pull request workflow's 30-minute compare job.
+ */
+export const maxAnimationSeconds = 15 * 60
 /** The themes each changed projection is drawn in, the comment showing the reader's. */
 export const themes = ['light', 'dark']
 

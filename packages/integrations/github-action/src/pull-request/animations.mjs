@@ -4,7 +4,7 @@ import {readFileSync, rmSync, statSync} from 'node:fs'
 import path from 'node:path'
 import {drawAnimations, predatesAnimation, sha256} from '../lib.mjs'
 import {maxImageBytes, maxImagesBytes} from '../publish-target.mjs'
-import {animationName, annotation, keepNotes, themes} from './lib.mjs'
+import {animationName, annotation, keepNotes, maxAnimationSeconds, themes} from './lib.mjs'
 
 /** Bytes in the megabyte the log and notes count in. */
 const megabyte = 1024 * 1024
@@ -39,12 +39,16 @@ async function recordAnimations(directory, id, show, {maxWidth, notes, failure})
 
 /**
  * Records `projection`'s comparison (recordAnimations), into its `animations`, when it plays: only a comparison does,
- * and one whose stills couldn't be drawn won't record either. `{refused}` when the CLI is from before --apng, and the
- * `seconds` it took.
- * @param {{maxWidth?: string, notes: string[], failure: (result: any) => string}} options
+ * and one whose stills couldn't be drawn won't record either. None starts once the run has spent `spent` of its
+ * maxAnimationSeconds, which a note says. `{refused}` when the CLI is from before --apng, and the `seconds` it took.
+ * @param {{maxWidth?: string, notes: string[], failure: (result: any) => string, spent: number}} options
  */
 export async function animateProjection(directory, projection, show, options) {
   if (projection.status !== 'changed' || !projection.images?.length) return {seconds: 0}
+  if (options.spent >= maxAnimationSeconds) {
+    options.notes.push(`Not animated: the comparison spent its ${maxAnimationSeconds / 60} minutes of recording on earlier projections.`)
+    return {seconds: 0}
+  }
   const started = performance.now()
   const {animations, refused} = await recordAnimations(directory, projection.id, show, options)
   if (animations.length) projection.animations = animations

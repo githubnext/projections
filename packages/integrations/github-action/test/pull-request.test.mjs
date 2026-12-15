@@ -7,6 +7,7 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {sha256, snapshotIndex} from '../src/lib.mjs'
 import {checkSnapshots, maxImageBytes} from '../src/publish-target.mjs'
+import {animateProjection} from '../src/pull-request/animations.mjs'
 import {unzip} from '../src/zip.mjs'
 import {
   baseRuns,
@@ -18,6 +19,7 @@ import {
   comparatorPath,
   comparisonIndex,
   manifestProblem,
+  maxAnimationSeconds,
   maxBaseRuns,
   mergeParents,
   notable,
@@ -988,6 +990,13 @@ test(
     assert.equal(largeTeams.animations.length, 2)
     assert.ok(largeTeams.notes.some(note => /^Shown still: its animated images, 20\.0 MB together, are too large to publish/u.test(note)))
     assert.ok(!JSON.parse(read(large, snapshotIndex)).snapshots.some(snapshot => snapshot.animated))
+    // Past the run's recording time, no recording starts: the projection stays still, saying why.
+    const notes = []
+    const late = {id: 'teams', status: 'changed', images: [{theme: 'light'}]}
+    const show = () => assert.fail('no recording starts')
+    assert.deepEqual(await animateProjection(directory, late, show, {notes, failure: String, spent: maxAnimationSeconds}), {seconds: 0})
+    assert.equal(late.animations, undefined)
+    assert.deepEqual(notes, ['Not animated: the comparison spent its 15 minutes of recording on earlier projections.'])
     rmSync(directory, {recursive: true, force: true})
   },
 )

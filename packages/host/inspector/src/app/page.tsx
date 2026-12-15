@@ -163,6 +163,15 @@ export function selectionDetails(viewer: boolean): 'card' | 'none' {
   return viewer ? 'card' : 'none'
 }
 
+/**
+ * How the presented view labels side by side's and swipe's panes (`ProjectionViewProps.paneLabels`): in the workbench,
+ * chips on the frames, as its snapshots draw them, while playback keeps its toolbar row; a bare view's as its utility
+ * area has them.
+ */
+export function presentedPaneLabels(bare: boolean): 'chips' | undefined {
+  return bare ? undefined : 'chips'
+}
+
 /** The projection's view of the presented pair (or one extraction), its selection shown as its frame says (`selectionDetails`). */
 export function PresentedView({
   View,
@@ -218,6 +227,7 @@ export function PresentedView({
   /** Whether its details say where in the code the item is (`ProjectionViewProps.evidence`). */
   evidence: boolean
 }) {
+  const paneLabels = presentedPaneLabels(bare)
   return (
     <div
       className={cn(
@@ -256,6 +266,7 @@ export function PresentedView({
         {...(running !== undefined ? {running} : {})}
         {...(toolbarStart !== undefined && subject.mode !== 'comparison' ? {toolbarStart} : {})}
         {...(utilityArea ? {utilityArea} : {})}
+        {...(paneLabels ? {paneLabels} : {})}
       />
     </div>
   )

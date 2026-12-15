@@ -8347,7 +8347,8 @@ database schema's tables, by status and kind alone (`MassFoldOptions.byNeighbour
 useMedium(): RendererMedium
 ```
 
-What the view is drawn for (`Medium`): `static` in an image or recording, else `interactive`.
+What the view is drawn for (`Medium`): `static` in an image or recording, where nothing can be clicked, zoomed or
+scrolled, else `interactive`. Read it, never guess it.
 
 ### `useOpeningFloor`
 

@@ -3447,7 +3447,8 @@ it. Declare `interactionCapabilities` in `useRenderer`'s capabilities.
 useMedium(): RendererMedium
 ```
 
-What the view is drawn for (`Medium`): `static` in an image or recording, else `interactive`.
+What the view is drawn for (`Medium`): `static` in an image or recording, where nothing can be clicked, zoomed or
+scrolled, else `interactive`. Read it, never guess it.
 
 ### `useRenderer`
 

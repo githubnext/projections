@@ -339,6 +339,11 @@ test('two values differing inside one long word are excerpted where they differ'
 
 test('lists that read alike show as literals, and a relationship data field named like its kind is its own line', () => {
   assert.equal(plain(html(createElement(ValueChange, {before: [1], after: ['1'], variant: 'text'}))), 'was [1], now [&quot;1&quot;]')
+  // Too long for a literal, the members still show their types, never only the lists' shapes.
+  const long = 'x'.repeat(90)
+  const typed = plain(html(createElement(ValueChange, {before: [long, 1], after: [long, '1'], variant: 'text', limit: false})))
+  assert.match(typed, /, 1, now .*, &quot;1&quot;$/u, typed)
+  assert.doesNotMatch(typed, /list of/u)
   const relationship = data => ({id: 'r', kind: 'calls', from: 'a', to: 'b', data})
   const row = {id: 'r', status: 'modified', before: relationship({kind: 'sync'}), after: relationship({kind: 'async'})}
   assert.deepEqual(relationshipLines(row), [{key: 'data.kind', before: 'sync', after: 'async'}])

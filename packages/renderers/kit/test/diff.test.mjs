@@ -223,6 +223,19 @@ test('a changed value is a short literal, its shape or the paths that changed in
   })
   const drawn = card.lines.map(item => item.spans.map(span => span.text).join('')).join(' ')
   assert.ok(drawn.includes('details changed:') && !drawn.includes('{'), drawn)
+  // Its words are the change: marked as a changed value, which the changes-shown check reads.
+  const named = card.lines.flatMap(item => item.spans).filter(span => span.text.includes('details changed'))
+  assert.ok(named.length && named.every(span => span.changed), JSON.stringify(named))
+  // A summary without paths stays a note on one line.
+  const note = diffCardText({
+    before: {id: 'p', kind: 'package', label: 'ms'},
+    after: {id: 'p', kind: 'package', label: 'ms'},
+    kind: {text: 'Package'},
+    fields: [{key: 'Same version, different contents', summary: true}],
+  })
+  const said = note.lines.filter(item => item.spans.some(span => span.text.startsWith('Same version')))
+  assert.equal(said.length, 1)
+  assert.ok(said[0].spans.every(span => !span.changed))
 })
 
 test('a field only one revision has is added or removed, never a change from or to null', () => {

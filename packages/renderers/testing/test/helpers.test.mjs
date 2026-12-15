@@ -1650,7 +1650,7 @@ test('change-values fails a changed value drawn as JSON or as a structure past a
     protocolVersion: 0,
     schema: 'graph/v0',
     entities: [{id: 'run', kind: 'function', label: 'run', data}],
-    relationships: [],
+    relationships: [{id: 'calls', kind: 'calls', from: 'run', to: 'run', data: {payload: '{"retry":{"limit":3}}'}}],
   })
   const subjectOf = {
     mode: 'comparison',
@@ -1675,25 +1675,29 @@ test('change-values fails a changed value drawn as JSON or as a structure past a
   const [failing] = await runChecks(
     driver([
       // The api renderer before #823: a contract's signatures as JSON.
-      {id: 'run', text: `${JSON.stringify(signatures)} → []`},
-      {id: 'run', text: '{ "mode": { "fast": true } }'},
-      {id: 'run', text: long},
+      {ids: ['run'], text: `${JSON.stringify(signatures)} → []`},
+      {ids: ['run'], text: '{ "mode": { "fast": true } }'},
+      {ids: ['run'], text: long},
     ]),
     subjectOf,
     {checks: ['change-values']},
   )
   assert.equal(failing.status, 'fail')
   assert.equal(failing.details.length, 3, failing.details.join('\n'))
-  assert.match(failing.details[0], /^A changed value in "run" is drawn as serialized JSON: "\[\{/u)
+  assert.match(failing.details[0], /^A changed value of "run" is drawn as serialized JSON: "\[\{/u)
   assert.match(failing.details[2], /a list or object over 80 characters/u)
   const [passing] = await runChecks(
     driver([
-      {id: 'run', text: '["web", "api"] → ["web", "api", "db"]'},
-      {id: 'run', text: '{ cpu: 2, memory: "4Gi" }'},
-      {id: 'run', text: '[1, "1"]'},
-      {id: 'run', text: 'signatures details changed: [0].parameters[0].type.union'},
+      {ids: ['run'], text: '["web", "api"] → ["web", "api", "db"]'},
+      {ids: ['run'], text: '{ cpu: 2, memory: "4Gi" }'},
+      {ids: ['run'], text: '[1, "1"]'},
+      // A spaced list of lists reads as a literal; a part drawn on another item's card is checked against its own data.
+      {ids: ['run'], text: '[[1, 2], [3]]'},
+      {ids: [], text: '"1"'},
+      {ids: ['calls'], text: '{"retry":{"limit":3}}'},
+      {ids: ['run'], text: 'signatures details changed: [0].parameters[0].type.union'},
       // Text the item's data holds as a string is the author's, JSON or not, whole or cut.
-      {id: 'run', text: '{"name":"web","deps":{"a":1}} → …"api","deps":{"a":1}}'},
+      {ids: ['run'], text: '{"name":"web","deps":{"a":1}} → …"api","deps":{"a":1}}'},
     ]),
     subjectOf,
     {checks: ['change-values']},

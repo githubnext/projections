@@ -1,7 +1,7 @@
 import type {ReactNode} from 'react'
 import {changedValue, identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
 import {statusLabels} from '../emphasis.js'
-import {formatValue, listMembers, type ListMembers} from '../diff/lines.js'
+import {formatValue, listMembers, valueLiteral, type ListMembers} from '../diff/lines.js'
 import {sameValue} from '../diff/fields.js'
 import {cutChange} from '../cut.js'
 import {excerptMark, MemberChange, scalarList, type Scalar} from './value-change-parts.js'
@@ -84,13 +84,16 @@ export function ValueChange({
   const lists = scalarList(before) && scalarList(after)
   const members = pane ? undefined : (given ?? (lists ? listMembers(before, after) : undefined))
   if (members) return <MemberChange members={members} variant={variant} code={isCode} limit={limit} className={className} />
-  // Lists read as their members, comma-separated; as literals where that would read the same for different members
-  // (`[1]`, `["1"]`), which quote a string that would read as another value (`formatValue`).
+  // Lists read as their members, comma-separated; where that would read the same for different members (`1`, `'1'`),
+  // with every string quoted, so a member's type still shows however long the list is (`[1]`, `["1"]` as `valueLiteral`
+  // writes them where they fit).
   const listed = (value: readonly Scalar[]) => value.map(item => formatValue(item)).join(', ')
   const ambiguous = lists && listed(before) === listed(after) && !sameValue(before, after)
+  const typed = (value: readonly Scalar[]) =>
+    value.map(item => (typeof item === 'string' ? JSON.stringify(item) : formatValue(item))).join(', ')
   const asRead = (value: ReactNode | readonly Scalar[]): ReactNode => {
     if (!scalarList(value)) return value
-    return ambiguous ? formatValue(value) : listed(value)
+    return ambiguous ? (valueLiteral(value) ?? typed(value)) : listed(value)
   }
   const [read, reread] = [asRead(before), asRead(after)]
   const [was, now] = limit === false ? wholeChange(read, reread) : cutBoth(read, reread, limit)

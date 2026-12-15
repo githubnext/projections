@@ -11,20 +11,25 @@ const sides = (text: string) => text.split(/\s*[→↳]\s*/u).filter(side => sid
 const nested = (value: unknown): boolean =>
   typeof value === 'object' && value !== null && Object.values(value).some(item => typeof item === 'object' && item !== null)
 
+/** Whether a parsed JSON value is or holds an object, whose quoted keys (`"cpu":`) are JSON's tell. */
+const holdsObject = (value: unknown): boolean =>
+  typeof value === 'object' && value !== null && (!Array.isArray(value) || value.some(holdsObject))
+
 /**
- * Why a drawn value reads as serialized JSON, if it does: it starts as compact JSON of an object or of lists or objects
- * inside a list (`{"`, `[{`, `[[`), or it is JSON holding a list or an object inside another (spaced, as pretty-printed
- * JSON reads on one line).
+ * Why a drawn value reads as serialized JSON, if it does: it starts as JSON of an object, alone or in a list (`{"`,
+ * `[{"`, whole or cut), or it is JSON holding a list or an object inside another that is compact (`[[1,2]]`) or holds
+ * an object (`{ "mode": { "fast": true } }`). A spaced list of lists (`[[1, 2], [3]]`) reads as a literal.
  */
 export function serialized(text: string): string | undefined {
-  if (/^(?:\{"|\[\s*[[{])/u.test(text)) return 'serialized JSON'
+  if (/^(?:\{"|\[\{")/u.test(text)) return 'serialized JSON'
   return /^[[{]/u.test(text) && nestedJson(text) ? 'serialized JSON' : undefined
 }
 
-/** Whether text is JSON holding a list or an object inside another; text that isn't JSON isn't. */
+/** Whether text is JSON holding a list or an object inside another, compact or holding an object; text that isn't JSON isn't. */
 function nestedJson(text: string): boolean {
   try {
-    return nested(JSON.parse(text))
+    const value: unknown = JSON.parse(text)
+    return nested(value) && (JSON.stringify(value) === text || holdsObject(value))
   } catch {
     return false
   }
@@ -63,17 +68,17 @@ export const legibleChecks: Pick<Checks, 'change-values'> = {
     requireDiff(subject, modes)
     await driver.load(subject, {progress: 1, comparisonMode: 'diff'})
     await driver.measure('settle')
-    const drawn = await driver.measure<{id: string; text: string}[]>('changeValueTexts')
+    const drawn = await driver.measure<{ids: string[]; text: string}[]>('changeValueTexts')
     if (!drawn.length) throw new Skip('The diff draws no changed values.')
     const failures: string[] = []
-    for (const {id, text} of drawn) {
-      const held = id ? heldText(id, [subject.before, subject.after]) : []
+    for (const {ids, text} of drawn) {
+      const held = ids.flatMap(id => heldText(id, [subject.before, subject.after]))
       const problem = sides(text)
         .filter(side => !verbatim(side, held))
         .map(side => serialized(side) ?? (overlong(side) ? `a list or object over ${changeValueLength} characters` : undefined))
         .find(found => found !== undefined)
       if (problem === undefined) continue
-      const where = id ? ` in "${id}"` : ''
+      const where = ids.length ? ` of "${ids.join('", "')}"` : ''
       failures.push(
         `A changed value${where} is drawn as ${problem}: ${quoted(text)}. Write it as the kit's formatValue does (a short literal, or the paths that changed: changedDetails), never as JSON.`,
       )

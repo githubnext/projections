@@ -69,6 +69,8 @@ export interface DiffCardSpan {
   tone?: 'was' | 'now' | 'arrow' | 'note'
   /** A note that describes the view around the card rather than the card (see `KindLineText.context`). */
   context?: boolean
+  /** A note that names what changed in a value (a summary's changed paths, `FieldLine.details`): a changed value. */
+  changed?: boolean
 }
 
 /** What `diffCardText` lays out: an entity row's two versions and the renderer's card text for it. */

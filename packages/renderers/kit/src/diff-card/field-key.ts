@@ -77,7 +77,9 @@ export function fieldKeyLines(card: CardLines, field: FieldLine): FieldKeyLines 
   if (field.summary) {
     const text = summaryText(field)
     const parts = field.details ? wrapped(card, text, Math.floor(card.width / card.prose)) : [text]
-    return {lines: parts.map((part): DiffCardSpan[] => [{text: part, tone: 'note'}]), identifier: false, withChange: true, gapAfter: 0}
+    // Naming the paths that changed, the summary shows the change: a changed value, as a field's old and new values are.
+    const span = (part: string): DiffCardSpan => (field.details ? {text: part, tone: 'note', changed: true} : {text: part, tone: 'note'})
+    return {lines: parts.map(part => [span(part)]), identifier: false, withChange: true, gapAfter: 0}
   }
   if (field.phrase !== undefined) return phrasedLines(card, {...field, phrase: field.phrase})
   const room = field.prose ? Math.floor(card.width / card.prose) : card.room

@@ -138,9 +138,10 @@ impl Reader<'_> {
     }
 
     /// `belongs_to`, `has_one`, `has_many`, `many_to_many`, `embeds_one` and `embeds_many`: an association, with the
-    /// column `belongs_to` or an embed declares.
-    pub(super) fn association(&mut self, schema: &mut Schema, call: &Invocation, within: &Within) {
-        let (statement, macro_name, args, block) = (call.statement, call.name, call.args, call.block);
+    /// column `belongs_to` or an embed declares. `macro_name` is the Ecto macro's own name, so the macro means the same
+    /// under any name a DSL defines it by.
+    pub(super) fn association(&mut self, schema: &mut Schema, call: &Invocation, within: &Within, macro_name: &str) {
+        let (statement, args, block) = (call.statement, call.args, call.block);
         let (defaults, aliases, conditions) = (within.defaults, within.aliases, within.conditions);
         let positional = positional(args);
         let module = schema.module.clone();

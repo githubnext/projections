@@ -57,9 +57,14 @@ fn compose() -> Passes {
 
 /// The entities `passes` draw of an application whose schema is `SCHEMA`, by ID.
 fn entities(passes: Passes) -> Map<String, Value> {
+    entities_of(SCHEMA, passes)
+}
+
+/// The entities `passes` draw of an application whose only schema is `source`, by ID.
+fn entities_of(source: &str, passes: Passes) -> Map<String, Value> {
     let root = tempfile::tempdir().unwrap();
     fs::create_dir_all(root.path().join("lib/shop/accounts")).unwrap();
-    fs::write(root.path().join("lib/shop/accounts/user.ex"), SCHEMA).unwrap();
+    fs::write(root.path().join("lib/shop/accounts/user.ex"), source).unwrap();
     let definition = json!({"id": "database", "extractor": "ecto-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
     let extraction = testing::extract(&cx, |cx| extract(cx, passes)).unwrap();
@@ -120,6 +125,23 @@ fn a_teams_schema_macros_compose_on_the_default() {
         }
         assert_eq!(found, expected, "{id}");
     }
+}
+
+#[test]
+fn an_ecto_macro_under_a_house_name_means_the_same() {
+    let schema = SCHEMA.replace("    money :balance\n    soft_delete()\n", "    references :owner, Shop.Owner\n");
+    let alias = Pass::new("alias", |database| {
+        let belongs_to = database.dsl.get("belongs_to").cloned().unwrap();
+        database.dsl.define("references", belongs_to);
+        Ok(())
+    });
+    let original = entities_of(&schema.replace("references", "belongs_to"), defaults());
+    let aliased = entities_of(&schema, defaults().before(PASS_SCHEMAS, [alias]));
+
+    let owner_id = column(&aliased, "owner_id").unwrap_or_else(|| panic!("no owner_id in {:?}", aliased.keys()));
+    assert_eq!(owner_id["data"], column(&original, "owner_id").unwrap()["data"]);
+    assert!(column(&aliased, "owner").is_none());
+    assert_eq!(aliased.keys().collect::<Vec<_>>(), original.keys().collect::<Vec<_>>());
 }
 
 #[test]

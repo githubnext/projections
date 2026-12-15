@@ -46,7 +46,7 @@ impl Dsl {
         for name in ASSOCIATIONS {
             dsl.define(
                 name,
-                Macro::new(|reader, schema, call, within| reader.association(schema, call, within)),
+                Macro::new(move |reader, schema, call, within| reader.association(schema, call, within, name)),
             );
         }
         dsl

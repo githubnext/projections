@@ -19,6 +19,7 @@ with its code, README, fixtures and any ecosystem helper together:
 | `typescript-support/` | Builds the self-contained Node helper for `typescript-public-api`, `effect-di` and `nestjs-di`, and the Rust code that runs it ([TypeScript support](typescript-support/README.md)) |
 | `go-support/` | The toolchain runner for the Go extractors, whose programs are in the Go SDK ([Go support](go-support/README.md)) |
 | `openapi/` | The core of `openapi-spec`, its OpenAPI and Swagger document reader and passes, public so a team adds its own API conventions ([OpenAPI](openapi/README.md)) |
+| `go-orm/` | The core of `go-orm-schema`, its Go reader, model resolution, ORM naming and passes, public so a team applies its own naming strategy ([Go ORM](go-orm/README.md)) |
 | `rails-routing/` | The core of `rails-routes`, its routing DSL evaluator and passes, public so a team adds its own routing helpers ([Rails routing](rails-routing/README.md)) |
 | `ruby-support/` | The reader for declarative Ruby and ActiveSupport's inflections that `rails-schema` and `rails-routes` share ([Ruby support](ruby-support/README.md)) |
 | `phoenix-routing/` | The core of `phoenix-routes`, its router DSL evaluator and passes, public so a team adds its own routing macros ([Phoenix routing](phoenix-routing/README.md)) |

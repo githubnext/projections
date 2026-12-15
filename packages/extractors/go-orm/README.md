@@ -1,0 +1,107 @@
+---
+description: "The core of go-orm-schema, public so a team composes its own naming conventions on top"
+---
+
+# Go ORM
+
+`projections-extractor-go-orm` is the core of the
+[`go-orm-schema`](../go-orm-schema/README.md) built-in, public so a team can
+encode its own schema conventions on top of it rather than fork it. The built-in
+is this crate's default composition:
+
+```rust
+projections_extractor_go_orm::extract(cx, projections_extractor_go_orm::defaults())
+```
+
+An extension is a custom extractor in Rust: the same composition with passes of
+its own, run as an extractor process by `main`:
+
+```rust
+fn main() -> std::process::ExitCode {
+    projections_extractor_go_orm::main(defaults().after(PASS_MODELS, [prefix()]))
+}
+```
+
+It reads Go itself, with no Go toolchain, and uses the
+[Rust extractor SDK](../sdk/README.md). Add it from this repository at the
+release of the Projections that runs it:
+
+```toml
+[dependencies]
+projections-extractor-go-orm = { git = "https://github.com/githubnext/projections", tag = "v<version>" }
+projections-extractor-sdk = { git = "https://github.com/githubnext/projections", tag = "v<version>" }
+```
+
+## The core
+
+- `read(path, source)` reads a Go file into a `File`: its package, imports,
+  struct types, `TableName()` methods, model registrations and the ORM naming it
+  configures. `registers_models(source)` says whether a file registers any.
+- `models(files, modules)` resolves the registered models through each file's
+  imports and the `Module`s `go.mod` files declare, into `Models`: each `Model`
+  (its `Key`, `Orm`, `table`, whether a `TableName()` `named` it, the name it
+  was `given`, `Column`s, `Index`es and `Association`s) and the references not
+  resolved.
+- `extraction(models, infer)` draws the tables, with the foreign keys
+  associations declare and, when `infer`, those a `<table>_id` column's name
+  implies. A column names a table by its current name or the name it was given,
+  so a table a pass renamed keeps its inferred foreign keys.
+- The ORMs' naming is at hand for a naming strategy of your own: `gorm_name`
+  (GORM's `toDBName`), `plural` (its pluralizer) and xorm's `Mapper`s.
+
+## Passes
+
+A `Pass` is a named step over the `Database` passes share: the extractor's
+context (`cx`), the Go `sources` read and the `registering` ones, the `modules`,
+whether to `infer` foreign keys, the `models` and the `unresolved` references,
+and the `entities`, `relationships` and more `metadata`. `defaults()` is, in
+order:
+
+| Pass       | What it does                                                                                  |
+| ---------- | --------------------------------------------------------------------------------------------- |
+| `files`    | Reads the selected Go sources and the modules `go.mod` files declare.                         |
+| `models`   | Resolves the registered models into tables, named by their `TableName()` or the ORM's naming. |
+| `entities` | Draws each table, its columns, keys and indexes, and the foreign keys between them.           |
+
+Compose with `before`, `after`, `replace` and `without`, by pass name. A
+composition that names a pass it doesn't have fails, naming the passes it has.
+Rename tables, or change their columns, after `models`; change the entities
+after `entities`.
+
+## Extending
+
+GORM's `NamingStrategy{TablePrefix: "shop_"}` prefixes every table it names, but
+the reader can't run the Go that configures it, so the built-in draws the
+unprefixed names. This pass applies it after `models`, leaving the tables a
+`TableName()` names as they are:
+
+```rust
+use projections_extractor_go_orm::{PASS_MODELS, Pass, defaults};
+
+fn prefix() -> Pass {
+    Pass::new("table-prefix", |database| {
+        for model in database.models.iter_mut().filter(|model| !model.named) {
+            model.table = format!("shop_{}", model.table);
+        }
+        Ok(())
+    })
+}
+
+fn main() -> std::process::ExitCode {
+    projections_extractor_go_orm::main(defaults().after(PASS_MODELS, [prefix()]))
+}
+```
+
+[`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
+test: it composes this pass on top of the default and checks that the extraction
+is the built-in's with the ORM-named tables renamed, their declared and inferred
+foreign keys following them.
+
+## Tests
+
+```sh
+cargo test -p projections-extractor-go-orm
+```
+
+The built-in's output, pinned on its fixtures, is
+[`go-orm-schema`](../go-orm-schema/README.md#tests)' test.

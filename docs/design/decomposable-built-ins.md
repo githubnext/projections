@@ -248,7 +248,7 @@ the `graph` renderer's architecture layout without forking it.
 | ---------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------- | ------ |
 | `go-request-flows`           | Rust runner + Go (`go-support` helper)     | loader, call graph, routes, sinks, convention facts → entry points, reach, capabilities, flags, folds, detail | pilot  |
 | `go-public-api`              | Rust runner + Go (`go-support` helper)     | loader (shared with the pilot), exported-symbol model → packages, declarations, methods, fields               | done   |
-| `go-orm-schema`              | Rust (reads Go source without Go)          | Go lexer, struct-tag reader, model → models, columns, relations, naming                                       | L      |
+| `go-orm-schema`              | Rust (reads Go source without Go)          | Go lexer, struct-tag reader, model, ORM naming → files, models, entities                                      | done   |
 | `go-dependencies`            | Rust                                       | `go.mod` model → requirements, replacements, graph                                                            | S      |
 | `dotnet-public-api`          | Rust runner + .NET (`dotnet-support`)      | project/assembly loader, API model → visibility, symbols                                                      | M      |
 | `dotnet-di`                  | Rust runner + .NET (`dotnet-support`)      | loader, registration model → registrations, service graph                                                     | M      |
@@ -313,7 +313,8 @@ core instead of each inventing one.
    the same loader, so no built-in runs the legacy helper any more (only its
    `packages` smoke test is left). `go-dependencies` follows. `go-orm-schema`
    reads Go source itself without a toolchain, so its lexer and tag reader
-   become a Rust library crate.
+   became a Rust library crate, `go-orm`, whose passes a team adds its naming
+   strategy to.
 2. **TypeScript helpers and the renderer kit.** `typescript-support` becomes a
    public typed loader exported from `@githubnext/projections-sdk`, and
    `typescript-public-api`, `effect-di` and `nestjs-di` become passes on top of

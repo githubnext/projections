@@ -1,2 +1,7 @@
-decomposed: {}
-pending: [extractors/go-orm-schema]
+decomposed:
+  extractors/go-orm-schema:
+    library: [packages/extractors/go-orm]
+    entry: [packages/extractors/go-orm-schema/src/lib.rs]
+    composition: defaults
+    conformance: packages/extractors/go-orm/tests/extend.rs
+pending: []

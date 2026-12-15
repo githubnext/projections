@@ -23,44 +23,52 @@ The subject is the files that register models: a revision none of whose files
 does (before the application had any) is
 [absent](../../../docs/contracts/extractions.md#presence).
 
+The built-in is composable: it is the default composition of the public
+[`go-orm`](../go-orm/README.md) library's passes, and this crate only describes
+it. A team's own naming strategy, such as a table prefix, is a pass it adds in a
+small custom extractor; see [Extending](#extending).
+
 ## Reading Go
 
-- `src/lex.rs` tokenizes Go: identifiers, interpreted and raw strings (a struct
-  tag is a raw string), numbers, punctuation and line ends; comments are
-  skipped.
-- `src/read.rs` reads each file's package directory, imports (by alias, else the
-  path's last segment), struct types (single and grouped `type` declarations;
-  each field's names, type as written and tag, an embedded field having no
-  name), `TableName()` methods returning a string literal (with or without a
-  named or pointer receiver), the registrations (`RegisterModel`, `Sync`,
-  `Sync2`, `AutoMigrate` with `new(T)`, `&T{}` or `T{}`, `T` optionally `pkg.T`,
-  a literal's body skipped), the xorm mappers `SetMapper` (tables and columns),
-  `SetTableMapper` and `SetColumnMapper` name, and GORM's `SingularTable: true`.
-  Interpreted strings are unquoted as Go's `strconv.Unquote` does, and so is a
-  tag's quoted value.
-- `src/tags.rs` reads a struct tag as Go's `reflect.StructTag.Get` does, then
-  the ORM's own key: xorm's space-separated words (keywords case-insensitive,
-  `NAME(argument)` forms, `'column'`, anything else a SQL type) and GORM's
-  `;`-separated `key:value` settings.
-- `src/naming.rs` names tables and columns as the ORMs do: xorm's `SnakeMapper`,
-  `GonicMapper` and `SameMapper`, and GORM's `toDBName` (its common initialisms,
-  then snake case) with jinzhu/inflection's common plural rules.
+The [`go-orm`](../go-orm/README.md) library reads the source:
+
+- `../go-orm/src/lex.rs` tokenizes Go: identifiers, interpreted and raw strings
+  (a struct tag is a raw string), numbers, punctuation and line ends; comments
+  are skipped.
+- `../go-orm/src/read.rs` reads each file's package directory, imports (by
+  alias, else the path's last segment), struct types (single and grouped `type`
+  declarations; each field's names, type as written and tag, an embedded field
+  having no name), `TableName()` methods returning a string literal (with or
+  without a named or pointer receiver), the registrations (`RegisterModel`,
+  `Sync`, `Sync2`, `AutoMigrate` with `new(T)`, `&T{}` or `T{}`, `T` optionally
+  `pkg.T`, a literal's body skipped), the xorm mappers `SetMapper` (tables and
+  columns), `SetTableMapper` and `SetColumnMapper` name, and GORM's
+  `SingularTable: true`. Interpreted strings are unquoted as Go's
+  `strconv.Unquote` does, and so is a tag's quoted value.
+- `../go-orm/src/tags.rs` reads a struct tag as Go's `reflect.StructTag.Get`
+  does, then the ORM's own key: xorm's space-separated words (keywords
+  case-insensitive, `NAME(argument)` forms, `'column'`, anything else a SQL
+  type) and GORM's `;`-separated `key:value` settings.
+- `../go-orm/src/naming.rs` names tables and columns as the ORMs do: xorm's
+  `SnakeMapper`, `GonicMapper` and `SameMapper`, and GORM's `toDBName` (its
+  common initialisms, then snake case) with jinzhu/inflection's common plural
+  rules.
 
 ## Model
 
-`src/model.rs` reads the registrations that declare models: every one, unless
-some file calls `RegisterModel` (naming its models or not; `src/read.rs` skips a
-function's declared name and an interface's methods), whose list then is the
-xorm models (a direct `Sync` or `Sync2` being a schema change, such as a
-migration's; GORM's `AutoMigrate` still declares its models). It resolves each
-registered type (in the registering file's package, or the imported package:
-under the module, from its `go.mod`, whose path the import path starts with,
-else the directory the import path ends with) and reads its fields, embedded
-structs' (xorm `extends`, GORM anonymous and `embedded` fields, `gorm.Model`) as
-its own. Any other field is one column: an xorm embedded struct without
-`extends` (a `JSON` column, say) as xorm's tag parser reads it, and a GORM field
-whose tag sets `type` or a serializer, which GORM never reads as an association.
-`src/build.rs` writes the extraction:
+`../go-orm/src/model.rs` reads the registrations that declare models: every one,
+unless some file calls `RegisterModel` (naming its models or not;
+`../go-orm/src/read.rs` skips a function's declared name and an interface's
+methods), whose list then is the xorm models (a direct `Sync` or `Sync2` being a
+schema change, such as a migration's; GORM's `AutoMigrate` still declares its
+models). It resolves each registered type (in the registering file's package, or
+the imported package: under the module, from its `go.mod`, whose path the import
+path starts with, else the directory the import path ends with) and reads its
+fields, embedded structs' (xorm `extends`, GORM anonymous and `embedded` fields,
+`gorm.Model`) as its own. Any other field is one column: an xorm embedded struct
+without `extends` (a `JSON` column, say) as xorm's tag parser reads it, and a
+GORM field whose tag sets `type` or a serializer, which GORM never reads as an
+association. `../go-orm/src/build.rs` writes the extraction:
 
 <!-- prettier-ignore -->
 | Entity | `id` | `kind` | `data` |
@@ -77,7 +85,55 @@ foreign key inferred from a `<table>_id` name, and its relationships, have
 ORMs (`framework`), the registering files (`sources`), what wasn't resolved
 (`unresolved`, each `{source, line, reason}`) and `limitations`.
 
+## Extending
+
+Tables named by the ORM's naming follow its defaults: a GORM
+`NamingStrategy{TablePrefix: "shop_"}`, or a naming function of your own, isn't
+applied, since the reader can't run the Go that configures it. Apply it instead
+with a pass of your own after `models`, which renames the tables the ORM named
+(`Model::named` says which a `TableName()` named). The extension is a custom
+extractor: a small Rust program that runs the library's `main` with the default
+composition and your pass. It draws what the built-in draws, with the tables
+renamed and their foreign keys, declared or inferred, following them:
+
+```rust
+use projections_extractor_go_orm::{PASS_MODELS, Pass, defaults};
+
+fn main() -> std::process::ExitCode {
+    let prefix = Pass::new("table-prefix", |database| {
+        for model in database.models.iter_mut().filter(|model| !model.named) {
+            model.table = format!("shop_{}", model.table);
+        }
+        Ok(())
+    });
+    projections_extractor_go_orm::main(defaults().after(PASS_MODELS, [prefix]))
+}
+```
+
+```json
+{
+  "id": "database",
+  "extractor": {
+    "command": ["cargo", "run", "--quiet", "--manifest-path", "tools/database/Cargo.toml"],
+    "sources": ["tools/database"]
+  },
+  "renderer": "database"
+}
+```
+
+The [`go-orm` README](../go-orm/README.md) describes the core (the reader, the
+models and the ORMs' naming), the passes, and the example its extension
+conformance test runs.
+
 ## Tests
+
+```sh
+cargo test -p projections-extractor-go-orm-schema
+```
+
+`tests/output.rs` pins the extraction (or failure) and the diagnostics the
+built-in writes for each fixture and input in `tests/fixtures/goldens`, byte for
+byte.
 
 `tests/fixtures/forge/v1` and `v2` are a synthetic forge's xorm models, in the
 shape of Gitea's (`GonicMapper`, an embedded `db.Base`, `TableName()`, composite
@@ -88,5 +144,5 @@ has-many, many-to-many, named composite indexes, an unresolved model).
 fields stored as one column, a forge migration whose snapshots `Sync` adds no
 tables, a `RegisterModel` call passing a slice, and `exclude`. It writes the
 forge's extractions as the `database` renderer's `go-orm-forge` scenario
-(`PROJECTIONS_UPDATE_GOLDEN=1` rewrites them). The unit tests in each module
+(`PROJECTIONS_UPDATE_GOLDEN=1` rewrites them). The `go-orm` library's unit tests
 cover the lexer, the reader, the tag readers and the naming rules.

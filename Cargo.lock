@@ -2063,6 +2063,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-swift-api"
+version = "0.6.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "projections-extractor-swift-support",
+ "serde_json",
+]
+
+[[package]]
 name = "projections-extractor-swift-package-dependencies"
 version = "0.6.0"
 dependencies = [
@@ -2078,7 +2088,7 @@ version = "0.6.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
- "projections-extractor-swift-support",
+ "projections-extractor-swift-api",
  "serde_json",
  "tempfile",
 ]

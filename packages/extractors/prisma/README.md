@@ -1,0 +1,130 @@
+---
+description: "The core of prisma-schema, public so a team composes its own documented conventions on top"
+---
+
+# Prisma
+
+`projections-extractor-prisma` is the core of the
+[`prisma-schema`](../prisma-schema/README.md) built-in, public so a team can
+encode its own schema conventions on top of it rather than fork it. The built-in
+is this crate's default composition:
+
+```rust
+projections_extractor_prisma::extract(cx, projections_extractor_prisma::defaults())
+```
+
+An extension is a custom extractor in Rust: the same composition with passes of
+its own, run as an extractor process by `main`:
+
+```rust
+fn main() -> std::process::ExitCode {
+    projections_extractor_prisma::main(defaults().after(PASS_ENTITIES, [conventions()]))
+}
+```
+
+It parses the Prisma Schema Language itself, with no Node or Prisma, and uses
+the [Rust extractor SDK](../sdk/README.md). Add it from this repository at the
+release of the Projections that runs it:
+
+```toml
+[dependencies]
+projections-extractor-prisma = { git = "https://github.com/githubnext/projections", tag = "v<version>" }
+projections-extractor-sdk = { git = "https://github.com/githubnext/projections", tag = "v<version>" }
+```
+
+## The core
+
+- `parse(source, path, file)` parses one schema file into its `Block`s
+  (`datasource`, `generator`, `model`, `view`, composite `type` and `enum`),
+  each with its `Field`s or `EnumValue`s, `Attribute`s and `Span`.
+- `resolve(files)` resolves the `File`s of a schema into one validated `Schema`:
+  its `Model`s with their `ModelField`s (each of a `Kind`, with its `Relation`)
+  and `Index`es, its `Enum`s and its provider.
+- `extraction(schema, paths)` draws a schema as `database/v0` entities and
+  relationships, and `extract_sources(sources)` runs all three on files in
+  memory. `table_id(model)`, `column_id(model, field)` and
+  `enum_id(schema, index)` are the IDs it draws them under, and `database_type`
+  the type it shows for a field.
+- `schema_files(cx, files, definition)` finds the schema files as the built-in
+  does.
+
+### Documentation comments
+
+Prisma accepts no attributes of a team's own, so teams write their conventions
+in documentation comments (`/// @pii`, `/// @audited`), which Prisma keeps with
+what they document. The parser does too: each block, field and enum value has
+the `docs` on the lines just above it (without the `///` and one space), and the
+resolved `Model`, `ModelField` and `Enum` keep them. A run of comments a blank
+line separates from a declaration isn't its. The built-in draws no docs; a pass
+reads them.
+
+## Passes
+
+A `Pass` is a named step over the `Database` passes share: the extractor's
+context (`cx`), the schema files' `sources`, their parsed `files`, the resolved
+`schema`, and the `entities`, `relationships` and more `metadata`. `defaults()`
+is, in order:
+
+| Pass       | What it does                                                                                       |
+| ---------- | -------------------------------------------------------------------------------------------------- |
+| `files`    | Finds the schema files (`inputs.schema`, `inputs.schemas` or every `.prisma` file) and reads them. |
+| `parse`    | Parses each file into its blocks, with their documentation comments.                               |
+| `resolve`  | Resolves the blocks into one validated data model.                                                 |
+| `entities` | Draws each table and view, its columns, keys and indexes, the relations, and the enums.            |
+
+Compose with `before`, `after`, `replace` and `without`, by pass name. A
+composition that names a pass it doesn't have fails, naming the passes it has.
+Change the blocks after `parse`, the data model after `resolve`, or annotate the
+entities after `entities`. With `inputs.snapshot`, the extraction is the
+pre-exported schema and no pass runs.
+
+## Extending
+
+This pass reads a team's conventions from documentation comments: `/// @pii`
+marks a field's column as personal data, and `/// @audited` a model's table as
+audited, in their entities' data:
+
+```rust
+use projections_extractor_prisma::{PASS_ENTITIES, Pass, column_id, defaults, table_id};
+use serde_json::json;
+
+fn conventions() -> Pass {
+    Pass::new("conventions", |database| {
+        let tagged = |docs: &[String], tag: &str| docs.iter().any(|line| line.trim() == tag);
+        let mut marks: Vec<(String, &str)> = Vec::new();
+        for model in &database.schema.models {
+            if tagged(&model.docs, "@audited") {
+                marks.push((table_id(model), "audited"));
+            }
+            for field in model.fields.iter().filter(|field| field.is_column() && tagged(&field.docs, "@pii")) {
+                marks.push((column_id(model, &field.name), "pii"));
+            }
+        }
+        for entity in &mut database.entities {
+            for (id, key) in &marks {
+                if entity["id"] == *id {
+                    entity["data"][*key] = json!(true);
+                }
+            }
+        }
+        Ok(())
+    })
+}
+
+fn main() -> std::process::ExitCode {
+    projections_extractor_prisma::main(defaults().after(PASS_ENTITIES, [conventions()]))
+}
+```
+
+[`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
+test: it composes this pass on top of the default and checks that every entity
+the built-in draws is there, unchanged, beside the conventions' data.
+
+## Tests
+
+```sh
+cargo test -p projections-extractor-prisma
+```
+
+The built-in's output, pinned on its fixtures, is
+[`prisma-schema`](../prisma-schema/README.md#tests)' test.

@@ -177,6 +177,18 @@ export const changeValueLength = 80
 /** The most paths within a value a change names (`changedDetails`) before it counts the rest (`and 3 more`). */
 export const changedPathLimit = 3
 
+// card-text.ts, react/graph-canvas/canvas.tsx and react/graph-canvas/entity-card.tsx
+
+/** The type scale's default extra-small size, CSS px: card text's advances are measured at it, and a theme's scales them. */
+export const defaultTextSize = 12
+/** Room beside an expander on a card, past its own size. */
+export const expanderGap = 4
+
+// content-start.ts and react/graph-canvas/framing.ts
+
+/** How far from the view's edge, CSS px, content opens by default (`contentStart`). */
+export const contentStartMargin = 12
+
 // cut.ts
 
 /**
@@ -193,6 +205,18 @@ export const cutCardMargin = 8
 // edge-arrows/boxes.ts
 
 export const clearance = 12
+
+// diff-card/lines.ts and diff-card/metrics.ts
+
+/** A changed value's excerpt keeps at most `most` characters of context either side, and at most a quarter of its budget. */
+export const excerptContext = {most: 12, budgetParts: 4} as const
+/** Excerpt budgets shrink by `shrink` each try while the change doesn't fit, down to `least` characters. */
+export const excerptBudget = {least: 4, shrink: 0.75} as const
+/**
+ * A diff card's spacing in card units: its line pitch, the extra space above the label and above the field changes,
+ * the space under its last line, and how many lines a field and a field value take before the detail panel shows them.
+ */
+export const diffCardSpacing = {line: 14, labelGap: 6, fieldsGap: 6, bottom: 15, fieldLineLimit: 3, valueLineLimit: 6} as const
 
 // emphasis.ts and zoom.ts
 
@@ -212,6 +236,35 @@ export const graphEdgeWeight = 1.4
 export const smoothstepTerms = {t2: 3} as const
 export const settleTerms = {t2: 6, t3: 8, t4: 3} as const
 export const smootherstepTerms = {t5: 6, t4: 15, t3: 10} as const
+
+// stages.ts
+
+/**
+ * How a step's window is shared out (`stepWindows`). A step that removes and adds at once fades out over its first
+ * `fade` and in over its last, `fadeAt` of the window from its middle, and moves over the middle `move`. A step that
+ * only removes or only adds fades for `fade` at its start or end and moves for `move` at the other.
+ */
+export const restructureWindow = {fadeAt: 0.8, fade: 0.2, move: 0.6} as const
+export const oneWayWindow = {fadeAt: 0.65, fade: 0.35, moveAt: 0.35, move: 0.65} as const
+
+// summary.ts, surfaces.ts, svg-status.ts, table-controls.ts and wrap.ts
+
+/** Room a summary message keeps for its envelope, under the protocol's message limit, in bytes. */
+export const summaryEnvelopeBytes = 512
+/** How far apart a route is sampled to find the cards it crosses: well under a card's height, so a route through one has samples inside it. */
+export const crossedSampleSpacing = 8
+/**
+ * Icon size, gap after an icon, gap between parts of an SVG status line, and the estimated advance of a status word's
+ * character at the type scale's default size (12), in user units.
+ */
+export const svgIcon = 12,
+  svgIconGap = 2.5,
+  svgPartGap = 10,
+  svgWordAdvance = 6.5
+/** The most columns `tableSortControls` offers sorts by, and the longest a sort's label is before it is shortened. */
+export const tableSortLimits = {columns: 24, label: 80} as const
+/** The balanced wrap search is exhaustive, so it runs only on rows of at most `widths` items wrapped onto at most `lines` lines. */
+export const balancedWrapLimits = {widths: 40, lines: 6} as const
 
 // fit.ts
 
@@ -233,8 +286,8 @@ export const coveredPaddingSteps = 4
 
 /** The widest a badge makes a graph's cards: this many times the card range's most. */
 export const badgeWidthGrowth = 1.5
-/** A card widened for a badge is rounded up to a multiple of this. */
-export const badgeWidthStep = 4
+/** A card's width, sized to its text or widened for a badge, is rounded up to a multiple of this. */
+export const cardWidthStep = 4
 
 // graph-canvas/edges.ts
 
@@ -671,11 +724,30 @@ export const valueChangeLimit = 48
 export const dragPanThreshold = 4
 /** How far, CSS px, an arrow key pans a stage that pans by dragging. */
 export const keyPanStep = 40
+/** How long after a drag the click it ends in is swallowed, ms, if the browser hasn't sent it yet. */
+export const dragClickSwallowMs = 300
 
 // react/fit.ts
 
 /** How long a paint acknowledgement waits for the frame to take the height asked for, ms: a host may never resize it. */
 export const arrivalTimeout = 1000
+/** The least height `useFitScale` gives a stage by default, CSS px. */
+export const fitMinHeight = 200
+
+// react/components.tsx, react/icons.tsx and react/covered-padding.ts
+
+/** How many measured text widths, and resolved icon mask layers, are kept before the cache starts over. */
+export const measuredWidthsLimit = 2000
+export const resolvedLayersLimit = 200
+/** A highlighted relationship's arrowhead is stroked this wide, past the head's own stroke. */
+export const highlightedHeadStroke = 5
+/** A drawing scaled more than this many times its fit counts as zoomed in, and scrolls under a host's covers. */
+export const scrolledBeyondFit = 1.001
+
+// react/graph-canvas/anchored-scroll.ts
+
+/** How many passes a drawing's scroll anchor makes, each moving it as far as layout let the last, before it stays put. */
+export const anchorPasses = 12
 
 // react/graph-canvas/block-tray.tsx
 
@@ -689,11 +761,17 @@ export const captionBaseline = 24
  * `--projections-radius`) doesn't reach: a shape's CSS `rx` wins over it.
  */
 export const cardCornerRadius = 6
+/** A card's status line's baseline sits this far above its bottom: centred in its footer band. */
+export const statusBaselineLift = 5.5
 
 // react/graph-canvas/card-icon.tsx
 
 /** How far a 12px line's cap height is centred above its baseline (Projector Sans's capitals are 0.729 em): an icon's middle sits there. */
 export const capMiddle = 4.4
+/** The card icons are drawn on a grid this many units square, scaled to an icon's size. */
+export const iconGrid = 24
+/** A changing card's old icon is drawn until the crossfade is this far through: past it, only the new one shows. */
+export const iconCrossfadeEnd = 0.999
 
 // react/graph-canvas/card-lines.tsx
 
@@ -730,12 +808,41 @@ export const edgeOriginRadius = 2.6
 /** The expander a card that opens or closes a group draws in its top-right corner: its size and inset. */
 export const expanderMetrics = {size: 14, inset: 10}
 
+// react/graph-canvas/entity-card.tsx, react/graph-canvas/facts.tsx and react/graph-canvas/group-node.tsx
+
+/**
+ * A file card's icon path is drawn for a card `cardWidth` wide, centred, so it is moved by half that, less half the
+ * card's width, to its left; it sits `fileIconLift` above the first line's baseline.
+ */
+export const fileIconOrigin = 100
+export const fileIconLift = 4
+/** A badge's text baseline sits this far below the badge's middle. */
+export const badgeTextDrop = 4
+/**
+ * A boundary card's corner radius, the inset of its heading and status from its left, its heading's baseline below its
+ * top and its status line's above its bottom.
+ */
+export const groupCard = {cornerRadius: 8, inset: 16, headingBaseline: 28, statusLift: 8} as const
+
 // react/graph-canvas/framing.ts
 
+/** The bounds a graph canvas frames before it has laid anything out, in layout units. */
+export const unframedBounds = {width: 760, height: 420} as const
+/** When a scroll places the view, a changed card in it counts this many times an unchanged one. */
+export const changedCardWeight = 100
+/** A view that can't fit the area it places is given this fraction (a quarter) of its width as slack: the divisor. */
+export const placementSlackParts = 4
 /** Space between the frame and a fitted graph, CSS px, unless the host sets a `stage-inset` across. */
 export const graphPadding = 16
 /** Room for strokes, rings and arrowheads past the cards, content units. */
 export const strokeRoom = 12
+
+// react/grid-folds.tsx, react/layout-components.tsx and react/shell/reports.ts
+
+/** A folding row's height grows with its presence, to this many `em` when wholly there. */
+export const foldedRowHeightEm = 1.5
+/** A content aspect ratio is reported rounded to a thousandth, so sub-pixel layout changes don't resend it. */
+export const aspectPrecision = 1000
 
 // react/graph-canvas/props.ts
 
@@ -829,6 +936,8 @@ export const cutTolerance = 1e-6
 
 // zoom.ts
 
+/** A wheel's `deltaY` is divided by this before it becomes a zoom factor (`Math.exp(-deltaY / wheelZoomScale)`). */
+export const wheelZoomScale = 400
 /**
  * Zoom as a multiple of the fitted scale: 1 fits everything (the minimum, and
  * the opening view unless that draws text below `openingFloorPx`), each Zoom in or out multiplies or divides by `step`, and

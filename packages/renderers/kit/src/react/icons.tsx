@@ -1,5 +1,6 @@
 import {useLayoutEffect, useState} from 'react'
 import type {IconName} from '@githubnext/projections-renderer-sdk/protocol'
+import {resolvedLayersLimit} from '../constants.js'
 
 /**
  * An icon from the host's icon vocabulary (the SDK's `iconNames`): a
@@ -30,7 +31,7 @@ function iconLayers(name: IconName): string[] {
   const layers = [...value.matchAll(/url\(\s*(?:"((?:[^"\\]|\\.)*)"\s*|'((?:[^'\\]|\\.)*)'\s*|([^)\s][^)]*)?)\)/gu)].map(match =>
     (match[1] ?? match[2] ?? match[3] ?? '').replaceAll(/\\(.)/gu, '$1').trim(),
   )
-  if (resolvedLayers.size > 200) resolvedLayers.clear()
+  if (resolvedLayers.size > resolvedLayersLimit) resolvedLayers.clear()
   resolvedLayers.set(key, layers)
   return layers
 }

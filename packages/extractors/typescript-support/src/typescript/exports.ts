@@ -65,35 +65,35 @@ export function packageOwners(project: Project): (file: string) => string {
   return file => owner(path.dirname(native(file)))
 }
 
+/** An export of an entry point: the name it exports a declaration as. */
+export interface Exported {
+  readonly entry: Entry
+  readonly name: string
+  /** The declaration it resolves to, if any. */
+  readonly declaration: ts.Declaration | undefined
+}
+
 /**
- * Which entry reports each declaration a wildcard subpath (`./*`) reaches. A package exposing every module reaches a
- * declaration through each module that re-exports it, but it is the package's API once: under a subpath of its own
- * when one exports it, else under the wildcard subpath of the module declaring it, else under the first that
- * re-exports it. Declarations are compared within a package.
+ * Which entry reports each declaration a wildcard subpath (`./*`) reaches, among `exports`. A package exposing every
+ * module reaches a declaration through each module that re-exports it, but it is the package's API once: under a
+ * subpath of its own when one of `exports` exports it, else under the wildcard subpath of the module declaring it, else
+ * under the first that re-exports it. Declarations are compared within a package.
  */
-export function wildcardReporters(
-  project: Project,
-  entries: Entry[],
-): (entry: Entry, name: string, declaration: ts.Declaration) => boolean {
+export function wildcardReporters(exports: readonly Exported[]): (entry: Entry, name: string, declaration: ts.Declaration) => boolean {
   const key = (entry: Entry, declaration: ts.Declaration): string =>
     `${entry.pkg.name}\0${declaration.getSourceFile().fileName}\0${declaration.pos}`
   const fixed = new Set<string>()
   const reporters = new Map<string, {entry: Entry; name: string}>()
-  for (const entry of entries) {
-    const {checker} = entrySource(project, entry)
-    for (const alias of checker.getExportsOfModule(entryModule(project, entry))) {
-      const symbol = resolve(checker, alias)
-      const declaration = symbol?.valueDeclaration ?? symbol?.declarations?.[0]
-      if (!declaration) continue
-      const found = key(entry, declaration)
-      if (!entry.wildcard) {
-        fixed.add(found)
-        continue
-      }
-      const declaring = (candidate: Entry): boolean => native(declaration.getSourceFile().fileName) === candidate.file
-      const current = reporters.get(found)
-      if (!current || (declaring(entry) && !declaring(current.entry))) reporters.set(found, {entry, name: alias.name})
+  for (const {entry, name, declaration} of exports) {
+    if (!declaration) continue
+    const found = key(entry, declaration)
+    if (!entry.wildcard) {
+      fixed.add(found)
+      continue
     }
+    const declaring = (candidate: Entry): boolean => native(declaration.getSourceFile().fileName) === candidate.file
+    const current = reporters.get(found)
+    if (!current || (declaring(entry) && !declaring(current.entry))) reporters.set(found, {entry, name})
   }
   return (entry, name, declaration) => {
     if (!entry.wildcard) return true

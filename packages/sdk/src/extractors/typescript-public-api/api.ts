@@ -42,7 +42,8 @@ export interface Export {
   /**
    * Whether this entry reports it: a declaration a wildcard subpath (`./*`) reaches is reported once, under a subpath
    * of its own when one exports it, else under the wildcard subpath of the module declaring it, else under the first
-   * that re-exports it.
+   * that re-exports it. `declarations` decides it again among the exports the passes kept, so leaving one out never
+   * leaves out a declaration another that is kept exports.
    */
   readonly reported: boolean
 }

@@ -112,23 +112,21 @@ test('the default composition names its passes, and extensions keep to their own
   assert.deepEqual(owned.metadata?.owners, ['payments'])
 })
 
-/** A copy of the ledger whose generated client has an error, exported through the barrel and its own subpath too. */
-async function brokenClient(t: TestContext): Promise<string> {
+/** A copy of the ledger whose package exports `exports`. */
+async function ledgerExporting(t: TestContext, exports: Record<string, string>): Promise<string> {
   const root = await mkdtemp(path.join(tmpdir(), 'ledger-'))
   t.after(() => rm(root, {recursive: true, force: true}))
   await cp(fixture, root, {recursive: true})
+  await writeFile(path.join(root, 'package.json'), JSON.stringify({name: PACKAGE, private: true, type: 'module', exports}))
+  return root
+}
+
+/** A copy of the ledger whose generated client has an error, exported through the barrel and its own subpath too. */
+async function brokenClient(t: TestContext): Promise<string> {
+  const root = await ledgerExporting(t, {'.': './src/index.ts', './accounts': './src/accounts.ts', './client': './src/generated/client.ts'})
   await writeFile(
     path.join(root, 'src/generated/client.ts'),
     '// @generated DO NOT EDIT.\nexport declare function createClient(baseUrl: string): MissingClient\n',
-  )
-  await writeFile(
-    path.join(root, 'package.json'),
-    JSON.stringify({
-      name: PACKAGE,
-      private: true,
-      type: 'module',
-      exports: {'.': './src/index.ts', './accounts': './src/accounts.ts', './client': './src/generated/client.ts'},
-    }),
   )
   return root
 }
@@ -158,6 +156,38 @@ test("an extension's failing pass fails the extraction as it threw, though the p
   })
 })
 
+test("a pass replacing a built-in pass under its name fails as an extension's, though the project has tolerated errors", async t => {
+  const root = await brokenClient(t)
+  const replaced = withConventions({}).replace(PASS_MEMBERS, {
+    name: PASS_MEMBERS,
+    run() {
+      throw new Error('No members for Ledger')
+    },
+  })
+  await assert.rejects(extractWith(replaced, root), (error: unknown) => {
+    assert.ok(error instanceof Error && error.message === `Pass "${PASS_MEMBERS}" failed`)
+    assert.equal(failureOf(error).summary, 'No members for Ledger')
+    return true
+  })
+})
+
+test('an export a wildcard subpath reaches is drawn under it once the subpath that reported it is left out', async t => {
+  const root = await ledgerExporting(t, {'.': './src/index.ts', './*': './src/*.ts'})
+  const barrel = exportId(PACKAGE, '.', 'Ledger')
+  const wildcard = exportId(PACKAGE, './ledger', 'Ledger')
+  const built = byId(await extractWith(defaults(), root))
+  assert.ok(built.has(barrel) && !built.has(wildcard), 'the barrel reports what it exports')
+  const withoutBarrel = defaults().after(PASS_EXPORTS, {
+    name: 'without-barrel',
+    run(flow) {
+      flow.analysis.exports = flow.analysis.exports.filter(item => item.entry.subpath !== '.')
+    },
+  })
+  const kept = byId(await extractWith(withoutBarrel, root))
+  assert.ok(!kept.has(barrel))
+  assert.ok(kept.has(wildcard), 'the wildcard subpath reports what the barrel no longer does')
+})
+
 test('extract runs the default composition over the definition, as the built-in does', async () => {
   const extraction = await extract(context())
   assert.deepEqual(extraction, await extractWith(defaults()))
@@ -169,9 +199,9 @@ const preload = fileURLToPath(new URL('../../cli/node/register.cjs', import.meta
 const conventionsModule = JSON.stringify(new URL('typescript-public-api/conventions.ts', import.meta.url).href)
 
 /** Run `script` as a custom extractor with `node`, as the runner does: the request on stdin, the preload loaded. */
-function runExtractor(script: string, inputs: Record<string, unknown> = {}) {
+function runExtractor(script: string, inputs: Record<string, unknown> = {}, repository: Record<string, unknown> = {}) {
   const definition = {...request.projection.definition, inputs}
-  const input = {...request, projection: {...request.projection, definition}, repository: {...request.repository, checkout}}
+  const input = {...request, projection: {...request.projection, definition}, repository: {...request.repository, checkout, ...repository}}
   const ran = spawnSync(process.execPath, ['--require', preload, '--input-type=module', '--eval', script], {
     cwd: fixture,
     input: JSON.stringify(input),
@@ -218,10 +248,22 @@ test('main reads entry point patterns as the extractor matches them to tell whet
   const absent = runExtractor(
     `import {main} from '@githubnext/projections-sdk/extractors/typescript-public-api'
 await main(() => { throw new Error('An absent project must not compose passes') })`,
-    {entrypoints: {'./*': 'lib/*.ts'}},
+    {entrypoints: {'./*': './lib/*.ts'}},
   )
   assert.equal(absent.status, 0, absent.stderr)
   assert.ok('presence' in absent.output && absent.output.presence === 'absent')
+  // A pattern that matches nothing is a missing input, as a path is.
+  assert.ok('missingInputs' in absent.output)
+  assert.deepEqual(absent.output.missingInputs, ['lib/*.ts'])
+  // One outside a declared scope can't be examined: that's an error, not absence.
+  const outside = runExtractor(
+    `import {main} from '@githubnext/projections-sdk/extractors/typescript-public-api'
+await main(() => { throw new Error('An out-of-scope pattern must not compose passes') })`,
+    {entrypoints: {'./*': 'internal/*.ts'}},
+    {scope: ['src']},
+  )
+  assert.notEqual(outside.status, 0)
+  assert.match(JSON.stringify(outside.output), /outside its declared scope/u, outside.stderr)
   const present = runExtractor(
     `import {main} from '@githubnext/projections-sdk/extractors/typescript-public-api'
 await main()`,

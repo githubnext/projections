@@ -56,19 +56,35 @@ export function exportId(pkg: string, subpath: string, name: string): string {
   return id(NAMESPACE, pkg, subpath, name)
 }
 
-const entries: ApiPass = {
-  name: PASS_ENTRIES,
-  run(flow: ApiFlow) {
-    flow.analysis.entries = apiEntries(flow.analysis.analysis.project)
-  },
+/** What the built-in's own passes threw, as they threw it, whichever pass ran them. */
+const ownFailures = new WeakSet<object>()
+
+/**
+ * One of the built-in's own passes: what it throws is marked as the built-in's, so it fails the extraction as it is,
+ * while a pass that replaces it under its name fails as an extension's, unless what fails is the built-in's own pass
+ * it runs.
+ */
+function own(name: string, body: (flow: ApiFlow) => void): ApiPass {
+  return {
+    name,
+    run(flow: ApiFlow) {
+      try {
+        body(flow)
+      } catch (error) {
+        if (typeof error === 'object' && error !== null) ownFailures.add(error)
+        throw error
+      }
+    },
+  }
 }
 
-const exports: ApiPass = {
-  name: PASS_EXPORTS,
-  run(flow: ApiFlow) {
-    flow.analysis.exports = exportsOf(flow.analysis)
-  },
-}
+const entries = own(PASS_ENTRIES, flow => {
+  flow.analysis.entries = apiEntries(flow.analysis.analysis.project)
+})
+
+const exports = own(PASS_EXPORTS, flow => {
+  flow.analysis.exports = exportsOf(flow.analysis)
+})
 
 /**
  * Every name the entry points export, in their order, with the symbols spelled by name in signatures (`api.exported`
@@ -79,36 +95,42 @@ export function exportsOf(api: Api): Export[] {
   const {exported, qualified} = exportedSymbols(project, api.entries)
   api.exported = exported
   api.qualified = qualified
-  const reports = wildcardReporters(project, api.entries)
-  return api.entries.flatMap(entry => {
+  const found = api.entries.flatMap(entry => {
     const {checker} = entrySource(project, entry)
     const aliases = checker.getExportsOfModule(entryModule(project, entry))
     if (aliases.length) api.listed.add(entry)
-    return aliases.map((alias): Export => {
+    return aliases.map((alias): Omit<Export, 'reported'> => {
       const symbol = resolve(checker, alias)
-      const declaration = symbol?.valueDeclaration ?? symbol?.declarations?.[0]
       return {
         entry,
         name: alias.name,
         id: exportId(entry.pkg.name, entry.subpath, alias.name),
         checker,
         symbol,
-        declaration,
-        reported: declaration === undefined || reports(entry, alias.name, declaration),
+        declaration: symbol?.valueDeclaration ?? symbol?.declarations?.[0],
       }
     })
   })
+  return reporting(found)
 }
 
-const declarations: ApiPass = {
-  name: PASS_DECLARATIONS,
-  run(flow: ApiFlow) {
-    // Every surface a subpath reaches is compared, including one another subpath reports, so a wildcard subpath's
-    // conflicting conditions still fail.
-    const surfaces = new Map<string, string>()
-    for (const item of flow.analysis.exports) declare(flow.analysis, item, surfaces)
-  },
+/**
+ * `found`, each export with whether its entry reports it among them alone (`Export.reported`): an export a pass left out
+ * reports nothing, so the declaration it reported is reported by another that it kept.
+ */
+function reporting(found: readonly Omit<Export, 'reported'>[]): Export[] {
+  const reports = wildcardReporters(found)
+  return found.map(item => ({...item, reported: item.declaration === undefined || reports(item.entry, item.name, item.declaration)}))
 }
+
+const declarations = own(PASS_DECLARATIONS, flow => {
+  // Which entry reports each declaration is decided again among the exports the passes kept.
+  flow.analysis.exports = reporting(flow.analysis.exports)
+  // Every surface a subpath reaches is compared, including one another subpath reports, so a wildcard subpath's
+  // conflicting conditions still fail.
+  const surfaces = new Map<string, string>()
+  for (const item of flow.analysis.exports) declare(flow.analysis, item, surfaces)
+})
 
 /**
  * Read an export's declaration and draw it, unless an export with its ID is drawn or another entry reports it.
@@ -142,14 +164,11 @@ export function declare(api: Api, item: Export, surfaces: Map<string, string>): 
   api.draw({exported: {...item, symbol, declaration}, description: described, entity})
 }
 
-const members: ApiPass = {
-  name: PASS_MEMBERS,
-  run(flow: ApiFlow) {
-    for (const declaration of flow.analysis.declarations()) {
-      if (declaration.description.structured) drawMembers(flow.analysis, declaration.entity.id)
-    }
-  },
-}
+const members = own(PASS_MEMBERS, flow => {
+  for (const declaration of flow.analysis.declarations()) {
+    if (declaration.description.structured) drawMembers(flow.analysis, declaration.entity.id)
+  }
+})
 
 /** Draw the public members of a drawn class or interface: its properties and methods, constructor, indexes and calls. */
 export function drawMembers(api: Api, parent: string): void {
@@ -166,8 +185,6 @@ export function defaults(_options: Options = {}): Passes<Api> {
   return new Passes([entries, exports, declarations, members])
 }
 
-const OWN = new Set([PASS_ENTRIES, PASS_EXPORTS, PASS_DECLARATIONS, PASS_MEMBERS])
-
 /** A failure of an extension's pass, which names the pass and keeps what it threw as its cause. */
 class PassFailure extends Error {
   constructor(name: string, cause: unknown) {
@@ -177,15 +194,15 @@ class PassFailure extends Error {
 }
 
 /**
- * Run each pass in order. A failure of the built-in's own passes is the extraction's failure as it is; another pass's
- * names the pass.
+ * Run each pass in order. A failure of the built-in's own passes is the extraction's failure as it is; another pass's,
+ * even one named as the built-in's it replaces, names the pass.
  */
 async function runPasses(flow: ApiFlow, passes: Passes<Api>): Promise<void> {
   for (const pass of passes.passes) {
     try {
       await pass.run(flow)
     } catch (error) {
-      if (OWN.has(pass.name)) throw error
+      if (typeof error === 'object' && error !== null && ownFailures.has(error)) throw error
       throw new PassFailure(pass.name, error)
     }
   }

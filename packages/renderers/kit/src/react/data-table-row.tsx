@@ -81,8 +81,8 @@ export function Row<T>({
   useDrawnItem(changed, presence > 0)
   const struck = marked && row.status === 'removed'
   // A row in a change's hue keeps the raised surface under its tint, so a stripe never shows through a change's fill; one
-  // drawn neutral around its changed cells is striped as any other.
-  const hued = marked && !columns.some(column => cellDiffers(row, column))
+  // drawn neutral around its changed cells, or whose tint is off (no emphasis), is striped as any other.
+  const hued = marked && emphasis > 0 && !columns.some(column => cellDiffers(row, column))
   const onStripe = stripe && !hued
   const style = {'--emphasis': emphasis, ...(presence < 1 ? {opacity: Math.max(0, presence)} : {})}
   // A row absent from the revision shown keeps its slot but is out of the tab order and the accessibility tree.

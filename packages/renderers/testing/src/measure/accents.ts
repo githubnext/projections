@@ -3,10 +3,12 @@ import type {AccentFamily, AccentPaint, NestedAccent} from '../types.js'
 import {describe, visible, visuallyHidden} from './paint.js'
 import {paintedAlpha} from '../constants.js'
 import {familyHues, familyOf, paintsOf, type Paint} from './accents/hues.js'
-import {backgroundOf, inside, round, svgFill} from './accents/surfaces.js'
+import {backgroundOf, covers, inside, round, svgFill} from './accents/surfaces.js'
 
 interface Painted {
   element: Element
+  /** The pseudo-element whose background these are, drawn over its element's own (and `::after` over `::before`). */
+  pseudo?: Pseudo
   order: number
   /** Every hued paint, including text and lines. */
   paints: Paint[]
@@ -20,12 +22,28 @@ interface Painted {
  */
 interface Surface {
   element: Element
-  pseudo?: '::before' | '::after'
+  pseudo?: Pseudo
   order: number
   families: AccentFamily[]
   property: string
   box: DOMRect
+  /** A pseudo-element that hides what its element painted beneath it (`covers`). */
+  covering?: boolean
 }
+
+type Pseudo = '::before' | '::after'
+
+/** Whether `layer` is drawn beneath a background of `element`'s `pseudo`: its own, and for `::after` its `::before`. */
+const drawnBefore = (layer: Surface, pseudo: Pseudo) => layer.pseudo === undefined || (pseudo === '::after' && layer.pseudo === '::before')
+
+/** The layers of one element that show: from the last one that covers what is beneath it. */
+const showing = (layers: Surface[]) =>
+  layers.slice(
+    Math.max(
+      0,
+      layers.findLastIndex(layer => layer.covering),
+    ),
+  )
 
 const entityOf = (element: Element) => element.closest('[data-entity-id]')?.getAttribute('data-entity-id') ?? undefined
 
@@ -85,10 +103,12 @@ export function nestedAccents(root: Element = document.body): NestedAccent[] {
           if (pseudoStyle.content === 'none' || pseudoStyle.content === 'normal' || pseudoStyle.display === 'none') continue
           if (pseudoStyle.visibility === 'hidden' || Number(pseudoStyle.opacity) <= paintedAlpha) continue
           const drawn = backgroundOf(pseudoStyle, categorical, hues)
-          if (drawn) own.push({element, pseudo, order: at, box, ...drawn})
-          for (const paint of paintsOf(element, pseudoStyle, hues, true)) {
-            if (!paint.property.startsWith('background')) paints.push(paint)
-          }
+          if (drawn) own.push({element, pseudo, order: at, box, covering: covers(element, pseudoStyle), ...drawn})
+          // Its background is checked against what its element draws beneath it; its text and edges as its element's.
+          const pseudoPaints = paintsOf(element, pseudoStyle, hues, true)
+          const backgroundPaints = pseudoPaints.filter(paint => paint.property.startsWith('background'))
+          if (backgroundPaints.length) painted.push({element, pseudo, order: at, paints: backgroundPaints, box})
+          paints.push(...pseudoPaints.filter(paint => !paint.property.startsWith('background')))
         }
         if (own.length) backgrounds.set(element, own)
       }
@@ -102,9 +122,14 @@ export function nestedAccents(root: Element = document.body): NestedAccent[] {
   const htmlBeneath = (start: Element | null): Surface[] => {
     for (let element = start; element && element !== root.parentElement; element = element.parentElement) {
       const own = backgrounds.get(element)
-      if (own !== undefined && own.length > 0) return own.filter(layer => layer.families.length > 0)
+      if (own !== undefined && own.length > 0) return showing(own).filter(layer => layer.families.length > 0)
     }
     return []
+  }
+  /** What lies beneath a pseudo-element's background: the layers its element draws first, else what is beneath those. */
+  const pseudoBeneath = (element: Element, pseudo: Pseudo): Surface[] => {
+    const under = (backgrounds.get(element) ?? []).filter(layer => drawnBefore(layer, pseudo))
+    return under.length ? showing(under).filter(layer => layer.families.length > 0) : htmlBeneath(element.parentElement)
   }
   /** What lies beneath an SVG element: the last fill drawn before it that holds it, else the HTML under its drawing. */
   const svgBeneath = (item: Painted): Surface[] => {
@@ -122,18 +147,22 @@ export function nestedAccents(root: Element = document.body): NestedAccent[] {
     return htmlBeneath(outermost?.parentElement ?? null)
   }
 
+  const beneath = (item: Painted, paint: Paint): Surface[] => {
+    if (item.pseudo !== undefined) return pseudoBeneath(item.element, item.pseudo)
+    if (item.element instanceof SVGElement) return svgBeneath(item)
+    return htmlBeneath(onOwnBackground(paint) ? item.element : item.element.parentElement)
+  }
+
   const stacked: NestedAccent[] = []
   for (const item of painted) {
-    const svg = item.element instanceof SVGElement
     for (const paint of item.paints) {
-      const beneath = svg ? svgBeneath(item) : htmlBeneath(onOwnBackground(paint) ? item.element : item.element.parentElement)
-      for (const surface of beneath) {
+      for (const surface of beneath(item, paint)) {
         // An element's text on its own background is one paint when they share a hue (a pill's word on its tint).
-        if (surface.element === item.element && !onOwnBackground(paint)) continue
+        if (surface.element === item.element && item.pseudo === undefined && !onOwnBackground(paint)) continue
         for (const family of surface.families) {
           stacked.push({
             outer: paintOf(surface.element, family, surface.property, surface.pseudo),
-            inner: paintOf(item.element, paint.family, paint.property),
+            inner: paintOf(item.element, paint.family, paint.property, item.pseudo),
           })
         }
       }

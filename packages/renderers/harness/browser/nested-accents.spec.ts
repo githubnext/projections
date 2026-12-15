@@ -114,6 +114,41 @@ test('the probe reads a background drawn in a pseudo-element or a gradient, and 
   expect(found.filter(line => line.includes('nesting-probe-b'))).toEqual([])
 })
 
+test("the probe checks a pseudo-element's own background, and an opaque neutral layer or a clear gradient is what's beneath", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium-desktop', 'The probe reads computed styles, the same in every engine.')
+  const stage = await openStage(page, harnessInspector(), {scenario: 'graph/npm-react-update', progress: 1, comparisonMode: 'diff'})
+  await stage.frame.locator('.pk').evaluate(root => {
+    const probe = document.createElement('div')
+    probe.innerHTML = `
+      <style>
+        .nesting-probe-marker::before { content: ''; display: inline-block; width: 8px; height: 8px; background: var(--projections-color-added-muted); }
+        .nesting-probe-covered { position: relative; isolation: isolate; }
+        .nesting-probe-covered::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--projections-color-surface-raised); }
+      </style>
+      <div class="nesting-probe-tint" style="background: var(--projections-color-modified-muted)"><span class="nesting-probe-marker">x</span></div>
+      <div class="nesting-probe-covered" style="background: var(--projections-color-modified-muted)">
+        <span class="nesting-probe-on-cover" style="background: var(--projections-color-added-muted)">+</span>
+      </div>
+      <div class="nesting-probe-under-clear" style="background: var(--projections-color-modified-muted)">
+        <span class="nesting-probe-clear" style="background-image: linear-gradient(transparent, transparent)">
+          <span class="nesting-probe-on-clear" style="color: var(--projections-color-removed)">−</span>
+        </span>
+      </div>`
+    root.prepend(probe)
+  })
+  const found = crossing(await stage.measure<NestedAccent[]>('accents')).map(({outer, inner}) => `${inner.element} in ${outer.element}`)
+  expect(found).toEqual(
+    expect.arrayContaining([
+      'span.nesting-probe-marker::before in div.nesting-probe-tint',
+      'span.nesting-probe-on-clear in div.nesting-probe-under-clear',
+    ]),
+  )
+  // The covering `::before` is opaque and neutral: what it holds sits on it, not on the amber it hides.
+  expect(found.filter(line => line.includes('nesting-probe-on-cover'))).toEqual([])
+})
+
 test("an entity's paint includes what it draws in its pseudo-elements, so a hue left there at an endpoint shows", async ({
   page,
 }, testInfo) => {

@@ -1,8 +1,12 @@
 // What lies beneath a paint, for the stacked-hue probe (`accents`): painted backgrounds and filled SVG shapes, and
 // whether one shape holds another.
 import type {AccentFamily} from '../../types.js'
-import {paintedAlpha, roundingSlack} from '../../constants.js'
+import {opaqueAlpha, paintedAlpha, roundingSlack} from '../../constants.js'
+import {colorAlpha, normalizeColors, px} from '../paint.js'
 import {colorsIn, familyOf, isPainted} from './hues.js'
+
+/** The positions that place a pseudo-element over its element's box rather than in its flow. */
+const coveringPositions = new Set(['absolute', 'fixed'])
 
 export const round = (element: Element) => element instanceof SVGCircleElement || element instanceof SVGEllipseElement
 
@@ -49,9 +53,30 @@ export function backgroundOf(style: CSSStyleDeclaration, categorical: boolean, h
     ...(isPainted(style.backgroundColor) ? [style.backgroundColor] : []),
     ...(style.backgroundImage === 'none' ? [] : colorsIn(style.backgroundImage).filter(isPainted)),
   ]
-  if (!colors.length && style.backgroundImage === 'none') return undefined
+  // A gradient whose every stop is transparent paints nothing, so the search goes on to what is beneath it.
+  const clearImage =
+    style.backgroundImage === 'none' || (style.backgroundImage.includes('gradient(') && !colorsIn(style.backgroundImage).some(isPainted))
+  if (!colors.length && clearImage) return undefined
   const families = categorical ? [] : colors.map(color => familyOf(color, hues)).filter(family => family !== undefined)
   return {families: [...new Set(families)], property: isPainted(style.backgroundColor) ? 'background-color' : 'background-image'}
+}
+
+/**
+ * Whether a `::before` or `::after` hides what its element painted beneath it: positioned at the element's padding box's
+ * corner, at least its size, and opaque.
+ */
+export function covers(element: Element, style: CSSStyleDeclaration): boolean {
+  if (!coveringPositions.has(style.position) || Number(style.opacity) < opaqueAlpha) return false
+  if (colorAlpha(normalizeColors(style.backgroundColor)) < opaqueAlpha) return false
+  const width = [style.width, style.paddingLeft, style.paddingRight, style.borderLeftWidth, style.borderRightWidth].map(px)
+  const height = [style.height, style.paddingTop, style.paddingBottom, style.borderTopWidth, style.borderBottomWidth].map(px)
+  const sum = (lengths: number[]) => lengths.reduce((total, length) => total + length, 0)
+  return (
+    px(style.top) <= roundingSlack &&
+    px(style.left) <= roundingSlack &&
+    sum(width) >= element.clientWidth - roundingSlack &&
+    sum(height) >= element.clientHeight - roundingSlack
+  )
 }
 
 /** Whether an SVG element fills a shape: a geometry element whose fill paints. */

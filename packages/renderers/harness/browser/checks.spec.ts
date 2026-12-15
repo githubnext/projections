@@ -23,6 +23,13 @@ const diFixedCards =
 const filePackingCells =
   "The file-packing renderer sizes each cell by its data, so a label can't grow its cell, and cuts a file or folder's name to one line even in a cell tall enough to hold it on two or three."
 
+/**
+ * Why a long API list fails `label-centring` once its declarations are striped: a striped row is a surface, and in a
+ * compact list a declaration's name, set a size larger than its signature, shares the signature's baseline.
+ */
+const apiCompactBaselines =
+  "In a compact API list, a declaration's name is set a size larger than its signature and shares its baseline, so on a striped row (a surface the check reads) the name's capitals sit 0.37px above the row's centre. The signature is centred; centring the name instead would take it off the signature's baseline."
+
 /** Every database scenario: each presents an extraction with that room (`databaseStatusRoom`). */
 const databaseScenarios = everyScenario.filter(({directory}) => directory === 'database').map(({key}) => key)
 
@@ -53,6 +60,8 @@ const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
     'neutral-endpoints':
       "A card's service name is truncated to leave room for its lifetime pill as wide as either revision draws it: ArchiveTaskHandler's lifetime changes from Scoped to Transient, so at Before its IRequestHandler<ArchiveTaskCommand> is cut shorter than Before alone cuts it. (Its wrapped layer's arrows may also share runs, which the renderer's routing test lists.)",
   },
+  'api/python-ledgerkit-release': {'label-centring': apiCompactBaselines},
+  'api/rails-locale-routes': {'label-centring': apiCompactBaselines},
   ...Object.fromEntries(databaseScenarios.map(key => [key, {'extraction-status': databaseStatusRoom}])),
   'database/prisma-licensing': {
     'neutral-endpoints':

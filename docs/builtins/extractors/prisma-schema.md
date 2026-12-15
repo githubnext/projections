@@ -82,6 +82,18 @@ so every compared revision needs its own.
 
 <!-- end generated: inputs -->
 
+## Extending it with your conventions
+
+The built-in is composable: it is composed from the public
+[`prisma`](../../../packages/extractors/prisma/README.md) library. Prisma
+accepts no attributes of your own, so teams write conventions in documentation
+comments: `/// @pii` above a field that holds personal data, `/// @audited`
+above a model whose changes are audited. The library keeps each model's, field's
+and enum value's comments, so a small typed program, run as a custom extractor,
+can read them and mark the tables and columns they describe. It doesn't fork the
+built-in and keeps every table, column and key it draws, under the same IDs. See
+[Extending](../../../packages/extractors/prisma-schema/README.md#extending).
+
 ## What a comparison shows
 
 The [`database`](../renderers/database.md) renderer draws each table as a card

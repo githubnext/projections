@@ -106,6 +106,13 @@ adjust. Keep each paragraph and list item on a single line because GitHub can
 treat hard line breaks as visible line breaks (`.oxfmtrc.json` leaves fragments
 and `CHANGELOG.md` unwrapped).
 
+Don't quote a credential in the notes, not even a placeholder such as
+`Authorization: Bearer KEY`: GitHub Actions masks such text as a secret, and the
+notes travel to the release's later jobs in dist's manifest, a job output the
+runner then drops, so the release skips its builds and approval and fails at
+announce (v0.7.0-rc.1 did). The `changelog` gate checks fragments and
+`CHANGELOG.md` for it, and `release-notes.mjs check` checks dist's manifest.
+
 `npm run tools -- version <version>` assembles the fragments into that version's
 section, using a fixed section order and fragment order within each section,
 then deletes them. Prerelease notes go under the base version (`0.2.0-beta.1`

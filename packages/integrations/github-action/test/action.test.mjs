@@ -27,6 +27,7 @@ import {
   artifactProblems,
   commentBody,
   commentMarker,
+  drawThemes,
   eventSubject,
   expectedDigest,
   extractionPresence,
@@ -48,6 +49,7 @@ import {
   writerProfile,
 } from '../src/lib.mjs'
 import {deprecationWarnings} from '../src/deprecated.mjs'
+import {maxWidthInput} from '../src/max-width.mjs'
 import {
   deprecatedPublishNames,
   deprecatedPublishOptions,
@@ -1687,6 +1689,55 @@ test('action.yml passes inputs through the environment, pins its actions and kee
   assert.equal(projections.uses, 'githubnext/projections@v0')
   for (const input of ['trust', 'compare', 'comment']) assert.equal(projections.with[input], undefined)
   for (const input of Object.keys(projections.with)) assert.ok(action.inputs[input], `examples/ci passes ${input}, which action.yml lacks`)
+})
+
+test('max-width caps each snapshot with --max-width when set, and passes nothing when empty', async () => {
+  assert.equal(maxWidthInput(''), undefined)
+  assert.equal(maxWidthInput(undefined), undefined)
+  assert.equal(maxWidthInput(' 1600 '), '1600')
+  // The CLI checks the range, so a value past its limit reaches it as given.
+  assert.equal(maxWidthInput('99999'), '99999')
+  for (const bad of ['0', '-5', '12.5', '1e3', '0800', '1600px', 'wide']) {
+    assert.throws(() => maxWidthInput(bad), /^Error: max-width must be a positive whole number of CSS pixels/u, bad)
+  }
+  const drawn = async (options, respond = () => ({status: 0, stderr: ''})) => {
+    const calls = []
+    const runs = await drawThemes(
+      'out',
+      'files',
+      args => {
+        calls.push(args)
+        return respond(args)
+      },
+      options,
+    )
+    return {calls, runs}
+  }
+  // Empty: nothing is added, so a CLI from before --max-width draws as it did.
+  const hugging = await drawn({})
+  assert.deepEqual(hugging.calls, [['--png', path.join('out', 'files.png'), '--theme', 'light,dark']])
+  assert.deepEqual((await drawn(undefined)).calls, hugging.calls)
+  // Set: every run is capped, the one-theme runs of a CLI from before --theme light,dark too.
+  const capped = await drawn({maxWidth: '1600'})
+  assert.deepEqual(capped.calls, [['--png', path.join('out', 'files.png'), '--theme', 'light,dark', '--max-width', '1600']])
+  const refusesBoth = args =>
+    args.includes('light,dark') ? {status: 2, stderr: "error: invalid value 'light,dark' for '--theme <THEME>'\n"} : {status: 0, stderr: ''}
+  const older = await drawn({maxWidth: '1600'}, refusesBoth)
+  assert.deepEqual(
+    older.calls.slice(1).map(args => args.slice(-3)),
+    [
+      ['light', '--max-width', '1600'],
+      ['dark', '--max-width', '1600'],
+    ],
+  )
+  // A CLI from before --max-width refuses it: the error names the input to change.
+  const unknown = await drawn({maxWidth: '1600'}, () => ({
+    status: 2,
+    stderr: "error: unexpected argument '--max-width' found\n\nUsage: projections show [OPTIONS]\n",
+  }))
+  assert.equal(unknown.runs.length, 1)
+  assert.equal(unknown.runs[0].result.status, 2)
+  assert.match(unknown.runs[0].result.stderr, /^projections: this CLI doesn't know --max-width: .*leave the max-width input empty\n$/u)
 })
 
 test('snapshots: listed IDs, file names, what each projection renders, and where snapshots may be committed', () => {

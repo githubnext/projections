@@ -1,0 +1,134 @@
+{
+  "test": "`--only` keeps the group's packages: a solution read alone adds none the group leaves out",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40acme%2Fa:.:alpha",
+            "kind": "export",
+            "label": "alpha",
+            "data": {
+              "signature": "alpha: 1",
+              "package": "@acme/a",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "1",
+                  "union": [
+                    {
+                      "text": "1",
+                      "primitive": "number"
+                    }
+                  ]
+                },
+                "value": "1"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/a/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40acme%2Fa:.:alpha",
+            "kind": "export",
+            "label": "alpha",
+            "data": {
+              "signature": "alpha: 1",
+              "package": "@acme/a",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "1",
+                  "union": [
+                    {
+                      "text": "1",
+                      "primitive": "number"
+                    }
+                  ]
+                },
+                "value": "1"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/a/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ],
+          "packages": [
+            {
+              "name": "@acme/a",
+              "directory": "packages/a"
+            }
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [],
+        "relationships": [],
+        "metadata": {
+          "ecosystem": "typescript"
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

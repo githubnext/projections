@@ -100,6 +100,13 @@ command's input of the same name. The workflow passes `html` and
 several pull requests, one comparison's), and compare's `cli-path` output names
 the CLI it installed, for later steps of its job.
 
+**Image width.** Each image hugs what it draws, up to the CLI's limit of 4000
+CSS pixels. `max-width` (an input of the workflow and of the compare command)
+caps it, in CSS pixels, scaling wider content down to fit; the workflow's
+default, 0, and compare's, empty, hug the content. GitHub shows a comment's
+images at the comment column's width anyway, so lowering it mainly changes the
+full-size image you get when you click one.
+
 To arrange the jobs yourself, use the commands directly, for example
 `githubnext/projections/compare@v0` in a job with `actions: read`,
 `contents: read` and `pull-requests: read`, then

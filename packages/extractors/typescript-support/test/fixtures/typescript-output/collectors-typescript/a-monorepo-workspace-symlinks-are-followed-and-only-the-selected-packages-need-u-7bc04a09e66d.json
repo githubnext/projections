@@ -1,0 +1,89 @@
+{
+  "test": "a monorepo: workspace symlinks are followed and only the selected packages need unique names",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40acme%2Fclient:.:area",
+            "kind": "export",
+            "label": "area",
+            "data": {
+              "signature": "area(shape: Shape): number",
+              "package": "@acme/client",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "shape",
+                        "type": {
+                          "text": "Shape",
+                          "union": [
+                            {
+                              "text": "Shape"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "number",
+                      "union": [
+                        {
+                          "text": "number",
+                          "primitive": "number"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/client/src/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 42
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "Duplicate package name `example`; package identities must be unique"
+        }
+      },
+      "stderr": "Duplicate package name `example`; package identities must be unique\n"
+    }
+  ]
+}

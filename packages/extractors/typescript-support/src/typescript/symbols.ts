@@ -1,5 +1,6 @@
 import ts from 'typescript'
 
+/** What `symbol` is, through re-exports and import aliases. */
 export function resolve(checker: ts.TypeChecker, symbol: ts.Symbol | undefined): ts.Symbol | undefined {
   const visited = new Set<ts.Symbol>()
   let target = symbol

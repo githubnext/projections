@@ -111,6 +111,18 @@ links to nothing.
 
 <!-- end generated: inputs -->
 
+## Extending it with your conventions
+
+The built-in is composable: it is composed from the public
+[`django`](../../../packages/extractors/django/README.md) library. When your
+migrations use operation classes Django doesn't define (your project's own, such
+as one that installs an audit trigger and adds its column, or another
+library's), teach the reader each one: say what it does to the schema, usually
+by naming the Django operations it stands for. You write this in a small typed
+program, run as a custom extractor, without forking the built-in; it keeps every
+table, column and key the built-in draws, under the same IDs. See
+[Extending](../../../packages/extractors/django-migrations/README.md#extending).
+
 ## What a comparison shows
 
 The [`database`](../renderers/database.md) renderer draws each table as a card
@@ -152,6 +164,8 @@ definition's `correspondence`.
 - `RunSQL` and `RunPython` changes aren't applied: a table a `RunSQL` creates or
   alters doesn't appear, unless the migration also declares it in
   `state_operations`.
+- Operations Django doesn't define aren't applied, unless you teach the reader
+  them (see [Extending](#extending-it-with-your-conventions)).
 - A migration whose operations are built by code, rather than from the module's
   own lists, applies none of them.
 - Custom field classes have no database type unless `fields` maps them.

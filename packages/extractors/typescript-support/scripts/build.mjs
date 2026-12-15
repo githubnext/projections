@@ -8,11 +8,11 @@ import {fileURLToPath} from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const compiler = path.join(root, 'src/compiler.ts')
-// The entries of effect-di and nestjs-di (packages/extractors/<id>/src) and the libraries they compose, the SDK's
+// The entries of effect-di, nestjs-di and typescript-public-api (packages/extractors/<id>/src) and the libraries they compose, the SDK's
 // source with the SDK's pass primitives they build on: first-party sources with no imports at run time but this
 // package's own.
 const sdk = path.join(root, '../../sdk/src')
-const libraries = ['effect-di', 'nestjs-di']
+const libraries = ['effect-di', 'nestjs-di', 'typescript-public-api']
 const bundled = [
   ...libraries.flatMap(id => [path.join(root, `../${id}/src`) + path.sep, path.join(sdk, `extractors/${id}`) + path.sep]),
   path.join(sdk, 'extractors/turns.ts'),

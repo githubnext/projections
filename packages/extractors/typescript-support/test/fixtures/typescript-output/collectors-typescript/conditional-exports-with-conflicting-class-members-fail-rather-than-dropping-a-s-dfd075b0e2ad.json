@@ -1,0 +1,25 @@
+{
+  "test": "conditional exports with conflicting class members fail rather than dropping a surface",
+  "runs": [
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "Conflicting public exports for `dual:.:Client`; give entrypoints distinct subpath keys"
+        }
+      },
+      "stderr": "Conflicting public exports for `dual:.:Client`; give entrypoints distinct subpath keys\n"
+    },
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "Conflicting public exports for `dual:./client:Client`; give entrypoints distinct subpath keys"
+        }
+      },
+      "stderr": "Conflicting public exports for `dual:./client:Client`; give entrypoints distinct subpath keys\n"
+    }
+  ]
+}

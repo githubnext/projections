@@ -1,0 +1,1 @@
+Prisma requires inputs.schema, inputs.schemas, or repository .prisma files

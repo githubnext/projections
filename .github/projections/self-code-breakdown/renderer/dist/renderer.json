@@ -1,0 +1,24 @@
+{
+  "format": "projections.renderer",
+  "version": 0,
+  "name": "self-code-breakdown",
+  "title": "Code breakdown",
+  "handles": [],
+  "comparisonModes": [
+    "diff",
+    "side-by-side",
+    "animated",
+    "swipe"
+  ],
+  "nouns": {
+    "area": {
+      "singular": "area",
+      "plural": "areas"
+    },
+    "project": {
+      "singular": "project total",
+      "plural": "project totals",
+      "summary": false
+    }
+  }
+}

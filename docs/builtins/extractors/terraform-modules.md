@@ -81,6 +81,18 @@ other.
 For example, `"exclude": ["examples/**", "wrappers/**"]` keeps only the modules
 themselves.
 
+## Extending it with your conventions
+
+The built-in is composable: it is composed from the public
+[`terraform-configuration`](../../../packages/extractors/terraform-configuration/README.md)
+library. When your team's secrets go by names that don't sound like secrets,
+such as a database DSN that holds its password, give the library your rule for
+which names hold one; their values written out in full then read
+`(sensitive value)` like the built-in's. You write this in a small typed
+program, run as a custom extractor, without forking the built-in; it keeps every
+module, declaration and reference the built-in draws, under the same IDs. See
+[Extending](../../../packages/extractors/terraform-modules/README.md#extending).
+
 ## What a comparison shows
 
 Each declaration the pull request adds or removes is added or removed, and each
@@ -118,7 +130,9 @@ is planned. Select a resource to bring forward everything that refers to it.
 - Values are expressions, not the values Terraform would compute. A string
   written out in full under a secret-sounding argument or local name
   (`password`, `token`, …), and a sensitive variable's default, read
-  `(sensitive value)`; other literals are shown as written.
+  `(sensitive value)`; other literals are shown as written. Names your team uses
+  for secrets are yours to add (see
+  [Extending](#extending-it-with-your-conventions)).
 - References into a module called from the registry or Git stop at the module
   call, since its code isn't in the repository.
 - JSON configuration (`.tf.json`) and override files aren't read; override files

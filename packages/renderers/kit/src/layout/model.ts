@@ -4,7 +4,7 @@ import type {Spline} from '../splines.js'
 import type {Alignment} from './alignment.js'
 import type {LayoutBlock} from './blocks.js'
 import type {LayoutWrap} from './wraps.js'
-import {cardFooterHeight} from '../constants.js'
+import {cardFooterHeight, cardTextHeight} from '../constants.js'
 export {cardWidth, cardFooterHeight} from '../constants.js'
 
 export {compareIds} from '@githubnext/projections-renderer-sdk/order'
@@ -182,5 +182,5 @@ export interface LayoutNode {
  * (one revision, which has no change status), the status footer under it.
  */
 export function cardHeight(kind: string, footer = true): number {
-  return (kind === 'file' ? 36 : 56) + (footer ? cardFooterHeight : 0)
+  return (kind === 'file' ? cardTextHeight.file : cardTextHeight.other) + (footer ? cardFooterHeight : 0)
 }

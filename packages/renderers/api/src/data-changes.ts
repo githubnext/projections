@@ -1,7 +1,7 @@
 // What changed in a modified declaration's `data` besides its signature and attributes, which its row draws itself.
 
 import type {Entity} from '@githubnext/projections-schemas'
-import {sameValue} from '@githubnext/projections-renderer-kit'
+import {changedDetails, sameValue} from '@githubnext/projections-renderer-kit'
 import {contractChanges} from './contract-changes.js'
 import {isRecord, readableValue} from './contract-shapes.js'
 
@@ -9,13 +9,16 @@ import {isRecord, readableValue} from './contract-shapes.js'
  * One `data` value that differs between two versions of a declaration, nested objects named by dotted path, or a
  * contract fact named in the renderer's own terms (`parameter runtime · union member`). A value absent from one side
  * was added or removed. `details` instead lists the contract's fields that changed but can't be shown as values (`path`
- * is then `contract`), so they are named rather than drawn as JSON.
+ * is then `contract`), or the paths within any other field's two values too deep or long to write (the kit's
+ * `changedDetails`), so they are named rather than drawn as JSON.
  */
 export interface DataChange {
   path: string
   before: unknown
   after: unknown
   details?: string[]
+  /** How many more paths changed than `details` names. */
+  more?: number
 }
 
 /** Whether a value is an object of fields, or absent: an object only one side has is compared with an empty one, field by field. */
@@ -43,7 +46,11 @@ export function dataChanges(before: Entity, after: Entity): DataChange[] {
       const [x, y] = [a ?? {}, b ?? {}]
       for (const key of [...new Set([...Object.keys(x), ...Object.keys(y)])].toSorted()) walk(`${path}.${key}`, x[key], y[key])
     } else if (field !== undefined && !(readableValue(a) && readableValue(b))) details.push(field)
-    else changes.push({path, before: a, after: b})
+    else {
+      // Two values too deep or long to write (a list of objects) name the paths that changed within them.
+      const within = changedDetails(a, b)
+      changes.push(within ? {path, before: a, after: b, details: within.paths, more: within.more} : {path, before: a, after: b})
+    }
   }
   const a = before.data ?? {},
     b = after.data ?? {}

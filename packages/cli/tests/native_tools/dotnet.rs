@@ -16,6 +16,14 @@ use crate::common::{
     modified_entities, selected, status_count, succeed, tool, tool_command, verdicts,
 };
 
+/// The SDK's first-run changes to the machine, which a private `DOTNET_CLI_HOME` would make on every restore here,
+/// turned off as extraction turns them off (`FIRST_RUN` in dotnet-support's toolchain).
+const FIRST_RUN: [(&str, &str); 3] = [
+    ("DOTNET_ADD_GLOBAL_TOOLS_TO_PATH", "false"),
+    ("DOTNET_GENERATE_ASPNET_CERTIFICATE", "false"),
+    ("DOTNET_SKIP_WORKLOAD_INTEGRITY_CHECK", "true"),
+];
+
 /// The helper ships prebuilt: publish it once per test run, as the Projections build does.
 fn publish_dotnet_helper(dotnet: &str) {
     static PUBLISHED: std::sync::Once = std::sync::Once::new();
@@ -49,7 +57,8 @@ fn prime_nuget_packages(dotnet: &str, scratch: &Path, root: &Path, projects: &[&
             .env("NUGET_PACKAGES", &packages)
             .env("DOTNET_CLI_HOME", scratch.join("home"))
             .env("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
-            .env("DOTNET_NOLOGO", "1");
+            .env("DOTNET_NOLOGO", "1")
+            .envs(FIRST_RUN);
         succeed(&mut restore);
     }
     fs::write(
@@ -880,7 +889,8 @@ fn native_nuget_restores_package_references_and_collects_actual_resolved_assets(
         .env("DOTNET_CLI_HOME", root.join(".dotnet"))
         .env("DOTNET_SKIP_FIRST_TIME_EXPERIENCE", "1")
         .env("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
-        .env("DOTNET_NOLOGO", "1");
+        .env("DOTNET_NOLOGO", "1")
+        .envs(FIRST_RUN);
     if let Ok(packages) = std::env::var("NUGET_PACKAGES") {
         restore.env("NUGET_PACKAGES", packages);
     }

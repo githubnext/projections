@@ -37,7 +37,8 @@ fn assets(root: &Path) {
     fs::create_dir_all(root.join("engine")).unwrap();
     fs::write(root.join("mount.js"), "export {};").unwrap();
     fs::write(root.join("mount.css"), "body{margin:0}").unwrap();
-    for name in ["worker-entry.js", "wasm-transport.js", "transport.js"] {
+    fs::create_dir_all(root.join("engine/constants")).unwrap();
+    for name in ["worker-entry.js", "wasm-transport.js", "transport.js", "constants/worker.js"] {
         fs::write(root.join("engine").join(name), "export {};").unwrap();
     }
     fs::write(root.join("engine/engine.wasm"), b"\0asm\x01\0\0\0").unwrap();

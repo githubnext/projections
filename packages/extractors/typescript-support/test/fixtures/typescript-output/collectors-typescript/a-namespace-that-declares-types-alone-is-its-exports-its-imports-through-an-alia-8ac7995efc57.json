@@ -1,0 +1,266 @@
+{
+  "test": "a namespace that declares types alone is its exports, its imports through an alias and its own types resolving",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:jsx:.:Api",
+            "kind": "type",
+            "label": "Api",
+            "data": {
+              "signature": "interface Api",
+              "package": "jsx",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/index.ts",
+                "location": {
+                  "line": 8,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:jsx:.:Api:instance:value",
+            "kind": "member",
+            "label": "value",
+            "data": {
+              "signature": "value: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/index.ts",
+                "location": {
+                  "line": 8,
+                  "column": 24
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:jsx:.:Forms",
+            "kind": "type",
+            "label": "Forms",
+            "data": {
+              "signature": "namespace Forms { interface Left { a: string }; interface Right { a: string } }",
+              "package": "jsx",
+              "subpath": ".",
+              "contract": {
+                "declaration": "module",
+                "term": "namespace",
+                "visibility": "public",
+                "native": {
+                  "members": "interface Left { a: string }; interface Right { a: string }"
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/index.ts",
+                "location": {
+                  "line": 9,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:jsx:.:JSX",
+            "kind": "type",
+            "label": "JSX",
+            "data": {
+              "signature": "namespace JSX { type ContentPart = string | { url: string }; interface IntrinsicElements extends { div: { id?: string } } { [key: string]: unknown; div: { id?: string } } }",
+              "package": "jsx",
+              "subpath": ".",
+              "contract": {
+                "declaration": "module",
+                "term": "namespace",
+                "visibility": "public",
+                "native": {
+                  "members": "type ContentPart = string | { url: string }; interface IntrinsicElements extends { div: { id?: string } } { [key: string]: unknown; div: { id?: string } }"
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:jsx:.:Shapes",
+            "kind": "type",
+            "label": "Shapes",
+            "data": {
+              "signature": "namespace Shapes { interface Left { a: string }; interface Right { a: string } }",
+              "package": "jsx",
+              "subpath": ".",
+              "contract": {
+                "declaration": "module",
+                "term": "namespace",
+                "visibility": "public",
+                "native": {
+                  "members": "interface Left { a: string }; interface Right { a: string }"
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/index.ts",
+                "location": {
+                  "line": 9,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:jsx:.:Values",
+            "kind": "export",
+            "label": "Values",
+            "data": {
+              "signature": "Values: { answer: 42 }",
+              "package": "jsx",
+              "subpath": ".",
+              "contract": {
+                "declaration": "module",
+                "term": "namespace",
+                "visibility": "public",
+                "type": {
+                  "text": "{ answer: 42 }",
+                  "union": [
+                    {
+                      "text": "typeof Values"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/index.ts",
+                "location": {
+                  "line": 7,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:jsx:.:pick",
+            "kind": "export",
+            "label": "pick",
+            "data": {
+              "signature": "pick(shape: Forms.Left): void",
+              "package": "jsx",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "shape",
+                        "type": {
+                          "text": "Forms.Left",
+                          "union": [
+                            {
+                              "text": "Forms.Left"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "void",
+                      "union": [
+                        {
+                          "text": "void",
+                          "primitive": "void"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/index.ts",
+                "location": {
+                  "line": 10,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:jsx:.:Api:ts-api:jsx:.:Api:instance:value",
+            "kind": "contains",
+            "from": "ts-api:jsx:.:Api",
+            "to": "ts-api:jsx:.:Api:instance:value"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

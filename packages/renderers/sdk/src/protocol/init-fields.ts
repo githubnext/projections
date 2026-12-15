@@ -12,13 +12,16 @@ export function parseKinds(value: unknown): Record<string, RendererKind> | undef
     if (!kind || kind.length > rendererLimits.summaryKind || !record(entry)) continue
     const {color, noun} = entry
     const parsed: RendererKind = {}
+    if (typeof entry.icon === 'string' && entry.icon.length <= protocolLimits.kindField && /^[a-z0-9-]+$/u.test(entry.icon)) {
+      parsed.icon = entry.icon
+    }
     if (typeof color === 'string' && (kindColors as readonly string[]).includes(color)) parsed.color = color as KindColor
     if (record(noun) && label(noun.singular, rendererLimits.summaryNoun) && label(noun.plural, rendererLimits.summaryNoun)) {
       parsed.noun = {singular: noun.singular, plural: noun.plural}
     }
     const fields = parseFields(entry.fields)
     if (fields) parsed.fields = fields
-    if (parsed.color || parsed.noun || parsed.fields) kinds[kind] = parsed
+    if (parsed.color || parsed.icon || parsed.noun || parsed.fields) kinds[kind] = parsed
   }
   return Object.keys(kinds).length ? kinds : undefined
 }

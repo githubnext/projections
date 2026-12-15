@@ -5,7 +5,9 @@
 //! constant. Regenerate the golden extraction with
 //! `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-jpa-schema`.
 
-use projections_extractor_jpa_schema::{collect, extract};
+use anyhow::Result;
+use projections_extractor_jpa::{Naming, extract_sources};
+use projections_extractor_jpa_schema::collect;
 use projections_extractor_sdk::testing::{self, golden};
 use projections_extractor_sdk::{Context, repository_files};
 use serde_json::{Value, json};
@@ -19,6 +21,11 @@ fn context(root: &Path, inputs: Value) -> Context {
     let files = repository_files(root).unwrap();
     let definition = json!({"id": "schema", "extractor": "jpa-schema", "inputs": inputs});
     testing::context(root, definition).with_files(files)
+}
+
+/// The extraction of `sources` with the naming `naming` names.
+fn extract(sources: &[(String, String)], naming: &str) -> Result<Value> {
+    extract_sources(sources, &Naming::from_input(Some(&json!(naming)))?)
 }
 
 fn clinic(inputs: Value) -> Value {
@@ -153,11 +160,19 @@ fn a_revision_without_entities_is_absent() {
     assert_eq!(empty["presence"], "absent");
     assert_eq!(empty["missingInputs"], json!(["**/*.java", "**/*.kt"]));
 
-    // Java sources without an entity: present files, absent subject.
+    // Java sources without an entity: present files, absent subject, missing as a revision without sources is.
     std::fs::write(root.join("Main.java"), "class Main { public static void main(String[] args) {} }\n").unwrap();
     let plain = testing::extract(&context(&root, json!({})), collect).unwrap();
     assert_eq!(plain["presence"], "absent");
-    assert!(plain.get("missingInputs").is_none(), "{plain}");
+    assert_eq!(plain["missingInputs"], json!(["**/*.java", "**/*.kt"]));
+    assert!(plain["entities"].as_array().unwrap().is_empty());
+    golden(&fixtures().join("goldens/entityless.json"), &plain);
+
+    // A source the inputs select is the subject: it exists, so the schema is present, though empty.
+    let selected = testing::extract(&context(&root, json!({"sources": "Main.java"})), collect).unwrap();
+    assert_eq!(selected["presence"], "present");
+    assert!(selected.get("missingInputs").is_none(), "{selected}");
+    assert!(selected["entities"].as_array().unwrap().is_empty());
 }
 
 #[test]
@@ -185,7 +200,7 @@ fn invalid_mapping_sources_fail_with_their_location() {
     assert!(message.contains("Broken.java at line 2: unclosed string"), "{message}");
     // A file without a mapping that this reader can't parse is skipped.
     let skipped = extract(&[("Odd.java".to_owned(), "class Odd { String s = \"x;\n}\n".to_owned())], "jpa").unwrap();
-    assert_eq!(skipped["presence"], "absent");
+    assert!(skipped["entities"].as_array().unwrap().is_empty(), "{skipped}");
     assert!(extract(&[], "snake").is_err());
 }
 

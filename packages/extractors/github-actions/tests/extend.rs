@@ -1,0 +1,103 @@
+//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's convention composed on top of the
+//! built-in's default composition, through the public library alone, without changing the built-in. Its pass is the
+//! example the README's "Extending" section shows.
+
+use projections_extractor_github_actions::{PASS_JOBS, Pass, Passes, defaults, extract};
+use projections_extractor_sdk::testing;
+use serde_json::{Value, json};
+use std::fs;
+
+const WORKFLOW: &str = "name: Release
+on:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make
+  staging:
+    needs: build
+    uses: shop/platform/.github/workflows/deploy.yml@v3
+    with:
+      environment: staging
+  production:
+    needs: staging
+    uses: shop/platform/.github/workflows/deploy.yml@v3
+    with:
+      environment: production
+";
+
+/// The team's shared deploy workflow takes its environment as an input, so the job calling it declares none of its
+/// own: the convention records it, and says what the job does in its label.
+fn deploys() -> Pass {
+    Pass::new("deploys", |workflow| {
+        for job in &mut workflow.jobs {
+            let calls_deploy = job
+                .uses()
+                .is_some_and(|uses| uses.starts_with("shop/platform/.github/workflows/deploy.yml@"));
+            let Some(environment) = job.with("environment").and_then(Value::as_str).map(str::to_owned) else {
+                continue;
+            };
+            if calls_deploy {
+                job.label = format!("Deploy to {environment}");
+                job.data.insert("environment".to_owned(), json!(environment));
+            }
+        }
+        Ok(())
+    })
+}
+
+/// The convention on top of the built-in.
+fn compose() -> Passes {
+    defaults().after(PASS_JOBS, [deploys()])
+}
+
+fn collect(passes: Passes) -> anyhow::Result<Value> {
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join(".github/workflows/release.yml");
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, WORKFLOW).unwrap();
+    let root = root.path().canonicalize().unwrap();
+    let definition = json!({"id": "jobs", "extractor": "github-actions-jobs", "inputs": {"workflowPath": ".github/workflows/release.yml"}});
+    testing::extract(&testing::context(&root, definition), |cx| extract(cx, passes))
+}
+
+fn entity<'a>(extraction: &'a Value, id: &str) -> &'a Value {
+    let entities = extraction["entities"].as_array().unwrap();
+    entities
+        .iter()
+        .find(|entity| entity["id"] == id)
+        .unwrap_or_else(|| panic!("no {id}"))
+}
+
+#[test]
+fn a_teams_convention_composes_on_the_built_in() {
+    let built_in = collect(defaults()).unwrap();
+    let extended = collect(compose()).unwrap();
+    for (id, environment) in [("job:staging", "staging"), ("job:production", "production")] {
+        let before = entity(&built_in, id);
+        assert_eq!(before["label"], id.trim_start_matches("job:"));
+        assert!(before["data"].get("environment").is_none(), "{before}");
+        let after = entity(&extended, id);
+        assert_eq!(after["label"], format!("Deploy to {environment}"));
+        assert_eq!(after["data"]["environment"], environment);
+        // Everything else the built-in reads of the job is kept.
+        assert_eq!(after["data"]["uses"], before["data"]["uses"]);
+    }
+    // The rest of the graph is the built-in's, as it draws it.
+    assert_eq!(entity(&extended, "job:build"), entity(&built_in, "job:build"));
+    assert_eq!(entity(&extended, "trigger:on"), entity(&built_in, "trigger:on"));
+    assert_eq!(extended["relationships"], built_in["relationships"]);
+    assert_eq!(extended["metadata"], built_in["metadata"]);
+}
+
+#[test]
+fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
+    let error = collect(defaults().before("steps", [deploys()])).unwrap_err();
+    assert!(
+        format!("{error:#}").contains("a pass before `steps`, which it doesn't have; its passes are workflow, jobs, graph"),
+        "{error:#}"
+    );
+}

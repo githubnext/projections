@@ -1,0 +1,1 @@
+Invalid Prisma schema at schema.prisma:4: a Prisma schema may define only one datasource

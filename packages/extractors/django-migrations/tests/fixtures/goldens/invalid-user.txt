@@ -1,0 +1,1 @@
+inputs.userModel must name a model as app_label.ModelName, not User

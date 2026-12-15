@@ -1,0 +1,145 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "table:/from_ruby",
+      "kind": "table",
+      "label": "from_ruby"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/from_ruby",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Ffrom_ruby/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/from_ruby",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Ffrom_ruby/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    }
+  ],
+  "metadata": {
+    "authority": "Rails db/schema.rb, read by Projections",
+    "extensions": [],
+    "framework": "rails",
+    "limitations": [
+      "The schema db/schema.rb or db/structure.sql declares, not a live database or the migrations that produced it; no Ruby, gem or database is involved.",
+      "Column types are Rails types with their limit, precision and scale, not the adapter's SQL types; db/structure.sql's SQL types are mapped to the Rails types schema.rb would show.",
+      "Statements other than Active Record's schema declarations (execute, plugin statements, conditionals; in db/structure.sql, functions, triggers and other SQL) are listed in metadata.skipped, not interpreted.",
+      "Default foreign-key columns follow ActiveSupport's inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "When an application has both db/schema.rb and db/structure.sql, an unconditional config.active_record.schema_format in config/application.rb chooses one; otherwise db/schema.rb is read."
+    ],
+    "schemaVersions": [
+      {
+        "format": "7.1",
+        "source": "db/schema.rb",
+        "version": "1"
+      }
+    ],
+    "skipped": [],
+    "sources": [
+      "db/schema.rb"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/from_ruby",
+      "id": "contains:table%3A%2Ffrom_ruby/column%3Atable%253A%252Ffrom_ruby%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Ffrom_ruby/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/from_ruby",
+      "id": "contains:table%3A%2Ffrom_ruby/constraint%3Atable%253A%252Ffrom_ruby%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Ffrom_ruby/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Ffrom_ruby/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Ffrom_ruby%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Ffrom_ruby%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Ffrom_ruby/id"
+    }
+  ],
+  "schema": "database/v0"
+}

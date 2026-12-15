@@ -8,6 +8,22 @@ use std::collections::BTreeMap;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
+/// The SDK's first-run steps that would change the user's machine, turned off for
+/// every `dotnet` an extraction runs. The SDK keeps its first-run sentinels in the
+/// CLI home, and each extraction has a private one, so without these every
+/// extraction would run them again.
+pub const FIRST_RUN: [(&str, &str); 3] = [
+    // Adds the CLI home's `.dotnet/tools` to the persistent user PATH (on Windows,
+    // HKCU\Environment): one more entry, to a deleted directory, per extraction.
+    ("DOTNET_ADD_GLOBAL_TOOLS_TO_PATH", "false"),
+    // Creates the ASP.NET Core HTTPS development certificate in the user's
+    // certificate store when it has none.
+    ("DOTNET_GENERATE_ASPNET_CERTIFICATE", "false"),
+    // Checks, and repairs from the network, the workloads of earlier SDK feature
+    // bands, outside CI.
+    ("DOTNET_SKIP_WORKLOAD_INTEGRITY_CHECK", "true"),
+];
+
 /// The `dotnet` an extraction runs and the environment it runs it with.
 pub struct Dotnet {
     pub executable: String,
@@ -29,9 +45,10 @@ impl Dotnet {
     }
 
     /// The configured `dotnet` with a private CLI home under `scratch` (unless
-    /// the definition grants `DOTNET_CLI_HOME`), no telemetry, logo or node
-    /// reuse, the `DOTNET_ROOT` of an absolute executable, and a NuGet scratch
-    /// folder shared by the user's extractions ([`nuget_scratch`]).
+    /// the definition grants `DOTNET_CLI_HOME`), no telemetry, logo, node reuse
+    /// or first-run changes to the machine ([`FIRST_RUN`]), the `DOTNET_ROOT` of
+    /// an absolute executable, and a NuGet scratch folder shared by the user's
+    /// extractions ([`nuget_scratch`]).
     pub fn new(cx: &Context, scratch: &Path) -> Result<Self> {
         let executable = Self::executable(cx)?;
         let mut env = BTreeMap::from([
@@ -52,6 +69,12 @@ impl Dotnet {
             .transpose()?
             .unwrap_or_default();
         let granted = cx.environment(&names);
+        for (name, value) in FIRST_RUN {
+            // And every spelling of it the definition grants: Windows' environment ignores case, so a granted
+            // `dotnet_add_global_tools_to_path` would otherwise reach dotnet in its place.
+            let spellings = granted.keys().filter(|granted| granted.eq_ignore_ascii_case(name)).cloned();
+            env.extend(std::iter::once(name.to_owned()).chain(spellings).map(|key| (key, value.to_owned())));
+        }
         if let Some(value) = granted.get("DOTNET_CLI_HOME") {
             env.insert("DOTNET_CLI_HOME".into(), value.clone());
         }

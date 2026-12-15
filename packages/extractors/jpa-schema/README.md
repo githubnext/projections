@@ -29,6 +29,11 @@ describes, not a live database, migrations or generated DDL.
 - `inputs.snapshot`: a pre-exported `database/v0` extraction, read as
   `prisma-schema` reads one.
 
+The built-in is composable: it is the default composition of the public
+[`jpa`](../jpa/README.md) library's passes, and this crate only describes it. A
+team's own physical naming strategy is a `Naming` it sets in a small custom
+extractor; see [Extending](#extending).
+
 ## How sources are read
 
 Projections parses the sources itself, in Rust, without a JDK, Kotlin, a build
@@ -177,15 +182,20 @@ for sources it discovers (outside test source sets) that declare an entity.
 
 Each item's evidence names its source file and line. Metadata records the
 framework (`jpa`), the naming, the sources the schema comes from, the
-limitations below, and anything unresolved. A revision whose scanned sources
-declare no entity is `absent`.
+limitations below, and anything unresolved. Without `inputs.sources`, the
+subject is the sources that declare an entity: a revision without one (before
+the application had any) is `absent`, with `**/*.java` and `**/*.kt` as its
+`missingInputs`. Sources `inputs.sources` selects are the subject themselves: a
+missing one is a missing input, and when every one is missing the revision is
+`absent`; existing ones without an entity are `present` and empty.
 
 ## Limitations
 
 - The annotations are the whole input: `orm.xml` and other XML mappings,
   programmatic configuration, schema migrations and the live database aren't
   read.
-- Custom physical and implicit naming strategies aren't applied.
+- Custom physical and implicit naming strategies aren't applied, unless you
+  apply them (see [Extending](#extending)).
 - Column types are the declared types; dialect SQL types aren't inferred.
 - Property access (annotations on getters, or Kotlin's `@get:`) isn't read.
 - Annotation arguments are evaluated only from literals, constants the scanned
@@ -196,6 +206,45 @@ declare no entity is `absent`.
   inside an embeddable collection element and generated constraint names aren't
   modeled.
 
+## Extending
+
+Names follow JPA's defaults or Spring Boot's: a `PhysicalNamingStrategy` of your
+own, such as one that prefixes every table, isn't applied, since the reader
+can't run the Java that implements it. Apply it instead as a `Naming` set by a
+pass of your own before `schema`. The extension is a custom extractor: a small
+Rust program that runs the library's `main` with the default composition and
+your pass. It draws the built-in's columns, keys and foreign keys, on tables
+named your way:
+
+```rust
+use projections_extractor_jpa::{PASS_SCHEMA, Pass, defaults};
+
+fn main() -> std::process::ExitCode {
+    let naming = Pass::new("shop-naming", |database| {
+        let base = database.naming.clone();
+        database.naming = base.clone().tables(move |logical| format!("shop_{}", base.table(logical)));
+        Ok(())
+    });
+    projections_extractor_jpa::main(defaults().before(PASS_SCHEMA, [naming]))
+}
+```
+
+```json
+{
+  "id": "database",
+  "extractor": {
+    "command": ["cargo", "run", "--quiet", "--manifest-path", "tools/database/Cargo.toml"],
+    "sources": ["tools/database"]
+  },
+  "inputs": { "naming": "spring-boot" },
+  "renderer": "database"
+}
+```
+
+The [`jpa` README](../jpa/README.md) describes the core (the parser, the
+mapping, `Naming` and the drawing), the passes, and the example its extension
+conformance test runs.
+
 ## Tests
 
 ```sh
@@ -204,4 +253,8 @@ cargo test -p projections-extractor-jpa-schema
 
 `tests/fixtures/clinic` is a synthetic veterinary clinic's entities in Java
 (`jakarta.persistence` and `javax.persistence`) and Kotlin; its golden
-extraction is `tests/fixtures/clinic.expected.json`.
+extraction is `tests/fixtures/clinic.expected.json`. `tests/output.rs` pins the
+extraction (or failure) the built-in writes for the clinic, scenarios of the
+mapping's rules, both namings and invalid inputs in `tests/fixtures/goldens`,
+byte for byte. The `jpa` library's unit tests cover the lexer, the parsers and
+the mapping.

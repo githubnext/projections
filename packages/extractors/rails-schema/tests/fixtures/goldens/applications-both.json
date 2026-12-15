@@ -1,0 +1,508 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "web/db/schema.rb"
+        }
+      ],
+      "id": "table:/cacti",
+      "kind": "table",
+      "label": "cacti"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/cacti",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "web/db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fcacti/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/cacti",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "web/db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fcacti/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "web/db/schema.rb"
+        }
+      ],
+      "id": "table:/pots",
+      "kind": "table",
+      "label": "pots"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/pots",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "web/db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fpots/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "bigint",
+        "table": "table:/pots",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "web/db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fpots/cactus_id",
+      "kind": "column",
+      "label": "cactus_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/pots",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "web/db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fpots/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "cactus_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:/pots",
+        "target": "table:/cacti",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "web/db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fpots/foreign-key/%5B%22cactus_id%22%5D/table%3A%2Fcacti",
+      "kind": "constraint",
+      "label": "foreign-key (cactus_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": "queue"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "web/db/queue_schema.rb"
+        }
+      ],
+      "id": "table:queue/solid_queue_jobs",
+      "kind": "table",
+      "label": "solid_queue_jobs"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:queue/solid_queue_jobs",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "web/db/queue_schema.rb"
+        }
+      ],
+      "id": "column:table%3Aqueue%2Fsolid_queue_jobs/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:queue/solid_queue_jobs",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "web/db/queue_schema.rb"
+        }
+      ],
+      "id": "constraint:table%3Aqueue%2Fsolid_queue_jobs/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    }
+  ],
+  "metadata": {
+    "authority": "Rails db/schema.rb, read by Projections",
+    "extensions": [],
+    "framework": "rails",
+    "inflections": "web/config/initializers/inflections.rb",
+    "limitations": [
+      "The schema db/schema.rb or db/structure.sql declares, not a live database or the migrations that produced it; no Ruby, gem or database is involved.",
+      "Column types are Rails types with their limit, precision and scale, not the adapter's SQL types; db/structure.sql's SQL types are mapped to the Rails types schema.rb would show.",
+      "Statements other than Active Record's schema declarations (execute, plugin statements, conditionals; in db/structure.sql, functions, triggers and other SQL) are listed in metadata.skipped, not interpreted.",
+      "Default foreign-key columns follow ActiveSupport's inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "When an application has both db/schema.rb and db/structure.sql, an unconditional config.active_record.schema_format in config/application.rb chooses one; otherwise db/schema.rb is read."
+    ],
+    "schemaVersions": [
+      {
+        "format": "7.1",
+        "source": "web/db/schema.rb",
+        "version": "1"
+      },
+      {
+        "format": "7.1",
+        "source": "web/db/queue_schema.rb",
+        "version": "1"
+      }
+    ],
+    "skipped": [],
+    "sources": [
+      "web/db/schema.rb",
+      "web/db/queue_schema.rb"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "web/db/schema.rb"
+        }
+      ],
+      "from": "table:/cacti",
+      "id": "contains:table%3A%2Fcacti/column%3Atable%253A%252Fcacti%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fcacti/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "web/db/schema.rb"
+        }
+      ],
+      "from": "table:/cacti",
+      "id": "contains:table%3A%2Fcacti/constraint%3Atable%253A%252Fcacti%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fcacti/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "web/db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fcacti/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fcacti%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Fcacti%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fcacti/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "web/db/schema.rb"
+        }
+      ],
+      "from": "table:/pots",
+      "id": "contains:table%3A%2Fpots/column%3Atable%253A%252Fpots%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fpots/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "web/db/schema.rb"
+        }
+      ],
+      "from": "table:/pots",
+      "id": "contains:table%3A%2Fpots/column%3Atable%253A%252Fpots%2Fcactus_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fpots/cactus_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "web/db/schema.rb"
+        }
+      ],
+      "from": "table:/pots",
+      "id": "contains:table%3A%2Fpots/constraint%3Atable%253A%252Fpots%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fpots/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "web/db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fpots/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fpots%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Fpots%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fpots/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "web/db/schema.rb"
+        }
+      ],
+      "from": "table:/pots",
+      "id": "contains:table%3A%2Fpots/constraint%3Atable%253A%252Fpots%2Fforeign-key%2F%255B%2522cactus_id%2522%255D%2Ftable%253A%252Fcacti/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fpots/foreign-key/%5B%22cactus_id%22%5D/table%3A%2Fcacti"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "web/db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fpots/foreign-key/%5B%22cactus_id%22%5D/table%3A%2Fcacti",
+      "id": "references:constraint%3Atable%253A%252Fpots%2Fforeign-key%2F%255B%2522cactus_id%2522%255D%2Ftable%253A%252Fcacti/table%3A%2Fcacti/",
+      "kind": "references",
+      "to": "table:/cacti"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "web/db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fpots/foreign-key/%5B%22cactus_id%22%5D/table%3A%2Fcacti",
+      "id": "constrains:constraint%3Atable%253A%252Fpots%2Fforeign-key%2F%255B%2522cactus_id%2522%255D%2Ftable%253A%252Fcacti/column%3Atable%253A%252Fpots%2Fcactus_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fpots/cactus_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "web/db/schema.rb"
+        }
+      ],
+      "from": "column:table%3A%2Fpots/cactus_id",
+      "id": "foreign-key:column%3Atable%253A%252Fpots%2Fcactus_id/column%3Atable%253A%252Fcacti%2Fid/constraint%3Atable%253A%252Fpots%2Fforeign-key%2F%255B%2522cactus_id%2522%255D%2Ftable%253A%252Fcacti",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Fcacti/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "web/db/queue_schema.rb"
+        }
+      ],
+      "from": "table:queue/solid_queue_jobs",
+      "id": "contains:table%3Aqueue%2Fsolid_queue_jobs/column%3Atable%253Aqueue%252Fsolid_queue_jobs%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Aqueue%2Fsolid_queue_jobs/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "web/db/queue_schema.rb"
+        }
+      ],
+      "from": "table:queue/solid_queue_jobs",
+      "id": "contains:table%3Aqueue%2Fsolid_queue_jobs/constraint%3Atable%253Aqueue%252Fsolid_queue_jobs%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aqueue%2Fsolid_queue_jobs/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "web/db/queue_schema.rb"
+        }
+      ],
+      "from": "constraint:table%3Aqueue%2Fsolid_queue_jobs/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aqueue%252Fsolid_queue_jobs%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Aqueue%252Fsolid_queue_jobs%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Aqueue%2Fsolid_queue_jobs/id"
+    }
+  ],
+  "schema": "database/v0"
+}

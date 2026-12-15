@@ -1,0 +1,732 @@
+{
+  "test": "a type is written as the source names it: aliases by name at any depth, default type arguments left out",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Boxed",
+            "kind": "type",
+            "label": "Boxed",
+            "data": {
+              "signature": "interface Boxed<A, C = Array<A>>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 7,
+                  "column": 11
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Boxed:instance:other",
+            "kind": "member",
+            "label": "other",
+            "data": {
+              "signature": "other: Boxed<A, Array<string>>",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "Boxed<A, Array<string>>",
+                  "union": [
+                    {
+                      "text": "Boxed<A, Array<string>>"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 7,
+                  "column": 73
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Boxed:instance:own",
+            "kind": "member",
+            "label": "own",
+            "data": {
+              "signature": "own: Boxed<string, Array<string>>",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "Boxed<string, Array<string>>",
+                  "union": [
+                    {
+                      "text": "Boxed<string, Array<string>>"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 7,
+                  "column": 53
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Either",
+            "kind": "type",
+            "label": "Either",
+            "data": {
+              "signature": "type Either = number | string | true",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "alias",
+                "term": "alias",
+                "visibility": "public",
+                "type": {
+                  "text": "number | string | true",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    },
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    },
+                    {
+                      "text": "true",
+                      "primitive": "boolean"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 13,
+                  "column": 11
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Link",
+            "kind": "type",
+            "label": "Link",
+            "data": {
+              "signature": "interface Link<A, B = A>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 11
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Link:instance:same",
+            "kind": "member",
+            "label": "same",
+            "data": {
+              "signature": "same: Link<string, A>",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "Link<string, A>",
+                  "union": [
+                    {
+                      "text": "Link<string, A>"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 45
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Link:instance:twice",
+            "kind": "member",
+            "label": "twice",
+            "data": {
+              "signature": "twice: Link<A>",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "Link<A>",
+                  "union": [
+                    {
+                      "text": "Link<A>"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 68
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Manifest",
+            "kind": "type",
+            "label": "Manifest",
+            "data": {
+              "signature": "interface Manifest",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 11
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Manifest:instance:errorElement",
+            "kind": "member",
+            "label": "errorElement",
+            "data": {
+              "signature": "errorElement?: ReactElement",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "ReactElement | undefined",
+                  "union": [
+                    {
+                      "text": "ReactElement"
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 39
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Manifest:instance:kind",
+            "kind": "member",
+            "label": "kind",
+            "data": {
+              "signature": "kind?: JSXElementConstructor<any> | string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "JSXElementConstructor<any> | string | undefined",
+                  "union": [
+                    {
+                      "text": "(props: any) => Promise<ReactNode> | ReactNode"
+                    },
+                    {
+                      "text": "new (props: any) => Component<any, any>"
+                    },
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 74
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Merged",
+            "kind": "type",
+            "label": "Merged",
+            "data": {
+              "signature": "interface Merged<T>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 8,
+                  "column": 11
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Merged:instance:extra",
+            "kind": "member",
+            "label": "extra",
+            "data": {
+              "signature": "extra?: T | undefined",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "T | undefined",
+                  "union": [
+                    {
+                      "text": "T"
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 9,
+                  "column": 49
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Merged:instance:value",
+            "kind": "member",
+            "label": "value",
+            "data": {
+              "signature": "value: T",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "T",
+                  "union": [
+                    {
+                      "text": "T"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 8,
+                  "column": 40
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:WithComponentProps",
+            "kind": "export",
+            "label": "WithComponentProps",
+            "data": {
+              "signature": "WithComponentProps({ children }: { children: ReactElement }): void",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "__0",
+                        "type": {
+                          "text": "{ children: ReactElement }",
+                          "union": [
+                            {
+                              "text": "{ children: ReactElement }"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "void",
+                      "union": [
+                        {
+                          "text": "void",
+                          "primitive": "void"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 11
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:explicit",
+            "kind": "export",
+            "label": "explicit",
+            "data": {
+              "signature": "explicit(element: ReactElement<{ id: string }>): void",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "element",
+                        "type": {
+                          "text": "ReactElement<{ id: string }>",
+                          "union": [
+                            {
+                              "text": "ReactElement<{ id: string }>"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "void",
+                      "union": [
+                        {
+                          "text": "void",
+                          "primitive": "void"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 11
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:merged",
+            "kind": "export",
+            "label": "merged",
+            "data": {
+              "signature": "merged(box: Merged): void",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "box",
+                        "type": {
+                          "text": "Merged",
+                          "union": [
+                            {
+                              "text": "Merged"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "void",
+                      "union": [
+                        {
+                          "text": "void",
+                          "primitive": "void"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 10,
+                  "column": 11
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:pair",
+            "kind": "export",
+            "label": "pair",
+            "data": {
+              "signature": "pair(same: Pair<string>, other: Pair<string, number>): void",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "same",
+                        "type": {
+                          "text": "Pair<string>",
+                          "union": [
+                            {
+                              "text": "Pair<string>"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      },
+                      {
+                        "name": "other",
+                        "type": {
+                          "text": "Pair<string, number>",
+                          "union": [
+                            {
+                              "text": "Pair<string, number>"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "void",
+                      "union": [
+                        {
+                          "text": "void",
+                          "primitive": "void"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 11
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Boxed:ts-api:%40example%2Fapp:.:Boxed:instance:other",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Boxed",
+            "to": "ts-api:%40example%2Fapp:.:Boxed:instance:other"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Boxed:ts-api:%40example%2Fapp:.:Boxed:instance:own",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Boxed",
+            "to": "ts-api:%40example%2Fapp:.:Boxed:instance:own"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Link:ts-api:%40example%2Fapp:.:Link:instance:same",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Link",
+            "to": "ts-api:%40example%2Fapp:.:Link:instance:same"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Link:ts-api:%40example%2Fapp:.:Link:instance:twice",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Link",
+            "to": "ts-api:%40example%2Fapp:.:Link:instance:twice"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Manifest:ts-api:%40example%2Fapp:.:Manifest:instance:errorElement",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Manifest",
+            "to": "ts-api:%40example%2Fapp:.:Manifest:instance:errorElement"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Manifest:ts-api:%40example%2Fapp:.:Manifest:instance:kind",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Manifest",
+            "to": "ts-api:%40example%2Fapp:.:Manifest:instance:kind"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Merged:ts-api:%40example%2Fapp:.:Merged:instance:extra",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Merged",
+            "to": "ts-api:%40example%2Fapp:.:Merged:instance:extra"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Merged:ts-api:%40example%2Fapp:.:Merged:instance:value",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Merged",
+            "to": "ts-api:%40example%2Fapp:.:Merged:instance:value"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

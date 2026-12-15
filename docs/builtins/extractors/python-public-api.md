@@ -145,6 +145,19 @@ and the rule that found each.
 
 <!-- end generated: inputs -->
 
+## Extending it with your conventions
+
+The built-in is composable: it is composed from the public
+[`python-api`](../../../packages/extractors/python-api/README.md) library. When
+your team marks its API in ways Python's naming rules don't show (an
+`experimental` subpackage that ships but isn't the API yet, or an `@internal`
+decorator on functions that are public only by their names), add the convention
+as a pass: leave modules out before they are parsed, or keep, drop or annotate
+declarations after. You write this in a small typed program, run as a custom
+extractor, without forking the built-in; every other declaration is the
+built-in's, under the same ID. See
+[Extending](../../../packages/extractors/python-public-api/README.md#extending).
+
 ## What a comparison shows
 
 The [`api`](../renderers/api.md) renderer shows every module and declaration
@@ -179,6 +192,9 @@ shares.
   `__all__` computed at import time, and names created by `exec`, `globals()` or
   decorators that replace a function aren't seen; the first two are reported as
   warnings.
+- Markers your team gives its API (an `@internal` decorator, an `experimental`
+  subpackage) don't change what is public, unless you add them as a convention
+  (see [Extending](#extending-it-with-your-conventions)).
 - Inherited members are shown only from first-party bases that aren't public
   themselves. A public base's members appear once, on that base.
 - Compiled extension modules (`.so`, `.pyd`) have no source to read. A stub file

@@ -1,6 +1,6 @@
 import {useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
-import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {changedValue, identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {
   balancedWrap,
   changeMark,
@@ -8,6 +8,7 @@ import {
   describeChange,
   easeWithin,
   fieldLines,
+  detailsText,
   fieldLineWords,
   isChanged,
   isDrawn,
@@ -46,7 +47,14 @@ function TagChange({change}: {change: EntityChange<Entity> | undefined}) {
           <span className="database-tag-key" {...identifier}>
             {line.key}
           </span>{' '}
-          <ValueChange variant="text" code limit={tagValueLimit} before={line.before} after={line.after} members={line.members} />
+          {line.details ? (
+            // Values too deep or long to draw: the paths that changed in them, as the change.
+            <span className="database-tag-details" {...changedValue}>
+              {detailsText(line.details)}
+            </span>
+          ) : (
+            <ValueChange variant="text" code limit={tagValueLimit} before={line.before} after={line.after} members={line.members} />
+          )}
         </span>
       ))}
     </span>

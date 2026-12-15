@@ -1,0 +1,1 @@
+inputs.inferForeignKeys must be true or false

@@ -1,0 +1,628 @@
+{
+  "test": "a subpath a more specific export excludes with null is no entry, as Node resolves it",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:library:.%2Ftypes%2Fpayload.js:Payload",
+            "kind": "type",
+            "label": "Payload",
+            "data": {
+              "signature": "interface Payload",
+              "package": "library",
+              "subpath": "./types/payload.js",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/payload.d.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.%2Ftypes%2Fpayload.js:Payload:instance:kind",
+            "kind": "member",
+            "label": "kind",
+            "data": {
+              "signature": "kind: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/payload.d.ts",
+                "location": {
+                  "line": 1,
+                  "column": 28
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.:index",
+            "kind": "export",
+            "label": "index",
+            "data": {
+              "signature": "index: number",
+              "package": "library",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:library:.%2Ftypes%2Fpayload.js:Payload:ts-api:library:.%2Ftypes%2Fpayload.js:Payload:instance:kind",
+            "kind": "contains",
+            "from": "ts-api:library:.%2Ftypes%2Fpayload.js:Payload",
+            "to": "ts-api:library:.%2Ftypes%2Fpayload.js:Payload:instance:kind"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape.",
+            "A wildcard subpath (`./*`) reaches every module it matches, except tests and tooling directories under its pattern, but each declaration is reported once: under a subpath of its own when one exports it, else under the wildcard subpath of the module declaring it, else under the first that re-exports it."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:library:.%2Ftypes%2Fpayload.js:Payload",
+            "kind": "type",
+            "label": "Payload",
+            "data": {
+              "signature": "interface Payload",
+              "package": "library",
+              "subpath": "./types/payload.js",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/payload.d.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.%2Ftypes%2Fpayload.js:Payload:instance:kind",
+            "kind": "member",
+            "label": "kind",
+            "data": {
+              "signature": "kind: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/payload.d.ts",
+                "location": {
+                  "line": 1,
+                  "column": 28
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.:index",
+            "kind": "export",
+            "label": "index",
+            "data": {
+              "signature": "index: number",
+              "package": "library",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:library:.%2Ftypes%2Fpayload.js:Payload:ts-api:library:.%2Ftypes%2Fpayload.js:Payload:instance:kind",
+            "kind": "contains",
+            "from": "ts-api:library:.%2Ftypes%2Fpayload.js:Payload",
+            "to": "ts-api:library:.%2Ftypes%2Fpayload.js:Payload:instance:kind"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape.",
+            "A wildcard subpath (`./*`) reaches every module it matches, except tests and tooling directories under its pattern, but each declaration is reported once: under a subpath of its own when one exports it, else under the wildcard subpath of the module declaring it, else under the first that re-exports it."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:library:.%2Ftypes%2Fpayload.js:Payload",
+            "kind": "type",
+            "label": "Payload",
+            "data": {
+              "signature": "interface Payload",
+              "package": "library",
+              "subpath": "./types/payload.js",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/payload.d.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.%2Ftypes%2Fpayload.js:Payload:instance:kind",
+            "kind": "member",
+            "label": "kind",
+            "data": {
+              "signature": "kind: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/payload.d.ts",
+                "location": {
+                  "line": 1,
+                  "column": 28
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.:index",
+            "kind": "export",
+            "label": "index",
+            "data": {
+              "signature": "index: number",
+              "package": "library",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:library:.%2Ftypes%2Fpayload.js:Payload:ts-api:library:.%2Ftypes%2Fpayload.js:Payload:instance:kind",
+            "kind": "contains",
+            "from": "ts-api:library:.%2Ftypes%2Fpayload.js:Payload",
+            "to": "ts-api:library:.%2Ftypes%2Fpayload.js:Payload:instance:kind"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape.",
+            "A wildcard subpath (`./*`) reaches every module it matches, except tests and tooling directories under its pattern, but each declaration is reported once: under a subpath of its own when one exports it, else under the wildcard subpath of the module declaring it, else under the first that re-exports it."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:library:.%2Ftypes%2Finternal%2Fstate.js:State",
+            "kind": "type",
+            "label": "State",
+            "data": {
+              "signature": "interface State",
+              "package": "library",
+              "subpath": "./types/internal/state.js",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/internal/state.d.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.%2Ftypes%2Finternal%2Fstate.js:State:instance:secret",
+            "kind": "member",
+            "label": "secret",
+            "data": {
+              "signature": "secret: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/internal/state.d.ts",
+                "location": {
+                  "line": 1,
+                  "column": 26
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.%2Ftypes%2Fpayload.js:Payload",
+            "kind": "type",
+            "label": "Payload",
+            "data": {
+              "signature": "interface Payload",
+              "package": "library",
+              "subpath": "./types/payload.js",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/payload.d.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.%2Ftypes%2Fpayload.js:Payload:instance:kind",
+            "kind": "member",
+            "label": "kind",
+            "data": {
+              "signature": "kind: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "types/payload.d.ts",
+                "location": {
+                  "line": 1,
+                  "column": 28
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.:index",
+            "kind": "export",
+            "label": "index",
+            "data": {
+              "signature": "index: number",
+              "package": "library",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:library:.%2Ftypes%2Finternal%2Fstate.js:State:ts-api:library:.%2Ftypes%2Finternal%2Fstate.js:State:instance:secret",
+            "kind": "contains",
+            "from": "ts-api:library:.%2Ftypes%2Finternal%2Fstate.js:State",
+            "to": "ts-api:library:.%2Ftypes%2Finternal%2Fstate.js:State:instance:secret"
+          },
+          {
+            "id": "contains:ts-api:library:.%2Ftypes%2Fpayload.js:Payload:ts-api:library:.%2Ftypes%2Fpayload.js:Payload:instance:kind",
+            "kind": "contains",
+            "from": "ts-api:library:.%2Ftypes%2Fpayload.js:Payload",
+            "to": "ts-api:library:.%2Ftypes%2Fpayload.js:Payload:instance:kind"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape.",
+            "A wildcard subpath (`./*`) reaches every module it matches, except tests and tooling directories under its pattern, but each declaration is reported once: under a subpath of its own when one exports it, else under the wildcard subpath of the module declaring it, else under the first that re-exports it."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:library:.:index",
+            "kind": "export",
+            "label": "index",
+            "data": {
+              "signature": "index: number",
+              "package": "library",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "`inputs.entrypoints` must name at least one source path"
+        }
+      },
+      "stderr": "`inputs.entrypoints` must name at least one source path\n"
+    },
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "`inputs.entrypoints` values must be repository-relative filenames, or `null` to exclude a subpath"
+        }
+      },
+      "stderr": "`inputs.entrypoints` values must be repository-relative filenames, or `null` to exclude a subpath\n"
+    }
+  ]
+}

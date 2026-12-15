@@ -1,0 +1,1 @@
+db/schema.rb:2 adds a foreign key to a, which the schema doesn't create

@@ -1,0 +1,901 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "table:/authors",
+      "kind": "table",
+      "label": "authors"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "serial",
+        "table": "table:/authors",
+        "type": "serial"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fauthors/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "text",
+        "table": "table:/authors",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fauthors/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/authors",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fauthors/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "table:/books",
+      "kind": "table",
+      "label": "books"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/books",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fbooks/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "integer",
+        "table": "table:/books",
+        "type": "integer"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fbooks/author_id",
+      "kind": "column",
+      "label": "author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "integer",
+        "table": "table:/books",
+        "type": "integer"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fbooks/editor_id",
+      "kind": "column",
+      "label": "editor_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "comment": "ISBN-13",
+        "default": null,
+        "hasDefault": false,
+        "limit": 13,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/books",
+        "type": "string(13)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fbooks/isbn",
+      "kind": "column",
+      "label": "isbn"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "bigserial",
+        "table": "table:/books",
+        "type": "bigserial"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fbooks/serial_number",
+      "kind": "column",
+      "label": "serial_number"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "text",
+        "table": "table:/books",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fbooks/title",
+      "kind": "column",
+      "label": "title"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": {
+          "sql": "('now'::text)::date"
+        },
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "date",
+        "table": "table:/books",
+        "type": "date"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fbooks/published_on",
+      "kind": "column",
+      "label": "published_on"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/books",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fbooks/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "isbn"
+        ],
+        "databaseName": "books_isbn_unique",
+        "table": "table:/books",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fbooks/unique/books_isbn_unique",
+      "kind": "constraint",
+      "label": "books_isbn_unique"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "title"
+        ],
+        "databaseName": "index_books_on_title",
+        "include": [
+          "isbn"
+        ],
+        "opclass": "text_pattern_ops",
+        "table": "table:/books",
+        "type": "index",
+        "where": "(title IS NOT NULL)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fbooks/index/index_books_on_title",
+      "kind": "constraint",
+      "label": "index_books_on_title"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null,
+        "definition": "SELECT authors.id,\n    count(*) AS books\n   FROM (public.authors\n     JOIN public.books ON ((books.author_id = authors.id)))\n  GROUP BY authors.id"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "view:/prolific_authors",
+      "kind": "view",
+      "label": "prolific_authors"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null,
+        "definition": "SELECT books.title\n   FROM public.books",
+        "materialized": true
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "view:/titles",
+      "kind": "view",
+      "label": "titles"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "author_id"
+        ],
+        "onDelete": "nullify",
+        "onUpdate": "cascade",
+        "references": [
+          "id"
+        ],
+        "table": "table:/books",
+        "target": "table:/authors",
+        "type": "foreign-key",
+        "validate": false
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fbooks/foreign-key/%5B%22author_id%22%5D/table%3A%2Fauthors",
+      "kind": "constraint",
+      "label": "foreign-key (author_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "editor_id"
+        ],
+        "deferrable": "deferred",
+        "name": "books_editor_fk",
+        "references": [
+          "id"
+        ],
+        "table": "table:/books",
+        "target": "table:/authors",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fbooks/foreign-key/%5B%22editor_id%22%5D/table%3A%2Fauthors",
+      "kind": "constraint",
+      "label": "foreign-key (editor_id)"
+    }
+  ],
+  "metadata": {
+    "authority": "Rails db/structure.sql, read by Projections with sqlparser",
+    "extensions": [],
+    "framework": "rails",
+    "limitations": [
+      "The schema db/schema.rb or db/structure.sql declares, not a live database or the migrations that produced it; no Ruby, gem or database is involved.",
+      "Column types are Rails types with their limit, precision and scale, not the adapter's SQL types; db/structure.sql's SQL types are mapped to the Rails types schema.rb would show.",
+      "Statements other than Active Record's schema declarations (execute, plugin statements, conditionals; in db/structure.sql, functions, triggers and other SQL) are listed in metadata.skipped, not interpreted.",
+      "Default foreign-key columns follow ActiveSupport's inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "When an application has both db/schema.rb and db/structure.sql, an unconditional config.active_record.schema_format in config/application.rb chooses one; otherwise db/schema.rb is read.",
+      "db/structure.sql is read with sqlparser in the PostgreSQL, MySQL or SQLite dialect its dump tool's output shows, one statement at a time.",
+      "db/structure.sql's expressions (defaults, checks, index expressions and predicates) are kept as the dump writes them, which can differ in parentheses and casts from schema.rb's.",
+      "db/structure.sql: 3 statements aren't read (1 ALTER TABLE, 1 CREATE FUNCTION, 1 CREATE TRIGGER); metadata.skipped lists each."
+    ],
+    "schemaVersions": [
+      {
+        "dialect": "postgresql",
+        "format": null,
+        "source": "db/structure.sql",
+        "version": "20240102000000"
+      }
+    ],
+    "skipped": [
+      {
+        "line": 2,
+        "source": "db/structure.sql",
+        "text": "CREATE FUNCTION public.touch() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.updated_at := now(); RETURN NEW; END; $$;"
+      },
+      {
+        "line": 21,
+        "source": "db/structure.sql",
+        "text": "CREATE TRIGGER books_touch BEFORE UPDATE ON public.books FOR EACH ROW EXECUTE FUNCTION public.touch();"
+      },
+      {
+        "line": 22,
+        "source": "db/structure.sql",
+        "text": "ALTER TABLE public.books ENABLE ROW LEVEL SECURITY;"
+      }
+    ],
+    "sources": [
+      "db/structure.sql"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/authors",
+      "id": "contains:table%3A%2Fauthors/column%3Atable%253A%252Fauthors%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fauthors/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/authors",
+      "id": "contains:table%3A%2Fauthors/column%3Atable%253A%252Fauthors%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fauthors/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/authors",
+      "id": "contains:table%3A%2Fauthors/constraint%3Atable%253A%252Fauthors%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fauthors/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fauthors/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fauthors%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Fauthors%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fauthors/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/books",
+      "id": "contains:table%3A%2Fbooks/column%3Atable%253A%252Fbooks%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fbooks/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/books",
+      "id": "contains:table%3A%2Fbooks/column%3Atable%253A%252Fbooks%2Fauthor_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fbooks/author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/books",
+      "id": "contains:table%3A%2Fbooks/column%3Atable%253A%252Fbooks%2Feditor_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fbooks/editor_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/books",
+      "id": "contains:table%3A%2Fbooks/column%3Atable%253A%252Fbooks%2Fisbn/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fbooks/isbn"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/books",
+      "id": "contains:table%3A%2Fbooks/column%3Atable%253A%252Fbooks%2Fserial_number/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fbooks/serial_number"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/books",
+      "id": "contains:table%3A%2Fbooks/column%3Atable%253A%252Fbooks%2Ftitle/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fbooks/title"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/books",
+      "id": "contains:table%3A%2Fbooks/column%3Atable%253A%252Fbooks%2Fpublished_on/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fbooks/published_on"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/books",
+      "id": "contains:table%3A%2Fbooks/constraint%3Atable%253A%252Fbooks%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fbooks/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fbooks/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fbooks%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Fbooks%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fbooks/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/books",
+      "id": "contains:table%3A%2Fbooks/constraint%3Atable%253A%252Fbooks%2Funique%2Fbooks_isbn_unique/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fbooks/unique/books_isbn_unique"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fbooks/unique/books_isbn_unique",
+      "id": "constrains:constraint%3Atable%253A%252Fbooks%2Funique%2Fbooks_isbn_unique/column%3Atable%253A%252Fbooks%2Fisbn/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fbooks/isbn"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/books",
+      "id": "contains:table%3A%2Fbooks/constraint%3Atable%253A%252Fbooks%2Findex%2Findex_books_on_title/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fbooks/index/index_books_on_title"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fbooks/index/index_books_on_title",
+      "id": "constrains:constraint%3Atable%253A%252Fbooks%2Findex%2Findex_books_on_title/column%3Atable%253A%252Fbooks%2Ftitle/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fbooks/title"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/books",
+      "id": "contains:table%3A%2Fbooks/constraint%3Atable%253A%252Fbooks%2Fforeign-key%2F%255B%2522author_id%2522%255D%2Ftable%253A%252Fauthors/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fbooks/foreign-key/%5B%22author_id%22%5D/table%3A%2Fauthors"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fbooks/foreign-key/%5B%22author_id%22%5D/table%3A%2Fauthors",
+      "id": "references:constraint%3Atable%253A%252Fbooks%2Fforeign-key%2F%255B%2522author_id%2522%255D%2Ftable%253A%252Fauthors/table%3A%2Fauthors/",
+      "kind": "references",
+      "to": "table:/authors"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fbooks/foreign-key/%5B%22author_id%22%5D/table%3A%2Fauthors",
+      "id": "constrains:constraint%3Atable%253A%252Fbooks%2Fforeign-key%2F%255B%2522author_id%2522%255D%2Ftable%253A%252Fauthors/column%3Atable%253A%252Fbooks%2Fauthor_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fbooks/author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "column:table%3A%2Fbooks/author_id",
+      "id": "foreign-key:column%3Atable%253A%252Fbooks%2Fauthor_id/column%3Atable%253A%252Fauthors%2Fid/constraint%3Atable%253A%252Fbooks%2Fforeign-key%2F%255B%2522author_id%2522%255D%2Ftable%253A%252Fauthors",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Fauthors/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/books",
+      "id": "contains:table%3A%2Fbooks/constraint%3Atable%253A%252Fbooks%2Fforeign-key%2F%255B%2522editor_id%2522%255D%2Ftable%253A%252Fauthors/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fbooks/foreign-key/%5B%22editor_id%22%5D/table%3A%2Fauthors"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fbooks/foreign-key/%5B%22editor_id%22%5D/table%3A%2Fauthors",
+      "id": "references:constraint%3Atable%253A%252Fbooks%2Fforeign-key%2F%255B%2522editor_id%2522%255D%2Ftable%253A%252Fauthors/table%3A%2Fauthors/",
+      "kind": "references",
+      "to": "table:/authors"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fbooks/foreign-key/%5B%22editor_id%22%5D/table%3A%2Fauthors",
+      "id": "constrains:constraint%3Atable%253A%252Fbooks%2Fforeign-key%2F%255B%2522editor_id%2522%255D%2Ftable%253A%252Fauthors/column%3Atable%253A%252Fbooks%2Feditor_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fbooks/editor_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "column:table%3A%2Fbooks/editor_id",
+      "id": "foreign-key:column%3Atable%253A%252Fbooks%2Feditor_id/column%3Atable%253A%252Fauthors%2Fid/constraint%3Atable%253A%252Fbooks%2Fforeign-key%2F%255B%2522editor_id%2522%255D%2Ftable%253A%252Fauthors",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Fauthors/id"
+    }
+  ],
+  "schema": "database/v0"
+}

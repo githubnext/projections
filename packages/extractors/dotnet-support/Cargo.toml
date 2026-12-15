@@ -13,3 +13,7 @@ serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [dev-dependencies]
 projections-extractor-sdk = { path = "../sdk", features = ["testing"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+# The Windows regression test reads and restores the user's PATH in the registry.
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Registry"] }

@@ -8,11 +8,12 @@ rust-version.workspace = true
 
 [dependencies]
 anyhow = "1"
-hcl-rs = { version = "0.20", default-features = false }
 projections-extractor-sdk = { path = "../sdk" }
+projections-extractor-terraform-configuration = { path = "../terraform-configuration" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [dev-dependencies]
 projections-comparator-default = { path = "../../comparators/default" }
 projections-engine = { path = "../../engine" }
 projections-extractor-sdk = { path = "../sdk", features = ["testing"] }
+tempfile = "3"

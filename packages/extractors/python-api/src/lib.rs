@@ -1,0 +1,380 @@
+//! The library `python-public-api` is built from: a Python package's public API, read statically.
+//!
+//! Finds the packages a project publishes from its `pyproject.toml` ([`layout`]), reads their modules through the
+//! Context ([`modules`]) and has the shipped helper (`helper/python_public_api.py`) parse them with the standard
+//! library's `ast` module, in an isolated interpreter that imports nothing of the project. No code of the examined
+//! repository runs. Each step is a named [`Pass`] over an [`Api`]; [`defaults`] composes the built-in, and a team
+//! puts its own passes before or after them ([`Passes`]).
+
+pub mod constants;
+pub mod interpreter;
+pub mod layout;
+pub mod modules;
+mod passes;
+pub mod requires;
+
+pub use layout::Package;
+pub use passes::{PASS_MODULES, PASS_PACKAGES, PASS_PARSE, Pass, Passes, defaults};
+
+use anyhow::{Context as _, Result, bail, ensure};
+use constants::*;
+use projections_extractor_sdk::{Context, Diagnostic, execute, extraction, fail, parse_json, repository_path, strings};
+use serde_json::{Map, Value, json};
+use std::collections::BTreeSet;
+use std::path::Path;
+use std::process::ExitCode;
+
+/// The extractor the built-in is, which names its failures.
+pub const EXTRACTOR: &str = "python-public-api";
+
+/// One module the helper parses, with its source.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Module {
+    /// Its dotted import name: `acme.client.session`.
+    pub name: String,
+    /// Its file, relative to the project.
+    pub path: String,
+    /// Whether it is a package's `__init__`, whose relative imports start from the package itself.
+    pub package: bool,
+    /// Its source, as the revision holds it.
+    pub source: String,
+}
+
+/// What the passes read and build: the inputs, the packages, their modules, then the declarations.
+pub struct Api<'c> {
+    /// The extractor's context: the revision's files and the definition's inputs.
+    pub cx: &'c Context,
+    /// The project's directory, relative to the repository (`inputs.root`), by [`PASS_PACKAGES`]; empty for its root.
+    pub root: String,
+    /// The import names `inputs.packages` names, by [`PASS_PACKAGES`]; empty to find them from the manifest.
+    pub names: Vec<String>,
+    /// The project's `pyproject.toml`, parsed, by [`PASS_PACKAGES`], when the revision has one.
+    pub manifest: Option<Value>,
+    /// The packages read, by [`PASS_PACKAGES`].
+    pub packages: Vec<Package>,
+    /// Whether the revision has no API: it lacks the manifest, or every package `inputs.packages` names. Later passes
+    /// do nothing, and the extraction is absent.
+    pub absent: bool,
+    /// Every package's modules, sorted by package then name, by [`PASS_MODULES`].
+    pub modules: Vec<Module>,
+    /// The public declarations and the `contains` relationships between them, by [`PASS_PARSE`].
+    pub entities: Vec<Value>,
+    pub relationships: Vec<Value>,
+    /// More metadata of the extraction, beside its ecosystem, analysis and packages.
+    pub metadata: Map<String, Value>,
+}
+
+impl<'c> Api<'c> {
+    /// Nothing read yet, for `cx`.
+    pub fn new(cx: &'c Context) -> Self {
+        Api {
+            cx,
+            root: String::new(),
+            names: Vec::new(),
+            manifest: None,
+            packages: Vec::new(),
+            absent: false,
+            modules: Vec::new(),
+            entities: Vec::new(),
+            relationships: Vec::new(),
+            metadata: Map::new(),
+        }
+    }
+
+    /// [`PASS_PACKAGES`]: reads `inputs.root` and `inputs.packages` and the manifest, and finds the packages
+    /// ([`layout::locate`]): those `inputs.packages` names, else those the manifest publishes.
+    pub fn find_packages(&mut self) -> Result<()> {
+        let cx = self.cx;
+        let inputs = &cx.definition()["inputs"];
+        self.root = match inputs.get("root") {
+            Some(value) => repository_path(projections_extractor_sdk::text(value, "inputs.root")?)
+                .context("inputs.root must be a directory relative to the project")?,
+            None => String::new(),
+        };
+        self.names = match inputs.get("packages") {
+            Some(value) => strings(value, "inputs.packages")?,
+            None => Vec::new(),
+        };
+        for name in &self.names {
+            ensure!(
+                !name.is_empty() && name.split('.').all(layout::is_identifier),
+                "inputs.packages names Python import names such as `acme` or `acme.client`, not {name:?}"
+            );
+        }
+        let manifest_path = join(&self.root, PYPROJECT);
+        let files = cx.files()?;
+        let manifest_exists = if self.names.is_empty() {
+            // The manifest is the subject: a revision without it (before the project was added) has no API.
+            cx.subject_exists(&manifest_path)?
+        } else {
+            cx.exists(&manifest_path)?
+        };
+        if manifest_exists {
+            let text = cx.read_source(&manifest_path)?;
+            self.manifest = Some(layout::manifest(&text).with_context(|| format!("Cannot read {manifest_path}"))?);
+        }
+        if self.names.is_empty() && self.manifest.is_none() {
+            self.absent = true;
+            return Ok(());
+        }
+        self.packages = layout::locate(self.manifest.as_ref(), &self.names, &self.root, files);
+        if self.names.is_empty() {
+            ensure!(
+                !self.packages.is_empty(),
+                "{manifest_path} publishes no package this extractor finds (none named after the project in src/ or beside it, \
+                 and no build backend lists one); name the import packages in inputs.packages"
+            );
+        } else {
+            for name in &self.names {
+                let found = self.packages.iter().find(|package| &package.name == name);
+                let anchor = found.map_or_else(
+                    || join(&join(&self.root, SOURCE_DIRECTORY), &name.replace('.', "/")),
+                    |package| package.path.clone(),
+                );
+                cx.subject_found(&anchor, found.is_some());
+            }
+            self.absent = self.packages.is_empty();
+        }
+        Ok(())
+    }
+
+    /// [`PASS_MODULES`]: lists each package's modules ([`modules::modules`]) and reads their sources.
+    pub fn read_modules(&mut self) -> Result<()> {
+        if self.absent {
+            return Ok(());
+        }
+        let files = self.cx.files()?;
+        for package in &self.packages {
+            for module in modules::modules(package, files) {
+                let source = self.cx.read_source(&module.path)?;
+                self.modules.push(Module {
+                    name: module.name,
+                    path: module.path,
+                    package: module.package,
+                    source,
+                });
+            }
+        }
+        Ok(())
+    }
+
+    /// [`PASS_PARSE`]: has the helper parse [`Api::modules`] into the public declarations of [`Api::packages`].
+    /// A module it can't parse fails the extraction, naming its line, and the Python the project requires when the
+    /// interpreter is older; what it reads only partly (a computed `__all__`) is a warning.
+    pub fn parse(&mut self) -> Result<()> {
+        if self.absent {
+            return Ok(());
+        }
+        let cx = self.cx;
+        let modules: Vec<Value> = self
+            .modules
+            .iter()
+            .map(|module| json!({"name": module.name, "path": module.path, "package": module.package, "source": module.source}))
+            .collect();
+        let packages: Vec<&str> = self.packages.iter().map(|package| package.name.as_str()).collect();
+        let mut request = json!({"packages": packages, "modules": modules});
+        let excluded = self.excluded()?;
+        if !excluded.is_empty() {
+            request["excluded"] = json!(excluded);
+        }
+        let model = run_helper(cx, &request)?;
+        if let Some(error) = model.get("error") {
+            let message = error["message"].as_str().unwrap_or("The Python helper failed");
+            let diagnostic = error["path"]
+                .as_str()
+                .map(|path| Diagnostic::new(message).at(path, error["line"].as_u64()));
+            let headline = match self.too_old(error) {
+                Some(unmet) => format!("{EXTRACTOR} can't read the package's source: {unmet}."),
+                None => format!("{EXTRACTOR} can't read the package's source."),
+            };
+            return Err(fail(headline, diagnostic));
+        }
+        for warning in model["warnings"].as_array().into_iter().flatten() {
+            let mut diagnostic = Diagnostic::new(warning["message"].as_str().unwrap_or_default());
+            if let Some(path) = warning["path"].as_str() {
+                diagnostic = diagnostic.at(path, warning["line"].as_u64());
+            }
+            cx.warn(diagnostic);
+        }
+        self.entities = projections_extractor_sdk::array(&model["entities"], "entities")?.clone();
+        self.relationships = projections_extractor_sdk::array(&model["relationships"], "relationships")?.clone();
+        Ok(())
+    }
+
+    /// The modules of [`Api::packages`] a pass left out of [`Api::modules`]: nothing bound from them is API, so the
+    /// helper writes no declaration for a name another module imports from one, rather than a re-export of it.
+    pub fn excluded(&self) -> Result<Vec<String>> {
+        let read: BTreeSet<&str> = self.modules.iter().map(|module| module.name.as_str()).collect();
+        let files = self.cx.files()?;
+        let mut excluded = Vec::new();
+        for package in &self.packages {
+            for module in modules::modules(package, files) {
+                if !read.contains(module.name.as_str()) {
+                    excluded.push(module.name);
+                }
+            }
+        }
+        Ok(excluded)
+    }
+
+    /// Keeps the declarations `keep` accepts, and drops every other one with all it contains (a class's members, a
+    /// module's declarations) and the relationships to and from them.
+    pub fn retain(&mut self, keep: impl Fn(&Value) -> bool) {
+        let mut dropped: BTreeSet<String> = self
+            .entities
+            .iter()
+            .filter(|entity| !keep(entity))
+            .filter_map(|entity| entity["id"].as_str().map(str::to_owned))
+            .collect();
+        loop {
+            let contained: Vec<String> = self
+                .relationships
+                .iter()
+                .filter(|relationship| relationship["kind"] == CONTAINS)
+                .filter(|relationship| relationship["from"].as_str().is_some_and(|from| dropped.contains(from)))
+                .filter_map(|relationship| relationship["to"].as_str().map(str::to_owned))
+                .filter(|to| !dropped.contains(to))
+                .collect();
+            if contained.is_empty() {
+                break;
+            }
+            dropped.extend(contained);
+        }
+        let kept = |id: &Value| id.as_str().is_none_or(|id| !dropped.contains(id));
+        self.entities.retain(|entity| kept(&entity["id"]));
+        self.relationships
+            .retain(|relationship| kept(&relationship["from"]) && kept(&relationship["to"]));
+    }
+
+    /// Why the helper's parse `error` is the interpreter being older than the project requires ([`requires::unmet`]):
+    /// the helper reports the interpreter and its version with a module it can't parse.
+    fn too_old(&self, error: &Value) -> Option<String> {
+        let (interpreter, version) = (error["python"]["executable"].as_str()?, error["python"]["version"].as_str()?);
+        let files = self.cx.files().ok()?;
+        let read = |file: &str| {
+            files
+                .binary_search_by(|listed| listed.as_str().cmp(file))
+                .ok()
+                .and_then(|_| self.cx.read_source(file).ok())
+        };
+        requires::unmet(&requires::declared(self.manifest.as_ref(), &self.root, read)?, interpreter, version)
+    }
+
+    /// The extraction: absent for a revision without the API, else the declarations, each with its signature, and
+    /// the packages read.
+    pub fn extraction(self) -> Result<Value> {
+        if self.absent {
+            return Ok(extraction(SCHEMA, vec![], vec![], Some(json!({"ecosystem": ECOSYSTEM}))));
+        }
+        ensure!(
+            self.entities.iter().all(|entity| entity["data"]["signature"].is_string()),
+            "Every Python API declaration must have `data.signature`"
+        );
+        let found: Vec<Value> = self
+            .packages
+            .iter()
+            .map(|package| json!({"name": package.name, "path": package.path, "foundBy": package.found_by}))
+            .collect();
+        let mut metadata = self.metadata;
+        metadata.insert("ecosystem".to_owned(), json!(ECOSYSTEM));
+        metadata.insert("analysis".to_owned(), json!(ANALYSIS));
+        metadata.insert("packages".to_owned(), json!(found));
+        let mut extraction = extraction(SCHEMA, self.entities, self.relationships, Some(Value::Object(metadata)));
+        extraction["presence"] = json!("present");
+        Ok(extraction)
+    }
+}
+
+/// The extraction `passes` build from the revision `cx` examines.
+pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
+    let mut api = Api::new(cx);
+    for pass in &passes.0 {
+        pass.run(&mut api)?;
+    }
+    api.extraction()
+}
+
+/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// [`projections_extractor_sdk::main`]).
+pub fn main(passes: Passes) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+}
+
+/// Runs the helper on `request` from the helper's own directory, never the repository's: isolated and without `site`
+/// ([`PYTHON_OPTIONS`]), the interpreter imports only its standard library. `inputs.python` names the interpreter;
+/// without it, the first of [`DEFAULT_LAUNCHERS`] that runs the helper does ([`runs_python`]).
+fn run_helper(cx: &Context, request: &Value) -> Result<Value> {
+    let d = cx.definition();
+    let helper = cx.helper(
+        INSTALLED_HELPER,
+        Path::new(env!("CARGO_MANIFEST_DIR")).join(HELPER_DIRECTORY).join(HELPER_FILE),
+    )?;
+    ensure!(
+        helper.is_file(),
+        "{EXTRACTOR} requires the Python helper shipped with Projections ({}); this distribution is incomplete",
+        helper.display()
+    );
+    let stdin = serde_json::to_string(request)?;
+    let directory = helper.parent().map(Path::to_path_buf).unwrap_or_default();
+    let path = cx.environment(&cx.granted()?).get("PATH").cloned();
+    let repositories = repositories(cx);
+    let run = |launcher: &[&str]| -> Result<String> {
+        let interpreter = interpreter::resolve(launcher[0], path.as_deref(), &repositories)?;
+        let mut argv = vec![interpreter.to_string_lossy().into_owned()];
+        argv.extend(launcher[1..].iter().map(|part| (*part).to_owned()));
+        argv.extend(PYTHON_OPTIONS.map(str::to_owned));
+        argv.push(helper.to_string_lossy().into_owned());
+        execute(cx, &directory, argv, Some(&stdin), Default::default(), false)
+    };
+    let output = match d["inputs"].get("python") {
+        Some(value) => run(&[projections_extractor_sdk::text(value, "inputs.python")?])?,
+        None => {
+            let mut failures = Vec::new();
+            let mut output = None;
+            for launcher in DEFAULT_LAUNCHERS {
+                match run(launcher) {
+                    Ok(written) if runs_python(&written) => {
+                        output = Some(written);
+                        break;
+                    }
+                    Ok(_) => failures.push(format!("{} wrote no JSON", launcher.join(" "))),
+                    Err(error) => failures.push(format!("{error:#}")),
+                }
+            }
+            match output {
+                Some(output) => output,
+                None => bail!(
+                    "{EXTRACTOR} parses the sources with Python 3.9 or newer, but none of {} ran it ({}); install Python 3 or name it in inputs.python",
+                    DEFAULT_LAUNCHERS.map(|launcher| launcher.join(" ")).join(", "),
+                    failures.join("; ")
+                ),
+            }
+        }
+    };
+    parse_json(&output).context("The Python helper did not write JSON")
+}
+
+/// Whether a launcher ran the helper: it wrote the helper's JSON. Anything else (Windows' Microsoft Store alias for
+/// `python3`, which only prints where to install Python, or a Python 2 `python`, which can't parse the helper) didn't.
+fn runs_python(output: &str) -> bool {
+    output.trim_start().starts_with('{')
+}
+
+/// The directories holding the examined repository, canonical: its root and the working checkout, where there are
+/// any on disk. No interpreter inside them runs ([`interpreter::resolve`]).
+fn repositories(cx: &Context) -> Vec<std::path::PathBuf> {
+    ["root", "checkout"]
+        .iter()
+        .filter_map(|key| cx.request()["repository"][*key].as_str())
+        .filter_map(|directory| Path::new(directory).canonicalize().ok())
+        .collect()
+}
+
+/// `relative` inside `directory`, both relative to the project; empty means the project itself.
+fn join(directory: &str, relative: &str) -> String {
+    if directory.is_empty() {
+        relative.to_owned()
+    } else {
+        format!("{directory}/{relative}")
+    }
+}

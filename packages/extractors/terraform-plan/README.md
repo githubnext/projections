@@ -1,0 +1,97 @@
+---
+description: "The core of terraform-infrastructure, public so a team composes its own conventions on top"
+---
+
+# Terraform plan
+
+`projections-extractor-terraform-plan` is the core of the
+[`terraform-infrastructure`](../terraform-infrastructure/README.md) built-in,
+public so a team can encode its own conventions on top of it rather than fork
+it. The built-in is this crate's default composition:
+
+```rust
+projections_extractor_terraform_plan::extract(cx, projections_extractor_terraform_plan::defaults())
+```
+
+An extension is a custom extractor in Rust: the same composition with passes of
+its own, run as an extractor process by `main`:
+
+```rust
+fn main() -> std::process::ExitCode {
+    projections_extractor_terraform_plan::main(defaults().after(PASS_GRAPH, [owners()]))
+}
+```
+
+It uses the [Rust extractor SDK](../sdk/README.md). Add it from this repository
+at the release of the Projections that runs it:
+
+```toml
+[dependencies]
+projections-extractor-terraform-plan = { git = "https://github.com/githubnext/projections", tag = "v<version>" }
+projections-extractor-sdk = { git = "https://github.com/githubnext/projections", tag = "v<version>" }
+```
+
+## The core
+
+- `native(root, definition, cx)` runs the user's Terraform (with trust):
+  `terraform show -json` of a saved plan, or `terraform plan` then
+  `terraform show -json`.
+- `infrastructure(document)` draws a `terraform show -json` document (a plan's,
+  or a state's) as `architecture/v0`: each resource after apply with its planned
+  action and its values (with the values Terraform marks sensitive or unknown
+  replaced), the modules that contain them, and the references the configuration
+  makes. `module_of` and `module_parent` read module addresses.
+
+## Passes
+
+A `Pass` is a named step over the `Database` passes share: the extractor's
+context (`cx`), the plan or state `document`, and the `entities`,
+`relationships` and `metadata`. `defaults()` is, in order:
+
+| Pass    | What it does                                                                                                |
+| ------- | ----------------------------------------------------------------------------------------------------------- |
+| `plan`  | Reads `inputs.planJsonPath`'s document, or runs Terraform with trust; a revision without the plan has none. |
+| `graph` | Draws each resource after apply, its module and the references between them.                                |
+
+Compose with `before`, `after`, `replace` and `without`, by pass name. A
+composition that names a pass it doesn't have fails, naming the passes it has.
+Change the document after `plan`; annotate the resources after `graph`.
+
+## Extending
+
+Teams attribute resources to their owners with tags, which a plan carries as
+values. This pass shows each resource's `team` tag as its owner, so a review of
+a plan shows whose resources it changes:
+
+```rust
+use projections_extractor_terraform_plan::{PASS_GRAPH, Pass, defaults};
+
+fn owners() -> Pass {
+    Pass::new("owners", |database| {
+        for entity in &mut database.entities {
+            if let Some(team) = entity["data"]["values"]["tags"]["team"].as_str().map(str::to_owned) {
+                entity["data"]["owner"] = team.into();
+            }
+        }
+        Ok(())
+    })
+}
+
+fn main() -> std::process::ExitCode {
+    projections_extractor_terraform_plan::main(defaults().after(PASS_GRAPH, [owners()]))
+}
+```
+
+[`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
+test: it composes this pass on top of the default and checks that only the
+tagged resources gain an owner and that the extraction is otherwise the
+built-in's.
+
+## Tests
+
+```sh
+cargo test -p projections-extractor-terraform-plan
+```
+
+The built-in's output, pinned on its fixtures, is
+[`terraform-infrastructure`](../terraform-infrastructure/README.md#tests)' test.

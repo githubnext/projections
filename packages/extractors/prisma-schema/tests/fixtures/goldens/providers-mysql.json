@@ -1,0 +1,372 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "mysql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "providers/mysql.prisma"
+        }
+      ],
+      "id": "table:/Article",
+      "kind": "table",
+      "label": "Article"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Article",
+        "type": "Int",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "providers/mysql.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FArticle/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": "varchar(240)",
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": [
+          "VarChar",
+          [
+            "240"
+          ]
+        ],
+        "nullable": false,
+        "table": "table:/Article",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "providers/mysql.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FArticle/title",
+      "kind": "column",
+      "label": "title"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": "varchar(240)",
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": [
+          "VarChar",
+          [
+            "240"
+          ]
+        ],
+        "nullable": false,
+        "table": "table:/Article",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "providers/mysql.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FArticle/body",
+      "kind": "column",
+      "label": "body"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:/Article",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "providers/mysql.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FArticle/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": "article_prefix",
+        "fields": [
+          {
+            "length": 32,
+            "name": "title",
+            "sortOrder": "desc"
+          }
+        ],
+        "indexType": "normal",
+        "table": "table:/Article",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "providers/mysql.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FArticle/index/article_prefix",
+      "kind": "constraint",
+      "label": "article_prefix"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": "article_search",
+        "fields": [
+          {
+            "name": "title"
+          },
+          {
+            "name": "body"
+          }
+        ],
+        "indexType": "fulltext",
+        "table": "table:/Article",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "providers/mysql.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FArticle/index/article_search",
+      "kind": "constraint",
+      "label": "article_search"
+    }
+  ],
+  "metadata": {
+    "authority": "Prisma schema language, parsed by Projections",
+    "framework": "prisma",
+    "limitations": [
+      "Desired Prisma model, not a live database or migration history; no database connection, generation or Prisma installation is involved.",
+      "Ignored (@ignore, @@ignore) and Unsupported fields are not columns; composite types are not relational columns.",
+      "Implicit many-to-many relations are relationships, not invented physical join tables.",
+      "Unnamed constraint identities use ordered database columns, not connector-generated SQL names; relationMode, mapped foreign-key names and implicit referential-action defaults are not inferred.",
+      "Connector-specific capability checks (supported native types, index types and arguments per database) are left to Prisma."
+    ],
+    "sources": [
+      "providers/mysql.prisma"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "providers/mysql.prisma"
+        }
+      ],
+      "from": "table:/Article",
+      "id": "contains:table%3A%2FArticle/column%3Atable%253A%252FArticle%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2FArticle/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "providers/mysql.prisma"
+        }
+      ],
+      "from": "table:/Article",
+      "id": "contains:table%3A%2FArticle/column%3Atable%253A%252FArticle%2Ftitle/",
+      "kind": "contains",
+      "to": "column:table%3A%2FArticle/title"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "providers/mysql.prisma"
+        }
+      ],
+      "from": "table:/Article",
+      "id": "contains:table%3A%2FArticle/column%3Atable%253A%252FArticle%2Fbody/",
+      "kind": "contains",
+      "to": "column:table%3A%2FArticle/body"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "providers/mysql.prisma"
+        }
+      ],
+      "from": "table:/Article",
+      "id": "contains:table%3A%2FArticle/constraint%3Atable%253A%252FArticle%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FArticle/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "providers/mysql.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FArticle/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FArticle%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252FArticle%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FArticle/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "providers/mysql.prisma"
+        }
+      ],
+      "from": "table:/Article",
+      "id": "contains:table%3A%2FArticle/constraint%3Atable%253A%252FArticle%2Findex%2Farticle_prefix/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FArticle/index/article_prefix"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "providers/mysql.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FArticle/index/article_prefix",
+      "id": "constrains:constraint%3Atable%253A%252FArticle%2Findex%2Farticle_prefix/column%3Atable%253A%252FArticle%2Ftitle/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FArticle/title"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "providers/mysql.prisma"
+        }
+      ],
+      "from": "table:/Article",
+      "id": "contains:table%3A%2FArticle/constraint%3Atable%253A%252FArticle%2Findex%2Farticle_search/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FArticle/index/article_search"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "providers/mysql.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FArticle/index/article_search",
+      "id": "constrains:constraint%3Atable%253A%252FArticle%2Findex%2Farticle_search/column%3Atable%253A%252FArticle%2Ftitle/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FArticle/title"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "providers/mysql.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FArticle/index/article_search",
+      "id": "constrains:constraint%3Atable%253A%252FArticle%2Findex%2Farticle_search/column%3Atable%253A%252FArticle%2Fbody/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FArticle/body"
+    }
+  ],
+  "schema": "database/v0"
+}

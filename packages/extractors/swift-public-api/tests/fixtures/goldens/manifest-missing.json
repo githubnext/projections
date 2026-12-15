@@ -1,0 +1,13 @@
+{
+  "entities": [],
+  "metadata": {
+    "ecosystem": "swift"
+  },
+  "missingInputs": [
+    "Packages/Ledger/Package.swift"
+  ],
+  "presence": "absent",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "api/v0"
+}

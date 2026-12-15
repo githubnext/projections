@@ -1,0 +1,1 @@
+inputs.includeTests must be a boolean

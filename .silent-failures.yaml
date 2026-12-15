@@ -50,6 +50,9 @@ allow:
   - path: packages/integrations/vscode/src/viewing/recent-commits.ts
     count: 1
     reason: Fetches a sweep thumbnail; on failure, the cell renders without an image.
+  - path: packages/renderers/testing/playwright/index.ts
+    count: 1
+    reason: Asks Playwright for the running test to annotate a retry; outside a test, test.info() throws and there is none.
   - path: tools/cli/src/commands/link.ts
     count: 1
     reason: Checks whether the link path exists before writing it.

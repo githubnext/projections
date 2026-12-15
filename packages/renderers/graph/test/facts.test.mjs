@@ -15,6 +15,8 @@ import {
   fieldPointer,
   cardChanges,
   fieldWords,
+  metricFields,
+  shownMetrics,
   parallelKinds,
   pointerField,
   unknownIconFacts,
@@ -154,6 +156,40 @@ test('a numeric field sizes cards and a text field is their subtitle', () => {
   assert.deepEqual(facts.legend, {title: 'Cards', items: [{label: 'Number on each card: code'}]})
 })
 
+test('header metrics replace size by, keeping zero and precision and leaving nonnumeric changes to the diff', () => {
+  const row = {
+    before: entity('api', 'service', {lines: 1.8e12, 'test/count': 0, jobs: 'unknown'}),
+    after: entity('api', 'service', {lines: 1.83e12, jobs: 'pending'}),
+  }
+  const metrics = metricFields([
+    {field: '/data/lines', unit: 'lines', icon: 'unknown-icon'},
+    {field: '/data/test~1count', unit: 'tests', icon: 'flask-conical'},
+    {field: '/data/jobs', unit: 'jobs'},
+    {field: 'invalid', unit: 'ignored'},
+    null,
+  ])
+  const facts = cardFacts(
+    {...model, entities: [row]},
+    {
+      badges: 'none',
+      colorBy: 'none',
+      kinds: [],
+      colorMode: 'light',
+      locale: 'en',
+      sizeBy: '/data/lines',
+      metrics,
+    },
+  )
+  assert.equal(facts.detail, undefined)
+  assert.equal(facts.legend, undefined)
+  assert.deepEqual(facts.metrics(row.before), [
+    {path: '/data/lines', unit: 'lines', value: '1.8T'},
+    {path: '/data/test~1count', unit: 'tests', value: '0', icon: 'flask-conical'},
+  ])
+  assert.deepEqual(facts.metrics(row.after), [{path: '/data/lines', unit: 'lines', value: '1.83T'}])
+  assert.deepEqual(shownMetrics(row, metrics), ['lines', 'test/count'])
+})
+
 test('labels are worded badges, before the code badges', () => {
   const facts = cardFacts(one, {badges: '/data/runs', labels: '/data/traits', colorBy: 'none', kinds: [], colorMode: 'light'})
   assert.deepEqual(facts.badges(sized.entities[0]), [{text: 'property tests', prose: true}, 'cli'])
@@ -274,12 +310,12 @@ test("a modified card names the data changes it doesn't mark itself in plain wor
   )
   const listed = comparisonModel(listBefore, listAfter, await engine.compare(listBefore, listAfter)).entities[0]
   assert.deepEqual(cardChanges(listed, [], 'en'), [
-    {key: 'args', before: '["a","b"]', after: '["c","d","e"]', prose: true, members: {added: ['c', 'd', 'e'], removed: ['a', 'b']}},
+    {key: 'args', before: '["a", "b"]', after: '["c", "d", "e"]', prose: true, members: {added: ['c', 'd', 'e'], removed: ['a', 'b']}},
     {key: 'payload[1].type', before: 'string', after: 'number'},
     {
       key: 'suggests',
-      before: JSON.stringify(suggests),
-      after: JSON.stringify(suggests.toSpliced(1, 0, 'illuminate/image')),
+      before: '["illuminate/http", "league/flysystem", "symfony/mime"]',
+      after: '["illuminate/http", "illuminate/image", "league/flysystem", "symfony/mime"]',
       prose: true,
       members: {added: ['illuminate/image'], removed: []},
     },

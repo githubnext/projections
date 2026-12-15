@@ -29,7 +29,10 @@ No input needs `--trust`. A revision without an AppHost is `absent`.
 ## How the source is read
 
 There is no C# parser in the repository, and Roslyn would need the .NET SDK, so
-the extractor reads the subset of C# AppHosts are written in, tolerantly:
+the extractor reads the subset of C# AppHosts are written in, tolerantly. The
+parts are the modules of its library, [`aspire`](../aspire/README.md) (under
+`aspire/src`), and `src/lib.rs` here is the descriptor and the library's default
+composition of passes (`hosts`, `evaluate`, `graph`):
 
 1. **`lexer`** splits the source into identifiers, strings, numbers and
    punctuation. Comments, preprocessor lines and file-based apps' `#:`
@@ -56,56 +59,57 @@ the extractor reads the subset of C# AppHosts are written in, tolerantly:
 3. **`model`** evaluates the statements in order. The value of
    `DistributedApplication.CreateBuilder(…)` is the builder; an `Add*` call on
    the builder or on a resource whose name argument is a constant string is a
-   resource (`kinds.rs` names its kind from the method); variables hold
-   builders, resources, constant strings or a resource's endpoint
-   (`api.GetEndpoint("https")`). A name that isn't a variable may be a `const`
-   (or `static readonly string`) string field (`Services.WebApi`, or `WebApi` in
-   its own file or through `using static`) that the AppHost's project, or a
-   project its project file references, declares (`constants.rs`),
-   concatenations of them included. A call to a method the AppHost's project
-   declares (in the same file, else in another of its `.cs` files that names
-   `IDistributedApplicationBuilder` or `IResourceBuilder`; a C# 14
-   `extension(… builder)` block's members extend its receiver) is followed, read
-   in its own file, with its parameters bound to the arguments (and defaults)
-   and its type parameters to the call's type arguments (`AddProject<TProject>`
-   in a helper called as `AddService<Projects.Api>`), up to 16 calls deep (a
-   local function also sees its declaring method's locals). A helper is followed
-   even when named like an integration (`AddService`). A call on the builder
-   that is neither an integration's `Add*` nor a helper is unresolved.
-   `new T(…) { A = … }`, `new[] { … }` and collection expressions are objects of
-   what they hold: a member is what set it (a positional record's by the
-   position of its declaration's parameter), a member nothing set (a computed
-   property, such as one listing them all) any of them when each is named, and a
-   `foreach` over one binds its variable to each element. Enum members the
-   project declares are values (`Enum.GetValues<T>()` is each), an extension
-   property on one (or on a resource builder) is followed like a helper, and a
-   `switch` on a constant is its matching arm (`model/catalogs.rs`). LINQ's
-   `Select`, `ToDictionary` and `ForEach` run their lambdas for each element of
-   a known collection; any other lambda argument is read once, conditionally,
-   with its parameters unknown. `AddResource(new T("name"))` is named by its
-   constructor's `name`. A resource added more than once (in both branches of an
-   `if`) is one entity, unless conditional compilation branches the symbols
-   don't decide add it: what a statement or call on a line of such a branch adds
-   or relates is conditional, a resource has its full condition
-   (`data.condition`), and a resource is keyed by its name and its branch's own
-   test, whether or not another branch adds the same name: `db [UseSqlServer]`
-   for `#elif UseSqlServer`, `db [else]` for `#else` (or an `#elif` the symbols
-   make true), enclosing branches' tests first for a nested `#if`
-   (`db [Cloud / UseRedis]`), so the same name in two branches is two entities,
-   and adding or deleting a sibling branch leaves the others' keys alone
-   (`Evaluator::branch_key`). Two branches of different groups with one test
-   (two `#else`s) adding the same name are told apart by the later one's full
-   condition (`db [else: !Fast]`). Each branch of such a group starts from the
-   variables as they were before it, and after the group a variable is what any
-   branch (or, without an `#else`, none) left it. Statements under `if`, `else`,
-   `switch` or a loop mark what they add as conditional, and so does what
-   follows a `return` under a condition in a helper. A value a condition chooses
-   (a variable assigned in a branch, `a ? b : c`, a helper's different returns)
-   is every alternative, and a reference to it is a conditional relationship to
-   each. `null` is an alternative that is no resource: a call on it
-   (`connector?.WaitFor(cache)` when a helper may return `null`) is made on the
-   other alternatives only, so it is neither drawn nor unresolved. A `Main`
-   method runs as the entry point, and so does any other method that calls
+   resource (`kinds.rs` names its kind from the method, or the `Kinds` a pass
+   defines); variables hold builders, resources, constant strings or a
+   resource's endpoint (`api.GetEndpoint("https")`). A name that isn't a
+   variable may be a `const` (or `static readonly string`) string field
+   (`Services.WebApi`, or `WebApi` in its own file or through `using static`)
+   that the AppHost's project, or a project its project file references,
+   declares (`constants.rs`), concatenations of them included. A call to a
+   method the AppHost's project declares (in the same file, else in another of
+   its `.cs` files that names `IDistributedApplicationBuilder` or
+   `IResourceBuilder`; a C# 14 `extension(… builder)` block's members extend its
+   receiver) is followed, read in its own file, with its parameters bound to the
+   arguments (and defaults) and its type parameters to the call's type arguments
+   (`AddProject<TProject>` in a helper called as `AddService<Projects.Api>`), up
+   to 16 calls deep (a local function also sees its declaring method's locals).
+   A helper is followed even when named like an integration (`AddService`). A
+   call on the builder that is neither an integration's `Add*` nor a helper is
+   unresolved. `new T(…) { A = … }`, `new[] { … }` and collection expressions
+   are objects of what they hold: a member is what set it (a positional record's
+   by the position of its declaration's parameter), a member nothing set (a
+   computed property, such as one listing them all) any of them when each is
+   named, and a `foreach` over one binds its variable to each element. Enum
+   members the project declares are values (`Enum.GetValues<T>()` is each), an
+   extension property on one (or on a resource builder) is followed like a
+   helper, and a `switch` on a constant is its matching arm
+   (`model/catalogs.rs`). LINQ's `Select`, `ToDictionary` and `ForEach` run
+   their lambdas for each element of a known collection; any other lambda
+   argument is read once, conditionally, with its parameters unknown.
+   `AddResource(new T("name"))` is named by its constructor's `name`. A resource
+   added more than once (in both branches of an `if`) is one entity, unless
+   conditional compilation branches the symbols don't decide add it: what a
+   statement or call on a line of such a branch adds or relates is conditional,
+   a resource has its full condition (`data.condition`), and a resource is keyed
+   by its name and its branch's own test, whether or not another branch adds the
+   same name: `db [UseSqlServer]` for `#elif UseSqlServer`, `db [else]` for
+   `#else` (or an `#elif` the symbols make true), enclosing branches' tests
+   first for a nested `#if` (`db [Cloud / UseRedis]`), so the same name in two
+   branches is two entities, and adding or deleting a sibling branch leaves the
+   others' keys alone (`Evaluator::branch_key`). Two branches of different
+   groups with one test (two `#else`s) adding the same name are told apart by
+   the later one's full condition (`db [else: !Fast]`). Each branch of such a
+   group starts from the variables as they were before it, and after the group a
+   variable is what any branch (or, without an `#else`, none) left it.
+   Statements under `if`, `else`, `switch` or a loop mark what they add as
+   conditional, and so does what follows a `return` under a condition in a
+   helper. A value a condition chooses (a variable assigned in a branch,
+   `a ? b : c`, a helper's different returns) is every alternative, and a
+   reference to it is a conditional relationship to each. `null` is an
+   alternative that is no resource: a call on it (`connector?.WaitFor(cache)`
+   when a helper may return `null`) is made on the other alternatives only, so
+   it is neither drawn nor unresolved. A `Main` method runs as the entry point,
+   and so does any other method that calls
    `DistributedApplication.CreateBuilder` and that nothing in the file calls (a
    test fixture's instance method); other methods run only when called. A
    project named by its directory (`AddProject("api", "../Api")`) is the one
@@ -133,6 +137,46 @@ Resource IDs are `<AppHost directory>:<name>` (just `<name>` for an AppHost at
 the repository's root), since Aspire requires names to be unique within an
 AppHost.
 
+## Extending
+
+Teams wrap their infrastructure in integration packages of their own:
+`builder.AddAcmeBus("bus")` adds the team's message bus, and
+`builder.AddAcmeLedger("ledger")` its ledger database. The built-in names a
+resource's kind from its `Add*` method, so it draws these as plain `resource`s.
+Name your methods' kinds in a pass of your own before `evaluate`; a pass after
+it can change the resources read (`AppHost::resources`). The extension is a
+custom extractor: a small Rust program that runs the library's `main` with the
+default composition and your pass. Every resource keeps its ID and what the
+built-in reads of it:
+
+```rust
+use projections_extractor_aspire::{PASS_EVALUATE, Pass, defaults};
+
+fn main() -> std::process::ExitCode {
+    let integrations = Pass::new("integrations", |model| {
+        model.kinds.define("AddAcmeBus", "broker").define("AddAcmeLedger", "database-server");
+        Ok(())
+    });
+    projections_extractor_aspire::main(defaults().before(PASS_EVALUATE, [integrations]))
+}
+```
+
+```json
+{
+  "id": "app-model",
+  "extractor": {
+    "command": ["cargo", "run", "--quiet", "--manifest-path", "tools/app-model/Cargo.toml"],
+    "sources": ["tools/app-model"]
+  },
+  "renderer": "architecture"
+}
+```
+
+The [`aspire` README](../aspire/README.md) describes the core (the `AppModel`,
+its `Host`s and their `AppHost`s with their `Resource`s, `Edge`s and
+`Unresolved` calls, and `Kinds`), the passes, and the example its extension
+conformance test runs.
+
 ## Explore
 
 `projections explore` proposes `aspire-app-model` when an `AppHost.cs`,
@@ -147,18 +191,21 @@ unscoped.
 
 ## Tests
 
-`cargo test -p projections-extractor-aspire-app-model` covers the lexer, reader
-and evaluator on focused snippets (`src/tests.rs`), and reads a synthetic shop's
+`cargo test -p projections-extractor-aspire` covers the lexer, reader and
+evaluator on focused snippets (the library's `src/tests.rs`), and its
+conformance test (`tests/extend.rs`).
+`cargo test -p projections-extractor-aspire-app-model` reads a synthetic shop's
 AppHost (`tests/fixtures/shop`) before and after a change that adds ordering
 through helper extension methods. Its extractions are goldens
-(`PROJECTIONS_UPDATE_GOLDEN=1` rewrites them) and the graph renderer's Aspire
-scenario. `tests/fixtures/file-based` is a file-based AppHost with `#:project`
-directives, `tests/fixtures/shared-names` names its resources with a shared
-project's constants beside two test fixtures, `tests/fixtures/resource-helpers`
-adds every resource through extension-block helpers in other files of its
-project (generic, record-returning and looping ones), and
-`tests/fixtures/layered` is a layered solution's AppHost that names every
-resource with a referenced Shared project's `const` and `static readonly`
+(`PROJECTIONS_UPDATE_GOLDEN=1` rewrites them; `tests/output.rs` pins every
+fixture's and input's output byte for byte in `tests/fixtures/goldens`) and the
+graph renderer's Aspire scenario. `tests/fixtures/file-based` is a file-based
+AppHost with `#:project` directives, `tests/fixtures/shared-names` names its
+resources with a shared project's constants beside two test fixtures,
+`tests/fixtures/resource-helpers` adds every resource through extension-block
+helpers in other files of its project (generic, record-returning and looping
+ones), and `tests/fixtures/layered` is a layered solution's AppHost that names
+every resource with a referenced Shared project's `const` and `static readonly`
 fields. `tests/fixtures/templated` is a template's AppHost before and after a
 change that adds a SQLite branch to its database choice: each branch's resources
 are their own, and the symbols its `Directory.Build.props` defines decide their

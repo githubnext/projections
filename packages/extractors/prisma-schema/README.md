@@ -29,6 +29,11 @@ model**, not the actual database, migrations, drift or generated SQL.
   Select explicitly when a repository contains independent schemas.
 - `inputs.snapshot`: a pre-exported `database/v0` extraction; see below.
 
+The built-in is composable: it is the default composition of the public
+[`prisma`](../prisma/README.md) library's passes, and this crate only describes
+it. A team's conventions, written in documentation comments such as `/// @pii`,
+are passes it adds in a small custom extractor; see [Extending](#extending).
+
 ## How schemas are read
 
 Projections parses Prisma Schema Language itself, in Rust. Extraction needs no
@@ -122,8 +127,60 @@ structure and column types, and labels its authority
 `pre-exported database schema`. A pre-exported file's freshness and claims are
 its producer's responsibility.
 
+## Extending
+
+Prisma accepts no attributes of your own, so a team's conventions live in
+documentation comments: `/// @pii` above a field that holds personal data,
+`/// @audited` above a model whose changes are audited. The built-in draws no
+comments. The library keeps them with each model, field and enum value, so a
+pass of your own after `entities` reads them and annotates the entities they are
+drawn as. The extension is a custom extractor: a small Rust program that runs
+the library's `main` with the default composition and your pass. It draws every
+entity the built-in draws, under the same IDs, with your data beside it:
+
+```rust
+use projections_extractor_prisma::{PASS_ENTITIES, Pass, column_id, defaults};
+
+fn main() -> std::process::ExitCode {
+    let pii = Pass::new("pii", |database| {
+        let mut marked = Vec::new();
+        for model in &database.schema.models {
+            for field in model.fields.iter().filter(|field| field.is_column()) {
+                if field.docs.iter().any(|line| line.trim() == "@pii") {
+                    marked.push(column_id(model, &field.name));
+                }
+            }
+        }
+        for entity in database.entities.iter_mut().filter(|entity| marked.iter().any(|id| entity["id"] == *id)) {
+            entity["data"]["pii"] = true.into();
+        }
+        Ok(())
+    });
+    projections_extractor_prisma::main(defaults().after(PASS_ENTITIES, [pii]))
+}
+```
+
+```json
+{
+  "id": "database",
+  "extractor": {
+    "command": ["cargo", "run", "--quiet", "--manifest-path", "tools/database/Cargo.toml"],
+    "sources": ["tools/database"]
+  },
+  "renderer": "database"
+}
+```
+
+The [`prisma` README](../prisma/README.md) describes the core (the parser, the
+resolved model, the IDs entities are drawn under), the passes, and the example
+its extension conformance test runs.
+
 ## Tests
 
 ```sh
 cargo test -p projections-extractor-prisma-schema
 ```
+
+`tests/output.rs` pins the extraction (or failure) and the diagnostics the
+built-in writes for each fixture and input in `tests/fixtures/goldens`, byte for
+byte.

@@ -1,0 +1,149 @@
+//! The core of the `terraform-infrastructure` built-in, public so a team composes its own conventions on top of it
+//! rather than fork it: the infrastructure a revision's Terraform (or OpenTofu) plan leaves behind, from
+//! `terraform show -json`. Every resource after apply, with the planned action that gets it there, joined by the
+//! references in the configuration and grouped by module. Values Terraform marks sensitive are replaced. See
+//! `docs/models/infrastructure-model.md`.
+//!
+//! The built-in is [`defaults`], a composition of named passes over a [`Database`]: [`PASS_PLAN`] reads the plan or
+//! state document (`inputs.planJsonPath`, or `terraform plan` and `show` with trust), and [`PASS_GRAPH`] draws its
+//! resources, modules and references. A team's conventions are passes of its own: one after [`PASS_GRAPH`] can
+//! annotate the resources from their values (an owner from their tags, say); one after [`PASS_PLAN`] can change the
+//! document. [`main`] runs a composition as an extractor.
+//!
+//! ```no_run
+//! use projections_extractor_terraform_plan::{PASS_GRAPH, Pass, defaults};
+//!
+//! fn main() -> std::process::ExitCode {
+//!     // Each resource's `team` tag says who owns it.
+//!     let owners = Pass::new("owners", |database| {
+//!         for entity in &mut database.entities {
+//!             if let Some(team) = entity["data"]["values"]["tags"]["team"].as_str().map(str::to_owned) {
+//!                 entity["data"]["owner"] = team.into();
+//!             }
+//!         }
+//!         Ok(())
+//!     });
+//!     projections_extractor_terraform_plan::main(defaults().after(PASS_GRAPH, [owners]))
+//! }
+//! ```
+
+mod entity;
+mod graph;
+mod modules;
+mod native;
+mod passes;
+mod plan;
+mod references;
+mod sensitive;
+
+pub use graph::infrastructure;
+pub use modules::{module_of, module_parent};
+pub use native::native;
+pub use passes::{PASS_GRAPH, PASS_PLAN, Pass, Passes, defaults};
+
+use anyhow::Result;
+use projections_extractor_sdk::{Context, input, read_json};
+use serde_json::{Map, Value, json};
+use std::process::ExitCode;
+
+#[cfg(test)]
+use {
+    plan::action,
+    references::configuration::longest,
+    sensitive::{Secrets, safe},
+};
+
+/// The built-in's name, which [`main`] reports its failures under.
+pub const EXTRACTOR: &str = "terraform-infrastructure";
+
+/// The vocabulary every extraction declares, defined in `docs/models/infrastructure-model.md`.
+pub const VOCABULARY: &str = "infrastructure/v0";
+
+/// What a revision without the declared plan or configuration describes: no resources.
+static ABSENT: std::sync::LazyLock<Value> = std::sync::LazyLock::new(|| json!({"format_version": "1.0"}));
+
+/// What passes share: the revision they read, its plan or state document, and the entities, relationships and metadata
+/// they draw.
+pub struct Database<'c> {
+    /// The extractor's context: the revision's files and the definition's inputs.
+    pub cx: &'c Context,
+    /// The `terraform show -json` document, by [`PASS_PLAN`]: a plan's or a state's, or one without resources when the
+    /// revision has neither the plan nor the configuration.
+    pub document: Value,
+    /// The extraction's entities and relationships, by [`PASS_GRAPH`].
+    pub entities: Vec<Value>,
+    pub relationships: Vec<Value>,
+    /// The extraction's metadata: its source, the references not resolved, the limitations and what was destroyed, by
+    /// [`PASS_GRAPH`], and any a pass adds.
+    pub metadata: Map<String, Value>,
+}
+
+impl<'c> Database<'c> {
+    /// What passes start from for the revision `cx` examines.
+    pub fn new(cx: &'c Context) -> Self {
+        Database {
+            cx,
+            document: ABSENT.clone(),
+            entities: vec![],
+            relationships: vec![],
+            metadata: Map::new(),
+        }
+    }
+
+    /// The plan pass: the document `inputs.planJsonPath` names, else the one `terraform plan` and `terraform show`
+    /// write (with trust) for `inputs.planPath` or the working directory.
+    pub fn read_plan(&mut self) -> Result<()> {
+        let (cx, root, definition) = (self.cx, self.cx.root(), self.cx.definition());
+        let document = if definition["inputs"].get("planJsonPath").is_some() {
+            let file = input(definition, "planJsonPath", None)?;
+            if !cx.subject_exists(file)? {
+                return Ok(());
+            }
+            read_json(root, file)?
+        } else {
+            match native(root, definition, cx)? {
+                Some(document) => document,
+                None => return Ok(()),
+            }
+        };
+        self.document = document;
+        Ok(())
+    }
+
+    /// The graph pass: each resource after apply, its module and the references between them.
+    pub fn draw(&mut self) -> Result<()> {
+        let mut drawn = infrastructure(&self.document)?;
+        for (key, items) in [("entities", &mut self.entities), ("relationships", &mut self.relationships)] {
+            items.extend(drawn[key].as_array_mut().map(std::mem::take).unwrap_or_default());
+        }
+        if let Some(metadata) = drawn["metadata"].as_object_mut() {
+            self.metadata.extend(std::mem::take(metadata));
+        }
+        Ok(())
+    }
+}
+
+/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
+    let mut database = Database::new(cx);
+    for pass in &passes.0 {
+        pass.run(&mut database)?;
+    }
+    let mut extraction = projections_extractor_sdk::extraction(
+        "architecture/v0",
+        database.entities,
+        database.relationships,
+        Some(Value::Object(database.metadata)),
+    );
+    extraction["vocabularies"] = json!([VOCABULARY]);
+    Ok(extraction)
+}
+
+/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// [`projections_extractor_sdk::main`]).
+pub fn main(passes: Passes) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+}
+
+#[cfg(test)]
+mod tests;

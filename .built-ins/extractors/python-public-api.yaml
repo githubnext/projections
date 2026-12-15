@@ -1,2 +1,7 @@
-decomposed: {}
-pending: [extractors/python-public-api]
+decomposed:
+  extractors/python-public-api:
+    library: [packages/extractors/python-api]
+    entry: [packages/extractors/python-public-api/src/lib.rs]
+    composition: defaults
+    conformance: packages/extractors/python-api/tests/extend.rs
+pending: []

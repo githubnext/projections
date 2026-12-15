@@ -1,0 +1,1307 @@
+{
+  "test": "an enum is written by its name wherever it is used, and by its values where it is declared",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:AssetOrder",
+            "kind": "export",
+            "label": "AssetOrder",
+            "data": {
+              "signature": "enum AssetOrder { Asc = \"asc\", Desc = \"desc\" }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "enum",
+                "term": "enum",
+                "visibility": "public",
+                "type": {
+                  "text": "{ Asc: \"asc\"; Desc: \"desc\" }",
+                  "union": [
+                    {
+                      "text": "typeof AssetOrder"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Level",
+            "kind": "export",
+            "label": "Level",
+            "data": {
+              "signature": "enum Level { Low = 0, High = 1 }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "enum",
+                "term": "enum",
+                "visibility": "public",
+                "type": {
+                  "text": "{ High: 1; Low: 0; readonly [key: number]: string }",
+                  "union": [
+                    {
+                      "text": "typeof Level"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Options",
+            "kind": "type",
+            "label": "Options",
+            "data": {
+              "signature": "interface Options",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Options:instance:both",
+            "kind": "member",
+            "label": "both",
+            "data": {
+              "signature": "both: AssetOrder | Level",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "AssetOrder | Level",
+                  "union": [
+                    {
+                      "text": "AssetOrder"
+                    },
+                    {
+                      "text": "Level"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 9,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Options:instance:either",
+            "kind": "member",
+            "label": "either",
+            "data": {
+              "signature": "either: AssetOrder | null",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "AssetOrder | null",
+                  "union": [
+                    {
+                      "text": "AssetOrder"
+                    },
+                    {
+                      "text": "null",
+                      "primitive": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 8,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Options:instance:hidden",
+            "kind": "member",
+            "label": "hidden",
+            "data": {
+              "signature": "hidden?: \"one\" | \"two\"",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "\"one\" | \"two\" | undefined",
+                  "union": [
+                    {
+                      "text": "\"one\""
+                    },
+                    {
+                      "text": "\"two\""
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 13,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Options:instance:maybe",
+            "kind": "member",
+            "label": "maybe",
+            "data": {
+              "signature": "maybe?: AssetOrder",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "AssetOrder | undefined",
+                  "union": [
+                    {
+                      "text": "AssetOrder"
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 7,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Options:instance:one",
+            "kind": "member",
+            "label": "one",
+            "data": {
+              "signature": "one?: AssetOrder.Asc",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "AssetOrder.Asc | undefined",
+                  "union": [
+                    {
+                      "text": "AssetOrder.Asc"
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 10,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Options:instance:order",
+            "kind": "member",
+            "label": "order",
+            "data": {
+              "signature": "order: AssetOrder",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "AssetOrder",
+                  "union": [
+                    {
+                      "text": "AssetOrder"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Options:instance:partial",
+            "kind": "member",
+            "label": "partial",
+            "data": {
+              "signature": "partial: AssetOrder.Asc | null",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "AssetOrder.Asc | null",
+                  "union": [
+                    {
+                      "text": "AssetOrder.Asc"
+                    },
+                    {
+                      "text": "null",
+                      "primitive": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 11,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Options:instance:quoted",
+            "kind": "member",
+            "label": "quoted",
+            "data": {
+              "signature": "quoted?: (typeof Quoted)[\"a-b\"]",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "(typeof Quoted)[\"a-b\"] | undefined",
+                  "union": [
+                    {
+                      "text": "(typeof Quoted)[\"a-b\"]"
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 12,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Quoted",
+            "kind": "export",
+            "label": "Quoted",
+            "data": {
+              "signature": "enum Quoted { \"a-b\" = \"a\", B = \"b\" }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "enum",
+                "term": "enum",
+                "visibility": "public",
+                "type": {
+                  "text": "{ \"a-b\": \"a\"; B: \"b\" }",
+                  "union": [
+                    {
+                      "text": "typeof Quoted"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Options:ts-api:%40example%2Fapp:.:Options:instance:both",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Options",
+            "to": "ts-api:%40example%2Fapp:.:Options:instance:both"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Options:ts-api:%40example%2Fapp:.:Options:instance:either",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Options",
+            "to": "ts-api:%40example%2Fapp:.:Options:instance:either"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Options:ts-api:%40example%2Fapp:.:Options:instance:hidden",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Options",
+            "to": "ts-api:%40example%2Fapp:.:Options:instance:hidden"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Options:ts-api:%40example%2Fapp:.:Options:instance:maybe",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Options",
+            "to": "ts-api:%40example%2Fapp:.:Options:instance:maybe"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Options:ts-api:%40example%2Fapp:.:Options:instance:one",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Options",
+            "to": "ts-api:%40example%2Fapp:.:Options:instance:one"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Options:ts-api:%40example%2Fapp:.:Options:instance:order",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Options",
+            "to": "ts-api:%40example%2Fapp:.:Options:instance:order"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Options:ts-api:%40example%2Fapp:.:Options:instance:partial",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Options",
+            "to": "ts-api:%40example%2Fapp:.:Options:instance:partial"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Options:ts-api:%40example%2Fapp:.:Options:instance:quoted",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Options",
+            "to": "ts-api:%40example%2Fapp:.:Options:instance:quoted"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:AssetOrder",
+            "kind": "export",
+            "label": "AssetOrder",
+            "data": {
+              "signature": "enum AssetOrder { Asc = \"asc\", Desc = \"desc\", Random = \"random\" }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "enum",
+                "term": "enum",
+                "visibility": "public",
+                "type": {
+                  "text": "{ Asc: \"asc\"; Desc: \"desc\"; Random: \"random\" }",
+                  "union": [
+                    {
+                      "text": "typeof AssetOrder"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Level",
+            "kind": "export",
+            "label": "Level",
+            "data": {
+              "signature": "enum Level { Low = 0, High = 1 }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "enum",
+                "term": "enum",
+                "visibility": "public",
+                "type": {
+                  "text": "{ High: 1; Low: 0; readonly [key: number]: string }",
+                  "union": [
+                    {
+                      "text": "typeof Level"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Options",
+            "kind": "type",
+            "label": "Options",
+            "data": {
+              "signature": "interface Options",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Options:instance:both",
+            "kind": "member",
+            "label": "both",
+            "data": {
+              "signature": "both: AssetOrder | Level",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "AssetOrder | Level",
+                  "union": [
+                    {
+                      "text": "AssetOrder"
+                    },
+                    {
+                      "text": "Level"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 9,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Options:instance:either",
+            "kind": "member",
+            "label": "either",
+            "data": {
+              "signature": "either: AssetOrder | null",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "AssetOrder | null",
+                  "union": [
+                    {
+                      "text": "AssetOrder"
+                    },
+                    {
+                      "text": "null",
+                      "primitive": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 8,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Options:instance:hidden",
+            "kind": "member",
+            "label": "hidden",
+            "data": {
+              "signature": "hidden?: \"one\" | \"two\"",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "\"one\" | \"two\" | undefined",
+                  "union": [
+                    {
+                      "text": "\"one\""
+                    },
+                    {
+                      "text": "\"two\""
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 13,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Options:instance:maybe",
+            "kind": "member",
+            "label": "maybe",
+            "data": {
+              "signature": "maybe?: AssetOrder",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "AssetOrder | undefined",
+                  "union": [
+                    {
+                      "text": "AssetOrder"
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 7,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Options:instance:one",
+            "kind": "member",
+            "label": "one",
+            "data": {
+              "signature": "one?: AssetOrder.Asc",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "AssetOrder.Asc | undefined",
+                  "union": [
+                    {
+                      "text": "AssetOrder.Asc"
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 10,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Options:instance:order",
+            "kind": "member",
+            "label": "order",
+            "data": {
+              "signature": "order: AssetOrder",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "AssetOrder",
+                  "union": [
+                    {
+                      "text": "AssetOrder"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Options:instance:partial",
+            "kind": "member",
+            "label": "partial",
+            "data": {
+              "signature": "partial: AssetOrder.Asc | null",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "AssetOrder.Asc | null",
+                  "union": [
+                    {
+                      "text": "AssetOrder.Asc"
+                    },
+                    {
+                      "text": "null",
+                      "primitive": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 11,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Options:instance:quoted",
+            "kind": "member",
+            "label": "quoted",
+            "data": {
+              "signature": "quoted?: (typeof Quoted)[\"a-b\"]",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "(typeof Quoted)[\"a-b\"] | undefined",
+                  "union": [
+                    {
+                      "text": "(typeof Quoted)[\"a-b\"]"
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 12,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Quoted",
+            "kind": "export",
+            "label": "Quoted",
+            "data": {
+              "signature": "enum Quoted { \"a-b\" = \"a\", B = \"b\" }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "enum",
+                "term": "enum",
+                "visibility": "public",
+                "type": {
+                  "text": "{ \"a-b\": \"a\"; B: \"b\" }",
+                  "union": [
+                    {
+                      "text": "typeof Quoted"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Options:ts-api:%40example%2Fapp:.:Options:instance:both",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Options",
+            "to": "ts-api:%40example%2Fapp:.:Options:instance:both"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Options:ts-api:%40example%2Fapp:.:Options:instance:either",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Options",
+            "to": "ts-api:%40example%2Fapp:.:Options:instance:either"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Options:ts-api:%40example%2Fapp:.:Options:instance:hidden",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Options",
+            "to": "ts-api:%40example%2Fapp:.:Options:instance:hidden"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Options:ts-api:%40example%2Fapp:.:Options:instance:maybe",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Options",
+            "to": "ts-api:%40example%2Fapp:.:Options:instance:maybe"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Options:ts-api:%40example%2Fapp:.:Options:instance:one",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Options",
+            "to": "ts-api:%40example%2Fapp:.:Options:instance:one"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Options:ts-api:%40example%2Fapp:.:Options:instance:order",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Options",
+            "to": "ts-api:%40example%2Fapp:.:Options:instance:order"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Options:ts-api:%40example%2Fapp:.:Options:instance:partial",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Options",
+            "to": "ts-api:%40example%2Fapp:.:Options:instance:partial"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Options:ts-api:%40example%2Fapp:.:Options:instance:quoted",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Options",
+            "to": "ts-api:%40example%2Fapp:.:Options:instance:quoted"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Only",
+            "kind": "export",
+            "label": "Only",
+            "data": {
+              "signature": "enum Only { A = \"a\" }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "enum",
+                "term": "enum",
+                "visibility": "public",
+                "type": {
+                  "text": "{ A: \"a\" }",
+                  "union": [
+                    {
+                      "text": "typeof Only"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Uses",
+            "kind": "type",
+            "label": "Uses",
+            "data": {
+              "signature": "interface Uses",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Uses:instance:either",
+            "kind": "member",
+            "label": "either",
+            "data": {
+              "signature": "either: Only | null",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "Only | null",
+                  "union": [
+                    {
+                      "text": "Only"
+                    },
+                    {
+                      "text": "null",
+                      "primitive": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 39
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Uses:instance:value",
+            "kind": "member",
+            "label": "value",
+            "data": {
+              "signature": "value?: Only",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "Only | undefined",
+                  "union": [
+                    {
+                      "text": "Only"
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 25
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Uses:ts-api:%40example%2Fapp:.:Uses:instance:either",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Uses",
+            "to": "ts-api:%40example%2Fapp:.:Uses:instance:either"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Uses:ts-api:%40example%2Fapp:.:Uses:instance:value",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Uses",
+            "to": "ts-api:%40example%2Fapp:.:Uses:instance:value"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Only",
+            "kind": "export",
+            "label": "Only",
+            "data": {
+              "signature": "enum Only { A = \"a\", B = \"b\" }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "enum",
+                "term": "enum",
+                "visibility": "public",
+                "type": {
+                  "text": "{ A: \"a\"; B: \"b\" }",
+                  "union": [
+                    {
+                      "text": "typeof Only"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Uses",
+            "kind": "type",
+            "label": "Uses",
+            "data": {
+              "signature": "interface Uses",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Uses:instance:either",
+            "kind": "member",
+            "label": "either",
+            "data": {
+              "signature": "either: Only | null",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "Only | null",
+                  "union": [
+                    {
+                      "text": "Only"
+                    },
+                    {
+                      "text": "null",
+                      "primitive": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 39
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Uses:instance:value",
+            "kind": "member",
+            "label": "value",
+            "data": {
+              "signature": "value?: Only",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "Only | undefined",
+                  "union": [
+                    {
+                      "text": "Only"
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 25
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Uses:ts-api:%40example%2Fapp:.:Uses:instance:either",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Uses",
+            "to": "ts-api:%40example%2Fapp:.:Uses:instance:either"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Uses:ts-api:%40example%2Fapp:.:Uses:instance:value",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Uses",
+            "to": "ts-api:%40example%2Fapp:.:Uses:instance:value"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

@@ -9,9 +9,11 @@
 //   node tools/scripts/release-notes.mjs draft --manifest dist-manifest.json --tag v0.2.0 --out DIR [--changelog CHANGELOG.md]
 //       writes DIR/title, DIR/prerelease (true or false) and DIR/notes.md, the body fitted to the limit
 //   node tools/scripts/release-notes.mjs check [--manifest plan.json]
-//       fails unless the body fits as it is. Without a manifest, the release this checkout would cut: unless its tag
-//       exists, it plans it with `dist plan --tag` (DIST names dist), as CI's release-config job does for the release
-//       pull request. A tagged version's notes are already released, so it leaves them alone.
+//       fails unless the body fits as it is, or if dist's manifest holds text GitHub Actions masks as a secret, which
+//       would empty the plan job's output (tools/cli/src/lib/masked-text.ts). Without a manifest, the release this
+//       checkout would cut: unless its tag exists, it plans it with `dist plan --tag` (DIST names dist), as CI's
+//       release-config job does for the release pull request. A tagged version's notes are already released, so it
+//       leaves them alone.
 import {spawnSync} from 'node:child_process'
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {join, resolve} from 'node:path'
@@ -251,6 +253,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (command === 'check') {
     const problem = checkReleaseBody(manifest)
     if (problem) fail(`::error file=CHANGELOG.md,title=Release notes too long::${problem}`)
+    // Imported here, not above: release-approval.yml checks out this script alone to draft the notes.
+    const {maskedText} = await import('../cli/src/lib/masked-text.ts')
+    const masked = maskedText(JSON.stringify(manifest))
+    if (masked) fail(`::error file=CHANGELOG.md,title=Release notes the runner would mask::${masked}`)
     console.log(
       `${manifest.announcement_tag}'s GitHub release body is ${bodyLength(manifest.announcement_github_body ?? '').toLocaleString('en-US')} characters, within the ${releaseBodyLimit.toLocaleString('en-US')} GitHub allows.`,
     )

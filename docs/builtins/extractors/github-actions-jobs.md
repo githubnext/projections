@@ -89,6 +89,18 @@ expression, or a dependency cycle (which the error prints out, such as
 
 <!-- end generated: inputs -->
 
+## Extending it with your conventions
+
+The built-in is composable: it is composed from the public
+[`github-actions`](../../../packages/extractors/github-actions/README.md)
+library. When your workflows follow conventions the declaration alone doesn't
+say (a shared deploy workflow that takes its environment as an input, runner
+labels that name a pool, a job naming scheme), add the convention as a pass that
+reads each job's declaration and changes its label or data. You write this in a
+small typed program, run as a custom extractor, without forking the built-in;
+every job keeps its ID, and the graph is the built-in's. See
+[Extending](../../../packages/extractors/github-actions-jobs/README.md#extending).
+
 ## What a comparison shows
 
 - **Added, removed, or renamed jobs** highlight jobs that were introduced,
@@ -145,7 +157,9 @@ a plain job graph.
 - Extraction captures the declared workflow rather than an evaluated run: `if:`
   conditions, outputs, statuses, and runtime scheduling are not evaluated, and a
   reusable workflow call (`uses:`) appears as a single job without reading the
-  jobs inside it.
+  jobs inside it, or the environment it deploys to, unless you add your shared
+  workflows as a convention (see
+  [Extending](#extending-it-with-your-conventions)).
 - Only matrix values are substituted into job names and runners; all other
   expressions remain as written.
 - Renaming a job key appears as a removal and an addition. To track a known

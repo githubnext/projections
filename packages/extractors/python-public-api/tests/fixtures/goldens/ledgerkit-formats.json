@@ -1,0 +1,383 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "module",
+          "term": "module",
+          "visibility": "public"
+        },
+        "signature": "module ledgerkit.formats"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 1
+          },
+          "source": "src/ledgerkit/formats/__init__.py"
+        }
+      ],
+      "id": "python:ledgerkit.formats",
+      "kind": "module",
+      "label": "ledgerkit.formats"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "struct",
+          "native": {
+            "paths": [
+              "ledgerkit.formats.JSONOptions",
+              "ledgerkit.formats.json.JSONOptions"
+            ]
+          },
+          "supertypes": [
+            {
+              "relation": "extends",
+              "type": "t.TypedDict"
+            }
+          ],
+          "term": "TypedDict",
+          "visibility": "public"
+        },
+        "signature": "class JSONOptions(t.TypedDict, total=False)"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 6
+          },
+          "source": "src/ledgerkit/formats/json.py"
+        }
+      ],
+      "id": "python:ledgerkit.formats.JSONOptions",
+      "kind": "class",
+      "label": "JSONOptions"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "key",
+          "type": {
+            "text": "t.Required[str]"
+          },
+          "visibility": "public"
+        },
+        "signature": "encoding: t.Required[str]"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 9
+          },
+          "source": "src/ledgerkit/formats/json.py"
+        }
+      ],
+      "id": "python:ledgerkit.formats.JSONOptions.encoding",
+      "kind": "attribute",
+      "label": "encoding"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "optional": true,
+          "term": "key",
+          "type": {
+            "text": "int"
+          },
+          "visibility": "public"
+        },
+        "signature": "indent: int"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 7
+          },
+          "source": "src/ledgerkit/formats/json.py"
+        }
+      ],
+      "id": "python:ledgerkit.formats.JSONOptions.indent",
+      "kind": "attribute",
+      "label": "indent"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "optional": true,
+          "term": "key",
+          "type": {
+            "text": "bool"
+          },
+          "visibility": "public"
+        },
+        "signature": "sort_keys: bool"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 8
+          },
+          "source": "src/ledgerkit/formats/json.py"
+        }
+      ],
+      "id": "python:ledgerkit.formats.JSONOptions.sort_keys",
+      "kind": "attribute",
+      "label": "sort_keys"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "module",
+          "term": "module",
+          "visibility": "public"
+        },
+        "signature": "module ledgerkit.formats.csv"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 1
+          },
+          "source": "src/ledgerkit/formats/csv.py"
+        }
+      ],
+      "id": "python:ledgerkit.formats.csv",
+      "kind": "module",
+      "label": "ledgerkit.formats.csv"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "module",
+          "term": "module",
+          "visibility": "public"
+        },
+        "signature": "module ledgerkit.formats.json"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 1
+          },
+          "source": "src/ledgerkit/formats/json.py"
+        }
+      ],
+      "id": "python:ledgerkit.formats.json",
+      "kind": "module",
+      "label": "ledgerkit.formats.json"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "function",
+          "native": {
+            "parameterKinds": [
+              [
+                "positional-or-keyword",
+                "keyword-only",
+                "keyword-only"
+              ]
+            ],
+            "paths": [
+              "ledgerkit.formats.to_csv",
+              "ledgerkit.formats.csv.to_csv"
+            ]
+          },
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "ledger",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "Ledger"
+                  },
+                  "variadic": false
+                },
+                {
+                  "default": "','",
+                  "name": "delimiter",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "str"
+                  },
+                  "variadic": false
+                },
+                {
+                  "default": "True",
+                  "name": "header",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "bool"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "str"
+              }
+            }
+          ],
+          "term": "function",
+          "visibility": "public"
+        },
+        "signature": "def to_csv(ledger: Ledger, *, delimiter: str = ',', header: bool = True) -> str"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 9
+          },
+          "source": "src/ledgerkit/formats/csv.py"
+        }
+      ],
+      "id": "python:ledgerkit.formats.to_csv",
+      "kind": "function",
+      "label": "to_csv"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "function",
+          "native": {
+            "parameterKinds": [
+              [
+                "positional-or-keyword",
+                "positional-or-keyword"
+              ]
+            ],
+            "paths": [
+              "ledgerkit.formats.to_json",
+              "ledgerkit.formats.json.to_json"
+            ]
+          },
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "ledger",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "t.Any"
+                  },
+                  "variadic": false
+                },
+                {
+                  "default": "None",
+                  "name": "options",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "JSONOptions | None"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "str"
+              }
+            }
+          ],
+          "term": "function",
+          "visibility": "public"
+        },
+        "signature": "def to_json(ledger: t.Any, options: JSONOptions | None = None) -> str"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 12
+          },
+          "source": "src/ledgerkit/formats/json.py"
+        }
+      ],
+      "id": "python:ledgerkit.formats.to_json",
+      "kind": "function",
+      "label": "to_json"
+    }
+  ],
+  "metadata": {
+    "analysis": "Python source parsed with ast, never imported: __all__, else names not starting with _, of public modules",
+    "ecosystem": "python",
+    "packages": [
+      {
+        "foundBy": "inputs.packages",
+        "name": "ledgerkit.formats",
+        "path": "src/ledgerkit/formats"
+      }
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "from": "python:ledgerkit.formats",
+      "id": "contains:python:ledgerkit.formats->python:ledgerkit.formats.JSONOptions",
+      "kind": "contains",
+      "to": "python:ledgerkit.formats.JSONOptions"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:ledgerkit.formats",
+      "id": "contains:python:ledgerkit.formats->python:ledgerkit.formats.to_csv",
+      "kind": "contains",
+      "to": "python:ledgerkit.formats.to_csv"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:ledgerkit.formats",
+      "id": "contains:python:ledgerkit.formats->python:ledgerkit.formats.to_json",
+      "kind": "contains",
+      "to": "python:ledgerkit.formats.to_json"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:ledgerkit.formats.JSONOptions",
+      "id": "contains:python:ledgerkit.formats.JSONOptions->python:ledgerkit.formats.JSONOptions.encoding",
+      "kind": "contains",
+      "to": "python:ledgerkit.formats.JSONOptions.encoding"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:ledgerkit.formats.JSONOptions",
+      "id": "contains:python:ledgerkit.formats.JSONOptions->python:ledgerkit.formats.JSONOptions.indent",
+      "kind": "contains",
+      "to": "python:ledgerkit.formats.JSONOptions.indent"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:ledgerkit.formats.JSONOptions",
+      "id": "contains:python:ledgerkit.formats.JSONOptions->python:ledgerkit.formats.JSONOptions.sort_keys",
+      "kind": "contains",
+      "to": "python:ledgerkit.formats.JSONOptions.sort_keys"
+    }
+  ],
+  "schema": "api/v0"
+}

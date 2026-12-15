@@ -46,6 +46,11 @@ wants exactly what Django builds at runtime, or has no migrations.
 - `inputs.backend`: the backend whose column types `databaseType` shows:
   `postgresql` (default), `mysql` or `sqlite`.
 
+The built-in is composable: it is the default composition of the public
+[`django`](../django/README.md) library's passes, and this crate only describes
+it. A project's own migration operations, or another library's, are operations
+it defines in a small custom extractor; see [Extending](#extending).
+
 ## How migrations are read
 
 An app is a directory with a `migrations/` package (a `migrations/__init__.py`).
@@ -121,8 +126,9 @@ options makes it swappable with that setting.
 classes, relations to a swappable setting no input names and operations lists
 that can't be read statically are opaque: each is listed in `metadata.opaque`
 with its kind, file and line, and counted in `metadata.limitations`, never
-interpreted. An operation on a model no earlier migration creates is passed over
-with a diagnostic.
+interpreted, unless you teach the reader an operation (see
+[Extending](#extending)). An operation on a model no earlier migration creates
+is passed over with a diagnostic.
 
 ## What the extraction contains
 
@@ -181,11 +187,63 @@ opaque content and the limitations.
 - An automatic many-to-many table's key has the class of its model's automatic
   key (Django uses the app's `default_auto_field`).
 
+## Extending
+
+An operation class Django doesn't define (your project's own, such as one that
+installs an audit trigger and adds its column, or another library's) is opaque
+to the built-in, so the tables lose what it changes. Teach the reader it as an
+operation defined by a pass of your own before `state`: it replays what the
+operation does, usually by standing for the Django operations that do the same
+to the schema. The extension is a custom extractor: a small Rust program that
+runs the library's `main` with the default composition and your pass. It draws
+every table, column and key the built-in draws, under the same IDs, plus what
+your operations add:
+
+```rust
+use projections_extractor_django::{Operation, PASS_STATE, Pass, defaults};
+
+fn main() -> std::process::ExitCode {
+    let audit = Pass::new("audit", |database| {
+        database.operations.define(
+            "shop.migrations.operations.CreateAuditTrigger",
+            Operation::new(|state, op| {
+                let Some(model) = op.call.arg(0, "model_name").and_then(|model| model.as_str()) else {
+                    return Ok(());
+                };
+                op.expand(state, &format!("migrations.AddField({model:?}, 'changed_by', models.TextField(null=True))"))
+            }),
+        );
+        Ok(())
+    });
+    projections_extractor_django::main(defaults().before(PASS_STATE, [audit]))
+}
+```
+
+```json
+{
+  "id": "database",
+  "extractor": {
+    "command": ["cargo", "run", "--quiet", "--manifest-path", "tools/database/Cargo.toml"],
+    "sources": ["tools/database"]
+  },
+  "renderer": "database"
+}
+```
+
+The [`django` README](../django/README.md) describes the core (the migrations,
+the state, `Operations` and what an operation uses: `Op`, `expand` and the
+state's own replays), the passes, and the example its extension conformance test
+runs.
+
 ## Tests
 
 ```sh
 cargo test -p projections-extractor-django-migrations
 ```
+
+`tests/output.rs` pins the extraction (or failure) and the diagnostics the
+built-in writes for each fixture and input in `tests/fixtures/goldens`, byte for
+byte.
 
 The tests read `tests/fixtures/bookshop`, a synthetic project of three apps (one
 labelled by its `apps.py`, one with a squashed migration, a renamed model and

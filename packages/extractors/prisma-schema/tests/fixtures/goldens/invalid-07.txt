@@ -1,0 +1,1 @@
+Invalid Prisma schema at schema.prisma:3: @index has no argument `sorting`

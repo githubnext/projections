@@ -1,2 +1,7 @@
-decomposed: {}
-pending: [extractors/django-migrations]
+decomposed:
+  extractors/django-migrations:
+    library: [packages/extractors/django]
+    entry: [packages/extractors/django-migrations/src/lib.rs]
+    composition: defaults
+    conformance: packages/extractors/django/tests/extend.rs
+pending: []

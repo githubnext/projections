@@ -225,6 +225,8 @@ test('parseHostMessage validates structure and envelope', () => {
   const kinds = {
     secret: {color: 'danger', noun: {singular: 'secret key', plural: 'secret keys'}},
     hidden: {color: 'teal'},
+    route: {icon: 'square-terminal'},
+    badIcon: {icon: 'https://example.org'},
     odd: {color: '#ff0000'},
     blank: {noun: {singular: ' ', plural: 'x'}},
     // A field's phrase passes as declared; a blank or overlong one, or a field without one, is dropped.
@@ -238,6 +240,7 @@ test('parseHostMessage validates structure and envelope', () => {
     kinds: {
       secret: kinds.secret,
       hidden: kinds.hidden,
+      route: kinds.route,
       dependencies: {fields: {version: {phrase: 'requires'}}},
       'depends-on': kinds['depends-on'],
       proto: {fields: JSON.parse('{"__proto__": {"phrase": "requires"}}')},
@@ -285,9 +288,10 @@ test('parseHostMessage validates structure and envelope', () => {
   assert.equal(parseHostMessage(envelope({type: 'progress', progress: 0.5, highlighting: 1, direction: 0}), channel), undefined)
   assert.deepEqual(parseHostMessage(envelope({type: 'select', id: null}), channel), {type: 'select', id: null})
   assert.equal(parseHostMessage(envelope({type: 'select', id: 4}), channel), undefined)
-  assert.deepEqual(parseHostMessage(envelope({type: 'options', options: {showRelationships: false}}), channel), {
+  const metrics = [{field: '/data/lines', unit: 'lines'}]
+  assert.deepEqual(parseHostMessage(envelope({type: 'options', options: {showRelationships: false, metrics}}), channel), {
     type: 'options',
-    options: {showRelationships: false},
+    options: {showRelationships: false, metrics},
   })
   assert.deepEqual(parseHostMessage(envelope({type: 'viewport', width: 800, height: 600}), channel), {
     type: 'viewport',

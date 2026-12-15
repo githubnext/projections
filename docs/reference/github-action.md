@@ -31,6 +31,7 @@ Every input is optional.
 | `comment` | `false` | Deprecated: the pull request workflow's comment command replaces it, with what the pull request changes. Until it is removed, also posts the summary as one pull request comment, updated on each run (needs pull-requests write). |
 | `hosted-url` |  | Origin of a hosted view of the uploaded artifact, such as https://projections.example, to link from the summary and the comment. Empty links none. |
 | `snapshots` |  | Projection IDs (separated by commas, spaces or newlines) to render as PNG snapshots, light and dark, with the real renderer in the runner's installed Chrome, Chromium or Edge (GitHub-hosted runners have Chrome), of the projected commit. The images are uploaded as the <artifact-name>-snapshots artifact. Empty renders none. |
+| `max-width` |  | The most each snapshot's width is, in CSS pixels; wider content is scaled down to fit. Empty hugs the content, up to the CLI's limit of 4000. The CLI checks the range. |
 | `browser` |  | Chrome, Chromium or Edge executable for snapshots. Empty finds one on PATH or in its usual install location. |
 | `browser-no-sandbox` | `false` | Draw snapshots with the browser's sandbox off, for a job that runs as root (in a container, say), where Chrome won't start with it. Custom renderers from the repository then run without the browser's process isolation, so turn it on only where the job itself is isolated. 'true' turns it off; anything else keeps it. |
 | `snapshots-commit` | `false` | Deprecated: commit snapshots with githubnext/projections/publish@v0 in a job of its own instead. Until it is removed, on pushes to the default branch, commits the snapshots to snapshots-path. Needs contents: write. |
@@ -112,6 +113,7 @@ Every input is optional.
 | `artifact-name` | `projections` | The artifact the Projections Action uploads in both runs (its artifact-name). |
 | `comparison-artifact-name` | `projections-comparison` | The name to upload the comparison under. |
 | `html` | `false` | Also export each projection the pull request changes as a self-contained interactive viewer, <id>.html, drawn as the images are, and upload them as the <comparison-artifact-name>-html artifact. 'true' exports them. |
+| `max-width` |  | The most each image's width is, in CSS pixels; wider content is scaled down to fit. Empty hugs the content, up to the CLI's limit of 4000. The CLI checks the range. |
 | `retention-days` | `0` | Days to keep the comparison artifact (0 uses the repository default). |
 | `token` | `${{ github.token }}` | Token that reads the runs, their artifacts and the pull request (actions read); installing the CLI takes none. |
 

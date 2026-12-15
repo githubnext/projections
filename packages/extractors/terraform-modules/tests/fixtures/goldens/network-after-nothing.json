@@ -1,0 +1,22 @@
+{
+  "entities": [],
+  "metadata": {
+    "limitations": [
+      "This is what the code declares, not what a plan would change: count, for_each and conditions aren't evaluated, so each block is one entity however many instances it makes.",
+      "Values are the expressions as written; literal strings under secret-sounding names, and sensitive variables' defaults, are replaced.",
+      "References to a module call's outputs and arguments are followed into the called module when its source is a local directory the extraction reads.",
+      "JSON configuration files (.tf.json) and override files are not read."
+    ],
+    "modules": 0,
+    "planned": false,
+    "source": "Terraform configuration (.tf files)",
+    "unresolvedReferences": 0
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "architecture/v0",
+  "vocabularies": [
+    "infrastructure/v0"
+  ]
+}

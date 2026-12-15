@@ -1,31 +1,16 @@
-//! Terraform infrastructure graph, from `terraform show -json`.
+//! Terraform infrastructure: the infrastructure a revision's Terraform plan leaves behind, from `terraform show -json`.
 //!
-//! One extraction is the infrastructure a revision's plan leaves behind: every
-//! resource after apply, with the planned action that gets it there, joined by
-//! the references in the configuration and grouped by module. See
-//! `docs/models/infrastructure-model.md`.
-
-mod entity;
-mod graph;
-mod modules;
-mod native;
-mod plan;
-mod references;
-mod sensitive;
+//! The built-in is composable (see docs/design/decomposable-built-ins.md): everything it extracts is the public
+//! `projections-extractor-terraform-plan` library, and its extraction is that library's default composition,
+//! `extract(cx, defaults())`, as a custom extractor that composes its own conventions on top runs it. This crate only
+//! describes it.
 
 use anyhow::Result;
-use graph::infrastructure;
-use native::native;
-use projections_extractor_sdk::{Context, Descriptor, Trust, input, read_json};
+use projections_extractor_sdk::{Context, Descriptor, Trust};
+use projections_extractor_terraform_plan::{defaults, extract};
 use serde_json::{Value, json};
 
-#[cfg(test)]
-use {
-    modules::{module_of, module_parent},
-    plan::action,
-    references::configuration::longest,
-    sensitive::{Secrets, safe},
-};
+pub use projections_extractor_terraform_plan::VOCABULARY;
 
 pub const ID: &str = "terraform-infrastructure";
 
@@ -83,34 +68,7 @@ pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
     )]
 }
 
-/// The vocabulary every extraction declares, defined in `docs/models/infrastructure-model.md`.
-pub const VOCABULARY: &str = "infrastructure/v0";
-
+/// The default composition of the `terraform-plan` library's passes.
 pub fn collect(cx: &Context) -> Result<Value> {
-    let mut extraction = extract(cx)?;
-    extraction["vocabularies"] = json!([VOCABULARY]);
-    Ok(extraction)
+    extract(cx, defaults())
 }
-
-fn extract(cx: &Context) -> Result<Value> {
-    let (root, definition) = (cx.root(), cx.definition());
-    let document = if definition["inputs"].get("planJsonPath").is_some() {
-        let file = input(definition, "planJsonPath", None)?;
-        if !cx.subject_exists(file)? {
-            return infrastructure(&ABSENT);
-        }
-        read_json(root, file)?
-    } else {
-        match native(root, definition, cx)? {
-            Some(document) => document,
-            None => return infrastructure(&ABSENT),
-        }
-    };
-    infrastructure(&document)
-}
-
-/// What a revision without the declared plan or configuration describes: no resources.
-static ABSENT: std::sync::LazyLock<Value> = std::sync::LazyLock::new(|| json!({"format_version": "1.0"}));
-
-#[cfg(test)]
-mod tests;

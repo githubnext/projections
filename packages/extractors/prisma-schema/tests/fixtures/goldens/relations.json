@@ -1,0 +1,2163 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "values": [
+          "ACTIVE",
+          "inactive"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 43
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "enum:Status",
+      "kind": "enum",
+      "label": "Status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "table:/users",
+      "kind": "table",
+      "label": "users"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": "uuid",
+        "default": {
+          "args": [
+            4
+          ],
+          "name": "uuid"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": [
+          "Uuid",
+          []
+        ],
+        "nullable": false,
+        "table": "table:/users",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2Fusers/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [],
+          "name": "now"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/users",
+        "type": "DateTime",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2Fusers/created_at",
+      "kind": "column",
+      "label": "created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/users",
+        "type": "DateTime",
+        "updatedAt": true
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2Fusers/updatedAt",
+      "kind": "column",
+      "label": "updatedAt"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": "uuid",
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": [
+          "Uuid",
+          []
+        ],
+        "nullable": true,
+        "table": "table:/users",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2Fusers/managerId",
+      "kind": "column",
+      "label": "managerId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": 1.5,
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/users",
+        "type": "Float",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2Fusers/score",
+      "kind": "column",
+      "label": "score"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": "10",
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/users",
+        "type": "BigInt",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2Fusers/big",
+      "kind": "column",
+      "label": "big"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": [
+          "a",
+          "b"
+        ],
+        "hasDefault": true,
+        "list": true,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/users",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2Fusers/tags",
+      "kind": "column",
+      "label": "tags"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": true,
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/users",
+        "type": "Boolean",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2Fusers/active",
+      "kind": "column",
+      "label": "active"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": "{}",
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": true,
+        "table": "table:/users",
+        "type": "Json",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2Fusers/data",
+      "kind": "column",
+      "label": "data"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": true,
+        "table": "table:/users",
+        "type": "Bytes",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2Fusers/bytes",
+      "kind": "column",
+      "label": "bytes"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": "decimal(10,2)",
+        "default": 0.5,
+        "hasDefault": true,
+        "list": false,
+        "nativeType": [
+          "Decimal",
+          [
+            "10",
+            "2"
+          ]
+        ],
+        "nullable": false,
+        "table": "table:/users",
+        "type": "Decimal",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 26
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2Fusers/money",
+      "kind": "column",
+      "label": "money"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": "ACTIVE",
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/users",
+        "type": "enum:Status",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 27
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2Fusers/status",
+      "kind": "column",
+      "label": "status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": [
+          "ACTIVE",
+          "inactive"
+        ],
+        "hasDefault": true,
+        "list": true,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/users",
+        "type": "enum:Status",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2Fusers/statuses",
+      "kind": "column",
+      "label": "statuses"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [
+            "gen_random_uuid()"
+          ],
+          "name": "dbgenerated"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/users",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 29
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2Fusers/dbgen",
+      "kind": "column",
+      "label": "dbgen"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [
+            1
+          ],
+          "name": "cuid"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/users",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 30
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2Fusers/cuid",
+      "kind": "column",
+      "label": "cuid"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [
+            2
+          ],
+          "name": "cuid"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/users",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2Fusers/cuid2",
+      "kind": "column",
+      "label": "cuid2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [
+            10
+          ],
+          "name": "nanoid"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/users",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 32
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2Fusers/nano",
+      "kind": "column",
+      "label": "nano"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [],
+          "name": "ulid"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/users",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2Fusers/ulid",
+      "kind": "column",
+      "label": "ulid"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [
+            7
+          ],
+          "name": "uuid"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/users",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2Fusers/uuid7",
+      "kind": "column",
+      "label": "uuid7"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 48
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "table:/Profile",
+      "kind": "table",
+      "label": "Profile"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [],
+          "name": "autoincrement"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Profile",
+        "type": "Int",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 49
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FProfile/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": "uuid",
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": [
+          "Uuid",
+          []
+        ],
+        "nullable": false,
+        "table": "table:/Profile",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 50
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FProfile/userId",
+      "kind": "column",
+      "label": "userId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": "text",
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": [
+          "Text",
+          []
+        ],
+        "nullable": false,
+        "table": "table:/Profile",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 52
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FProfile/bio",
+      "kind": "column",
+      "label": "bio"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 55
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "table:/Post",
+      "kind": "table",
+      "label": "Post"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [],
+          "name": "autoincrement"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Post",
+        "type": "Int",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 56
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FPost/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": "uuid",
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": [
+          "Uuid",
+          []
+        ],
+        "nullable": false,
+        "table": "table:/Post",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 57
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FPost/authorId",
+      "kind": "column",
+      "label": "authorId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 67
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "table:/Category",
+      "kind": "table",
+      "label": "Category"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Category",
+        "type": "Int",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 68
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FCategory/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Category",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 69
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FCategory/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:/users",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2Fusers/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "score"
+          },
+          {
+            "name": "big"
+          }
+        ],
+        "table": "table:/users",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2Fusers/unique/%5B%22score%22%2C%22big%22%5D",
+      "kind": "constraint",
+      "label": "unique (score, big)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "created_at",
+            "sortOrder": "desc"
+          }
+        ],
+        "indexType": "normal",
+        "table": "table:/users",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 39
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2Fusers/index/%5B%22created_at%22%5D",
+      "kind": "constraint",
+      "label": "index (created_at)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:/Profile",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 49
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FProfile/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "userId"
+          }
+        ],
+        "table": "table:/Profile",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 50
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FProfile/unique/%5B%22userId%22%5D",
+      "kind": "constraint",
+      "label": "unique (userId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:/Post",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 56
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FPost/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": "posts_author_idx",
+        "fields": [
+          {
+            "name": "authorId"
+          }
+        ],
+        "indexType": "normal",
+        "table": "table:/Post",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 63
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FPost/index/posts_author_idx",
+      "kind": "constraint",
+      "label": "posts_author_idx"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": "legacy_name",
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "indexType": "normal",
+        "table": "table:/Post",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 64
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FPost/index/legacy_name",
+      "kind": "constraint",
+      "label": "legacy_name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:/Category",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 68
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FCategory/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "managerId"
+        ],
+        "onDelete": "SetNull",
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/users",
+        "target": "table:/users",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2Fusers/foreign-key/%5B%22managerId%22%5D/table%3A%2Fusers",
+      "kind": "constraint",
+      "label": "foreign-key (managerId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "userId"
+        ],
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/Profile",
+        "target": "table:/users",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 51
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FProfile/foreign-key/%5B%22userId%22%5D/table%3A%2Fusers",
+      "kind": "constraint",
+      "label": "foreign-key (userId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "authorId"
+        ],
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/Post",
+        "target": "table:/users",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 58
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FPost/foreign-key/%5B%22authorId%22%5D/table%3A%2Fusers",
+      "kind": "constraint",
+      "label": "foreign-key (authorId)"
+    }
+  ],
+  "metadata": {
+    "authority": "Prisma schema language, parsed by Projections",
+    "framework": "prisma",
+    "limitations": [
+      "Desired Prisma model, not a live database or migration history; no database connection, generation or Prisma installation is involved.",
+      "Ignored (@ignore, @@ignore) and Unsupported fields are not columns; composite types are not relational columns.",
+      "Implicit many-to-many relations are relationships, not invented physical join tables.",
+      "Unnamed constraint identities use ordered database columns, not connector-generated SQL names; relationMode, mapped foreign-key names and implicit referential-action defaults are not inferred.",
+      "Connector-specific capability checks (supported native types, index types and arguments per database) are left to Prisma."
+    ],
+    "sources": [
+      "cases/relations.prisma"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/column%3Atable%253A%252Fusers%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fusers/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/column%3Atable%253A%252Fusers%2Fcreated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fusers/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/column%3Atable%253A%252Fusers%2FupdatedAt/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fusers/updatedAt"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/column%3Atable%253A%252Fusers%2FmanagerId/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fusers/managerId"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/column%3Atable%253A%252Fusers%2Fscore/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fusers/score"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/column%3Atable%253A%252Fusers%2Fbig/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fusers/big"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/column%3Atable%253A%252Fusers%2Ftags/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fusers/tags"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/column%3Atable%253A%252Fusers%2Factive/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fusers/active"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/column%3Atable%253A%252Fusers%2Fdata/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fusers/data"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/column%3Atable%253A%252Fusers%2Fbytes/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fusers/bytes"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 26
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/column%3Atable%253A%252Fusers%2Fmoney/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fusers/money"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 27
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/column%3Atable%253A%252Fusers%2Fstatus/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fusers/status"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 27
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "column:table%3A%2Fusers/status",
+      "id": "enum-type:column%3Atable%253A%252Fusers%2Fstatus/enum%3AStatus/",
+      "kind": "enum-type",
+      "to": "enum:Status"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/column%3Atable%253A%252Fusers%2Fstatuses/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fusers/statuses"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "column:table%3A%2Fusers/statuses",
+      "id": "enum-type:column%3Atable%253A%252Fusers%2Fstatuses/enum%3AStatus/",
+      "kind": "enum-type",
+      "to": "enum:Status"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 29
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/column%3Atable%253A%252Fusers%2Fdbgen/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fusers/dbgen"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 30
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/column%3Atable%253A%252Fusers%2Fcuid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fusers/cuid"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/column%3Atable%253A%252Fusers%2Fcuid2/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fusers/cuid2"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 32
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/column%3Atable%253A%252Fusers%2Fnano/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fusers/nano"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/column%3Atable%253A%252Fusers%2Fulid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fusers/ulid"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/column%3Atable%253A%252Fusers%2Fuuid7/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fusers/uuid7"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 49
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/Profile",
+      "id": "contains:table%3A%2FProfile/column%3Atable%253A%252FProfile%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2FProfile/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 50
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/Profile",
+      "id": "contains:table%3A%2FProfile/column%3Atable%253A%252FProfile%2FuserId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FProfile/userId"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 52
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/Profile",
+      "id": "contains:table%3A%2FProfile/column%3Atable%253A%252FProfile%2Fbio/",
+      "kind": "contains",
+      "to": "column:table%3A%2FProfile/bio"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 56
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/Post",
+      "id": "contains:table%3A%2FPost/column%3Atable%253A%252FPost%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2FPost/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 57
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/Post",
+      "id": "contains:table%3A%2FPost/column%3Atable%253A%252FPost%2FauthorId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FPost/authorId"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 68
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/Category",
+      "id": "contains:table%3A%2FCategory/column%3Atable%253A%252FCategory%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2FCategory/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 69
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/Category",
+      "id": "contains:table%3A%2FCategory/column%3Atable%253A%252FCategory%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3A%2FCategory/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/constraint%3Atable%253A%252Fusers%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fusers/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2Fusers/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fusers%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Fusers%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fusers/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/constraint%3Atable%253A%252Fusers%2Funique%2F%255B%2522score%2522%252C%2522big%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fusers/unique/%5B%22score%22%2C%22big%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2Fusers/unique/%5B%22score%22%2C%22big%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fusers%2Funique%2F%255B%2522score%2522%252C%2522big%2522%255D/column%3Atable%253A%252Fusers%2Fscore/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fusers/score"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2Fusers/unique/%5B%22score%22%2C%22big%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fusers%2Funique%2F%255B%2522score%2522%252C%2522big%2522%255D/column%3Atable%253A%252Fusers%2Fbig/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fusers/big"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 39
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/constraint%3Atable%253A%252Fusers%2Findex%2F%255B%2522created_at%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fusers/index/%5B%22created_at%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 39
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2Fusers/index/%5B%22created_at%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fusers%2Findex%2F%255B%2522created_at%2522%255D/column%3Atable%253A%252Fusers%2Fcreated_at/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fusers/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 49
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/Profile",
+      "id": "contains:table%3A%2FProfile/constraint%3Atable%253A%252FProfile%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FProfile/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 49
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FProfile/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FProfile%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252FProfile%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FProfile/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 50
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/Profile",
+      "id": "contains:table%3A%2FProfile/constraint%3Atable%253A%252FProfile%2Funique%2F%255B%2522userId%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FProfile/unique/%5B%22userId%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 50
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FProfile/unique/%5B%22userId%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FProfile%2Funique%2F%255B%2522userId%2522%255D/column%3Atable%253A%252FProfile%2FuserId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FProfile/userId"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 56
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/Post",
+      "id": "contains:table%3A%2FPost/constraint%3Atable%253A%252FPost%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FPost/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 56
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FPost/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FPost%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252FPost%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FPost/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 63
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/Post",
+      "id": "contains:table%3A%2FPost/constraint%3Atable%253A%252FPost%2Findex%2Fposts_author_idx/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FPost/index/posts_author_idx"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 63
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FPost/index/posts_author_idx",
+      "id": "constrains:constraint%3Atable%253A%252FPost%2Findex%2Fposts_author_idx/column%3Atable%253A%252FPost%2FauthorId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FPost/authorId"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 64
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/Post",
+      "id": "contains:table%3A%2FPost/constraint%3Atable%253A%252FPost%2Findex%2Flegacy_name/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FPost/index/legacy_name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 64
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FPost/index/legacy_name",
+      "id": "constrains:constraint%3Atable%253A%252FPost%2Findex%2Flegacy_name/column%3Atable%253A%252FPost%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FPost/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 68
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/Category",
+      "id": "contains:table%3A%2FCategory/constraint%3Atable%253A%252FCategory%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FCategory/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 68
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FCategory/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FCategory%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252FCategory%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FCategory/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/constraint%3Atable%253A%252Fusers%2Fforeign-key%2F%255B%2522managerId%2522%255D%2Ftable%253A%252Fusers/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fusers/foreign-key/%5B%22managerId%22%5D/table%3A%2Fusers"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2Fusers/foreign-key/%5B%22managerId%22%5D/table%3A%2Fusers",
+      "id": "references:constraint%3Atable%253A%252Fusers%2Fforeign-key%2F%255B%2522managerId%2522%255D%2Ftable%253A%252Fusers/table%3A%2Fusers/",
+      "kind": "references",
+      "to": "table:/users"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2Fusers/foreign-key/%5B%22managerId%22%5D/table%3A%2Fusers",
+      "id": "constrains:constraint%3Atable%253A%252Fusers%2Fforeign-key%2F%255B%2522managerId%2522%255D%2Ftable%253A%252Fusers/column%3Atable%253A%252Fusers%2FmanagerId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fusers/managerId"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "column:table%3A%2Fusers/managerId",
+      "id": "foreign-key:column%3Atable%253A%252Fusers%2FmanagerId/column%3Atable%253A%252Fusers%2Fid/constraint%3Atable%253A%252Fusers%2Fforeign-key%2F%255B%2522managerId%2522%255D%2Ftable%253A%252Fusers",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Fusers/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "implicit": true
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/users",
+      "id": "many-to-many:table%3A%2Fusers/table%3A%2Fusers/Follows",
+      "kind": "many-to-many",
+      "to": "table:/users"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 51
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/Profile",
+      "id": "contains:table%3A%2FProfile/constraint%3Atable%253A%252FProfile%2Fforeign-key%2F%255B%2522userId%2522%255D%2Ftable%253A%252Fusers/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FProfile/foreign-key/%5B%22userId%22%5D/table%3A%2Fusers"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 51
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FProfile/foreign-key/%5B%22userId%22%5D/table%3A%2Fusers",
+      "id": "references:constraint%3Atable%253A%252FProfile%2Fforeign-key%2F%255B%2522userId%2522%255D%2Ftable%253A%252Fusers/table%3A%2Fusers/",
+      "kind": "references",
+      "to": "table:/users"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 51
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FProfile/foreign-key/%5B%22userId%22%5D/table%3A%2Fusers",
+      "id": "constrains:constraint%3Atable%253A%252FProfile%2Fforeign-key%2F%255B%2522userId%2522%255D%2Ftable%253A%252Fusers/column%3Atable%253A%252FProfile%2FuserId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FProfile/userId"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 51
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FProfile/userId",
+      "id": "foreign-key:column%3Atable%253A%252FProfile%2FuserId/column%3Atable%253A%252Fusers%2Fid/constraint%3Atable%253A%252FProfile%2Fforeign-key%2F%255B%2522userId%2522%255D%2Ftable%253A%252Fusers",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Fusers/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 58
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/Post",
+      "id": "contains:table%3A%2FPost/constraint%3Atable%253A%252FPost%2Fforeign-key%2F%255B%2522authorId%2522%255D%2Ftable%253A%252Fusers/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FPost/foreign-key/%5B%22authorId%22%5D/table%3A%2Fusers"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 58
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FPost/foreign-key/%5B%22authorId%22%5D/table%3A%2Fusers",
+      "id": "references:constraint%3Atable%253A%252FPost%2Fforeign-key%2F%255B%2522authorId%2522%255D%2Ftable%253A%252Fusers/table%3A%2Fusers/",
+      "kind": "references",
+      "to": "table:/users"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 58
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FPost/foreign-key/%5B%22authorId%22%5D/table%3A%2Fusers",
+      "id": "constrains:constraint%3Atable%253A%252FPost%2Fforeign-key%2F%255B%2522authorId%2522%255D%2Ftable%253A%252Fusers/column%3Atable%253A%252FPost%2FauthorId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FPost/authorId"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 58
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FPost/authorId",
+      "id": "foreign-key:column%3Atable%253A%252FPost%2FauthorId/column%3Atable%253A%252Fusers%2Fid/constraint%3Atable%253A%252FPost%2Fforeign-key%2F%255B%2522authorId%2522%255D%2Ftable%253A%252Fusers",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Fusers/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "implicit": true
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 59
+          },
+          "source": "cases/relations.prisma"
+        }
+      ],
+      "from": "table:/Category",
+      "id": "many-to-many:table%3A%2FCategory/table%3A%2FPost/CategoryToPost",
+      "kind": "many-to-many",
+      "to": "table:/Post"
+    }
+  ],
+  "schema": "database/v0"
+}

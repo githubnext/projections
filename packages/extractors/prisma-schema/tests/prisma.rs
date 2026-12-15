@@ -8,7 +8,8 @@
 //! database schema is identified within that schema.
 
 use anyhow::Result;
-use projections_extractor_prisma_schema::{collect, database_type, extract};
+use projections_extractor_prisma::extract_sources as extract;
+use projections_extractor_prisma_schema::{collect, database_type};
 use projections_extractor_sdk::testing;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};

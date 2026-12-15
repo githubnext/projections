@@ -148,6 +148,16 @@ fn a_team_composes_its_conventions_on_the_built_in() {
 }
 
 #[test]
+fn a_model_declares_only_the_meta_options_of_its_own_meta() {
+    let facts = facts();
+    let declares = |label: &str, option: &str| facts.model(label).unwrap().declares(option);
+    assert!(declares("ledger.Account", "db_table"));
+    // `Invoice` has no Meta of its own: what Django copies from its abstract parent's isn't its declaration.
+    assert!(facts.model("ledger.Invoice").unwrap().declared.is_empty());
+    assert!(!declares("ledger.Account", "abstract"));
+}
+
+#[test]
 fn passes_are_replaced_and_left_out_by_name() {
     // Without relations, no foreign key is drawn; everything else is.
     let keyless = build(facts(), &defaults().without(PASS_RELATIONS)).unwrap();

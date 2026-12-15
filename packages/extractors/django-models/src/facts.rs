@@ -73,8 +73,8 @@ pub struct Model {
     /// fields, managers, methods, classes or descriptors) whose nearest declaration is plain, sorted. Never their
     /// values.
     pub attributes: Vec<String>,
-    /// The names of the `Meta` options the model's own `Meta` declares (`original_attrs`), sorted: a derived `db_table`
-    /// isn't one. Never their values.
+    /// The names of the `Meta` options the model's own `Meta` declares, sorted: not one it inherits from an abstract
+    /// parent's `Meta` or a `Meta` its own subclasses, and not a derived `db_table`. Never their values.
     pub declared: Vec<String>,
     /// Each manager, by name, and its class's qualified name.
     pub managers: BTreeMap<String, String>,

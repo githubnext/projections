@@ -8,7 +8,7 @@ import sys
 # The sibling modules are imported before the repository joins sys.path, so its modules
 # cannot shadow them, and without writing bytecode into the verified helper directory.
 sys.dont_write_bytecode, _write_bytecode = True, sys.dont_write_bytecode
-from projections_django_facts import Facts, model_facts, relations  # noqa: E402
+from projections_django_facts import Facts, model_facts, record_declared_meta, relations  # noqa: E402
 sys.dont_write_bytecode = _write_bytecode
 
 
@@ -39,6 +39,7 @@ def collect(request):
     BaseDatabaseWrapper.connect = no_database
     BaseDatabaseWrapper.cursor = no_database
     BaseDatabaseWrapper.chunked_cursor = no_database
+    record_declared_meta()
     django.setup()
     from django.apps import apps
     from django.db import connections

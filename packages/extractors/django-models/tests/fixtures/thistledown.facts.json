@@ -222,9 +222,7 @@
       "class": "ledger.models.Invoice",
       "comment": null,
       "constraints": [],
-      "declared": [
-        "abstract"
-      ],
+      "declared": [],
       "fields": [
         {
           "bases": [

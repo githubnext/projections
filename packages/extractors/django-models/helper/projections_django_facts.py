@@ -51,6 +51,36 @@ def attributes(model):
     return sorted(found)
 
 
+# The names of the Meta options each model class's own Meta declares, recorded as Django creates the class (see
+# `record_declared_meta`): Django keeps no reference to a model's own Meta, and its `original_attrs` also holds what a
+# model inherits from an abstract parent's Meta, or from a parent Meta its own subclasses.
+DECLARED_META = {}
+
+
+def record_declared_meta():
+    """Records, as each model class is created, the names of the Meta options its own Meta declares, by Django's
+    names for them (`DEFAULT_NAMES`). Installed before `django.setup()` imports the models; it changes nothing Django
+    does."""
+    from django.db.models.base import ModelBase
+    from django.db.models.options import DEFAULT_NAMES
+    create = ModelBase.__new__
+
+    def recording(cls, name, bases, attrs, **kwargs):
+        meta = attrs.get("Meta")
+        names = sorted(option for option in vars(meta) if option in DEFAULT_NAMES) if meta is not None else []
+        model = create(cls, name, bases, attrs, **kwargs)
+        DECLARED_META[model] = names
+        return model
+
+    ModelBase.__new__ = staticmethod(recording)
+
+
+def declared(model):
+    """The names of the Meta options the model's own Meta declares, without those it inherits; none for a model
+    without a Meta of its own."""
+    return DECLARED_META.get(model, [])
+
+
 def columns(model, names):
     return [model._meta.get_field(name.lstrip("-")).column for name in names]
 
@@ -62,7 +92,7 @@ def model_facts(facts, model, connection):
     result = {
         "label": opts.label, "app": opts.app_label, "name": opts.object_name, "table": opts.db_table,
         "class": qualified(model), "bases": ancestors(model), "attributes": attributes(model),
-        "declared": sorted(opts.original_attrs),
+        "declared": declared(model),
         "managers": {manager.name: qualified(type(manager)) for manager in opts.managers},
         "managed": opts.managed, "autoCreated": bool(opts.auto_created),
         "tablespace": opts.db_tablespace or None,

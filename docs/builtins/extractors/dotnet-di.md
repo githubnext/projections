@@ -146,6 +146,21 @@ it: `"paypal"`, `PaymentKind.Card`, `typeof(Gateway)` or
 
 <!-- end generated: inputs -->
 
+## Extending it with your conventions
+
+The built-in is composable: it is composed from the public
+[`dotnet-services`](../../../packages/extractors/dotnet-services/README.md)
+library. When your services follow a convention of your own, such as modules
+that your assembly scanning reads from an attribute, or a factory your
+`AddAcme…()` extension method registers that resolves services the container
+can't see, write it as a pass of your own and assemble it with the built-in's
+components in a small typed program, run as a custom extractor, without forking
+the built-in. The pass reads the facts the built-in reads (each registration,
+and each type's interfaces, attributes and constructors), and draws what it
+means alongside every service, registration and dependency the built-in draws.
+See
+[Extending](../../../packages/extractors/dotnet-di/README.md#extending).
+
 ## What a comparison shows
 
 The [`dependency-injection`](../renderers/dependency-injection.md) renderer
@@ -258,7 +273,10 @@ capture the wiring you need to review:
   services, registrations, and implementations using the
   `dependency-injection/v0` vocabulary to reuse this renderer.
 - **Facts the container does not know**, like which HTTP endpoints reach each
-  service, team ownership, or configuration bound into `IOptions<T>`.
+  service, team ownership, or configuration bound into `IOptions<T>`. When they
+  follow from the registrations, attributes or types the built-in reads, compose
+  a pass on top of it instead
+  ([Extending it with your conventions](#extending-it-with-your-conventions)).
 - **No code execution**, if CI cannot run startup code under `--trust`. You can
   export the service collection from a test and load it via `snapshot`, or write
   a static extractor that parses registrations from source.

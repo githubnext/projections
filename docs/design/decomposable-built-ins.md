@@ -251,7 +251,7 @@ the `graph` renderer's architecture layout without forking it.
 | `go-orm-schema`              | Rust (reads Go source without Go)          | Go lexer, struct-tag reader, model → models, columns, relations, naming                                       | L      |
 | `go-dependencies`            | Rust                                       | `go.mod` model → requirements, replacements, graph                                                            | S      |
 | `dotnet-public-api`          | Rust runner + .NET (`dotnet-support`)      | project/assembly loader, API model → visibility, symbols                                                      | M      |
-| `dotnet-di`                  | Rust runner + .NET (`dotnet-support`)      | loader, registration model → registrations, service graph                                                     | M      |
+| `dotnet-di`                  | Rust runner + .NET (`dotnet-support`)      | host loader, service facts → registrations, implementations, dependencies, limitations                        | done   |
 | `efcore-schema`              | Rust runner + .NET (`dotnet-support`)      | loader, EF model → entities, keys, relations                                                                  | M      |
 | `nuget-dependencies`         | Rust (+ `dotnet` when restoring)           | restore/assets reader, package graph → direct, transitive                                                     | M      |
 | `typescript-public-api`      | Rust runner + Node (`typescript-support`)  | program loader, declaration model → exports, symbols                                                          | M      |
@@ -326,7 +326,11 @@ core instead of each inventing one.
    `graph` does it.
 3. **.NET.** `dotnet-support` becomes a published, typed library for the helper,
    with `dotnet-public-api`, `dotnet-di` and `efcore-schema` as compositions,
-   then `nuget-dependencies`.
+   then `nuget-dependencies`. `dotnet-di` was first: the helper reads the facts
+   of the application's service collection (each registration, and each type's
+   interfaces, attributes and constructors), and its library, the
+   `dotnet-services` crate, draws the extraction from them in named passes, so
+   a team's pass reads its own registration conventions there.
 4. **Ruby and Elixir readers.** `ruby-support` and `elixir-support` become
    public Rust crates, followed by `rails-routes`, `rails-schema` and
    `bundler-dependencies`, then `phoenix-routes`, `ecto-schema` and

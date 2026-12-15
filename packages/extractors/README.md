@@ -16,6 +16,7 @@ with its code, README, fixtures and any ecosystem helper together:
 | `sdk-go/` | The public [Go extractor SDK](sdk-go/README.md), a Go module for custom extractors written in Go |
 | `catalog/` | The registry of the built-in extractors, in published order ([catalog](catalog/README.md)) |
 | `dotnet-support/` | The shared .NET helper and build orchestration for `dotnet-public-api`, `dotnet-di` and `efcore-schema` ([.NET support](dotnet-support/README.md)) |
+| `dotnet-services/` | The core of `dotnet-di`, the facts of a service collection and the passes that draw them, public so a team adds its own dependency injection conventions ([.NET services](dotnet-services/README.md)) |
 | `typescript-support/` | Builds the self-contained Node helper for `typescript-public-api`, `effect-di` and `nestjs-di`, and the Rust code that runs it ([TypeScript support](typescript-support/README.md)) |
 | `go-support/` | The toolchain runner for the Go extractors, whose programs are in the Go SDK ([Go support](go-support/README.md)) |
 | `openapi/` | The core of `openapi-spec`, its OpenAPI and Swagger document reader and passes, public so a team adds its own API conventions ([OpenAPI](openapi/README.md)) |

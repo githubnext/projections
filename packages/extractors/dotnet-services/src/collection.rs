@@ -36,6 +36,8 @@ pub struct Collection {
     drawn: HashSet<String>,
     /// How many registrations each service has: the next one's ordinal.
     ordinals: HashMap<String, usize>,
+    /// How many of the drawn registrations register each service, which serve its dependencies while any is drawn.
+    served: HashMap<String, usize>,
     /// How many times each service binds each binding.
     occurrences: HashMap<(String, String), usize>,
     /// The registrations whose key has no stable identity.
@@ -109,13 +111,26 @@ impl Collection {
         }));
     }
 
-    /// Removes the entity `id`, every relationship to or from it, and the registration drawn as it, if it is one.
+    /// Removes the entity `id`, every relationship to or from it, and the registration drawn as it, if it is one: a
+    /// service no drawn registration registers any more serves no dependency drawn after.
     pub fn remove(&mut self, id: &str) {
         self.drawn.remove(id);
         self.entities.retain(|entity| entity["id"] != id);
         self.relationships
             .retain(|relationship| relationship["from"] != id && relationship["to"] != id);
-        self.registered.retain(|registered| registered.id != id);
+        let served = &mut self.served;
+        self.registered.retain(|registered| {
+            if registered.id != id {
+                return true;
+            }
+            if let Some(count) = served.get_mut(&registered.service) {
+                *count -= 1;
+                if *count == 0 {
+                    served.remove(&registered.service);
+                }
+            }
+            false
+        });
     }
 
     /// Draws `registration` as the built-in draws each one of the collection: its service, the first time; the
@@ -171,6 +186,7 @@ impl Collection {
         };
         self.add_entity(&id, REGISTRATION, &label, data);
         self.link(REGISTRATION_RELATIONSHIP, &service, &id, json!({"ordinal": ordinal}));
+        *self.served.entry(service.clone()).or_default() += 1;
         self.registered.push(Registered {
             id: id.clone(),
             service,
@@ -187,9 +203,9 @@ impl Collection {
         self.link(IMPLEMENTS, registration, &id, json!({}));
     }
 
-    /// The IDs of the services drawn so far.
-    pub fn services(&self) -> HashSet<&str> {
-        self.registered.iter().map(|registered| registered.service.as_str()).collect()
+    /// Whether a drawn registration registers the service `id`, so it serves the dependencies that ask for it.
+    pub fn serves(&self, id: &str) -> bool {
+        self.served.contains_key(id)
     }
 
     /// The service the container resolves for `parameter` among those drawn, and whether it resolves all its
@@ -197,11 +213,10 @@ impl Collection {
     /// definition's. `None` when no drawn service serves it, or its key has no stable identity.
     pub fn dependency(&self, parameter: &Parameter) -> Option<(String, bool)> {
         let key = parameter.key.as_deref()?;
-        let services = self.services();
         std::iter::once(&parameter.r#type)
             .chain(&parameter.definition)
             .map(|candidate| service_id(candidate, key))
-            .find(|service| services.contains(service.as_str()))
+            .find(|service| self.serves(service))
             .map(|service| (service, parameter.collection))
     }
 

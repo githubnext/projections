@@ -319,7 +319,7 @@ core instead of each inventing one. The waves are the plan; progress is the
 1. **Go.** This wave was piloted on `go-request-flows`, whose core is in the Go
    SDK module, and `go-public-api` shares its loader. `go-dependencies` reads
    `go.mod` itself and `go-orm-schema` reads Go source itself, both without a
-   toolchain, so their cores are Rust library crates instead.
+   toolchain, so their cores become Rust library crates instead.
 2. **TypeScript helpers and the renderer kit.** `typescript-support` becomes a
    public typed loader exported from `@githubnext/projections-sdk`, and
    `typescript-public-api`, `effect-di` and `nestjs-di` become passes on top of

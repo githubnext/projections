@@ -30,7 +30,10 @@ const databaseScenarios = everyScenario.filter(({directory}) => directory === 'd
  * A known failure of a scoped part of a check: only the failure details `details` matches are waived, so any other
  * failure of that check (a tint, a status word, another endpoint) still fails.
  */
-type ScopedIssue = {cause: string; details: RegExp}
+interface ScopedIssue {
+  cause: string
+  details: RegExp
+}
 
 /**
  * Known failures of the built-in checks, each with its cause, or scoped to the details it explains. A listed check
@@ -110,7 +113,7 @@ for (const [index, {key}] of everyScenario.entries()) {
       const failures = results.filter(result => result.status === 'fail')
       /** Whether a known issue waives `detail` of its check: every detail, or only those it is scoped to. */
       const waived = (issue: string | ScopedIssue | undefined, detail: string) =>
-        typeof issue === 'string' || (issue !== undefined && issue.details.test(detail))
+        typeof issue === 'string' || (issue?.details.test(detail) ?? false)
       expect(
         failures.flatMap(result =>
           result.details.filter(detail => !waived(known[result.id], detail)).map(detail => `${result.title}: ${detail}`),

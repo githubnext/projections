@@ -1681,6 +1681,7 @@ A run of a diff card line's text in one tone.
 
 | Member | Signature | Description |
 |---|---|---|
+| `changed` | `changed?: boolean` | A note that names what changed in a value (a summary's changed paths, `FieldLine.details`): a changed value. |
 | `context` | `context?: boolean` | A note that describes the view around the card rather than the card (see `KindLineText.context`). |
 | `text` | `text: string` | The text, verbatim. |
 | `tone` | `tone?: "arrow" \| "note" \| "now" \| "was"` | `was` (struck, removed hue), `now` (added hue), `arrow` or `note` (muted sans). |

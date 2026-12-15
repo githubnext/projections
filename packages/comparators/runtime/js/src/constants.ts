@@ -1,7 +1,8 @@
 // The comparator runtime's sizes and limits, and the numbers of the WebAssembly binary format it reads, named once.
 //
-// The comparator Worker loads abi.js, execute.js and worker-entry.js only (hosts serve exactly those files to it), so
-// those import nothing else and keep their numbers; everything here is read on the main thread or in Node.
+// The comparator Worker loads abi.js, execute.js, worker-entry.js and constants/worker.js only (hosts serve exactly
+// those files to it), so its numbers are named in constants/worker.ts; everything here is read on the main thread or in
+// Node.
 
 // Host options (host.ts, node.ts)
 

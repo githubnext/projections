@@ -15,7 +15,7 @@ import {stepProgress, type ScheduledStep} from '../timeline.js'
 import type {Tone} from '../tone.js'
 import {surfaceMark} from '../surfaces.js'
 import {LineLimitedText} from './line-limit.js'
-import {tableHeadingLines} from '../constants.js'
+import {tableHeadingLines} from '../constants/react.js'
 
 /** One column of a `DataTable`: its heading, what its cells show and how it sorts. */
 export interface DataTableColumn<T> extends SortableColumn<T> {

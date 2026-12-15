@@ -173,7 +173,11 @@ jobs" rather than "7 jobs +7". The figures then count the side that has it,
 without changes. A subject absent on both sides, or in a single extraction,
 leads with "Not in either revision" or "Not in this revision". The lead names no
 file, so the viewer shows it too, and it always stays in the bar rather than the
-"…" popover. PNG snapshots draw the same bar.
+"…" popover. PNG snapshots draw the same bar, for their static medium
+(`ProjectionOptions.medium`): nothing in it can be pressed, so its figures are
+text rather than toggles, it wraps rather than collapse into "…", and what the
+Changes scope hides is one more figure ("60 unchanged items hidden"), without
+Show all.
 
 Renderer facts appear right after kind counts—either domain findings
 (`2 breaking changes`, `1 newly enforced`, `3 to replace`) or non-kind measures

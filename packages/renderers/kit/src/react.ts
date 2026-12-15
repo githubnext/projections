@@ -26,6 +26,7 @@ export {
   usePaintHold,
   useSelectable,
   useMedium,
+  Interactive,
   HeldPane,
   useHeldPane,
   Comparing,

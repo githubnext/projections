@@ -58,6 +58,16 @@ handshake by sending `ready`.
   controls that only act and keeps text readable at the size it opens at. Absent
   or `interactive`, the view is live. The SDK marks a static frame's document
   root `data-medium="static"`, and kit renderers read it with `useMedium()`.
+  Declare a control that only acts once, where it is defined, with the React
+  SDK's `Interactive` (the kit exports it too):
+  `<Interactive still={<span>28 unchanged packages</span>}>…</Interactive>`
+  draws the control in a live view and, in a static one, its static form (what
+  it says, without the call to act) or nothing. It chooses as it renders, so the
+  layout is the medium's own. It wraps SVG as readily as HTML, and a renderer
+  without the kit provides the medium around what it draws with
+  `<Medium value={environment.medium ?? 'interactive'}>`. The host's own chrome
+  uses it the same way: Show all and the summary bar's "…" aren't drawn in an
+  image.
 - `hover` * relays the hovered entity (`id` or `null`) from any pane.
 - `scroll` * asks a container to scroll to `x`, `y` (CSS px), with an optional
   `key`, to mirror another pane.

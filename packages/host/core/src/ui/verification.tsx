@@ -2,6 +2,7 @@ import {useId, useMemo, useState} from 'react'
 import {exceptionAdvice} from '@githubnext/projections-schemas'
 import {ListChecks, ShieldAlert, ShieldCheck} from 'lucide-react'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
+import {Interactive} from '@githubnext/projections-renderer-sdk/react'
 import type {ProjectionController} from '../projection.js'
 import {rowTitles, type Row} from '../model.js'
 import {sameSummaryFilter} from '../summary.js'
@@ -23,7 +24,7 @@ import {
 import {Popover, PopoverContent, PopoverTrigger} from './components/popover.js'
 import {Prose} from './prose.js'
 import {cn} from './lib/utils.js'
-import {figureButton} from './summary-button.js'
+import {figureButton, figureStill} from './summary-button.js'
 
 const subheading = 'pj:text-xs pj:font-semibold pj:text-muted-foreground'
 
@@ -253,7 +254,8 @@ export function verificationFitKey(p: ProjectionController): string {
  * The verification's figure at the summary bar's end: "2 rule violations", a toggle that shows only the items that
  * break a rule, and beside it a button that opens the whole verification (`VerificationPanel`). Without violating
  * items, that button alone says how the rules stand ("Rules pass", "1 rule inconclusive"), unless the toggle is on:
- * then it stays, pressed, so the filter can be turned off.
+ * then it stays, pressed, so the filter can be turned off. In a static medium both are text: the violations, or how the
+ * rules stand, with nothing that opens the verification (`Interactive`).
  */
 export function VerificationFigure({projection: p}: {projection: ProjectionController}) {
   const [open, setOpen] = useState(false)
@@ -278,46 +280,67 @@ export function VerificationFigure({projection: p}: {projection: ProjectionContr
   return (
     <span data-summary-fixed="" data-verification={v.enforcement} className="pj:flex pj:shrink-0 pj:items-center">
       {filterable && (
-        <button
-          type="button"
-          className={cn(figureButton, 'ph-violations-toggle pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')}
-          aria-pressed={pressed}
-          title={pressed ? 'Show every item' : 'Show only the items that break a structural rule'}
-          data-violations={v.violations}
-          onClick={() => p.setSummaryFilter(pressed ? null : violationsFilter)}
+        <Interactive
+          still={
+            <span className={cn(figureStill, 'pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')} data-violations={v.violations}>
+              <ShieldAlert aria-hidden="true" />
+              <span className="ph-cap">{violationsText(v.violations)}</span>
+            </span>
+          }
         >
-          <ShieldAlert aria-hidden="true" />
-          <span className="ph-cap">{violationsText(v.violations)}</span>
-        </button>
-      )}
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
           <button
             type="button"
-            className={cn(figureButton, 'ph-verification-open pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')}
-            aria-label={filterable ? 'Structural rules' : `Structural rules: ${status}`}
-            title="Structural rules"
+            className={cn(figureButton, 'ph-violations-toggle pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')}
+            aria-pressed={pressed}
+            title={pressed ? 'Show every item' : 'Show only the items that break a structural rule'}
+            data-violations={v.violations}
+            onClick={() => p.setSummaryFilter(pressed ? null : violationsFilter)}
           >
-            {filterable ? (
-              <ListChecks aria-hidden="true" />
-            ) : (
-              <>
-                {verificationPasses(v) ? <ShieldCheck aria-hidden="true" /> : <ShieldAlert aria-hidden="true" />}
-                <span className="ph-cap">{status}</span>
-              </>
-            )}
+            <ShieldAlert aria-hidden="true" />
+            <span className="ph-cap">{violationsText(v.violations)}</span>
           </button>
-        </PopoverTrigger>
-        <PopoverContent
-          side="top"
-          align="end"
-          collisionPadding={8}
-          aria-label="Structural rules"
-          className="ph-verification-popover pj:max-h-(--radix-popover-content-available-height) pj:w-auto pj:max-w-[calc(100vw-1rem)] pj:overflow-y-auto pj:p-1"
-        >
-          <VerificationPanel verification={v} showing={showing} />
-        </PopoverContent>
-      </Popover>
+        </Interactive>
+      )}
+      {/* A picture keeps how the rules stand, when the violations toggle doesn't say it, and leaves out what opens them. */}
+      <Interactive
+        still={
+          !filterable && (
+            <span className={cn(figureStill, 'pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')}>
+              {verificationPasses(v) ? <ShieldCheck aria-hidden="true" /> : <ShieldAlert aria-hidden="true" />}
+              <span className="ph-cap">{status}</span>
+            </span>
+          )
+        }
+      >
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className={cn(figureButton, 'ph-verification-open pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')}
+              aria-label={filterable ? 'Structural rules' : `Structural rules: ${status}`}
+              title="Structural rules"
+            >
+              {filterable ? (
+                <ListChecks aria-hidden="true" />
+              ) : (
+                <>
+                  {verificationPasses(v) ? <ShieldCheck aria-hidden="true" /> : <ShieldAlert aria-hidden="true" />}
+                  <span className="ph-cap">{status}</span>
+                </>
+              )}
+            </button>
+          </PopoverTrigger>
+          <PopoverContent
+            side="top"
+            align="end"
+            collisionPadding={8}
+            aria-label="Structural rules"
+            className="ph-verification-popover pj:max-h-(--radix-popover-content-available-height) pj:w-auto pj:max-w-[calc(100vw-1rem)] pj:overflow-y-auto pj:p-1"
+          >
+            <VerificationPanel verification={v} showing={showing} />
+          </PopoverContent>
+        </Popover>
+      </Interactive>
     </span>
   )
 }

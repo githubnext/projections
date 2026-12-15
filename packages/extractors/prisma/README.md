@@ -55,8 +55,8 @@ in documentation comments (`/// @pii`, `/// @audited`), which Prisma keeps with
 what they document. The parser does too: each block, field and enum value has
 the `docs` on the lines just above it (without the `///` and one space), and the
 resolved `Model`, `ModelField` and `Enum` keep them. A run of comments a blank
-line separates from a declaration isn't its. The built-in draws no docs; a pass
-reads them.
+line separates from a declaration isn't its, and a `///` after code on its line
+belongs to that line. The built-in draws no docs; a pass reads them.
 
 ## Passes
 

@@ -62,9 +62,7 @@ fn internal() -> Pass {
 
 /// The conventions on top of the built-in.
 fn compose() -> Passes {
-    defaults()
-        .after(PASS_MODULES, [experimental()])
-        .after(PASS_PARSE, [internal()])
+    defaults().after(PASS_MODULES, [experimental()]).after(PASS_PARSE, [internal()])
 }
 
 fn collect(root: &Path, passes: Passes) -> anyhow::Result<Value> {

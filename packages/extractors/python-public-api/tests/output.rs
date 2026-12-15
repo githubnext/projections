@@ -119,8 +119,16 @@ fn every_fixture_and_input_writes_its_golden_output() {
     let ledgerkit = fixtures().join("ledgerkit");
     check("ledgerkit-v1", &ledgerkit.join("v1"), json!({}));
     check("ledgerkit-v2", &ledgerkit.join("v2"), json!({}));
-    check("ledgerkit-formats", &ledgerkit.join("v2"), json!({"packages": ["ledgerkit.formats"]}));
-    check("ledgerkit-both", &ledgerkit.join("v2"), json!({"packages": ["ledgerkit.formats", "ledgerkit"]}));
+    check(
+        "ledgerkit-formats",
+        &ledgerkit.join("v2"),
+        json!({"packages": ["ledgerkit.formats"]}),
+    );
+    check(
+        "ledgerkit-both",
+        &ledgerkit.join("v2"),
+        json!({"packages": ["ledgerkit.formats", "ledgerkit"]}),
+    );
     check("missing-package", &ledgerkit.join("v2"), json!({"packages": ["missing"]}));
     check("invalid-package-name", &ledgerkit.join("v2"), json!({"packages": ["my-tool"]}));
     check("invalid-empty-package", &ledgerkit.join("v2"), json!({"packages": [""]}));
@@ -134,8 +142,14 @@ fn every_fixture_and_input_writes_its_golden_output() {
     check("no-manifest", &nested, json!({"root": "lib"}));
 
     let cases: [(&str, &[(&str, &str)]); 6] = [
-        ("application", &[("pyproject.toml", "[project]\nname = \"site\"\n"), ("manage.py", "print('hi')\n")]),
-        ("computed-all", &[("pyproject.toml", "[project]\nname = \"dyn\"\n"), ("dyn.py", COMPUTED)]),
+        (
+            "application",
+            &[("pyproject.toml", "[project]\nname = \"site\"\n"), ("manage.py", "print('hi')\n")],
+        ),
+        (
+            "computed-all",
+            &[("pyproject.toml", "[project]\nname = \"dyn\"\n"), ("dyn.py", COMPUTED)],
+        ),
         (
             "binding",
             &[
@@ -147,7 +161,10 @@ fn every_fixture_and_input_writes_its_golden_output() {
             ],
         ),
         ("semantics", &[("pyproject.toml", EDGE), ("edge/__init__.py", SEMANTICS)]),
-        ("long-values", &[("pyproject.toml", EDGE), ("edge/__init__.py", LONG), ("edge/py.typed", "")]),
+        (
+            "long-values",
+            &[("pyproject.toml", EDGE), ("edge/__init__.py", LONG), ("edge/py.typed", "")],
+        ),
         (
             "stubs",
             &[

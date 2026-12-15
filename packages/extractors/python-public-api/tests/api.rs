@@ -4,12 +4,12 @@ use anyhow::Result;
 use projections_extractor_python_api::constants::PYPROJECT;
 use projections_extractor_python_public_api::{ID, collect, programs, relevance, requires_trust};
 use projections_extractor_sdk::Context;
-use serde_json::{Value, json};
-use std::path::Path;
 use projections_extractor_sdk::testing::{self, golden};
 use projections_extractor_sdk::{normalize_extraction, repository_files, spawn_bounded};
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs;
+use std::path::Path;
 use std::path::PathBuf;
 
 fn fixtures() -> PathBuf {

@@ -1,0 +1,63 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "runsOn": [
+          "ubuntu-latest"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "id": "job:build",
+      "kind": "job",
+      "label": "build"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "runsOn": [
+          "ubuntu-latest"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "id": "job:test",
+      "kind": "job",
+      "label": "test"
+    }
+  ],
+  "metadata": {
+    "limitations": [
+      "Declaration graph only: a matrix expands and its values fill names and runners, but other expressions, reusable workflows' own jobs, conditions and runtime scheduling are not evaluated."
+    ],
+    "source": "GitHub Actions workflow declaration",
+    "workflow": ".github/workflows/ci.yml"
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "from": "job:build",
+      "id": "precedes:job%3Abuild:job%3Atest",
+      "kind": "precedes",
+      "to": "job:test"
+    }
+  ],
+  "schema": "dag/v0"
+}

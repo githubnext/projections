@@ -1,0 +1,184 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "events": [
+          {
+            "event": "push"
+          },
+          {
+            "event": "pull_request"
+          }
+        ],
+        "workflow": "Build"
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": "workflow.yml"
+        }
+      ],
+      "id": "trigger:on",
+      "kind": "trigger",
+      "label": "push, pull_request"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "matrix": {
+          "dimensions": [
+            {
+              "key": "os",
+              "values": [
+                "ubuntu-latest",
+                "macos-latest"
+              ]
+            }
+          ],
+          "named": [],
+          "runs": [
+            {
+              "name": "Build packages",
+              "runsOn": [
+                "ubuntu-latest"
+              ],
+              "values": {
+                "os": "ubuntu-latest"
+              }
+            },
+            {
+              "name": "Build packages",
+              "runsOn": [
+                "macos-latest"
+              ],
+              "values": {
+                "os": "macos-latest"
+              }
+            }
+          ]
+        },
+        "name": "Build packages",
+        "runsOn": [
+          "${{ matrix.os }}"
+        ],
+        "steps": {
+          "actions": [],
+          "run": 1,
+          "total": 1
+        }
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": "workflow.yml"
+        }
+      ],
+      "id": "job:build",
+      "kind": "job",
+      "label": "Build packages"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "runsOn": [
+          "ubuntu-latest"
+        ],
+        "steps": {
+          "actions": [],
+          "run": 1,
+          "total": 1
+        }
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": "workflow.yml"
+        }
+      ],
+      "id": "job:lint",
+      "kind": "job",
+      "label": "lint"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "if": "github.ref == 'refs/heads/main'",
+        "uses": "example/workflows/.github/workflows/publish.yml@main"
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": "workflow.yml"
+        }
+      ],
+      "id": "job:publish",
+      "kind": "job",
+      "label": "publish"
+    }
+  ],
+  "metadata": {
+    "limitations": [
+      "Declaration graph only: a matrix expands and its values fill names and runners, but other expressions, reusable workflows' own jobs, conditions and runtime scheduling are not evaluated."
+    ],
+    "source": "GitHub Actions workflow declaration",
+    "workflow": "workflow.yml"
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": "workflow.yml"
+        }
+      ],
+      "from": "trigger:on",
+      "id": "triggers:trigger%3Aon:job%3Abuild",
+      "kind": "triggers",
+      "to": "job:build"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": "workflow.yml"
+        }
+      ],
+      "from": "trigger:on",
+      "id": "triggers:trigger%3Aon:job%3Alint",
+      "kind": "triggers",
+      "to": "job:lint"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": "workflow.yml"
+        }
+      ],
+      "from": "job:build",
+      "id": "precedes:job%3Abuild:job%3Apublish",
+      "kind": "precedes",
+      "to": "job:publish"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": "workflow.yml"
+        }
+      ],
+      "from": "job:lint",
+      "id": "precedes:job%3Alint:job%3Apublish",
+      "kind": "precedes",
+      "to": "job:publish"
+    }
+  ],
+  "schema": "dag/v0"
+}

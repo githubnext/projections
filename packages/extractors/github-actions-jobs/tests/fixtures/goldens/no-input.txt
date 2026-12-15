@@ -1,0 +1,1 @@
+inputs.workflowPath must be a nonempty string

@@ -75,4 +75,22 @@ internal static class Constants
     /// (`Services@23`).
     /// </summary>
     public static readonly char[] GeneratedNameCharacters = ['<', '$', '@'];
+
+    /// <summary>The key of a service registered without one, in its ID (`service:…:unkeyed`) and as it reads.</summary>
+    public const string Unkeyed = "unkeyed";
+
+    /// <summary>A registration that binds its service to an implementation type the container constructs.</summary>
+    public const string TypeRegistration = "type";
+
+    /// <summary>A registration that binds its service to an instance that already exists.</summary>
+    public const string InstanceRegistration = "instance";
+
+    /// <summary>A registration that binds its service to a factory, which is never invoked.</summary>
+    public const string FactoryRegistration = "factory";
+
+    /// <summary>
+    /// The variable naming what the helper reads (`dotnet-public-api`, `dotnet-di` or `efcore-schema`), which the
+    /// extractor sets: an extension that composes a built-in's library is a custom extractor with an ID of its own.
+    /// </summary>
+    public const string ExtractorVariable = "PROJECTIONS_DOTNET_EXTRACTOR";
 }

@@ -1,0 +1,70 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "type": "TelemetryHost:TelemetryHost.Greeter"
+      },
+      "evidence": [],
+      "id": "implementation:TelemetryHost:TelemetryHost.Greeter",
+      "kind": "implementation",
+      "label": "TelemetryHost.Greeter"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "key": "unkeyed",
+        "type": "TelemetryHost:TelemetryHost.IGreeter"
+      },
+      "evidence": [],
+      "id": "service:TelemetryHost:TelemetryHost.IGreeter:unkeyed",
+      "kind": "service",
+      "label": "TelemetryHost.IGreeter"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "implementation": "TelemetryHost:TelemetryHost.Greeter",
+        "keyed": false,
+        "lifetime": "Singleton",
+        "registrationKind": "type"
+      },
+      "evidence": [],
+      "id": "service:TelemetryHost:TelemetryHost.IGreeter:unkeyed:registration:TelemetryHost:TelemetryHost.Greeter",
+      "kind": "registration",
+      "label": "IGreeter: Greeter"
+    }
+  ],
+  "metadata": {
+    "limitations": [
+      "Factory registrations are recorded, not invoked. Instance state is not serialized. Registration ordinal is scoped to service type and key.",
+      "Constructor dependencies are derived by applying the container's own constructor selection to type registrations; factory, instance and open generic registrations contribute no dependency edges."
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "service:TelemetryHost:TelemetryHost.IGreeter:unkeyed:registration:TelemetryHost:TelemetryHost.Greeter",
+      "id": "edge:implements:[\"service:TelemetryHost:TelemetryHost.IGreeter:unkeyed:registration:TelemetryHost:TelemetryHost.Greeter\",\"implementation:TelemetryHost:TelemetryHost.Greeter\"]",
+      "kind": "implements",
+      "to": "implementation:TelemetryHost:TelemetryHost.Greeter"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 0
+      },
+      "from": "service:TelemetryHost:TelemetryHost.IGreeter:unkeyed",
+      "id": "edge:registration:[\"service:TelemetryHost:TelemetryHost.IGreeter:unkeyed\",\"service:TelemetryHost:TelemetryHost.IGreeter:unkeyed:registration:TelemetryHost:TelemetryHost.Greeter\"]",
+      "kind": "registration",
+      "to": "service:TelemetryHost:TelemetryHost.IGreeter:unkeyed:registration:TelemetryHost:TelemetryHost.Greeter"
+    }
+  ],
+  "schema": "architecture/v0",
+  "vocabularies": [
+    "dependency-injection/v0"
+  ]
+}

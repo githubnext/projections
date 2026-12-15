@@ -9,6 +9,7 @@ import {
   MEMORY_EXPORT,
   PAGE_BYTES,
 } from './abi.js'
+import {packedHalfBits, packedLowMask, packedResultBits} from './constants/worker.js'
 
 export interface ExecuteRequest {
   /** The module: the rules interpreter, or a test's module speaking its ABI. */
@@ -65,10 +66,10 @@ export function executeBytes(request: ExecuteRequest): Uint8Array {
       new Uint8Array(own.buffer, start, length).set(bytes)
       return [pointer, length]
     }
-    const packed = BigInt.asUintN(64, compare(...write(request.input)))
+    const packed = BigInt.asUintN(packedResultBits, compare(...write(request.input)))
     checkMemory()
-    const outputStart = Number(packed >> 32n)
-    const outputLength = Number(packed & 0xffff_ffffn)
+    const outputStart = Number(packed >> packedHalfBits)
+    const outputLength = Number(packed & packedLowMask)
     if (outputLength > request.maxOutputBytes) errors.outputTooLarge(outputLength, request.maxOutputBytes)
     if (outputStart + outputLength > own.buffer.byteLength) {
       errors.invalidReturn(

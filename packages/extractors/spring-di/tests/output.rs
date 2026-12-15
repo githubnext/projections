@@ -8,6 +8,7 @@
 //! (timestamps, process IDs) is their diagnostics, so only their extraction or failure is pinned.
 
 use projections_extractor_sdk::{Context, Failure, Output, testing};
+use projections_extractor_spring_beans::{Model, Options, VOCABULARY, analyze, compose, defaults};
 use projections_extractor_spring_di::{ID, collect};
 use serde_json::{Value, json};
 use std::fs;
@@ -324,7 +325,43 @@ fn native_case(name: &str, overlays: &[&str], inputs: Value) {
     }
     let cx = Context::new(ID, testing::request(&root, definition(inputs), true)).unwrap();
     check(name, &cx, &root, false);
+    if name == MODELED {
+        let options = Options::read(&cx).unwrap().unwrap();
+        let model = analyze(&cx, &options).unwrap();
+        golden(
+            &goldens().join(format!("{name}.model.json")),
+            &pretty(&serde_json::to_value(model).unwrap()),
+        );
+    }
     let _ = fs::remove_dir_all(&root);
+}
+
+/// The native case whose bean model, as the helper writes it, is pinned beside its extraction (`<name>.model.json`),
+/// so the passes' drawing of it is checked without a JDK.
+const MODELED: &str = "gradle";
+
+fn pretty(value: &Value) -> String {
+    format!("{}\n", serde_json::to_string_pretty(value).unwrap())
+}
+
+/// The default passes draw the pinned bean model of the fixture application as the built-in drew it, byte for byte.
+#[test]
+fn the_default_passes_draw_the_pinned_bean_model() {
+    let model: Model = serde_json::from_str(&fs::read_to_string(goldens().join(format!("{MODELED}.model.json"))).unwrap()).unwrap();
+    let root = fixtures();
+    let cx = testing::trusted(&root, definition(json!({"project": "app"})));
+    let extraction = testing::extract(&cx, |cx| {
+        let options = Options::read(cx)?.expect("the fixture application");
+        let mut extraction = compose(model, options, &defaults())?;
+        extraction["vocabularies"] = json!([VOCABULARY]);
+        Ok(extraction)
+    })
+    .unwrap();
+    let expected = fs::read_to_string(goldens().join(format!("{MODELED}.json"))).unwrap();
+    assert!(
+        pretty(&extraction) == expected,
+        "the passes draw {MODELED}.model.json differently from {MODELED}.json"
+    );
 }
 
 #[test]

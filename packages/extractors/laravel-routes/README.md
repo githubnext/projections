@@ -103,6 +103,49 @@ can't afford.
   `path`, `registration` and the route `files` read, each `registered` or not),
   `unresolved` (their count) and `limitations`.
 
+## Extending
+
+A `Route::macro` of your own, such as `Route::healthCheck()` for the route every
+service has or `Route::tenantResource('invoices', InvoiceController::class)` for
+a resource under the tenant's prefix, is listed as unresolved: only running the
+application would define it. Teach the reader the macro instead, as the PHP a
+call to it stands for, defined by a pass of your own before `read`. The
+extension is a custom extractor: a small Rust program that runs the library's
+`main` with the default composition and your pass. It draws every route the
+built-in draws, under the same IDs, plus your macros' routes, each read in the
+call's group and at its line:
+
+```rust
+use projections_extractor_laravel_routing::{Macro, PASS_READ, Pass, defaults};
+
+fn main() -> std::process::ExitCode {
+    let macros = Pass::new("macros", |routing| {
+        // `Route::healthCheck()` stands for one route, in the group it is in.
+        routing.macros.define(
+            "healthCheck",
+            Macro::new(|_| Ok("Route::get('/up', \\App\\Http\\Controllers\\HealthController::class)->name('health');".into())),
+        );
+        Ok(())
+    });
+    projections_extractor_laravel_routing::main(defaults().before(PASS_READ, [macros]))
+}
+```
+
+```json
+{
+  "id": "routes",
+  "extractor": {
+    "command": ["cargo", "run", "--quiet", "--manifest-path", "tools/routes/Cargo.toml"],
+    "sources": ["tools/routes"]
+  },
+  "renderer": "api"
+}
+```
+
+The [`laravel-routing` README](../laravel-routing/README.md) describes the core
+(`read_application`, `Route`, `Macros` and what a macro is given), the passes,
+and the complete example its extension conformance test runs.
+
 ## Tests
 
 ```sh
@@ -114,3 +157,5 @@ revisions, and `tests/fixtures/legacy` a Laravel 10 application registered by
 its `RouteServiceProvider`. The `api` renderer's `laravel` scenario fixtures are
 the helpdesk's extractions; regenerate them with
 `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-laravel-routes`.
+`tests/output.rs` pins the extraction (or failure) and diagnostics for each
+fixture and input in `tests/fixtures/goldens`, byte for byte.

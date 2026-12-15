@@ -2,16 +2,21 @@
 //! changes with their modifiers, the indexes and foreign keys it adds, and what it drops and renames.
 
 use crate::columns::{self, Value as Arg};
-use crate::migration::Reader;
+use crate::migration::{MAX_DEPTH, Reader};
 use crate::state::{Column, ForeignKey, Index, Origin, State, Table, index_name};
 use projections_extractor_php_support::laravel::plural;
-use projections_extractor_php_support::{Expr, ExprKind, Function, Link, Literal, Root, Stmt, StmtKind, bind, chain};
+use projections_extractor_php_support::{
+    Expr, ExprKind, Function, Link, Literal, Macro, MacroCall, Root, Stmt, StmtKind, bind, chain, parse,
+};
 use serde_json::{Value, json};
 
 mod commands;
 mod definitions;
 use commands::*;
 use definitions::*;
+
+/// The variable a Blueprint macro's PHP calls the Blueprint.
+const MACRO_BLUEPRINT: &str = "table";
 
 /// What the callback does to the table as a whole, applied once it has run.
 #[derive(Default)]
@@ -220,6 +225,56 @@ fn command(reader: &mut Reader, state: &mut State, table: &mut Table, variable: 
             table.options.insert("temporary".into(), json!(true));
         }
         "create" => {}
-        _ => fail(reader, state, "a Blueprint method Projections doesn't apply"),
+        _ => match reader.macros.get(first.name) {
+            Some(expand) if calls.links.len() == 1 => expand_macro(reader, state, table, expand, &first, expr, effects),
+            Some(_) => fail(reader, state, "calls a method on what a macro adds"),
+            None => fail(reader, state, "a Blueprint method Projections doesn't apply"),
+        },
     }
+}
+
+/// A team's `Blueprint::macro` call: what its macro `expand` expands `link`'s call to, applied to the table with the
+/// Blueprint as `$table`, at the call's line. What it can't apply is listed as unresolved there.
+fn expand_macro(
+    reader: &mut Reader,
+    state: &mut State,
+    table: &mut Table,
+    expand: &Macro,
+    link: &Link,
+    expr: &Expr,
+    effects: &mut Effects,
+) {
+    let call = MacroCall {
+        name: link.name,
+        arguments: link
+            .args
+            .iter()
+            .map(|arg| reader.source.get(arg.value.span.clone()).unwrap_or_default().to_owned())
+            .collect(),
+        literals: link.args.iter().map(|arg| reader.literal(&arg.value)).collect(),
+    };
+    let source = match expand.expand(&call) {
+        Ok(source) => source,
+        Err(reason) => return reader.unresolved(state, expr, &reason),
+    };
+    let statements = match parse(&source, reader.path) {
+        Ok(statements) => statements,
+        Err(error) => return reader.unresolved(state, expr, &format!("its macro's PHP Projections can't read: {error}")),
+    };
+    if reader.depth >= MAX_DEPTH {
+        return reader.unresolved(state, expr, "the macro expands to itself");
+    }
+    let mut expanded = Reader {
+        path: reader.path,
+        source: &source,
+        names: reader.names.clone(),
+        variables: reader.variables.clone(),
+        properties: reader.properties.clone(),
+        methods: reader.methods.clone(),
+        connection: reader.connection.clone(),
+        depth: reader.depth + 1,
+        macros: reader.macros,
+        at: Some(reader.at.unwrap_or(expr.line)),
+    };
+    run(&mut expanded, state, table, MACRO_BLUEPRINT, &statements, effects);
 }

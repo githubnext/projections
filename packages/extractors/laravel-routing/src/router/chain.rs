@@ -160,7 +160,11 @@ impl Router<'_> {
                 }
                 // Bindings and macros change how routes resolve their parameters, not the routes.
                 "bind" | "model" | "macro" | "substitutebindings" | "middlewarepriority" => return,
-                _ => return self.unresolved(env, expr, "a Route method Projections doesn't expand", group),
+                _ => match self.macros.get(link.name) {
+                    Some(expand) if rest.is_empty() => return self.expand(env, expand, link, expr, &group.merge(&attributes)),
+                    Some(_) => return self.unresolved(env, expr, "calls a method on what a macro declares", group),
+                    None => return self.unresolved(env, expr, "a Route method Projections doesn't expand", group),
+                },
             }
         }
     }

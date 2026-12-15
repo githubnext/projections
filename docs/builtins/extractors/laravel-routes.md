@@ -132,6 +132,17 @@ are still listed, with the condition as written in the signature.
 
 <!-- end generated: inputs -->
 
+## Extending it with your conventions
+
+The built-in is composable: it is composed from the public
+[`laravel-routing`](../../../packages/extractors/laravel-routing/README.md)
+library. When your routes use `Route::macro`s of your own, such as
+`Route::healthCheck()` for a route every service has, teach the extractor each
+one as the PHP a call to it stands for; it is read in the call's group. You
+write this in a small typed program, run as a custom extractor, without forking
+the built-in; it keeps every route the built-in draws, under the same IDs. See
+[Extending](../../../packages/extractors/laravel-routes/README.md#extending).
+
 ## What a comparison shows
 
 The [`api`](../renderers/api.md) renderer sorts routes by path so all routes for

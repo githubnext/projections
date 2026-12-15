@@ -120,6 +120,18 @@ the changes your migrations make, marked `external`.
 
 <!-- end generated: inputs -->
 
+## Extending it with your conventions
+
+The built-in is composable: it is composed from the public
+[`laravel-database`](../../../packages/extractors/laravel-database/README.md)
+library. When your migrations use `Blueprint::macro`s of your own, such as
+`$table->auditColumns()` for who created and last changed a row, teach the
+extractor each one as the PHP a call to it stands for, with the Blueprint as
+`$table`. You write this in a small typed program, run as a custom extractor,
+without forking the built-in; it keeps every table, column and key the built-in
+draws, under the same IDs. See
+[Extending](../../../packages/extractors/laravel-schema/README.md#extending).
+
 ## What a comparison shows
 
 The [`database`](../renderers/database.md) renderer draws each revision's tables

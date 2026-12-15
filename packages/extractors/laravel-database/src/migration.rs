@@ -5,7 +5,7 @@
 use crate::blueprint;
 use crate::state::{Origin, State, Unresolved};
 use projections_extractor_php_support::{
-    Expr, ExprKind, Function, Literal, Member, Names, Root, Scope, Stmt, StmtKind, bind, chain, parse,
+    Expr, ExprKind, Function, Literal, Macros, Member, Names, Root, Scope, Stmt, StmtKind, bind, chain, parse,
 };
 use std::collections::BTreeMap;
 
@@ -15,7 +15,7 @@ mod facade;
 const SCHEMA: &str = "Illuminate\\Support\\Facades\\Schema";
 const DB: &str = "Illuminate\\Support\\Facades\\DB";
 /// How deeply a migration's methods may call each other before the reader stops following them.
-const MAX_DEPTH: usize = 8;
+pub(crate) const MAX_DEPTH: usize = 8;
 /// The longest an unresolved statement is quoted, in characters.
 const QUOTE_LENGTH: usize = 400;
 
@@ -32,13 +32,17 @@ pub struct Reader<'a> {
     /// The migration's `$connection`, or `""`.
     pub connection: String,
     pub depth: usize,
+    /// The team's `Blueprint::macro`s: a Blueprint method Laravel doesn't have applies what its macro does.
+    pub macros: &'a Macros,
+    /// The line of the macro call being read, which what it expands to is at; `None` outside a macro.
+    pub at: Option<usize>,
 }
 
 impl Reader<'_> {
     pub fn origin(&self, line: usize) -> Origin {
         Origin {
             source: self.path.to_owned(),
-            line,
+            line: self.at.unwrap_or(line),
         }
     }
 
@@ -234,7 +238,8 @@ fn migration_class(statements: &[Stmt]) -> Option<&projections_extractor_php_sup
 }
 
 /// Applies the migration at `path` to `state`; an error only when PHP's lexer can't read the file.
-pub fn apply(state: &mut State, path: &str, source: &str) -> anyhow::Result<()> {
+/// Applies the migration at `path`, whose contents are `source`, to `state`, with the team's Blueprint `macros`.
+pub fn apply(state: &mut State, path: &str, source: &str, macros: &Macros) -> anyhow::Result<()> {
     let statements = parse(source, path)?;
     let Some(class) = migration_class(&statements) else {
         state.unresolved.push(Unresolved {
@@ -257,6 +262,8 @@ pub fn apply(state: &mut State, path: &str, source: &str) -> anyhow::Result<()> 
         methods: BTreeMap::new(),
         connection: String::new(),
         depth: 0,
+        macros,
+        at: None,
     };
     for member in &class.members {
         match member {

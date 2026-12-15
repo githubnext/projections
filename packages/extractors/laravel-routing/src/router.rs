@@ -7,12 +7,14 @@ use crate::middleware::Middlewares;
 use crate::resources::{self, Names as ResourceNames, Resource};
 use crate::route::{Action, Group, Route, Unresolved, join_paths};
 use projections_extractor_php_support::{
-    Chain, Expr, ExprKind, Function, Link, Literal, Member, Names, Root, Scope, Stmt, StmtKind, bind, chain, normalize, parse,
+    Chain, Expr, ExprKind, Function, Link, Literal, Macro, MacroCall, Macros, Member, Names, Root, Scope, Stmt, StmtKind, bind, chain,
+    normalize, parse,
 };
 use std::collections::BTreeMap;
 
 mod chain;
 mod groups;
+mod macros;
 mod modifiers;
 mod resource_modifiers;
 mod routes;
@@ -72,6 +74,8 @@ pub struct Router<'r> {
     /// The application's directory: `""` or ending in `/`.
     pub root: String,
     read: &'r dyn Fn(&str) -> Option<String>,
+    /// The team's `Route::macro`s: a `Route::` method Laravel doesn't have expands to what its macro does.
+    macros: &'r Macros,
     pub out: Read,
     /// The files being read, innermost last.
     stack: Vec<String>,
@@ -81,10 +85,11 @@ pub struct Router<'r> {
 }
 
 impl<'r> Router<'r> {
-    pub fn new(root: &str, read: &'r dyn Fn(&str) -> Option<String>) -> Self {
+    pub fn new(root: &str, read: &'r dyn Fn(&str) -> Option<String>, macros: &'r Macros) -> Self {
         Router {
             root: root.to_owned(),
             read,
+            macros,
             out: Read::default(),
             stack: Vec::new(),
             patterns: BTreeMap::new(),

@@ -29,7 +29,7 @@ fn golden(path: &Path, actual: &str) {
 /// Pins what collecting `root` with `inputs` writes: the extraction as `<name>.json` (or the failure as `<name>.txt`),
 /// and its diagnostics as `<name>.diagnostics.txt` when it has any.
 fn check(name: &str, root: &Path, inputs: Value) {
-    let goldens = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/goldens");
+    let goldens = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/goldens");
     fs::create_dir_all(&goldens).unwrap();
     let root = root.canonicalize().unwrap();
     let files = repository_files(&root).unwrap();

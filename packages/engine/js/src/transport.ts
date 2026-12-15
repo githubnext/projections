@@ -1,6 +1,7 @@
 // What every engine transport shares, on the main thread and in the engine Worker: its limits, its errors, the
 // default comparator it runs and the digest that names a module.
 import type {Diagnostic} from '@githubnext/projections-schemas'
+import {byteLimitsMib, bytesPerMebibyte, countLimits, hexRadix} from './constants/worker.js'
 
 /**
  * The engine's enforced ceilings, shared by every transport: counts per extraction, `extractionDepth` in JSON levels
@@ -10,19 +11,19 @@ import type {Diagnostic} from '@githubnext/projections-schemas'
  * not a latency or memory guarantee.
  */
 export const limits = Object.freeze({
-  entities: 250_000,
-  relationships: 500_000,
-  extractionDepth: 50,
-  extractionBytes: 128 * 1024 * 1024,
-  artifactBytes: 320 * 1024 * 1024,
-  requestBytes: 641 * 1024 * 1024,
-  responseBytes: 384 * 1024 * 1024,
-  comparatorInputBytes: 320 * 1024 * 1024,
+  entities: countLimits.entities,
+  relationships: countLimits.relationships,
+  extractionDepth: countLimits.extractionDepth,
+  extractionBytes: byteLimitsMib.extraction * bytesPerMebibyte,
+  artifactBytes: byteLimitsMib.artifact * bytesPerMebibyte,
+  requestBytes: byteLimitsMib.request * bytesPerMebibyte,
+  responseBytes: byteLimitsMib.response * bytesPerMebibyte,
+  comparatorInputBytes: byteLimitsMib.comparatorInput * bytesPerMebibyte,
 })
 
 /** `bytes` in whole mebibytes, for messages: `128 MiB`. */
 export function mib(bytes: number): string {
-  return `${bytes / (1024 * 1024)} MiB`
+  return `${bytes / bytesPerMebibyte} MiB`
 }
 
 /**
@@ -68,13 +69,17 @@ export interface DefaultComparator {
 export async function sha256(bytes: BufferSource): Promise<string> {
   const subtle = (globalThis.crypto as Partial<Crypto> | undefined)?.subtle
   const digest = subtle ? new Uint8Array(await subtle.digest('SHA-256', bytes)) : sha256Bytes(bytesOf(bytes))
-  return `sha256:${[...digest].map(byte => byte.toString(16).padStart(2, '0')).join('')}`
+  return `sha256:${[...digest].map(byte => byte.toString(hexRadix).padStart(2, '0')).join('')}`
 }
 
 function bytesOf(data: BufferSource) {
   return data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
 }
 
+// The SHA-256 fallback below is FIPS 180-4 written out: its round constants (§4.2.2), initial hash value (§5.3.3),
+// rotation and shift amounts (§4.1.2), and block, schedule and padding sizes (§5.1.1, §6.2.2). Its numbers are the
+// standard's, read side by side with it, so they stay literal rather than each being named.
+/* eslint-disable constants/no-bare-numbers -- FIPS 180-4's SHA-256 constants, kept as the standard writes them. */
 const roundConstants = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be,
   0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa,
@@ -138,3 +143,4 @@ export function sha256Bytes(bytes: Uint8Array): Uint8Array {
   for (const [index, value] of hash.entries()) out.setUint32(index * 4, value)
   return digest
 }
+/* eslint-enable constants/no-bare-numbers */

@@ -77,7 +77,7 @@ test('comparator modules must have zero imports, the ABI exports and well-formed
 })
 
 test('browser entries and package root never import native APIs', async () => {
-  for (const name of ['index', 'browser', 'wasm-transport', 'comparator-transport', 'transport', 'worker', 'worker-entry']) {
+  for (const name of ['index', 'browser', 'wasm-transport', 'comparator-transport', 'transport', 'constants/worker', 'worker', 'worker-entry']) {
     const source = await readFile(new URL(`../dist/${name}.js`, import.meta.url), 'utf8')
     assert.doesNotMatch(source, /(?:node:|\.\/native\.js)/u)
   }

@@ -41,6 +41,9 @@ Initialization failure, crashes, malformed replies, and startup/request timeout
 terminate the Worker and reject all pending requests. `timeoutMs` is 30 s by
 default (1 ms–300 s); a request timeout includes its queue wait. Worker script
 and Wasm URLs must satisfy the application's CSP and same-origin/CORS policy.
+The Worker script (`worker-entry.js`) imports `wasm-transport.js`,
+`comparator-transport.js`, `transport.js` and `constants/worker.js`; serve them
+beside it, as the package's `dist/` lays them out.
 
 Both factories return the protocol's `ProjectionEngine`. The native factory is
 synchronous; the browser factory is asynchronous. All operations return

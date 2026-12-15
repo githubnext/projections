@@ -19,21 +19,6 @@
       "count": 3
     }
   },
-  "packages/engine/js/src/comparator-transport.ts": {
-    "constants/no-bare-numbers": {
-      "count": 3
-    }
-  },
-  "packages/engine/js/src/transport.ts": {
-    "constants/no-bare-numbers": {
-      "count": 125
-    }
-  },
-  "packages/engine/js/src/wasm-transport.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
-    }
-  },
   "packages/extractors/typescript-support/src/compiler.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1

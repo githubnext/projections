@@ -4,8 +4,9 @@
 
 use anyhow::{Result, bail};
 
+/// `require path version`, with whether its comment marks it `// indirect`, and its line.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Require {
+pub struct Require {
     pub path: String,
     pub version: String,
     pub indirect: bool,
@@ -14,7 +15,7 @@ pub(crate) struct Require {
 
 /// `replace old [version] => new [version]`: a new without a version is a directory.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Replace {
+pub struct Replace {
     pub old: String,
     pub old_version: Option<String>,
     pub new: String,
@@ -22,8 +23,9 @@ pub(crate) struct Replace {
     pub line: usize,
 }
 
+/// A `go.mod`'s directives the graph reads.
 #[derive(Debug, Default)]
-pub(crate) struct GoMod {
+pub struct GoMod {
     pub module: Option<String>,
     pub go: Option<String>,
     pub toolchain: Option<String>,
@@ -93,7 +95,8 @@ fn indirect(comment: Option<&str>) -> bool {
     comment.is_some_and(|comment| comment == "indirect" || comment.starts_with("indirect;"))
 }
 
-pub(crate) fn parse(text: &str) -> Result<GoMod> {
+/// Reads a `go.mod`: an error names the line of a directive it can't read, or a block never closed.
+pub fn parse(text: &str) -> Result<GoMod> {
     let mut gomod = GoMod::default();
     let mut block: Option<String> = None;
     for (index, raw) in text.lines().enumerate() {

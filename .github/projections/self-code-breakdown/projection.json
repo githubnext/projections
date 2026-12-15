@@ -1,0 +1,35 @@
+{
+  "id": "self-code-breakdown",
+  "title": "Code breakdown",
+  "description": "The open-source project's lines of code per area (each crate and npm package): product, test or other (fixtures, docs, generated, tooling, examples), and how much product code is proved by Verus, mutation-checked or property-tested. A comparison shows where a change adds product, tests or proofs.",
+  "extractor": {
+    "command": ["node", ".github/projections/self-code-breakdown/extract.mjs"],
+    "sources": [
+      ".github/projections/self-code-breakdown/areas.mjs",
+      ".github/projections/self-code-breakdown/breakdown.mjs",
+      ".github/projections/self-code-breakdown/classify.mjs",
+      ".github/projections/self-code-breakdown/constants.mjs",
+      ".github/projections/self-code-breakdown/extract.mjs",
+      ".github/projections/self-code-breakdown/rust.mjs",
+      ".github/projections/self-code-breakdown/shape.mjs",
+      ".github/projections/self-code-breakdown/verification.mjs"
+    ]
+  },
+  "renderer": {
+    "bundle": ".github/projections/self-code-breakdown/renderer/dist",
+    "sources": [
+      ".github/projections/self-code-breakdown/renderer/src",
+      ".github/projections/self-code-breakdown/renderer/package.json",
+      ".github/projections/self-code-breakdown/renderer/vite.config.ts",
+      ".github/projections/self-code-breakdown/renderer/tsconfig.json"
+    ]
+  },
+  "presentation": {
+    "mode": "diff"
+  },
+  "execution": {
+    "timeoutMs": 60000,
+    "network": false,
+    "determinism": "pure"
+  }
+}

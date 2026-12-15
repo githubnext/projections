@@ -1,6 +1,7 @@
 // A path prefix every route in a list shares, such as Rails' optional `(/locale/:locale)`, shown once on the list
 // rather than on every row, where it uses up the room the rest of each path needs.
 import type {Entity} from '@githubnext/projections-schemas'
+import {parseHttpRoute} from '@githubnext/projections-renderer-kit'
 
 /** A route's label: its verb, a space, and its path (`GET (/locale/:locale)/articles`). */
 const ROUTE_LABEL = /^(\S+) ([/(]\S*)$/u
@@ -76,4 +77,13 @@ export function withoutRoutePrefix(name: string, prefix: string | undefined): st
 export function routeNameUnder(name: string, prefix: string | undefined): string {
   const relative = withoutRoutePrefix(name, prefix)
   return relative === name && prefix !== undefined && ROUTE_LABEL.test(name) ? `${name} (not under ${prefix})` : relative
+}
+
+/**
+ * The request method a row in the Routes section leads its name with (`GET` of `GET /pets`, or of the operation's
+ * property `POST /pets/{petId}/photo.caption`), which it draws as the kit's pill, or none for a name that isn't a
+ * request (a Rails scope, a Phoenix pipeline or forward).
+ */
+export function routeMethod(name: string): string | undefined {
+  return parseHttpRoute(name)?.method
 }

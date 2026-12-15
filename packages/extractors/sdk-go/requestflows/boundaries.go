@@ -7,7 +7,6 @@ package requestflows
 import (
 	"fmt"
 	"go/types"
-	"sort"
 
 	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
 )
@@ -20,6 +19,21 @@ const PassBoundaryReach = "boundary-reach"
 type Boundary struct {
 	System string `json:"system"`
 	Write  bool   `json:"write"`
+	// Category defaults to service for a convention's own systems. Neither it nor Icon changes identity.
+	Category string `json:"category,omitempty"`
+	Icon     string `json:"icon,omitempty"`
+}
+
+// boundaryCategory groups sinks by the kind of system reached, regardless of the client or access mode.
+func boundaryCategory(kind string) string {
+	switch kind {
+	case sinkDatabase, sinkCache, sinkStorage:
+		return kind
+	case sinkHTTP:
+		return "http"
+	default:
+		return "service"
+	}
 }
 
 // ReachPath is the data of a `reaches` relationship: the first path that reaches its boundary, the functions from the
@@ -106,12 +120,18 @@ func BoundaryReachFor(classifyFor func(entry *Entry) Classify) Pass {
 					push(step.lit, []string{entry.Label})
 				}
 			}
-			reached := map[Boundary][]string{}
-			var order []Boundary
+			type crossing struct {
+				boundary Boundary
+				path     []string
+			}
+			reached := map[string]crossing{}
 			reach := func(b Boundary, path []string) {
-				if _, ok := reached[b]; !ok {
-					reached[b] = path
-					order = append(order, b)
+				if b.Category == "" {
+					b.Category = "service"
+				}
+				id := b.ID()
+				if _, ok := reached[id]; !ok {
+					reached[id] = crossing{b, path}
 				}
 			}
 			for len(queue) > 0 {
@@ -120,12 +140,13 @@ func BoundaryReachFor(classifyFor func(entry *Entry) Classify) Pass {
 				for _, key := range sortedKeys(current.facts.sinks) {
 					// Each access on its own: a function that reads and writes a sink reaches both. A client's other
 					// calls (Prepare, Close) count only when it neither reads nor writes.
-					access, system := current.facts.access[key], core.system(core.sinks[key])
+					access, sink := current.facts.access[key], core.sinks[key]
+					system, category := core.system(sink), boundaryCategory(sink.kind)
 					if access[accessWrites] {
-						reach(Boundary{System: system, Write: true}, current.path)
+						reach(Boundary{System: system, Write: true, Category: category}, current.path)
 					}
 					if access[accessReads] || access[accessCalls] && !access[accessWrites] {
-						reach(Boundary{System: system}, current.path)
+						reach(Boundary{System: system, Category: category}, current.path)
 					}
 				}
 				for _, callee := range core.called(current.facts) {
@@ -149,14 +170,13 @@ func BoundaryReachFor(classifyFor func(entry *Entry) Classify) Pass {
 					}
 				}
 			}
-			sort.Slice(order, func(i, j int) bool { return order[i].ID() < order[j].ID() })
-			for _, b := range order {
-				node := Node[Boundary]{ID: b.ID(), Kind: "boundary", Label: b.Label(), Data: b}
+			for _, id := range sortedKeys(reached) {
+				b, path := reached[id].boundary, reached[id].path
+				node := Node[Boundary]{ID: id, Kind: "boundary", Label: b.Label(), Data: b}
 				if err := draw(flow.Graph, node); err != nil {
 					return err
 				}
-				path := reached[b]
-				edge := Edge[ReachPath]{Kind: "reaches", From: entry.ID, To: b.ID(), Data: ReachPath{Via: path[len(path)-1], Path: path}}
+				edge := Edge[ReachPath]{Kind: "reaches", From: entry.ID, To: id, Data: ReachPath{Via: path[len(path)-1], Path: path}}
 				if err := Connect(flow.Graph, edge); err != nil {
 					return err
 				}

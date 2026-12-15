@@ -1,0 +1,363 @@
+//! The core of the `swift-public-api` built-in, public so a team composes its own API conventions on top of it rather
+//! than fork it: the public declarations of a Swift package's modules, with their contract facts, from the compiler's
+//! symbol graphs. It runs the project's own `swift package dump-symbol-graph` (with trust), which builds the package and
+//! writes one symbol graph per module, or imports graphs generated elsewhere (by `swift build -emit-symbol-graph`,
+//! `xcodebuild` or `swift-symbolgraph-extract`).
+//!
+//! The built-in is [`defaults`], a composition of named passes over a [`Database`]: [`PASS_GRAPHS`] reads or dumps the
+//! symbol graphs and chooses the modules, and [`PASS_DECLARATIONS`] converts their public symbols into `api/v0`
+//! declarations. A team's conventions are passes of its own: one before [`PASS_DECLARATIONS`] can leave symbols out of
+//! the API (its underscored or `@_spi` declarations, say) or mark them; one after it can annotate the declarations.
+//! [`main`] runs a composition as an extractor.
+//!
+//! ```no_run
+//! use projections_extractor_swift_api::{PASS_DECLARATIONS, Pass, declared_name, defaults, retain_symbols};
+//!
+//! fn main() -> std::process::ExitCode {
+//!     // Declarations whose names start with an underscore are the package's own, though public.
+//!     let underscored = Pass::new("underscored", |database| {
+//!         retain_symbols(&mut database.graphs, |symbol| !declared_name(symbol).starts_with('_'));
+//!         Ok(())
+//!     });
+//!     projections_extractor_swift_api::main(defaults().before(PASS_DECLARATIONS, [underscored]))
+//! }
+//! ```
+
+mod model;
+mod passes;
+
+pub use model::{Sources, api};
+pub use passes::{PASS_DECLARATIONS, PASS_GRAPHS, Pass, Passes, defaults};
+
+use anyhow::{Context as _, Result, anyhow, bail};
+use projections_extractor_sdk::{Context, Failure, Scratch, canonical, execute, input, parse_json, path, read_file, run, slashed, strings};
+use projections_extractor_swift_support::manifest::dump;
+use serde_json::{Map, Value, json};
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use std::process::ExitCode;
+
+/// The built-in's name, which [`main`] reports its failures under.
+pub const EXTRACTOR: &str = "swift-public-api";
+
+/// The largest symbol graph read.
+const MAX_GRAPH_BYTES: usize = 32 * 1024 * 1024;
+
+/// What passes share: the revision they read, its symbol graphs, the modules to read and where their sources are, and
+/// the entities, relationships and metadata they draw.
+pub struct Database<'c> {
+    /// The extractor's context: the revision's files and the definition's inputs.
+    pub cx: &'c Context,
+    /// The symbol graphs, one per module (and per extended module), by [`PASS_GRAPHS`].
+    pub graphs: Vec<Value>,
+    /// The modules whose declarations are the API, by [`PASS_GRAPHS`].
+    pub modules: BTreeSet<String>,
+    /// Where the package's source files are, for evidence, by [`PASS_GRAPHS`].
+    pub sources: Sources,
+    /// The extraction's entities and relationships, by [`PASS_DECLARATIONS`].
+    pub entities: Vec<Value>,
+    pub relationships: Vec<Value>,
+    /// More metadata of the extraction, beside its ecosystem.
+    pub metadata: Map<String, Value>,
+}
+
+impl<'c> Database<'c> {
+    /// What passes start from for the revision `cx` examines.
+    pub fn new(cx: &'c Context) -> Self {
+        Database {
+            cx,
+            graphs: vec![],
+            modules: BTreeSet::new(),
+            sources: Sources::default(),
+            entities: vec![],
+            relationships: vec![],
+            metadata: Map::new(),
+        }
+    }
+
+    /// The graphs pass: the symbol graphs `inputs.symbolGraphPath` holds, or those `swift package dump-symbol-graph`
+    /// writes for the package (with trust), and the modules to read: `inputs.modules`, else the imported graphs'
+    /// modules or the package's library products' targets. A revision without the package or the graphs has none.
+    pub fn read_graphs(&mut self) -> Result<()> {
+        let cx = self.cx;
+        let (root, definition) = (cx.root(), cx.definition());
+        let imported = definition["inputs"].get("symbolGraphPath").is_some();
+        let package = input(definition, "packagePath", Some("."))?;
+        let declared = if imported {
+            input(definition, "symbolGraphPath", None)?
+        } else {
+            package
+        };
+        let manifest = if package == "." {
+            "Package.swift".to_owned()
+        } else {
+            format!("{}/Package.swift", package.trim_end_matches('/'))
+        };
+        // A revision without the package or the graphs (before they were added) has no API.
+        if !cx.subject_exists(if imported { declared } else { manifest.as_str() })? {
+            return Ok(());
+        }
+        let requested = match definition["inputs"].get("modules") {
+            Some(modules) => Some(strings(modules, "inputs.modules")?.into_iter().collect::<BTreeSet<_>>()),
+            None => None,
+        };
+        let (graphs, modules, absolute) = if imported {
+            let graphs = revision_graphs(cx, declared)?;
+            let modules = requested.unwrap_or_else(|| {
+                graphs
+                    .iter()
+                    .filter_map(|graph| graph["module"]["name"].as_str().map(str::to_owned))
+                    .collect()
+            });
+            (graphs, modules, None)
+        } else {
+            let directory = canonical(&path(root, package, false, false)?)?;
+            let (graphs, libraries) = dumped(cx, definition, &directory, requested.as_ref())?;
+            (graphs, requested.unwrap_or(libraries), Some(slashed(&directory)))
+        };
+        let base = if imported { "." } else { package };
+        (self.graphs, self.modules) = (graphs, modules);
+        self.sources = Sources {
+            absolute,
+            base: base.to_owned(),
+        };
+        Ok(())
+    }
+
+    /// The declarations pass: each module's public symbols as declarations, with their contract facts.
+    pub fn declare(&mut self) -> Result<()> {
+        let extraction = api(&self.graphs, &self.modules, &self.sources)?;
+        for (key, items) in [("entities", &mut self.entities), ("relationships", &mut self.relationships)] {
+            items.extend(extraction[key].as_array().into_iter().flatten().cloned());
+        }
+        Ok(())
+    }
+}
+
+/// The relationships whose source can't be part of the API without their target: a member and its type, an extension
+/// and the type it extends, a requirement and its protocol, a default implementation and the requirement it implements.
+const DEPENDENT: [&str; 5] = [
+    "memberOf",
+    "extensionTo",
+    "requirementOf",
+    "optionalRequirementOf",
+    "defaultImplementationOf",
+];
+
+/// A symbol's or a relationship end's precise identifier.
+fn usr(value: &Value) -> Option<&str> {
+    value.as_str().or_else(|| value["identifier"]["precise"].as_str())
+}
+
+/// Leaves out of `graphs` the symbols `keep` rejects, in any graph, and what can't be part of the API without them:
+/// their members, extensions and requirements, and the default implementations of a rejected requirement (which would
+/// otherwise stand in its place). Every relationship from or to one left out is dropped, in every graph. A pass before
+/// [`PASS_DECLARATIONS`] leaves symbols out of the API with it.
+pub fn retain_symbols(graphs: &mut [Value], mut keep: impl FnMut(&Value) -> bool) {
+    let mut removed: BTreeSet<String> = graphs
+        .iter()
+        .flat_map(|graph| graph["symbols"].as_array().into_iter().flatten())
+        .filter(|symbol| !keep(symbol))
+        .filter_map(|symbol| usr(symbol).map(str::to_owned))
+        .collect();
+    loop {
+        let dependents: Vec<String> = graphs
+            .iter()
+            .flat_map(|graph| graph["relationships"].as_array().into_iter().flatten())
+            .filter(|relationship| relationship["kind"].as_str().is_some_and(|kind| DEPENDENT.contains(&kind)))
+            .filter(|relationship| usr(&relationship["target"]).is_some_and(|target| removed.contains(target)))
+            .filter_map(|relationship| usr(&relationship["source"]).map(str::to_owned))
+            .filter(|source| !removed.contains(source))
+            .collect();
+        if dependents.is_empty() {
+            break;
+        }
+        removed.extend(dependents);
+    }
+    for graph in graphs {
+        if let Some(symbols) = graph["symbols"].as_array_mut() {
+            symbols.retain(|symbol| usr(symbol).is_none_or(|id| !removed.contains(id)));
+        }
+        if let Some(relationships) = graph["relationships"].as_array_mut() {
+            relationships.retain(|relationship| {
+                ["source", "target"]
+                    .iter()
+                    .all(|end| usr(&relationship[*end]).is_none_or(|id| !removed.contains(id)))
+            });
+        }
+    }
+}
+
+/// The name a symbol declares, its path's last component: `_Storage` for `Box._Storage`. A symbol's title can be
+/// qualified, so a convention about names reads this.
+pub fn declared_name(symbol: &Value) -> &str {
+    symbol["pathComponents"]
+        .as_array()
+        .and_then(|path| path.last())
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+}
+
+/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
+    let mut database = Database::new(cx);
+    for pass in &passes.0 {
+        pass.run(&mut database)?;
+    }
+    let mut metadata = database.metadata;
+    metadata.insert("ecosystem".into(), json!("swift"));
+    Ok(projections_extractor_sdk::extraction(
+        "api/v0",
+        database.entities,
+        database.relationships,
+        Some(Value::Object(metadata)),
+    ))
+}
+
+/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// [`projections_extractor_sdk::main`]).
+pub fn main(passes: Passes) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+}
+
+/// Runs `swift package dump-symbol-graph` for the package in `directory` and
+/// reads every graph it wrote, with the targets of the package's library
+/// products (from `swift package dump-package`). A run that fails after writing
+/// the graphs of every module the extraction reads (`requested`, else the library
+/// targets) still counts, with the failure as a warning: on Linux SwiftPM can't
+/// emit graphs for the test modules it synthesizes, and exits 1 for that alone.
+fn dumped(
+    cx: &Context,
+    definition: &Value,
+    directory: &Path,
+    requested: Option<&BTreeSet<String>>,
+) -> Result<(Vec<Value>, BTreeSet<String>)> {
+    cx.require_trust()?;
+    let swift = input(definition, "swiftPath", Some("swift"))?.to_owned();
+    let mut private = None;
+    let scratch = match definition["inputs"].get("scratchPath") {
+        Some(_) => path(directory, input(definition, "scratchPath", None)?, false, true)?,
+        None => private.insert(Scratch::temporary("symbolgraph")?).0.clone(),
+    };
+    let package = |command: &[&str]| -> Vec<String> {
+        let mut argv = vec![
+            swift.clone(),
+            "package".into(),
+            "--package-path".into(),
+            directory.to_string_lossy().into_owned(),
+        ];
+        argv.extend(["--scratch-path".into(), scratch.to_string_lossy().into_owned()]);
+        if directory.join("Package.resolved").is_file() {
+            argv.push("--force-resolved-versions".into());
+        }
+        argv.extend(command.iter().map(|part| (*part).to_owned()));
+        argv
+    };
+    let manifest = dump::read(&run(cx, directory, package(&["dump-package"]), None, BTreeMap::new())?)?;
+    let libraries: BTreeSet<String> = manifest
+        .products
+        .iter()
+        .filter(|product| product.kind == "library")
+        .flat_map(|product| product.targets.iter().cloned())
+        .collect();
+    let dumped = execute(
+        cx,
+        directory,
+        package(&[
+            "dump-symbol-graph",
+            "--skip-synthesized-members",
+            "--minimum-access-level",
+            "public",
+            "--skip-inherited-docs",
+        ]),
+        None,
+        BTreeMap::new(),
+        true,
+    );
+    // Only a private build directory is fresh, so only its graphs are this run's.
+    let (output, failure) = match dumped {
+        Ok(output) => (output, None),
+        Err(error) if private.is_some() => match error.chain().find_map(|cause| cause.downcast_ref::<Failure>()) {
+            Some(failure) => (String::from_utf8_lossy(&failure.stdout).into_owned(), Some(error)),
+            None => return Err(error),
+        },
+        Err(error) => return Err(error),
+    };
+    let written = output
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("Files written to "))
+        .map(PathBuf::from);
+    let read = written
+        .or_else(|| find(&scratch))
+        .ok_or_else(|| anyhow!("`swift package dump-symbol-graph` wrote no symbol graphs"))
+        .and_then(|folder| graphs(&folder));
+    let Some(failure) = failure else {
+        return Ok((read?, libraries));
+    };
+    let Ok(graphs) = read else {
+        return Err(failure);
+    };
+    let written: BTreeSet<&str> = graphs.iter().filter_map(|graph| graph["module"]["name"].as_str()).collect();
+    let wanted = requested.unwrap_or(&libraries);
+    if wanted.is_empty() || !wanted.iter().all(|module| written.contains(module.as_str())) {
+        return Err(failure);
+    }
+    cx.diagnose(&format!(
+        "warning: `swift package dump-symbol-graph` failed but wrote the symbol graphs of {}: {failure:#}",
+        wanted.iter().cloned().collect::<Vec<_>>().join(", ")
+    ));
+    Ok((graphs, libraries))
+}
+
+/// The `symbolgraph` folder under a build directory.
+fn find(scratch: &Path) -> Option<PathBuf> {
+    fs::read_dir(scratch)
+        .ok()?
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path().join("symbolgraph"))
+        .find(|folder| folder.is_dir())
+}
+
+/// The `*.symbols.json` files directly in the revision's `folder`, read through
+/// the revision's files: an ignored or untracked graph beside them is not
+/// part of the revision, so it never changes the API.
+fn revision_graphs(cx: &Context, folder: &str) -> Result<Vec<Value>> {
+    let prefix = format!("{}/", folder.trim_end_matches('/'));
+    let files: Vec<&String> = cx
+        .files()?
+        .iter()
+        .filter(|file| file.ends_with(".symbols.json") && file.strip_prefix(&prefix).is_some_and(|name| !name.contains('/')))
+        .collect();
+    if files.is_empty() {
+        bail!("{folder} holds no *.symbols.json symbol graphs in the revision");
+    }
+    files
+        .into_iter()
+        .map(|file| {
+            let text = String::from_utf8(cx.read_bytes(file, MAX_GRAPH_BYTES)?).context("A symbol graph isn't UTF-8")?;
+            parse_json(&text).with_context(|| format!("{file} isn't a symbol graph"))
+        })
+        .collect()
+}
+
+/// Every `*.symbols.json` the compiler wrote in `folder`, in name order.
+fn graphs(folder: &Path) -> Result<Vec<Value>> {
+    let mut files: Vec<PathBuf> = fs::read_dir(folder)
+        .with_context(|| format!("Cannot read symbol graphs in {}", folder.display()))?
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .filter(|file| file.to_string_lossy().ends_with(".symbols.json"))
+        .collect();
+    files.sort();
+    if files.is_empty() {
+        bail!("{} holds no *.symbols.json symbol graphs", folder.display());
+    }
+    files
+        .iter()
+        .map(|file| {
+            let text = String::from_utf8(read_file(file, MAX_GRAPH_BYTES)?).context("A symbol graph isn't UTF-8")?;
+            parse_json(&text).with_context(|| format!("{} isn't a symbol graph", file.display()))
+        })
+        .collect()
+}

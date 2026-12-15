@@ -124,7 +124,9 @@ function requestFlows(after) {
       const boundary = `boundary:${slug}:${write ? 'write' : 'call'}`
       if (!boundaries.has(boundary)) {
         boundaries.add(boundary)
-        entities.push({id: boundary, kind: 'boundary', label: `${system} ${write ? 'write' : 'call'}`, data: {system, write}})
+        const {kind} = systems.find(item => item.slug === slug)
+        const category = {'web-service': 'http', 'cloud-service': 'service'}[kind] ?? kind
+        entities.push({id: boundary, kind: 'boundary', label: `${system} ${write ? 'write' : 'call'}`, data: {system, write, category}})
       }
       // The first route's explanation changes in the after revision; the reach itself doesn't.
       const via = after && entry === entries[0] ? 'orders.step02' : 'orders.step01'

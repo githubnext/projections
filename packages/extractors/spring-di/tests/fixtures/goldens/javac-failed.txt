@@ -1,0 +1,2 @@
+Cannot compile the Spring helper against the application's runtime classpath: Extractor tool javac failed: javac exited with exit status: 1: error: invalid source release: 17
+

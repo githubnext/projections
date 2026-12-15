@@ -1,0 +1,2172 @@
+{
+  "entities": [
+    {
+      "data": {
+        "group": "Repository",
+        "languages": ["YAML"],
+        "mutationChecked": 0,
+        "other": 24863,
+        "otherKinds": {"config": 343, "docs": 2058, "generated": 17772, "tooling": 4690},
+        "path": ".",
+        "product": 304,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:.",
+      "kind": "area",
+      "label": "."
+    },
+    {
+      "data": {
+        "group": "Repository",
+        "languages": [],
+        "mutationChecked": 0,
+        "other": 86,
+        "otherKinds": {"tooling": 86},
+        "path": ".agents",
+        "product": 0,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:.agents",
+      "kind": "area",
+      "label": ".agents"
+    },
+    {
+      "data": {
+        "group": "Repository",
+        "languages": [],
+        "mutationChecked": 0,
+        "other": 141,
+        "otherKinds": {"tooling": 141},
+        "path": ".built-ins",
+        "product": 0,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:.built-ins",
+      "kind": "area",
+      "label": ".built-ins"
+    },
+    {
+      "data": {
+        "group": "Repository",
+        "languages": [],
+        "mutationChecked": 0,
+        "other": 125,
+        "otherKinds": {"tooling": 125},
+        "path": ".cargo",
+        "product": 0,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:.cargo",
+      "kind": "area",
+      "label": ".cargo"
+    },
+    {
+      "data": {
+        "group": "Repository",
+        "languages": [],
+        "mutationChecked": 0,
+        "other": 5,
+        "otherKinds": {"tooling": 5},
+        "path": ".config",
+        "product": 0,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:.config",
+      "kind": "area",
+      "label": ".config"
+    },
+    {
+      "data": {
+        "group": "Repository",
+        "languages": [],
+        "mutationChecked": 0,
+        "other": 9692,
+        "otherKinds": {"tooling": 9692},
+        "path": ".github",
+        "product": 0,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:.github",
+      "kind": "area",
+      "label": ".github"
+    },
+    {
+      "data": {
+        "group": "Repository",
+        "languages": [],
+        "mutationChecked": 0,
+        "other": 75,
+        "otherKinds": {"assets": 7, "docs": 68},
+        "path": "brand",
+        "product": 0,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:brand",
+      "kind": "area",
+      "label": "brand"
+    },
+    {
+      "data": {
+        "group": "Repository",
+        "languages": [],
+        "mutationChecked": 0,
+        "other": 310,
+        "otherKinds": {"docs": 310},
+        "path": "changelog.d",
+        "product": 0,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:changelog.d",
+      "kind": "area",
+      "label": "changelog.d"
+    },
+    {
+      "data": {
+        "group": "Repository",
+        "languages": ["YAML"],
+        "mutationChecked": 0,
+        "other": 13,
+        "otherKinds": {"docs": 13},
+        "path": "comment",
+        "product": 58,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:comment",
+      "kind": "area",
+      "label": "comment"
+    },
+    {
+      "data": {
+        "group": "Repository",
+        "languages": ["YAML"],
+        "mutationChecked": 0,
+        "other": 18,
+        "otherKinds": {"docs": 18},
+        "path": "compare",
+        "product": 112,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:compare",
+      "kind": "area",
+      "label": "compare"
+    },
+    {
+      "data": {
+        "group": "Repository",
+        "languages": [],
+        "mutationChecked": 0,
+        "other": 58602,
+        "otherKinds": {"docs": 58457, "generated": 145},
+        "path": "docs",
+        "product": 0,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:docs",
+      "kind": "area",
+      "label": "docs"
+    },
+    {
+      "data": {
+        "group": "Examples",
+        "languages": [],
+        "mutationChecked": 0,
+        "other": 31,
+        "otherKinds": {"examples": 31},
+        "path": "examples/ci",
+        "product": 0,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:examples/ci",
+      "kind": "area",
+      "label": "ci"
+    },
+    {
+      "data": {
+        "group": "Examples",
+        "languages": [],
+        "mutationChecked": 0,
+        "other": 936,
+        "otherKinds": {"examples": 936},
+        "path": "examples/comparators",
+        "product": 0,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:examples/comparators",
+      "kind": "area",
+      "label": "comparators"
+    },
+    {
+      "data": {
+        "group": "Examples",
+        "languages": [],
+        "mutationChecked": 0,
+        "other": 2465,
+        "otherKinds": {"examples": 2465},
+        "path": "examples/extractors",
+        "product": 0,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:examples/extractors",
+      "kind": "area",
+      "label": "extractors"
+    },
+    {
+      "data": {
+        "group": "Examples",
+        "languages": [],
+        "mutationChecked": 0,
+        "other": 190,
+        "otherKinds": {"examples": 190},
+        "path": "examples/extractors/cargo-features",
+        "product": 0,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:examples/extractors/cargo-features",
+      "kind": "area",
+      "label": "extractors/cargo-features"
+    },
+    {
+      "data": {
+        "group": "Examples",
+        "languages": [],
+        "mutationChecked": 0,
+        "other": 1042,
+        "otherKinds": {"examples": 1042},
+        "path": "examples/mermaid",
+        "product": 0,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:examples/mermaid",
+      "kind": "area",
+      "label": "mermaid"
+    },
+    {
+      "data": {
+        "group": "Examples",
+        "languages": [],
+        "mutationChecked": 0,
+        "other": 130,
+        "otherKinds": {"examples": 130},
+        "path": "examples/polyglot",
+        "product": 0,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:examples/polyglot",
+      "kind": "area",
+      "label": "polyglot"
+    },
+    {
+      "data": {
+        "group": "Examples",
+        "languages": [],
+        "mutationChecked": 0,
+        "other": 606,
+        "otherKinds": {"examples": 606},
+        "path": "examples/renderers/minimal",
+        "product": 0,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:examples/renderers/minimal",
+      "kind": "area",
+      "label": "renderers/minimal"
+    },
+    {
+      "data": {
+        "group": "Examples",
+        "languages": [],
+        "mutationChecked": 0,
+        "other": 280,
+        "otherKinds": {"examples": 280},
+        "path": "examples/saved-comparison",
+        "product": 0,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:examples/saved-comparison",
+      "kind": "area",
+      "label": "saved-comparison"
+    },
+    {
+      "data": {
+        "group": "Repository",
+        "languages": [],
+        "mutationChecked": 0,
+        "other": 899,
+        "otherKinds": {"docs": 899},
+        "path": "notices",
+        "product": 0,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:notices",
+      "kind": "area",
+      "label": "notices"
+    },
+    {
+      "data": {
+        "group": "Core",
+        "languages": [],
+        "mutationChecked": 0,
+        "other": 430,
+        "otherKinds": {"docs": 430},
+        "path": "packages",
+        "product": 0,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:packages",
+      "kind": "area",
+      "label": "packages"
+    },
+    {
+      "data": {
+        "group": "Core",
+        "languages": ["Go", "HTML", "JavaScript", "Other", "Python", "Rust", "Swift", "TSX", "YAML"],
+        "mutationChecked": 216,
+        "other": 7987,
+        "otherKinds": {"config": 128, "docs": 1660, "fixtures": 4151, "generated": 1751, "tooling": 297},
+        "path": "packages/cli",
+        "product": 61129,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 53052
+      },
+      "id": "area:packages/cli",
+      "kind": "area",
+      "label": "cli"
+    },
+    {
+      "data": {
+        "group": "Comparators",
+        "languages": ["YAML"],
+        "mutationChecked": 0,
+        "other": 3434,
+        "otherKinds": {"docs": 79, "fixtures": 3355},
+        "path": "packages/comparators/agentic-workflows",
+        "product": 583,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 204
+      },
+      "id": "area:packages/comparators/agentic-workflows",
+      "kind": "area",
+      "label": "agentic-workflows"
+    },
+    {
+      "data": {
+        "group": "Comparators",
+        "languages": ["YAML"],
+        "mutationChecked": 0,
+        "other": 5661,
+        "otherKinds": {"docs": 87, "fixtures": 5574},
+        "path": "packages/comparators/api-compatibility",
+        "product": 1671,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 419
+      },
+      "id": "area:packages/comparators/api-compatibility",
+      "kind": "area",
+      "label": "api-compatibility"
+    },
+    {
+      "data": {
+        "group": "Comparators",
+        "languages": ["Rust"],
+        "mutationChecked": 764,
+        "other": 136,
+        "otherKinds": {"config": 19, "docs": 74, "tooling": 43},
+        "path": "packages/comparators/default",
+        "product": 781,
+        "propertySuites": ["packages/comparators/default/tests/properties.rs"],
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 1629
+      },
+      "id": "area:packages/comparators/default",
+      "kind": "area",
+      "label": "default"
+    },
+    {
+      "data": {
+        "group": "Comparators",
+        "languages": ["JSON", "Rust"],
+        "mutationChecked": 9935,
+        "other": 1253,
+        "otherKinds": {"config": 26, "docs": 142, "fixtures": 902, "tooling": 183},
+        "path": "packages/comparators/rules",
+        "product": 10740,
+        "propertySuites": ["packages/comparators/rules/tests/recording.rs"],
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 10641
+      },
+      "id": "area:packages/comparators/rules",
+      "kind": "area",
+      "label": "rules"
+    },
+    {
+      "data": {
+        "group": "Comparators",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 94,
+        "otherKinds": {"config": 17, "docs": 9, "tooling": 68},
+        "path": "packages/comparators/rules/editor",
+        "product": 2222,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 421
+      },
+      "id": "area:packages/comparators/rules/editor",
+      "kind": "area",
+      "label": "rules/editor"
+    },
+    {
+      "data": {
+        "group": "Comparators",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 22,
+        "otherKinds": {"config": 14, "docs": 8},
+        "path": "packages/comparators/rules/yaml",
+        "product": 1509,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 280
+      },
+      "id": "area:packages/comparators/rules/yaml",
+      "kind": "area",
+      "label": "rules/yaml"
+    },
+    {
+      "data": {
+        "group": "Comparators",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 68,
+        "otherKinds": {"config": 16, "docs": 52},
+        "path": "packages/comparators/runtime",
+        "product": 787,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 506
+      },
+      "id": "area:packages/comparators/runtime",
+      "kind": "area",
+      "label": "runtime"
+    },
+    {
+      "data": {
+        "group": "Comparators",
+        "languages": ["YAML"],
+        "mutationChecked": 0,
+        "other": 1843,
+        "otherKinds": {"docs": 60, "fixtures": 1783},
+        "path": "packages/comparators/runtime-policy",
+        "product": 358,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 136
+      },
+      "id": "area:packages/comparators/runtime-policy",
+      "kind": "area",
+      "label": "runtime-policy"
+    },
+    {
+      "data": {
+        "group": "Comparators",
+        "languages": ["TypeScript"],
+        "mutationChecked": 0,
+        "other": 171,
+        "otherKinds": {"config": 56, "docs": 75, "tooling": 40},
+        "path": "packages/comparators/runtime/js",
+        "product": 1154,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 757
+      },
+      "id": "area:packages/comparators/runtime/js",
+      "kind": "area",
+      "label": "runtime/js"
+    },
+    {
+      "data": {
+        "group": "Core",
+        "languages": ["Rust"],
+        "mutationChecked": 4627,
+        "other": 417,
+        "otherKinds": {"config": 26, "docs": 391},
+        "path": "packages/engine",
+        "product": 4661,
+        "propertySuites": ["packages/engine/tests/properties.rs"],
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 4721
+      },
+      "id": "area:packages/engine",
+      "kind": "area",
+      "label": "engine"
+    },
+    {
+      "data": {
+        "group": "Core",
+        "languages": ["TypeScript"],
+        "mutationChecked": 0,
+        "other": 764,
+        "otherKinds": {"config": 63, "docs": 199, "tooling": 502},
+        "path": "packages/engine/js",
+        "product": 1065,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 1402
+      },
+      "id": "area:packages/engine/js",
+      "kind": "area",
+      "label": "engine/js"
+    },
+    {
+      "data": {
+        "group": "Core",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 759,
+        "otherKinds": {"config": 19, "docs": 26, "tooling": 714},
+        "path": "packages/engine/verified",
+        "product": 2523,
+        "propertyTested": 0,
+        "proved": 2276,
+        "test": 0
+      },
+      "id": "area:packages/engine/verified",
+      "kind": "area",
+      "label": "engine/verified"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 2057,
+        "otherKinds": {"config": 15, "docs": 156, "fixtures": 1886},
+        "path": "packages/extractors/aspire-app-model",
+        "product": 4381,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 1178
+      },
+      "id": "area:packages/extractors/aspire-app-model",
+      "kind": "area",
+      "label": "aspire-app-model"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 3185,
+        "otherKinds": {"config": 15, "docs": 95, "fixtures": 3075},
+        "path": "packages/extractors/azure-what-if",
+        "product": 877,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 359
+      },
+      "id": "area:packages/extractors/azure-what-if",
+      "kind": "area",
+      "label": "azure-what-if"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 4722,
+        "otherKinds": {"config": 14, "docs": 85, "fixtures": 4623},
+        "path": "packages/extractors/bundler-dependencies",
+        "product": 687,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 335
+      },
+      "id": "area:packages/extractors/bundler-dependencies",
+      "kind": "area",
+      "label": "bundler-dependencies"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 262,
+        "otherKinds": {"config": 14, "docs": 37, "fixtures": 199, "generated": 12},
+        "path": "packages/extractors/cargo-dependencies",
+        "product": 351,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 165
+      },
+      "id": "area:packages/extractors/cargo-dependencies",
+      "kind": "area",
+      "label": "cargo-dependencies"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 70,
+        "otherKinds": {"config": 59, "docs": 11},
+        "path": "packages/extractors/catalog",
+        "product": 446,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 244
+      },
+      "id": "area:packages/extractors/catalog",
+      "kind": "area",
+      "label": "catalog"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 707,
+        "otherKinds": {"config": 15, "docs": 150, "fixtures": 542},
+        "path": "packages/extractors/code-statistics",
+        "product": 216,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 57
+      },
+      "id": "area:packages/extractors/code-statistics",
+      "kind": "area",
+      "label": "code-statistics"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 83,
+        "otherKinds": {"config": 12, "docs": 71},
+        "path": "packages/extractors/command-output",
+        "product": 105,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:packages/extractors/command-output",
+      "kind": "area",
+      "label": "command-output"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 2188,
+        "otherKinds": {"config": 14, "docs": 101, "fixtures": 2073},
+        "path": "packages/extractors/composer-dependencies",
+        "product": 1047,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 528
+      },
+      "id": "area:packages/extractors/composer-dependencies",
+      "kind": "area",
+      "label": "composer-dependencies"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 4017,
+        "otherKinds": {"config": 16, "docs": 173, "fixtures": 3679, "tooling": 149},
+        "path": "packages/extractors/django-migrations",
+        "product": 3536,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 909
+      },
+      "id": "area:packages/extractors/django-migrations",
+      "kind": "area",
+      "label": "django-migrations"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Python", "Rust"],
+        "mutationChecked": 0,
+        "other": 257,
+        "otherKinds": {"config": 14, "docs": 203, "fixtures": 40},
+        "path": "packages/extractors/django-schema",
+        "product": 483,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 64
+      },
+      "id": "area:packages/extractors/django-schema",
+      "kind": "area",
+      "label": "django-schema"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 36,
+        "otherKinds": {"config": 12, "docs": 15, "fixtures": 9},
+        "path": "packages/extractors/dotnet-di",
+        "product": 109,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 13
+      },
+      "id": "area:packages/extractors/dotnet-di",
+      "kind": "area",
+      "label": "dotnet-di"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 151,
+        "otherKinds": {"config": 12, "docs": 28, "fixtures": 111},
+        "path": "packages/extractors/dotnet-public-api",
+        "product": 53,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:packages/extractors/dotnet-public-api",
+      "kind": "area",
+      "label": "dotnet-public-api"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["C#", "Rust"],
+        "mutationChecked": 0,
+        "other": 1268,
+        "otherKinds": {"config": 49, "docs": 471, "fixtures": 585, "generated": 51, "tooling": 112},
+        "path": "packages/extractors/dotnet-support",
+        "product": 2477,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 655
+      },
+      "id": "area:packages/extractors/dotnet-support",
+      "kind": "area",
+      "label": "dotnet-support"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 678,
+        "otherKinds": {"config": 16, "docs": 87, "fixtures": 330, "tooling": 245},
+        "path": "packages/extractors/ecto-schema",
+        "product": 1007,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 349
+      },
+      "id": "area:packages/extractors/ecto-schema",
+      "kind": "area",
+      "label": "ecto-schema"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 35,
+        "otherKinds": {"config": 12, "docs": 14, "fixtures": 9},
+        "path": "packages/extractors/efcore-schema",
+        "product": 80,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:packages/extractors/efcore-schema",
+      "kind": "area",
+      "label": "efcore-schema"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust", "TypeScript"],
+        "mutationChecked": 0,
+        "other": 85,
+        "otherKinds": {"config": 17, "docs": 68},
+        "path": "packages/extractors/effect-di",
+        "product": 69,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:packages/extractors/effect-di",
+      "kind": "area",
+      "label": "effect-di"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 43,
+        "otherKinds": {"config": 9, "docs": 34},
+        "path": "packages/extractors/elixir-support",
+        "product": 1397,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 153
+      },
+      "id": "area:packages/extractors/elixir-support",
+      "kind": "area",
+      "label": "elixir-support"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 10669,
+        "otherKinds": {"config": 14, "docs": 63, "fixtures": 10592},
+        "path": "packages/extractors/github-actions-jobs",
+        "product": 538,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 396
+      },
+      "id": "area:packages/extractors/github-actions-jobs",
+      "kind": "area",
+      "label": "github-actions-jobs"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 3775,
+        "otherKinds": {"config": 16, "docs": 146, "fixtures": 2955, "tooling": 186, "vendored": 472},
+        "path": "packages/extractors/github-agentic-workflows",
+        "product": 1835,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 588
+      },
+      "id": "area:packages/extractors/github-agentic-workflows",
+      "kind": "area",
+      "label": "github-agentic-workflows"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 1853,
+        "otherKinds": {"config": 14, "docs": 53, "fixtures": 1786},
+        "path": "packages/extractors/go-dependencies",
+        "product": 274,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 179
+      },
+      "id": "area:packages/extractors/go-dependencies",
+      "kind": "area",
+      "label": "go-dependencies"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 573,
+        "otherKinds": {"config": 13, "docs": 79, "fixtures": 241, "tooling": 240},
+        "path": "packages/extractors/go-orm-schema",
+        "product": 1446,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 588
+      },
+      "id": "area:packages/extractors/go-orm-schema",
+      "kind": "area",
+      "label": "go-orm-schema"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 7597,
+        "otherKinds": {"config": 14, "docs": 127, "fixtures": 7456},
+        "path": "packages/extractors/go-public-api",
+        "product": 73,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 102
+      },
+      "id": "area:packages/extractors/go-public-api",
+      "kind": "area",
+      "label": "go-public-api"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 1792,
+        "otherKinds": {"config": 14, "docs": 180, "fixtures": 1598},
+        "path": "packages/extractors/go-request-flows",
+        "product": 105,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 90
+      },
+      "id": "area:packages/extractors/go-request-flows",
+      "kind": "area",
+      "label": "go-request-flows"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 204,
+        "otherKinds": {"config": 13, "docs": 107, "fixtures": 84},
+        "path": "packages/extractors/go-support",
+        "product": 497,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 520
+      },
+      "id": "area:packages/extractors/go-support",
+      "kind": "area",
+      "label": "go-support"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 6935,
+        "otherKinds": {"config": 14, "docs": 186, "fixtures": 6735},
+        "path": "packages/extractors/jpa-schema",
+        "product": 4030,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 905
+      },
+      "id": "area:packages/extractors/jpa-schema",
+      "kind": "area",
+      "label": "jpa-schema"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 3121,
+        "otherKinds": {"config": 14, "docs": 81, "fixtures": 2926, "generated": 100},
+        "path": "packages/extractors/mix-dependencies",
+        "product": 890,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 270
+      },
+      "id": "area:packages/extractors/mix-dependencies",
+      "kind": "area",
+      "label": "mix-dependencies"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust", "TypeScript"],
+        "mutationChecked": 0,
+        "other": 1274,
+        "otherKinds": {"config": 19, "docs": 188, "fixtures": 1067},
+        "path": "packages/extractors/nestjs-di",
+        "product": 122,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 51
+      },
+      "id": "area:packages/extractors/nestjs-di",
+      "kind": "area",
+      "label": "nestjs-di"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 129,
+        "otherKinds": {"config": 14, "docs": 71, "fixtures": 44},
+        "path": "packages/extractors/nuget-dependencies",
+        "product": 612,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 808
+      },
+      "id": "area:packages/extractors/nuget-dependencies",
+      "kind": "area",
+      "label": "nuget-dependencies"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 3456,
+        "otherKinds": {"config": 16, "docs": 176, "fixtures": 3264},
+        "path": "packages/extractors/openapi-spec",
+        "product": 1770,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 1022
+      },
+      "id": "area:packages/extractors/openapi-spec",
+      "kind": "area",
+      "label": "openapi-spec"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 1101,
+        "otherKinds": {"config": 13, "docs": 31, "fixtures": 1057},
+        "path": "packages/extractors/openrewrite-data-tables",
+        "product": 731,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 505
+      },
+      "id": "area:packages/extractors/openrewrite-data-tables",
+      "kind": "area",
+      "label": "openrewrite-data-tables"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 419,
+        "otherKinds": {"config": 15, "docs": 91, "fixtures": 166, "tooling": 147},
+        "path": "packages/extractors/phoenix-routes",
+        "product": 934,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 320
+      },
+      "id": "area:packages/extractors/phoenix-routes",
+      "kind": "area",
+      "label": "phoenix-routes"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 5308,
+        "otherKinds": {"config": 15, "docs": 109, "fixtures": 5184},
+        "path": "packages/extractors/prisma-schema",
+        "product": 2094,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 571
+      },
+      "id": "area:packages/extractors/prisma-schema",
+      "kind": "area",
+      "label": "prisma-schema"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 4759,
+        "otherKinds": {"config": 15, "docs": 168, "fixtures": 4033, "generated": 543},
+        "path": "packages/extractors/python-dependencies",
+        "product": 1702,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 955
+      },
+      "id": "area:packages/extractors/python-dependencies",
+      "kind": "area",
+      "label": "python-dependencies"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Python", "Rust"],
+        "mutationChecked": 0,
+        "other": 1140,
+        "otherKinds": {"config": 14, "docs": 82, "fixtures": 1044},
+        "path": "packages/extractors/python-public-api",
+        "product": 2090,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 774
+      },
+      "id": "area:packages/extractors/python-public-api",
+      "kind": "area",
+      "label": "python-public-api"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 28417,
+        "otherKinds": {"config": 16, "docs": 162, "fixtures": 28239},
+        "path": "packages/extractors/rails-routes",
+        "product": 57,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 621
+      },
+      "id": "area:packages/extractors/rails-routes",
+      "kind": "area",
+      "label": "rails-routes"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 220,
+        "otherKinds": {"config": 16, "docs": 105, "tooling": 99},
+        "path": "packages/extractors/rails-routing",
+        "product": 1949,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 177
+      },
+      "id": "area:packages/extractors/rails-routing",
+      "kind": "area",
+      "label": "rails-routing"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 737,
+        "otherKinds": {"config": 17, "docs": 148, "fixtures": 350, "tooling": 222},
+        "path": "packages/extractors/rails-schema",
+        "product": 2276,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 520
+      },
+      "id": "area:packages/extractors/rails-schema",
+      "kind": "area",
+      "label": "rails-schema"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 58,
+        "otherKinds": {"config": 15, "docs": 43},
+        "path": "packages/extractors/renderer-scenarios",
+        "product": 360,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 265
+      },
+      "id": "area:packages/extractors/renderer-scenarios",
+      "kind": "area",
+      "label": "renderer-scenarios"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 30,
+        "otherKinds": {"config": 11, "docs": 19},
+        "path": "packages/extractors/repository-map",
+        "product": 92,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 12
+      },
+      "id": "area:packages/extractors/repository-map",
+      "kind": "area",
+      "label": "repository-map"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 52,
+        "otherKinds": {"config": 10, "docs": 42},
+        "path": "packages/extractors/ruby-support",
+        "product": 1540,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 266
+      },
+      "id": "area:packages/extractors/ruby-support",
+      "kind": "area",
+      "label": "ruby-support"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 437,
+        "otherKinds": {"config": 13, "docs": 132, "fixtures": 292},
+        "path": "packages/extractors/rust-public-api",
+        "product": 2156,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 875
+      },
+      "id": "area:packages/extractors/rust-public-api",
+      "kind": "area",
+      "label": "rust-public-api"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 194,
+        "otherKinds": {"config": 15, "docs": 111, "fixtures": 68},
+        "path": "packages/extractors/scip-file-references",
+        "product": 325,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 303
+      },
+      "id": "area:packages/extractors/scip-file-references",
+      "kind": "area",
+      "label": "scip-file-references"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 410,
+        "otherKinds": {"config": 25, "docs": 148, "tooling": 237},
+        "path": "packages/extractors/sdk",
+        "product": 2706,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 1081
+      },
+      "id": "area:packages/extractors/sdk",
+      "kind": "area",
+      "label": "sdk"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Go"],
+        "mutationChecked": 0,
+        "other": 833,
+        "otherKinds": {"config": 2, "docs": 415, "fixtures": 412, "generated": 4},
+        "path": "packages/extractors/sdk-go",
+        "product": 9346,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 2222
+      },
+      "id": "area:packages/extractors/sdk-go",
+      "kind": "area",
+      "label": "sdk-go"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Java", "Rust"],
+        "mutationChecked": 0,
+        "other": 1747,
+        "otherKinds": {"config": 13, "docs": 205, "fixtures": 1529},
+        "path": "packages/extractors/spring-di",
+        "product": 1702,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 635
+      },
+      "id": "area:packages/extractors/spring-di",
+      "kind": "area",
+      "label": "spring-di"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 996,
+        "otherKinds": {"config": 14, "docs": 75, "fixtures": 874, "generated": 33},
+        "path": "packages/extractors/swift-package-dependencies",
+        "product": 396,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 213
+      },
+      "id": "area:packages/extractors/swift-package-dependencies",
+      "kind": "area",
+      "label": "swift-package-dependencies"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 13630,
+        "otherKinds": {"config": 14, "docs": 85, "fixtures": 13531},
+        "path": "packages/extractors/swift-public-api",
+        "product": 926,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 349
+      },
+      "id": "area:packages/extractors/swift-public-api",
+      "kind": "area",
+      "label": "swift-public-api"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 30,
+        "otherKinds": {"config": 13, "docs": 17},
+        "path": "packages/extractors/swift-support",
+        "product": 1847,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 197
+      },
+      "id": "area:packages/extractors/swift-support",
+      "kind": "area",
+      "label": "swift-support"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 5427,
+        "otherKinds": {"config": 16, "docs": 81, "fixtures": 5330},
+        "path": "packages/extractors/terraform-infrastructure",
+        "product": 924,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 275
+      },
+      "id": "area:packages/extractors/terraform-infrastructure",
+      "kind": "area",
+      "label": "terraform-infrastructure"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 5109,
+        "otherKinds": {"config": 16, "docs": 93, "fixtures": 5000},
+        "path": "packages/extractors/terraform-modules",
+        "product": 817,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 353
+      },
+      "id": "area:packages/extractors/terraform-modules",
+      "kind": "area",
+      "label": "terraform-modules"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 6399,
+        "otherKinds": {"config": 15, "docs": 150, "fixtures": 6234},
+        "path": "packages/extractors/tetragon-policies",
+        "product": 2839,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 885
+      },
+      "id": "area:packages/extractors/tetragon-policies",
+      "kind": "area",
+      "label": "tetragon-policies"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 217,
+        "otherKinds": {"config": 12, "docs": 205},
+        "path": "packages/extractors/typescript-public-api",
+        "product": 181,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 165
+      },
+      "id": "area:packages/extractors/typescript-public-api",
+      "kind": "area",
+      "label": "typescript-public-api"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["JSON", "Rust", "TypeScript"],
+        "mutationChecked": 0,
+        "other": 16651,
+        "otherKinds": {"config": 73, "docs": 239, "fixtures": 16281, "tooling": 58},
+        "path": "packages/extractors/typescript-support",
+        "product": 6763,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 4413
+      },
+      "id": "area:packages/extractors/typescript-support",
+      "kind": "area",
+      "label": "typescript-support"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 5717,
+        "otherKinds": {"config": 15, "docs": 191, "fixtures": 5005, "generated": 506},
+        "path": "packages/extractors/workspace-dependencies",
+        "product": 1727,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 1062
+      },
+      "id": "area:packages/extractors/workspace-dependencies",
+      "kind": "area",
+      "label": "workspace-dependencies"
+    },
+    {
+      "data": {
+        "group": "Extractors",
+        "languages": ["Rust"],
+        "mutationChecked": 0,
+        "other": 933,
+        "otherKinds": {"config": 14, "docs": 79, "fixtures": 816, "generated": 24},
+        "path": "packages/extractors/xcode-modules",
+        "product": 1141,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 378
+      },
+      "id": "area:packages/extractors/xcode-modules",
+      "kind": "area",
+      "label": "xcode-modules"
+    },
+    {
+      "data": {
+        "group": "Hosts and integrations",
+        "languages": ["CSS", "JSON", "JavaScript", "TSX", "TypeScript"],
+        "mutationChecked": 0,
+        "other": 1064,
+        "otherKinds": {"config": 101, "docs": 282, "tooling": 681},
+        "path": "packages/host/core",
+        "product": 18317,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 10043
+      },
+      "id": "area:packages/host/core",
+      "kind": "area",
+      "label": "core"
+    },
+    {
+      "data": {
+        "group": "Hosts and integrations",
+        "languages": ["CSS", "TSX", "TypeScript"],
+        "mutationChecked": 0,
+        "other": 2457,
+        "otherKinds": {"config": 77, "docs": 359, "fixtures": 1848, "tooling": 173},
+        "path": "packages/host/inspector",
+        "product": 12444,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 4083
+      },
+      "id": "area:packages/host/inspector",
+      "kind": "area",
+      "label": "inspector"
+    },
+    {
+      "data": {
+        "group": "Hosts and integrations",
+        "languages": ["CSS", "TSX", "TypeScript"],
+        "mutationChecked": 0,
+        "other": 6672,
+        "otherKinds": {"config": 68, "docs": 797, "fixtures": 5481, "generated": 168, "tooling": 158},
+        "path": "packages/host/vscode-ui",
+        "product": 8384,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 1552
+      },
+      "id": "area:packages/host/vscode-ui",
+      "kind": "area",
+      "label": "vscode-ui"
+    },
+    {
+      "data": {
+        "group": "Hosts and integrations",
+        "languages": ["JavaScript"],
+        "mutationChecked": 0,
+        "other": 51,
+        "otherKinds": {"docs": 51},
+        "path": "packages/integrations/copilot-canvas",
+        "product": 225,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:packages/integrations/copilot-canvas",
+      "kind": "area",
+      "label": "copilot-canvas"
+    },
+    {
+      "data": {
+        "group": "Hosts and integrations",
+        "languages": ["JavaScript"],
+        "mutationChecked": 0,
+        "other": 255,
+        "otherKinds": {"config": 30, "docs": 194, "generated": 31},
+        "path": "packages/integrations/github-action",
+        "product": 2858,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 3994
+      },
+      "id": "area:packages/integrations/github-action",
+      "kind": "area",
+      "label": "github-action"
+    },
+    {
+      "data": {
+        "group": "Hosts and integrations",
+        "languages": ["TypeScript"],
+        "mutationChecked": 0,
+        "other": 3647,
+        "otherKinds": {"assets": 3, "config": 1654, "docs": 397, "tooling": 1593},
+        "path": "packages/integrations/vscode",
+        "product": 11895,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 6041
+      },
+      "id": "area:packages/integrations/vscode",
+      "kind": "area",
+      "label": "vscode"
+    },
+    {
+      "data": {
+        "group": "Core",
+        "languages": ["TypeScript"],
+        "mutationChecked": 0,
+        "other": 90,
+        "otherKinds": {"config": 49, "docs": 41},
+        "path": "packages/machine",
+        "product": 494,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 427
+      },
+      "id": "area:packages/machine",
+      "kind": "area",
+      "label": "machine"
+    },
+    {
+      "data": {
+        "group": "Renderers",
+        "languages": ["CSS", "TSX", "TypeScript"],
+        "mutationChecked": 0,
+        "other": 191,
+        "otherKinds": {"config": 44, "docs": 83, "fixtures": 48, "tooling": 16},
+        "path": "packages/renderers/agentic-workflows",
+        "product": 1351,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 588
+      },
+      "id": "area:packages/renderers/agentic-workflows",
+      "kind": "area",
+      "label": "agentic-workflows"
+    },
+    {
+      "data": {
+        "group": "Renderers",
+        "languages": ["CSS", "TSX", "TypeScript"],
+        "mutationChecked": 0,
+        "other": 37915,
+        "otherKinds": {"config": 44, "docs": 163, "fixtures": 37608, "tooling": 100},
+        "path": "packages/renderers/api",
+        "product": 2661,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 2219
+      },
+      "id": "area:packages/renderers/api",
+      "kind": "area",
+      "label": "api"
+    },
+    {
+      "data": {
+        "group": "Renderers",
+        "languages": ["CSS", "TSX", "TypeScript"],
+        "mutationChecked": 0,
+        "other": 1625,
+        "otherKinds": {"config": 46, "docs": 143, "fixtures": 1420, "tooling": 16},
+        "path": "packages/renderers/code-statistics",
+        "product": 1688,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 1505
+      },
+      "id": "area:packages/renderers/code-statistics",
+      "kind": "area",
+      "label": "code-statistics"
+    },
+    {
+      "data": {
+        "group": "Renderers",
+        "languages": ["CSS", "TSX", "TypeScript"],
+        "mutationChecked": 0,
+        "other": 50020,
+        "otherKinds": {"config": 44, "docs": 204, "fixtures": 49756, "tooling": 16},
+        "path": "packages/renderers/database",
+        "product": 5177,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 3418
+      },
+      "id": "area:packages/renderers/database",
+      "kind": "area",
+      "label": "database"
+    },
+    {
+      "data": {
+        "group": "Renderers",
+        "languages": ["CSS", "TSX", "TypeScript"],
+        "mutationChecked": 0,
+        "other": 22464,
+        "otherKinds": {"config": 46, "docs": 213, "fixtures": 22189, "tooling": 16},
+        "path": "packages/renderers/dependency-injection",
+        "product": 5865,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 3464
+      },
+      "id": "area:packages/renderers/dependency-injection",
+      "kind": "area",
+      "label": "dependency-injection"
+    },
+    {
+      "data": {
+        "group": "Renderers",
+        "languages": ["CSS", "TSX", "TypeScript"],
+        "mutationChecked": 0,
+        "other": 7523,
+        "otherKinds": {"config": 46, "docs": 136, "fixtures": 7086, "tooling": 255},
+        "path": "packages/renderers/file-packing",
+        "product": 1791,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 574
+      },
+      "id": "area:packages/renderers/file-packing",
+      "kind": "area",
+      "label": "file-packing"
+    },
+    {
+      "data": {
+        "group": "Renderers",
+        "languages": ["CSS", "TSX", "TypeScript"],
+        "mutationChecked": 0,
+        "other": 1694,
+        "otherKinds": {"config": 44, "docs": 66, "fixtures": 1449, "tooling": 135},
+        "path": "packages/renderers/gallery",
+        "product": 714,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 303
+      },
+      "id": "area:packages/renderers/gallery",
+      "kind": "area",
+      "label": "gallery"
+    },
+    {
+      "data": {
+        "group": "Renderers",
+        "languages": ["CSS", "TSX", "TypeScript"],
+        "mutationChecked": 0,
+        "other": 267,
+        "otherKinds": {"config": 43, "docs": 110, "fixtures": 98, "tooling": 16},
+        "path": "packages/renderers/github-actions",
+        "product": 2246,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 1051
+      },
+      "id": "area:packages/renderers/github-actions",
+      "kind": "area",
+      "label": "github-actions"
+    },
+    {
+      "data": {
+        "group": "Renderers",
+        "languages": ["TSX", "TypeScript"],
+        "mutationChecked": 0,
+        "other": 122409,
+        "otherKinds": {"config": 44, "docs": 314, "fixtures": 119194, "generated": 2841, "tooling": 16},
+        "path": "packages/renderers/graph",
+        "product": 3330,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 4925
+      },
+      "id": "area:packages/renderers/graph",
+      "kind": "area",
+      "label": "graph"
+    },
+    {
+      "data": {
+        "group": "Renderers",
+        "languages": ["TypeScript"],
+        "mutationChecked": 0,
+        "other": 954,
+        "otherKinds": {"config": 37, "docs": 139, "fixtures": 245, "tooling": 533},
+        "path": "packages/renderers/harness",
+        "product": 73,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 4095
+      },
+      "id": "area:packages/renderers/harness",
+      "kind": "area",
+      "label": "harness"
+    },
+    {
+      "data": {
+        "group": "Renderers",
+        "languages": ["CSS", "TSX", "TypeScript"],
+        "mutationChecked": 0,
+        "other": 159,
+        "otherKinds": {"config": 79, "docs": 78, "fixtures": 2},
+        "path": "packages/renderers/kit",
+        "product": 27595,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 19364
+      },
+      "id": "area:packages/renderers/kit",
+      "kind": "area",
+      "label": "kit"
+    },
+    {
+      "data": {
+        "group": "Renderers",
+        "languages": ["CSS", "TSX", "TypeScript"],
+        "mutationChecked": 0,
+        "other": 282,
+        "otherKinds": {"config": 44, "docs": 153, "fixtures": 69, "tooling": 16},
+        "path": "packages/renderers/runtime-policy",
+        "product": 1741,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 879
+      },
+      "id": "area:packages/renderers/runtime-policy",
+      "kind": "area",
+      "label": "runtime-policy"
+    },
+    {
+      "data": {
+        "group": "Renderers",
+        "languages": ["CSS", "JavaScript", "TypeScript"],
+        "mutationChecked": 0,
+        "other": 5302,
+        "otherKinds": {"config": 106, "docs": 487, "generated": 8, "tooling": 636, "vendored": 4065},
+        "path": "packages/renderers/sdk",
+        "product": 6579,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 3917
+      },
+      "id": "area:packages/renderers/sdk",
+      "kind": "area",
+      "label": "sdk"
+    },
+    {
+      "data": {
+        "group": "Renderers",
+        "languages": ["TypeScript"],
+        "mutationChecked": 0,
+        "other": 596,
+        "otherKinds": {"config": 61, "docs": 517, "tooling": 18},
+        "path": "packages/renderers/testing",
+        "product": 11274,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 2030
+      },
+      "id": "area:packages/renderers/testing",
+      "kind": "area",
+      "label": "testing"
+    },
+    {
+      "data": {
+        "group": "Renderers",
+        "languages": ["CSS", "TSX", "TypeScript"],
+        "mutationChecked": 0,
+        "other": 251,
+        "otherKinds": {"config": 44, "docs": 88, "fixtures": 103, "tooling": 16},
+        "path": "packages/renderers/text-diff",
+        "product": 902,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 779
+      },
+      "id": "area:packages/renderers/text-diff",
+      "kind": "area",
+      "label": "text-diff"
+    },
+    {
+      "data": {
+        "group": "Core",
+        "languages": ["TypeScript"],
+        "mutationChecked": 0,
+        "other": 14462,
+        "otherKinds": {"config": 46, "docs": 34, "fixtures": 4528, "generated": 9328, "tooling": 526},
+        "path": "packages/schemas",
+        "product": 6419,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 1227
+      },
+      "id": "area:packages/schemas",
+      "kind": "area",
+      "label": "schemas"
+    },
+    {
+      "data": {
+        "group": "Core",
+        "languages": ["TypeScript"],
+        "mutationChecked": 0,
+        "other": 1110,
+        "otherKinds": {"config": 173, "docs": 128, "fixtures": 118, "generated": 89, "tooling": 602},
+        "path": "packages/sdk",
+        "product": 2093,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 1090
+      },
+      "id": "area:packages/sdk",
+      "kind": "area",
+      "label": "sdk"
+    },
+    {
+      "data": {
+        "group": "Core",
+        "languages": ["JSON", "Rust"],
+        "mutationChecked": 0,
+        "other": 35,
+        "otherKinds": {"config": 13, "docs": 22},
+        "path": "packages/tokens",
+        "product": 1687,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 241
+      },
+      "id": "area:packages/tokens",
+      "kind": "area",
+      "label": "tokens"
+    },
+    {
+      "data": {
+        "group": "Repository",
+        "languages": ["YAML"],
+        "mutationChecked": 0,
+        "other": 25,
+        "otherKinds": {"docs": 25},
+        "path": "publish",
+        "product": 74,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:publish",
+      "kind": "area",
+      "label": "publish"
+    },
+    {
+      "data": {
+        "group": "Tooling",
+        "languages": [],
+        "mutationChecked": 0,
+        "other": 13,
+        "otherKinds": {"tooling": 13},
+        "path": "tools",
+        "product": 0,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:tools",
+      "kind": "area",
+      "label": "tools"
+    },
+    {
+      "data": {
+        "group": "Tooling",
+        "languages": [],
+        "mutationChecked": 0,
+        "other": 13470,
+        "otherKinds": {"tooling": 13470},
+        "path": "tools/cli",
+        "product": 0,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:tools/cli",
+      "kind": "area",
+      "label": "cli"
+    },
+    {
+      "data": {
+        "group": "Tooling",
+        "languages": [],
+        "mutationChecked": 0,
+        "other": 22,
+        "otherKinds": {"tooling": 22},
+        "path": "tools/gh-projections",
+        "product": 0,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:tools/gh-projections",
+      "kind": "area",
+      "label": "gh-projections"
+    },
+    {
+      "data": {
+        "group": "Tooling",
+        "languages": [],
+        "mutationChecked": 0,
+        "other": 8648,
+        "otherKinds": {"tooling": 8648},
+        "path": "tools/scripts",
+        "product": 0,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:tools/scripts",
+      "kind": "area",
+      "label": "scripts"
+    },
+    {
+      "data": {
+        "group": "Tooling",
+        "languages": [],
+        "mutationChecked": 0,
+        "other": 6423,
+        "otherKinds": {"docs": 97, "stories": 6326},
+        "path": "tools/storybook",
+        "product": 0,
+        "propertyTested": 0,
+        "proved": 0,
+        "test": 0
+      },
+      "id": "area:tools/storybook",
+      "kind": "area",
+      "label": "storybook"
+    },
+    {
+      "data": {
+        "languages": [
+          "C#",
+          "CSS",
+          "Go",
+          "HTML",
+          "JSON",
+          "Java",
+          "JavaScript",
+          "Other",
+          "Python",
+          "Rust",
+          "Swift",
+          "TSX",
+          "TypeScript",
+          "YAML"
+        ],
+        "mutationChecked": 15542,
+        "other": 595837,
+        "otherKinds": {
+          "assets": 10,
+          "config": 4627,
+          "docs": 76918,
+          "examples": 5680,
+          "fixtures": 418361,
+          "generated": 33406,
+          "stories": 6326,
+          "tooling": 45972,
+          "vendored": 4537
+        },
+        "product": 304668,
+        "propertySuites": [
+          "packages/comparators/default/tests/properties.rs",
+          "packages/comparators/rules/tests/recording.rs",
+          "packages/engine/tests/properties.rs"
+        ],
+        "propertyTested": 0,
+        "proved": 2276,
+        "test": 180897
+      },
+      "id": "project",
+      "kind": "project",
+      "label": "Whole project"
+    }
+  ],
+  "metadata": {
+    "mutationConfigurations": [".cargo/mutants.toml", ".cargo/mutants-cli.toml"],
+    "rules": [
+      {
+        "applies": "every file",
+        "id": "skipped",
+        "rule": "Binary files (images, fonts, WebAssembly, archives) and files over 2 MiB are not counted."
+      },
+      {
+        "applies": "every counted file",
+        "id": "lines",
+        "rule": "A line counts when it is not blank once comments are removed (`//` and `/* */` in C-like languages, `#` in Python, Ruby, Elixir, HCL, shell, YAML and TOML); prose and data count their non-blank lines."
+      },
+      {
+        "applies": "other",
+        "id": "generated",
+        "rule": "Lockfiles, `*.generated.*` files, files a comment in whose first 5 lines says `@generated`, `DO NOT EDIT` or `Generated by`/`from`, and the JSON Schemas packages/schemas/scripts/generate.mjs writes (`packages/schemas/schemas/`, `packages/schemas/internal/`) are other (generated)."
+      },
+      {
+        "applies": "other",
+        "id": "fixtures",
+        "rule": "Files under a `fixtures`, `testdata`, `golden`, `snapshots` or `conformance` directory, and renderer `scenarios.json`, are other (fixtures): test data in any language, not tests."
+      },
+      {
+        "applies": "other",
+        "id": "vendored",
+        "rule": "Files under a `vendor` or `third_party` directory are other (vendored): third-party code and data copied in."
+      },
+      {
+        "applies": "other",
+        "id": "docs",
+        "rule": "Markdown, text, licences and everything under `docs/`, `changelog.d/` and `notices/` are other (docs)."
+      },
+      {"applies": "other", "id": "examples", "rule": "Everything under `examples/` is other (examples)."},
+      {"applies": "other", "id": "stories", "rule": "Storybook stories (`*.stories.*`) and `tools/storybook/` are other (stories)."},
+      {
+        "applies": "other",
+        "id": "benchmarks",
+        "rule": "Files under `benches/`, `bench/` or `benchmarks/`, and `*.bench.*`, are other (benchmarks)."
+      },
+      {
+        "applies": "test",
+        "id": "test",
+        "rule": "Files under a `tests`, `test`, `__tests__` or `e2e` directory or a package root `browser/` directory, `*.test.*`, `*.spec.*`, `*_test.go`, `test_*.py`, Rust `tests.rs` modules, and the lines of a Rust `#[cfg(test)] mod … { }` block inside a product file, are test."
+      },
+      {
+        "applies": "other",
+        "id": "tooling",
+        "rule": "Everything under `tools/`, `.github/`, `.cargo/` and `.built-ins/`, a package `scripts/` or `mutants/` directory (the Verus specification mutants), `build.rs`, `*.config.*` and `eslint*` files, and other dotfiles (linter and check configuration) are other (tooling)."
+      },
+      {
+        "applies": "other",
+        "id": "config",
+        "rule": "Package manifests, toolchain and editor configuration (`package.json`, `Cargo.toml`, `tsconfig*.json`, `.gitignore`, …) are other (config)."
+      },
+      {"applies": "other", "id": "assets", "rule": "SVG and everything under `brand/` are other (assets)."},
+      {"applies": "product", "id": "product", "rule": "Every other counted line is product."},
+      {
+        "applies": "product",
+        "id": "proved",
+        "rule": "A product line is proved when it is inside a `verus! { }` block of a Rust crate that has a `verus.toml` (packages/engine/VERIFICATION.md): Verus proves that code meets its specification for every input. Nothing else is called proved."
+      },
+      {
+        "applies": "product",
+        "id": "mutation-checked",
+        "rule": "A product line not proved is mutation-checked when its file matches `examine_globs` (and not `exclude_globs`) of `.cargo/mutants.toml` or `.cargo/mutants-cli.toml`: its tests kill every viable mutant (packages/engine/TESTING.md). Evidence, not proof."
+      },
+      {
+        "applies": "product",
+        "id": "property-tested",
+        "rule": "A remaining product line is property-tested when its Rust file, or a `tests.rs` or `tests/` module beside it in `src/`, uses proptest. Evidence, not proof. Property suites in a crate `tests/` directory are listed per area, not attributed to lines."
+      },
+      {"applies": "product", "id": "unverified", "rule": "Every other product line is unverified: example-based tests may still cover it."}
+    ],
+    "skipped": {"binary": 129, "large": 0, "unreadable": 0},
+    "verusCrates": ["packages/engine/verified"]
+  },
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "graph/v0"
+}

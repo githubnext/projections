@@ -138,15 +138,11 @@ control. A resource an `#if` branch adds says when it applies under its name
 (`when !UsePostgreSQL && UseSqlServer`), unless the **Subtitle** control names
 another field.
 
-A boundary drawn round a single card whose label already says the boundary's (a
-route group `/healthz` round only `GET /healthz`) has no frame: the card is
-drawn alone. That includes a boundary the Changes scope draws round one changed
-card. A comparison counts the cards of both revisions together, so the frame
-never comes and goes as the comparison plays. A boundary that changed other than
-by arriving or leaving with its card (modified, or added or removed round an
-unchanged card) keeps its frame, so its change shows. The boundary is still in
-the data, and the host's selection, hover, filters and annotations of it find
-its card.
+A single card that names its boundary (`GET /healthz` in `/healthz`) needs no
+frame, even in Changes scope. Both revisions count together so the frame stays
+stable during playback. A modified boundary, or one added or removed around an
+unchanged card, keeps its frame. Selection, hover, filters and annotations still
+find an unframed boundary through its card.
 
 Single revisions with up to 60 components render fully expanded; larger graphs
 open at the 8 px text floor on the top row so you can scroll without clicking
@@ -157,6 +153,9 @@ while keeping its `data` (subtitle, size, color). Incoming and outgoing edges
 merge onto the summary card as one arrow per pair of cards. Any boundary holding
 a changed item, touched by a changed relationship, or containing a host-focused
 item stays open.
+
+[Architecture card facts](../../guides/architecture-card-facts.md) show which
+entry point runs a component, which systems it reaches and which flags gate it.
 
 Collapsed summary cards show an expand icon in the corner: click, double-click,
 or press Enter/Space on the card (or an arrow attached to it) to expand it, and
@@ -275,6 +274,12 @@ The host provides these controls; set their starting values by ID in
 | `graph`, `graph-horizontal`, `dag`, `architecture` | Color by | `colorBy` | `none`, `kind`, or a field of strings, numbers or booleans (`/data/scope`) | `none` |
 | `graph`, `graph-horizontal`, `dag`, `architecture` | Relationships (offered when two or more relationship kinds are drawn) | `relationships` | `all`, or one relationship kind (`depends-on`) | `all` |
 | `graph`, `graph-horizontal`, `dag`, `architecture` | Relationship colors (offered when two or more relationship kinds are drawn) | `relationshipColors` | `true`, `false` | `true` when two cards are linked by relationships of different kinds that no declared vocabulary labels, otherwise `false` |
+| `architecture` | Source (offered when a component inside a boundary has evidence) | `source` | `true`, `false` | `false` |
+| `architecture` | Runs in (offered when the document has entry points) | `runsIn` | `true`, `false` | `false` |
+| `architecture` | Reaches (offered when a component reaches an outside system) | `reaches` | `true`, `false` | `false` |
+| `architecture` | Reach within (offered with Reaches) | `reachCalls` | 1 to 10 calls | `5` |
+| `architecture` | Flags (offered when the document has `gated-by` relationships) | `flags` | `true`, `false` | `false` |
+| `architecture` | Flags within (offered with Flags) | `flagCalls` | 0 to 10 calls | `3` |
 | `infrastructure` | Dependents | `dependents` | `true`, `false` | `true` |
 | `dependencies` | All packages | `transitive` | `true`, `false` | `false` |
 | `dependencies` | Every dependency | `paths` | `true`, `false` | `false` |
@@ -303,20 +308,20 @@ the canvas:
 
   <!-- card-icons -->
 
-  `activity`, `app-window`, `application`, `binary`, `blocks`, `book-open`,
-  `bot`, `box`, `boxes`, `braces`, `brain`, `bytecode`, `cable`, `chart-bar`,
-  `cloud`, `code`, `code-xml`, `command`, `component`, `container`, `cpu`,
-  `credential`, `database`, `event`, `file`, `file-code`, `file-text`,
-  `flask-conical`, `folder`, `folder-tree`, `gauge`, `git-branch`,
+  `activity`, `app-window`, `application`, `arrow-up-right`, `binary`, `blocks`,
+  `book-open`, `bot`, `box`, `boxes`, `braces`, `brain`, `bytecode`, `cable`,
+  `chart-bar`, `cloud`, `code`, `code-xml`, `command`, `component`, `container`,
+  `cpu`, `credential`, `database`, `event`, `file`, `file-code`, `file-text`,
+  `flag`, `flask-conical`, `folder`, `folder-tree`, `gauge`, `git-branch`,
   `git-compare`, `git-merge`, `git-pull-request`, `globe`, `hammer`,
   `hard-drive`, `host`, `job`, `key-round`, `layers`, `layout-dashboard`,
   `library`, `list-tree`, `lock`, `mail`, `message-square`, `module`, `monitor`,
   `namespace`, `network`, `other`, `package`, `page`, `palette`, `panel-right`,
-  `pickaxe`, `play`, `plug`, `plugin`, `policy`, `process`, `puzzle`, `rocket`,
-  `route`, `scan`, `scan-search`, `schema`, `search`, `server`, `setting`,
-  `settings`, `shapes`, `shield`, `smartphone`, `sparkles`, `square-terminal`,
-  `symbol`, `table`, `terminal`, `test-tube`, `user`, `users`, `webhook`,
-  `workflow`, `workload`, `wrench`, `zap`
+  `pickaxe`, `play`, `plug`, `plugin`, `policy`, `process`, `puzzle`,
+  `refresh-cw`, `rocket`, `route`, `scan`, `scan-search`, `schema`, `search`,
+  `server`, `setting`, `settings`, `shapes`, `shield`, `smartphone`, `sparkles`,
+  `square-terminal`, `symbol`, `table`, `terminal`, `test-tube`, `user`,
+  `users`, `webhook`, `workflow`, `workload`, `wrench`, `zap`
 
   <!-- end card-icons -->
 
@@ -327,10 +332,10 @@ the canvas:
   step; Diff mode displays the After icon and notes the change alongside other
   field updates.
 
-- **Size by** displays a numeric field's value compactly (such as `12K`) on the
-  right of each card's kind line, with the legend explaining what the number
-  represents (`Number on each card: tokens`). Cards keep a uniform width so
-  columns stay aligned, and value changes crossfade during their step.
+- **Size by** shows one compact value (`12K`) beside the kind. The legend names
+  its field. To show units or several numbers, set
+  [`metrics`](../../guides/architecture-card-facts.md#card-header-metrics)
+  instead.
 - **Badges** renders a field's values as compact monospace pills beneath the
   label—one per list item, a single string or number, or the field's name for a
   `true` boolean—expanding the card as rows wrap.
@@ -341,20 +346,16 @@ the canvas:
 - **Tags** renders values last as a quiet monospace line without pill borders
   (for example, where a component runs).
 
-In **Diff** mode, a modified card only lists `data` changes that aren't already
-shown inline (size, badges, labels, highlights, and tags display their own
-diffs), summarizing nested object changes in one line (`2 more fields changed`)
-with full details in the host's details panel. A list that changed in one or two
-places shows each place by its path (`payload[5].type: string → number`), and a
-value too long for the card shows only the part that changed, with `…` for the
-rest. A modified relationship's changes are listed on the card it points to, led
-by the card it comes from, and by its kind when relationships of more than one
-kind join the same two cards (`← webfrontend (waits for) conditional`), so an
-Aspire resource's reference and wait for another read apart. Relationships carry
-no labels, except where relationships of more than one kind join two cards: they
-are drawn as one arrow labelled with each kind (`references · waits for`), in
-the words the extraction's vocabulary declares, or, where they changed
-differently, as an arrow and a label each.
+In **Diff**, cards list only changes not shown inline. Nested objects get a
+summary (`2 more fields changed`); the details panel shows the rest. Lists with
+one or two edits show paths (`payload[5].type: string → number`). Long values
+keep the changed part and replace the rest with `…`.
+
+The target card shows relationship changes by source
+(`← webfrontend (waits for) conditional`). Only multiple kinds between the same
+cards need labels. They share an arrow labelled with the declared vocabulary
+(`references · waits for`) unless they changed differently, in which case each
+gets its own arrow and label.
 
 - **Color by** adds a colored accent stripe along each card's leading edge based
   on its kind or a field value (booleans show the field name or `not <field>`).

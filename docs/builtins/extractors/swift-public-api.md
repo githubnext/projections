@@ -147,6 +147,18 @@ and every constraint of the extension that declares it). The extraction sets
 `metadata.ecosystem: "swift"`, and omits implicit conformances (`Copyable`,
 `Escapable`, `SendableMetatype`) and synthesized members.
 
+## Extending it with your conventions
+
+The built-in is composable: it is composed from the public
+[`swift-api`](../../../packages/extractors/swift-api/README.md) library. When
+your package marks declarations as its own by convention, though they're
+`public` (a leading underscore, as the standard library does, or a naming of
+your own), leave them out of the API before the symbol graphs are converted, or
+annotate the declarations afterwards. You write this in a small typed program,
+run as a custom extractor, without forking the built-in; it keeps every other
+declaration and contract fact the built-in reads, under the same IDs. See
+[Extending](../../../packages/extractors/swift-public-api/README.md#extending).
+
 ## What a comparison shows
 
 You see every added, removed, or modified declaration with its before and after

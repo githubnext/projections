@@ -1,0 +1,26 @@
+{
+  "name": "self-code-breakdown-renderer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Renderer for the self-code-breakdown projection: each area's product, test and other lines as a stacked bar, with its proved and tested-beyond-examples product code marked. It installs nothing of its own: it builds with the repository root's install (npm ci at the root), whose @githubnext/projections-sdk is this repository's packages/sdk.",
+  "projections": {
+    "renderer": "dist"
+  },
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "watch": "vite build --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@githubnext/projections-sdk": "0.6.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.1.0"
+  }
+}

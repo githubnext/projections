@@ -214,7 +214,8 @@
       "label": "Blobs call",
       "data": {
         "system": "Blobs",
-        "write": false
+        "write": false,
+        "category": "storage"
       }
     },
     {
@@ -223,7 +224,8 @@
       "label": "Blobs write",
       "data": {
         "system": "Blobs",
-        "write": true
+        "write": true,
+        "category": "storage"
       }
     },
     {
@@ -232,7 +234,8 @@
       "label": "Cache call",
       "data": {
         "system": "Cache",
-        "write": false
+        "write": false,
+        "category": "cache"
       }
     },
     {
@@ -241,7 +244,8 @@
       "label": "Mail call",
       "data": {
         "system": "Mail",
-        "write": false
+        "write": false,
+        "category": "http"
       }
     },
     {
@@ -250,7 +254,8 @@
       "label": "Payments call",
       "data": {
         "system": "Payments",
-        "write": false
+        "write": false,
+        "category": "http"
       }
     },
     {
@@ -259,7 +264,8 @@
       "label": "Payments write",
       "data": {
         "system": "Payments",
-        "write": true
+        "write": true,
+        "category": "http"
       }
     },
     {
@@ -268,7 +274,8 @@
       "label": "Search index call",
       "data": {
         "system": "Search index",
-        "write": false
+        "write": false,
+        "category": "service"
       }
     },
     {
@@ -277,7 +284,8 @@
       "label": "Search index write",
       "data": {
         "system": "Search index",
-        "write": true
+        "write": true,
+        "category": "service"
       }
     },
     {
@@ -286,7 +294,8 @@
       "label": "SQL call",
       "data": {
         "system": "SQL",
-        "write": false
+        "write": false,
+        "category": "database"
       }
     },
     {
@@ -295,7 +304,8 @@
       "label": "SQL write",
       "data": {
         "system": "SQL",
-        "write": true
+        "write": true,
+        "category": "database"
       }
     },
     {

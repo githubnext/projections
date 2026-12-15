@@ -1,0 +1,39 @@
+{
+  "format": "projections.scenarios",
+  "version": 0,
+  "title": "Code breakdown",
+  "renderer": "self-code-breakdown",
+  "scenarios": [
+    {
+      "id": "proofs",
+      "title": "Proofs grow, a proved crate arrives and a scanner leaves",
+      "description": "Synthetic: engine/verified gains proved lines, rules/verified is added with Verus proofs, legacy-scanner (mostly fixtures) is removed, engine gains tests, docs grow.",
+      "before": "fixtures/proofs-before.json",
+      "after": "fixtures/proofs-after.json"
+    },
+    {
+      "id": "mutation-gates",
+      "title": "Mutation testing reaches the rules comparator (#632)",
+      "description": "This repository at 6f9e0cf6^ and 6f9e0cf6: .cargo/mutants.toml starts examining packages/comparators/rules, so its product lines become mutation-checked.",
+      "before": "fixtures/mutation-gates-before.json",
+      "after": "fixtures/mutation-gates-after.json"
+    },
+    {
+      "id": "recent",
+      "title": "Twenty commits of this repository",
+      "description": "This repository from 0276e612~20 to 0276e612: many areas change, rails-routing arrives.",
+      "before": "fixtures/recent-before.json",
+      "after": "fixtures/recent-after.json"
+    },
+    {
+      "id": "one-revision",
+      "title": "One revision",
+      "extraction": "fixtures/recent-after.json"
+    },
+    {
+      "id": "empty",
+      "title": "Nothing counted",
+      "extraction": "fixtures/empty.json"
+    }
+  ]
+}

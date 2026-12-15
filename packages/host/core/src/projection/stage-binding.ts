@@ -1,4 +1,4 @@
-import type {AnnotationMark, ControlValue, FilterPayload} from '@githubnext/projections-renderer-sdk/protocol'
+import type {AnnotationMark, FilterPayload, RendererOptions} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Anchors} from './interaction.js'
 import type {Memos} from './memo.js'
 import type {RendererPayloads} from './payloads.js'
@@ -18,7 +18,7 @@ export function createStageBinding({memo}: Memos, handlers: StageHandlers) {
   return memo(
     (
       payloads: RendererPayloads,
-      options: Record<string, ControlValue>,
+      options: RendererOptions,
       action: StageBinding['action'],
       filter: FilterPayload,
       anchors: Anchors,

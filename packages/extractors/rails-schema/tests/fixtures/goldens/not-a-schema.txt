@@ -1,0 +1,1 @@
+db/schema.rb has no ActiveRecord::Schema.define block; it isn't a Rails schema file

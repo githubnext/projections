@@ -131,3 +131,9 @@ fn documentation_comments_stay_with_what_they_document() {
     assert_eq!(blocks[1].values[0].docs, ["Unpaid."]);
     assert!(blocks[1].values[1].docs.is_empty());
 }
+
+#[test]
+fn a_documentation_comment_after_code_documents_nothing_below_it() {
+    let model = one("model User {\n  id Int @id\n  email String /// @pii\n  displayName String\n}\n");
+    assert!(model.fields.iter().all(|field| field.docs.is_empty()), "{:?}", model.fields);
+}

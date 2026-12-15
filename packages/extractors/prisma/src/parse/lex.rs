@@ -115,7 +115,13 @@ impl Lexer<'_> {
                     self.i += 1;
                 }
                 let comment: String = self.chars[start..self.i].iter().collect();
-                if let Some(text) = comment.strip_prefix(DOC_COMMENT) {
+                // Only a comment on a line of its own documents what follows; one after code is that line's.
+                let standalone = self.chars[..start]
+                    .iter()
+                    .rev()
+                    .take_while(|c| **c != '\n')
+                    .all(|c| matches!(c, ' ' | '\t' | '\r' | '\u{feff}'));
+                if let Some(text) = comment.strip_prefix(DOC_COMMENT).filter(|_| standalone) {
                     let text = text.strip_prefix(' ').unwrap_or(text).trim_end();
                     self.docs.push((self.line, text.to_owned()));
                 }

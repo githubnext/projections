@@ -38,6 +38,12 @@ fails with Terraform's own error. The binary plan is written to a private
 directory that is removed afterwards; plan JSON is never recorded, because it
 contains variable values.
 
+The built-in is composable: it is the default composition of the public
+[`terraform-plan`](../terraform-plan/README.md) library's passes, and this crate
+only describes it. A team's own conventions, such as the tags that say who owns
+a resource, are passes it adds in a small custom extractor; see
+[Extending](#extending).
+
 ## Before and after
 
 One extraction is the infrastructure **after applying that revision's plan**:
@@ -81,7 +87,52 @@ Requires JSON format 1.x. Shared input, path and trust rules for native
 ecosystem extractors are in
 [the extractors overview](../README.md#ecosystem-extractors).
 
+## Extending
+
+A plan carries each resource's values, tags included, which teams use for their
+conventions: who owns a resource, which service it belongs to, its cost center.
+The built-in shows the tags among the values; a pass of your own after `graph`
+can surface the one your team relies on. The extension is a custom extractor: a
+small Rust program that runs the library's `main` with the default composition
+and your pass. It draws every resource, module and reference the built-in draws,
+under the same IDs, with your data beside theirs:
+
+```rust
+use projections_extractor_terraform_plan::{PASS_GRAPH, Pass, defaults};
+
+fn main() -> std::process::ExitCode {
+    let owners = Pass::new("owners", |database| {
+        for entity in &mut database.entities {
+            if let Some(team) = entity["data"]["values"]["tags"]["team"].as_str().map(str::to_owned) {
+                entity["data"]["owner"] = team.into();
+            }
+        }
+        Ok(())
+    });
+    projections_extractor_terraform_plan::main(defaults().after(PASS_GRAPH, [owners]))
+}
+```
+
+```json
+{
+  "id": "infrastructure",
+  "extractor": {
+    "command": ["cargo", "run", "--quiet", "--manifest-path", "tools/infrastructure/Cargo.toml"],
+    "sources": ["tools/infrastructure"]
+  },
+  "inputs": { "planJsonPath": ".projections/inputs/terraform.json" },
+  "renderer": "infrastructure"
+}
+```
+
+The [`terraform-plan` README](../terraform-plan/README.md) describes the core
+(running Terraform, the graph), the passes, and the example its extension
+conformance test runs.
+
 ## Tests
+
+`tests/output.rs` pins the extraction (or failure) the built-in writes for each
+plan fixture and input in `tests/fixtures/goldens`, byte for byte.
 
 `cargo test -p projections-extractor-terraform-infrastructure` reads real
 Terraform 1.14 and OpenTofu 1.12 output of the configurations in

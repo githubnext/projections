@@ -100,7 +100,9 @@ Each table becomes a `table` entity, each column a `column` entity whose
 `data.options.embeds`), and each key, index and check a `constraint` entity. An
 embedded schema's card is a `table` entity marked `data.embedded`, labeled with
 its module (`Address (embedded)`). Statements in a schema block that aren't
-Ecto's (a library's macro) are listed in its `data.unread`.
+Ecto's (a library's macro) are listed in its `data.unread`, unless you teach the
+extractor them (see
+[Extending it with your conventions](#extending-it-with-your-conventions)).
 
 ## Options
 
@@ -112,6 +114,18 @@ Ecto's (a library's macro) are listed in its `data.unread`.
 | `paths`      | Directories or files to read schema modules from; otherwise every lib directory's .ex files. |
 
 <!-- end generated: inputs -->
+
+## Extending it with your conventions
+
+The built-in is composable: it is composed from the public
+[`ecto`](../../../packages/extractors/ecto/README.md) library. When your schemas
+use field macros of your own or a library's, such as `money :balance` for an
+amount and its currency or `soft_delete()` for a `deleted_at` column, teach the
+extractor each one as a macro of its schema DSL: say which Ecto fields it stands
+for. You write this in a small typed program, run as a custom extractor, without
+forking the built-in; it keeps every table, column and key the built-in draws,
+under the same IDs. See
+[Extending](../../../packages/extractors/ecto-schema/README.md#extending).
 
 ## What a comparison shows
 

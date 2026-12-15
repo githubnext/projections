@@ -78,6 +78,11 @@ inputs:
       real renderer in the runner's installed Chrome, Chromium or Edge (GitHub-hosted runners have Chrome), of the
       projected commit. The images are uploaded as the <artifact-name>-snapshots artifact. Empty renders none.
     default: ''
+  max-width:
+    description: >-
+      The most each snapshot's width is, in CSS pixels; wider content is scaled down to fit. Empty hugs the content,
+      up to the CLI's limit of 4000. The CLI checks the range.
+    default: ''
   browser:
     description: Chrome, Chromium or Edge executable for snapshots. Empty finds one on PATH or in its usual install location.
     default: ''
@@ -246,6 +251,7 @@ runs:
         PROJECTIONS_MANIFEST: ${{ steps.collect.outputs.manifest }}
         INPUT_TRUST: ${{ inputs.trust }}
         INPUT_SNAPSHOTS: ${{ inputs.snapshots }}
+        INPUT_MAX_WIDTH: ${{ inputs.max-width }}
         INPUT_BROWSER: ${{ inputs.browser }}
         INPUT_BROWSER_NO_SANDBOX: ${{ inputs.browser-no-sandbox }}
         INPUT_WORKING_DIRECTORY: ${{ inputs.working-directory }}

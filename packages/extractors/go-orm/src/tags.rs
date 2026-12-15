@@ -74,6 +74,7 @@ pub fn orm_of(tag: &str) -> Option<Orm> {
     }
 }
 
+/// What a field's struct `tag` declares to `orm`: its column name, type, keys, indexes and association settings.
 pub fn spec(tag: Option<&str>, orm: Orm) -> Spec {
     let Some(tag) = tag else {
         return Spec::default();

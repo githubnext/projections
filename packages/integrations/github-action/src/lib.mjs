@@ -2,6 +2,7 @@
 import {createHash} from 'node:crypto'
 import {join as joinPath} from 'node:path'
 import {artifactManifest, artifactPath, artifactProblems, artifactVersion, place, projectionId, writerProfile} from './artifact.mjs'
+import {explainMaxWidth, maxWidthArguments} from './max-width.mjs'
 import {extractionPresence, extractionSize} from './presence.mjs'
 import {proseSpans} from './prose.mjs'
 import {verificationMarkdown, withVerification} from './verification.mjs'
@@ -385,15 +386,23 @@ export function snapshotName(id, theme) {
  * Draws `id` in every theme (`snapshotThemes`) into `directory`, each image at its `snapshotName`, by calling `run` with
  * the `show` options that say what to draw where: once with `--theme light,dark`, which lays the image out once and
  * draws it in each theme (writing `--png <id>.png` as each theme's `snapshotName`), or, with a CLI from before that
- * (it refuses the value before doing anything), once for each theme. Returns each run's `{themes, result}`.
+ * (it refuses the value before doing anything), once for each theme. With `maxWidth` (max-width.mjs's `maxWidthInput`),
+ * each run caps the image's width with `--max-width`; without it, nothing is passed, so a CLI from before that option
+ * draws as it did. Returns each run's `{themes, result}`.
+ * @param {string} directory
+ * @param {string} id
+ * @param {(drawing: string[]) => any} run
+ * @param {{maxWidth?: string}} [options]
  */
-export async function drawThemes(directory, id, run) {
-  const both = await run(['--png', joinPath(directory, `${id}.png`), '--theme', snapshotThemes.join(',')])
+export async function drawThemes(directory, id, run, {maxWidth} = {}) {
+  const sizing = maxWidthArguments(maxWidth)
+  const draw = async drawing => explainMaxWidth(await run([...drawing, ...sizing]))
+  const both = await draw(['--png', joinPath(directory, `${id}.png`), '--theme', snapshotThemes.join(',')])
   if (!predatesBothThemes(both)) return [{themes: snapshotThemes, result: both}]
   console.log('This CLI draws one theme a run, so each theme is drawn on its own')
   const runs = []
   for (const theme of snapshotThemes) {
-    runs.push({themes: [theme], result: await run(['--png', joinPath(directory, snapshotName(id, theme)), '--theme', theme])})
+    runs.push({themes: [theme], result: await draw(['--png', joinPath(directory, snapshotName(id, theme)), '--theme', theme])})
   }
   return runs
 }

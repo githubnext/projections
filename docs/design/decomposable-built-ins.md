@@ -248,7 +248,7 @@ the `graph` renderer's architecture layout without forking it.
 | ---------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------- | ------ |
 | `go-request-flows`           | Rust runner + Go (`go-support` helper)     | loader, call graph, routes, sinks, convention facts → entry points, reach, capabilities, flags, folds, detail | pilot  |
 | `go-public-api`              | Rust runner + Go (`go-support` helper)     | loader (shared with the pilot), exported-symbol model → packages, declarations, methods, fields               | done   |
-| `go-orm-schema`              | Rust (reads Go source without Go)          | Go lexer, struct-tag reader, model → models, columns, relations, naming                                       | L      |
+| `go-orm-schema`              | Rust (reads Go source without Go)          | Go lexer, struct-tag reader, model, ORM naming → files, models, entities                                      | done   |
 | `go-dependencies`            | Rust                                       | `go.mod` model → requirements, replacements, graph                                                            | S      |
 | `dotnet-public-api`          | Rust runner + .NET (`dotnet-support`)      | project/assembly loader, API model → visibility, symbols                                                      | M      |
 | `dotnet-di`                  | Rust runner + .NET (`dotnet-support`)      | host loader, service facts → registrations, implementations, dependencies, limitations                        | done   |
@@ -262,7 +262,7 @@ the `graph` renderer's architecture layout without forking it.
 | `rails-routes`               | Rust (`ruby-support`)                      | Ruby reader, mapper/resource/scope model, routing DSL → files, evaluate, entities                             | done   |
 | `mix-dependencies`           | Rust (`elixir-support`)                    | term/manifest readers → apps, dependencies                                                                    | M      |
 | `phoenix-routes`             | Rust (`elixir-support`)                    | Elixir reader, router model, router DSL → files, evaluate, entities                                           | done   |
-| `ecto-schema`                | Rust (`elixir-support`)                    | Elixir reader, schema and migration model → schemas, migrations                                               | L      |
+| `ecto-schema`                | Rust (`elixir-support`)                    | Elixir reader, schema and migration model, schema DSL → files, schemas, migrations, entities                  | done   |
 | `swift-public-api`           | Rust (`swift-support`)                     | symbol-graph model → modules, declarations                                                                    | M      |
 | `swift-package-dependencies` | Rust (`swift-support`)                     | manifest and pin readers → graph                                                                              | M      |
 | `xcode-modules`              | Rust (`swift-support`)                     | project, target, plist and pin readers → targets, packages, modules                                           | L      |
@@ -313,7 +313,8 @@ core instead of each inventing one.
    the same loader, so no built-in runs the legacy helper any more (only its
    `packages` smoke test is left). `go-dependencies` follows. `go-orm-schema`
    reads Go source itself without a toolchain, so its lexer and tag reader
-   become a Rust library crate.
+   became a Rust library crate, `go-orm`, whose passes a team adds its naming
+   strategy to.
 2. **TypeScript helpers and the renderer kit.** `typescript-support` becomes a
    public typed loader exported from `@githubnext/projections-sdk`, and
    `typescript-public-api`, `effect-di` and `nestjs-di` become passes on top of
@@ -339,6 +340,8 @@ core instead of each inventing one.
    the `rails-routing` crate, whose routing DSL a team adds its helpers to, on
    `ruby-support`'s reader, which it re-exports. `phoenix-routes` followed the
    same way, as the `phoenix-routing` crate on `elixir-support`'s reader.
+   `ecto-schema` followed, as the `ecto` crate, whose schema DSL a team adds its
+   field macros to.
 5. **Large renderers.** `graph` (architecture and dependency layouts), `api`,
    `database`, `dependency-injection` and `github-actions` move their models and
    passes into SDK exports.

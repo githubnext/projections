@@ -203,7 +203,7 @@ fn association(
     keyed(target, &columns)
 }
 
-/// The table a `<name>_id` column names: one called `<name>`, or GORM's plural of it.
+/// The table a `<name>_id` column names: one called (or given the name) `<name>`, or GORM's plural of it.
 fn named_table<'a>(column: &str, by_name: &BTreeMap<&str, &'a Table<'a>>) -> Option<&'a Table<'a>> {
     let name = column.strip_suffix(KEY_SUFFIX).filter(|name| !name.is_empty())?;
     by_name.get(name).or_else(|| by_name.get(naming::plural(name).as_str())).copied()
@@ -251,7 +251,12 @@ pub fn extraction(models: &[Model], infer: bool) -> (Vec<Value>, Vec<Value>) {
         }
     }
     if infer {
-        let by_name: BTreeMap<&str, &Table> = tables.iter().map(|table| (table.model.table.as_str(), table)).collect();
+        let mut by_name: BTreeMap<&str, &Table> = tables.iter().map(|table| (table.model.table.as_str(), table)).collect();
+        // A table a pass renamed is still found by the name it was given; of two given one name, the later, as by
+        // their current names.
+        for table in tables.iter().rev() {
+            by_name.entry(table.model.given.as_str()).or_insert(table);
+        }
         for table in &tables {
             for item in table.model.columns.iter().filter(|column| !column.primary_key) {
                 if keyed.contains(&(table.id.clone(), item.name.clone())) {

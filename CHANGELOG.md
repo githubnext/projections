@@ -145,6 +145,7 @@ Upgrade `@githubnext/projections-sdk` to `https://github.com/githubnext/projecti
   ```
 
   It's safe: it removes only entries that end in the scratch directory names Projections generates for .NET extraction (`\.projections-dotnet-<n>-<n>-<n>\home\.dotnet\tools`, or `.projections-nuget-` for NuGet restores, where each `<n>` is a number) and whose directory no longer exists, and it keeps every other entry exactly as it was, including unexpanded variables such as `%USERPROFILE%` and the value's registry type. New terminals see the change after you sign out and back in.
+- **`--html` pages and VS Code projection tabs show the selection's detail card** (#1164). Selecting an item or a relationship in a page written by `show --html` or `compare --html`, or in a projection tab in VS Code, showed no details: these views have no Details panel, yet they turned off the view's own detail card. They now open the card, as `projections view` does. Thanks to @Digity101 for the report and diagnosis (#1163).
 
 ## v0.6.0
 

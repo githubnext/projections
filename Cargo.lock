@@ -1710,13 +1710,24 @@ dependencies = [
 ]
 
 [[package]]
-name = "projections-extractor-ecto-schema"
+name = "projections-extractor-ecto"
 version = "0.6.0"
 dependencies = [
  "anyhow",
  "projections-extractor-elixir-support",
  "projections-extractor-sdk",
  "regex",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-ecto-schema"
+version = "0.6.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-ecto",
+ "projections-extractor-sdk",
  "serde_json",
  "tempfile",
 ]

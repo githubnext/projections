@@ -112,7 +112,37 @@ pub struct Schema {
 }
 
 /// `alias` directives in scope: a short name to the module it stands for.
-type Aliases = BTreeMap<String, String>;
+pub type Aliases = BTreeMap<String, String>;
+
+/// What a schema block's statement is read in: the module attributes that configure its schema, the aliases in scope
+/// and the conditions it is under (`if Mix.env() == :dev`, `within feature :billing`).
+pub struct Within<'w> {
+    pub defaults: &'w Defaults,
+    pub aliases: &'w Aliases,
+    pub conditions: &'w [String],
+}
+
+impl<'w> Within<'w> {
+    /// The same, under `conditions` instead.
+    pub fn with<'c>(&self, conditions: &'c [String]) -> Within<'c>
+    where
+        'w: 'c,
+    {
+        Within {
+            defaults: self.defaults,
+            aliases: self.aliases,
+            conditions,
+        }
+    }
+}
+
+/// One use of a macro in a schema block: the statement, the macro's name, its arguments and its `do` block.
+pub struct Invocation<'s> {
+    pub statement: &'s Expr,
+    pub name: &'s str,
+    pub args: &'s [Arg],
+    pub block: Option<&'s Block>,
+}
 
 fn positional(args: &[Arg]) -> Vec<&Expr> {
     args.iter()
@@ -150,10 +180,12 @@ fn name_of(expr: &Expr) -> Option<String> {
     expr.atom().or(expr.string()).map(str::to_owned)
 }
 
-struct Reader<'a> {
+/// Reads a file's schema modules with a schema DSL ([`Dsl`]): what a DSL [`Macro`] works with.
+pub struct Reader<'a> {
     path: &'a str,
     using: &'a BTreeMap<String, Defaults>,
     schemas: Vec<Schema>,
+    dsl: &'a Dsl,
 }
 
 impl Reader<'_> {
@@ -268,8 +300,13 @@ impl Reader<'_> {
                 });
             }
         }
+        let within = Within {
+            defaults,
+            aliases,
+            conditions: &[],
+        };
         for statement in &block.body {
-            self.field(&mut schema, statement, defaults, aliases, &[]);
+            self.statement(&mut schema, statement, &within);
         }
         self.schemas.push(schema);
     }
@@ -277,10 +314,16 @@ impl Reader<'_> {
 
 /// The schemas the modules in `statements` (one file's) define, with the `__using__` attributes of `using`.
 pub fn schemas(statements: &[Expr], path: &str, using: &BTreeMap<String, Defaults>) -> Vec<Schema> {
+    schemas_with(statements, path, using, &Dsl::ecto())
+}
+
+/// The schemas the modules in `statements` (one file's) define, their blocks read with `dsl`.
+pub fn schemas_with(statements: &[Expr], path: &str, using: &BTreeMap<String, Defaults>, dsl: &Dsl) -> Vec<Schema> {
     let mut reader = Reader {
         path,
         using,
         schemas: vec![],
+        dsl,
     };
     for statement in statements {
         if let Some(("defmodule", [Arg::Positional(name), ..], Some(block))) = statement.local_call()
@@ -292,10 +335,53 @@ pub fn schemas(statements: &[Expr], path: &str, using: &BTreeMap<String, Default
     reader.schemas
 }
 
+/// Places `expr`, and everything in it, at `line`.
+fn at_line(expr: &mut Expr, line: usize) {
+    expr.line = line;
+    let args = |args: &mut Vec<Arg>| {
+        for arg in args {
+            match arg {
+                Arg::Positional(value) | Arg::Pair(_, value) => at_line(value, line),
+            }
+        }
+    };
+    match &mut expr.kind {
+        Kind::Attribute { value: Some(value), .. } => at_line(value, line),
+        Kind::List(items) | Kind::Tuple(items) => args(items),
+        Kind::Map { r#struct, entries } => {
+            if let Some(r#struct) = r#struct {
+                at_line(r#struct, line);
+            }
+            args(entries);
+        }
+        Kind::Call(call) => {
+            if let Some(receiver) = &mut call.receiver {
+                at_line(receiver, line);
+            }
+            args(&mut call.args);
+            if let Some(block) = &mut call.block {
+                block.body.iter_mut().for_each(|inner| at_line(inner, line));
+                for (_, section) in &mut block.sections {
+                    section.iter_mut().for_each(|inner| at_line(inner, line));
+                }
+            }
+        }
+        Kind::Binary { left, right, .. } => {
+            at_line(left, line);
+            at_line(right, line);
+        }
+        Kind::Unary { operand, .. } => at_line(operand, line),
+        Kind::Fn(clauses) => clauses.iter_mut().for_each(|inner| at_line(inner, line)),
+        _ => {}
+    }
+}
+
 mod attributes;
+mod dsl;
 mod fields;
 #[cfg(test)]
 mod tests;
 
 use attributes::{alias_directive, attribute, resolve};
 pub use attributes::{underscore, using_defaults};
+pub use dsl::{Dsl, Macro};

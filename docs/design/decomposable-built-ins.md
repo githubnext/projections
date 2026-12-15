@@ -262,7 +262,7 @@ the `graph` renderer's architecture layout without forking it.
 | `rails-routes`               | Rust (`ruby-support`)                      | Ruby reader, mapper/resource/scope model, routing DSL → files, evaluate, entities                             | done   |
 | `mix-dependencies`           | Rust (`elixir-support`)                    | term/manifest readers → apps, dependencies                                                                    | M      |
 | `phoenix-routes`             | Rust (`elixir-support`)                    | Elixir reader, router model, router DSL → files, evaluate, entities                                           | done   |
-| `ecto-schema`                | Rust (`elixir-support`)                    | Elixir reader, schema and migration model → schemas, migrations                                               | L      |
+| `ecto-schema`                | Rust (`elixir-support`)                    | Elixir reader, schema and migration model, schema DSL → files, schemas, migrations, entities                  | done   |
 | `swift-public-api`           | Rust (`swift-support`)                     | symbol-graph model → modules, declarations                                                                    | M      |
 | `swift-package-dependencies` | Rust (`swift-support`)                     | manifest and pin readers → graph                                                                              | M      |
 | `xcode-modules`              | Rust (`swift-support`)                     | project, target, plist and pin readers → targets, packages, modules                                           | L      |
@@ -335,6 +335,8 @@ core instead of each inventing one.
    the `rails-routing` crate, whose routing DSL a team adds its helpers to, on
    `ruby-support`'s reader, which it re-exports. `phoenix-routes` followed the
    same way, as the `phoenix-routing` crate on `elixir-support`'s reader.
+   `ecto-schema` followed, as the `ecto` crate, whose schema DSL a team adds its
+   field macros to.
 5. **Large renderers.** `graph` (architecture and dependency layouts), `api`,
    `database`, `dependency-injection` and `github-actions` move their models and
    passes into SDK exports.

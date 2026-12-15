@@ -8,7 +8,7 @@ use std::path::Path;
 
 /// Runs the user's Terraform: `show -json` of a saved plan, or `plan` then `show -json`;
 /// `None` when the revision lacks the declared plan or directory.
-pub(crate) fn native(root: &Path, d: &Value, cx: &Context) -> Result<Option<Value>> {
+pub fn native(root: &Path, d: &Value, cx: &Context) -> Result<Option<Value>> {
     let terraform = input(d, "terraformPath", Some("terraform"))?.to_owned();
     if d["inputs"].get("planPath").is_some() {
         let relative = input(d, "planPath", None)?;

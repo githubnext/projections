@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 /// The graph of a plan (`planned_values`) or of a state (`values`).
-pub(crate) fn infrastructure(document: &Value) -> Result<Value> {
+pub fn infrastructure(document: &Value) -> Result<Value> {
     ensure!(
         document["format_version"].as_str().is_some_and(|v| v
             .strip_prefix("1.")

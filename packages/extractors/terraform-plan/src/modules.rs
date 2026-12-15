@@ -5,13 +5,13 @@ use regex::Regex;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-pub(crate) fn module_parent(module: &str) -> Option<&str> {
+pub fn module_parent(module: &str) -> Option<&str> {
     let (parent, _) = module.rsplit_once(".module.")?;
     Some(parent)
 }
 
 /// `module.a[0].module.b` for `module.a[0].module.b.aws_x.y`.
-pub(crate) fn module_of(address: &str) -> Option<&str> {
+pub fn module_of(address: &str) -> Option<&str> {
     let mut end = None;
     let mut cursor = 0;
     let bytes = address.as_bytes();

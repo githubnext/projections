@@ -1,28 +1,27 @@
 //! Executed .NET service registrations and the constructor graph they compose,
 //! read from the application's host or an explicit factory.
 //!
-//! Shares the .NET helper in `../dotnet-support`.
+//! The built-in is composable (see docs/design/decomposable-built-ins.md):
+//! everything it extracts is the public `projections-extractor-dotnet-services`
+//! library, and its extraction is that library's default composition,
+//! `collect(cx, defaults())`, as a custom extractor that composes its own
+//! conventions on top runs it. This crate only describes it.
 
 use anyhow::Result;
-use projections_extractor_dotnet_support::Contract;
+use projections_extractor_dotnet_services::{SCHEMA, collect as compose, defaults};
 use projections_extractor_sdk::{Context, Descriptor, Trust};
 use serde_json::{Value, json};
 
-pub const ID: &str = "dotnet-di";
+pub use projections_extractor_dotnet_services::{VOCABULARY, host_setting};
 
-const CONTRACT: Contract = Contract {
-    id: ID,
-    schema: "architecture/v0",
-    composition: true,
-    validate,
-};
+pub const ID: &str = "dotnet-di";
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
         id: ID,
         title: ".NET dependency injection",
         description: "Executed .NET service registrations and the constructor graph they compose",
-        schema: "architecture/v0",
+        schema: SCHEMA,
         renderer: "dependency-injection",
         trust: Trust::WhenExecutingTools,
         access: projections_extractor_sdk::Access::Checkout,
@@ -44,7 +43,7 @@ pub fn descriptor() -> Descriptor {
 }
 
 pub fn requires_trust(inputs: &Value) -> bool {
-    projections_extractor_dotnet_support::requires_trust(inputs)
+    projections_extractor_dotnet_services::requires_trust(inputs)
 }
 
 /// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
@@ -69,85 +68,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     hints
 }
 
-/// The vocabulary every extraction declares, defined in `docs/models/dependency-injection-model.md`.
-pub const VOCABULARY: &str = "dependency-injection/v0";
-
+/// The default composition of the `dotnet-services` library's passes.
 pub fn collect(cx: &Context) -> Result<Value> {
-    let mut extraction = extract(cx)?;
-    extraction["vocabularies"] = json!([VOCABULARY]);
-    Ok(extraction)
-}
-
-fn extract(cx: &Context) -> Result<Value> {
-    if let Some(configuration) = cx.definition()["inputs"].get(APP_CONFIGURATION) {
-        app_configuration(configuration)?;
-    }
-    projections_extractor_dotnet_support::collect(cx, &CONTRACT)
-}
-
-/// The input of placeholder configuration values.
-const APP_CONFIGURATION: &str = "appConfiguration";
-
-/// Host settings a configuration key of the same name would change (case-insensitively), which a placeholder for
-/// the application's configuration must not: the host reads its own configuration from where the placeholders go.
-const HOST_SETTINGS: [&str; 15] = [
-    "applicationName",
-    "captureStartupErrors",
-    "contentRoot",
-    "detailedErrors",
-    "environment",
-    "hostingStartupAssemblies",
-    "hostingStartupExcludeAssemblies",
-    "http_ports",
-    "https_ports",
-    "preventHostingStartup",
-    "shutdownTimeoutSeconds",
-    "startupAssembly",
-    "suppressStatusMessages",
-    "urls",
-    "webroot",
-];
-
-/// Whether a configuration key is a host setting ([`HOST_SETTINGS`]), which `inputs.appConfiguration` refuses.
-pub fn host_setting(key: &str) -> bool {
-    HOST_SETTINGS.iter().any(|setting| setting.eq_ignore_ascii_case(key))
-}
-
-/// Checks `inputs.appConfiguration`: an object whose keys are configuration keys (`IdentityUrl`,
-/// `ConnectionStrings:Catalog`) other than host settings, each a string.
-fn app_configuration(configuration: &Value) -> Result<()> {
-    let entries = configuration
-        .as_object()
-        .ok_or_else(|| anyhow::anyhow!("inputs.{APP_CONFIGURATION} must be an object of configuration keys and string values"))?;
-    for (key, value) in entries {
-        anyhow::ensure!(
-            !key.trim().is_empty() && !key.contains('='),
-            "inputs.{APP_CONFIGURATION} has an empty key or one with `=`: {key:?}"
-        );
-        anyhow::ensure!(
-            !host_setting(key),
-            "inputs.{APP_CONFIGURATION}.{key} is a host setting, not the application's configuration; use inputs.environment for the environment"
-        );
-        anyhow::ensure!(value.is_string(), "inputs.{APP_CONFIGURATION}.{key} must be a string");
-    }
-    Ok(())
-}
-
-fn validate(_value: &Value) -> Result<()> {
-    Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn app_configuration_is_string_values_for_the_applications_own_keys() {
-        assert!(app_configuration(&json!({"IdentityUrl": "http://localhost", "ConnectionStrings:Catalog": "Host=localhost"})).is_ok());
-        let error = |value: Value| format!("{:#}", app_configuration(&value).unwrap_err());
-        assert!(error(json!(["IdentityUrl"])).contains("must be an object"));
-        assert!(error(json!({"Retries": 3})).contains("Retries must be a string"));
-        assert!(error(json!({"ENVIRONMENT": "Production"})).contains("is a host setting"));
-        assert!(error(json!({"": "x"})).contains("empty key"));
-    }
+    compose(cx, defaults())
 }

@@ -3,10 +3,13 @@
  * runtime (`projections-comparator-runtime`) applies, with the same error codes
  * and messages. Portable: no Node or DOM-only APIs.
  *
- * The comparator Worker loads this module with `execute.js` and
- * `worker-entry.js` only, so it imports nothing; the main-thread checks of a
- * module's bytes (`module-check/`) and of the input (`input.ts`) live apart.
+ * The comparator Worker loads this module with `execute.js`,
+ * `worker-entry.js` and `constants/worker.js` only, so it imports nothing
+ * else; the main-thread checks of a module's bytes (`module-check/`) and of
+ * the input (`input.ts`) live apart.
  */
+
+import {bytesPerMebibyte, ioMebibytes, memoryPages, runDeadlineMs, wasmPageBytes} from './constants/worker.js'
 
 export const PROTOCOL_VERSION = 0
 export const MEMORY_EXPORT = 'memory'
@@ -14,7 +17,7 @@ export const ALLOC_EXPORT = 'projections_alloc'
 export const COMPARE_EXPORT = 'projections_compare'
 /** The rules interpreter's check: `(rules, rulesLength) -> packed {"canonical"} or {"diagnostics"}`. */
 export const RULES_INSPECT_EXPORT = 'projections_rules_inspect'
-export const PAGE_BYTES = 65_536
+export const PAGE_BYTES = wasmPageBytes
 
 /**
  * The sandbox's default bounds for one check or comparison and the largest values its options accept; a run that
@@ -22,17 +25,17 @@ export const PAGE_BYTES = 65_536
  */
 export const limits = Object.freeze({
   /** Default wall-clock deadline for one run. */
-  deadlineMs: 30_000,
+  deadlineMs: runDeadlineMs.default,
   /** The longest deadline an option may set: 10 minutes. */
-  maxDeadlineMs: 600_000,
+  maxDeadlineMs: runDeadlineMs.max,
   /** Default memory cap: 4096 pages, 256 MiB. */
-  memoryPages: 4096,
+  memoryPages: memoryPages.default,
   /** The largest memory cap an option may set: 65536 pages, the whole 4 GiB of 32-bit memory. */
-  maxMemoryPages: 65_536,
+  maxMemoryPages: memoryPages.max,
   /** Default cap on the encoded input, in bytes: 32 MiB. */
-  inputBytes: 32 * 1024 * 1024,
+  inputBytes: ioMebibytes.input * bytesPerMebibyte,
   /** Default cap on the comparator's output, in bytes: 32 MiB. */
-  outputBytes: 32 * 1024 * 1024,
+  outputBytes: ioMebibytes.output * bytesPerMebibyte,
 })
 
 /**

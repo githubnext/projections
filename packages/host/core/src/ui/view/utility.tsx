@@ -2,6 +2,7 @@ import {useRef, useState, type CSSProperties, type ReactNode} from 'react'
 import type {ProjectionController} from '../../projection.js'
 import {useSize} from '../../stage/arrangement.js'
 import {utilityInset, utilitySide} from '../../stage/utility.js'
+import type {PaneLabels} from '../../stage/layout.js'
 import type {ViewKind} from '../blocks.js'
 import {Playback} from '../playback.js'
 import {glassSupported, overlaySurface} from './glass.js'
@@ -60,6 +61,9 @@ const overlayTheme = (glass: boolean) =>
     '--ph-utility-radius': 'var(--pj-radius-md)',
   }) as CSSProperties
 
+/** How side by side and swipe label their panes when the host doesn't say: chips in a utility area, else header bands. */
+const defaultPaneLabels = (utility: boolean): PaneLabels => (utility ? 'chips' : 'visible')
+
 /**
  * What the default view puts in the stage's utility area: the host's own content (`ProjectionViewProps.utility`), the
  * floating playback, or both in one bar, the host's first and the playback under it, one rule between them. Nothing
@@ -82,7 +86,8 @@ export function stageUtility(host: ReactNode, playback: ReactNode): ReactNode {
 
 /**
  * The default view's floating playback, with a `utility` area while it shows playback: the bar for the panel `panel` measures, and the top padding a view
- * that scrolls under it (table, text) takes, the band the bar covers and the view's own 12px.
+ * that scrolls under it (table, text) takes, the band the bar covers and the view's own 12px. Side by side and swipe
+ * label their panes as `paneLabels` says, else with chips in a utility area and header bands without one.
  */
 export function useUtilityPlayback({
   projection,
@@ -91,6 +96,7 @@ export function useUtilityPlayback({
   view,
   beforeLabel,
   afterLabel,
+  paneLabels,
 }: {
   projection: ProjectionController
   utility: boolean
@@ -98,6 +104,7 @@ export function useUtilityPlayback({
   view: ViewKind
   beforeLabel: string
   afterLabel: string
+  paneLabels?: PaneLabels | undefined
 }) {
   const panel = useRef<HTMLDivElement>(null)
   const {width} = useSize(panel)
@@ -119,7 +126,7 @@ export function useUtilityPlayback({
     scrollTop,
     /** Whether the toolbar still plans a playback row: only without a utility area. */
     toolbarPlayback: showPlayback && !utility,
-    paneLabels: utility ? ('chips' as const) : ('visible' as const),
+    paneLabels: paneLabels ?? defaultPaneLabels(utility),
     rootStyle: overlayTheme(glass),
   }
 }

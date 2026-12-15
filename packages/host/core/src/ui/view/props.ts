@@ -6,6 +6,7 @@ import type {Painted} from '../../projection/paint.js'
 import type {Holds} from '../../playback.js'
 import type {ProjectionSelection, TargetAnnotation} from '../../targets/target.js'
 import type {ComparisonMode} from '../../modes.js'
+import type {PaneLabels} from '../../stage/layout.js'
 import type {RendererDocuments, RendererEntry} from '../../registry.js'
 import type {ViewSubject} from '../../model.js'
 import type {EvidenceLink} from '../../details/evidence.js'
@@ -178,6 +179,12 @@ export interface ProjectionViewProps {
    * keeps one row, and the stage keeps its height; renderers keep clear of what the area covers. Default false.
    */
   utilityArea?: boolean
+  /**
+   * How side by side and swipe label their panes (`ProjectionStageProps.paneLabels`): chips overlaid on the frames'
+   * top corners, header bands above them, or only for assistive technology. By default chips with `utilityArea` and
+   * bands without it; a host sets it to have chips while playback keeps its toolbar row.
+   */
+  paneLabels?: PaneLabels
   /**
    * The host's own content in the stage's utility area (`ProjectionStageProps.utility`), over the stage's top edge in
    * its one-frame modes (animated, diff): a caption, say, or controls. It covers the frames like the floating playback

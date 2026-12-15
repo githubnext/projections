@@ -828,6 +828,35 @@ test('request flow header metrics keep the glyph beside its unit and show both v
   await expect(card.locator('.node-section')).toBeVisible()
 })
 
+test("a label its card holds stays on one line in the diff when another card's metrics widen every card", async ({page}) => {
+  const label = 'GET /api/forecast/{region}/daily'
+  const revision = () => {
+    const document = fixture('go-request-flows-after')
+    const entities = document.entities.map(entity => {
+      if (entity.id === 'route:GET /api/forecast') return {...entity, label}
+      return entity.id.startsWith('func:') ? {...entity, data: {...entity.data, lines: 13, tests: 0}} : entity
+    })
+    return {...document, entities}
+  }
+  const metrics = [
+    {field: '/data/lines', unit: 'lines'},
+    {field: '/data/tests', unit: 'test files', icon: 'flask-conical'},
+  ]
+  for (const comparisonMode of ['diff', 'animated'] as const) {
+    const renderer = await openRenderer(page, {
+      renderer: 'architecture',
+      before: revision(),
+      after: revision(),
+      progress: 1,
+      comparisonMode,
+      options: {reaches: true, metrics},
+    })
+    const route = renderer.frame.locator('.graph-node[data-entity-id="route:GET /api/forecast"]')
+    await expect(route.locator('.node-label')).toHaveCount(1)
+    await expect(route.locator('.node-label')).toHaveText(label)
+  }
+})
+
 test('a long request flow verdict fits without changing the implementation-only card tint', async ({page}) => {
   const before = fixture('go-request-flows-before')
   const after = {

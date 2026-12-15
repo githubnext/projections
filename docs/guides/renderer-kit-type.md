@@ -52,8 +52,11 @@ item apart.
 - **Grow, then wrap.** A graph's cards first grow wider, up to the widest card
   (`cardWidthRange.max`, 216 units), and a label that still doesn't fit wraps
   there onto a balanced block, the card growing a line
-  (`cardTextMetrics.labelLine`) for each. The layout places every card at its
-  height, so nothing overlaps.
+  (`cardTextMetrics.labelLine`) for each. A card the graph's shared width makes
+  wider still (another card's header metrics, say) keeps a label that fits it on
+  one line, and balances a longer one on its own width (`cardLabelWrapRoom`), in
+  Diff and at every progress alike. The layout places every card at its height,
+  so nothing overlaps.
 - **Up to a limit.** A title takes at most `titleLines` (3) lines; a card's
   subtitle takes `subtitleMetrics.lines` (3). HTML text in a fact, field or list
   item wraps as far as it needs.

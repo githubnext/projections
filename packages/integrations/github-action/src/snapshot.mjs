@@ -9,6 +9,7 @@ import {spawnSync} from 'node:child_process'
 import {appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
 import {drawThemes, sha256, snapshotIds, snapshotIndex, snapshotName, snapshotNotes, snapshotPlan} from './lib.mjs'
+import {maxWidthInput} from './max-width.mjs'
 
 const environment = process.env
 const output = (name, value) => {
@@ -22,6 +23,7 @@ const repo = path.resolve(environment.INPUT_WORKING_DIRECTORY || '.')
 const artifact = path.dirname(manifestPath)
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
 const ids = snapshotIds(environment.INPUT_SNAPSHOTS)
+const maxWidth = maxWidthInput(environment.INPUT_MAX_WIDTH)
 
 const directory = path.join(temporary, 'projections-snapshots')
 rmSync(directory, {recursive: true, force: true})
@@ -48,7 +50,7 @@ function draw(document, drawing) {
 }
 for (const render of renders) {
   const document = path.join(artifact, render.path)
-  const runs = await drawThemes(directory, render.id, drawing => draw(document, drawing))
+  const runs = await drawThemes(directory, render.id, drawing => draw(document, drawing), {maxWidth})
   for (const {themes, result} of runs) {
     if (result.stderr) process.stderr.write(result.stderr)
     if (result.status !== 0) {

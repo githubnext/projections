@@ -30,6 +30,11 @@ inputs:
       Also export each projection the pull request changes as a self-contained interactive viewer, <id>.html, drawn as
       the images are, and upload them as the <comparison-artifact-name>-html artifact. 'true' exports them.
     default: 'false'
+  max-width:
+    description: >-
+      The most each image's width is, in CSS pixels; wider content is scaled down to fit. Empty hugs the content, up
+      to the CLI's limit of 4000. The CLI checks the range.
+    default: ''
   retention-days:
     description: Days to keep the comparison artifact (0 uses the repository default)
     default: '0'
@@ -92,6 +97,7 @@ runs:
       env:
         PROJECTIONS_INPUTS: ${{ steps.resolve.outputs.directory }}
         INPUT_HTML: ${{ inputs.html }}
+        INPUT_MAX_WIDTH: ${{ inputs.max-width }}
       run: node "$GITHUB_ACTION_PATH/../packages/integrations/github-action/src/pull-request/render.mjs"
     - id: upload
       if: steps.resolve.outputs.skip == 'false'

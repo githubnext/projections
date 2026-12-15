@@ -2,7 +2,7 @@
 import type {ReactNode} from 'react'
 import {cutAtBreak, cutChange} from '../cut.js'
 import {textSegments} from '../wrap.js'
-import {changeLead, valueChangeLimit} from '../constants.js'
+import {changeLead, valueChangeLimit} from '../constants/react.js'
 
 /**
  * A value as `ValueChange` shows it: a string over `limit` characters cut at a word or identifier boundary

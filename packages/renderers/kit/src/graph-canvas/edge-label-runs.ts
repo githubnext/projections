@@ -1,7 +1,8 @@
 // Edge labels (#739): the places on a route a label may take, from the middle of its straight runs out.
 import type {Point} from '../edge-arrows.js'
 import {sampleSpline, type Spline} from '../splines.js'
-import {edgeLabelMetrics, layoutEpsilon} from '../constants.js'
+import {layoutEpsilon} from '../constants.js'
+import {edgeLabelMetrics} from '../constants/react.js'
 
 /** A straight stretch of a route: where it starts, which way it runs, and how long it is. */
 export interface StraightRun {

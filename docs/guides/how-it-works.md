@@ -449,10 +449,10 @@ which every custom comparator builds on.
 
 **Renderer** — The visual or textual presentation of an extraction or
 comparison, such as an interactive graph, a table, or a text outline. Custom
-renderers run in a sandboxed frame without network access, and any renderer
-introduced or modified by a pull request's head requires explicit trust.
-Projections' built-in table and text views stay available alongside every
-renderer, so every projection works without relying on vision or motion.
+renderers run in a sandboxed frame without network access, and require explicit
+trust on every revision, like any other repository code. Projections' built-in
+table and text views stay available alongside every renderer, so every
+projection works without relying on vision or motion.
 
 **Runner** — The part of Projections that executes extractors: preparing each
 revision, enforcing time and output limits, validating the output, and recording

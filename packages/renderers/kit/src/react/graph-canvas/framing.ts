@@ -11,7 +11,8 @@ import {useOpeningFloor, useStageZoom} from '../zoom.js'
 import type {LaidOutGraphProps} from './drawing.js'
 import type {FocusArea} from '../../graph-canvas/focus.js'
 import {noStrip, type StripRoom} from './graph-footer.js'
-import {cutCardMargin, graphPadding, layoutEpsilon, pixelTolerance, strokeRoom} from '../../constants.js'
+import {contentStartMargin, cutCardMargin, pixelTolerance, layoutEpsilon} from '../../constants.js'
+import {changedCardWeight, graphPadding, placementSlackParts, strokeRoom, unframedBounds} from '../../constants/react.js'
 
 /**
  * The space around a fitted graph, CSS px: `graphPadding`, or across the host's `stage-inset` (`styles/graph.css`
@@ -95,7 +96,7 @@ export function useFraming(transition: GraphTransition, diff: boolean) {
     return {boxes, points}
   }, [transition, diff])
   const bounds = useMemo((): Bounds => {
-    if (!framing) return {minX: 0, minY: 0, width: 760, height: 420}
+    if (!framing) return {minX: 0, minY: 0, width: unframedBounds.width, height: unframedBounds.height}
     const {boxes, points} = framing
     const left = Math.min(...boxes.map(box => box.x - box.width / 2), ...points.map(point => point.x)) - across
     const right = Math.max(...boxes.map(box => box.x + box.width / 2), ...points.map(point => point.x)) + across
@@ -168,7 +169,14 @@ export function useGraphZoom(
     const align = orientation === 'vertical' ? 'centre' : 'top-left'
     // Flush with the host's stage inset, the leftmost card opens that inset from the view's edge.
     return view =>
-      contentStart(shown.current.length ? shown.current : all, content, drawnPadding, 12, align, flush ? drawnPadding.x : 0)(view)
+      contentStart(
+        shown.current.length ? shown.current : all,
+        content,
+        drawnPadding,
+        contentStartMargin,
+        align,
+        flush ? drawnPadding.x : 0,
+      )(view)
   }, [framing, content, orientation, drawnPadding, flush])
   const sized = useFrameSizing() === 'content'
   // The bands the host's overlays take at the view's ends, and the footer strip at its foot, which a focus is fitted and
@@ -331,8 +339,15 @@ function uncutStart(
       const changed = new Set(area.cards.map(card => `${card.x},${card.y}`))
       const cards = area.drawn
         .filter(card => card[other.position] < high && card[other.position] + card[other.size] > low)
-        .map(card => [card[axis.position], card[axis.position] + card[axis.size], changed.has(`${card.x},${card.y}`) ? 100 : 1] as const)
-      const slack = fits ? Math.max(0, (width - area.box[axis.size]) / 2) : width / 4
+        .map(
+          card =>
+            [
+              card[axis.position],
+              card[axis.position] + card[axis.size],
+              changed.has(`${card.x},${card.y}`) ? changedCardWeight : 1,
+            ] as const,
+        )
+      const slack = fits ? Math.max(0, (width - area.box[axis.size]) / 2) : width / placementSlackParts
       const candidates = [
         from,
         ...cards.flatMap(([start, end]) => [

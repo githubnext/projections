@@ -23,6 +23,6 @@ export function picture(projection, images) {
     '',
     `<a href="${attribute(still('light'))}"><picture>${dark}<img src="${attribute(url('light'))}" alt="${attribute(alt)}"></picture></a>`,
   ]
-  if (animated) lines.push('', `<sub>It plays from before to after and back. [Still image](${still('light')})</sub>`)
+  if (animated) lines.push('', `<sub>It plays from before to after and back. <a href="${attribute(still('light'))}">Still image</a></sub>`)
   return lines
 }

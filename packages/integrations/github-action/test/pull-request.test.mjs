@@ -419,7 +419,7 @@ test('the comment shows each changed projection, theme-aware, with its changes, 
   const playing = comparisonComment(animated, {images: animationUrls})
   assert.ok(
     playing.includes(
-      '<a href="https://github.com/octo-org/delivery/raw/1/pull/4/compare/teams.light.png"><picture><source media="(prefers-color-scheme: dark)" srcset="https://github.com/octo-org/delivery/raw/1/pull/4/compare/teams.dark.animated.png"><img src="https://github.com/octo-org/delivery/raw/1/pull/4/compare/teams.light.animated.png" alt="Teams &lt;script&gt;@everyone: what this pull request changes, played from before to after and back"></picture></a>\n\n<sub>It plays from before to after and back. [Still image](https://github.com/octo-org/delivery/raw/1/pull/4/compare/teams.light.png)</sub>',
+      '<a href="https://github.com/octo-org/delivery/raw/1/pull/4/compare/teams.light.png"><picture><source media="(prefers-color-scheme: dark)" srcset="https://github.com/octo-org/delivery/raw/1/pull/4/compare/teams.dark.animated.png"><img src="https://github.com/octo-org/delivery/raw/1/pull/4/compare/teams.light.animated.png" alt="Teams &lt;script&gt;@everyone: what this pull request changes, played from before to after and back"></picture></a>\n\n<sub>It plays from before to after and back. <a href="https://github.com/octo-org/delivery/raw/1/pull/4/compare/teams.light.png">Still image</a></sub>',
     ),
     playing,
   )
@@ -937,6 +937,10 @@ test(
       () => checkIndex({...comparison([]), projections: [{...teams, animations: [{...animation('light'), path: 'teams.light.png'}]}]}),
       /invalid animation/u,
     )
+    // Anything but a list is refused as invalid, never a TypeError.
+    for (const animations of [{}, [null], 'teams.light.animated.png']) {
+      assert.throws(() => checkIndex({...comparison([]), projections: [{...teams, animations}]}), /invalid animation/u)
+    }
     // snapshots.json lists them beside the stills, for publish, which checks them as it does the stills.
     const snapshots = JSON.parse(read(on, snapshotIndex))
     assert.deepEqual(
@@ -1238,7 +1242,7 @@ test('end to end: compare joins a pull request run with its base run and draws w
   assert.match(comment.body, new RegExp(`raw/${commit}/pull/4/compare/teams\\.light\\.png`, 'u'))
   // The animation plays in place of the still, which it links.
   assert.match(comment.body, new RegExp(`<img src="[^"]+raw/${commit}/pull/4/compare/teams\\.light\\.animated\\.png"`, 'u'))
-  assert.match(comment.body, new RegExp(`\\[Still image\\]\\([^)]+raw/${commit}/pull/4/compare/teams\\.light\\.png\\)`, 'u'))
+  assert.match(comment.body, new RegExp(`<a href="[^"]+raw/${commit}/pull/4/compare/teams\\.light\\.png">Still image</a>`, 'u'))
   // Again: the same comment is updated, never a second one.
   assert.equal((await script('pull-request/post.mjs', commentEnvironment)).status, 0)
   assert.equal(api.state.comments.length, 1)

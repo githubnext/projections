@@ -24,11 +24,13 @@ const statuses = new Set([
   'custom-comparator',
 ])
 
-/** Whether `files` (a projection's images, or its animations with apng) each name a theme, at `name`, and a SHA-256. */
+/**
+ * Whether `files` (a projection's images, or its animations with apng) are absent, or a list whose every entry names a
+ * theme, its file at `name` and a SHA-256.
+ */
 function listsImages(id, files, name) {
-  return (files ?? []).every(
-    file => themes.includes(file.theme) && file.path === name(id, file.theme) && /^[0-9a-f]{64}$/u.test(file.sha256 ?? ''),
-  )
+  const valid = file => themes.includes(file?.theme) && file.path === name(id, file.theme) && /^[0-9a-f]{64}$/u.test(file.sha256 ?? '')
+  return files === undefined || (Array.isArray(files) && files.every(valid))
 }
 
 /**

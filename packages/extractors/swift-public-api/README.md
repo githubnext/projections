@@ -19,6 +19,12 @@ The user guide is
 | `swiftPath` | Swift executable; default `swift` |
 | `symbolGraphPath` | A folder of `*.symbols.json`; nothing is run, and no trust is needed |
 
+The built-in is composable: it is the default composition of the public
+[`swift-api`](../swift-api/README.md) library's passes, and this crate only
+describes it. A team's own API conventions, such as leaving its underscored
+declarations out, are passes it adds in a small custom extractor; see
+[Extending](#extending).
+
 ## Requirements
 
 - The package's Swift toolchain, 5.9 or newer (`dump-symbol-graph` with
@@ -70,7 +76,48 @@ parameters (those the parent declares are left out) and availability.
 the extension that declares it, written as Swift writes them (`Value == Bool`,
 `Value: Hashable`).
 
+## Extending
+
+Declarations a package marks as its own by convention, though `public` (a
+leading underscore, as the standard library does, or a naming of your own), are
+API to the built-in. Leave them out with a pass of your own before
+`declarations`, which removes their symbols from the graphs. The extension is a
+custom extractor: a small Rust program that runs the library's `main` with the
+default composition and your pass. It draws every other declaration the built-in
+draws, under the same IDs:
+
+```rust
+use projections_extractor_swift_api::{PASS_DECLARATIONS, Pass, declared_name, defaults, retain_symbols};
+
+fn main() -> std::process::ExitCode {
+    let underscored = Pass::new("underscored", |database| {
+        retain_symbols(&mut database.graphs, |symbol| !declared_name(symbol).starts_with('_'));
+        Ok(())
+    });
+    projections_extractor_swift_api::main(defaults().before(PASS_DECLARATIONS, [underscored]))
+}
+```
+
+```json
+{
+  "id": "api",
+  "extractor": {
+    "command": ["cargo", "run", "--quiet", "--manifest-path", "tools/api/Cargo.toml"],
+    "sources": ["tools/api"]
+  },
+  "inputs": { "symbolGraphPath": "build/symbol-graphs" },
+  "renderer": "api"
+}
+```
+
+The [`swift-api` README](../swift-api/README.md) describes the core (the symbol
+graphs, `api` and `retain_symbols`), the passes, and the example its extension
+conformance test runs.
+
 ## Tests
+
+`tests/output.rs` pins the extraction (or failure) the built-in writes for each
+fixture and input in `tests/fixtures/goldens`, byte for byte.
 
 `tests/fixtures/compatibility/{before,after}` is a two-module package before and
 after a change that exercises the contract facts (an `open` class made `public`,
@@ -83,8 +130,8 @@ path: the same property, subscript, typealias and method in differently
 constrained extensions (`Sources/Repro/Repro.swift` is the package from #290),
 generic methods and subscripts with their own `where` clauses, static and
 instance properties, overloads, and members of constrained extensions of
-`Array`. `package.symbols` holds its graphs, made the same way. Unit tests
-import both fixtures' graphs, check that the Engine accepts every extraction,
+`Array`. `package.symbols` holds its graphs, made the same way. `tests/swift.rs`
+imports both fixtures' graphs, check that the Engine accepts every extraction,
 and compare `after` with `after.expected.json` and the package with
 `package.expected.json`. They also use a stand-in toolchain to check the
 commands the extractor runs. Regenerate the golden files with

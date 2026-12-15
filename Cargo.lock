@@ -1531,6 +1531,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-active-record"
+version = "0.6.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-ruby-support",
+ "projections-extractor-sdk",
+ "serde_json",
+ "sqlparser",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-aspire-app-model"
 version = "0.6.0"
 dependencies = [
@@ -1996,10 +2008,9 @@ version = "0.6.0"
 dependencies = [
  "anyhow",
  "projections-engine",
- "projections-extractor-ruby-support",
+ "projections-extractor-active-record",
  "projections-extractor-sdk",
  "serde_json",
- "sqlparser",
  "tempfile",
 ]
 
@@ -2075,6 +2086,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-swift-api"
+version = "0.6.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "projections-extractor-swift-support",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-swift-package-dependencies"
 version = "0.6.0"
 dependencies = [
@@ -2090,8 +2112,9 @@ version = "0.6.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
- "projections-extractor-swift-support",
+ "projections-extractor-swift-api",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]

@@ -1,0 +1,3 @@
+db/structure.sql:2: not a schema declaration Projections reads: CREATE FUNCTION public.touch() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.updated_at := now(); RETURN NEW; END; $$;
+db/structure.sql:21: not a schema declaration Projections reads: CREATE TRIGGER books_touch BEFORE UPDATE ON public.books FOR EACH ROW EXECUTE FUNCTION public.touch();
+db/structure.sql:22: not a schema declaration Projections reads: ALTER TABLE public.books ENABLE ROW LEVEL SECURITY;

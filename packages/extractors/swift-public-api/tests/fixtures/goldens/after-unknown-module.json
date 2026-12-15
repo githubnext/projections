@@ -1,0 +1,25 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "module",
+          "term": "module",
+          "visibility": "public"
+        },
+        "signature": "module Missing"
+      },
+      "id": "swift:Missing",
+      "kind": "module",
+      "label": "Missing"
+    }
+  ],
+  "metadata": {
+    "ecosystem": "swift"
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "api/v0"
+}

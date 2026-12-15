@@ -1,0 +1,1 @@
+inputs.schemas must name at least one schema file

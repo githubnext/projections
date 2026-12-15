@@ -163,7 +163,23 @@ export function RendererPane(props: RendererPaneProps) {
   const {renderer, init, progress, environment, selectedId, hoveredId} = props
   const container = useRef<HTMLDivElement>(null)
   const frame = useRef<RendererFrame | null>(null)
-  const [lifecycle, send] = useMachine(paneLifecycle, {state: loadingLifecycle})
+  const [lifecycle, send] = useMachine(paneLifecycle, {
+    state: loadingLifecycle,
+    activities: {
+      frames: ({count}, context) => {
+        let left = count
+        let handle = 0
+        const frame = () => {
+          left -= 1
+          // The next frame is asked for first, so `presented` ending this activity cancels it.
+          if (left > 0) handle = requestAnimationFrame(frame)
+          else context.send({type: 'presented'})
+        }
+        handle = requestAnimationFrame(frame)
+        return () => cancelAnimationFrame(handle)
+      },
+    },
+  })
   const state = useMemo(() => paneStateOf(lifecycle), [lifecycle])
   // Counts the renderer's `control` messages, each answered with the options once the host has applied it.
   const [controlAnswer, setControlAnswer] = useState(0)
@@ -355,7 +371,7 @@ export function RendererPane(props: RendererPaneProps) {
                 flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
-                // Opaque: the frame is shown under it for a few frames before it leaves (`FrameLifecycle.reveal`).
+                // Opaque: the frame is shown under it for a few frames before it leaves (`paneLifecycle`'s `presenting`).
                 background: frameHostSurface,
               }
             : {display: 'contents'}

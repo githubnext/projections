@@ -83,8 +83,10 @@ export async function createGraphTransition(
   const pending: Promise<GraphLayout>[] = [layout(active, 0, union?.points, false, union)]
   const settled = layout(finalActive, 1, union?.points, false, union)
   // Only steps that take time move the layout (`takesTime`): a step of 0 slots changes its rows at one progress, inside
-  // a hold, so the first move and the last are the first and last timed steps'.
-  const moving = windows.filter(entry => takesTime(entry.step))
+  // a hold, so the first move and the last are the first and last timed steps'. Where no step takes time, the layout
+  // changes as the steps do, at once at their progress.
+  const timed = windows.filter(entry => takesTime(entry.step))
+  const moving = timed.length ? timed : windows
   const moves: {easing: StepWindows['easing']; time: number; radius: number}[] = moving.map(entry => ({
     easing: entry.easing,
     time: entry.move.time,
@@ -93,7 +95,7 @@ export async function createGraphTransition(
   for (let index = 1; index < moving.length; index++) pending.push(Promise.resolve(union!))
   const changes = [...finalActive].some(id => !active.has(id)) || [...active].some(id => !finalActive.has(id))
   if (moving.length || changes) pending.push(settled)
-  // Rows a comparison places in no step that takes time still arrive and leave, in the unscheduled window.
+  // Rows a comparison places in no step still arrive and leave, in the unscheduled window.
   if (!moving.length && changes) moves.push({easing: 'restructure', ...unscheduledWindow})
   const stages = await Promise.all(pending)
   if (union) keepApart(stages, union)

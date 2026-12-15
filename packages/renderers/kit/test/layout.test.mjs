@@ -658,6 +658,35 @@ test('a step of 0 slots, first or last, moves no card while the host holds: the 
   }
 })
 
+test('where every step has 0 slots, the layout changes at once: no card is ever between its two places', async () => {
+  const from = extraction(
+    'graph/v0',
+    ['a', 'b', 'c'].map(id => entity(id)),
+    [relationship('a->b', 'a', 'b'), relationship('b->c', 'b', 'c')],
+  )
+  const to = extraction(
+    'graph/v0',
+    ['a', 'b', 'd', 'e'].map(id => entity(id)),
+    [relationship('a->b', 'a', 'b'), relationship('a->d', 'a', 'd'), relationship('a->e', 'a', 'e')],
+  )
+  const model = comparisonModel(from, to, await compare(from, to))
+  const weighted = {...model, steps: model.steps.map(step => ({...step, slots: 0}))}
+  for (const direction of [1, -1]) {
+    const schedule = scheduleSteps(weighted, direction)
+    const transition = await createGraphTransition(weighted, schedule)
+    const places = t =>
+      transition(t)
+        .nodes.filter(node => node.id === 'a' || node.id === 'b')
+        .map(node => `${node.id}:${Math.round(node.x)},${Math.round(node.y)}`)
+        .toSorted()
+        .join(' ')
+    const ends = new Set([places(0), places(1)])
+    for (let index = 0; index <= 100; index++) {
+      assert.ok(ends.has(places(index / 100)), `direction ${direction}: cards between their places at ${index / 100}`)
+    }
+  }
+})
+
 test('a card with no relationships a little off a column in another layer moves onto it where it fits', async () => {
   const {alignColumns, columnReach} = await import('../dist/layout/unlinked-columns.js')
   const axes = {flow: 'y', across: 'x', depth: 'height', breadth: 'width'}

@@ -1760,6 +1760,22 @@ test('held side-by-side panes keep the union’s cells, so when one of seven wra
   }
 })
 
+test('held side-by-side panes keep both revisions’ layouts, so both panes are framed to one height', async () => {
+  const before = wideLayer(7, 'framed')
+  const after = wideLayer(7, 'framed', new Set(['framed:job03']))
+  const model = comparisonModel(before, after, await compare(before, after))
+  const widths = await cardWidths(model.entities, true)
+  const panes = await Promise.all(['before', 'after'].map(held => createGraphTransition(model, scheduleSteps(model), {widths, held})))
+  const points = layout => [...layout.points].map(([id, point]) => [id, point.x, point.y])
+  for (const [index, pane] of panes.entries()) {
+    // It frames across only what it draws, and keeps both revisions' layouts for its height.
+    assert.equal(pane.layouts.length, 1)
+    assert.equal(pane.paired.length, 2)
+    assert.deepEqual(points(pane.layouts[0]), points(pane.paired[index]))
+  }
+  for (const index of [0, 1]) assert.deepEqual(points(panes[0].paired[index]), points(panes[1].paired[index]))
+})
+
 test('routes out of one card into a wrapped layer share a trunk when drawn alike, leaving tracks for those drawn differently', async () => {
   // 22 jobs that all start on push, one traded for another: push's unchanged routes, and its added and removed one, all
   // jog in the gap below it, which holds four tracks.

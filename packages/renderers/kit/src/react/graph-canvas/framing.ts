@@ -2,6 +2,7 @@
 import {useLayoutEffect, useMemo, useRef, useState, type RefObject} from 'react'
 import type {RendererFocus} from '@githubnext/projections-renderer-sdk/protocol'
 import type {GraphTransition} from '../../graph-transition.js'
+import type {GraphLayout} from '../../layout.js'
 import {busiestWindow, contentStart, openingZoom, type ContentBox, type HeldScale, type ScrollStart} from '../../zoom.js'
 import {useBorderWidths} from '../border.js'
 import {useFitScale} from '../fit.js'
@@ -61,6 +62,51 @@ export interface GraphPadding {
   top: number
 }
 
+/** A card's or tray's box in a layout, by its centre. */
+interface FramedBox {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** The boxes and route points of `layouts`, every card with its size and every tray. */
+function layoutShapes(layouts: readonly GraphLayout[]): {boxes: FramedBox[]; points: {x: number; y: number}[]} {
+  const boxes = layouts.flatMap(layout => [
+    ...[...layout.points].flatMap(([id, point]) => {
+      const size = layout.sizes.get(id)
+      return size ? [{...point, ...size}] : []
+    }),
+    ...layout.blocks.values(),
+  ])
+  return {boxes, points: layouts.flatMap(layout => [...layout.routes.values()].flat())}
+}
+
+/** How far a drawing's boxes and route points reach on each side, in layout units. */
+function extent(boxes: readonly FramedBox[], points: readonly {x: number; y: number}[]) {
+  return {
+    left: Math.min(...boxes.map(box => box.x - box.width / 2), ...points.map(point => point.x)),
+    right: Math.max(...boxes.map(box => box.x + box.width / 2), ...points.map(point => point.x)),
+    top: Math.min(...boxes.map(box => box.y - box.height / 2), ...points.map(point => point.y)),
+    bottom: Math.max(...boxes.map(box => box.y + box.height / 2), ...points.map(point => point.y)),
+  }
+}
+
+/**
+ * The size of the larger of both revisions' drawings, each on its own (`GraphTransition.paired`), in layout units, or
+ * undefined without them.
+ */
+function pairedSize(layouts: readonly GraphLayout[] | undefined): {width: number; height: number} | undefined {
+  const drawn = layouts?.filter(layout => layout.points.size) ?? []
+  if (!drawn.length) return undefined
+  const sizes = drawn.map(layout => {
+    const {boxes, points} = layoutShapes([layout])
+    const reach = extent(boxes, points)
+    return {width: reach.right - reach.left, height: reach.bottom - reach.top}
+  })
+  return {width: Math.max(...sizes.map(size => size.width)), height: Math.max(...sizes.map(size => size.height))}
+}
+
 export interface Bounds {
   minX: number
   minY: number
@@ -87,22 +133,20 @@ export function useFraming(transition: GraphTransition, diff: boolean) {
     }
     const layouts = transition.layouts.filter(layout => layout.points.size)
     if (!layouts.length) return undefined
-    const boxes = layouts.flatMap(layout => [
-      ...[...layout.points].map(([id, point]) => ({...point, ...layout.sizes.get(id)!})),
-      ...layout.blocks.values(),
-    ])
-    const points = layouts.flatMap(layout => [...layout.routes.values()].flat())
-    return {boxes, points}
+    return layoutShapes(layouts)
   }, [transition, diff])
+  // A held pane is framed to the larger revision's size (`GraphTransition.paired`), its own drawing centred across and
+  // at the top, so side by side's panes fit at one scale and line up at the top.
+  const paired = useMemo(() => (diff ? undefined : pairedSize(transition.paired)), [transition, diff])
   const bounds = useMemo((): Bounds => {
     if (!framing) return {minX: 0, minY: 0, width: 760, height: 420}
-    const {boxes, points} = framing
-    const left = Math.min(...boxes.map(box => box.x - box.width / 2), ...points.map(point => point.x)) - across
-    const right = Math.max(...boxes.map(box => box.x + box.width / 2), ...points.map(point => point.x)) + across
-    const top = Math.min(...boxes.map(box => box.y - box.height / 2), ...points.map(point => point.y)) - strokeRoom
-    const bottom = Math.max(...boxes.map(box => box.y + box.height / 2), ...points.map(point => point.y)) + strokeRoom
-    return {minX: left, minY: top, width: right - left, height: bottom - top}
-  }, [framing, across])
+    const own = extent(framing.boxes, framing.points)
+    const width = Math.max(own.right - own.left, paired?.width ?? 0)
+    const height = Math.max(own.bottom - own.top, paired?.height ?? 0)
+    const left = (own.left + own.right - width) / 2 - across
+    const top = own.top - strokeRoom
+    return {minX: left, minY: top, width: width + 2 * across, height: height + 2 * strokeRoom}
+  }, [framing, paired, across])
   return {framing, bounds, flush: across === 0}
 }
 

@@ -2783,9 +2783,6 @@
     }
   },
   "packages/renderers/kit/src/react/graph-canvas/framing.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "constants/no-bare-numbers": {
       "count": 5
     }

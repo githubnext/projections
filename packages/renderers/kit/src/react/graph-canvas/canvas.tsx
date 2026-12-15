@@ -105,7 +105,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
     !comparing && model.schema === 'dag/v0' && model.entities.every(row => ['job', 'trigger'].includes((row.after ?? row.before)!.kind))
   // Diff mode lays out one union, with modified cards grown for their field changes.
   const diff = props.diff && comparing
-  // A held pane of side by side or swipe draws one revision, so it lays out only that one.
+  // A held pane of side by side or swipe lays out only the revision it draws, framed to the larger revision.
   const held = comparing && !diff ? props.pane : undefined
   const {changedFields, changedRelationshipFields} = props
   // A relationship's changed field reads in the phrase its kind declares for it, where it declares one.

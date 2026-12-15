@@ -67,16 +67,12 @@ export async function createGraphTransition(
     return Object.assign(() => diff, {layouts: [union], diff})
   }
   // A held pane shows one revision: its own layout (placed as the union orders it, so both panes agree) is all it draws.
+  // Both revisions' layouts are kept (`GraphTransition.paired`), so the two panes are framed alike and line up.
   if (options.held && union) {
-    const side = await layout(
-      options.held === 'before' ? active : finalActive,
-      options.held === 'before' ? 0 : 1,
-      union.points,
-      false,
-      union,
-    )
+    const paired = await Promise.all([layout(active, 0, union.points, false, union), layout(finalActive, 1, union.points, false, union)])
+    const side = paired[options.held === 'before' ? 0 : 1]
     const frame = transitionFrame({entities, timing, stages: [side, union], events: [], axis})
-    return Object.assign(frame, {layouts: [side], diff: diffFrame(union, entities, edgeAliases)})
+    return Object.assign(frame, {layouts: [side], paired, diff: diffFrame(union, entities, edgeAliases)})
   }
   // Every layout keeps the union's layer gap, so a gap grown for parallel runs never makes the cards jump between steps,
   // and its alignment, so the steps place cards alike.

@@ -6,7 +6,7 @@ This file guides you, a coding agent, to build a Projections projection for this
 
 ## Your task
 
-1. Check the CLI before you run `projections` yourself (a command, the viewer or an MCP server; the VS Code extension's tools use the CLI it bundles): `projections --version`, and use that installed `projections`; never build Projections from source to set up or view projections (only when you're working on Projections itself does its `AGENTS.md` say when a source build is needed). If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.6.0/docs/agents/install.md.
+1. Check the CLI before you run `projections` yourself (a command, the viewer or an MCP server; the VS Code extension's tools use the CLI it bundles): `projections --version`, and use that installed `projections`; never build Projections from source to set up or view projections (only when you're working on Projections itself does its `AGENTS.md` say when a source build is needed). If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.7.0-rc.2/docs/agents/install.md.
 2. Scaffold: `projections init <id>`, with a short ID for what the person wants to see (for example `service-map`). It writes the definition, a starter extractor in this project’s toolchain and the projections skill, which holds the guide below, in the skills directory the repository already uses (else `.agents/skills/`), and prints where. Tell the person where it went; if the repository keeps its skills somewhere else, pass `--skills-dir DIR`, and if they don’t want the skill, `--no-skill`. If you are Claude Code, or the person uses it, add `--claude` so Claude Code finds the skill too. Then run the repository’s own formatter and linter on the files it wrote, and install the renderer through the package registry the repository configures (“Make the files the repository’s own” below).
 3. Build the extractor and its renderer using the guide below, aiming for a picture a long-time maintainer recognizes as their codebase (see “Aim for recognition”). For a system characteristic of this codebase, write a custom renderer on the renderer kit (`projections init <id> --renderer custom`); built-ins suit standard systems such as Actions workflows, database schemas or package dependencies. Keep in `data` only facts about each item itself: a count or list of things elsewhere (“files importing this module”) or a line number makes an item modified on changes that didn’t touch it.
 4. Verify: `projections check -p <id> --trust` (or the `check` tool) passes. Fix everything it reports; don’t weaken the projection to make it pass.
@@ -1021,14 +1021,20 @@ them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
   `Text`, `Chip` and `DataTable` rows, or `toneAttributes`, rather than a change color,
   a dashed edge or opacity. No horizontal scrolling at 390 px. No network: the
   sandbox blocks it, so bundle every asset.
-- Never nest change colors: only the innermost changed elements are colored. A
-  modified card, row, table or boundary that shows changes inside it (added and
-  removed pills, an old and a new value, changed cards) stays neutral, with at
-  most a neutral edge and band; never an amber fill or edge around green and
-  red. Its status words (`Added`, `Modified`) keep their change's hue. The kit's components do this when changed parts carry
-  `data-change`; mark anything drawn over an item instead of inside it with
-  `pk-holds-changes`. The `nested-accents` check fails any change or accent
-  color drawn inside another.
+- Change hues never stack: green, red, amber and violet are never drawn
+  directly on one another. Text, a mark, a line, a fill or a border in one
+  change hue sits on a neutral surface (or a tint of its own hue), never on a
+  fill of another. An edge isn't a surface, so a modified card, row or
+  declaration that shows changes inside it (an old and a new value, added and
+  removed pills) keeps its amber edge, an amber rule above its status band and
+  a light amber band behind its `Modified`, and draws the red and green inside
+  it on its neutral body; never on an amber fill. Added and removed items, a
+  group or boundary around changed items, and an item changed two ways (its
+  status words in different hues) stay neutral when they hold changes. The
+  kit's components do this when changed parts carry `data-change`; mark
+  anything drawn over an item instead of inside it with `pk-holds-changes`.
+  The `nested-accents` check fails any change or accent color drawn directly
+  on a background of another.
 
 #### Visual craft
 
@@ -1129,14 +1135,15 @@ width and in dark mode, and check:
 4. Does any line mix more than two treatments (font, color, weight)?
 5. Does any cell, row or label repeat what a heading already says?
 6. Does anything touch, overlap or sit alone on a line without a label?
-7. In the diff, is change color only on what changed?
+7. In the diff, is change color only on what changed, and does no change hue
+   sit on another's fill?
 8. In the diff, does every modified item show the old and new value of each
-   field that changed, not only that it changed?
+   field that changed, not only that it changed, and never as JSON?
 9. Is every icon before a group's title or a card's kind word, never in a row?
 
 Fix what fails, redraw and check again before showing the person.
 `projections check` catches some of these: `touching`, `repeated-headers`,
-`status-bands`, `unchecked-surfaces`, `changes-shown` and `subject-icons` fail, and `chip-density`, `mixed-treatments` and `code-font` (code such as a path, `Class@method`, a `--flag`, a `snake_case` or dotted name, a `key:value` expression or a version in the sans font, or several words of prose in monospace) report craft notes as warnings (`code-font` only for a renderer of the definition's own, and never inside a font it declared with `font` or `valueFont`). Fix each note, or tell the person why you kept it.
+`status-bands`, `unchecked-surfaces`, `changes-shown`, `change-values` and `subject-icons` fail, and `chip-density`, `mixed-treatments` and `code-font` (code such as a path, `Class@method`, a `--flag`, a `snake_case` or dotted name, a `key:value` expression or a version in the sans font, or several words of prose in monospace) report craft notes as warnings (`code-font` only for a renderer of the definition's own, and never inside a font it declared with `font` or `valueFont`). Fix each note, or tell the person why you kept it.
 
 ### Comparator
 

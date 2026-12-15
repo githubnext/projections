@@ -131,6 +131,10 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   // A kind's declared words for the renderer's own text (a fold's `48 tables removed`), as the summary bar words its
   // count; none where neither the definition nor the renderer declares them (`kindCountText`).
   const definitionKinds = init?.projection.kinds
+  const kindIcons = useMemo(
+    () => new Map(Object.entries(definitionKinds ?? {}).flatMap(([kind, entry]) => (entry.icon ? [[kind, entry.icon] as const] : []))),
+    [definitionKinds],
+  )
   const nouns = useCallback((kind: string) => declaredKindNoun(kind, definitionKinds, documentNouns), [definitionKinds, documentNouns])
   // The definition's own words, apart from the renderer's: a card's kind line says them first (`useKindLabel`).
   const definedNouns = useCallback((kind: string) => declaredKindNoun(kind, definitionKinds), [definitionKinds])
@@ -280,6 +284,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
                                       onOpen={onOpen}
                                       reportSteps={reportSteps}
                                       controls={controls}
+                                      kindIcons={kindIcons}
                                       declareControls={declareControls}
                                       setControl={setControl}
                                       onAction={onAction}

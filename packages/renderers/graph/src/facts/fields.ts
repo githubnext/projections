@@ -41,6 +41,7 @@ export function factFields(model: ComparisonModel): FactFields {
   for (const row of model.entities) {
     for (const entity of [row.before, row.after]) {
       for (const [field, value] of Object.entries(entity?.data ?? {})) {
+        if (model.schema === 'architecture/v0' && field === 'implementationDigest') continue
         const known = seen.get(field) ?? {badge: true, color: true, number: true, text: true, icon: false}
         const list = Array.isArray(value) && value.every(scalar)
         seen.set(field, {

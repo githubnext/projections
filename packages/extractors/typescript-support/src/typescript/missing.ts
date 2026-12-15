@@ -1,6 +1,7 @@
 // Why a module the sources import didn't resolve, so a failure says what would make it resolve: installing the
 // repository's dependencies supplies only an installed package, never a generated client, a file the sources import
 // by path or declarations a JavaScript module doesn't have.
+import path from 'node:path'
 import ts from 'typescript'
 import {
   TS_CANNOT_FIND_MODULE,
@@ -103,13 +104,16 @@ function moduleAt(diagnostic: ts.Diagnostic): string | undefined {
   return literal ? literal[2] : specifierAt(diagnostic)?.text
 }
 
-/** Whether a specifier names a file by its path (`./generated/types`), which no install supplies. */
 /** The module an unresolved-module error (TS2307, TS2792) names, read from the source rather than the message. */
 export function unresolvedModule(diagnostic: ts.Diagnostic): string | undefined {
   return UNRESOLVED_MODULE.has(diagnostic.code) ? moduleAt(diagnostic) : undefined
 }
 
-const byPath = (specifier: string): boolean => /^\.{1,2}(?:\/|$)/u.test(specifier) || specifier.startsWith('/')
+/**
+ * Whether a specifier names a file by its path, relative (`./generated/types`) or absolute (`/src/types`, or `C:\src`
+ * on Windows), which no install supplies.
+ */
+const byPath = (specifier: string): boolean => /^\.{1,2}(?:\/|$)/u.test(specifier) || path.isAbsolute(specifier)
 
 /**
  * Whether the installation of a generated client an error's import resolved to is generated: whether the error's

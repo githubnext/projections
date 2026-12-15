@@ -1,9 +1,10 @@
-import Type from 'typebox'
+import Type, {type Static} from 'typebox'
 import {
   builtinComparators,
   kindColors,
   maxAttributeNameLength,
   maxBuildOutputGlobs,
+  maxCardMetrics,
   maxCommandArguments,
   maxConfigurationGlobs,
   maxDurationMs,
@@ -15,6 +16,7 @@ import {
   maxKindLength,
   maxKindNounLength,
   maxKinds,
+  maxMetricUnitLength,
   maxPathLength,
   maxPrepareStepIds,
   maxRelevanceGlobs,
@@ -27,7 +29,7 @@ import {
   type BuiltinComparatorId as BuiltinId,
 } from '../constants.js'
 import {Data} from './extraction.js'
-import {Closed, define, Dictionary, MaxTimeoutMs} from './support.js'
+import {Closed, define, Dictionary, MaxTimeoutMs, NonBlank} from './support.js'
 
 const document = 'definition'
 
@@ -224,6 +226,14 @@ export const KindPresentationSchema = define(
   'kindPresentation',
   Closed(
     {
+      icon: Type.Optional(
+        Type.String({
+          minLength: 1,
+          maxLength: maxKindFieldLength,
+          pattern: '^[a-z0-9-]+$',
+          description: 'A bundled card icon for this kind of entry point.',
+        }),
+      ),
       color: Type.Optional(
         Type.Enum([...kindColors], {
           description:
@@ -267,6 +277,25 @@ export const KindsSchema = define(
   }),
 )
 
+const ControlValue = Type.Union([Type.String(), Type.Number(), Type.Boolean()])
+const HeaderMetrics = Type.Array(
+  Closed({
+    field: Type.String({pattern: '^/data/([^~/]|~[01])+$', maxLength: maxKindFieldLength}),
+    unit: NonBlank({maxLength: maxMetricUnitLength}),
+    icon: Type.Optional(Type.String({minLength: 1, maxLength: maxKindFieldLength, pattern: '^[a-z0-9-]+$'})),
+  }),
+  {minItems: 1, maxItems: maxCardMetrics},
+)
+// Only `metrics` also accepts structured configuration. Keep scalar controls called `metrics` valid.
+const RendererOptions = Type.Unsafe<Record<string, Static<typeof ControlValue> | Static<typeof HeaderMetrics>>>({
+  type: 'object',
+  description: "Initial values of the renderer's declared controls and optional graph card metrics.",
+  properties: {metrics: Type.Union([ControlValue, HeaderMetrics])},
+  additionalProperties: ControlValue,
+  maxProperties: maxRendererOptions,
+  propertyNames: {pattern: '^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$'},
+})
+
 /** The JSON Schema of `PresentationSettings`, the definition schema's `$defs/presentation`. */
 export const PresentationSettingsSchema = define(
   document,
@@ -289,14 +318,7 @@ export const PresentationSettingsSchema = define(
           maximum: maxDurationMs,
         }),
       ),
-      rendererOptions: Type.Optional(
-        Dictionary(Type.Union([Type.String(), Type.Number(), Type.Boolean()]), {
-          description:
-            "Initial values of the renderer's declared controls, keyed by control ID. Hosts ignore unknown IDs and invalid values, with a notice.",
-          maxProperties: maxRendererOptions,
-          propertyNames: {pattern: '^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$'},
-        }),
-      ),
+      rendererOptions: Type.Optional(RendererOptions),
       noun: Type.Optional(ProjectionNounSchema),
       kinds: Type.Optional(KindsSchema),
       versionAttributes: Type.Optional(

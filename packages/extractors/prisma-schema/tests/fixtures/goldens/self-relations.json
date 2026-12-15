@@ -1,0 +1,584 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "id": "table:/T",
+      "kind": "table",
+      "label": "T"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/T",
+        "type": "Int",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FT/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": true,
+        "table": "table:/T",
+        "type": "Int",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FT/parentId",
+      "kind": "column",
+      "label": "parentId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/T",
+        "type": "Int",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FT/a",
+      "kind": "column",
+      "label": "a"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "id": "table:/B",
+      "kind": "table",
+      "label": "B"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/B",
+        "type": "Int",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FB/x",
+      "kind": "column",
+      "label": "x"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:/T",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FT/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "a"
+          }
+        ],
+        "table": "table:/T",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FT/unique/%5B%22a%22%5D",
+      "kind": "constraint",
+      "label": "unique (a)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "x"
+          }
+        ],
+        "table": "table:/B",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FB/primary-key/%5B%22x%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (x)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "parentId"
+        ],
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:/T",
+        "target": "table:/T",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FT/foreign-key/%5B%22parentId%22%5D/table%3A%2FT",
+      "kind": "constraint",
+      "label": "foreign-key (parentId)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "a"
+        ],
+        "onDelete": "NoAction",
+        "onUpdate": "SetDefault",
+        "references": [
+          "x"
+        ],
+        "table": "table:/T",
+        "target": "table:/B",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FT/foreign-key/%5B%22a%22%5D/table%3A%2FB",
+      "kind": "constraint",
+      "label": "foreign-key (a)"
+    }
+  ],
+  "metadata": {
+    "authority": "Prisma schema language, parsed by Projections",
+    "framework": "prisma",
+    "limitations": [
+      "Desired Prisma model, not a live database or migration history; no database connection, generation or Prisma installation is involved.",
+      "Ignored (@ignore, @@ignore) and Unsupported fields are not columns; composite types are not relational columns.",
+      "Implicit many-to-many relations are relationships, not invented physical join tables.",
+      "Unnamed constraint identities use ordered database columns, not connector-generated SQL names; relationMode, mapped foreign-key names and implicit referential-action defaults are not inferred.",
+      "Connector-specific capability checks (supported native types, index types and arguments per database) are left to Prisma."
+    ],
+    "sources": [
+      "cases/self-relations.prisma"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "from": "table:/T",
+      "id": "contains:table%3A%2FT/column%3Atable%253A%252FT%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2FT/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "from": "table:/T",
+      "id": "contains:table%3A%2FT/column%3Atable%253A%252FT%2FparentId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FT/parentId"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "from": "table:/T",
+      "id": "contains:table%3A%2FT/column%3Atable%253A%252FT%2Fa/",
+      "kind": "contains",
+      "to": "column:table%3A%2FT/a"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "from": "table:/B",
+      "id": "contains:table%3A%2FB/column%3Atable%253A%252FB%2Fx/",
+      "kind": "contains",
+      "to": "column:table%3A%2FB/x"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "from": "table:/T",
+      "id": "contains:table%3A%2FT/constraint%3Atable%253A%252FT%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FT/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FT/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FT%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252FT%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FT/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "from": "table:/T",
+      "id": "contains:table%3A%2FT/constraint%3Atable%253A%252FT%2Funique%2F%255B%2522a%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FT/unique/%5B%22a%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FT/unique/%5B%22a%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FT%2Funique%2F%255B%2522a%2522%255D/column%3Atable%253A%252FT%2Fa/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FT/a"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "from": "table:/B",
+      "id": "contains:table%3A%2FB/constraint%3Atable%253A%252FB%2Fprimary-key%2F%255B%2522x%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FB/primary-key/%5B%22x%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FB/primary-key/%5B%22x%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FB%2Fprimary-key%2F%255B%2522x%2522%255D/column%3Atable%253A%252FB%2Fx/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FB/x"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "from": "table:/T",
+      "id": "contains:table%3A%2FT/constraint%3Atable%253A%252FT%2Fforeign-key%2F%255B%2522parentId%2522%255D%2Ftable%253A%252FT/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FT/foreign-key/%5B%22parentId%22%5D/table%3A%2FT"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FT/foreign-key/%5B%22parentId%22%5D/table%3A%2FT",
+      "id": "references:constraint%3Atable%253A%252FT%2Fforeign-key%2F%255B%2522parentId%2522%255D%2Ftable%253A%252FT/table%3A%2FT/",
+      "kind": "references",
+      "to": "table:/T"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FT/foreign-key/%5B%22parentId%22%5D/table%3A%2FT",
+      "id": "constrains:constraint%3Atable%253A%252FT%2Fforeign-key%2F%255B%2522parentId%2522%255D%2Ftable%253A%252FT/column%3Atable%253A%252FT%2FparentId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FT/parentId"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FT/parentId",
+      "id": "foreign-key:column%3Atable%253A%252FT%2FparentId/column%3Atable%253A%252FT%2Fid/constraint%3Atable%253A%252FT%2Fforeign-key%2F%255B%2522parentId%2522%255D%2Ftable%253A%252FT",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FT/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "from": "table:/T",
+      "id": "contains:table%3A%2FT/constraint%3Atable%253A%252FT%2Fforeign-key%2F%255B%2522a%2522%255D%2Ftable%253A%252FB/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FT/foreign-key/%5B%22a%22%5D/table%3A%2FB"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FT/foreign-key/%5B%22a%22%5D/table%3A%2FB",
+      "id": "references:constraint%3Atable%253A%252FT%2Fforeign-key%2F%255B%2522a%2522%255D%2Ftable%253A%252FB/table%3A%2FB/",
+      "kind": "references",
+      "to": "table:/B"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FT/foreign-key/%5B%22a%22%5D/table%3A%2FB",
+      "id": "constrains:constraint%3Atable%253A%252FT%2Fforeign-key%2F%255B%2522a%2522%255D%2Ftable%253A%252FB/column%3Atable%253A%252FT%2Fa/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FT/a"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "cases/self-relations.prisma"
+        }
+      ],
+      "from": "column:table%3A%2FT/a",
+      "id": "foreign-key:column%3Atable%253A%252FT%2Fa/column%3Atable%253A%252FB%2Fx/constraint%3Atable%253A%252FT%2Fforeign-key%2F%255B%2522a%2522%255D%2Ftable%253A%252FB",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FB/x"
+    }
+  ],
+  "schema": "database/v0"
+}

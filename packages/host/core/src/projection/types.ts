@@ -11,6 +11,7 @@ import type {
   RendererControl,
   RendererEnvironment,
   RendererFocus,
+  RendererOptions,
   RendererTheme,
   ScrollPosition,
 } from '@githubnext/projections-renderer-sdk/protocol'
@@ -468,7 +469,7 @@ export interface StageBinding {
   endpoints: Record<Side, ProgressPayload>
   /** In diff mode, the one progress to send (highlighting off), else none. */
   diffProgress: ProgressPayload | undefined
-  options: Record<string, ControlValue>
+  options: RendererOptions
   action: {id: string; sequence: number} | undefined
   filter: FilterPayload
   anchors: Record<Side, Record<string, AnchorRect | null>>

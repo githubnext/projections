@@ -1,0 +1,858 @@
+{
+  "test": "composite projects reference unbuilt projects by source, and entry points keep ambient declarations",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40acme%2Fclient:.:area",
+            "kind": "export",
+            "label": "area",
+            "data": {
+              "signature": "area(shape: Shape): number",
+              "package": "@acme/client",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "shape",
+                        "type": {
+                          "text": "Shape",
+                          "union": [
+                            {
+                              "text": "Shape"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "number",
+                      "union": [
+                        {
+                          "text": "number",
+                          "primitive": "number"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/client/src/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 78
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fclient:.:runtime",
+            "kind": "export",
+            "label": "runtime",
+            "data": {
+              "signature": "runtime(shape: { origin?: number }): string",
+              "package": "@acme/client",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "shape",
+                        "type": {
+                          "text": "{ origin?: number }",
+                          "union": [
+                            {
+                              "text": "{ origin?: number }"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "string",
+                      "union": [
+                        {
+                          "text": "string",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/client/src/runtime.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40acme%2Fclient:.:area",
+            "kind": "export",
+            "label": "area",
+            "data": {
+              "signature": "area(shape: Shape): number",
+              "package": "@acme/client",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "shape",
+                        "type": {
+                          "text": "Shape",
+                          "union": [
+                            {
+                              "text": "Shape"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "number",
+                      "union": [
+                        {
+                          "text": "number",
+                          "primitive": "number"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/client/src/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 78
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fclient:.:runtime",
+            "kind": "export",
+            "label": "runtime",
+            "data": {
+              "signature": "runtime(shape: { origin?: number }): string",
+              "package": "@acme/client",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "shape",
+                        "type": {
+                          "text": "{ origin?: number }",
+                          "union": [
+                            {
+                              "text": "{ origin?: number }"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "string",
+                      "union": [
+                        {
+                          "text": "string",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/client/src/runtime.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40acme%2Fclient:.:area",
+            "kind": "export",
+            "label": "area",
+            "data": {
+              "signature": "area(shape: Shape): number",
+              "package": "@acme/client",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "shape",
+                        "type": {
+                          "text": "Shape",
+                          "union": [
+                            {
+                              "text": "Shape"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "number",
+                      "union": [
+                        {
+                          "text": "number",
+                          "primitive": "number"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/client/src/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 78
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fclient:.:runtime",
+            "kind": "export",
+            "label": "runtime",
+            "data": {
+              "signature": "runtime(shape: { origin?: number }): string",
+              "package": "@acme/client",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "shape",
+                        "type": {
+                          "text": "{ origin?: number }",
+                          "union": [
+                            {
+                              "text": "{ origin?: number }"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "string",
+                      "union": [
+                        {
+                          "text": "string",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/client/src/runtime.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fcore:.:Shape",
+            "kind": "type",
+            "label": "Shape",
+            "data": {
+              "signature": "interface Shape",
+              "package": "@acme/core",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/core/src/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fcore:.:Shape:instance:width",
+            "kind": "member",
+            "label": "width",
+            "data": {
+              "signature": "width: number",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/core/src/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 26
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40acme%2Fcore:.:Shape:ts-api:%40acme%2Fcore:.:Shape:instance:width",
+            "kind": "contains",
+            "from": "ts-api:%40acme%2Fcore:.:Shape",
+            "to": "ts-api:%40acme%2Fcore:.:Shape:instance:width"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40acme%2Fclient:.:area",
+            "kind": "export",
+            "label": "area",
+            "data": {
+              "signature": "area(shape: Shape): number",
+              "package": "@acme/client",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "shape",
+                        "type": {
+                          "text": "Shape",
+                          "union": [
+                            {
+                              "text": "Shape"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "number",
+                      "union": [
+                        {
+                          "text": "number",
+                          "primitive": "number"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/client/src/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 78
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fclient:.:runtime",
+            "kind": "export",
+            "label": "runtime",
+            "data": {
+              "signature": "runtime(shape: { origin?: number }): string",
+              "package": "@acme/client",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "shape",
+                        "type": {
+                          "text": "{ origin?: number }",
+                          "union": [
+                            {
+                              "text": "{ origin?: number }"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "string",
+                      "union": [
+                        {
+                          "text": "string",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/client/src/runtime.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fcore:.:Shape",
+            "kind": "type",
+            "label": "Shape",
+            "data": {
+              "signature": "interface Shape",
+              "package": "@acme/core",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/core/src/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fcore:.:Shape:instance:width",
+            "kind": "member",
+            "label": "width",
+            "data": {
+              "signature": "width: number",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/core/src/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 26
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40acme%2Fcore:.:Shape:ts-api:%40acme%2Fcore:.:Shape:instance:width",
+            "kind": "contains",
+            "from": "ts-api:%40acme%2Fcore:.:Shape",
+            "to": "ts-api:%40acme%2Fcore:.:Shape:instance:width"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40acme%2Fclient:.:area",
+            "kind": "export",
+            "label": "area",
+            "data": {
+              "signature": "area(shape: Shape): number",
+              "package": "@acme/client",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "shape",
+                        "type": {
+                          "text": "Shape",
+                          "union": [
+                            {
+                              "text": "Shape"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "number",
+                      "union": [
+                        {
+                          "text": "number",
+                          "primitive": "number"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/client/src/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 78
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fclient:.:runtime",
+            "kind": "export",
+            "label": "runtime",
+            "data": {
+              "signature": "runtime(shape: { origin?: number }): string",
+              "package": "@acme/client",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "shape",
+                        "type": {
+                          "text": "{ origin?: number }",
+                          "union": [
+                            {
+                              "text": "{ origin?: number }"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "string",
+                      "union": [
+                        {
+                          "text": "string",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/client/src/runtime.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fcore:.:Shape",
+            "kind": "type",
+            "label": "Shape",
+            "data": {
+              "signature": "interface Shape",
+              "package": "@acme/core",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/core/src/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fcore:.:Shape:instance:width",
+            "kind": "member",
+            "label": "width",
+            "data": {
+              "signature": "width: number",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/core/src/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 26
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40acme%2Fcore:.:Shape:ts-api:%40acme%2Fcore:.:Shape:instance:width",
+            "kind": "contains",
+            "from": "ts-api:%40acme%2Fcore:.:Shape",
+            "to": "ts-api:%40acme%2Fcore:.:Shape:instance:width"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "`inputs.entrypoints` values must be repository-relative filenames, or `null` to exclude a subpath"
+        }
+      },
+      "stderr": "`inputs.entrypoints` values must be repository-relative filenames, or `null` to exclude a subpath\n"
+    }
+  ]
+}

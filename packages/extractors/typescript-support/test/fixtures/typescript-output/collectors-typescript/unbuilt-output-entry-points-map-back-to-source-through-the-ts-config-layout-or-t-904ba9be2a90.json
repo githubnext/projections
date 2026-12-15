@@ -1,0 +1,526 @@
+{
+  "test": "unbuilt output entry points map back to source through the tsconfig layout or `typesVersions`",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:library:.%2Fclient:client",
+            "kind": "export",
+            "label": "client",
+            "data": {
+              "signature": "client: 2",
+              "package": "library",
+              "subpath": "./client",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "2",
+                  "union": [
+                    {
+                      "text": "2",
+                      "primitive": "number"
+                    }
+                  ]
+                },
+                "value": "2"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/client/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.:main",
+            "kind": "export",
+            "label": "main",
+            "data": {
+              "signature": "main: 1",
+              "package": "library",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "1",
+                  "union": [
+                    {
+                      "text": "1",
+                      "primitive": "number"
+                    }
+                  ]
+                },
+                "value": "1"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:library:.:main",
+            "kind": "export",
+            "label": "main",
+            "data": {
+              "signature": "main: 1",
+              "package": "library",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "1",
+                  "union": [
+                    {
+                      "text": "1",
+                      "primitive": "number"
+                    }
+                  ]
+                },
+                "value": "1"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:library:.%2Fclient:client",
+            "kind": "export",
+            "label": "client",
+            "data": {
+              "signature": "client: 2",
+              "package": "library",
+              "subpath": "./client",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "2",
+                  "union": [
+                    {
+                      "text": "2",
+                      "primitive": "number"
+                    }
+                  ]
+                },
+                "value": "2"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/client.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.:main",
+            "kind": "export",
+            "label": "main",
+            "data": {
+              "signature": "main: 1",
+              "package": "library",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "1",
+                  "union": [
+                    {
+                      "text": "1",
+                      "primitive": "number"
+                    }
+                  ]
+                },
+                "value": "1"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:library:.%2Fclient:client",
+            "kind": "export",
+            "label": "client",
+            "data": {
+              "signature": "client: 2",
+              "package": "library",
+              "subpath": "./client",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "2",
+                  "union": [
+                    {
+                      "text": "2",
+                      "primitive": "number"
+                    }
+                  ]
+                },
+                "value": "2"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/client.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.:main",
+            "kind": "export",
+            "label": "main",
+            "data": {
+              "signature": "main: 1",
+              "package": "library",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "1",
+                  "union": [
+                    {
+                      "text": "1",
+                      "primitive": "number"
+                    }
+                  ]
+                },
+                "value": "1"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:library:.%2Ffeatures%2Fone:one",
+            "kind": "export",
+            "label": "one",
+            "data": {
+              "signature": "one: 1",
+              "package": "library",
+              "subpath": "./features/one",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "1",
+                  "union": [
+                    {
+                      "text": "1",
+                      "primitive": "number"
+                    }
+                  ]
+                },
+                "value": "1"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/features/one.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.%2Fpublic:exposed",
+            "kind": "export",
+            "label": "exposed",
+            "data": {
+              "signature": "exposed: 1",
+              "package": "library",
+              "subpath": "./public",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "1",
+                  "union": [
+                    {
+                      "text": "1",
+                      "primitive": "number"
+                    }
+                  ]
+                },
+                "value": "1"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/internal.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.:module",
+            "kind": "export",
+            "label": "module",
+            "data": {
+              "signature": "module: 1",
+              "package": "library",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "1",
+                  "union": [
+                    {
+                      "text": "1",
+                      "primitive": "number"
+                    }
+                  ]
+                },
+                "value": "1"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/index.mts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape.",
+            "A wildcard subpath (`./*`) reaches every module it matches, except tests and tooling directories under its pattern, but each declaration is reported once: under a subpath of its own when one exports it, else under the wildcard subpath of the module declaring it, else under the first that re-exports it."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:library:.:main",
+            "kind": "export",
+            "label": "main",
+            "data": {
+              "signature": "main: 1",
+              "package": "library",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "1",
+                  "union": [
+                    {
+                      "text": "1",
+                      "primitive": "number"
+                    }
+                  ]
+                },
+                "value": "1"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "Public API entrypoint `dist/index.d.mts` for `library` (`.`) is build output, which isn't in the examined revision unless it is committed, and no tsconfig `outDir` and `rootDir` or `typesVersions` map it back to a source file. Set `inputs.entrypoints` to the package's source entry points (for example `{\".\": \"src/index.ts\"}`)."
+        }
+      },
+      "stderr": "Public API entrypoint `dist/index.d.mts` for `library` (`.`) is build output, which isn't in the examined revision unless it is committed, and no tsconfig `outDir` and `rootDir` or `typesVersions` map it back to a source file. Set `inputs.entrypoints` to the package's source entry points (for example `{\".\": \"src/index.ts\"}`).\n"
+    }
+  ]
+}

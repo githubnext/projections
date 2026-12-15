@@ -11,6 +11,7 @@ function owner(project: Project, file: string): Package {
   return project.packages.find(pkg => !pkg.directory || relative.startsWith(`${pkg.directory}/`))!
 }
 
+/** A public API entry point: a package's subpath (with its conditions) and the source file it reads. */
 export interface Entry {
   pkg: Package
   subpath: string
@@ -163,6 +164,7 @@ function explicitEntries(project: Project, resolve: Resolve, map: EntryMap): Ent
 export const UNIDENTIFIED_API =
   'Cannot identify the public API. Define `package.json` `exports` or `types`, or `inputs.entrypoints` (an array of paths or a subpath-to-path object).'
 
+/** The public API's entry points: `inputs.entrypoints`, else each package's `exports` (or `types`). */
 export function apiEntries(project: Project): Entry[] {
   const explicit = inputs(project.context).entrypoints
   const entries: Entry[] = []

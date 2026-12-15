@@ -1,0 +1,25 @@
+{
+  "entities": [],
+  "metadata": {
+    "authority": "Rails db/schema.rb, read by Projections",
+    "extensions": [],
+    "framework": "rails",
+    "limitations": [
+      "The schema db/schema.rb or db/structure.sql declares, not a live database or the migrations that produced it; no Ruby, gem or database is involved.",
+      "Column types are Rails types with their limit, precision and scale, not the adapter's SQL types; db/structure.sql's SQL types are mapped to the Rails types schema.rb would show.",
+      "Statements other than Active Record's schema declarations (execute, plugin statements, conditionals; in db/structure.sql, functions, triggers and other SQL) are listed in metadata.skipped, not interpreted.",
+      "Default foreign-key columns follow ActiveSupport's inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "When an application has both db/schema.rb and db/structure.sql, an unconditional config.active_record.schema_format in config/application.rb chooses one; otherwise db/schema.rb is read."
+    ],
+    "schemaVersions": [],
+    "skipped": [],
+    "sources": []
+  },
+  "missingInputs": [
+    "admin/db/schema.rb"
+  ],
+  "presence": "absent",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "database/v0"
+}

@@ -41,11 +41,13 @@ presentations of this bundle, and their scenarios live in `scenarios.json` here.
   or Lucide names such as `terminal`) draws that icon before each card's kind
   line and a boundary's heading (any other name draws none, and the summary bar
   warns of it as an `unknown-icons` fact), **Size by** (`sizeBy`, a numeric
-  field) draws a bar along each card's top edge as long as the square root of
-  its share of the largest value and shows the number, **Badges** (`badges`)
-  draws a field's values as monospace pills under each card's label, **Labels**
-  (`labels`) as sans ones, **Highlights** (`highlights`) first in the accent
-  color with a shield and **Tags** (`tags`) last as a quiet line of code,
+  field) shows a compact number on the right of the kind line. A definition can
+  replace **Size by** with `metrics`, an ordered array of numeric field pointers
+  with units and optional icons, for example
+  `[{"field":"/data/tests","unit":"tests","icon":"flask-conical"}]`. **Badges**
+  (`badges`) draws a field's values as monospace pills under each card's label,
+  **Labels** (`labels`) as sans ones, **Highlights** (`highlights`) first in the
+  accent color with a shield and **Tags** (`tags`) last as a quiet line of code,
   **Color by** (`colorBy`: `kind` or a field) draws a band in a color per value
   along each card's leading edge (a field of language names in their GitHub
   colors), **Relationships** (`relationships`: `all` or one kind) draws one kind
@@ -53,9 +55,9 @@ presentations of this bundle, and their scenarios live in `scenarios.json` here.
   when two or more relationship kinds are drawn, on by default only when two
   cards are linked by relationships of different kinds that no declared
   vocabulary labels) colors each relationship kind. The host legend lists the
-  colors and what width means. Only fields the document has are offered
+  colors and the **Size by** field. Only fields the document has are offered
   (`src/facts.ts`); the kit's `GraphCanvas` draws them (`subtitle`, `icon`,
-  `weight`, `badges`, `accent`).
+  `detail`, `metrics`, `badges`, `accent`).
 - `architecture` uses compound mode: an unambiguous, containment-only `module`
   becomes a dashed boundary around its children instead of `contains` arrows.
   Boundaries are ELK compound nodes, laid out with their children, and
@@ -264,6 +266,27 @@ the structure that explains a change and summarizes the rest:
   does, beside the `upgraded` or `downgraded` icon, in the card's reserved
   status footer (Modified when the versions can't be ordered), and its
   accessible name says so; the summary label is sans.
+- **Sources:** a package whose source changed (`src/dependencies/sources.ts`,
+  reading workspace-dependencies' `data.source`, `data.sources` (every installed
+  copy's, where they differ) and `data.integrity`) says so before anything else:
+  fetched from another host (`Source changed` and the line
+  `Source changed registry.npmjs.org → npm.example.net`), another kind of source
+  (`registry.npmjs.org → Git · ssh://github.com`), or the same version from the
+  same source with another integrity hash (`Contents changed`,
+  `Same version, different contents` and the two fingerprints, shortened as a
+  commit is: `integrity sha512 9956e573 → sha512 05f72bb3`). A host no package
+  of the base revision came from is `New source host`, with the line
+  `Host new to this workspace`. The status part has the warning icon and comes
+  before a version change's (`New source host · Patch upgrade`); the
+  extraction's raw `source` and `integrity` values are never listed as fields.
+  An integrity hash gained or lost at the same version (both revisions recording
+  sources) is a line with the one fingerprint, `integrity sha512 9956e573`, not
+  a contents change, and keeps its package out of churn. Such a package is never
+  transitive churn, so it is always drawn, and the summary bar counts these
+  first: `packages from a new host`, `sources changed` and
+  `packages with new contents at the same version`. An extraction without
+  sources (one from before they were recorded, or another extractor's, such as
+  Cargo's `source` text, which is listed as a field like any other) shows none.
 - **Declared ranges:** a package with no resolved version in either revision (no
   lockfile, or one that doesn't record it) shows the ranges its dependents
   declare (`^1.2`, or `^1.2, ~1.4` when they differ) where a version would be,
@@ -304,6 +327,10 @@ the structure that explains a change and summarizes the rest:
 Fixtures: `fixtures/npm-workspace-v{1,2,3}.json` are real extractions of the npm
 workspace revisions in `fixtures/npm-workspace/`, regenerated with
 `node packages/renderers/graph/fixtures/make-dependencies.mjs`;
+`fixtures/npm-sources-{before,after}.json` are real extractions of a synthetic
+npm workspace whose packages move to another registry, to Git and to other
+contents, regenerated with
+`node packages/renderers/graph/fixtures/make-sources.mjs`;
 `fixtures/nuget-*.json` are synthetic NuGet-shaped extractions written by
 `fixtures/make-nuget.mjs`; `fixtures/python-workspace-{2025,2026}.json` are real
 extractions of the uv workspace revisions in `fixtures/python-workspace/`,

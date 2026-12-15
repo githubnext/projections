@@ -1432,6 +1432,56 @@ fn a_workflow_taller_than_its_frame_widens_to_its_own_width() {
     );
 }
 
+/// A playback long enough to have run the renderer frame out of memory records whole: the release pipeline's three steps
+/// at the default 12 frames a second, drawn by the graph renderer. Each frame is a navigation, and the browser keeps the
+/// renderer frame's process across them; without the recorder's memory pressure between frames, the garbage of the
+/// earlier frames' documents piled up there faster than it was collected, until the frame ran out of memory partway
+/// through and never painted.
+#[test]
+fn a_long_playback_records_every_frame_at_the_default_rate() {
+    let Some(browser) = prerequisites("snapshot of a long playback") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    fs::write(
+        definition_file(repo.path().join(".projections/dag/projection.json")),
+        serde_json::to_vec(&json!({"id": "dag", "title": "Jobs", "renderer": "dag", "extractor": {"command": ["node", "-e", "0"]}}))
+            .unwrap(),
+    )
+    .unwrap();
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../extractors/github-actions-jobs/tests/fixtures/pipeline");
+    let side = |name: &str| fixtures.join(format!("{name}.expected.json")).to_string_lossy().into_owned();
+    let output = tempfile::tempdir().unwrap();
+    let directory = output.path().join("loop");
+    let recorded = cli(
+        repo.path(),
+        &browser,
+        &[
+            "compare",
+            "--before-extraction",
+            &side("before"),
+            "--after-extraction",
+            &side("after"),
+            "-p",
+            "dag",
+            "--width",
+            "480",
+            "--height",
+            "360",
+            "--frames",
+            &directory.to_string_lossy(),
+        ],
+    );
+    succeeded(&recorded);
+    let manifest: serde_json::Value = serde_json::from_slice(&fs::read(directory.join("frames.json")).unwrap()).unwrap();
+    let frames = manifest["frames"].as_array().unwrap();
+    assert!(
+        frames.len() > 100,
+        "a three-step loop at 12 frames a second, found {} frames",
+        frames.len()
+    );
+}
+
 /// The `deps` projection, drawn by the dependencies renderer, in `repo`, and in `output` a long path of 16 workspace
 /// members before and after a package is added at its end: `before.json` and `after.json`.
 fn added_at_the_end_of_a_path(repo: &Path, output: &Path) {
@@ -2542,13 +2592,14 @@ fn a_side_keeps_the_definition_revision_that_explained_the_comparison() {
 /// Inspector assets that pass validation, for a browser that exits before it would load them.
 fn placeholder_assets() -> tempfile::TempDir {
     let assets = tempfile::tempdir().unwrap();
-    fs::create_dir_all(assets.path().join("engine")).unwrap();
+    fs::create_dir_all(assets.path().join("engine/constants")).unwrap();
     for name in [
         "mount.js",
         "mount.css",
         "engine/worker-entry.js",
         "engine/wasm-transport.js",
         "engine/transport.js",
+        "engine/constants/worker.js",
     ] {
         fs::write(assets.path().join(name), "export {};").unwrap();
     }

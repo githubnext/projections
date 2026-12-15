@@ -1,13 +1,13 @@
 // What changed that no other row of a workflow card shows, by path: the card's "Also changed" row.
 import {codeSpan} from '@githubnext/projections-schemas'
-import {leafChanges} from '@githubnext/projections-renderer-kit'
+import {formatValue, leafChanges} from '@githubnext/projections-renderer-kit'
 
 import type {Value} from './sections.js'
 
 type Data = Record<string, unknown>
 
-/** A value as inline code: a string as it is, anything else as JSON. */
-const code = (value: unknown) => codeSpan(typeof value === 'string' ? value : JSON.stringify(value))
+/** A value as inline code, as the kit writes a changed value (`formatValue`): never JSON. */
+const code = (value: unknown) => codeSpan(formatValue(value))
 
 /**
  * The data a card shows, by path: a change anywhere else (the concurrency group, gh-aw's settings for the GitHub tool,

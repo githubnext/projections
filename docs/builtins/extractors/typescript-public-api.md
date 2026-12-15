@@ -459,6 +459,19 @@ for details on entry-point discovery and recorded fields, and
 [TypeScript support](../../../packages/extractors/typescript-support/README.md)
 for how the compiler is located.
 
+## Extending it with your conventions
+
+The built-in is composable: it is composed from the public library
+`@githubnext/projections-sdk/extractors/typescript-public-api`. When your
+packages follow a convention about what is public that TypeScript doesn't
+record, such as a release tag policy (`@internal`, `@beta`), a barrel that is
+the only public way in, or generated clients that aren't your API, write it as a
+pass of your own and assemble it with the built-in's passes in a small typed
+program, run as a custom extractor, without forking the built-in. The items it
+keeps have the built-in's IDs, so `api-compatibility` compares them as it does
+the built-in's. See
+[Extending](../../../packages/extractors/typescript-public-api/README.md#extending).
+
 ## Build your own
 
 Consider writing a custom extractor when the TypeScript checker's exports aren't

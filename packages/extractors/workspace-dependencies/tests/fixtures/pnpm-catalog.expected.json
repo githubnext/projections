@@ -65,7 +65,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "integrity": {
+          "algorithm": "sha512",
+          "fingerprint": "bac3073daad13e58"
+        },
         "name": "is-number",
+        "source": {
+          "host": "https://registry.npmjs.org",
+          "kind": "registry"
+        },
         "version": "7.0.0"
       },
       "evidence": [
@@ -81,7 +89,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "integrity": {
+          "algorithm": "sha512",
+          "fingerprint": "135a77817ddd36f3"
+        },
         "name": "is-number",
+        "source": {
+          "host": "https://registry.npmjs.org",
+          "kind": "registry"
+        },
         "version": "6.0.0"
       },
       "evidence": [
@@ -97,7 +113,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "integrity": {
+          "algorithm": "sha512",
+          "fingerprint": "1e57644866a9ffd4"
+        },
         "name": "is-odd",
+        "source": {
+          "host": "https://registry.npmjs.org",
+          "kind": "registry"
+        },
         "version": "3.0.1"
       },
       "evidence": [

@@ -111,7 +111,7 @@ export function InspectorBody(props: InspectorBodyProps) {
           document={document}
           bare={bare}
           banner={banner}
-          details={selectionDetails(viewer)}
+          details={selectionDetails(bare)}
           // The viewer's page names no files (`mentionsPath`): its card leaves where in the code to the agent.
           evidence={!viewer}
         />

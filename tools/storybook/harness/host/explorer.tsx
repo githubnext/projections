@@ -36,10 +36,11 @@ import {
 } from './params.js'
 import {DetailsSlot, TargetsPanel} from './targets.js'
 import {TourControls, useTour} from './tour.js'
+import {demoCaption, rulesDeadlineMs} from '../../src/constants.js'
 
 /** Checks and runs comparator files in the same-origin Worker, as a host does. */
 const rules = createRulesRuntime({
-  deadlineMs: 10_000,
+  deadlineMs: rulesDeadlineMs,
   workerUrl: new URL('./comparator/worker-entry.js', location.href),
   rulesInterpreterUrl: new URL('./comparator/rules.wasm', location.href),
 })
@@ -53,8 +54,10 @@ let engine: Promise<ProjectionEngine> | undefined
  */
 const caption = (
   <div className="demo-caption" style={{padding: '6px 12px', lineHeight: '20px'}}>
-    <strong style={{display: 'block', fontSize: 14}}>Checkout gains a payments queue</strong>
-    <span style={{display: 'block', fontSize: 12, opacity: 0.75}}>A host’s caption over the stage</span>
+    <strong style={{display: 'block', fontSize: demoCaption.titleSize}}>Checkout gains a payments queue</strong>
+    <span style={{display: 'block', fontSize: demoCaption.subtitleSize, opacity: demoCaption.subtitleOpacity}}>
+      A host’s caption over the stage
+    </span>
     {params.get('caption') === 'stateful' ? <input aria-label="Caption note" className="demo-caption-note" /> : null}
   </div>
 )

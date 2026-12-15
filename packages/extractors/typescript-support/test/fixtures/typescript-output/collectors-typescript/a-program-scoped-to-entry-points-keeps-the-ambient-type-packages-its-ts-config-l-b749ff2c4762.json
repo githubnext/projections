@@ -1,0 +1,129 @@
+{
+  "test": "a program scoped to entry points keeps the ambient type packages its tsconfig loads",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Options",
+            "kind": "type",
+            "label": "Options",
+            "data": {
+              "signature": "interface Options",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Options:instance:path",
+            "kind": "member",
+            "label": "path",
+            "data": {
+              "signature": "path: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 28
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:open",
+            "kind": "export",
+            "label": "open",
+            "data": {
+              "signature": "open(): FixtureDisposable",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "FixtureDisposable",
+                      "union": [
+                        {
+                          "text": "FixtureDisposable"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Options:ts-api:%40example%2Fapp:.:Options:instance:path",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Options",
+            "to": "ts-api:%40example%2Fapp:.:Options:instance:path"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

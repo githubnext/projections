@@ -10,6 +10,16 @@ const words = markup => [...markup.matchAll(/<text[^>]*>([^<]*)<\/text>/gu)].map
 const textX = markup => [...markup.matchAll(/<text x="([-\d.]+)"/gu)].map(match => Number(match[1]))
 const upgrade = [{status: 'modified', glyph: '↑', icon: 'upgraded', label: 'Minor upgrade'}]
 
+test('an explanation fits the ordinary status reservation without widening neighboring cards', () => {
+  const parts = [{...upgrade[0], label: 'Implementation modified', explainsChange: true}]
+  const room = svgStatusWidth([{...upgrade[0], label: 'Modified'}])
+  assert.equal(svgStatusWidth(parts), room)
+  assert.ok(svgStatusWidth(upgrade) > room)
+  const markup = status({change: {status: 'modified'}, parts, x: 0, room})
+  assert.match(markup, /data-projections-surface="status"/u)
+  assert.match(markup, /<title>Implementation modified<\/title>/u)
+})
+
 test("a card's status centres its icon and word together on the band's middle", () => {
   // Outside a browser words are estimated (6.5 a character): an icon (12), its gap (2.5) and the word, centred on x.
   const total = svgStatusWidth(upgrade)

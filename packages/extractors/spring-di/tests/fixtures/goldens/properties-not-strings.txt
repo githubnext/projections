@@ -1,0 +1,1 @@
+inputs.properties.a must be a string

@@ -1,0 +1,24 @@
+{
+  "entities": [],
+  "metadata": {
+    "limitations": [
+      "References come from the configuration and conservatively connect every count and for_each instance.",
+      "Locals, variables without a module call and provider configuration are not resolved to resources.",
+      "Values Terraform marks sensitive are replaced, including unmarked copies of them elsewhere in the plan; secrets Terraform never marked cannot be detected.",
+      "Data sources carry no values, because every plan reads them again."
+    ],
+    "source": "terraform show -json (state)",
+    "sourceConfidence": "authoritative",
+    "unresolvedReferences": 0
+  },
+  "missingInputs": [
+    "app.tfplan"
+  ],
+  "presence": "absent",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "architecture/v0",
+  "vocabularies": [
+    "infrastructure/v0"
+  ]
+}

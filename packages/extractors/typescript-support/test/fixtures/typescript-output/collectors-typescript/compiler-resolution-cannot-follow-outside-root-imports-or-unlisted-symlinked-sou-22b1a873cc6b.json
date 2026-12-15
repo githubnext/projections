@@ -1,0 +1,31 @@
+{
+  "test": "compiler resolution cannot follow outside-root imports or unlisted symlinked source",
+  "runs": [
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "TypeScript reported 1 error in the sources the public API reads; modules the sources import by path are missing, so generate or build them in a prepare step (`.github/projections/environment.json`)",
+          "first": {
+            "message": "Cannot find module '<fixtures>/typescript/.run-<id>/index.js' or its corresponding type declarations.",
+            "path": "index.ts",
+            "line": 1,
+            "code": "TS2307"
+          }
+        }
+      },
+      "stderr": "Cannot resolve public export `@example/app:Secret`; fix module diagnostics\nTypeScript analysis failed. Fix the project or select `inputs.tsconfig` or `inputs.entrypoints`. Public API collection requires resolved dependencies and valid types. Modules the sources import by path are missing: generate or build them in a prepare step (`.github/projections/environment.json`). If the errors are in files the public API doesn't import, such as tests or scripts, set `inputs.entrypoints` to its source entry points (for example `{\".\": \"src/index.ts\"}`), so the program holds only what they import.\nindex.ts:1: TS2307: Cannot find module '<fixtures>/typescript/.run-<id>/index.js' or its corresponding type declarations.\n"
+    },
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "Extractor input may not traverse symlinks that leave the repository: linked.ts"
+        }
+      },
+      "stderr": "Extractor input may not traverse symlinks that leave the repository: linked.ts\n"
+    }
+  ]
+}

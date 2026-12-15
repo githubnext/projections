@@ -1,2 +1,8 @@
-decomposed: {}
-pending: [extractors/typescript-public-api]
+decomposed:
+  extractors/typescript-public-api:
+    library: ['@githubnext/projections-sdk/extractors/typescript-public-api', '@githubnext/projections-sdk/decomposition']
+    entry: [packages/extractors/typescript-public-api/src/lib.rs, packages/extractors/typescript-public-api/src/typescript.ts]
+    runtime: packages/extractors/typescript-support
+    composition: defaults
+    conformance: packages/sdk/test/typescript-public-api.test.ts
+pending: []

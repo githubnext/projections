@@ -312,6 +312,9 @@ still override in the UI:
   keyed by control ID (at most 32 entries; IDs must match
   `^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`, and values must be strings, numbers, or
   booleans). Hosts ignore unknown IDs or invalid values and display a notice.
+  One structured option, `metrics`, can instead be an array of one to four
+  [graph card metrics](../guides/architecture-card-facts.md#card-header-metrics).
+  Hosts pass that array directly to the renderer, not as a viewer control.
 - `noun` names what the projection tracks, `{"singular": …, "plural": …}` (1–64
   characters each), such as
   `{"singular": "request flow", "plural": "request flows"}`. A comparison

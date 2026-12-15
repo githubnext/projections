@@ -9,7 +9,7 @@ import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createInterface} from 'node:readline'
-import {checked, cliPath, required} from './support.js'
+import {checked, cliPath, required, stop} from './support.js'
 import {isCurrentView, isViewerState} from './viewer-state.js'
 import {controlHeaders} from './viewer-control.js'
 
@@ -70,16 +70,8 @@ test.beforeAll(async () => {
 })
 
 test.afterAll(async () => {
-  // Windows keeps a running process's directory in use: wait for the viewer to exit, and retry while it lets go.
   // Unset when beforeAll failed before starting it.
-  const running = viewer as ChildProcess | undefined
-  if (running?.exitCode === null && running.signalCode === null) {
-    const exited = new Promise(resolve => {
-      running.once('exit', resolve)
-    })
-    running.kill()
-    await exited
-  }
+  await stop(viewer)
   for (const directory of [repository, cache]) rmSync(directory, {recursive: true, force: true, maxRetries: 10, retryDelay: 200})
 })
 

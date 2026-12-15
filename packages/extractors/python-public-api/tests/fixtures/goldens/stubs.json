@@ -1,0 +1,125 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "module",
+          "term": "module",
+          "visibility": "public"
+        },
+        "signature": "module edge"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 1
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge",
+      "kind": "module",
+      "label": "edge"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "module",
+          "term": "module",
+          "visibility": "public"
+        },
+        "signature": "module edge.core"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 1
+          },
+          "source": "edge/core.pyi"
+        }
+      ],
+      "id": "python:edge.core",
+      "kind": "module",
+      "label": "edge.core"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "function",
+          "native": {
+            "parameterKinds": [
+              [
+                "positional-or-keyword"
+              ]
+            ],
+            "paths": [
+              "edge.run",
+              "edge.core.run"
+            ]
+          },
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "x",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "int"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "int"
+              }
+            }
+          ],
+          "term": "function",
+          "visibility": "public"
+        },
+        "signature": "def run(x: int) -> int"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 1
+          },
+          "source": "edge/core.pyi"
+        }
+      ],
+      "id": "python:edge.run",
+      "kind": "function",
+      "label": "run"
+    }
+  ],
+  "metadata": {
+    "analysis": "Python source parsed with ast, never imported: __all__, else names not starting with _, of public modules",
+    "ecosystem": "python",
+    "packages": [
+      {
+        "foundBy": "project.name",
+        "name": "edge",
+        "path": "edge"
+      }
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "from": "python:edge",
+      "id": "contains:python:edge->python:edge.run",
+      "kind": "contains",
+      "to": "python:edge.run"
+    }
+  ],
+  "schema": "api/v0"
+}

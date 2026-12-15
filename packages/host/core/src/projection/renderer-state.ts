@@ -86,6 +86,8 @@ export function seedControls(
   const notices: string[] = []
   const values: Record<string, ControlValue> = {}
   for (const [id, raw] of Object.entries(presentation.rendererOptions)) {
+    // Graph header metrics go straight to the frame as options, not through scalar controls.
+    if (id === 'metrics' && Array.isArray(raw)) continue
     const control = controls.find(item => item.id === id)
     if (!control) {
       notices.push(`The projection definition sets "${id}", which the ${renderer?.title ?? ''} renderer doesn't offer; it was ignored.`)

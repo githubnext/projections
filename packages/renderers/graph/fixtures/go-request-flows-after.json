@@ -2,7 +2,8 @@
   "entities": [
     {
       "data": {
-        "function": "(*example.com/shop/internal/api.Handler).authenticate"
+        "function": "(*example.com/shop/internal/api.Handler).authenticate",
+        "implementationDigest": "d171ed87cc262833bc0fcf6eca34088da34a5f2a256c1f71b9aa12c3274a7d5c"
       },
       "evidence": [
         {
@@ -19,7 +20,8 @@
     },
     {
       "data": {
-        "function": "(*example.com/shop/internal/api.Handler).createItem"
+        "function": "(*example.com/shop/internal/api.Handler).createItem",
+        "implementationDigest": "6c8117c5bc7991236c045b8535c9f5ee0fd2718a079ebaacd7c5a3371a168b0f"
       },
       "evidence": [
         {
@@ -36,7 +38,8 @@
     },
     {
       "data": {
-        "function": "(*example.com/shop/internal/api.Handler).createOrder"
+        "function": "(*example.com/shop/internal/api.Handler).createOrder",
+        "implementationDigest": "efb13444df6913245c9b9bad5df67390af006c0817169a03c5e42c098d78ef98"
       },
       "evidence": [
         {
@@ -53,7 +56,8 @@
     },
     {
       "data": {
-        "function": "(*example.com/shop/internal/api.Handler).forecast"
+        "function": "(*example.com/shop/internal/api.Handler).forecast",
+        "implementationDigest": "fb1949816c74538c6b85a0f4e5144335a72f0177f3d6c46c4f44b92341667cbc"
       },
       "evidence": [
         {
@@ -70,7 +74,8 @@
     },
     {
       "data": {
-        "function": "(*example.com/shop/internal/api.Handler).getItem"
+        "function": "(*example.com/shop/internal/api.Handler).getItem",
+        "implementationDigest": "81b4808b251a8323d4d553cc968b479d658bc1242ee9d9529a0f10b44401248e"
       },
       "evidence": [
         {
@@ -87,7 +92,8 @@
     },
     {
       "data": {
-        "function": "(*example.com/shop/internal/api.Handler).getOrder"
+        "function": "(*example.com/shop/internal/api.Handler).getOrder",
+        "implementationDigest": "c5f8a13faef533c0d1f4bf12f1c802fb951d05a5a335082b4677606129375d71"
       },
       "evidence": [
         {
@@ -104,7 +110,8 @@
     },
     {
       "data": {
-        "function": "(*example.com/shop/internal/api.Handler).listItems"
+        "function": "(*example.com/shop/internal/api.Handler).listItems",
+        "implementationDigest": "22d874492e91c96dd6ee67908d330aa4b18bc088cc4a74061a614f280f19ff57"
       },
       "evidence": [
         {
@@ -121,7 +128,8 @@
     },
     {
       "data": {
-        "function": "(*example.com/shop/internal/cache.Cache).Lookup"
+        "function": "(*example.com/shop/internal/cache.Cache).Lookup",
+        "implementationDigest": "adeece32636f4ae074d21b5b204e827e17042e85376dbe73e82c76adf4c8bb45"
       },
       "evidence": [
         {
@@ -138,7 +146,8 @@
     },
     {
       "data": {
-        "function": "(*example.com/shop/internal/payments.Client).Charge"
+        "function": "(*example.com/shop/internal/payments.Client).Charge",
+        "implementationDigest": "1cdf0139a407f5d66975db6bb0abd585dffdf0602f875068ad06c138de7f8b0a"
       },
       "evidence": [
         {
@@ -155,7 +164,8 @@
     },
     {
       "data": {
-        "function": "(*example.com/shop/internal/store.Orders).Get"
+        "function": "(*example.com/shop/internal/store.Orders).Get",
+        "implementationDigest": "ead5cfba170181f39601440567f065a9cf320426ea352f6f47b31b5cc2862af6"
       },
       "evidence": [
         {
@@ -172,7 +182,8 @@
     },
     {
       "data": {
-        "function": "(*example.com/shop/internal/store.Orders).Place"
+        "function": "(*example.com/shop/internal/store.Orders).Place",
+        "implementationDigest": "35bf91cdd484e08362c6aaf5d60f6e675773a406befd849b86507a6d456ceb04"
       },
       "evidence": [
         {
@@ -189,7 +200,8 @@
     },
     {
       "data": {
-        "function": "(*example.com/shop/internal/store.sqlItems).Create"
+        "function": "(*example.com/shop/internal/store.sqlItems).Create",
+        "implementationDigest": "96f0d879d01b3a46fca35bf38313d0d6f86839832558b2c25481abaa484af4bf"
       },
       "evidence": [
         {
@@ -206,7 +218,8 @@
     },
     {
       "data": {
-        "function": "(*example.com/shop/internal/store.sqlItems).Get"
+        "function": "(*example.com/shop/internal/store.sqlItems).Get",
+        "implementationDigest": "737a0dcf4c684f537d471aadd9cf2e17c71efaa72cbbb3e9e1b8c8547fa3a221"
       },
       "evidence": [
         {
@@ -223,7 +236,8 @@
     },
     {
       "data": {
-        "function": "(*example.com/shop/internal/store.sqlItems).List"
+        "function": "(*example.com/shop/internal/store.sqlItems).List",
+        "implementationDigest": "a50ee9ab45792fb453f46c6e54f3ab4302e67b0e6cb80ef2c3ce8312d050766d"
       },
       "evidence": [
         {
@@ -240,7 +254,8 @@
     },
     {
       "data": {
-        "function": "(*example.com/shop/internal/weather.Client).Forecast"
+        "function": "(*example.com/shop/internal/weather.Client).Forecast",
+        "implementationDigest": "10476bdac3b0f3ece600a8a6e938dd5fde4f6ada7d56df543559c2750674ae15"
       },
       "evidence": [
         {
@@ -257,7 +272,8 @@
     },
     {
       "data": {
-        "function": "example.com/shop/cmd/shop.health"
+        "function": "example.com/shop/cmd/shop.health",
+        "implementationDigest": "509ade83eb069803fe2eab140121569abd6307dca1b52339d6631ee4d983f388"
       },
       "evidence": [
         {
@@ -274,7 +290,8 @@
     },
     {
       "data": {
-        "function": "example.com/shop/internal/api.respond"
+        "function": "example.com/shop/internal/api.respond",
+        "implementationDigest": "c806f73316b60485ca19c8400a44ce3859d93a4ea4f342036cf1168b5699f742"
       },
       "evidence": [
         {

@@ -24,7 +24,7 @@ const workerDirectory = new URL('./', import.meta.resolve('@githubnext/projectio
 const comparatorDirectory = new URL('./', import.meta.resolve('@githubnext/projections-comparator-runtime/browser'))
 const fontsStylesheet = import.meta.resolve('@githubnext/projections-renderer-sdk/fonts.css')
 const assets = new Map([
-  ...['worker-entry.js', 'wasm-transport.js', 'comparator-transport.js', 'transport.js'].map(
+  ...['worker-entry.js', 'wasm-transport.js', 'comparator-transport.js', 'transport.js', 'constants/worker.js'].map(
     name => [`/engine/${name}`, {type: 'text/javascript', path: new URL(name, workerDirectory)}] as const,
   ),
   ['/engine/engine.wasm', {type: 'application/wasm', path: new URL(import.meta.resolve('@githubnext/projections-engine/engine.wasm'))}],

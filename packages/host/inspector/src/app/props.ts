@@ -43,7 +43,8 @@ export interface InspectorAppProps {
   initial?: InspectorOpenedOn
   /**
    * `workbench` (the default) is the Inspector's own shell: title bar, Explorer, Details, panel and status bar. `none`
-   * presents only the projection and its notices, for a host whose own UI is the shell (an editor tab per projection).
+   * presents only the projection and its notices, the selection detailed in the view's own detail card, for a host whose
+   * own UI is the shell (an editor tab per projection, an HTML export).
    * `viewer` is `none` for a page an agent drives and a person watches (`projections view`): failures, trust and
    * comparison errors are said in plain words without paths, commands or diagnostics, which the agent reads instead.
    */

@@ -370,18 +370,17 @@ Building a solid diff mode takes seven steps:
      ones. Pills with an `entityId` are selectable parts.
    - `fieldChanges(before, after, {fields})` and
      `fieldLines(row, {fields, exclude, object})` extract differing fields,
-     those you don't usually list too (`formatValue` formats values as
-     extracted; `sameValue` compares structurally). With `object`, diffs drill
-     down to changed leaves (`leafChanges`: `properties.hardwareProfile.vmSize`,
+     those you don't usually list too (`formatValue` writes literals, never
+     JSON; `sameValue` compares structurally). With `object`, diffs drill down
+     to changed leaves (`leafChanges`: `properties.hardwareProfile.vmSize`,
      `ingress[0].from_port`) instead of printing whole objects twice.
    - Wrap long values instead of truncating them: `wrapText(text, chars)` and,
      in HTML, `BreakableText` break only between words (`textBreaks`), and cut a
      word longer than a line with an ellipsis. `diffCardText` uses it to size a
      graph card (its longest line or the graph's shared `width`, and height).
-6. **Avoid nested change colors.** Color only the innermost changed elements so
-   containers displaying internal changes stay neutral. Kit CSS handles this
-   automatically (see
-   [no nested change colors](renderer-kit-components.md#no-nested-change-colors)).
+6. **Never stack change hues.** No change hue on another's fill: a modified item
+   keeps its edge and status band and a neutral body. Kit CSS does this (see
+   [change hues never stack](renderer-kit-components.md#change-hues-never-stack)).
 7. **Skip drawing a summary line.** Let the host's summary bar report kind
    counts (using your `nouns`) and domain-specific findings (API compatibility,
    policy coverage, plan actions) via `facts` derived strictly from the

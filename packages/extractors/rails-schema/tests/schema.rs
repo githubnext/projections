@@ -2,8 +2,8 @@
 //! PostgreSQL dump (`fixtures/storefront`) and a Rails 6 MySQL one
 //! (`fixtures/legacy`), a migration's before and after, and discovery.
 
-use projections_extractor_rails_schema::{collect, extract};
-use projections_extractor_ruby_support::inflect::Inflections;
+use projections_extractor_active_record::{Inflections, extract_sources as extract};
+use projections_extractor_rails_schema::collect;
 use projections_extractor_sdk::testing;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;

@@ -144,4 +144,5 @@ export function renderer(
   return {...text, ...typeFacts(checker, text)}
 }
 
+/** Declaration text and contract facts for one checker's types, with the unresolved types and named files it met. */
 export type Renderer = ReturnType<typeof renderer>

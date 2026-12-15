@@ -92,6 +92,11 @@ A `Pass` is a named step that draws part of the extraction into the `Flow`: its
 | `route-groups` | Groups routes that share their leading path segments, a route alone under its prefix in a group of its own.     |
 | `detail`       | Draws each package as one component when `inputs.detail` is `packages`.                                         |
 
+`Flow.Component` adds `data.implementationDigest` to each declared function it
+draws, including handlers and middleware. It's the lowercase hexadecimal SHA-256
+of the function body printed without comments or source positions. It excludes
+the signature and stays comparable even when a pass marks line counts volatile.
+
 Compose with `Before`, `After`, `Replace` and `Without`, by pass name. A
 composition that names a pass it doesn't have, or a pass that fails or panics,
 fails with an error naming it.
@@ -112,10 +117,15 @@ Conventions most teams have are a pass each:
 
   Its output is stable API that views read:
 
-  | Item         | ID                                   | Kind       | Data                                      |
-  | ------------ | ------------------------------------ | ---------- | ----------------------------------------- |
-  | Boundary     | `boundary:<system slug>:call\|write` | `boundary` | `system` (as declared), `write` (boolean) |
-  | Relationship | `reaches:<entry>->boundary:…`        | `reaches`  | `via` and `path`, both volatile           |
+  | Item         | ID                                   | Kind       | Data                                           |
+  | ------------ | ------------------------------------ | ---------- | ---------------------------------------------- |
+  | Boundary     | `boundary:<system slug>:call\|write` | `boundary` | `system`, `write`, `category`, optional `icon` |
+  | Relationship | `reaches:<entry>->boundary:…`        | `reaches`  | `via` and `path`, both volatile                |
+
+  `data.category` is `http` for a `web-service`, the sink kind for `database`,
+  `cache` and `storage`, and `service` otherwise, including `cloud-service`. A
+  classifier can set `Boundary.Category` (default `service`) and `Boundary.Icon`
+  (omitted when empty). Neither changes the boundary ID.
 
   A `reaches` goes from any entry point, whatever its namespace, to a boundary;
   a read is a `call`. Read whether it writes from `data.write`. The built-in

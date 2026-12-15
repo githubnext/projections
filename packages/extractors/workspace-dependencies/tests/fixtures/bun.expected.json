@@ -86,7 +86,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "integrity": {
+          "algorithm": "sha1",
+          "fingerprint": "76645328f8bc35ca"
+        },
         "name": "is-buffer",
+        "source": {
+          "host": "https://registry.npmjs.org",
+          "kind": "registry"
+        },
         "version": "1.1.6"
       },
       "evidence": [
@@ -102,7 +110,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "integrity": {
+          "algorithm": "sha1",
+          "fingerprint": "f968aebcd3f4a594"
+        },
         "name": "is-even",
+        "source": {
+          "host": "https://registry.npmjs.org",
+          "kind": "registry"
+        },
         "version": "1.0.0"
       },
       "evidence": [
@@ -118,7 +134,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "integrity": {
+          "algorithm": "sha1",
+          "fingerprint": "fe91fa1e1ead8a1d"
+        },
         "name": "is-number",
+        "source": {
+          "host": "https://registry.npmjs.org",
+          "kind": "registry"
+        },
         "version": "6.0.0"
       },
       "evidence": [
@@ -134,7 +158,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "integrity": {
+          "algorithm": "sha1",
+          "fingerprint": "a3ceeed5a2832c65"
+        },
         "name": "is-number",
+        "source": {
+          "host": "https://registry.npmjs.org",
+          "kind": "registry"
+        },
         "version": "3.0.0"
       },
       "evidence": [
@@ -150,7 +182,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "integrity": {
+          "algorithm": "sha1",
+          "fingerprint": "233907ff1b42640c"
+        },
         "name": "is-number",
+        "source": {
+          "host": "https://registry.npmjs.org",
+          "kind": "registry"
+        },
         "version": "7.0.0"
       },
       "evidence": [
@@ -166,7 +206,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "integrity": {
+          "algorithm": "sha1",
+          "fingerprint": "2da171d0957b2481"
+        },
         "name": "is-odd",
+        "source": {
+          "host": "https://registry.npmjs.org",
+          "kind": "registry"
+        },
         "version": "0.1.2"
       },
       "evidence": [
@@ -182,7 +230,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "integrity": {
+          "algorithm": "sha1",
+          "fingerprint": "4cd3b984854903a5"
+        },
         "name": "is-odd",
+        "source": {
+          "host": "https://registry.npmjs.org",
+          "kind": "registry"
+        },
         "version": "3.0.1"
       },
       "evidence": [
@@ -198,7 +254,15 @@
     {
       "confidence": "authoritative",
       "data": {
+        "integrity": {
+          "algorithm": "sha1",
+          "fingerprint": "1dbfce8885ae2b81"
+        },
         "name": "kind-of",
+        "source": {
+          "host": "https://registry.npmjs.org",
+          "kind": "registry"
+        },
         "version": "3.2.2"
       },
       "evidence": [

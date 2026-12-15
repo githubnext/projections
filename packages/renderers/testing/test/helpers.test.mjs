@@ -28,7 +28,7 @@ test('connectInspector builds page URLs on the workbench origin', () => {
 })
 
 test('check failures are flattened with their titles; samples round trip', () => {
-  assert.equal(allChecks.length, 54)
+  assert.equal(allChecks.length, 55)
   const failures = checkFailures([
     {id: 'legend', title: checkTitles.legend, status: 'fail', details: ['two legends'], durationMs: 1},
     {id: 'selection', title: checkTitles.selection, status: 'pass', details: [], durationMs: 1},
@@ -1143,7 +1143,7 @@ test("subject-icons reads every view, and the probe's subjects are the SDK's", a
   assert.match(misplaced.details[2], /shows the table icon in a row, cell, chip, value or status/u)
 })
 
-test('nested-accents fails a change color inside another, and lets an item keep its own emphasis', async () => {
+test('nested-accents fails a change hue drawn on another, and lets a hue sit on its own tint', async () => {
   const paint = (painted, family, property, entity) => ({element: painted, family, property, ...(entity ? {entity} : {})})
   const accentDriver = nestings => ({
     async load() {
@@ -1156,9 +1156,10 @@ test('nested-accents fails a change color inside another, and lets an item keep 
   })
   const card = paint('li.card[data-entity-id="a"]', 'modified', 'background-color', 'a')
   const own = [
-    // Its status word and icon in its own hue, and a same-hue mark of its own entity.
+    // Its status word and icon in its own hue, and another item's mark in that hue: a hue on its own tint.
     {outer: card, inner: paint('span.status', 'modified', 'color', 'a')},
     {outer: card, inner: paint('span.icon', 'modified', 'background-color', 'a')},
+    {outer: card, inner: paint('span.name', 'modified', 'color', 'b')},
   ]
   const [passing] = await runChecks(accentDriver(own), subject, {checks: ['nested-accents']})
   assert.equal(passing.status, 'pass', passing.details.join('\n'))
@@ -1167,19 +1168,16 @@ test('nested-accents fails a change color inside another, and lets an item keep 
       ...own,
       {outer: card, inner: paint('ins.pill', 'added', 'background-color', 'a')},
       {outer: card, inner: paint('del.pill', 'removed', 'color')},
-      // Another entity's surface or text in the same hue nests too.
-      {outer: card, inner: paint('span.row[data-entity-id="b"]', 'modified', 'background-color', 'b')},
-      {outer: card, inner: paint('span.name', 'modified', 'color', 'b')},
+      {outer: card, inner: paint('span.renamed', 'moved', 'color', 'a')},
     ]),
     subject,
     {checks: ['nested-accents']},
   )
   assert.equal(failing.status, 'fail')
   assert.deepEqual(failing.details, [
-    'In the diff: ins.pill (added background-color) is drawn inside li.card[data-entity-id="a"] (modified background-color)',
-    'In the diff: del.pill (removed color) is drawn inside li.card[data-entity-id="a"] (modified background-color)',
-    'In the diff: span.row[data-entity-id="b"] (modified background-color) is drawn inside li.card[data-entity-id="a"] (modified background-color)',
-    'In the diff: span.name (modified color) is drawn inside li.card[data-entity-id="a"] (modified background-color)',
+    'In the diff: ins.pill (added background-color) is drawn on li.card[data-entity-id="a"] (modified background-color)',
+    'In the diff: del.pill (removed color) is drawn on li.card[data-entity-id="a"] (modified background-color)',
+    'In the diff: span.renamed (moved color) is drawn on li.card[data-entity-id="a"] (modified background-color)',
   ])
 })
 
@@ -1643,6 +1641,69 @@ test('changes-shown fails a modified item drawn without what changed, and passes
   const [passing] = await runChecks(shownDriver(['test', 'timed', 'banded']), changes, {checks: ['changes-shown']})
   assert.equal(passing.status, 'pass', passing.details.join('\n'))
   const [skipped] = await runChecks(shownDriver([]), subject, {checks: ['changes-shown']})
+  assert.equal(skipped.status, 'skip')
+})
+
+test('change-values fails a changed value drawn as JSON or as a structure past a line, and passes literals and authored text', async () => {
+  const signatures = [{parameters: [{name: 'mode', type: {text: 'Mode', union: [{text: '"fast"'}]}}], returns: {text: 'void'}}]
+  const revision = data => ({
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [{id: 'run', kind: 'function', label: 'run', data}],
+    relationships: [{id: 'calls', kind: 'calls', from: 'run', to: 'run', data: {payload: '{"retry":{"limit":3}}'}}],
+  })
+  const subjectOf = {
+    mode: 'comparison',
+    before: revision({signatures, source: '{"name":"web","deps":{"a":1}}'}),
+    after: revision({signatures: [], source: '{"name":"api","deps":{"a":1}}'}),
+    comparison: {
+      protocolVersion: 0,
+      changes: [{id: 'run', collection: 'entities', before: ['run'], after: ['run'], status: 'modified', correspondence: 'exact'}],
+      steps: [{changes: ['run']}],
+    },
+  }
+  const driver = drawn => ({
+    async load() {
+      return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}
+    },
+    async measure(call) {
+      return call === 'changeValueTexts' ? drawn : undefined
+    },
+    sleep: () => Promise.resolve(),
+  })
+  const long = `[${Array.from({length: 20}, (_, index) => `package-${index}`).join(', ')}]`
+  const [failing] = await runChecks(
+    driver([
+      // The api renderer before #823: a contract's signatures as JSON.
+      {ids: ['run'], text: `${JSON.stringify(signatures)} → []`},
+      {ids: ['run'], text: '{ "mode": { "fast": true } }'},
+      {ids: ['run'], text: long},
+    ]),
+    subjectOf,
+    {checks: ['change-values']},
+  )
+  assert.equal(failing.status, 'fail')
+  assert.equal(failing.details.length, 3, failing.details.join('\n'))
+  assert.match(failing.details[0], /^A changed value of "run" is drawn as serialized JSON: "\[\{/u)
+  assert.match(failing.details[2], /a list or object over 80 characters/u)
+  const [passing] = await runChecks(
+    driver([
+      {ids: ['run'], text: '["web", "api"] → ["web", "api", "db"]'},
+      {ids: ['run'], text: '{ cpu: 2, memory: "4Gi" }'},
+      {ids: ['run'], text: '[1, "1"]'},
+      // A spaced list of lists reads as a literal; a part drawn on another item's card is checked against its own data.
+      {ids: ['run'], text: '[[1, 2], [3]]'},
+      {ids: [], text: '"1"'},
+      {ids: ['calls'], text: '{"retry":{"limit":3}}'},
+      {ids: ['run'], text: 'signatures details changed: [0].parameters[0].type.union'},
+      // Text the item's data holds as a string is the author's, JSON or not, whole or cut.
+      {ids: ['run'], text: '{"name":"web","deps":{"a":1}} → …"api","deps":{"a":1}}'},
+    ]),
+    subjectOf,
+    {checks: ['change-values']},
+  )
+  assert.equal(passing.status, 'pass', passing.details.join('\n'))
+  const [skipped] = await runChecks(driver([]), subjectOf, {checks: ['change-values']})
   assert.equal(skipped.status, 'skip')
 })
 

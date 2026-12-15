@@ -1,13 +1,12 @@
 // The engine package's sizes, limits and timings, named once.
 
-/** Bytes in a kibibyte. */
-export const bytesPerKibibyte = 1024
-/** Bytes in a mebibyte, the unit the engine's byte limits are written and reported in. */
-export const bytesPerMebibyte = 1024 * bytesPerKibibyte
+import {bytesPerKibibyte, bytesPerMebibyte} from './constants/worker.js'
+
+export {bytesPerKibibyte, bytesPerMebibyte} from './constants/worker.js'
 
 // Limits read outside the Worker. The Worker's modules (worker-entry.js, wasm-transport.js, comparator-transport.js and
-// transport.js) import only each other, because hosts serve exactly those files to it, so `limits` and the SHA-256
-// fallback in transport.ts keep their numbers there.
+// transport.js) import only each other and constants/worker.js, because hosts serve exactly those files to it, so the
+// numbers they read are named there.
 
 /**
  * The largest raw saved artifact `loadArtifact` accepts, in UTF-8 bytes: `limits.artifactBytes`, the Rust engine's

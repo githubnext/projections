@@ -127,6 +127,20 @@ compare needs its own snapshot).
 
 <!-- end generated: inputs -->
 
+## Extending it with your conventions
+
+The built-in is composable: it is composed from the public
+[`active-record`](../../../packages/extractors/active-record/README.md) library.
+When your `db/schema.rb` has statements a gem dumps, such as TimescaleDB's
+`create_hypertable`, teach the reader each one as a declaration of its schema
+DSL: say what it declares. When your tables reference each other by a naming
+convention the database doesn't enforce, such as `created_by_id` for the user
+who created a row, add those foreign keys after the schema is read. You write
+this in a small typed program, run as a custom extractor, without forking the
+built-in; it keeps every table, column and key the built-in draws, under the
+same IDs. See
+[Extending](../../../packages/extractors/rails-schema/README.md#extending).
+
 ## What a comparison shows
 
 The [`database`](../renderers/database.md) renderer draws each table as a card
@@ -189,7 +203,8 @@ and makes `email` optional
   PostgreSQL or `varchar(255)` on MySQL).
 - Statements outside Active Record's schema DSL are reported as skipped rather
   than rendered, so plugin-dumped functions, triggers, and policies don't appear
-  on the diagram.
+  on the diagram, unless you teach the reader them (see
+  [Extending](#extending-it-with-your-conventions)).
 - `enable_extension` calls are stored in metadata rather than drawn, so enabling
   an extension won't show up as a visual diff.
 - Inflections are only applied when declared literally in the initializer.

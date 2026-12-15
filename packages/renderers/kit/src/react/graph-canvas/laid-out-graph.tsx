@@ -7,6 +7,7 @@ import {emphasisInset} from '../../border.js'
 import {Notice, StatusNotice} from '../components.js'
 import type {GraphCap} from '../../graph-canvas/cap.js'
 import {drawing, type LaidOutGraphProps} from './drawing.js'
+import {playbackFooters} from './card-growth.js'
 import {useFraming, useGraphZoom} from './framing.js'
 import {focusArea, type FocusArea} from '../../graph-canvas/focus.js'
 import {boundariesHoldingChanges} from '../../graph-canvas/holds-changes.js'
@@ -56,16 +57,12 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   const {aliases} = props
   const groups = props.scope?.groups
   const folds = useMemo(() => foldsOf(target, groups, aliases), [target, groups, aliases])
-  const {frame, hold, overflow, change} = useViewChange(
-    scroller,
-    drawnLast,
-    props.anchor,
-    transition,
-    target,
-    props.reducedMotion,
-    scopeKey,
-    folds,
-  )
+  const {
+    frame: laid,
+    hold,
+    overflow,
+    change,
+  } = useViewChange(scroller, drawnLast, props.anchor, transition, target, props.reducedMotion, scopeKey, folds)
   // What the graph draws once settled, after its folds, scope and cap: the target frame's cards and boundaries that
   // show, each a change when changed, holding changes folded into it, or joined by a changed relationship it draws.
   const {holdsChanges} = props
@@ -78,6 +75,10 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
       )
     }, [target, holdsChanges]),
   )
+  const {frame, sections} =
+    !diff && comparing && !props.pane && props.sections
+      ? playbackFooters(laid, props.sections, props.sign)
+      : {frame: laid, sections: props.sections}
   const nodes = frame.nodes
   const nodeById = new Map(nodes.map(node => [node.id, node]))
   // A relationship's endpoints are named from the revision it comes from.
@@ -123,7 +124,7 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   const onItem = item !== undefined && !moved
   const view = useOpenedView(scroller, onItem, bounds, scale)
   const inView = shownIn({nodes, edges, junctions: frame.junctions}, view, scale, itemCards(item, nodeById, edges))
-  const draw = drawing(props, diff, emphasisInset(borders), borders.normal, selectable)
+  const draw = drawing({...props, sections}, diff, emphasisInset(borders), borders.normal, selectable)
   const caption = props.focus ? props.focus.label : ''
   // A block's tray holds only the cards drawn, so a view opened on one item draws none round cards it leaves out.
   const drawnById = new Map(inView.nodes.map(node => [node.id, node] as const))

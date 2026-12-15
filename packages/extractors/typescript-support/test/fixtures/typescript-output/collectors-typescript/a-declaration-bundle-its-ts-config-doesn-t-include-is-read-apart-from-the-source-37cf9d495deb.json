@@ -1,0 +1,572 @@
+{
+  "test": "a declaration bundle its tsconfig doesn't include is read apart from the sources it was built from",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:kit:.%2Finternal%2Ftypes:Internal",
+            "kind": "type",
+            "label": "Internal",
+            "data": {
+              "signature": "type Internal = number",
+              "package": "kit",
+              "subpath": "./internal/types",
+              "contract": {
+                "declaration": "alias",
+                "term": "alias",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/kit/src/exports/internal/types.d.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:kit:.:Config",
+            "kind": "type",
+            "label": "Config",
+            "data": {
+              "signature": "interface Config",
+              "package": "kit",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/kit/types/index.d.ts",
+                "location": {
+                  "line": 2,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:kit:.:Config:instance:label",
+            "kind": "member",
+            "label": "label",
+            "data": {
+              "signature": "label: null | string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "null | string",
+                  "union": [
+                    {
+                      "text": "null",
+                      "primitive": "null"
+                    },
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/kit/types/index.d.ts",
+                "location": {
+                  "line": 2,
+                  "column": 43
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:kit:.:Config:instance:name",
+            "kind": "member",
+            "label": "name",
+            "data": {
+              "signature": "name: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/kit/types/index.d.ts",
+                "location": {
+                  "line": 2,
+                  "column": 29
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:kit:.:Config:ts-api:kit:.:Config:instance:label",
+            "kind": "contains",
+            "from": "ts-api:kit:.:Config",
+            "to": "ts-api:kit:.:Config:instance:label"
+          },
+          {
+            "id": "contains:ts-api:kit:.:Config:ts-api:kit:.:Config:instance:name",
+            "kind": "contains",
+            "from": "ts-api:kit:.:Config",
+            "to": "ts-api:kit:.:Config:instance:name"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:adapter:.:default",
+            "kind": "export",
+            "label": "default",
+            "data": {
+              "signature": "default(): Config",
+              "package": "adapter",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "Config",
+                      "union": [
+                        {
+                          "text": "Config"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/adapter/index.d.ts",
+                "location": {
+                  "line": 2,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:kit:.%2Finternal%2Ftypes:Internal",
+            "kind": "type",
+            "label": "Internal",
+            "data": {
+              "signature": "type Internal = number",
+              "package": "kit",
+              "subpath": "./internal/types",
+              "contract": {
+                "declaration": "alias",
+                "term": "alias",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/kit/src/exports/internal/types.d.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:kit:.:Config",
+            "kind": "type",
+            "label": "Config",
+            "data": {
+              "signature": "interface Config",
+              "package": "kit",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/kit/types/index.d.ts",
+                "location": {
+                  "line": 2,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:kit:.:Config:instance:label",
+            "kind": "member",
+            "label": "label",
+            "data": {
+              "signature": "label: null | string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "null | string",
+                  "union": [
+                    {
+                      "text": "null",
+                      "primitive": "null"
+                    },
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/kit/types/index.d.ts",
+                "location": {
+                  "line": 2,
+                  "column": 43
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:kit:.:Config:instance:name",
+            "kind": "member",
+            "label": "name",
+            "data": {
+              "signature": "name: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/kit/types/index.d.ts",
+                "location": {
+                  "line": 2,
+                  "column": 29
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:kit:.:Config:ts-api:kit:.:Config:instance:label",
+            "kind": "contains",
+            "from": "ts-api:kit:.:Config",
+            "to": "ts-api:kit:.:Config:instance:label"
+          },
+          {
+            "id": "contains:ts-api:kit:.:Config:ts-api:kit:.:Config:instance:name",
+            "kind": "contains",
+            "from": "ts-api:kit:.:Config",
+            "to": "ts-api:kit:.:Config:instance:name"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:adapter:.:default",
+            "kind": "export",
+            "label": "default",
+            "data": {
+              "signature": "default(): Config",
+              "package": "adapter",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "Config",
+                      "union": [
+                        {
+                          "text": "Config"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/adapter/index.d.ts",
+                "location": {
+                  "line": 2,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:kit:.%2Finternal%2Ftypes:Internal",
+            "kind": "type",
+            "label": "Internal",
+            "data": {
+              "signature": "type Internal = number",
+              "package": "kit",
+              "subpath": "./internal/types",
+              "contract": {
+                "declaration": "alias",
+                "term": "alias",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/kit/src/exports/internal/types.d.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:kit:.:Config",
+            "kind": "type",
+            "label": "Config",
+            "data": {
+              "signature": "interface Config",
+              "package": "kit",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/kit/types/index.d.ts",
+                "location": {
+                  "line": 2,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:kit:.:Config:instance:label",
+            "kind": "member",
+            "label": "label",
+            "data": {
+              "signature": "label: null | string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "null | string",
+                  "union": [
+                    {
+                      "text": "null",
+                      "primitive": "null"
+                    },
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/kit/types/index.d.ts",
+                "location": {
+                  "line": 2,
+                  "column": 43
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:kit:.:Config:instance:name",
+            "kind": "member",
+            "label": "name",
+            "data": {
+              "signature": "name: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "packages/kit/types/index.d.ts",
+                "location": {
+                  "line": 2,
+                  "column": 29
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:kit:.:Config:ts-api:kit:.:Config:instance:label",
+            "kind": "contains",
+            "from": "ts-api:kit:.:Config",
+            "to": "ts-api:kit:.:Config:instance:label"
+          },
+          {
+            "id": "contains:ts-api:kit:.:Config:ts-api:kit:.:Config:instance:name",
+            "kind": "contains",
+            "from": "ts-api:kit:.:Config",
+            "to": "ts-api:kit:.:Config:instance:name"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

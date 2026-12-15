@@ -105,9 +105,11 @@ one the row shows. A path prefix every route shares, such as Rails' optional
 (`Routes under (/locale/:locale)`) instead of on every row. The prefix comes
 from the revision shown (After in the diff), and a removed route outside it
 keeps its whole path and says so (`GET /resource0 (not under /api)`), so it
-doesn't read as one under it. The list caps at 500 declarations with a notice,
-but always draws every change with the declarations containing it, so truncation
-only drops unchanged rows.
+doesn't read as one under it. A route or operation leads with its request method
+in the renderer kit's pill (`HttpMethod`), then its path; a cut name never cuts
+the method. The list caps at 500 declarations with a notice, but always draws
+every change with the declarations containing it, so truncation only drops
+unchanged rows.
 
 ## Options
 

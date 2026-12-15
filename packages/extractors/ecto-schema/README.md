@@ -28,6 +28,11 @@ keys, and the indexes and check constraints its migrations create, in the shapes
 The subject is the files that declare a schema: a revision without any (before
 the application had one) is `absent`.
 
+The built-in is composable: it is the default composition of the public
+[`ecto`](../ecto/README.md) library's passes, and this crate only describes it.
+A team's own field macros are macros it adds to the library's schema DSL in a
+small custom extractor; see [Extending](#extending).
+
 ## How schemas are read
 
 Projections reads the source with
@@ -54,7 +59,8 @@ database, and no trust.
   it uses in turn), nested modules and `__MODULE__`.
 - Fields in `if`, `unless` and other macros' blocks are read with the condition
   in `data.conditions`; other statements in a schema block are listed in the
-  table's `data.unread`.
+  table's `data.unread`, unless you teach the reader them (see
+  [Extending](#extending)).
 
 Migrations are applied in the order of their file names' timestamps, reading
 each module's `change` or `up` function: `create` and `create_if_not_exists` of
@@ -90,11 +96,61 @@ Metadata records the schema files read, the number of migrations, what was
 skipped (migration statements not read, indexes on tables no schema maps, files
 that aren't valid Elixir) and the extraction's limitations.
 
+## Extending
+
+A field macro of your own, such as `money :balance` for an amount and its
+currency or `soft_delete()` for the column every soft-deleted table has, is
+listed in the table's `data.unread`: the reader can't know which columns it
+declares. Teach it the macro instead, as a macro of the schema DSL defined by a
+pass of your own before `schemas`. The extension is a custom extractor: a small
+Rust program that runs the library's `main` with the default composition and
+your pass. It draws every table, column and key the built-in draws, under the
+same IDs, plus your macros' columns:
+
+```rust
+use projections_extractor_ecto::{Macro, PASS_SCHEMAS, Pass, defaults};
+
+fn main() -> std::process::ExitCode {
+    let macros = Pass::new("macros", |database| {
+        // `soft_delete()` stands for one line of Ecto, in the schema it is in.
+        database.dsl.define(
+            "soft_delete",
+            Macro::new(|reader, schema, call, within| {
+                if reader.expand(schema, call.statement, "field :deleted_at, :utc_datetime", within).is_err() {
+                    schema.unread.push((call.statement.line, call.statement.compact()));
+                }
+            }),
+        );
+        Ok(())
+    });
+    projections_extractor_ecto::main(defaults().before(PASS_SCHEMAS, [macros]))
+}
+```
+
+```json
+{
+  "id": "database",
+  "extractor": {
+    "command": ["cargo", "run", "--quiet", "--manifest-path", "tools/database/Cargo.toml"],
+    "sources": ["tools/database"]
+  },
+  "renderer": "database"
+}
+```
+
+The [`ecto` README](../ecto/README.md) describes the core (the `Reader`, the
+`Dsl` and what a macro uses: `expand`, `Within`, `Column`), the passes, and the
+complete example its extension conformance test runs.
+
 ## Tests
 
 ```sh
 cargo test -p projections-extractor-ecto-schema
 ```
+
+`tests/output.rs` pins the extraction (or failure) and the diagnostics the
+built-in writes for each fixture and input in `tests/fixtures/goldens`, byte for
+byte.
 
 The tests keep the `database` renderer's Ecto scenario
 (`packages/renderers/database/fixtures/ecto-storefront-{before,after}.json`)

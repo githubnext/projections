@@ -1,2 +1,7 @@
-decomposed: {}
-pending: [extractors/ecto-schema]
+decomposed:
+  extractors/ecto-schema:
+    library: [packages/extractors/ecto]
+    entry: [packages/extractors/ecto-schema/src/lib.rs]
+    composition: defaults
+    conformance: packages/extractors/ecto/tests/extend.rs
+pending: []

@@ -1,0 +1,61 @@
+[data-card-metric] .node-detail {
+  font-variant-numeric: tabular-nums;
+}
+/* The band deepens the body's own tint. Containers with changed values stay neutral (nesting.css). */
+.node-section-fill {
+  fill: var(--inset);
+}
+.graph-node:has(> .node-emphasis) .node-section-fill.added {
+  fill: var(--projections-color-added-inset);
+}
+.graph-node:has(> .node-emphasis) .node-section-fill.removed {
+  fill: var(--projections-color-removed-inset);
+}
+/* Keep the same neutral body and inset whether or not a fact carries a change of its own. */
+.graph-node:has(> .node-section) > .node-emphasis.modified {
+  fill: none;
+}
+.graph-node:has(> .node-section):not(.pk-mixed-change) > .node-footer-band.modified {
+  fill: var(--amber-soft);
+}
+.graph-node:has(> .node-emphasis) .node-section-fill.renamed {
+  fill: var(--projections-color-moved-inset);
+}
+.node-section line {
+  stroke: var(--border);
+  stroke-width: var(--stroke);
+}
+.node-section text {
+  font-size: var(--projections-font-size-xs);
+  fill: var(--text);
+}
+.node-section .node-note {
+  font-size: var(--projections-font-size-xs);
+  fill: var(--muted);
+}
+.node-section text[data-change] {
+  fill: var(--pk-change-ink);
+}
+.node-section text[data-change='removed'] {
+  text-decoration: line-through;
+}
+.node-disc {
+  color: var(--muted);
+}
+.node-disc > circle {
+  fill: var(--raised);
+  stroke: var(--border-emphasis);
+}
+.node-disc[data-change] {
+  color: var(--pk-change-ink);
+}
+.node-disc[data-change] > circle {
+  fill: var(--pk-region-fill);
+  stroke: var(--pk-region-edge);
+}
+.node-disc[data-change='removed'] > circle {
+  stroke-dasharray: 3 2;
+}
+.node-disc .node-icon {
+  color: inherit;
+}

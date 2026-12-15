@@ -90,6 +90,11 @@ export interface DataTableProps<T> {
   /** Keep the first column in view when the table scrolls sideways; on by default. */
   frozen?: boolean
   /**
+   * Stripe every other row on the subtle canvas, for reading across a long table; on by default. Styling only: a stripe
+   * says nothing about a row, and a row in a change's hue keeps its own surface.
+   */
+  striped?: boolean
+  /**
    * The most lines a heading wraps onto before it ends in an ellipsis, its whole text its tooltip and, as ever, its
    * accessible name: three by default (`tableHeadingLines`); `null` for no limit, every heading whole however many
    * lines it takes. A column's own `headingLines` overrides it.
@@ -202,6 +207,21 @@ export function tableTracks<T>(columns: readonly DataTableColumn<T>[], comparing
   return [...widths.map(width => tracks[width]), ...spare, ...(comparing ? ['max-content'] : [])].join(' ')
 }
 
+/**
+ * The rows a striped table draws on the stripe's surface: every other item row in the order drawn, the second first,
+ * counted among item rows alone (not a group's heading or a fold), so the pattern holds in any sort.
+ */
+function stripedRows<T>(entries: readonly TableEntry<T>[]): Set<string> {
+  const striped = new Set<string>()
+  let index = 0
+  for (const entry of entries) {
+    if (entry.type !== 'item') continue
+    if (index % 2 === 1) striped.add(entry.item.id)
+    index += 1
+  }
+  return striped
+}
+
 /** The sort mark after a sortable heading: both ways unsorted, else the direction, in a box that never changes size. */
 function SortMark({direction}: {direction: 'ascending' | 'descending' | undefined}) {
   return (
@@ -239,6 +259,7 @@ export function DataTable<T>({
   onSortChange,
   locale,
   frozen = true,
+  striped = true,
   headingLines = tableHeadingLines,
   scope,
   noun = 'rows',
@@ -255,6 +276,7 @@ export function DataTable<T>({
   )
   const {folds, expand, collapse} = useFoldState(scope)
   const entries = useMemo(() => tableEntries(ordered, group, scope?.shown, folds), [ordered, group, scope, folds])
+  const stripes = useMemo(() => (striped ? stripedRows(entries) : new Set<string>()), [striped, entries])
   // A lone row kept between two shown ones is drawn, so the host doesn't count it hidden.
   const kept = useMemo(() => {
     if (!scope) return []
@@ -273,6 +295,7 @@ export function DataTable<T>({
           className="pk-table"
           {...surfaceMark('table')}
           data-frozen={frozen ? '' : undefined}
+          data-striped={striped ? '' : undefined}
           style={{gridTemplateColumns: template}}
         >
           <div role="row" className="pk-table-row pk-table-head">
@@ -353,6 +376,8 @@ export function DataTable<T>({
                 selected={selectedId === entry.item.id}
                 onSelect={selectable ? onSelect : undefined}
                 locale={locale}
+                striped={striped}
+                stripe={stripes.has(entry.item.id)}
               />
             )
           })}

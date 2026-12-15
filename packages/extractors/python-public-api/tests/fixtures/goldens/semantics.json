@@ -1,0 +1,1000 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "module",
+          "term": "module",
+          "visibility": "public"
+        },
+        "signature": "module edge"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 1
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge",
+      "kind": "module",
+      "label": "edge"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "struct",
+          "supertypes": [
+            {
+              "relation": "extends",
+              "type": "t.TypedDict"
+            }
+          ],
+          "term": "TypedDict",
+          "visibility": "public"
+        },
+        "signature": "class BaseOptions(t.TypedDict)"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 16
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.BaseOptions",
+      "kind": "class",
+      "label": "BaseOptions"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "key",
+          "type": {
+            "text": "str"
+          },
+          "visibility": "public"
+        },
+        "signature": "name: str"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 17
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.BaseOptions.name",
+      "kind": "attribute",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "class",
+          "term": "class",
+          "visibility": "public"
+        },
+        "signature": "class Factory"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 12
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.Factory",
+      "kind": "class",
+      "label": "Factory"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "decorators",
+            "value": "@classmethod"
+          }
+        ],
+        "contract": {
+          "attributes": [
+            "@classmethod"
+          ],
+          "declaration": "method",
+          "native": {
+            "binding": "classmethod",
+            "parameterKinds": [
+              [
+                "positional-or-keyword"
+              ]
+            ]
+          },
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "value",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "str"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "'Factory'"
+              }
+            }
+          ],
+          "static": true,
+          "term": "method",
+          "visibility": "public"
+        },
+        "signature": "def create(klass, value: str) -> 'Factory'"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 14
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.Factory.create",
+      "kind": "method",
+      "label": "create"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "decorators",
+            "value": "@dataclass"
+          }
+        ],
+        "contract": {
+          "attributes": [
+            "@dataclass"
+          ],
+          "declaration": "class",
+          "supertypes": [
+            {
+              "relation": "extends",
+              "type": "Point"
+            }
+          ],
+          "term": "class",
+          "visibility": "public"
+        },
+        "signature": "class Fixed(Point)"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 28
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.Fixed",
+      "kind": "class",
+      "label": "Fixed"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "constructor",
+          "native": {
+            "generated": "dataclass",
+            "parameterKinds": [
+              [
+                "positional-or-keyword"
+              ]
+            ]
+          },
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "default": "0",
+                  "name": "y",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "int"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "None"
+              }
+            }
+          ],
+          "term": "constructor",
+          "visibility": "public"
+        },
+        "signature": "def __init__(self, y: int = 0) -> None"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 28
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.Fixed.__init__",
+      "kind": "method",
+      "label": "__init__"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "attribute",
+          "type": {
+            "text": "int"
+          },
+          "visibility": "public"
+        },
+        "signature": "x: int = field(default=0, init=False)"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 29
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.Fixed.x",
+      "kind": "attribute",
+      "label": "x"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "alias",
+          "term": "type alias",
+          "type": {
+            "text": "list[str]"
+          },
+          "visibility": "public"
+        },
+        "signature": "Names = list[str]"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 10
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.Names",
+      "kind": "type",
+      "label": "Names"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "struct",
+          "supertypes": [
+            {
+              "relation": "extends",
+              "type": "BaseOptions"
+            }
+          ],
+          "term": "TypedDict",
+          "visibility": "public"
+        },
+        "signature": "class Options(BaseOptions, total=False)"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 19
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.Options",
+      "kind": "class",
+      "label": "Options"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "optional": true,
+          "term": "key",
+          "type": {
+            "text": "bool"
+          },
+          "visibility": "public"
+        },
+        "signature": "verbose: bool"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 20
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.Options.verbose",
+      "kind": "attribute",
+      "label": "verbose"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "alias",
+          "term": "type alias",
+          "type": {
+            "text": "t.Tuple[int, int]"
+          },
+          "visibility": "public"
+        },
+        "signature": "Pair = t.Tuple[int, int]"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 9
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.Pair",
+      "kind": "type",
+      "label": "Pair"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "decorators",
+            "value": "@dataclass"
+          }
+        ],
+        "contract": {
+          "attributes": [
+            "@dataclass"
+          ],
+          "declaration": "class",
+          "term": "class",
+          "visibility": "public"
+        },
+        "signature": "class Point"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 23
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.Point",
+      "kind": "class",
+      "label": "Point"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "constructor",
+          "native": {
+            "generated": "dataclass",
+            "parameterKinds": [
+              [
+                "positional-or-keyword",
+                "positional-or-keyword"
+              ]
+            ]
+          },
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "x",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "int"
+                  },
+                  "variadic": false
+                },
+                {
+                  "default": "0",
+                  "name": "y",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "int"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "None"
+              }
+            }
+          ],
+          "term": "constructor",
+          "visibility": "public"
+        },
+        "signature": "def __init__(self, x: int, y: int = 0) -> None"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 23
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.Point.__init__",
+      "kind": "method",
+      "label": "__init__"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "attribute",
+          "type": {
+            "text": "int"
+          },
+          "visibility": "public"
+        },
+        "signature": "x: int"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 24
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.Point.x",
+      "kind": "attribute",
+      "label": "x"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "attribute",
+          "type": {
+            "text": "int"
+          },
+          "visibility": "public"
+        },
+        "signature": "y: int = 0"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 25
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.Point.y",
+      "kind": "attribute",
+      "label": "y"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "class",
+          "supertypes": [
+            {
+              "relation": "extends",
+              "type": "_Left"
+            },
+            {
+              "relation": "extends",
+              "type": "_Right"
+            }
+          ],
+          "term": "class",
+          "visibility": "public"
+        },
+        "signature": "class Public(_Left, _Right)"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 44
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.Public",
+      "kind": "class",
+      "label": "Public"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "method",
+          "native": {
+            "inheritedFrom": "edge._Right",
+            "parameterKinds": [
+              [
+                "positional-or-keyword"
+              ]
+            ]
+          },
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "default": "False",
+                  "name": "fast",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "bool"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "str"
+              }
+            }
+          ],
+          "term": "method",
+          "visibility": "public"
+        },
+        "signature": "def go(self, fast: bool = False) -> str"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 42
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.Public.go",
+      "kind": "method",
+      "label": "go"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "constant",
+          "readonly": true,
+          "term": "constant",
+          "value": "{'timeout': 1}",
+          "visibility": "public"
+        },
+        "signature": "SETTINGS = {'timeout': 1}"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 6
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.SETTINGS",
+      "kind": "constant",
+      "label": "SETTINGS"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "enum",
+          "supertypes": [
+            {
+              "relation": "extends",
+              "type": "Enum"
+            }
+          ],
+          "term": "enum",
+          "visibility": "public"
+        },
+        "signature": "class Status(Enum)"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 31
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.Status",
+      "kind": "enum",
+      "label": "Status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "variant",
+          "readonly": true,
+          "term": "member",
+          "value": "2",
+          "visibility": "public"
+        },
+        "signature": "FAILED = 2"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 33
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.Status.FAILED",
+      "kind": "member",
+      "label": "FAILED"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "variant",
+          "readonly": true,
+          "term": "member",
+          "value": "1",
+          "visibility": "public"
+        },
+        "signature": "OK = 1"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 32
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.Status.OK",
+      "kind": "member",
+      "label": "OK"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "constant",
+          "readonly": true,
+          "term": "constant",
+          "value": "SETTINGS['timeout']",
+          "visibility": "public"
+        },
+        "signature": "TIMEOUT = SETTINGS['timeout']"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 8
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.TIMEOUT",
+      "kind": "constant",
+      "label": "TIMEOUT"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "constant",
+          "readonly": true,
+          "term": "constant",
+          "value": "sys.version_info[:2]",
+          "visibility": "public"
+        },
+        "signature": "VERSION = sys.version_info[:2]"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 7
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.VERSION",
+      "kind": "constant",
+      "label": "VERSION"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "function",
+          "native": {
+            "parameterKinds": [
+              [
+                "positional-or-keyword"
+              ]
+            ]
+          },
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "default": "'été'",
+                  "name": "crème",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "str"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "str"
+              }
+            }
+          ],
+          "term": "function",
+          "visibility": "public"
+        },
+        "signature": "def café(crème: str = 'été') -> str"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 47
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.café",
+      "kind": "function",
+      "label": "café"
+    }
+  ],
+  "metadata": {
+    "analysis": "Python source parsed with ast, never imported: __all__, else names not starting with _, of public modules",
+    "ecosystem": "python",
+    "packages": [
+      {
+        "foundBy": "project.name",
+        "name": "edge",
+        "path": "edge"
+      }
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "from": "python:edge",
+      "id": "contains:python:edge->python:edge.BaseOptions",
+      "kind": "contains",
+      "to": "python:edge.BaseOptions"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge",
+      "id": "contains:python:edge->python:edge.Factory",
+      "kind": "contains",
+      "to": "python:edge.Factory"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge",
+      "id": "contains:python:edge->python:edge.Fixed",
+      "kind": "contains",
+      "to": "python:edge.Fixed"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge",
+      "id": "contains:python:edge->python:edge.Names",
+      "kind": "contains",
+      "to": "python:edge.Names"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge",
+      "id": "contains:python:edge->python:edge.Options",
+      "kind": "contains",
+      "to": "python:edge.Options"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge",
+      "id": "contains:python:edge->python:edge.Pair",
+      "kind": "contains",
+      "to": "python:edge.Pair"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge",
+      "id": "contains:python:edge->python:edge.Point",
+      "kind": "contains",
+      "to": "python:edge.Point"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge",
+      "id": "contains:python:edge->python:edge.Public",
+      "kind": "contains",
+      "to": "python:edge.Public"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge",
+      "id": "contains:python:edge->python:edge.SETTINGS",
+      "kind": "contains",
+      "to": "python:edge.SETTINGS"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge",
+      "id": "contains:python:edge->python:edge.Status",
+      "kind": "contains",
+      "to": "python:edge.Status"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge",
+      "id": "contains:python:edge->python:edge.TIMEOUT",
+      "kind": "contains",
+      "to": "python:edge.TIMEOUT"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge",
+      "id": "contains:python:edge->python:edge.VERSION",
+      "kind": "contains",
+      "to": "python:edge.VERSION"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge",
+      "id": "contains:python:edge->python:edge.café",
+      "kind": "contains",
+      "to": "python:edge.café"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge.BaseOptions",
+      "id": "contains:python:edge.BaseOptions->python:edge.BaseOptions.name",
+      "kind": "contains",
+      "to": "python:edge.BaseOptions.name"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge.Factory",
+      "id": "contains:python:edge.Factory->python:edge.Factory.create",
+      "kind": "contains",
+      "to": "python:edge.Factory.create"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge.Fixed",
+      "id": "contains:python:edge.Fixed->python:edge.Fixed.__init__",
+      "kind": "contains",
+      "to": "python:edge.Fixed.__init__"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge.Fixed",
+      "id": "contains:python:edge.Fixed->python:edge.Fixed.x",
+      "kind": "contains",
+      "to": "python:edge.Fixed.x"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge.Options",
+      "id": "contains:python:edge.Options->python:edge.Options.verbose",
+      "kind": "contains",
+      "to": "python:edge.Options.verbose"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge.Point",
+      "id": "contains:python:edge.Point->python:edge.Point.__init__",
+      "kind": "contains",
+      "to": "python:edge.Point.__init__"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge.Point",
+      "id": "contains:python:edge.Point->python:edge.Point.x",
+      "kind": "contains",
+      "to": "python:edge.Point.x"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge.Point",
+      "id": "contains:python:edge.Point->python:edge.Point.y",
+      "kind": "contains",
+      "to": "python:edge.Point.y"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge.Public",
+      "id": "contains:python:edge.Public->python:edge.Public.go",
+      "kind": "contains",
+      "to": "python:edge.Public.go"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge.Status",
+      "id": "contains:python:edge.Status->python:edge.Status.FAILED",
+      "kind": "contains",
+      "to": "python:edge.Status.FAILED"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge.Status",
+      "id": "contains:python:edge.Status->python:edge.Status.OK",
+      "kind": "contains",
+      "to": "python:edge.Status.OK"
+    }
+  ],
+  "schema": "api/v0"
+}

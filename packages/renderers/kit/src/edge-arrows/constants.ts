@@ -21,8 +21,8 @@ export const tightCornerRadius = 8
 /** The corner radius of a course drawn curved, where no outline is near. */
 export const roundCornerRadius = 36
 /**
- * A blocked arrow's candidate curves (`leastOverlap`): their handles reach this share of the distance between their
- * ends, between `candidateReachMin` and `candidateReachMax`.
+ * An arrow's curve between two cards, and a blocked arrow's candidate curves (`leastOverlap`): their handles reach this
+ * share of the distance between their ends, between `candidateReachMin` and `candidateReachMax`.
  */
 export const candidateReachShare = 0.35
 /** See `candidateReachShare`. */
@@ -44,3 +44,28 @@ export const alongLimit = 8
 export const gapTolerance = 0.01
 /** The closest `gapLanes` packs routes that share a gap beside a port-fixed shaft, before it stops keeping clear of it. */
 export const minimumLaneSpacing = 2
+/** How far apart a route is sampled to check it against cards and boundaries (`respectsBoundaries`). */
+export const boundarySampleSpacing = 4
+/**
+ * A target more than this below its source's bottom, and off to a side, is reached by an arrow that leaves the source's
+ * bottom and enters the target's top, its ports `downwardSpread` of the cards' offset toward each other and at least
+ * `downwardPortInset` in from their corners.
+ */
+export const downwardDrop = 40
+/** See `downwardDrop`. */
+export const downwardSpread = 0.22
+/** See `downwardDrop`. */
+export const downwardPortInset = 20
+/** A rounded corner's cubic handles are this share of its radius: a quarter circle's, 4/3 · tan(π/8). */
+export const cornerHandle = 0.55228475
+/** A course flows through its inner legs, so it needs at least this many corners, its ends included, to have one. */
+export const flowingCorners = 4
+/** The most inner legs a flowing curve passes through, the longest first. */
+export const flowingLanes = 4
+/**
+ * A flowing curve's handles: at its ends, `endShare` of the way to the next waypoint and at most `endMost`; at a lane's
+ * middle, at most `innerMost`, half the lane and `innerBeyondHalf` more, and `innerShare` of the way to either neighbour.
+ */
+export const flowingHandle = {endShare: 0.45, endMost: 64, innerMost: 90, innerBeyondHalf: 12, innerShare: 0.7} as const
+/** How far apart a flowing curve is sampled to check it against cards. */
+export const flowingSampleSpacing = 4

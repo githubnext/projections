@@ -1,0 +1,3894 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null,
+        "values": [
+          "pending",
+          "paid",
+          "shipped",
+          "cancelled"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "enum:order_status",
+      "kind": "enum",
+      "label": "order_status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "table:/active_storage_attachments",
+      "kind": "table",
+      "label": "active_storage_attachments"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/active_storage_attachments",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Factive_storage_attachments/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/active_storage_attachments",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Factive_storage_attachments/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/active_storage_attachments",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Factive_storage_attachments/record_type",
+      "kind": "column",
+      "label": "record_type"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "bigint",
+        "table": "table:/active_storage_attachments",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Factive_storage_attachments/record_id",
+      "kind": "column",
+      "label": "record_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "bigint",
+        "table": "table:/active_storage_attachments",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Factive_storage_attachments/blob_id",
+      "kind": "column",
+      "label": "blob_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 6,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/active_storage_attachments",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 26
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Factive_storage_attachments/created_at",
+      "kind": "column",
+      "label": "created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/active_storage_attachments",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Factive_storage_attachments/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "blob_id"
+        ],
+        "databaseName": "index_active_storage_attachments_on_blob_id",
+        "table": "table:/active_storage_attachments",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 27
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Factive_storage_attachments/index/index_active_storage_attachments_on_blob_id",
+      "kind": "constraint",
+      "label": "index_active_storage_attachments_on_blob_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "record_type",
+          "record_id",
+          "name",
+          "blob_id"
+        ],
+        "databaseName": "index_active_storage_attachments_uniqueness",
+        "table": "table:/active_storage_attachments",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Factive_storage_attachments/unique/index_active_storage_attachments_uniqueness",
+      "kind": "constraint",
+      "label": "index_active_storage_attachments_uniqueness"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "table:/active_storage_blobs",
+      "kind": "table",
+      "label": "active_storage_blobs"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/active_storage_blobs",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Factive_storage_blobs/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/active_storage_blobs",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 32
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Factive_storage_blobs/key",
+      "kind": "column",
+      "label": "key"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/active_storage_blobs",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Factive_storage_blobs/filename",
+      "kind": "column",
+      "label": "filename"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/active_storage_blobs",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Factive_storage_blobs/content_type",
+      "kind": "column",
+      "label": "content_type"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "text",
+        "table": "table:/active_storage_blobs",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Factive_storage_blobs/metadata",
+      "kind": "column",
+      "label": "metadata"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/active_storage_blobs",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 36
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Factive_storage_blobs/service_name",
+      "kind": "column",
+      "label": "service_name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "bigint",
+        "table": "table:/active_storage_blobs",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 37
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Factive_storage_blobs/byte_size",
+      "kind": "column",
+      "label": "byte_size"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/active_storage_blobs",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Factive_storage_blobs/checksum",
+      "kind": "column",
+      "label": "checksum"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 6,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/active_storage_blobs",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 39
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Factive_storage_blobs/created_at",
+      "kind": "column",
+      "label": "created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/active_storage_blobs",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Factive_storage_blobs/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "key"
+        ],
+        "databaseName": "index_active_storage_blobs_on_key",
+        "table": "table:/active_storage_blobs",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 40
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Factive_storage_blobs/unique/index_active_storage_blobs_on_key",
+      "kind": "constraint",
+      "label": "index_active_storage_blobs_on_key"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "comment": "A customer or a business",
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 43
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "table:/accounts",
+      "kind": "table",
+      "label": "accounts"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": {
+          "sql": "gen_random_uuid()"
+        },
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "uuid",
+        "table": "table:/accounts",
+        "type": "uuid"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 43
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "citext",
+        "table": "table:/accounts",
+        "type": "citext"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 44
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/email",
+      "kind": "column",
+      "label": "email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "limit": 120,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/accounts",
+        "type": "string(120)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 45
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "array": true,
+        "default": [],
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/accounts",
+        "type": "string[]"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 46
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/roles",
+      "kind": "column",
+      "label": "roles"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": {},
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "jsonb",
+        "table": "table:/accounts",
+        "type": "jsonb"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 47
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/preferences",
+      "kind": "column",
+      "label": "preferences"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": false,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "boolean",
+        "table": "table:/accounts",
+        "type": "boolean"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 48
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/admin",
+      "kind": "column",
+      "label": "admin"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/accounts",
+        "type": "datetime"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 49
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/confirmed_at",
+      "kind": "column",
+      "label": "confirmed_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "as": "COALESCE(name, (email)::text)",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "string",
+        "stored": true,
+        "table": "table:/accounts",
+        "type": "string",
+        "virtual": true
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 50
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/display_name",
+      "kind": "column",
+      "label": "display_name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 6,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/accounts",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 51
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/created_at",
+      "kind": "column",
+      "label": "created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 6,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/accounts",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 52
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/updated_at",
+      "kind": "column",
+      "label": "updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/accounts",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 43
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Faccounts/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [],
+        "databaseName": "index_accounts_on_lower_email",
+        "expression": "lower((email)::text)",
+        "table": "table:/accounts",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 53
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Faccounts/unique/index_accounts_on_lower_email",
+      "kind": "constraint",
+      "label": "index_accounts_on_lower_email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "preferences"
+        ],
+        "databaseName": "index_accounts_on_preferences",
+        "table": "table:/accounts",
+        "type": "index",
+        "using": "gin"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 54
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Faccounts/index/index_accounts_on_preferences",
+      "kind": "constraint",
+      "label": "index_accounts_on_preferences"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [],
+        "databaseName": "accounts_name_present",
+        "expression": "char_length(name::text) > 0",
+        "table": "table:/accounts",
+        "type": "check"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 55
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Faccounts/check/accounts_name_present",
+      "kind": "constraint",
+      "label": "accounts_name_present"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 58
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "table:/line_items",
+      "kind": "table",
+      "label": "line_items"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/line_items",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 58
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fline_items/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "bigint",
+        "table": "table:/line_items",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 59
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fline_items/order_id",
+      "kind": "column",
+      "label": "order_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "bigint",
+        "table": "table:/line_items",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 60
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fline_items/product_id",
+      "kind": "column",
+      "label": "product_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": 1,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "integer",
+        "table": "table:/line_items",
+        "type": "integer"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 61
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fline_items/quantity",
+      "kind": "column",
+      "label": "quantity"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 10,
+        "primaryKey": false,
+        "railsType": "decimal",
+        "scale": 2,
+        "table": "table:/line_items",
+        "type": "decimal(10,2)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 62
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fline_items/unit_price",
+      "kind": "column",
+      "label": "unit_price"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 6,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/line_items",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 63
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fline_items/created_at",
+      "kind": "column",
+      "label": "created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 6,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/line_items",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 64
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fline_items/updated_at",
+      "kind": "column",
+      "label": "updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/line_items",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 58
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fline_items/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "order_id",
+          "product_id"
+        ],
+        "databaseName": "index_line_items_on_order_id_and_product_id",
+        "table": "table:/line_items",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 65
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fline_items/unique/index_line_items_on_order_id_and_product_id",
+      "kind": "constraint",
+      "label": "index_line_items_on_order_id_and_product_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "product_id"
+        ],
+        "databaseName": "index_line_items_on_product_id",
+        "table": "table:/line_items",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 66
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fline_items/index/index_line_items_on_product_id",
+      "kind": "constraint",
+      "label": "index_line_items_on_product_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [],
+        "databaseName": "line_items_quantity_positive",
+        "expression": "quantity > 0",
+        "table": "table:/line_items",
+        "type": "check"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 67
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fline_items/check/line_items_quantity_positive",
+      "kind": "constraint",
+      "label": "line_items_quantity_positive"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 70
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "table:/orders",
+      "kind": "table",
+      "label": "orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/orders",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 70
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Forders/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "uuid",
+        "table": "table:/orders",
+        "type": "uuid"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 71
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Forders/account_id",
+      "kind": "column",
+      "label": "account_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": "pending",
+        "enum_type": "order_status",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "enum",
+        "table": "table:/orders",
+        "type": "order_status"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 72
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Forders/status",
+      "kind": "column",
+      "label": "status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": "0.0",
+        "hasDefault": true,
+        "nullable": false,
+        "precision": 12,
+        "primaryKey": false,
+        "railsType": "decimal",
+        "scale": 2,
+        "table": "table:/orders",
+        "type": "decimal(12,2)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 73
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Forders/total",
+      "kind": "column",
+      "label": "total"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": "USD",
+        "hasDefault": true,
+        "limit": 3,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/orders",
+        "type": "string(3)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 74
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Forders/currency",
+      "kind": "column",
+      "label": "currency"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": {
+          "sql": "CURRENT_TIMESTAMP"
+        },
+        "hasDefault": true,
+        "nullable": false,
+        "precision": 6,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/orders",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 75
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Forders/placed_at",
+      "kind": "column",
+      "label": "placed_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 6,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/orders",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 76
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Forders/created_at",
+      "kind": "column",
+      "label": "created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 6,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/orders",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 77
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Forders/updated_at",
+      "kind": "column",
+      "label": "updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/orders",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 70
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Forders/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "account_id",
+          "placed_at"
+        ],
+        "databaseName": "index_orders_on_account_id_and_placed_at",
+        "order": {
+          "placed_at": "desc"
+        },
+        "table": "table:/orders",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 78
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Forders/index/index_orders_on_account_id_and_placed_at",
+      "kind": "constraint",
+      "label": "index_orders_on_account_id_and_placed_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "status"
+        ],
+        "databaseName": "index_orders_on_status_open",
+        "table": "table:/orders",
+        "type": "index",
+        "where": "((status)::text <> 'cancelled'::text)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 79
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Forders/index/index_orders_on_status_open",
+      "kind": "constraint",
+      "label": "index_orders_on_status_open"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 82
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "table:/product_tags",
+      "kind": "table",
+      "label": "product_tags"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/product_tags",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 83
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fproduct_tags/product_id",
+      "kind": "column",
+      "label": "product_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "string",
+        "table": "table:/product_tags",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 84
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fproduct_tags/tag",
+      "kind": "column",
+      "label": "tag"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "product_id",
+          "tag"
+        ],
+        "databaseName": null,
+        "table": "table:/product_tags",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 82
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fproduct_tags/primary-key/%5B%22product_id%22%2C%22tag%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (product_id, tag)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 87
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "table:/products",
+      "kind": "table",
+      "label": "products"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/products",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 87
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fproducts/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "limit": 32,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/products",
+        "type": "string(32)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 88
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fproducts/sku",
+      "kind": "column",
+      "label": "sku"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/products",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 89
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fproducts/title",
+      "kind": "column",
+      "label": "title"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "text",
+        "table": "table:/products",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 90
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fproducts/description",
+      "kind": "column",
+      "label": "description"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 10,
+        "primaryKey": false,
+        "railsType": "decimal",
+        "scale": 2,
+        "table": "table:/products",
+        "type": "decimal(10,2)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 91
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fproducts/price",
+      "kind": "column",
+      "label": "price"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": 0,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "integer",
+        "table": "table:/products",
+        "type": "integer"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 92
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fproducts/stock",
+      "kind": "column",
+      "label": "stock"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "precision": 6,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/products",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 93
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fproducts/discontinued_at",
+      "kind": "column",
+      "label": "discontinued_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 6,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/products",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 94
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fproducts/created_at",
+      "kind": "column",
+      "label": "created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 6,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/products",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 95
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fproducts/updated_at",
+      "kind": "column",
+      "label": "updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/products",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 87
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fproducts/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "sku"
+        ],
+        "databaseName": "index_products_on_sku",
+        "table": "table:/products",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 96
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fproducts/unique/index_products_on_sku",
+      "kind": "constraint",
+      "label": "index_products_on_sku"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 99
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "table:/schema_notes",
+      "kind": "table",
+      "label": "schema_notes"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/schema_notes",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 100
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fschema_notes/note",
+      "kind": "column",
+      "label": "note"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "blob_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:/active_storage_attachments",
+        "target": "table:/active_storage_blobs",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 103
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Factive_storage_attachments/foreign-key/%5B%22blob_id%22%5D/table%3A%2Factive_storage_blobs",
+      "kind": "constraint",
+      "label": "foreign-key (blob_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "order_id"
+        ],
+        "onDelete": "cascade",
+        "references": [
+          "id"
+        ],
+        "table": "table:/line_items",
+        "target": "table:/orders",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 104
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fline_items/foreign-key/%5B%22order_id%22%5D/table%3A%2Forders",
+      "kind": "constraint",
+      "label": "foreign-key (order_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "product_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:/line_items",
+        "target": "table:/products",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 105
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fline_items/foreign-key/%5B%22product_id%22%5D/table%3A%2Fproducts",
+      "kind": "constraint",
+      "label": "foreign-key (product_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "account_id"
+        ],
+        "onDelete": "restrict",
+        "references": [
+          "id"
+        ],
+        "table": "table:/orders",
+        "target": "table:/accounts",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 106
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Forders/foreign-key/%5B%22account_id%22%5D/table%3A%2Faccounts",
+      "kind": "constraint",
+      "label": "foreign-key (account_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "product_id"
+        ],
+        "onDelete": "cascade",
+        "references": [
+          "id"
+        ],
+        "table": "table:/product_tags",
+        "target": "table:/products",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 107
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fproduct_tags/foreign-key/%5B%22product_id%22%5D/table%3A%2Fproducts",
+      "kind": "constraint",
+      "label": "foreign-key (product_id)"
+    }
+  ],
+  "metadata": {
+    "authority": "Rails db/schema.rb, read by Projections",
+    "extensions": [
+      {
+        "name": "citext",
+        "source": "db/schema.rb"
+      },
+      {
+        "name": "pgcrypto",
+        "source": "db/schema.rb"
+      },
+      {
+        "name": "plpgsql",
+        "source": "db/schema.rb"
+      }
+    ],
+    "framework": "rails",
+    "limitations": [
+      "The schema db/schema.rb or db/structure.sql declares, not a live database or the migrations that produced it; no Ruby, gem or database is involved.",
+      "Column types are Rails types with their limit, precision and scale, not the adapter's SQL types; db/structure.sql's SQL types are mapped to the Rails types schema.rb would show.",
+      "Statements other than Active Record's schema declarations (execute, plugin statements, conditionals; in db/structure.sql, functions, triggers and other SQL) are listed in metadata.skipped, not interpreted.",
+      "Default foreign-key columns follow ActiveSupport's inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "When an application has both db/schema.rb and db/structure.sql, an unconditional config.active_record.schema_format in config/application.rb chooses one; otherwise db/schema.rb is read."
+    ],
+    "schemaVersions": [
+      {
+        "format": "7.1",
+        "source": "db/schema.rb",
+        "version": "20240918101500"
+      }
+    ],
+    "skipped": [],
+    "sources": [
+      "db/schema.rb"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/active_storage_attachments",
+      "id": "contains:table%3A%2Factive_storage_attachments/column%3Atable%253A%252Factive_storage_attachments%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Factive_storage_attachments/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/active_storage_attachments",
+      "id": "contains:table%3A%2Factive_storage_attachments/column%3Atable%253A%252Factive_storage_attachments%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3A%2Factive_storage_attachments/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/active_storage_attachments",
+      "id": "contains:table%3A%2Factive_storage_attachments/column%3Atable%253A%252Factive_storage_attachments%2Frecord_type/",
+      "kind": "contains",
+      "to": "column:table%3A%2Factive_storage_attachments/record_type"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/active_storage_attachments",
+      "id": "contains:table%3A%2Factive_storage_attachments/column%3Atable%253A%252Factive_storage_attachments%2Frecord_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Factive_storage_attachments/record_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/active_storage_attachments",
+      "id": "contains:table%3A%2Factive_storage_attachments/column%3Atable%253A%252Factive_storage_attachments%2Fblob_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Factive_storage_attachments/blob_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 26
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/active_storage_attachments",
+      "id": "contains:table%3A%2Factive_storage_attachments/column%3Atable%253A%252Factive_storage_attachments%2Fcreated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Factive_storage_attachments/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/active_storage_attachments",
+      "id": "contains:table%3A%2Factive_storage_attachments/constraint%3Atable%253A%252Factive_storage_attachments%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Factive_storage_attachments/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Factive_storage_attachments/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Factive_storage_attachments%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Factive_storage_attachments%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Factive_storage_attachments/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 27
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/active_storage_attachments",
+      "id": "contains:table%3A%2Factive_storage_attachments/constraint%3Atable%253A%252Factive_storage_attachments%2Findex%2Findex_active_storage_attachments_on_blob_id/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Factive_storage_attachments/index/index_active_storage_attachments_on_blob_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 27
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Factive_storage_attachments/index/index_active_storage_attachments_on_blob_id",
+      "id": "constrains:constraint%3Atable%253A%252Factive_storage_attachments%2Findex%2Findex_active_storage_attachments_on_blob_id/column%3Atable%253A%252Factive_storage_attachments%2Fblob_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Factive_storage_attachments/blob_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/active_storage_attachments",
+      "id": "contains:table%3A%2Factive_storage_attachments/constraint%3Atable%253A%252Factive_storage_attachments%2Funique%2Findex_active_storage_attachments_uniqueness/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Factive_storage_attachments/unique/index_active_storage_attachments_uniqueness"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Factive_storage_attachments/unique/index_active_storage_attachments_uniqueness",
+      "id": "constrains:constraint%3Atable%253A%252Factive_storage_attachments%2Funique%2Findex_active_storage_attachments_uniqueness/column%3Atable%253A%252Factive_storage_attachments%2Frecord_type/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Factive_storage_attachments/record_type"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Factive_storage_attachments/unique/index_active_storage_attachments_uniqueness",
+      "id": "constrains:constraint%3Atable%253A%252Factive_storage_attachments%2Funique%2Findex_active_storage_attachments_uniqueness/column%3Atable%253A%252Factive_storage_attachments%2Frecord_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Factive_storage_attachments/record_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Factive_storage_attachments/unique/index_active_storage_attachments_uniqueness",
+      "id": "constrains:constraint%3Atable%253A%252Factive_storage_attachments%2Funique%2Findex_active_storage_attachments_uniqueness/column%3Atable%253A%252Factive_storage_attachments%2Fname/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Factive_storage_attachments/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Factive_storage_attachments/unique/index_active_storage_attachments_uniqueness",
+      "id": "constrains:constraint%3Atable%253A%252Factive_storage_attachments%2Funique%2Findex_active_storage_attachments_uniqueness/column%3Atable%253A%252Factive_storage_attachments%2Fblob_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Factive_storage_attachments/blob_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/active_storage_blobs",
+      "id": "contains:table%3A%2Factive_storage_blobs/column%3Atable%253A%252Factive_storage_blobs%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Factive_storage_blobs/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 32
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/active_storage_blobs",
+      "id": "contains:table%3A%2Factive_storage_blobs/column%3Atable%253A%252Factive_storage_blobs%2Fkey/",
+      "kind": "contains",
+      "to": "column:table%3A%2Factive_storage_blobs/key"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/active_storage_blobs",
+      "id": "contains:table%3A%2Factive_storage_blobs/column%3Atable%253A%252Factive_storage_blobs%2Ffilename/",
+      "kind": "contains",
+      "to": "column:table%3A%2Factive_storage_blobs/filename"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/active_storage_blobs",
+      "id": "contains:table%3A%2Factive_storage_blobs/column%3Atable%253A%252Factive_storage_blobs%2Fcontent_type/",
+      "kind": "contains",
+      "to": "column:table%3A%2Factive_storage_blobs/content_type"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/active_storage_blobs",
+      "id": "contains:table%3A%2Factive_storage_blobs/column%3Atable%253A%252Factive_storage_blobs%2Fmetadata/",
+      "kind": "contains",
+      "to": "column:table%3A%2Factive_storage_blobs/metadata"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 36
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/active_storage_blobs",
+      "id": "contains:table%3A%2Factive_storage_blobs/column%3Atable%253A%252Factive_storage_blobs%2Fservice_name/",
+      "kind": "contains",
+      "to": "column:table%3A%2Factive_storage_blobs/service_name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 37
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/active_storage_blobs",
+      "id": "contains:table%3A%2Factive_storage_blobs/column%3Atable%253A%252Factive_storage_blobs%2Fbyte_size/",
+      "kind": "contains",
+      "to": "column:table%3A%2Factive_storage_blobs/byte_size"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/active_storage_blobs",
+      "id": "contains:table%3A%2Factive_storage_blobs/column%3Atable%253A%252Factive_storage_blobs%2Fchecksum/",
+      "kind": "contains",
+      "to": "column:table%3A%2Factive_storage_blobs/checksum"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 39
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/active_storage_blobs",
+      "id": "contains:table%3A%2Factive_storage_blobs/column%3Atable%253A%252Factive_storage_blobs%2Fcreated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Factive_storage_blobs/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/active_storage_blobs",
+      "id": "contains:table%3A%2Factive_storage_blobs/constraint%3Atable%253A%252Factive_storage_blobs%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Factive_storage_blobs/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Factive_storage_blobs/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Factive_storage_blobs%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Factive_storage_blobs%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Factive_storage_blobs/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 40
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/active_storage_blobs",
+      "id": "contains:table%3A%2Factive_storage_blobs/constraint%3Atable%253A%252Factive_storage_blobs%2Funique%2Findex_active_storage_blobs_on_key/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Factive_storage_blobs/unique/index_active_storage_blobs_on_key"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 40
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Factive_storage_blobs/unique/index_active_storage_blobs_on_key",
+      "id": "constrains:constraint%3Atable%253A%252Factive_storage_blobs%2Funique%2Findex_active_storage_blobs_on_key/column%3Atable%253A%252Factive_storage_blobs%2Fkey/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Factive_storage_blobs/key"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 43
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 44
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Femail/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/email"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 45
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 46
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Froles/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/roles"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 47
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Fpreferences/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/preferences"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 48
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Fadmin/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/admin"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 49
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Fconfirmed_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/confirmed_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 50
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Fdisplay_name/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/display_name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 51
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Fcreated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 52
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Fupdated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 43
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/constraint%3Atable%253A%252Faccounts%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Faccounts/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 43
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Faccounts/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Faccounts%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Faccounts%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Faccounts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 53
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/constraint%3Atable%253A%252Faccounts%2Funique%2Findex_accounts_on_lower_email/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Faccounts/unique/index_accounts_on_lower_email"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 54
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/constraint%3Atable%253A%252Faccounts%2Findex%2Findex_accounts_on_preferences/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Faccounts/index/index_accounts_on_preferences"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 54
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Faccounts/index/index_accounts_on_preferences",
+      "id": "constrains:constraint%3Atable%253A%252Faccounts%2Findex%2Findex_accounts_on_preferences/column%3Atable%253A%252Faccounts%2Fpreferences/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Faccounts/preferences"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 55
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/constraint%3Atable%253A%252Faccounts%2Fcheck%2Faccounts_name_present/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Faccounts/check/accounts_name_present"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 58
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/column%3Atable%253A%252Fline_items%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fline_items/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 59
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/column%3Atable%253A%252Fline_items%2Forder_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fline_items/order_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 60
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/column%3Atable%253A%252Fline_items%2Fproduct_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fline_items/product_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 61
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/column%3Atable%253A%252Fline_items%2Fquantity/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fline_items/quantity"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 62
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/column%3Atable%253A%252Fline_items%2Funit_price/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fline_items/unit_price"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 63
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/column%3Atable%253A%252Fline_items%2Fcreated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fline_items/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 64
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/column%3Atable%253A%252Fline_items%2Fupdated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fline_items/updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 58
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/constraint%3Atable%253A%252Fline_items%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fline_items/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 58
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fline_items/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fline_items%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Fline_items%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fline_items/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 65
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/constraint%3Atable%253A%252Fline_items%2Funique%2Findex_line_items_on_order_id_and_product_id/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fline_items/unique/index_line_items_on_order_id_and_product_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 65
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fline_items/unique/index_line_items_on_order_id_and_product_id",
+      "id": "constrains:constraint%3Atable%253A%252Fline_items%2Funique%2Findex_line_items_on_order_id_and_product_id/column%3Atable%253A%252Fline_items%2Forder_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fline_items/order_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 65
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fline_items/unique/index_line_items_on_order_id_and_product_id",
+      "id": "constrains:constraint%3Atable%253A%252Fline_items%2Funique%2Findex_line_items_on_order_id_and_product_id/column%3Atable%253A%252Fline_items%2Fproduct_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fline_items/product_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 66
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/constraint%3Atable%253A%252Fline_items%2Findex%2Findex_line_items_on_product_id/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fline_items/index/index_line_items_on_product_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 66
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fline_items/index/index_line_items_on_product_id",
+      "id": "constrains:constraint%3Atable%253A%252Fline_items%2Findex%2Findex_line_items_on_product_id/column%3Atable%253A%252Fline_items%2Fproduct_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fline_items/product_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 67
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/constraint%3Atable%253A%252Fline_items%2Fcheck%2Fline_items_quantity_positive/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fline_items/check/line_items_quantity_positive"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 70
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Forders/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 71
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Faccount_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Forders/account_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 72
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Fstatus/",
+      "kind": "contains",
+      "to": "column:table%3A%2Forders/status"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 72
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "column:table%3A%2Forders/status",
+      "id": "enum-type:column%3Atable%253A%252Forders%2Fstatus/enum%3Aorder_status/",
+      "kind": "enum-type",
+      "to": "enum:order_status"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 73
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Ftotal/",
+      "kind": "contains",
+      "to": "column:table%3A%2Forders/total"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 74
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Fcurrency/",
+      "kind": "contains",
+      "to": "column:table%3A%2Forders/currency"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 75
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Fplaced_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Forders/placed_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 76
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Fcreated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Forders/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 77
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Fupdated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Forders/updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 70
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/constraint%3Atable%253A%252Forders%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Forders/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 70
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Forders/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Forders%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Forders%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Forders/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 78
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/constraint%3Atable%253A%252Forders%2Findex%2Findex_orders_on_account_id_and_placed_at/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Forders/index/index_orders_on_account_id_and_placed_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 78
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Forders/index/index_orders_on_account_id_and_placed_at",
+      "id": "constrains:constraint%3Atable%253A%252Forders%2Findex%2Findex_orders_on_account_id_and_placed_at/column%3Atable%253A%252Forders%2Faccount_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Forders/account_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 78
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Forders/index/index_orders_on_account_id_and_placed_at",
+      "id": "constrains:constraint%3Atable%253A%252Forders%2Findex%2Findex_orders_on_account_id_and_placed_at/column%3Atable%253A%252Forders%2Fplaced_at/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Forders/placed_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 79
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/constraint%3Atable%253A%252Forders%2Findex%2Findex_orders_on_status_open/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Forders/index/index_orders_on_status_open"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 79
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Forders/index/index_orders_on_status_open",
+      "id": "constrains:constraint%3Atable%253A%252Forders%2Findex%2Findex_orders_on_status_open/column%3Atable%253A%252Forders%2Fstatus/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Forders/status"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 83
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/product_tags",
+      "id": "contains:table%3A%2Fproduct_tags/column%3Atable%253A%252Fproduct_tags%2Fproduct_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fproduct_tags/product_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 84
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/product_tags",
+      "id": "contains:table%3A%2Fproduct_tags/column%3Atable%253A%252Fproduct_tags%2Ftag/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fproduct_tags/tag"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 82
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/product_tags",
+      "id": "contains:table%3A%2Fproduct_tags/constraint%3Atable%253A%252Fproduct_tags%2Fprimary-key%2F%255B%2522product_id%2522%252C%2522tag%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fproduct_tags/primary-key/%5B%22product_id%22%2C%22tag%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 82
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fproduct_tags/primary-key/%5B%22product_id%22%2C%22tag%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fproduct_tags%2Fprimary-key%2F%255B%2522product_id%2522%252C%2522tag%2522%255D/column%3Atable%253A%252Fproduct_tags%2Fproduct_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fproduct_tags/product_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 82
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fproduct_tags/primary-key/%5B%22product_id%22%2C%22tag%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fproduct_tags%2Fprimary-key%2F%255B%2522product_id%2522%252C%2522tag%2522%255D/column%3Atable%253A%252Fproduct_tags%2Ftag/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fproduct_tags/tag"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 87
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/column%3Atable%253A%252Fproducts%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fproducts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 88
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/column%3Atable%253A%252Fproducts%2Fsku/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fproducts/sku"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 89
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/column%3Atable%253A%252Fproducts%2Ftitle/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fproducts/title"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 90
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/column%3Atable%253A%252Fproducts%2Fdescription/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fproducts/description"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 91
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/column%3Atable%253A%252Fproducts%2Fprice/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fproducts/price"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 92
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/column%3Atable%253A%252Fproducts%2Fstock/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fproducts/stock"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 93
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/column%3Atable%253A%252Fproducts%2Fdiscontinued_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fproducts/discontinued_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 94
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/column%3Atable%253A%252Fproducts%2Fcreated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fproducts/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 95
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/column%3Atable%253A%252Fproducts%2Fupdated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fproducts/updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 87
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/constraint%3Atable%253A%252Fproducts%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fproducts/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 87
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fproducts/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fproducts%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Fproducts%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fproducts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 96
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/constraint%3Atable%253A%252Fproducts%2Funique%2Findex_products_on_sku/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fproducts/unique/index_products_on_sku"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 96
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fproducts/unique/index_products_on_sku",
+      "id": "constrains:constraint%3Atable%253A%252Fproducts%2Funique%2Findex_products_on_sku/column%3Atable%253A%252Fproducts%2Fsku/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fproducts/sku"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 100
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/schema_notes",
+      "id": "contains:table%3A%2Fschema_notes/column%3Atable%253A%252Fschema_notes%2Fnote/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fschema_notes/note"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 103
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/active_storage_attachments",
+      "id": "contains:table%3A%2Factive_storage_attachments/constraint%3Atable%253A%252Factive_storage_attachments%2Fforeign-key%2F%255B%2522blob_id%2522%255D%2Ftable%253A%252Factive_storage_blobs/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Factive_storage_attachments/foreign-key/%5B%22blob_id%22%5D/table%3A%2Factive_storage_blobs"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 103
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Factive_storage_attachments/foreign-key/%5B%22blob_id%22%5D/table%3A%2Factive_storage_blobs",
+      "id": "references:constraint%3Atable%253A%252Factive_storage_attachments%2Fforeign-key%2F%255B%2522blob_id%2522%255D%2Ftable%253A%252Factive_storage_blobs/table%3A%2Factive_storage_blobs/",
+      "kind": "references",
+      "to": "table:/active_storage_blobs"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 103
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Factive_storage_attachments/foreign-key/%5B%22blob_id%22%5D/table%3A%2Factive_storage_blobs",
+      "id": "constrains:constraint%3Atable%253A%252Factive_storage_attachments%2Fforeign-key%2F%255B%2522blob_id%2522%255D%2Ftable%253A%252Factive_storage_blobs/column%3Atable%253A%252Factive_storage_attachments%2Fblob_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Factive_storage_attachments/blob_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 103
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "column:table%3A%2Factive_storage_attachments/blob_id",
+      "id": "foreign-key:column%3Atable%253A%252Factive_storage_attachments%2Fblob_id/column%3Atable%253A%252Factive_storage_blobs%2Fid/constraint%3Atable%253A%252Factive_storage_attachments%2Fforeign-key%2F%255B%2522blob_id%2522%255D%2Ftable%253A%252Factive_storage_blobs",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Factive_storage_blobs/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 104
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/constraint%3Atable%253A%252Fline_items%2Fforeign-key%2F%255B%2522order_id%2522%255D%2Ftable%253A%252Forders/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fline_items/foreign-key/%5B%22order_id%22%5D/table%3A%2Forders"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 104
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fline_items/foreign-key/%5B%22order_id%22%5D/table%3A%2Forders",
+      "id": "references:constraint%3Atable%253A%252Fline_items%2Fforeign-key%2F%255B%2522order_id%2522%255D%2Ftable%253A%252Forders/table%3A%2Forders/",
+      "kind": "references",
+      "to": "table:/orders"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 104
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fline_items/foreign-key/%5B%22order_id%22%5D/table%3A%2Forders",
+      "id": "constrains:constraint%3Atable%253A%252Fline_items%2Fforeign-key%2F%255B%2522order_id%2522%255D%2Ftable%253A%252Forders/column%3Atable%253A%252Fline_items%2Forder_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fline_items/order_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 104
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "column:table%3A%2Fline_items/order_id",
+      "id": "foreign-key:column%3Atable%253A%252Fline_items%2Forder_id/column%3Atable%253A%252Forders%2Fid/constraint%3Atable%253A%252Fline_items%2Fforeign-key%2F%255B%2522order_id%2522%255D%2Ftable%253A%252Forders",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Forders/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 105
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/constraint%3Atable%253A%252Fline_items%2Fforeign-key%2F%255B%2522product_id%2522%255D%2Ftable%253A%252Fproducts/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fline_items/foreign-key/%5B%22product_id%22%5D/table%3A%2Fproducts"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 105
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fline_items/foreign-key/%5B%22product_id%22%5D/table%3A%2Fproducts",
+      "id": "references:constraint%3Atable%253A%252Fline_items%2Fforeign-key%2F%255B%2522product_id%2522%255D%2Ftable%253A%252Fproducts/table%3A%2Fproducts/",
+      "kind": "references",
+      "to": "table:/products"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 105
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fline_items/foreign-key/%5B%22product_id%22%5D/table%3A%2Fproducts",
+      "id": "constrains:constraint%3Atable%253A%252Fline_items%2Fforeign-key%2F%255B%2522product_id%2522%255D%2Ftable%253A%252Fproducts/column%3Atable%253A%252Fline_items%2Fproduct_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fline_items/product_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 105
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "column:table%3A%2Fline_items/product_id",
+      "id": "foreign-key:column%3Atable%253A%252Fline_items%2Fproduct_id/column%3Atable%253A%252Fproducts%2Fid/constraint%3Atable%253A%252Fline_items%2Fforeign-key%2F%255B%2522product_id%2522%255D%2Ftable%253A%252Fproducts",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Fproducts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 106
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/constraint%3Atable%253A%252Forders%2Fforeign-key%2F%255B%2522account_id%2522%255D%2Ftable%253A%252Faccounts/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Forders/foreign-key/%5B%22account_id%22%5D/table%3A%2Faccounts"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 106
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Forders/foreign-key/%5B%22account_id%22%5D/table%3A%2Faccounts",
+      "id": "references:constraint%3Atable%253A%252Forders%2Fforeign-key%2F%255B%2522account_id%2522%255D%2Ftable%253A%252Faccounts/table%3A%2Faccounts/",
+      "kind": "references",
+      "to": "table:/accounts"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 106
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Forders/foreign-key/%5B%22account_id%22%5D/table%3A%2Faccounts",
+      "id": "constrains:constraint%3Atable%253A%252Forders%2Fforeign-key%2F%255B%2522account_id%2522%255D%2Ftable%253A%252Faccounts/column%3Atable%253A%252Forders%2Faccount_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Forders/account_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 106
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "column:table%3A%2Forders/account_id",
+      "id": "foreign-key:column%3Atable%253A%252Forders%2Faccount_id/column%3Atable%253A%252Faccounts%2Fid/constraint%3Atable%253A%252Forders%2Fforeign-key%2F%255B%2522account_id%2522%255D%2Ftable%253A%252Faccounts",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Faccounts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 107
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/product_tags",
+      "id": "contains:table%3A%2Fproduct_tags/constraint%3Atable%253A%252Fproduct_tags%2Fforeign-key%2F%255B%2522product_id%2522%255D%2Ftable%253A%252Fproducts/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fproduct_tags/foreign-key/%5B%22product_id%22%5D/table%3A%2Fproducts"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 107
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fproduct_tags/foreign-key/%5B%22product_id%22%5D/table%3A%2Fproducts",
+      "id": "references:constraint%3Atable%253A%252Fproduct_tags%2Fforeign-key%2F%255B%2522product_id%2522%255D%2Ftable%253A%252Fproducts/table%3A%2Fproducts/",
+      "kind": "references",
+      "to": "table:/products"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 107
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fproduct_tags/foreign-key/%5B%22product_id%22%5D/table%3A%2Fproducts",
+      "id": "constrains:constraint%3Atable%253A%252Fproduct_tags%2Fforeign-key%2F%255B%2522product_id%2522%255D%2Ftable%253A%252Fproducts/column%3Atable%253A%252Fproduct_tags%2Fproduct_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fproduct_tags/product_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 107
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "column:table%3A%2Fproduct_tags/product_id",
+      "id": "foreign-key:column%3Atable%253A%252Fproduct_tags%2Fproduct_id/column%3Atable%253A%252Fproducts%2Fid/constraint%3Atable%253A%252Fproduct_tags%2Fforeign-key%2F%255B%2522product_id%2522%255D%2Ftable%253A%252Fproducts",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Fproducts/id"
+    }
+  ],
+  "schema": "database/v0"
+}

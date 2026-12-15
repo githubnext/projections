@@ -1078,6 +1078,38 @@
     },
     {
       "renderer": "architecture",
+      "id": "architecture-metrics",
+      "title": "Card header metrics",
+      "description": "The router gains tests while its implementation shrinks. Scrub to compare the values in place, or switch to Diff to see the old and new numbers together.",
+      "presentation": {
+        "rendererOptions": {
+          "metrics": [
+            {"field": "/data/lines", "unit": "lines"},
+            {"field": "/data/tests", "unit": "tests", "icon": "flask-conical"}
+          ]
+        }
+      },
+      "before": {
+        "protocolVersion": 0,
+        "schema": "architecture/v0",
+        "entities": [
+          {"id": "router", "kind": "service", "label": "Request router", "data": {"lines": 1120, "tests": 9}},
+          {"id": "cache", "kind": "store", "label": "Route cache", "data": {"lines": 72}}
+        ],
+        "relationships": [{"id": "lookup", "kind": "reads", "from": "router", "to": "cache"}]
+      },
+      "after": {
+        "protocolVersion": 0,
+        "schema": "architecture/v0",
+        "entities": [
+          {"id": "router", "kind": "service", "label": "Request router", "data": {"lines": 837, "tests": 14}},
+          {"id": "cache", "kind": "store", "label": "Route cache", "data": {"lines": 72}}
+        ],
+        "relationships": [{"id": "lookup", "kind": "reads", "from": "router", "to": "cache"}]
+      }
+    },
+    {
+      "renderer": "architecture",
       "id": "architecture-icons",
       "title": "Card icons",
       "description": "Each component's data names its icon (presentation.rendererOptions.icon): the engine's changes from cpu to server and crossfades, a worker arrives with its own, and the site names an icon the renderer doesn't draw, so it draws none and the summary warns of it.",
@@ -1893,6 +1925,15 @@
     },
     {
       "renderer": "architecture",
+      "id": "go-request-flows-band",
+      "title": "Go request flows: entry points and outside systems",
+      "description": "A recessed band groups the systems each component reaches. Hover a disc to see its name.",
+      "before": "fixtures/go-request-flows-before.json",
+      "after": "fixtures/go-request-flows-after.json",
+      "presentation": {"mode": "diff", "rendererOptions": {"source": true, "runsIn": true, "reaches": true}}
+    },
+    {
+      "renderer": "architecture",
       "id": "aspire-branches",
       "title": "Aspire: a template's #if branch is deleted",
       "description": "What aspire-app-model reads from a template's AppHost whose #if, #elif and #else chain picks its database, when the PostgreSQL branch is deleted. Each branch's resources are named by the branch's own test, so only the deleted branch's database and server are removed; the SQL Server and SQLite branches keep their names and are modified, because their full conditions changed, and every conditional card says when it applies.",
@@ -1945,6 +1986,22 @@
       "renderer": "dependencies",
       "before": "fixtures/npm-workspace-v2.json",
       "after": "fixtures/npm-workspace-v3.json",
+      "presentation": {
+        "kinds": {
+          "dependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "peerDependencies": {"fields": {"version": {"phrase": "requires"}}},
+          "optionalDependencies": {"fields": {"version": {"phrase": "requires"}}}
+        }
+      }
+    },
+    {
+      "id": "npm-source-change",
+      "title": "Packages from another source",
+      "description": "Supply-chain changes a lockfile review looks for, read from a synthetic npm workspace's lockfile: @acme/ui-kit stays at 3.2.0 but now comes from npm.example.net, a host no package came from before; clsx moves to 2.1.1 from the same host; debug stays at 4.3.4 but now comes from its Git repository; and ms, which debug pulls in, keeps its version and registry with another integrity hash. Each card says so first, and the summary bar counts them before the version changes.",
+      "renderer": "dependencies",
+      "before": "fixtures/npm-sources-before.json",
+      "after": "fixtures/npm-sources-after.json",
       "presentation": {
         "kinds": {
           "dependencies": {"fields": {"version": {"phrase": "requires"}}},

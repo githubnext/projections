@@ -1,0 +1,753 @@
+{
+  "test": "a member's own type is its signature, and a value's type is spelled typeof it",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Constructor",
+            "kind": "export",
+            "label": "Constructor",
+            "data": {
+              "signature": "Constructor: typeof Stream",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "typeof Stream",
+                  "union": [
+                    {
+                      "text": "typeof Stream"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 20
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Stream",
+            "kind": "export",
+            "label": "Stream",
+            "data": {
+              "signature": "class Stream extends Emitter<Stream>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "class",
+                "term": "class",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Emitter<Stream>"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Stream:constructor",
+            "kind": "member",
+            "label": "constructor",
+            "data": {
+              "signature": "new (): Stream",
+              "contract": {
+                "declaration": "constructor",
+                "term": "constructor",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "Stream",
+                      "union": [
+                        {
+                          "text": "Stream"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Stream:instance:%5B%20Emitter%20.%20captureRejection%20%5D",
+            "kind": "member",
+            "label": "[ Emitter . captureRejection ]",
+            "data": {
+              "signature": "[ Emitter . captureRejection ]?(error: Error): void",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "((error: Error) => void) | undefined",
+                  "union": [
+                    {
+                      "text": "(error: Error) => void"
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "node_modules/emitter/index.d.ts",
+                "location": {
+                  "line": 3,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Stream:instance:read",
+            "kind": "member",
+            "label": "read",
+            "data": {
+              "signature": "read(): void",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "void",
+                      "union": [
+                        {
+                          "text": "void",
+                          "primitive": "void"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 45
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Stream:static:captureRejection",
+            "kind": "member",
+            "label": "captureRejection",
+            "data": {
+              "signature": "static readonly captureRejection: typeof Emitter.captureRejection",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "static": true,
+                "readonly": true,
+                "type": {
+                  "text": "typeof Emitter.captureRejection",
+                  "union": [
+                    {
+                      "text": "typeof Emitter.captureRejection",
+                      "primitive": "symbol"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "node_modules/emitter/index.d.ts",
+                "location": {
+                  "line": 2,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:getCtor",
+            "kind": "export",
+            "label": "getCtor",
+            "data": {
+              "signature": "getCtor(): { make(): Hidden; prototype: Hidden; new (value: number): Hidden }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "{ make(): Hidden; prototype: Hidden; new (value: number): Hidden }",
+                      "union": [
+                        {
+                          "text": "{ make(): Hidden; prototype: Hidden; new (value: number): Hidden }"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 7,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ns",
+            "kind": "export",
+            "label": "ns",
+            "data": {
+              "signature": "ns(): typeof import(\"helpers\")",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "typeof import(\"helpers\")",
+                      "union": [
+                        {
+                          "text": "typeof import(\"helpers\")"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 9,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:target",
+            "kind": "export",
+            "label": "target",
+            "data": {
+              "signature": "target(): typeof globalThis",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "typeof globalThis",
+                      "union": [
+                        {
+                          "text": "typeof globalThis"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Stream:ts-api:%40example%2Fapp:.:Stream:constructor",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Stream",
+            "to": "ts-api:%40example%2Fapp:.:Stream:constructor"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Stream:ts-api:%40example%2Fapp:.:Stream:instance:%5B%20Emitter%20.%20captureRejection%20%5D",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Stream",
+            "to": "ts-api:%40example%2Fapp:.:Stream:instance:%5B%20Emitter%20.%20captureRejection%20%5D"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Stream:ts-api:%40example%2Fapp:.:Stream:instance:read",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Stream",
+            "to": "ts-api:%40example%2Fapp:.:Stream:instance:read"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Stream:ts-api:%40example%2Fapp:.:Stream:static:captureRejection",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Stream",
+            "to": "ts-api:%40example%2Fapp:.:Stream:static:captureRejection"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Constructor",
+            "kind": "export",
+            "label": "Constructor",
+            "data": {
+              "signature": "Constructor: typeof Stream",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "typeof Stream",
+                  "union": [
+                    {
+                      "text": "typeof Stream"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 20
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Stream",
+            "kind": "export",
+            "label": "Stream",
+            "data": {
+              "signature": "class Stream extends Emitter<Stream>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "class",
+                "term": "class",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Emitter<Stream>"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Stream:constructor",
+            "kind": "member",
+            "label": "constructor",
+            "data": {
+              "signature": "new (): Stream",
+              "contract": {
+                "declaration": "constructor",
+                "term": "constructor",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "Stream",
+                      "union": [
+                        {
+                          "text": "Stream"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Stream:instance:%5B%20Emitter%20.%20captureRejection%20%5D",
+            "kind": "member",
+            "label": "[ Emitter . captureRejection ]",
+            "data": {
+              "signature": "[ Emitter . captureRejection ]?(error: Error): void",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "((error: Error) => void) | undefined",
+                  "union": [
+                    {
+                      "text": "(error: Error) => void"
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "node_modules/emitter/index.d.ts",
+                "location": {
+                  "line": 3,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Stream:instance:read",
+            "kind": "member",
+            "label": "read",
+            "data": {
+              "signature": "read(): void",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "void",
+                      "union": [
+                        {
+                          "text": "void",
+                          "primitive": "void"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 45
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Stream:static:captureRejection",
+            "kind": "member",
+            "label": "captureRejection",
+            "data": {
+              "signature": "static readonly captureRejection: typeof Emitter.captureRejection",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "static": true,
+                "readonly": true,
+                "type": {
+                  "text": "typeof Emitter.captureRejection",
+                  "union": [
+                    {
+                      "text": "typeof Emitter.captureRejection",
+                      "primitive": "symbol"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "node_modules/emitter/index.d.ts",
+                "location": {
+                  "line": 2,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:getCtor",
+            "kind": "export",
+            "label": "getCtor",
+            "data": {
+              "signature": "getCtor(): { make(): Hidden; prototype: Hidden; new (value: number): Hidden }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "{ make(): Hidden; prototype: Hidden; new (value: number): Hidden }",
+                      "union": [
+                        {
+                          "text": "{ make(): Hidden; prototype: Hidden; new (value: number): Hidden }"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 7,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ns",
+            "kind": "export",
+            "label": "ns",
+            "data": {
+              "signature": "ns(): typeof import(\"helpers\")",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "typeof import(\"helpers\")",
+                      "union": [
+                        {
+                          "text": "typeof import(\"helpers\")"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 9,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:target",
+            "kind": "export",
+            "label": "target",
+            "data": {
+              "signature": "target(): typeof globalThis",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "typeof globalThis",
+                      "union": [
+                        {
+                          "text": "typeof globalThis"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Stream:ts-api:%40example%2Fapp:.:Stream:constructor",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Stream",
+            "to": "ts-api:%40example%2Fapp:.:Stream:constructor"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Stream:ts-api:%40example%2Fapp:.:Stream:instance:%5B%20Emitter%20.%20captureRejection%20%5D",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Stream",
+            "to": "ts-api:%40example%2Fapp:.:Stream:instance:%5B%20Emitter%20.%20captureRejection%20%5D"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Stream:ts-api:%40example%2Fapp:.:Stream:instance:read",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Stream",
+            "to": "ts-api:%40example%2Fapp:.:Stream:instance:read"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Stream:ts-api:%40example%2Fapp:.:Stream:static:captureRejection",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Stream",
+            "to": "ts-api:%40example%2Fapp:.:Stream:static:captureRejection"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

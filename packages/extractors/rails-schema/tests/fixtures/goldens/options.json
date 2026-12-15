@@ -1,0 +1,266 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "charset": "utf8mb4",
+        "collation": "utf8mb4_0900_ai_ci",
+        "comment": "Everyone",
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "table:/people",
+      "kind": "table",
+      "label": "people"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/people",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fpeople/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/people",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fpeople/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "charset": "latin1",
+        "database": null,
+        "options": "ENGINE=MyISAM"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "table:/logs",
+      "kind": "table",
+      "label": "logs"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/logs",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Flogs/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/logs",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Flogs/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    }
+  ],
+  "metadata": {
+    "authority": "Rails db/structure.sql, read by Projections with sqlparser",
+    "extensions": [],
+    "framework": "rails",
+    "limitations": [
+      "The schema db/schema.rb or db/structure.sql declares, not a live database or the migrations that produced it; no Ruby, gem or database is involved.",
+      "Column types are Rails types with their limit, precision and scale, not the adapter's SQL types; db/structure.sql's SQL types are mapped to the Rails types schema.rb would show.",
+      "Statements other than Active Record's schema declarations (execute, plugin statements, conditionals; in db/structure.sql, functions, triggers and other SQL) are listed in metadata.skipped, not interpreted.",
+      "Default foreign-key columns follow ActiveSupport's inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "When an application has both db/schema.rb and db/structure.sql, an unconditional config.active_record.schema_format in config/application.rb chooses one; otherwise db/schema.rb is read.",
+      "db/structure.sql is read with sqlparser in the PostgreSQL, MySQL or SQLite dialect its dump tool's output shows, one statement at a time.",
+      "db/structure.sql's expressions (defaults, checks, index expressions and predicates) are kept as the dump writes them, which can differ in parentheses and casts from schema.rb's."
+    ],
+    "schemaVersions": [
+      {
+        "dialect": "mysql",
+        "format": null,
+        "source": "db/structure.sql",
+        "version": null
+      }
+    ],
+    "skipped": [],
+    "sources": [
+      "db/structure.sql"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/people",
+      "id": "contains:table%3A%2Fpeople/column%3Atable%253A%252Fpeople%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fpeople/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/people",
+      "id": "contains:table%3A%2Fpeople/constraint%3Atable%253A%252Fpeople%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fpeople/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fpeople/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fpeople%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Fpeople%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fpeople/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/logs",
+      "id": "contains:table%3A%2Flogs/column%3Atable%253A%252Flogs%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Flogs/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/logs",
+      "id": "contains:table%3A%2Flogs/constraint%3Atable%253A%252Flogs%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Flogs/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Flogs/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Flogs%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Flogs%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Flogs/id"
+    }
+  ],
+  "schema": "database/v0"
+}

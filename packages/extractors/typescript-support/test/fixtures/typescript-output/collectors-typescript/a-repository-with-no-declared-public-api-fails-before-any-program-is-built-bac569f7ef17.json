@@ -1,0 +1,35 @@
+{
+  "test": "a repository with no declared public API fails before any program is built",
+  "runs": [
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "Cannot identify the public API. Define `package.json` `exports` or `types`, or `inputs.entrypoints` (an array of paths or a subpath-to-path object)."
+        }
+      },
+      "stderr": "Cannot identify the public API. Define `package.json` `exports` or `types`, or `inputs.entrypoints` (an array of paths or a subpath-to-path object).\n"
+    },
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "TypeScript project references must stay within the repository"
+        }
+      },
+      "stderr": "TypeScript project references must stay within the repository\n"
+    },
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "TypeScript project references must stay within the repository"
+        }
+      },
+      "stderr": "TypeScript project references must stay within the repository\n"
+    }
+  ]
+}

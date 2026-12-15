@@ -5,10 +5,7 @@ orthogonal/S-bend edge routing, spline interpolation, and arrowheads used across
 the kit's graph-based renderers.
 
 **Graph canvas (`GraphCanvas`).** The graph, DAG, architecture, infrastructure,
-and dependency graph renderers all share `GraphCanvas`. Alongside
-`RendererProps`, it accepts `orientation`, `compound`, `visibleIds`, `kindLine`,
-`icon`, `describeStatus`, `focus`, `detail`, `prose`, `synthetic`, `compact`,
-`changedFields` and `changedRelationshipFields`.
+and dependency graph renderers share `GraphCanvas` and pass it `RendererProps`.
 
 **What the canvas draws.** Every renderer says what it draws with every paint
 (the renderer message `drawn`), and `GraphCanvas` says it for its graph: the
@@ -75,6 +72,9 @@ Several props tailor how cards look and behave:
   not select anything.
 - `detail(entity)` draws a short monospace identifier at the right edge of the
   kind line (such as a package version) that crossfades between revisions.
+- `metrics(entity)` returns `CardMetric` values like
+  `[{value: 14, unit: 'tests', icon: 'flask-conical'}]`. The icon is optional.
+  Each metric reserves its wider value's width and shows both values in Diff.
 - `prose(entity)` marks human-language labels so they render in sans instead of
   monospace.
 - `synthetic(id)` marks presentation-only summary cards and links for collapsed
@@ -323,15 +323,12 @@ corridor between columns, falling back to routing around cards when ELK's
 original path no longer fits. Graphs with boundaries and left-to-right graphs
 with mixed card heights keep ELK's placement directly.
 
-**Dense text-driven card sizing.** Every card in a graph shares one width—just
-enough for the longest card text in either revision (`graphCardsWidth`, computed
-from each row's `graphCardWidth` across the kind line, its note, the right-side
-detail, the label, and any comparison status footer), clamped to
-`cardWidthRange` (112–216 units, plus room for an expander when present). Short
-names produce compact cards while every layer stays aligned. A label longer than
-the widest card holds wraps between its words onto up to `titleLines` (3) lines
-(`labelLines`, `cardLabelLines`), the card growing a line for each, and the
-shared width holds only its balanced block's widest line (the
+**Dense text-driven card sizing.** `graphCardsWidth` takes the widest
+`graphCardWidth` in either revision, including the kind, note, detail, label and
+status footer. `cardWidthRange` limits this to 112–216 units plus room for
+icons, metrics and expanders. A long label wraps onto up to `titleLines` (3)
+lines (`labelLines`, `cardLabelLines`), growing the card vertically. Only the
+widest line of its balanced block counts toward the shared width (the
 [wrap-before-truncating rule](renderer-kit-type.md#wrap-before-truncating)).
 `cardTextMetrics` holds the insets, baselines, and character advances used to
 measure text (monospace at 0.6 em and the sans average, rounded up at the

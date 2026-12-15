@@ -49,7 +49,9 @@ const paint = (row: Locator) =>
     [element, ...element.querySelectorAll('*')]
       .map(node => {
         const style = getComputedStyle(node)
-        return `${node.localName}:${style.color}|${style.backgroundColor}|${style.textDecorationLine}`
+        // The row's own background is its stripe, which follows its place in the list, not its change.
+        const background = node === element ? 'row' : style.backgroundColor
+        return `${node.localName}:${style.color}|${background}|${style.textDecorationLine}`
       })
       .join(';'),
   )

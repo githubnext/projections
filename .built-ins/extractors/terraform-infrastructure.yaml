@@ -1,2 +1,7 @@
-decomposed: {}
-pending: [extractors/terraform-infrastructure]
+decomposed:
+  extractors/terraform-infrastructure:
+    library: [packages/extractors/terraform-plan]
+    entry: [packages/extractors/terraform-infrastructure/src/lib.rs]
+    composition: defaults
+    conformance: packages/extractors/terraform-plan/tests/extend.rs
+pending: []

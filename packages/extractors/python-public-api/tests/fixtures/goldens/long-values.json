@@ -1,0 +1,203 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "module",
+          "term": "module",
+          "visibility": "public"
+        },
+        "signature": "module edge"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 1
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge",
+      "kind": "module",
+      "label": "edge"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "constant",
+          "readonly": true,
+          "term": "constant",
+          "value": "{'timeout': 30, 'retries': 3, 'backoff': 1.5, 'user_agent': 'edge/1.0', 'verify': True, 'proxy': None}",
+          "visibility": "public"
+        },
+        "signature": "DEFAULTS = {'timeout': 30, 'retries': 3, 'backoff': 1.5, 'user_agent': 'edge/1.0', 'verify': True, 'proxy': None}"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 3
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.DEFAULTS",
+      "kind": "constant",
+      "label": "DEFAULTS"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "enum",
+          "supertypes": [
+            {
+              "relation": "extends",
+              "type": "Enum"
+            }
+          ],
+          "term": "enum",
+          "visibility": "public"
+        },
+        "signature": "class Level(Enum)"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 8
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.Level",
+      "kind": "enum",
+      "label": "Level"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "variant",
+          "readonly": true,
+          "term": "member",
+          "value": "('a very long enumeration member value that runs well past the old eighty character cut', 'x')",
+          "visibility": "public"
+        },
+        "signature": "LOUD = ('a very long enumeration member value that runs well past the old eighty character cut', 'x')"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 9
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.Level.LOUD",
+      "kind": "member",
+      "label": "LOUD"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "class",
+          "term": "class",
+          "visibility": "public"
+        },
+        "signature": "class View"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 5
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.View",
+      "kind": "class",
+      "label": "View"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "attribute",
+          "visibility": "public"
+        },
+        "signature": "http_method_funcs = frozenset(['get', 'post', 'head', 'options', 'delete', 'put', 'trace', 'patch', 'query'])"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 6
+          },
+          "source": "edge/__init__.py"
+        }
+      ],
+      "id": "python:edge.View.http_method_funcs",
+      "kind": "attribute",
+      "label": "http_method_funcs"
+    }
+  ],
+  "metadata": {
+    "analysis": "Python source parsed with ast, never imported: __all__, else names not starting with _, of public modules",
+    "ecosystem": "python",
+    "packages": [
+      {
+        "foundBy": "project.name",
+        "name": "edge",
+        "path": "edge"
+      }
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "from": "python:edge",
+      "id": "contains:python:edge->python:edge.DEFAULTS",
+      "kind": "contains",
+      "to": "python:edge.DEFAULTS"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge",
+      "id": "contains:python:edge->python:edge.Level",
+      "kind": "contains",
+      "to": "python:edge.Level"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge",
+      "id": "contains:python:edge->python:edge.View",
+      "kind": "contains",
+      "to": "python:edge.View"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge.Level",
+      "id": "contains:python:edge.Level->python:edge.Level.LOUD",
+      "kind": "contains",
+      "to": "python:edge.Level.LOUD"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "python:edge.View",
+      "id": "contains:python:edge.View->python:edge.View.http_method_funcs",
+      "kind": "contains",
+      "to": "python:edge.View.http_method_funcs"
+    }
+  ],
+  "schema": "api/v0"
+}

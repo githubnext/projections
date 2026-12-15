@@ -1,0 +1,1 @@
+after holds no *.symbols.json symbol graphs in the revision

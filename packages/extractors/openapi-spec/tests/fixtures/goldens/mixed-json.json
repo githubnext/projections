@@ -1,0 +1,591 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "key"
+          }
+        ],
+        "method": "GET",
+        "operationId": "get",
+        "path": "/a",
+        "signature": "get()"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 128
+          },
+          "source": "mixed.json"
+        }
+      ],
+      "id": "operation:GET /a",
+      "kind": "operation",
+      "label": "GET /a"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "key"
+          }
+        ],
+        "method": "GET",
+        "operationId": "get",
+        "path": "/b",
+        "signature": "get() → 200: Busy"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 136
+          },
+          "source": "mixed.json"
+        }
+      ],
+      "id": "operation:GET /b",
+      "kind": "operation",
+      "label": "GET /b"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "key"
+          }
+        ],
+        "method": "GET",
+        "operationId": "getC",
+        "path": "/c",
+        "signature": "getC()"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 145
+          },
+          "source": "mixed.json"
+        }
+      ],
+      "id": "operation:getC",
+      "kind": "operation",
+      "label": "GET /c"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "none"
+          }
+        ],
+        "method": "DELETE",
+        "path": "/d",
+        "signature": "deprecated () → 204"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 149
+          },
+          "source": "mixed.json"
+        }
+      ],
+      "id": "operation:DELETE /d",
+      "kind": "operation",
+      "label": "DELETE /d"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "oauth(pets:write) | anonymous"
+          },
+          {
+            "name": "201 header Location",
+            "value": "string"
+          },
+          {
+            "name": "201 header Location format",
+            "quiet": true,
+            "value": "uri"
+          }
+        ],
+        "method": "POST",
+        "operationId": "create",
+        "path": "/e",
+        "signature": "create(limit, Trace, Remote, NewPet) → 201: {…}, default: Missing"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 160
+          },
+          "source": "mixed.json"
+        }
+      ],
+      "id": "operation:create",
+      "kind": "operation",
+      "label": "POST /e"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "query limit?: integer(maximum: 18446744073709551616) = 20"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 165
+          },
+          "source": "mixed.json"
+        }
+      ],
+      "id": "operation:create query limit",
+      "kind": "parameter",
+      "label": "limit"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "format",
+            "quiet": true,
+            "value": "uuid"
+          }
+        ],
+        "signature": "id?: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 188
+          },
+          "source": "mixed.json"
+        }
+      ],
+      "id": "operation:create 201 id",
+      "kind": "property",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "security",
+            "value": "key"
+          }
+        ],
+        "method": "POST",
+        "signature": "(body?: Pet)",
+        "webhook": "newPet"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 235
+          },
+          "source": "mixed.json"
+        }
+      ],
+      "id": "webhook:newPet POST",
+      "kind": "webhook",
+      "label": "POST newPet (webhook)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "pattern",
+            "quiet": true,
+            "value": "^[a-f0-9]+$"
+          }
+        ],
+        "signature": "header X-Trace?: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 4
+          },
+          "source": "mixed.json"
+        }
+      ],
+      "id": "parameter:Trace",
+      "kind": "parameter",
+      "label": "Trace"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "body: Pet"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 23
+          },
+          "source": "mixed.json"
+        }
+      ],
+      "id": "request-body:NewPet",
+      "kind": "request-body",
+      "label": "NewPet"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "header Retry-After",
+            "value": "integer"
+          }
+        ],
+        "signature": "no content"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 36
+          },
+          "source": "mixed.json"
+        }
+      ],
+      "id": "response:Busy",
+      "kind": "response",
+      "label": "Busy"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "Loop"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 47
+          },
+          "source": "mixed.json"
+        }
+      ],
+      "id": "response:Loop",
+      "kind": "response",
+      "label": "Loop"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "Cycle"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 52
+          },
+          "source": "mixed.json"
+        }
+      ],
+      "id": "schema:Cycle",
+      "kind": "schema",
+      "label": "Cycle"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "object | null"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 55
+          },
+          "source": "mixed.json"
+        }
+      ],
+      "id": "schema:Owner",
+      "kind": "schema",
+      "label": "Owner"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "name?: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 57
+          },
+          "source": "mixed.json"
+        }
+      ],
+      "id": "schema:Owner name",
+      "kind": "property",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "object"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 66
+          },
+          "source": "mixed.json"
+        }
+      ],
+      "id": "schema:Pet",
+      "kind": "schema",
+      "label": "Pet"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "id: string"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 68
+          },
+          "source": "mixed.json"
+        }
+      ],
+      "id": "schema:Pet id",
+      "kind": "property",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "tag?: string | null"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 72
+          },
+          "source": "mixed.json"
+        }
+      ],
+      "id": "schema:Pet tag",
+      "kind": "property",
+      "label": "tag"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "enum(string)"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 90
+          },
+          "source": "mixed.json"
+        }
+      ],
+      "id": "schema:Status",
+      "kind": "schema",
+      "label": "Status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "\"available\""
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 90
+          },
+          "source": "mixed.json"
+        }
+      ],
+      "id": "schema:Status \"available\"",
+      "kind": "value",
+      "label": "available"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "\"sold\""
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 90
+          },
+          "source": "mixed.json"
+        }
+      ],
+      "id": "schema:Status \"sold\"",
+      "kind": "value",
+      "label": "sold"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "7"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 90
+          },
+          "source": "mixed.json"
+        }
+      ],
+      "id": "schema:Status 7",
+      "kind": "value",
+      "label": "7"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "apiKey in header X-API-Key"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 101
+          },
+          "source": "mixed.json"
+        }
+      ],
+      "id": "security:key",
+      "kind": "security-scheme",
+      "label": "key"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "signature": "oauth2 authorizationCode(pets:write)"
+      },
+      "evidence": [
+        {
+          "kind": "openapi",
+          "location": {
+            "line": 107
+          },
+          "source": "mixed.json"
+        }
+      ],
+      "id": "security:oauth",
+      "kind": "security-scheme",
+      "label": "oauth"
+    }
+  ],
+  "metadata": {
+    "document": "mixed.json",
+    "limitations": [
+      "Only the document itself is read: a $ref to another file reads as the name it points at, and isn't followed.",
+      "Documentation (summaries, descriptions, examples) and extensions (x-*) other than those inputs.extensions names are left out, so changes to them don't show.",
+      "Callbacks, links, servers and parameter serialization (style, explode) aren't described.",
+      "Schemas, shared parameters, request bodies and responses read as their names where the document references them. An operation's own parameters, and the properties of an object its body or a response declares in place, are members it contains; other inline schemas are written out."
+    ],
+    "specification": "OpenAPI",
+    "specificationVersion": "3.1.0",
+    "title": "Mixed",
+    "version": "2.1.0"
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "from": "operation:create",
+      "id": "contains:operation%3Acreate:operation%3Acreate%20query%20limit",
+      "kind": "contains",
+      "to": "operation:create query limit"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "operation:create",
+      "id": "contains:operation%3Acreate:operation%3Acreate%20201%20id",
+      "kind": "contains",
+      "to": "operation:create 201 id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "schema:Owner",
+      "id": "contains:schema%3AOwner:schema%3AOwner%20name",
+      "kind": "contains",
+      "to": "schema:Owner name"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "schema:Pet",
+      "id": "contains:schema%3APet:schema%3APet%20id",
+      "kind": "contains",
+      "to": "schema:Pet id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "schema:Pet",
+      "id": "contains:schema%3APet:schema%3APet%20tag",
+      "kind": "contains",
+      "to": "schema:Pet tag"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "schema:Status",
+      "id": "contains:schema%3AStatus:schema%3AStatus%20%22available%22",
+      "kind": "contains",
+      "to": "schema:Status \"available\""
+    },
+    {
+      "confidence": "authoritative",
+      "from": "schema:Status",
+      "id": "contains:schema%3AStatus:schema%3AStatus%20%22sold%22",
+      "kind": "contains",
+      "to": "schema:Status \"sold\""
+    },
+    {
+      "confidence": "authoritative",
+      "from": "schema:Status",
+      "id": "contains:schema%3AStatus:schema%3AStatus%207",
+      "kind": "contains",
+      "to": "schema:Status 7"
+    }
+  ],
+  "schema": "api/v0"
+}

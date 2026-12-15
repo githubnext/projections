@@ -126,6 +126,7 @@ How viewers present one extraction kind.
 
 | Property | Type | Required | Description |
 |---|---|---|---|
+| `icon` | string |  | A bundled card icon for this kind of entry point. Pattern `^[a-z0-9-]+$`. At least 1 character. At most 64 characters. |
 | `color` | `"danger"` or `"warning"` or `"success"` or `"info"` or `"neutral"` or `"blue"` or `"teal"` or `"pink"` or `"lime"` or `"purple"` or `"cyan"` or `"indigo"` or `"sky"` or `"orange"` or `"green"` or `"red"` or `"violet"` or `"emerald"` or `"rose"` or `"amber"` or `"citron"` |  | The color its items take where a renderer colors by kind: a meaning (`danger`, `warning`, `success`, `info`, `neutral`) or a categorical hue. Renderers paint it with theme tokens. |
 | `noun` | object |  | The words for one item and for any other count, such as `{"singular": "hidden key", "plural": "hidden keys"}`: counts and folds say them, and a graph card's kind line says the singular, exactly as written, before the renderer's own word for the kind. |
 | `noun.singular` | string | Yes | Pattern `\S`. At least 1 character. At most 64 characters. |
@@ -150,7 +151,8 @@ Initial host and renderer settings for viewers, and how a sweep ranks the projec
 | `changesOnly` | boolean |  | Show only changed items. |
 | `mode` | `"animated"` or `"side-by-side"` or `"swipe"` or `"diff"` |  | Initial comparison mode; hosts use it only when the renderer supports it. |
 | `durationMs` | integer |  | Playback duration from before to after at 1× speed, in milliseconds. Omitted, it scales with the number of steps. At least 500. At most 120000. |
-| `rendererOptions` | map of string or number or boolean |  | Initial values of the renderer's declared controls, keyed by control ID. Hosts ignore unknown IDs and invalid values, with a notice. At most 32 properties. |
+| `rendererOptions` | object |  | Initial values of the renderer's declared controls and optional graph card metrics. At most 32 properties. |
+| `rendererOptions.metrics` | string or number or boolean or array of object |  |  |
 | `noun` | [`projectionNoun`](#projectionnoun) |  |  |
 | `kinds` | [`kinds`](#kinds) |  |  |
 | `versionAttributes` | array of string |  | The data attributes of entities and relationships that hold only versions, such as `["version"]` for a dependency graph. When a sweep (`projections explore --sweep`) ranks projections, a change that only moved the versions in these attributes counts as version-only, not as a change. Omitted, no change is version-only. Extractions, comparisons and pictures ignore it. At least 1 item. At most 16 items. Items are unique. |

@@ -1,5 +1,6 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import {cardTextMetrics} from '../card-text.js'
+import type {CardMetrics} from '../card-metrics.js'
 import {changedValueLines} from '../constants.js'
 import type {FieldLine} from '../diff/lines.js'
 import type {StatusPart} from '../emphasis.js'
@@ -69,6 +70,8 @@ export interface DiffCardSpan {
   tone?: 'was' | 'now' | 'arrow' | 'note'
   /** A note that describes the view around the card rather than the card (see `KindLineText.context`). */
   context?: boolean
+  /** A note that names what changed in a value (a summary's changed paths, `FieldLine.details`): a changed value. */
+  changed?: boolean
 }
 
 /** What `diffCardText` lays out: an entity row's two versions and the renderer's card text for it. */
@@ -83,6 +86,8 @@ export interface DiffCardInput {
   icon?: boolean | undefined
   /** A short identifier at the right of the kind line, per revision (see `GraphCanvasProps.detail`). */
   detail?: ((entity: Entity) => string | undefined) | undefined
+  /** Header metrics, measured including their value transitions (see `GraphCanvasProps.metrics`). */
+  metrics?: CardMetrics | undefined
   /** The label is human language, drawn in sans. */
   prose?: boolean
   /**

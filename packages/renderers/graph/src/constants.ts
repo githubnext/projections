@@ -34,6 +34,15 @@ export const listedKindFoldMinimum = 2
  */
 export const reachRowLimit = 12
 
+// architecture/dossier.ts
+
+/** How many calls away a card's **Reaches** looks for the outside systems a component reaches, unless the definition says. */
+export const defaultReachCalls = 5
+/** How many calls up a card's **Flags** looks for the flags its callers check, unless the definition says. */
+export const defaultFlagCalls = 3
+/** The most calls either fact can be set to look: past ten, a large service's call graph joins nearly every path. */
+export const factCallLimit = 10
+
 // dependencies/view.tsx
 
 /**
@@ -58,6 +67,11 @@ export const choiceLength = 64
 export const fieldLimit = 40
 /** Hex digits of a Git commit a package card shows, as Git abbreviates one. */
 export const shortCommitLength = 12
+/**
+ * Hex digits of a package's integrity fingerprint a card shows when its contents changed at the same version: enough to
+ * tell the two apart at a glance, as a short commit is.
+ */
+export const shortFingerprintLength = 8
 
 // facts/changes.ts
 

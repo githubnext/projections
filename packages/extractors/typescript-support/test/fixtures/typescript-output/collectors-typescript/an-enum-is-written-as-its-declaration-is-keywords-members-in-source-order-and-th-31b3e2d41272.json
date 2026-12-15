@@ -1,0 +1,228 @@
+{
+  "test": "an enum is written as its declaration is: keywords, members in source order and their values",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Ambient",
+            "kind": "export",
+            "label": "Ambient",
+            "data": {
+              "signature": "declare enum Ambient { Zero, One }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "enum",
+                "term": "enum",
+                "visibility": "public",
+                "type": {
+                  "text": "{ One: Ambient.One; Zero: Ambient.Zero; readonly [key: number]: string }",
+                  "union": [
+                    {
+                      "text": "typeof Ambient"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 11
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Computed",
+            "kind": "export",
+            "label": "Computed",
+            "data": {
+              "signature": "enum Computed { A = 4, B = 5, C, D = -1 }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "enum",
+                "term": "enum",
+                "visibility": "public",
+                "type": {
+                  "text": "{ A: 4; B: 5; C: Computed.C; D: -1; readonly [key: number]: string }",
+                  "union": [
+                    {
+                      "text": "typeof Computed"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 11
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Direction",
+            "kind": "export",
+            "label": "Direction",
+            "data": {
+              "signature": "const enum Direction { Up = \"up\", Down = \"down\" }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "enum",
+                "term": "enum",
+                "visibility": "public",
+                "type": {
+                  "text": "{ Down: \"down\"; Up: \"up\" }",
+                  "union": [
+                    {
+                      "text": "typeof Direction"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 11
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Empty",
+            "kind": "export",
+            "label": "Empty",
+            "data": {
+              "signature": "enum Empty {}",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "enum",
+                "term": "enum",
+                "visibility": "public",
+                "type": {
+                  "text": "{ readonly [key: number]: string }",
+                  "union": [
+                    {
+                      "text": "typeof Empty"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 7,
+                  "column": 11
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Merged",
+            "kind": "export",
+            "label": "Merged",
+            "data": {
+              "signature": "enum Merged { First = 0, Second = 2 }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "enum",
+                "term": "enum",
+                "visibility": "public",
+                "type": {
+                  "text": "{ First: 0; Second: 2; readonly [key: number]: string }",
+                  "union": [
+                    {
+                      "text": "typeof Merged"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 11
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ServerFeatureLevel",
+            "kind": "export",
+            "label": "ServerFeatureLevel",
+            "data": {
+              "signature": "enum ServerFeatureLevel { FeatureLevel = 1, Passkeys = 2, SyncPendingReset = 3, AlbumPinning = 4 }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "enum",
+                "term": "enum",
+                "visibility": "public",
+                "type": {
+                  "text": "{ AlbumPinning: 4; FeatureLevel: 1; Passkeys: 2; SyncPendingReset: 3; readonly [key: number]: string }",
+                  "union": [
+                    {
+                      "text": "typeof ServerFeatureLevel"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

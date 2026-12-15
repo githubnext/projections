@@ -91,9 +91,36 @@ pub(super) fn version_only(attributes: &[&str], comparison: &Value, before: &Val
     })
 }
 
+/// A package's integrity as workspace-dependencies records it, `{algorithm, fingerprint}`: a fingerprint of the hash
+/// its lockfile records, which is of each version's own contents, so it changes whenever the version does. Only this
+/// shape, exactly these two fields, is an echo of the version: any other `integrity`, one with more fields included,
+/// is the projection's own data.
+fn integrity_fingerprint(item: &Value) -> bool {
+    let integrity = &item["data"]["integrity"];
+    integrity.as_object().is_some_and(|fields| fields.len() == 2)
+        && integrity["algorithm"].is_string()
+        && integrity["fingerprint"].is_string()
+}
+
+/// An item's two sides without their integrity fingerprints (see [`integrity_fingerprint`]) when one of their version
+/// attributes moved: a bump is still version-only, but the same version with other contents is a real change.
+fn without_echoes(versions: &Versions, old: &Value, new: &Value) -> (Value, Value) {
+    let (mut old, mut new) = (old.clone(), new.clone());
+    let moved = versions.attributes.iter().any(|key| old["data"][*key] != new["data"][*key]);
+    if moved && integrity_fingerprint(&old) && integrity_fingerprint(&new) {
+        for side in [&mut old, &mut new] {
+            if let Some(data) = side.get_mut("data").and_then(Value::as_object_mut) {
+                data.remove("integrity");
+            }
+        }
+    }
+    (old, new)
+}
+
 /// Whether a modified item's two sides are the same but for their versions.
 fn same_but_versions(versions: &Versions, old: &Value, new: &Value) -> bool {
-    let (old, new) = regrouped(versions, old, new);
+    let (old, new) = without_echoes(versions, old, new);
+    let (old, new) = regrouped(versions, &old, &new);
     let (old, new) = unbounded(versions, old, new);
     masked(versions, &old) == masked(versions, &new)
 }

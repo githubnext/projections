@@ -239,6 +239,33 @@ fn installed(name: &str) -> Fixture {
 }
 
 #[test]
+fn every_dotnet_command_turns_off_the_sdks_first_run_changes_to_the_machine() {
+    let fixture = installed("first-run");
+    let mut fake = Fake::new(Some(fixture.0.join("collectors")), false);
+    // A definition granting the variables, in any spelling Windows treats as theirs, doesn't turn the changes back on.
+    fake.user = FIRST_RUN
+        .iter()
+        .flat_map(|(name, _)| [name.to_string(), name.to_lowercase()])
+        .map(|name| (name, "1".to_owned()))
+        .collect();
+    fixture.collect(&fake).unwrap();
+    let (runs, environments) = (fake.runs(), fake.environments());
+    let commands = runs.iter().map(|argv| argv[1].as_str()).collect::<Vec<_>>();
+    assert_eq!(commands[..3], ["nuget", "msbuild", "build"], "{runs:?}");
+    assert!(runs[3][1].ends_with(HELPER), "{runs:?}");
+    for (argv, environment) in runs.iter().zip(&environments) {
+        for (name, value) in FIRST_RUN {
+            let spellings = environment
+                .iter()
+                .filter(|(key, _)| key.eq_ignore_ascii_case(name))
+                .collect::<Vec<_>>();
+            assert_eq!(spellings.len(), 2, "{name} for {argv:?}");
+            assert!(spellings.iter().all(|(_, set)| *set == value), "{spellings:?} for {argv:?}");
+        }
+    }
+}
+
+#[test]
 fn composition_needs_only_the_project_and_pairs_factory_inputs() {
     const COMPOSITION_CONTRACT: Contract = Contract {
         id: "dotnet-di",
@@ -614,4 +641,126 @@ fn a_source_path_the_compiler_reported_relative_is_resolved_against_the_project_
         .downcast_ref::<projections_extractor_sdk::Failed>()
         .expect("a failure report");
     assert_eq!(failed.first.as_ref().unwrap().path.as_deref(), Some("src/Api/Program.cs"));
+}
+
+/// The SDK's real first run, which a private CLI home starts every time, on the Windows machine that runs it.
+#[cfg(windows)]
+mod first_run_on_windows {
+    use super::*;
+    use std::process::Command;
+
+    /// `text` as a NUL-terminated UTF-16 string.
+    fn wide(text: &str) -> Vec<u16> {
+        text.encode_utf16().chain([0]).collect()
+    }
+
+    /// The user's persistent PATH as the registry holds it (HKCU\Environment): its type and unexpanded UTF-16 value.
+    fn user_path() -> Option<(u32, Vec<u16>)> {
+        use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
+        use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_NOEXPAND, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ, RegGetValueW};
+        let (key, name) = (wide("Environment"), wide("Path"));
+        let flags = RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ | RRF_NOEXPAND;
+        let (mut kind, mut size) = (0, 0);
+        // SAFETY: the names are NUL-terminated and outlive the call; a null buffer asks only for the size.
+        let status = unsafe {
+            RegGetValueW(
+                HKEY_CURRENT_USER,
+                key.as_ptr(),
+                name.as_ptr(),
+                flags,
+                &mut kind,
+                std::ptr::null_mut(),
+                &mut size,
+            )
+        };
+        if status == ERROR_FILE_NOT_FOUND {
+            return None;
+        }
+        assert_eq!(status, ERROR_SUCCESS, "Could not read the user PATH's size");
+        let mut value = vec![0u16; size as usize / 2];
+        // SAFETY: `value` holds `size` bytes.
+        let status = unsafe {
+            RegGetValueW(
+                HKEY_CURRENT_USER,
+                key.as_ptr(),
+                name.as_ptr(),
+                flags,
+                &mut kind,
+                value.as_mut_ptr().cast(),
+                &mut size,
+            )
+        };
+        assert_eq!(status, ERROR_SUCCESS, "Could not read the user PATH");
+        value.truncate(size as usize / 2);
+        Some((kind, value))
+    }
+
+    /// Puts back the user's PATH a failing run changed, so the machine running the test keeps it.
+    fn restore(before: Option<&(u32, Vec<u16>)>) {
+        use windows_sys::Win32::Foundation::ERROR_SUCCESS;
+        use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RegDeleteKeyValueW, RegSetKeyValueW};
+        let (key, name) = (wide("Environment"), wide("Path"));
+        // SAFETY: the names are NUL-terminated, and `value` (with its NUL) is `value.len() * 2` bytes.
+        let status = unsafe {
+            match before {
+                Some((kind, value)) => RegSetKeyValueW(
+                    HKEY_CURRENT_USER,
+                    key.as_ptr(),
+                    name.as_ptr(),
+                    *kind,
+                    value.as_ptr().cast(),
+                    u32::try_from(value.len() * 2).unwrap(),
+                ),
+                None => RegDeleteKeyValueW(HKEY_CURRENT_USER, key.as_ptr(), name.as_ptr()),
+            }
+        };
+        assert_eq!(status, ERROR_SUCCESS, "Could not restore the user PATH");
+    }
+
+    #[test]
+    fn leaves_the_users_path_as_it_was() {
+        if !Command::new("dotnet")
+            .arg("--version")
+            .output()
+            .is_ok_and(|output| output.status.success())
+        {
+            assert!(std::env::var_os("CI").is_none(), "CI's Windows runners have a .NET SDK on PATH");
+            return;
+        }
+        let fixture = Fixture::new("windows-first-run");
+        let (root, scratch) = (fixture.0.join("repository"), fixture.0.join("scratch"));
+        fs::create_dir(&scratch).unwrap();
+        // What the runner gives an extractor, and how it runs its tools.
+        let environment = ["PATH", "SystemRoot", "TEMP", "TMP"]
+            .into_iter()
+            .filter_map(|name| Some((name.to_owned(), std::env::var(name).ok()?)))
+            .collect();
+        let definition = json!({"id":"api","extractor":"dotnet-public-api","inputs":{"project":"App.csproj"}});
+        let cx = testing::trusted(&root, definition)
+            .with_environment(environment)
+            .with_tools(|call| {
+                projections_extractor_sdk::spawn_bounded(call.argv, call.cwd, call.stdin, call.environment, call.max_stdout)
+            });
+        let dotnet = Dotnet::new(&cx, &scratch).unwrap();
+        let before = user_path();
+        // A command extraction runs that needs nothing outside the runner's base environment: on Windows, NuGet's
+        // `nuget locals` also needs the user's profile folders, which a definition grants.
+        let ran = dotnet.run(&cx, &root, ["msbuild", "-version", "-nologo"].map(String::from).to_vec(), None);
+        let after = user_path();
+        if after != before {
+            restore(before.as_ref());
+        }
+        ran.unwrap();
+        // The SDK ran its first run in the private home, without the step that edits PATH.
+        let sentinels = fs::read_dir(scratch.join("home/.dotnet"))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect::<Vec<_>>();
+        assert!(
+            sentinels.iter().any(|name| name.ends_with(".dotnetFirstUseSentinel")),
+            "{sentinels:?}"
+        );
+        assert!(!sentinels.iter().any(|name| name.ends_with(".toolpath.sentinel")), "{sentinels:?}");
+        assert_eq!(after, before, "the extraction's dotnet changed the user's PATH");
+    }
 }

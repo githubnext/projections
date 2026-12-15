@@ -495,8 +495,8 @@
 .node-badge.highlight .node-badge-icon {
   color: var(--accent);
 }
-/* Quiet tags have no pill: in the diff, a gained one reads in the added hue. */
-.node-badge.quiet.added .node-badge-text {
+/* Quiet tags, captions and notes have no pill: in the diff, a gained one reads in the added hue. */
+.node-badge:is(.quiet, .caption, .note).added .node-badge-text {
   fill: var(--green);
 }
 /* In the diff, badges a modified card gained or lost: the added hue, or struck through on a dashed outline. */

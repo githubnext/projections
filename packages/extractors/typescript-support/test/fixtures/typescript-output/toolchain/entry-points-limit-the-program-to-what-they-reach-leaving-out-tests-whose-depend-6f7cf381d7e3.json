@@ -1,0 +1,96 @@
+{
+  "test": "entry points limit the program to what they reach, leaving out tests whose dependencies are not installed",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:greet",
+            "kind": "export",
+            "label": "greet",
+            "data": {
+              "signature": "greet(name: string): string",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "name",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "string",
+                      "union": [
+                        {
+                          "text": "string",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "src/index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "TypeScript reported 1 error in the sources the public API reads; some modules didn't resolve, so install the repository's dependencies",
+          "first": {
+            "message": "Cannot find module '@effect/vitest' or its corresponding type declarations.",
+            "path": "src/index.test.ts",
+            "line": 1,
+            "code": "TS2307"
+          }
+        }
+      },
+      "stderr": "Public API entrypoint `src/missing.d.ts` for `@example/app` (`.`) is missing or outside the selected tsconfig program. Set `inputs.entrypoints` to source entrypoints or include its declarations.\nTypeScript analysis failed. Fix the project or select `inputs.tsconfig` or `inputs.entrypoints`. Public API collection requires resolved dependencies and valid types. Some modules didn't resolve: install the repository's dependencies. If the errors are in files the public API doesn't import, such as tests or scripts, set `inputs.entrypoints` to its source entry points (for example `{\".\": \"src/index.ts\"}`), so the program holds only what they import.\nsrc/index.test.ts:1: TS2307: Cannot find module '@effect/vitest' or its corresponding type declarations.\n"
+    }
+  ]
+}

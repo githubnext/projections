@@ -66,11 +66,12 @@ const assets = new Map([
     },
   ],
 ])
-// Served as a bundler would resolve them: the artifacts module beside the rest of dist/ (it imports ../constants.js),
-// and its schemas dependency from its package.
+// Served as a bundler would resolve them: the artifacts module beside the rest of dist/ (it imports ../constants.js,
+// which imports ./constants/worker.js), and its schemas dependency from its package.
 const schemas = new URL('./', import.meta.resolve('@githubnext/projections-schemas'))
 for (const [prefix, directory] of [
   ['/engine/dist/artifacts/', new URL('../dist/artifacts/', import.meta.url)],
+  ['/engine/dist/constants/', new URL('../dist/constants/', import.meta.url)],
   ['/engine/dist/', new URL('../dist/', import.meta.url)],
   ['/schemas/', schemas],
 ]) {

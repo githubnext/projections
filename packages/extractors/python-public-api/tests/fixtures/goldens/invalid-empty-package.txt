@@ -1,0 +1,1 @@
+inputs.packages must be a nonempty string without NULs

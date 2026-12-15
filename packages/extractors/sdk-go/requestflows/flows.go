@@ -142,6 +142,7 @@ func (f *flows) visit(pkg *types.Package, files []*ast.File, info *types.Info) {
 				continue
 			}
 			facts := newFacts(obj, pkg, f.program.Fset.Position(fn.Name.Pos()))
+			facts.implementationDigest = implementationDigest(fn.Body)
 			f.summarize(info, fn.Body, facts)
 			f.funcs[obj] = facts
 			f.order = append(f.order, obj)

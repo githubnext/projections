@@ -62,6 +62,7 @@ export default defineConfig([
       'decomposition-testing': 'src/decomposition-testing.ts',
       'extractors/effect-di': 'src/extractors/effect-di.ts',
       'extractors/nestjs-di': 'src/extractors/nestjs-di.ts',
+      'extractors/typescript-public-api': 'src/extractors/typescript-public-api.ts',
     },
     outDir: 'dist',
     clean: true,

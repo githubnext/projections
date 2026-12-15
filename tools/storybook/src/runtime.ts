@@ -5,6 +5,7 @@ import engineWasm from '@githubnext/projections-engine/engine.wasm?url'
 import defaultComparatorWasm from '@githubnext/projections-engine/default-comparator.wasm?url'
 import {createRulesRuntime} from '@githubnext/projections-comparator-runtime/browser'
 import {rendererCatalog, type ComparatorSource, type RendererEntry, type RulesRuntime} from '@githubnext/projections-host'
+import {rulesDeadlineMs} from './constants.js'
 
 /** A static asset (`scripts/assets.mjs`), resolved against `iframe.html` at the Storybook root. */
 export const asset = (path: string) => new URL(path, document.baseURI)
@@ -39,7 +40,7 @@ export function loadRuntime(): Promise<Runtime> {
 
 /** Checks and runs comparator files in the same-origin Worker. */
 export const rules: RulesRuntime = createRulesRuntime({
-  deadlineMs: 10_000,
+  deadlineMs: rulesDeadlineMs,
   workerUrl: asset('comparator/worker-entry.js'),
   rulesInterpreterUrl: asset('comparator/rules.wasm'),
 })

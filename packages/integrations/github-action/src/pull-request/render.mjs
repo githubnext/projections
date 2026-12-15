@@ -12,6 +12,7 @@ import {randomUUID} from 'node:crypto'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {drawThemes, predatesBothThemes, projectionId, sha256, snapshotIndex, snapshotNotes} from '../lib.mjs'
+import {maxWidthInput} from '../max-width.mjs'
 import {
   annotation,
   artifactManifest,
@@ -45,6 +46,8 @@ const out = path.join(temporary, 'projections-pull-request')
 // With html, each drawn projection's interactive viewer, apart from the comparison so its artifact stays as it is.
 const htmlOut = path.join(temporary, 'projections-pull-request-html')
 const exportsHtml = environment.INPUT_HTML === 'true'
+// The most each image's width is; empty, they hug their content.
+const maxWidth = maxWidthInput(environment.INPUT_MAX_WIDTH)
 rmSync(out, {recursive: true, force: true})
 rmSync(htmlOut, {recursive: true, force: true})
 mkdirSync(htmlOut, {recursive: true})
@@ -153,7 +156,7 @@ async function draw(id, document) {
   const notes = []
   const images = []
   let text
-  for (const run of await drawThemes(out, id, drawing => show(document, drawing))) {
+  for (const run of await drawThemes(out, id, drawing => show(document, drawing), {maxWidth})) {
     const {result} = run
     // The CLI prints the change list before it draws, so it is kept even when drawing fails.
     text ??= result.stdout.trim()

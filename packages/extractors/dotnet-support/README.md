@@ -244,6 +244,14 @@ offline CI). Only when no home is granted does the restore fall back to a fresh,
 empty folder inside the materialization. `DOTNET_ROOT` likewise reaches the SDK
 only when granted.
 
+Because each extraction's CLI home is new, the SDK would run its first-run setup
+every time, and some of it outlives the extraction. Every `dotnet` an extraction
+runs turns those steps off, whatever the definition grants:
+`DOTNET_ADD_GLOBAL_TOOLS_TO_PATH=false` (no `.dotnet/tools` entry in the
+persistent user `PATH`), `DOTNET_GENERATE_ASPNET_CERTIFICATE=false` (no HTTPS
+development certificate in the user's certificate store) and
+`DOTNET_SKIP_WORKLOAD_INTEGRITY_CHECK=true` (no workload repair).
+
 NuGet restores take turns extracting a package into a shared folder through lock
 files in NuGet's scratch folder (`NUGET_SCRATCH`), which by default is under the
 temporary directory (or, on Linux, the NuGet home), and both are private to each

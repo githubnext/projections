@@ -2,9 +2,12 @@
 import {pseudoPaints} from './pseudo.js'
 import {appendCanonically, scaledValue, type ScaledMark, type Sink} from './ordered.js'
 import {effectiveOpacity, type OpacityCache} from './opacity.js'
-import {channelMax, paintedAlpha, percentScale} from '../constants.js'
+import {normalizeColors} from './colors.js'
+import {stripeReading} from './stripe.js'
+import {paintedAlpha} from '../constants.js'
 
 export {effectiveOpacity, type OpacityCache} from './opacity.js'
+export {canvasContext, colorAlpha, normalizeColors} from './colors.js'
 
 // checks/comparison/support.ts names these, in this order, when a paint differs; keep the two lists together.
 const paintProperties = [
@@ -28,43 +31,8 @@ const paintProperties = [
   'font-weight',
 ]
 
-let canvas: CanvasRenderingContext2D | null | undefined
 /** A size to the half pixel, as samples record boxes. */
 const round = (value: number) => Math.round(value * 2) / 2
-
-/** A 2D canvas context for reading colors and text, made once. */
-export function canvasContext(): CanvasRenderingContext2D | null {
-  canvas ??= document.createElement('canvas').getContext('2d')
-  return canvas
-}
-
-/** Each value `normalizeColors` has spelled: a pure function of the text, read thousands of times by every check. */
-const normalized = new Map<string, string>()
-
-/** One spelling per color, so `color(srgb …)` from `color-mix()` and `rgb(…)` of the same color compare equal. */
-export function normalizeColors(value: string): string {
-  if (!value.includes('(')) return value
-  const known = normalized.get(value)
-  if (known !== undefined) return known
-  const context = canvasContext()
-  if (!context) return value
-  const spelled = value.replaceAll(/\b(?:rgba?|hsla?|color|oklab|oklch|lab|lch)\([^()]*\)/gu, color => {
-    // Canvas keeps `color(srgb …)` as written; spell it as rgba first.
-    const srgb = /^color\(srgb\s+([\d.e-]+)\s+([\d.e-]+)\s+([\d.e-]+)(?:\s*\/\s*([\d.e-]+))?\)$/u.exec(color)
-    const input = srgb
-      ? `rgba(${[srgb[1], srgb[2], srgb[3]].map(channel => Math.round(Number(channel) * channelMax)).join(', ')}, ${srgb[4] ?? 1})`
-      : color
-    context.fillStyle = '#000'
-    context.fillStyle = input
-    // Alpha to two decimals: 0.7 and 0.701961 (179/255) are one color.
-    return context.fillStyle.replace(
-      /rgba\(([^)]*), ([\d.]+)\)/u,
-      (_, rgb: string, alpha: string) => `rgba(${rgb}, ${Number(alpha).toFixed(2)})`,
-    )
-  })
-  normalized.set(value, spelled)
-  return spelled
-}
 
 /** A text decoration as seen: none when its line is transparent. */
 function decoration(style: CSSStyleDeclaration): string {
@@ -110,8 +78,10 @@ const categoricalColors = (style: CSSStyleDeclaration) =>
  * by a shared scale (`data-projections-scale`) or a list in the union's order (`data-projections-order`) is read
  * again as it compares across revisions (`across`): each mark's sizes by scale, its size-bearing paint without its
  * lengths, and the list's items in a canonical order; so is one holding text about the view around it
- * (`data-projections-context`), which that reading leaves out. The plain reading keeps the order, paint and context
- * as drawn, for comparisons within one revision.
+ * (`data-projections-context`), which that reading leaves out, and a striped item (`data-projections-stripe`), whose
+ * neutral surface it reads as `stripe`: the raised, subtle, or transparent background and any part's opaque
+ * background the same as its own. The plain reading keeps the order, paint and context as drawn, for comparisons
+ * within one revision.
  */
 export type {ScaledMark} from './ordered.js'
 
@@ -122,7 +92,7 @@ export interface AcrossRevisions {
   scaled: ScaledMark[]
 }
 
-const marked = '[data-projections-scale], [data-projections-order], [data-projections-context]'
+const marked = '[data-projections-scale], [data-projections-order], [data-projections-context], [data-projections-stripe]'
 
 export function paintOf(
   element: Element,
@@ -152,6 +122,8 @@ function read(
   let sink: Sink = {paint: [], text: [], scaled: []}
   const sample = sink
   const categories: Record<string, string> = {}
+  // Across revisions, a striped item's neutral surface reads as the stripe (`stripeReading`).
+  const striped = stripeReading(element, acrossRevisions)
   const visit = (node: Element, root: boolean) => {
     const {paint, text} = sink
     // A nested entity is read as its own. What describes the view around the item rather than the item (the SDK's
@@ -208,19 +180,20 @@ function read(
         return taken.paint
       }
       if (category !== null) categories[category] = categoricalColors(style)
-      const line = (name: string, painted: CSSStyleDeclaration, alpha: number) =>
-        `${name}:${paintProperties
-          .map(property => {
-            if (categorical(property)) return `category(${category})`
-            if (property === 'text-decoration') return decoration(painted)
-            return scaled(property, normalizeColors(painted.getPropertyValue(property)))
-          })
-          .join('|')}|${alpha.toFixed(2)}`
+      const valueOf = (property: string, painted: CSSStyleDeclaration, own: boolean) => {
+        if (categorical(property)) return `category(${category})`
+        if (property === 'text-decoration') return decoration(painted)
+        const value = normalizeColors(painted.getPropertyValue(property))
+        if (own && striped(node, property, value)) return 'stripe'
+        return scaled(property, value)
+      }
+      const line = (name: string, painted: CSSStyleDeclaration, alpha: number, own = true) =>
+        `${name}:${paintProperties.map(property => valueOf(property, painted, own)).join('|')}|${alpha.toFixed(2)}`
       paint.push(line(node.tagName, style, opacity))
       // What it draws in its `::before` and `::after` (an overlaid edge, a stripe, a marker) is its paint too.
       if (!(node instanceof SVGElement)) {
         for (const {pseudo, painted, alpha, generated} of pseudoPaints(node, opacity)) {
-          paint.push(line(`${node.tagName}-${pseudo}`, painted, alpha))
+          paint.push(line(`${node.tagName}-${pseudo}`, painted, alpha, false))
           if (category !== null) categories[`${category}::${pseudo}`] = categoricalColors(painted)
           if (generated) text.push(generated)
         }
@@ -249,10 +222,3 @@ function read(
 }
 
 export const px = (value: string) => Number.parseFloat(value) || 0
-export function colorAlpha(color: string): number {
-  if (!color || color === 'transparent' || color === 'none') return 0
-  const slash = /\/\s*([\d.]+)(%?)\s*\)$/u.exec(color)
-  if (slash) return slash[2] ? Number(slash[1]) / percentScale : Number(slash[1])
-  const rgba = /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\s*\)$/u.exec(color)
-  return rgba ? Number(rgba[1]) : 1
-}

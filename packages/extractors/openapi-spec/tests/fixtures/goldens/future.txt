@@ -1,0 +1,1 @@
+future.yaml declares version 4.0.0; openapi-spec reads OpenAPI 3.x and Swagger 2.0

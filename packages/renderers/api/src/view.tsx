@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
-import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {identifier, stripeAttribute, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererControl, RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
 import {
   changeMark,
@@ -33,7 +33,7 @@ import {
 import {comparisonNames, comparisonRows, compactRows, declarationLimit, declarationNoun, limitEntries, revisionRows} from './model.js'
 import {apiSection, declarationSections, rowSection, sectionOrder, type SectionId} from './sections.js'
 import {sectionCount} from './section-count.js'
-import {sharedRoutePrefix} from './routes.js'
+import {routeMethod, sharedRoutePrefix} from './routes.js'
 import {rowNames, type Names} from './row-names.js'
 import {breakingFirst, compatibilityOf, reasonText, type Compatibility} from './compatibility.js'
 import type {Side} from './signature.js'
@@ -114,6 +114,7 @@ function Declaration({
   names,
   compactNames,
   routePrefix,
+  routes,
   compact,
   side,
   children,
@@ -133,6 +134,8 @@ function Declaration({
   compactNames: Names
   /** The path prefix its section shows once, which a compact route's name leaves out (`sharedRoutePrefix`). */
   routePrefix: string | undefined
+  /** Whether it is in the Routes section, whose names lead with their request method, drawn as the kit's pill. */
+  routes: boolean
   /**
    * In a compact list a nested declaration is named by its qualified name alone, on one line, from its package down
    * and cut at its start when it doesn't fit, its whole name in the tooltip.
@@ -153,6 +156,7 @@ function Declaration({
     <section
       className={`api-declaration${selected ? ' selected' : ''}`}
       data-entity-id={row.id}
+      {...{[stripeAttribute]: ''}}
       {...listedMark()}
       {...(diff ? changeMark(row) : {})}
     >
@@ -171,6 +175,7 @@ function Declaration({
             label={entity.label}
             qualified={qualified}
             shown={short}
+            method={routes ? routeMethod(short ?? qualified ?? entity.label) : undefined}
             select={selectControl(selected)}
             onClick={() => onSelect(row.id)}
           />
@@ -361,7 +366,8 @@ export function ApiView(props: RendererProps<typeof accepts>) {
       )
     }
     const item = entry.item
-    const prefix = sectionOf(item) === 'routes' ? routePrefix : undefined
+    const routes = sectionOf(item) === 'routes'
+    const prefix = routes ? routePrefix : undefined
     const common = {
       row: item,
       comparing,
@@ -372,6 +378,7 @@ export function ApiView(props: RendererProps<typeof accepts>) {
       names,
       compactNames,
       routePrefix: prefix,
+      routes,
       compact,
     }
     if (diff) {

@@ -1621,12 +1621,15 @@ dependencies = [
  "projections-extractor-go-public-api",
  "projections-extractor-go-request-flows",
  "projections-extractor-jpa-schema",
+ "projections-extractor-laravel-routes",
+ "projections-extractor-laravel-schema",
  "projections-extractor-mix-dependencies",
  "projections-extractor-nestjs-di",
  "projections-extractor-nuget-dependencies",
  "projections-extractor-openapi-spec",
  "projections-extractor-openrewrite-data-tables",
  "projections-extractor-phoenix-routes",
+ "projections-extractor-php-support",
  "projections-extractor-prisma-schema",
  "projections-extractor-python-dependencies",
  "projections-extractor-python-public-api",
@@ -1909,6 +1912,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-laravel-routes"
+version = "0.7.0-rc.2"
+dependencies = [
+ "anyhow",
+ "projections-engine",
+ "projections-extractor-php-support",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-laravel-schema"
+version = "0.7.0-rc.2"
+dependencies = [
+ "anyhow",
+ "projections-engine",
+ "projections-extractor-php-support",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-mix-dependencies"
 version = "0.7.0-rc.3"
 dependencies = [
@@ -1989,6 +2016,15 @@ dependencies = [
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-php-support"
+version = "0.7.0-rc.2"
+dependencies = [
+ "anyhow",
+ "projections-extractor-ruby-support",
+ "serde_json",
 ]
 
 [[package]]

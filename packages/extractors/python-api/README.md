@@ -88,8 +88,10 @@ extraction, `main(passes)` runs it as an extractor process.
 ## Extending
 
 A team's conventions are passes. One after `modules` changes what is parsed: it
-removes modules from `Api::modules`, or adds generated ones. One after `parse`
-changes the declarations: it reads each one's
+removes modules from `Api::modules`, or adds generated ones. A module removed is
+left out of the API entirely (`Api::excluded`): what another module imports from
+it, and re-exports, isn't a declaration either, rather than a re-export of an
+unknown module. One after `parse` changes the declarations: it reads each one's
 [contract facts](../../../docs/reference/schemas/api.md#contract) (its
 decorators are `data.contract.attributes`) and keeps, drops or annotates it.
 This one leaves out every `experimental` subpackage and hides what a team marks

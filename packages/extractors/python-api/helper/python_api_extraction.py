@@ -88,6 +88,8 @@ class Extraction:
                 if target is None:
                     package.warn("`{}.{}` is public but nothing binds it".format(module_name, name), module)
                     continue
+                if target[0] == "excluded":
+                    continue
                 if target[0] == "module":
                     # A public module is its own entity; only another name for it (`from . import core as api`) is
                     # a re-export.

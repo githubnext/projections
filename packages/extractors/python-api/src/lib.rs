@@ -172,7 +172,12 @@ impl<'c> Api<'c> {
             .map(|module| json!({"name": module.name, "path": module.path, "package": module.package, "source": module.source}))
             .collect();
         let packages: Vec<&str> = self.packages.iter().map(|package| package.name.as_str()).collect();
-        let model = run_helper(cx, &json!({"packages": packages, "modules": modules}))?;
+        let mut request = json!({"packages": packages, "modules": modules});
+        let excluded = self.excluded()?;
+        if !excluded.is_empty() {
+            request["excluded"] = json!(excluded);
+        }
+        let model = run_helper(cx, &request)?;
         if let Some(error) = model.get("error") {
             let message = error["message"].as_str().unwrap_or("The Python helper failed");
             let diagnostic = error["path"]
@@ -194,6 +199,22 @@ impl<'c> Api<'c> {
         self.entities = projections_extractor_sdk::array(&model["entities"], "entities")?.clone();
         self.relationships = projections_extractor_sdk::array(&model["relationships"], "relationships")?.clone();
         Ok(())
+    }
+
+    /// The modules of [`Api::packages`] a pass left out of [`Api::modules`]: nothing bound from them is API, so the
+    /// helper writes no declaration for a name another module imports from one, rather than a re-export of it.
+    pub fn excluded(&self) -> Result<Vec<String>> {
+        let read: BTreeSet<&str> = self.modules.iter().map(|module| module.name.as_str()).collect();
+        let files = self.cx.files()?;
+        let mut excluded = Vec::new();
+        for package in &self.packages {
+            for module in modules::modules(package, files) {
+                if !read.contains(module.name.as_str()) {
+                    excluded.push(module.name);
+                }
+            }
+        }
+        Ok(excluded)
     }
 
     /// Keeps the declarations `keep` accepts, and drops every other one with all it contains (a class's members, a

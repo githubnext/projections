@@ -202,8 +202,10 @@ def read_all(module, statement):
 class Package:
     """Every module read, and the rules that resolve names across them."""
 
-    def __init__(self, packages, modules):
+    def __init__(self, packages, modules, excluded=()):
         self.roots = packages
+        # Modules of the packages that ship but that the extraction leaves out: nothing bound from them is API.
+        self.excluded = tuple(excluded)
         self.modules = {}
         for entry in modules:
             try:
@@ -220,6 +222,10 @@ class Package:
         """Whether the module `name` belongs to a package read, whether or not its source is (a compiled extension's
         isn't)."""
         return name is not None and any(name == root or name.startswith(root + ".") for root in self.roots)
+
+    def is_excluded(self, name):
+        """Whether the module `name` is one the extraction leaves out, or inside one."""
+        return name is not None and any(name == module or name.startswith(module + ".") for module in self.excluded)
 
     def warn(self, message, module=None, line=None):
         warning = {"message": message}
@@ -306,12 +312,14 @@ class Package:
 
     def resolve(self, module_name, name, depth=0):
         """What `name` of `module_name` is, following imports: `("definition", module, name, binding)`,
-        `("module", module)`, `("external", module, name)` (name None for a module), or None when nothing binds
-        it."""
+        `("module", module)`, `("external", module, name)` (name None for a module), `("excluded",)` when it is bound
+        from a module the extraction leaves out, or None when nothing binds it."""
         if depth > MAX_RESOLUTION_DEPTH:
             return None
         module = self.modules.get(module_name)
         if module is None:
+            if self.is_excluded(module_name):
+                return ("excluded",)
             return ("external", module_name, name)
         binding = module.bindings.get(name)
         # A star import binds the public names of the module it reads, over what the module bound before it.
@@ -329,7 +337,11 @@ class Package:
         if target is not None:
             return ("module", target)
         if binding.kind == "module-import":
+            if self.is_excluded(binding.source):
+                return ("excluded",)
             return ("external", binding.source, None)
+        if self.is_excluded("{}.{}".format(binding.source, binding.attribute)) or self.is_excluded(binding.source):
+            return ("excluded",)
         if binding.source in self.modules:
             return self.resolve(binding.source, binding.attribute, depth + 1)
         return ("external", binding.source, binding.attribute)

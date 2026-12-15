@@ -1,7 +1,8 @@
 """A Python package's public API, read from its source with the standard library's `ast` module.
 
 The `python-public-api` extractor runs this file with `python -I -S -B`, giving it the package's modules on stdin
-(`{"packages": [...], "modules": [{"name", "path", "package", "source"}]}`). It parses each module and never imports
+(`{"packages": [...], "modules": [{"name", "path", "package", "source"}]}`, and `"excluded"`: the packages' modules
+an extension leaves out, whose names aren't API). It parses each module and never imports
 or runs any of them, so no code of the examined repository runs. It writes `{"entities", "relationships",
 "warnings"}` in the `api/v0` model on stdout, or `{"error": {...}}` when a module can't be parsed.
 
@@ -47,7 +48,7 @@ def main():
     # The request is UTF-8 whatever the locale, which a text stdin on Windows decodes with its code page.
     request = json.loads(sys.stdin.buffer.read())
     try:
-        package = Package(request["packages"], request["modules"])
+        package = Package(request["packages"], request["modules"], request.get("excluded", ()))
     except ParseFailure as failure:
         json.dump(
             {

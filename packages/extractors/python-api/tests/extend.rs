@@ -9,9 +9,10 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-const INIT: &str = "from .markers import internal
+const INIT: &str = "from .experimental import preview
+from .markers import internal
 
-__all__ = ['Client', 'Debugger', 'search', 'rebuild_index']
+__all__ = ['Client', 'Debugger', 'search', 'rebuild_index', 'preview']
 
 
 def search(query: str) -> list[str]: ...
@@ -102,7 +103,7 @@ fn a_teams_conventions_compose_on_the_built_in() {
     let built_in = collect(&root, defaults()).unwrap();
     let hidden = [
         "python:acme.experimental",
-        "python:acme.experimental.preview",
+        "python:acme.preview",
         "python:acme.rebuild_index",
         "python:acme.Client.dump",
         "python:acme.Debugger",
@@ -132,6 +133,8 @@ fn a_teams_conventions_compose_on_the_built_in() {
     let kept: Vec<&Value> = extended["entities"].as_array().unwrap().iter().collect();
     assert_eq!(kept, shown);
     assert!(ids(&extended).contains(&"python:acme.Client.get"));
+    // What the package re-exports from a module left out isn't API either: not a re-export of an unknown module.
+    assert!(!extended["entities"].to_string().contains("experimental"), "{extended}");
     assert_eq!(extended["metadata"], built_in["metadata"]);
 }
 

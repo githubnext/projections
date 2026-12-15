@@ -493,3 +493,13 @@ export const outlineShare = 0.9
 export const outlineCoincidence = 0.01
 /** The least alpha a fill hides what is under it with: a dashed shape filled this opaque covers a stroke inside it. */
 export const opaqueFillAlpha = 0.99
+
+// checks/comparison/legible.ts
+
+/**
+ * The most characters a changed value drawn as a list or an object (text in brackets or braces) may take, as the kit's
+ * `changeValueLength` writes one (`valueLiteral`): a longer one is a structure drawn whole, past what reads on a line.
+ */
+export const changeValueLength = 80
+/** How many characters of a changed value a `change-values` failure quotes. */
+export const changeValueQuoted = 60

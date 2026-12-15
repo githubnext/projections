@@ -306,6 +306,16 @@ Build the bundle before the tests. The checks:
   into it, names the items it shows with `changedValueOf(ids)`. Items the diff
   doesn't draw, bare marks with no text of their own and aggregates such as a
   fold are passed by.
+- `change-values`: In diff mode, every changed value the renderer draws (an
+  `<ins>` or `<del>`, a kit pill's side, a part marked
+  `data-projections-changed-value`) reads as a value. Fails a value drawn as
+  serialized JSON (compact JSON of an object or of lists inside a list, `{"` or
+  `[{`, or JSON holding a list or object inside another) or as a list or object
+  written out (in brackets or braces) longer than 80 characters. Text an item's
+  label or data holds as a string is the author's and passes as it is. The kit's
+  `formatValue` writes values that pass: a short literal (`[web, api]`,
+  `{ cpu: 2 }`), a shape (`list of 40 items`), or, with `changedDetails`, the
+  paths that changed (`details changed: signatures[0].returns`).
 
 ### Craft notes
 

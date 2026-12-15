@@ -28,7 +28,7 @@ test('connectInspector builds page URLs on the workbench origin', () => {
 })
 
 test('check failures are flattened with their titles; samples round trip', () => {
-  assert.equal(allChecks.length, 54)
+  assert.equal(allChecks.length, 55)
   const failures = checkFailures([
     {id: 'legend', title: checkTitles.legend, status: 'fail', details: ['two legends'], durationMs: 1},
     {id: 'selection', title: checkTitles.selection, status: 'pass', details: [], durationMs: 1},
@@ -1641,6 +1641,65 @@ test('changes-shown fails a modified item drawn without what changed, and passes
   const [passing] = await runChecks(shownDriver(['test', 'timed', 'banded']), changes, {checks: ['changes-shown']})
   assert.equal(passing.status, 'pass', passing.details.join('\n'))
   const [skipped] = await runChecks(shownDriver([]), subject, {checks: ['changes-shown']})
+  assert.equal(skipped.status, 'skip')
+})
+
+test('change-values fails a changed value drawn as JSON or as a structure past a line, and passes literals and authored text', async () => {
+  const signatures = [{parameters: [{name: 'mode', type: {text: 'Mode', union: [{text: '"fast"'}]}}], returns: {text: 'void'}}]
+  const revision = data => ({
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [{id: 'run', kind: 'function', label: 'run', data}],
+    relationships: [],
+  })
+  const subjectOf = {
+    mode: 'comparison',
+    before: revision({signatures, source: '{"name":"web","deps":{"a":1}}'}),
+    after: revision({signatures: [], source: '{"name":"api","deps":{"a":1}}'}),
+    comparison: {
+      protocolVersion: 0,
+      changes: [{id: 'run', collection: 'entities', before: ['run'], after: ['run'], status: 'modified', correspondence: 'exact'}],
+      steps: [{changes: ['run']}],
+    },
+  }
+  const driver = drawn => ({
+    async load() {
+      return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}
+    },
+    async measure(call) {
+      return call === 'changeValueTexts' ? drawn : undefined
+    },
+    sleep: () => Promise.resolve(),
+  })
+  const long = `[${Array.from({length: 20}, (_, index) => `package-${index}`).join(', ')}]`
+  const [failing] = await runChecks(
+    driver([
+      // The api renderer before #823: a contract's signatures as JSON.
+      {id: 'run', text: `${JSON.stringify(signatures)} → []`},
+      {id: 'run', text: '{ "mode": { "fast": true } }'},
+      {id: 'run', text: long},
+    ]),
+    subjectOf,
+    {checks: ['change-values']},
+  )
+  assert.equal(failing.status, 'fail')
+  assert.equal(failing.details.length, 3, failing.details.join('\n'))
+  assert.match(failing.details[0], /^A changed value in "run" is drawn as serialized JSON: "\[\{/u)
+  assert.match(failing.details[2], /a list or object over 80 characters/u)
+  const [passing] = await runChecks(
+    driver([
+      {id: 'run', text: '[web, api] → [web, api, db]'},
+      {id: 'run', text: '{ cpu: 2, memory: 4Gi }'},
+      {id: 'run', text: '[1, "1"]'},
+      {id: 'run', text: 'signatures details changed: [0].parameters[0].type.union'},
+      // Text the item's data holds as a string is the author's, JSON or not, whole or cut.
+      {id: 'run', text: '{"name":"web","deps":{"a":1}} → …"api","deps":{"a":1}}'},
+    ]),
+    subjectOf,
+    {checks: ['change-values']},
+  )
+  assert.equal(passing.status, 'pass', passing.details.join('\n'))
+  const [skipped] = await runChecks(driver([]), subjectOf, {checks: ['change-values']})
   assert.equal(skipped.status, 'skip')
 })
 

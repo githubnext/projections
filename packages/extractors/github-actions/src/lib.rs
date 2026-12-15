@@ -1,0 +1,266 @@
+//! The library `github-actions-jobs` is built from: the job graph a GitHub Actions workflow declares (what starts it,
+//! its jobs and their `needs`, and what each job runs on, how long it may take, the actions it uses and the runs its
+//! matrix expands to).
+//!
+//! Each step is a named [`Pass`] over a [`Workflow`]; [`defaults`] composes the built-in, and a team puts its own
+//! passes before or after them ([`Passes`]). Reading a workflow runs nothing.
+
+pub mod constants;
+pub mod expression;
+pub mod job;
+pub mod matrix;
+mod passes;
+
+pub use passes::{PASS_GRAPH, PASS_JOBS, PASS_WORKFLOW, Pass, Passes, defaults};
+
+use anyhow::{Result, bail, ensure};
+use constants::*;
+use projections_extractor_sdk::{Context, extraction, input, key, object, parse_yaml, relationship, strings};
+use serde_json::{Map, Value, json};
+use std::collections::{BTreeMap, BTreeSet};
+use std::process::ExitCode;
+
+/// The extractor the built-in is, which names its failures.
+pub const EXTRACTOR: &str = "github-actions-jobs";
+
+/// One job of the workflow, as [`PASS_JOBS`] reads it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Job {
+    /// Its key under `jobs`, which its entity's ID is made from (`job:<id>`).
+    pub id: String,
+    /// What the workflow declares for it, as written.
+    pub declaration: Map<String, Value>,
+    /// The jobs it `needs`, as declared, each one the workflow declares.
+    pub needs: Vec<String>,
+    /// Its label: its `name`, or its key when only a run can spell the name (`Build on ${{ matrix.os }}`).
+    pub label: String,
+    /// Its entity's data: what it declares about how it runs ([`job::details`]). Empty data is left out.
+    pub data: Map<String, Value>,
+}
+
+impl Job {
+    /// The reusable workflow it calls (`uses: org/repo/.github/workflows/deploy.yml@v2`), if it calls one.
+    pub fn uses(&self) -> Option<&str> {
+        self.declaration.get("uses").and_then(Value::as_str)
+    }
+
+    /// The input `name` it passes the reusable workflow it calls (`with: {environment: production}`).
+    pub fn with(&self, name: &str) -> Option<&Value> {
+        self.declaration.get("with").and_then(|with| with.get(name))
+    }
+}
+
+/// What the passes read and build: the workflow, what starts it and its jobs, then the graph.
+pub struct Workflow<'c> {
+    /// The extractor's context: the revision's files and the definition's inputs.
+    pub cx: &'c Context,
+    /// The workflow file, relative to the repository (`inputs.workflowPath`), by [`PASS_WORKFLOW`].
+    pub path: String,
+    /// Whether the revision lacks the workflow (before it was added): later passes do nothing, and the extraction is
+    /// absent.
+    pub absent: bool,
+    /// The workflow as parsed, by [`PASS_WORKFLOW`].
+    pub document: Value,
+    /// What starts it: each event its `on` names, `{event, filters}` ([`job::events`]), by [`PASS_WORKFLOW`].
+    pub events: Vec<Value>,
+    /// Its jobs, by key, by [`PASS_JOBS`].
+    pub jobs: Vec<Job>,
+    /// The extraction's entities and relationships, by [`PASS_GRAPH`].
+    pub entities: Vec<Value>,
+    pub relationships: Vec<Value>,
+    /// The extraction's metadata: its source, the workflow and its limitations, by [`PASS_WORKFLOW`].
+    pub metadata: Map<String, Value>,
+}
+
+impl<'c> Workflow<'c> {
+    /// Nothing read yet, for `cx`.
+    pub fn new(cx: &'c Context) -> Self {
+        Workflow {
+            cx,
+            path: String::new(),
+            absent: false,
+            document: Value::Null,
+            events: Vec::new(),
+            jobs: Vec::new(),
+            entities: Vec::new(),
+            relationships: Vec::new(),
+            metadata: Map::new(),
+        }
+    }
+
+    /// [`PASS_WORKFLOW`]: reads `inputs.workflowPath`, parses the workflow and reads its events. Malformed YAML and
+    /// duplicate keys fail.
+    pub fn read(&mut self) -> Result<()> {
+        let cx = self.cx;
+        self.path = input(cx.definition(), WORKFLOW_PATH, None)?.to_owned();
+        self.metadata.insert("source".to_owned(), json!(SOURCE));
+        self.metadata.insert("workflow".to_owned(), json!(self.path));
+        self.metadata.insert("limitations".to_owned(), json!([LIMITATION]));
+        // A revision without the workflow (before it was added) has no jobs.
+        if !cx.subject_exists(&self.path)? {
+            self.absent = true;
+            return Ok(());
+        }
+        let yaml = cx.read_source(&self.path)?;
+        self.document = parse_yaml(&yaml, &self.path)?;
+        self.events = job::events(self.document.get("on").unwrap_or(&Value::Null));
+        Ok(())
+    }
+
+    /// [`PASS_JOBS`]: reads each job. A job that isn't a mapping, `needs` naming an expression or a job the workflow
+    /// doesn't declare, and `needs` that form a cycle fail, as a declared graph can't hold them.
+    pub fn read_jobs(&mut self) -> Result<()> {
+        if self.absent {
+            return Ok(());
+        }
+        let jobs = object(&self.document["jobs"], "workflow.jobs")?;
+        ensure!(!jobs.is_empty(), "Workflow {} declares no jobs", self.path);
+        let mut needs = BTreeMap::new();
+        for (id, job) in jobs {
+            object(job, &format!("jobs.{id}"))?;
+            let declared = match job.get("needs") {
+                None => vec![],
+                Some(Value::String(s)) => vec![s.clone()],
+                Some(v) => strings(v, &format!("jobs.{id}.needs"))?,
+            };
+            for dependency in &declared {
+                ensure!(
+                    !dependency.contains("${{"),
+                    "jobs.{id}.needs uses an expression, which a declared job graph cannot represent"
+                );
+                ensure!(
+                    jobs.contains_key(dependency),
+                    "jobs.{id}.needs names {dependency}, which the workflow does not declare"
+                );
+            }
+            needs.insert(id.as_str(), declared);
+        }
+        if let Some(cycle) = cycle(&needs) {
+            bail!("Workflow jobs form a needs cycle: {}", cycle.join(" → "));
+        }
+        let mut read = Vec::new();
+        for (id, job) in jobs {
+            let declaration = job.as_object().unwrap().clone();
+            // A name that only a run can spell (`Build on ${{ matrix.os }}`) leaves the job's key as its label, as Actions does.
+            let label = match declaration.get("name").and_then(Value::as_str) {
+                Some(name) if !expression::has_expression(name) => name.to_owned(),
+                _ => id.clone(),
+            };
+            read.push(Job {
+                id: id.clone(),
+                needs: needs[id.as_str()].clone(),
+                label,
+                data: job::details(&declaration),
+                declaration,
+            });
+        }
+        self.jobs = read;
+        Ok(())
+    }
+
+    /// [`PASS_GRAPH`]: draws a `trigger` entity for the workflow's events, which `triggers` every job that needs none,
+    /// one `job` entity per job, and a `precedes` relationship from each job to every job that needs it.
+    pub fn draw(&mut self) -> Result<()> {
+        if self.absent {
+            return Ok(());
+        }
+        let evidence = json!([{"kind": EVIDENCE_KIND, "source": self.path}]);
+        let trigger = key(&[TRIGGER, TRIGGER_KEY]);
+        if !self.events.is_empty() {
+            let label = self
+                .events
+                .iter()
+                .map(|event| event["event"].as_str().unwrap())
+                .collect::<Vec<_>>()
+                .join(", ");
+            let mut data = json!({"events": self.events});
+            if let Some(name) = self.document.get("name").and_then(Value::as_str) {
+                data["workflow"] = json!(name);
+            }
+            self.entities.push(
+                json!({"id": trigger, "kind": TRIGGER, "label": label, "confidence": "authoritative", "evidence": evidence, "data": data}),
+            );
+        }
+        for job in &self.jobs {
+            let id = key(&[JOB, &job.id]);
+            let mut entity =
+                json!({"id": id, "kind": JOB, "label": job.label, "confidence": "authoritative", "evidence": evidence});
+            if !job.data.is_empty() {
+                entity["data"] = Value::Object(job.data.clone());
+            }
+            self.entities.push(entity);
+            if job.needs.is_empty() && !self.events.is_empty() {
+                let mut edge = relationship(TRIGGERS, &trigger, &id);
+                edge["evidence"] = evidence.clone();
+                self.relationships.push(edge);
+            }
+            for dependency in &job.needs {
+                let mut edge = relationship(PRECEDES, &key(&[JOB, dependency]), &id);
+                edge["evidence"] = evidence.clone();
+                self.relationships.push(edge);
+            }
+        }
+        let mut seen = BTreeSet::new();
+        self.relationships
+            .retain(|edge| seen.insert(edge["id"].as_str().unwrap().to_owned()));
+        Ok(())
+    }
+
+    /// The extraction: the entities and relationships drawn, with the metadata.
+    pub fn extraction(self) -> Value {
+        extraction(SCHEMA, self.entities, self.relationships, Some(Value::Object(self.metadata)))
+    }
+}
+
+/// The extraction `passes` build from the revision `cx` examines.
+pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
+    let mut workflow = Workflow::new(cx);
+    for pass in &passes.0 {
+        pass.run(&mut workflow)?;
+    }
+    Ok(workflow.extraction())
+}
+
+/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// [`projections_extractor_sdk::main`]).
+pub fn main(passes: Passes) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+}
+
+/// One cycle among the jobs' `needs`, as job IDs from its first job back to it.
+fn cycle(needs: &BTreeMap<&str, Vec<String>>) -> Option<Vec<String>> {
+    #[derive(Clone, Copy, PartialEq)]
+    enum State {
+        Visiting,
+        Done,
+    }
+    fn visit<'a>(
+        job: &'a str,
+        needs: &'a BTreeMap<&str, Vec<String>>,
+        states: &mut BTreeMap<&'a str, State>,
+        path: &mut Vec<&'a str>,
+    ) -> Option<Vec<String>> {
+        match states.get(job) {
+            Some(State::Done) => return None,
+            Some(State::Visiting) => {
+                let start = path.iter().position(|j| *j == job).unwrap();
+                let mut cycle: Vec<String> = path[start..].iter().map(|j| (*j).to_owned()).collect();
+                cycle.push(job.to_owned());
+                return Some(cycle);
+            }
+            None => {}
+        }
+        states.insert(job, State::Visiting);
+        path.push(job);
+        for dependency in &needs[job] {
+            if let Some(cycle) = visit(dependency, needs, states, path) {
+                return Some(cycle);
+            }
+        }
+        path.pop();
+        states.insert(job, State::Done);
+        None
+    }
+    let mut states = BTreeMap::new();
+    needs.keys().find_map(|job| visit(job, needs, &mut states, &mut vec![]))
+}

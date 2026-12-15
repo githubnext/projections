@@ -1773,11 +1773,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-github-actions"
+version = "0.7.0-rc.1"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+]
+
+[[package]]
 name = "projections-extractor-github-actions-jobs"
 version = "0.7.0-rc.1"
 dependencies = [
  "anyhow",
  "projections-engine",
+ "projections-extractor-github-actions",
  "projections-extractor-sdk",
  "serde_json",
 ]

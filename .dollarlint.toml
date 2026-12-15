@@ -18,6 +18,7 @@ exclude = [
   "*.dump.json",
   "packages/extractors/cargo-dependencies/tests/fixtures/cargo-metadata.json",
   "packages/extractors/rust-public-api/tests/fixtures/minimal.json",
+  "packages/extractors/rust-public-api/tests/fixtures/rustdoc/*.json",
   "packages/extractors/nuget-dependencies/tests/fixtures/nuget/project.assets.json",
   "packages/extractors/rails-routes/tests/fixtures/expected/*.json",
   "packages/extractors/go-dependencies/tests/fixtures/**/go.mod.json",

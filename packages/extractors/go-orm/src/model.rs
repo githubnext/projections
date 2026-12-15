@@ -62,6 +62,9 @@ pub struct Model {
     pub table: String,
     /// Whether a `TableName()` method names the table, rather than the ORM's naming.
     pub named: bool,
+    /// The table as its `TableName()` or the ORM's naming names it, before any pass renames it: a `<name>_id` column
+    /// is linked to the table by this name too, so a team's naming strategy keeps the foreign keys inferred.
+    pub given: String,
     pub columns: Vec<Column>,
     pub indexes: Vec<Index>,
     pub associations: Vec<Association>,
@@ -260,6 +263,7 @@ impl Resolver<'_> {
             orm,
             table: String::new(),
             named: false,
+            given: String::new(),
             columns: Vec::new(),
             indexes: Vec::new(),
             associations: Vec::new(),
@@ -279,6 +283,7 @@ impl Resolver<'_> {
             &mut BTreeSet::new(),
         );
         model.table = self.table_name(key, orm, &mut model.named);
+        model.given = model.table.clone();
         // A model with no key tagged keys `id`.
         if !model.columns.iter().any(|column| column.primary_key)
             && let Some(column) = model.columns.iter_mut().find(|column| column.name == DEFAULT_KEY)

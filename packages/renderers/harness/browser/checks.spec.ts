@@ -58,6 +58,14 @@ function wrapsAtBefore(detail: string): boolean {
 }
 
 /**
+ * Whether `detail` says only that a signature breaks right before a `,` an inserted run starts with: the kit keeps the
+ * word before it whole as an inline block (`pk-token`), and WebKit breaks after an inline block before punctuation in
+ * the next element, where text alone wouldn't break.
+ */
+const breaksBeforeInsertedComma = (detail: string) =>
+  /^In the diff at [a-z ]+ width: pre\.api-signature\.pk-label breaks a line inside a word, at "[^"|]*\|, /u.test(detail)
+
+/**
  * Known failures of the built-in checks, each with its cause, or scoped to the details it explains. A listed check
  * must still fail, so fixing the renderer means removing its entry here.
  */
@@ -90,6 +98,13 @@ const knownIssues: Record<string, Partial<Record<CheckId, string | ScopedIssue>>
     'neutral-endpoints':
       'Every stage shares one card width, from the ranks of all of them: the arriving Refund table adds a rank, so at Before the cards are narrower than Before alone draws them and User.currentLicenseId wraps.',
     'extraction-status': databaseStatusRoom,
+  },
+  'api/laravel-helpdesk': {
+    'text-breaks': {
+      cause:
+        "A middleware group's signature gains `, append Illuminate\\Http\\Middleware\\AddLinkHeadersForPreloadedAssets`: in the diff its inserted run starts with the comma, after the kit's whole-word token for HandleInertiaRequests, and WebKit breaks between the token's inline block and the comma.",
+      waives: breaksBeforeInsertedComma,
+    },
   },
   'database/laravel-helpdesk': {
     'neutral-endpoints': {

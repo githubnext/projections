@@ -4,13 +4,14 @@ import {realpathSync} from 'node:fs'
 import {cp, mkdtemp, rm, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
-import test from 'node:test'
+import test, {type TestContext} from 'node:test'
 import {fileURLToPath} from 'node:url'
 import {
   analyze,
   defaults,
   exportId,
   extract,
+  failureOf,
   PASS_DECLARATIONS,
   PASS_ENTRIES,
   PASS_EXPORTS,
@@ -111,7 +112,8 @@ test('the default composition names its passes, and extensions keep to their own
   assert.deepEqual(owned.metadata?.owners, ['payments'])
 })
 
-test('an export left out before its declaration is read neither fails the extraction nor reaches it', async t => {
+/** A copy of the ledger whose generated client has an error, exported through the barrel and its own subpath too. */
+async function brokenClient(t: TestContext): Promise<string> {
   const root = await mkdtemp(path.join(tmpdir(), 'ledger-'))
   t.after(() => rm(root, {recursive: true, force: true}))
   await cp(fixture, root, {recursive: true})
@@ -119,11 +121,41 @@ test('an export left out before its declaration is read neither fails the extrac
     path.join(root, 'src/generated/client.ts'),
     '// @generated DO NOT EDIT.\nexport declare function createClient(baseUrl: string): MissingClient\n',
   )
+  await writeFile(
+    path.join(root, 'package.json'),
+    JSON.stringify({
+      name: PACKAGE,
+      private: true,
+      type: 'module',
+      exports: {'.': './src/index.ts', './accounts': './src/accounts.ts', './client': './src/generated/client.ts'},
+    }),
+  )
+  return root
+}
+
+test('an export left out before its declaration is read neither fails the extraction nor reaches it', async t => {
+  const root = await brokenClient(t)
   await assert.rejects(extractWith(defaults(), root), /didn't resolve|TypeScript reported/u)
   const extended = await extractWith(withConventions({}), root)
-  assert.ok(!extended.entities.some(entity => entity.id === exportId(PACKAGE, '.', 'createClient')))
-  // The error is in a file the API doesn't declare, so it is tolerated, as the built-in tolerates one in a test.
+  assert.ok(!extended.entities.some(entity => entity.label === 'createClient'))
+  // The error is in a file declaring none of the API, the `./client` entry point's included once its every export is
+  // left out, so it is tolerated, as the built-in tolerates one in a test.
   assert.equal(extended.warnings?.length, 1)
+})
+
+test("an extension's failing pass fails the extraction as it threw, though the project has tolerated errors", async t => {
+  const root = await brokenClient(t)
+  const failing = withConventions({}).after(PASS_MEMBERS, {
+    name: 'owners',
+    run() {
+      throw new Error('No owner for Ledger')
+    },
+  })
+  await assert.rejects(extractWith(failing, root), (error: unknown) => {
+    assert.ok(error instanceof Error && error.message === 'Pass "owners" failed')
+    assert.equal(failureOf(error).summary, 'No owner for Ledger')
+    return true
+  })
 })
 
 test('extract runs the default composition over the definition, as the built-in does', async () => {
@@ -180,4 +212,22 @@ await main()`,
   assert.notEqual(failed.status, 0)
   assert.ok('failure' in failed.output, failed.stderr)
   assert.match(JSON.stringify(failed.output), /not both/u)
+})
+
+test('main reads entry point patterns as the extractor matches them to tell whether the API is in the revision', () => {
+  const absent = runExtractor(
+    `import {main} from '@githubnext/projections-sdk/extractors/typescript-public-api'
+await main(() => { throw new Error('An absent project must not compose passes') })`,
+    {entrypoints: {'./*': 'lib/*.ts'}},
+  )
+  assert.equal(absent.status, 0, absent.stderr)
+  assert.ok('presence' in absent.output && absent.output.presence === 'absent')
+  const present = runExtractor(
+    `import {main} from '@githubnext/projections-sdk/extractors/typescript-public-api'
+await main()`,
+    {entrypoints: {'.': 'src/missing.ts', './*': 'src/*.ts'}},
+  )
+  // Present, so read: the missing source then fails, as a composition doesn't leave it out as the built-in does.
+  assert.ok(!('presence' in present.output), present.stderr)
+  assert.ok('failure' in present.output, present.stderr)
 })

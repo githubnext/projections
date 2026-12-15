@@ -72,7 +72,7 @@ const exports: ApiPass = {
 
 /**
  * Every name the entry points export, in their order, with the symbols spelled by name in signatures (`api.exported`
- * and `api.qualified`), which they set.
+ * and `api.qualified`), which they set, and the entry points that export any (`api.listed`).
  */
 export function exportsOf(api: Api): Export[] {
   const {project} = api.analysis
@@ -82,7 +82,9 @@ export function exportsOf(api: Api): Export[] {
   const reports = wildcardReporters(project, api.entries)
   return api.entries.flatMap(entry => {
     const {checker} = entrySource(project, entry)
-    return checker.getExportsOfModule(entryModule(project, entry)).map((alias): Export => {
+    const aliases = checker.getExportsOfModule(entryModule(project, entry))
+    if (aliases.length) api.listed.add(entry)
+    return aliases.map((alias): Export => {
       const symbol = resolve(checker, alias)
       const declaration = symbol?.valueDeclaration ?? symbol?.declarations?.[0]
       return {
@@ -166,6 +168,14 @@ export function defaults(_options: Options = {}): Passes<Api> {
 
 const OWN = new Set([PASS_ENTRIES, PASS_EXPORTS, PASS_DECLARATIONS, PASS_MEMBERS])
 
+/** A failure of an extension's pass, which names the pass and keeps what it threw as its cause. */
+class PassFailure extends Error {
+  constructor(name: string, cause: unknown) {
+    super(`Pass ${JSON.stringify(name)} failed`, {cause})
+    this.name = 'PassFailure'
+  }
+}
+
 /**
  * Run each pass in order. A failure of the built-in's own passes is the extraction's failure as it is; another pass's
  * names the pass.
@@ -176,19 +186,20 @@ async function runPasses(flow: ApiFlow, passes: Passes<Api>): Promise<void> {
       await pass.run(flow)
     } catch (error) {
       if (OWN.has(pass.name)) throw error
-      throw new Error(`Pass ${JSON.stringify(pass.name)} failed`, {cause: error})
+      throw new PassFailure(pass.name, error)
     }
   }
   flow.finish()
 }
 
 /**
- * What the compiler reported explains most failures to find the API: such a failure is reported as the analysis
- * failure it is, with why the API couldn't be found ahead of its explanation.
+ * What the compiler reported explains most failures of the built-in's passes to find the API: such a failure is
+ * reported as the analysis failure it is, with why the API couldn't be found ahead of its explanation. An extension's
+ * pass fails as it threw.
  */
 function failed(analysis: Analysis, error: unknown): unknown {
   const {project, scoped} = analysis
-  if (!project.errors.length || !(error instanceof Error)) return error
+  if (!project.errors.length || !(error instanceof Error) || error instanceof PassFailure) return error
   const failure = analysisFailure(project, project.errors, scoped)
   return new ExtractorFailure(failure.summary, failure.first, `${error.message}\n${failure.message}`, {cause: error})
 }
@@ -204,8 +215,10 @@ function judged(api: Api, flow: ApiFlow): Warned<Extraction> {
   const entities = sort([...drawn, ...flow.graph.entities()])
   const relationships = sort([...api.relationships(), ...flow.graph.relationships()])
   const relative = (file: string): string => slash(path.relative(project.root, native(file)))
+  // An entry point whose every export a pass left out declares none of the API.
+  const kept = new Set(api.exports.map(item => item.entry))
   const declaring = new Set([
-    ...api.entries.map(entry => relative(entry.file)),
+    ...api.entries.filter(entry => kept.has(entry) || !api.listed.has(entry)).map(entry => relative(entry.file)),
     ...drawn.flatMap(entity => (entity.evidence ?? []).map(item => item.source)),
     ...[...api.named()].map(relative),
   ])

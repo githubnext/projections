@@ -70,23 +70,46 @@ export function pinApiOutput(file: string): void {
   })
 }
 
+/** The host directories a run may name, each with the placeholder that stands for it. */
+const hostDirectories: readonly (readonly [string, string])[] = [
+  [fixtures, '<fixtures>/'],
+  [`${tmpdir()}${path.sep}`, '<tmp>/'],
+]
+
+/** A host directory and the rest of the path it starts, up to a space or a quote. */
+const hostPath = (directory: string): RegExp => new RegExp(`${directory.replaceAll(/[\\^$.*+?()[\]{}|]/gu, '\\$&')}[^\\s'"\x60]*`, 'gu')
+
 /**
  * Host paths a run may name, as placeholders: the fixtures' random directories and the system's temporary directory
- * differ from run to run.
+ * differ from run to run, and a path below one is written with `/`, whatever the platform's separator.
  */
 function placeless(text: string): string {
-  return text
-    .replaceAll(fixtures, '<fixtures>/')
-    .replaceAll(tmpdir(), '<tmp>')
-    .replaceAll(/\.(run|checkout|toolchain)-[\w-]+/gu, '.$1-<id>')
+  let placed = text
+  for (const [directory, placeholder] of hostDirectories) {
+    placed = placed.replaceAll(hostPath(directory), found => `${placeholder}${found.slice(directory.length).replaceAll('\\', '/')}`)
+  }
+  return placed.replaceAll(/\.(run|checkout|toolchain)-[\w-]+/gu, '.$1-<id>')
 }
 
-function parsed(stdout: string): unknown {
-  try {
-    return JSON.parse(stdout)
-  } catch {
-    return stdout
+/** `value` with every string in it `placeless`. */
+function placelessJson(value: unknown): unknown {
+  if (typeof value === 'string') return placeless(value)
+  if (Array.isArray(value)) return value.map(placelessJson)
+  if (typeof value === 'object' && value !== null) {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [placeless(key), placelessJson(item)]))
   }
+  return value
+}
+
+/** The helper's stdout, parsed before host paths are placed, so a JSON-escaped path is read as the path it is. */
+function parsed(stdout: string): unknown {
+  let value: unknown
+  try {
+    value = JSON.parse(stdout)
+  } catch {
+    return placeless(stdout)
+  }
+  return placelessJson(value)
 }
 
 /** The runs a golden file holds. */
@@ -114,7 +137,7 @@ export async function checkApiOutput(result: {status: number | null; stdout: str
   if (!current) return
   const golden = goldenFile(current.file, current.name)
   const index = current.runs++
-  const run: Run = {status: result.status, stdout: parsed(placeless(result.stdout)), stderr: placeless(result.stderr)}
+  const run: Run = {status: result.status, stdout: parsed(result.stdout), stderr: placeless(result.stderr)}
   if (update) {
     const runs = written.get(golden) ?? []
     runs[index] = run

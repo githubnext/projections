@@ -3,6 +3,8 @@
 // `main`, which runs a composition as a custom extractor. Node only. The library uses the examined project's own
 // `typescript`, loaded from its checkout, as the built-in does; installing `typescript` adds its types.
 import {realpathSync} from 'node:fs'
+import path from 'node:path'
+import {patternMatches} from '@githubnext/projections-typescript-support/api'
 import {
   defaults,
   emptyExtraction,
@@ -21,7 +23,7 @@ import {reportFailure} from './failure.ts'
 
 export * from './typescript-public-api/library.ts'
 
-/** The paths the definition's inputs declare: its tsconfigs and its entry points' sources, but patterns. */
+/** The paths the definition's inputs declare: its tsconfigs and its entry points' sources and patterns. */
 function declared(request: Request): string[] {
   const {tsconfig, tsconfigs, entrypoints} = request.inputs
   const paths = (value: Json | undefined): Json[] => {
@@ -29,16 +31,25 @@ function declared(request: Request): string[] {
     if (typeof value === 'object' && value !== null) return Object.values(value).flatMap(paths)
     return value === undefined ? [] : [value]
   }
-  return [tsconfig, tsconfigs, entrypoints]
-    .flatMap(paths)
-    .filter((value): value is string => typeof value === 'string' && !value.includes('*'))
+  return [tsconfig, tsconfigs, entrypoints].flatMap(paths).filter((value): value is string => typeof value === 'string')
+}
+
+/**
+ * Whether a declared path is in the revision: a path as an anchor of the subject, and an entry point pattern
+ * (`src/*.ts`) when it matches one of its files as the extractor matches it, Node's subpath patterns (every `*` the
+ * same text, which may span directories), a declaration counting through the module it declares.
+ */
+function inRevision(request: Request, declaredPath: string): boolean {
+  if (!declaredPath.includes('*')) return request.subjectExists(declaredPath)
+  const pattern = path.posix.normalize(declaredPath).replace(/^\.\//u, '')
+  return patternMatches(pattern, request.files()).length > 0
 }
 
 /**
  * Run a composition of typescript-public-api's passes as a custom extractor: read the request on stdin, extract, and
  * write the extraction (with its warnings) to stdout, or the failure report. `compose` gets the definition's options
  * and returns the passes; by default, the built-in's. It takes the built-in's inputs. A revision with none of the
- * declared tsconfigs and entry point sources (one before they were added) gives an empty extraction with absent
+ * declared tsconfigs, entry point sources and patterns (one before they were added) gives an empty extraction with absent
  * presence, without loading the project's compiler; the built-in also leaves out the ones a revision lacks of several,
  * and reads a group that runs out of memory one package at a time, which a composition doesn't.
  */
@@ -46,7 +57,9 @@ export async function main(compose: (options: Options) => Passes<Api> = defaults
   try {
     const request = readRequest()
     const paths = declared(request)
-    if (paths.length && !paths.some(file => request.subjectExists(file))) {
+    // Every declared path is checked, so the anchors list each one the revision lacks.
+    const found = paths.filter(file => inRevision(request, file))
+    if (paths.length && !found.length) {
       const {protocolVersion: _version, ...fields} = emptyExtraction()
       result({...fields, presence: 'absent'})
       return

@@ -85,6 +85,11 @@ export class Api {
   exported = new Set<ts.Symbol>()
   /** Exported namespaces' members, by their namespace's name (`API.Left`). */
   qualified = new Map<ts.Symbol, string>()
+  /**
+   * The entry points `exports` listed any export of. One a pass then left every export of out of `exports` declares
+   * none of the API, so an error in its file doesn't fail the extraction.
+   */
+  readonly listed = new Set<Entry>()
   private readonly nodes = new Map<string, Entity>()
   private readonly edges: Relationship[] = []
   private readonly drawn = new Map<string, Declaration>()

@@ -84,13 +84,23 @@ manifest ([saved documents](../../contracts/saved-documents.md#ci-artifacts)).
 - **Outside values** are anything else: values a tool or a running application
   reads from state, the environment, user secrets, a credential store, a cloud
   API or the network, and free text a process prints.
-- **A tool marks a value** when its own model classifies it. Terraform's
-  `sensitive` and `*_sensitive` trees, .NET's configuration provider for each
-  key, Spring's property source for each property, and what-if's change types,
-  which say which properties a deployment sets and which the service does, are
-  all markings. A tool that classifies every value it returns (Terraform's
-  provider schemas declare each attribute's sensitivity) marks the unmarked ones
-  safe. A tool with no such model (a process's output) marks nothing.
+- **A tool marks a value** when its own model classifies it. Markings come in
+  two directions, and only one of them clears a value:
+  - A **sensitivity marking** says a value is secret: Terraform's `sensitive`
+    and `*_sensitive` trees, .NET's configuration provider for each key,
+    Spring's property source for each property. It withholds what it marks, and
+    says nothing about the rest: an unmarked outside value is still
+    unclassified. Terraform's providers leave a Lambda function's environment
+    variables unmarked, for one.
+  - A **provenance marking** says where a value came from, and a value the tool
+    traces to the repository is a repository value: Terraform's `configuration`
+    block names the attributes the configuration sets, and what-if's `delta`
+    names the properties a deployment sets.
+
+  An outside value that neither traces to the repository nor is a typed field is
+  unclassified, and rule 2 withholds it unless the definition discloses it. A
+  tool with no model at all (a process's output) marks nothing.
+
 - **A typed field** is one whose meaning the tool documents and that can't hold
   a secret by construction: a package version, a resource type, a CLR type name.
   Copying typed fields is an allowlist, so a resolved version from a registry is
@@ -171,16 +181,35 @@ name places (`PATH`, `HOME`, `JAVA_HOME`, `TF_DATA_DIR`) aren't secret and
 aren't marked. Since the runner passes only the variables a definition declares,
 that's a short list.
 
-The SDK uses it in three places, so no built-in has to remember:
+### The boundary
 
-- **Failure text.** `Failure::said()`, which copies up to 3 KiB of a failed
-  tool's stderr or stdout into the error, passes it through `text()`. So do
-  `fail` and `warn`.
-- **The write.** `main` replaces every marked value in the finished extraction
-  before writing it: a last line for values that got through a field nobody
-  thought of. It applies marks only, never the name rule, because which keys are
-  names is the built-in's to say.
-- **Opt-in.** Outside values a definition [discloses](#opting-in) aren't marked.
+Everything an extractor process writes passes one boundary in the SDK's `main`
+and `serve`, so no built-in has to remember, and it uses every mark the run
+learned by the time it writes, not only those known when the text was made:
+
+- **The extraction.** Every marked value in the finished extraction is replaced:
+  a last line for values that got through a field nobody thought of. It applies
+  marks only, never the name rule, because which keys are names is the
+  built-in's to say.
+- **The failure report and the error.** These are what a runner turns into the
+  diagnostics a CI artifact's manifest keeps, so they hold only what the
+  extractor wrote itself (`fail`, `warn`, `Failed`) and structured fields it
+  parsed from a tool's output (a file, a line, an error code, one compiler
+  message), each through `text()`. A tool's raw text isn't one of them:
+  `Failure::said()`, which copies up to 3 KiB of a failed tool's stderr into the
+  error today, stops being part of the error unless the definition discloses
+  `diagnostics`. An unlabeled credential can match no mark and no pattern, so
+  masking alone can't clear free text a process printed.
+- **Stderr.** The diagnostics buffer (`Context::diagnose`, which `run` fills
+  with every tool's stderr and `serve` writes out) still carries the raw text,
+  because the run's log is where someone debugging a failure reads it. It passes
+  through `text()` with all marks on the way out. The log stays on the machine
+  or in the CI job's log, where GitHub Actions also masks the job's registered
+  secrets, and never goes into an artifact: the runner takes an artifact's
+  diagnostics from the failure report, which an SDK extractor always writes.
+
+Outside values a definition [discloses](#opting-in) aren't marked, and their
+kinds' text isn't withheld.
 
 ### Extending it with a pass
 
@@ -259,13 +288,26 @@ outside value it wants and why:
 }
 ```
 
-- **Kinds are declared by the extractor.** A built-in's descriptor lists the
-  kinds of outside value it can emit (`terraform-infrastructure`: `state`;
-  `azure-what-if`: `live`; `efcore-schema`: `configuration`), each with a
-  sentence saying what it covers. `projections extractor view <id>` lists them.
-  A built-in that emits no outside values declares none, and a `disclose` for it
-  is an invalid definition, as is an undeclared kind. A custom extractor reads
-  any kind from `Context::discloses(kind)`, since the CLI can't know its kinds.
+- **Kinds are one shared vocabulary**, the same names the [canaries](#canaries)
+  use:
+
+  | Kind          | Covers                                                                                                               |
+  | ------------- | -------------------------------------------------------------------------------------------------------------------- |
+  | `environment` | The values of the environment variables the runner passes.                                                           |
+  | `tool`        | What a process prints on stdout as its result.                                                                       |
+  | `diagnostics` | What a process prints on stderr or in a failure, copied into the extraction's failure report.                        |
+  | `state`       | State and live APIs: Terraform state and refresh, ARM's live resources, a registry's or a cloud's answers.           |
+  | `application` | What a running application reads: its configuration providers, user secrets, settings computed from the environment. |
+
+  A built-in's descriptor lists the kinds it can emit, each with a sentence
+  saying what that means for it (`terraform-infrastructure`: `state`,
+  `diagnostics`; `azure-what-if`: `state`, `diagnostics`; `efcore-schema`:
+  `application`, `diagnostics`). `projections extractor view <id>` lists them. A
+  built-in that emits no outside values declares none, and a `disclose` for it,
+  or for a kind it doesn't declare, is an invalid definition. A custom extractor
+  reads any kind from `Context::discloses(kind)`, since the CLI can't know what
+  it emits.
+
 - **The reason is required** and non-empty. `projections check` prints each
   disclosure, and the CI artifact manifest records the projection's disclosed
   kinds, so a hosted view can say "this projection shows values from outside the
@@ -284,9 +326,9 @@ custom extractors.
 
 `command-output` is the one built-in whose subject is outside values by
 definition: the command's output is what the definition asks for. Naming the
-command is the opt-in for its stdout. Its output still passes through `text()`,
-so the environment's secrets and URL credentials are withheld unless the
-definition also discloses `environment`.
+command is the opt-in for its stdout (`tool`), not for anything else. Its output
+still passes through `text()`, so the environment's secrets and URL credentials
+are withheld unless the definition also discloses `environment`.
 
 ## The canary check
 
@@ -298,15 +340,20 @@ mustn't be. The SDKs' testing modules
 (`projections_extractor_sdk::testing::canaries`, and the equivalents in the
 TypeScript and Go testing entries) give each kind a canary and look for each in
 every encoding an extractor could plausibly produce: as written, JSON-escaped,
-percent-encoded, base64 (standard and URL-safe), and its SHA-256 in hex, whole
-and as any 12-character prefix, since an unsalted digest of a short secret can
-be reversed by guessing.
+percent-encoded, base64 (standard and URL-safe), hex of its bytes (as
+`django-schema` serializes a binary default), and its SHA-256 in hex, whole and
+as any 12-character prefix, since an unsalted digest of a short secret can be
+reversed by guessing.
+
+The kinds are `committed` plus the [disclosure kinds](#opting-in), so a
+built-in's canaries and its declared kinds use the same names:
 
 | Kind          | Planted                                                                                                                      |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `committed`   | In a fixture file, under a secret-sounding name, in a URL's user information, and in any object that holds secrets by type.  |
 | `environment` | In a declared environment variable with a secret-sounding name, through the test context's environment.                      |
-| `tool`        | In a stub tool's output: in a field the extractor reads, and on stderr in a failing run.                                     |
+| `tool`        | In a stub tool's stdout, in a field the extractor reads.                                                                     |
+| `diagnostics` | On a stub tool's stderr, in a run that succeeds and in one that fails.                                                       |
 | `state`       | In state or a live API's response: marked sensitive, unmarked, and copied into an unmarked attribute.                        |
 | `application` | Where the running application reads it: user secrets, environment configuration. Native suites only, since the app must run. |
 
@@ -332,14 +379,14 @@ test and the kinds it covers:
 ```yaml
 canaries:
   test: packages/extractors/terraform-plan/tests/canaries.rs
-  kinds: [committed, environment, tool, state]
+  kinds: [committed, environment, tool, diagnostics, state]
 ```
 
 `npm run check:built-ins` requires one for every built-in extractor, and that
-the kinds include every kind the built-in's descriptor declares it can emit plus
-`committed`, and `tool` for any built-in that runs a program. Built-ins without
-one are listed under a new `canaries-pending`, a ratchet like `pending`: it only
-shrinks, and a new built-in has canaries from the start.
+its kinds include `committed`, every kind the built-in's descriptor declares,
+and `tool` and `diagnostics` for any built-in that runs a program. Built-ins
+without one are listed under a new `canaries-pending`, a ratchet like `pending`:
+it only shrinks, and a new built-in has canaries from the start.
 
 Tests that need a toolchain (`application`, and real Terraform or `dotnet`) run
 in the opt-in native suites that already pin those toolchains. Every built-in
@@ -356,8 +403,12 @@ recommends the SDK's canary helpers for the extractor's own tests.
 
 ## Documentation
 
-When phase 1 lands, the security guide gets this section after Layer 6 and a row
-per responsibility in its table:
+This is the section the security guide ends up with, after Layer 6, and the rows
+its responsibilities table gains. It's the target, not phase 1's text: each
+phase adds the sentences and rows it makes true, so the guide never promises a
+protection before it exists. Phase 1 adds the shared rule for committed secrets
+and the environment's values; phase 2 the testing claim; phase 3 outside values,
+failure text and `disclose`; phase 5 the custom extractor check.
 
 > ## What extractions may contain
 >
@@ -408,39 +459,42 @@ library a decomposed built-in composes is named where it differs. Severity:
 
 - **Tool failure text.** `Failure::said()` copies the last 3 KiB of a failed
   tool's stderr (or stdout) into the error, which becomes the artifact
-  manifest's diagnostics. Every built-in that runs a program inherits it.
-  Package managers and compilers print feed URLs, and a running application
-  prints whatever it likes. Medium on its own, and part of each High below. Fix:
-  `text()` in the SDK, once (phase 1).
+  manifest's diagnostics, and `run` copies every tool's stderr into the
+  diagnostics buffer `serve` writes. Every built-in that runs a program inherits
+  both. Package managers and compilers print feed URLs, and a running
+  application prints whatever it likes. Medium on its own, and part of each High
+  below. Fix: [the boundary](#the-boundary), in the SDK, once: `text()` over
+  everything in phase 1, raw tool text out of failure reports in phase 3.
 - **Five rules, soon six.** Replace each with `Redaction` (phase 1).
 
 ### High
 
-| Built-in                                      | Values it can emit                                                                                               | From outside                                                                                                                     | Current handling                                                        | Gap                                                                                                                                | Fix                                                                                                                                                                                                                                                                                                                                                                |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `terraform-infrastructure` (`terraform-plan`) | Every attribute value of every planned resource, before and after                                                | Yes: `terraform plan` reads remote state and refreshes it; a committed plan or state JSON carries it too                         | Terraform's sensitive markings, and unmarked copies of marked values    | Attributes providers don't mark (a Lambda function's environment variables, rendered user data) are copied as they are             | Keep the marking (`mark_tree`); add the name rule over attribute paths and URL credentials; `state` canaries; `disclose: state` to see unmarked live values the template doesn't set                                                                                                                                                                               |
-| `azure-what-if`                               | Resource properties, tags, SKU, location, IDs                                                                    | Yes: ARM returns each resource's live state; what-if runs `az`                                                                   | Its own name rule; template expressions read `(known after deployment)` | ARM marks no property sensitive, so live values under innocent names are copied                                                    | Use what-if's own signals: a property's value is shown where `delta` lists it (the deployment sets it) or the compiled template sets it; values only in `before`, properties marked `NoEffect` (read-only, set by the service) and resources marked `Ignore` (in scope, not in the template) show no values unless `disclose: live`; shared name rule for the rest |
-| `command-output`                              | The command's whole stdout                                                                                       | Yes: by definition                                                                                                               | Size and control-character checks                                       | Environment secrets and URL credentials are copied                                                                                 | Naming the command is the opt-in; `text()` over stdout; environment marks; `tool` canaries                                                                                                                                                                                                                                                                         |
-| `django-schema`                               | Column `default` and `dbDefault` as the imported model evaluates them, field options, `backend`, limitation text | Yes: it imports the settings module, which reads the environment; a default can be `os.environ[...]`                             | None                                                                    | Evaluated defaults and exception text (`type: message`) can hold environment values                                                | Helper marks the values of settings with secret-sounding names (`SECRET_KEY`, each database's `PASSWORD`) and the environment's; `backend` stays (a dotted module name); `application` canaries                                                                                                                                                                    |
-| `efcore-schema`                               | Column `defaultValue`, `defaultValueSql`, computed SQL, comments, index filters, check SQL                       | Yes: it runs the app host or a design-time factory in `Development`, with user secrets readable                                  | Failure text loses URL credentials                                      | Model values computed from configuration, and exception text, are copied                                                           | Helper marks every configuration value whose provider isn't a file in the repository (user secrets, environment, command line, key vaults); `disclose: configuration`; the runtime convention facts stay structural (see below)                                                                                                                                    |
-| `dotnet-di`                                   | Type names, lifetimes, factory names, keyed-service keys                                                         | Yes: same host, same environment                                                                                                 | A typed allowlist; failure text loses URL credentials                   | A keyed-service key is serialized from the runtime object, which can come from configuration; exception messages reach diagnostics | The same configuration marks; keys pass through `value()`; `text()` over failures                                                                                                                                                                                                                                                                                  |
-| `spring-di`                                   | Bean names and types, annotation attributes, condition report messages                                           | Yes: it builds and starts the application context                                                                                | None                                                                    | Condition messages are free text the running framework writes from its environment; exception messages reach diagnostics           | Helper marks properties from property sources that aren't repository resources (system environment, system properties, config trees, vaults); `text()` over condition messages and failures                                                                                                                                                                        |
-| `nestjs-di`                                   | Modules, provider tokens, injection links                                                                        | Yes: it loads the application, running its decorators and module factories                                                       | A typed allowlist                                                       | The application's errors reach diagnostics; string tokens are copied                                                               | Environment marks; `text()` over failures (TypeScript SDK)                                                                                                                                                                                                                                                                                                         |
-| `swift-package-dependencies`                  | Package URLs, requirements, pins                                                                                 | Yes, with `dump-package`: SwiftPM evaluates `Package.swift`, which can read the environment (a token in a private package's URL) | None                                                                    | Package URLs are copied with their credentials                                                                                     | `without_credentials` on every package URL; environment marks                                                                                                                                                                                                                                                                                                      |
+| Built-in                                      | Values it can emit                                                                                               | From outside                                                                                                                     | Current handling                                                        | Gap                                                                                                                                | Fix                                                                                                                                                                                                                                                                                                                                                                 |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `terraform-infrastructure` (`terraform-plan`) | Every attribute value of every planned resource, before and after                                                | Yes: `terraform plan` reads remote state and refreshes it; a committed plan or state JSON carries it too                         | Terraform's sensitive markings, and unmarked copies of marked values    | Attributes providers don't mark (a Lambda function's environment variables, rendered user data) are copied as they are             | Use Terraform's provenance: values of attributes the plan's `configuration` sets are repository values; values only state or refresh supply (provider-computed attributes, `prior_state`) are withheld unless `disclose: state`. Keep the sensitivity marking (`mark_tree`) over both, add the name rule over attribute paths and URL credentials; `state` canaries |
+| `azure-what-if`                               | Resource properties, tags, SKU, location, IDs                                                                    | Yes: ARM returns each resource's live state; what-if runs `az`                                                                   | Its own name rule; template expressions read `(known after deployment)` | ARM marks no property sensitive, so live values under innocent names are copied                                                    | Use what-if's own signals: a property's value is shown where `delta` lists it (the deployment sets it) or the compiled template sets it; values only in `before`, properties marked `NoEffect` (read-only, set by the service) and resources marked `Ignore` (in scope, not in the template) show no values unless `disclose: state`; shared name rule for the rest |
+| `command-output`                              | The command's whole stdout                                                                                       | Yes: by definition                                                                                                               | Size and control-character checks                                       | Environment secrets and URL credentials are copied                                                                                 | Naming the command is the opt-in; `text()` over stdout; environment marks; `tool` canaries                                                                                                                                                                                                                                                                          |
+| `django-schema`                               | Column `default` and `dbDefault` as the imported model evaluates them, field options, `backend`, limitation text | Yes: it imports the settings module, which reads the environment; a default can be `os.environ[...]`                             | None                                                                    | Evaluated defaults and exception text (`type: message`) can hold environment values                                                | Helper marks the values of settings with secret-sounding names (`SECRET_KEY`, each database's `PASSWORD`) and the environment's; `backend` stays (a dotted module name); `application` canaries                                                                                                                                                                     |
+| `efcore-schema`                               | Column `defaultValue`, `defaultValueSql`, computed SQL, comments, index filters, check SQL                       | Yes: it runs the app host or a design-time factory in `Development`, with user secrets readable                                  | Failure text loses URL credentials                                      | Model values computed from configuration, and exception text, are copied                                                           | Helper marks every configuration value whose provider isn't a file in the repository (user secrets, environment, command line, key vaults); `disclose: application`; the runtime convention facts stay structural (see below)                                                                                                                                       |
+| `dotnet-di`                                   | Type names, lifetimes, factory names, keyed-service keys                                                         | Yes: same host, same environment                                                                                                 | A typed allowlist; failure text loses URL credentials                   | A keyed-service key is serialized from the runtime object, which can come from configuration; exception messages reach diagnostics | The same configuration marks; keys pass through `value()`; `text()` over failures                                                                                                                                                                                                                                                                                   |
+| `spring-di`                                   | Bean names and types, annotation attributes, condition report messages                                           | Yes: it builds and starts the application context                                                                                | None                                                                    | Condition messages are free text the running framework writes from its environment; exception messages reach diagnostics           | Helper marks properties from property sources that aren't repository resources (system environment, system properties, config trees, vaults); `text()` over condition messages and failures                                                                                                                                                                         |
+| `nestjs-di`                                   | Modules, provider tokens, injection links                                                                        | Yes: it loads the application, running its decorators and module factories                                                       | A typed allowlist                                                       | The application's errors reach diagnostics; string tokens are copied                                                               | Environment marks; `text()` over failures (TypeScript SDK)                                                                                                                                                                                                                                                                                                          |
+| `swift-package-dependencies`                  | Package URLs, requirements, pins                                                                                 | Yes, with `dump-package`: SwiftPM evaluates `Package.swift`, which can read the environment (a token in a private package's URL) | None                                                                    | Package URLs are copied with their credentials                                                                                     | `without_credentials` on every package URL; environment marks                                                                                                                                                                                                                                                                                                       |
 
 ### Medium
 
-| Built-in                                        | Values it can emit                                                                                  | Current handling                                                                | Gap                                                                                                         | Fix                                                                            |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `terraform-modules` (`terraform-configuration`) | Arguments as written, variable defaults, module `source`                                            | Public name rule, replaceable by a pass; sensitive variables' defaults withheld | A module `source` (`git::https://user:token@…`) and URLs in other arguments keep their credentials          | `Redaction`, keeping the pass; URL rule; `committed` canaries                  |
-| `cargo-dependencies`                            | Names, versions, `source` strings                                                                   | None                                                                            | Git sources keep their credentials; `cargo metadata` reports registries from the user's Cargo configuration | `without_credentials` on sources; versions and registry names are typed fields |
-| `bundler-dependencies`                          | Versions, `source` remotes, Git options                                                             | None                                                                            | Remotes keep their credentials                                                                              | `without_credentials`                                                          |
-| `composer-dependencies`                         | Requirements, versions, source and dist references                                                  | None                                                                            | Source URLs keep their credentials                                                                          | `without_credentials`                                                          |
-| `go-dependencies`                               | Module paths, versions, `replace` targets                                                           | None                                                                            | A replacement URL keeps its credentials                                                                     | `without_credentials`                                                          |
-| `mix-dependencies`                              | Requirements, versions, Git URLs                                                                    | Unreadable code-written options are left out                                    | Git URLs keep their credentials                                                                             | `without_credentials`                                                          |
-| `python-dependencies`                           | Specifiers, markers, locked sources, skipped requirement lines                                      | None                                                                            | A lockfile's source and a skipped line (`--extra-index-url https://user:token@…`) keep their credentials    | `without_credentials` on sources; `text()` on skipped lines                    |
-| `github-agentic-workflows`                      | Recognized settings, secret names, and every unrecognized front matter value (`unrecognizedValues`) | Secret names, never values, for references                                      | An unrecognized field's value is copied whole, whatever it holds                                            | Allowlist: keep unrecognized field names, pass values through `json()`         |
-| `go-request-flows` (`sdk-go`)                   | Route paths, hosts and services from string constants, flag keys                                    | Function bodies are digested, not copied                                        | A URL constant keeps its credentials                                                                        | `WithoutCredentials` in the Go SDK                                             |
+| Built-in                                        | Values it can emit                                                                                                       | Current handling                                                                | Gap                                                                                                         | Fix                                                                            |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `terraform-modules` (`terraform-configuration`) | Arguments as written, variable defaults, module `source`                                                                 | Public name rule, replaceable by a pass; sensitive variables' defaults withheld | A module `source` (`git::https://user:token@…`) and URLs in other arguments keep their credentials          | `Redaction`, keeping the pass; URL rule; `committed` canaries                  |
+| `cargo-dependencies`                            | Names, versions, `source` strings                                                                                        | None                                                                            | Git sources keep their credentials; `cargo metadata` reports registries from the user's Cargo configuration | `without_credentials` on sources; versions and registry names are typed fields |
+| `bundler-dependencies`                          | Versions, `source` remotes, Git options                                                                                  | None                                                                            | Remotes keep their credentials                                                                              | `without_credentials`                                                          |
+| `composer-dependencies`                         | Requirements, versions, source and dist references                                                                       | None                                                                            | Source URLs keep their credentials                                                                          | `without_credentials`                                                          |
+| `go-dependencies`                               | Module paths, versions, `replace` targets                                                                                | None                                                                            | A replacement URL keeps its credentials                                                                     | `without_credentials`                                                          |
+| `mix-dependencies`                              | Requirements, versions, Git URLs                                                                                         | Unreadable code-written options are left out                                    | Git URLs keep their credentials                                                                             | `without_credentials`                                                          |
+| `python-dependencies`                           | Specifiers, markers, locked sources, skipped requirement lines                                                           | None                                                                            | A lockfile's source and a skipped line (`--extra-index-url https://user:token@…`) keep their credentials    | `without_credentials` on sources; `text()` on skipped lines                    |
+| `workspace-dependencies`                        | Dependency specifiers as written (`data.version` and the relationship's label), registry origins, integrity fingerprints | Registries reduced to scheme and host; integrity hashes to a fingerprint        | A specifier (`git+https://user:token@example.test/repo.git`) keeps its credentials                          | `without_credentials` on specifiers; `committed` canaries                      |
+| `github-agentic-workflows`                      | Recognized settings, secret names, and every unrecognized front matter value (`unrecognizedValues`)                      | Secret names, never values, for references                                      | An unrecognized field's value is copied whole, whatever it holds                                            | Allowlist: keep unrecognized field names, pass values through `json()`         |
+| `go-request-flows` (`sdk-go`)                   | Route paths, hosts and services from string constants, flag keys                                                         | Function bodies are digested, not copied                                        | A URL constant keeps its credentials                                                                        | `WithoutCredentials` in the Go SDK                                             |
 
 ### Low
 
@@ -473,11 +527,13 @@ library a decomposed built-in composes is named where it differs. Severity:
 
 ### None
 
-`workspace-dependencies` is the model the others should follow: a registry is
-reduced to its scheme and host, an integrity hash to its algorithm and a
-fingerprint, and registry configuration is read for its registries, never its
-credentials. `repository-map` emits paths, sizes and counts, and
-`code-statistics` counts by language.
+`repository-map` emits paths, sizes and counts, and `code-statistics` counts by
+language.
+
+`workspace-dependencies` is the model for registries, though its specifiers are
+a Medium row above: a registry is reduced to its scheme and host, an integrity
+hash to its algorithm and a fingerprint, and registry configuration is read for
+its registries, never its credentials.
 
 ## Kubernetes resources (#1157)
 
@@ -537,11 +593,12 @@ defaults and SQL) are covered by the marks in the audit above.
 ## Migration
 
 - **Phase 1: the utility.** `redaction` in the Rust SDK, the shared cases file,
-  `Context::redaction()` with the environment's marks, and `text()` over failure
-  text and warnings. `terraform-plan`, `terraform-configuration`,
+  `Context::redaction()` with the environment's marks, and the boundary's
+  `text()` over failure text, warnings and the diagnostics buffer, and its marks
+  over the extraction. `terraform-plan`, `terraform-configuration`,
   `azure-what-if` and `dotnet-support` switch to it; their goldens change where
-  the merged name list differs, listed in the pull request. The security guide's
-  section lands, describing what's true from then on.
+  the merged name list differs, listed in the pull request. The security guide
+  gains the parts of its section that phase 1 makes true.
 - **Phase 2: the canaries.** The SDK's canary helpers, the `canaries` entry in
   `.built-ins/` with `canaries-pending` listing every built-in, and
   `check:built-ins` enforcing the ratchet. New built-ins have canaries from then
@@ -549,8 +606,10 @@ defaults and SQL) are covered by the marks in the audit above.
 - **Phase 3: the High rows.** Tool marks from the .NET, Spring and Django
   helpers, ARM's change types, URL stripping in `swift-package-dependencies`,
   and `disclose` with descriptor-declared kinds, its check, its manifest field
-  and the hosted view's notice. Each fix lands with its built-in's canaries and
-  removes it from `canaries-pending`.
+  and the hosted view's notice. With `disclose` in place, the boundary stops
+  copying a tool's raw text into failure reports unless a definition discloses
+  `diagnostics`. Each fix lands with its built-in's canaries and removes it from
+  `canaries-pending`.
 - **Phase 4: TypeScript, Python and Go.** The SDK equivalents and the concept
   table rows, then `nestjs-di`, `effect-di`, `typescript-public-api`,
   `go-public-api` and `go-request-flows`.

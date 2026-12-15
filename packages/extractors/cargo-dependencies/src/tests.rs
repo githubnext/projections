@@ -5,7 +5,7 @@ fn pkg<'a>(name: &'a str, version: &'a str, source: &'a str) -> Package<'a> {
         id: "",
         name,
         version,
-        source,
+        source: Cow::Borrowed(source),
         place: String::new(),
     }
 }
@@ -15,7 +15,7 @@ fn local<'a>(name: &'a str, place: &str) -> Package<'a> {
         id: "",
         name,
         version: "0.1.0",
-        source: "local",
+        source: Cow::Borrowed("local"),
         place: place.into(),
     }
 }
@@ -62,6 +62,31 @@ fn ids_leave_out_git_revisions_and_keep_the_compatible_line_whatever_else_resolv
             pkg("x", "1.0.0", "git+https://e/x?rev=2#2"),
         ])
         .is_err()
+    );
+}
+
+#[test]
+fn a_git_sources_credentials_are_in_neither_its_id_nor_its_data() {
+    let scratch = tempfile::tempdir().unwrap();
+    let source = "git+https://x-access-token:canary-cargo-token@example.test/o/tool?rev=1#0123456789";
+    let id = format!("{source}#tool@0.1.0");
+    let metadata = json!({
+        "version": 1,
+        "workspace_root": "/checkout",
+        "workspace_members": [],
+        "packages": [{"id": id, "name": "tool", "version": "0.1.0", "source": source}],
+        "resolve": {"nodes": [{"id": id, "deps": []}]}
+    });
+    fs::write(scratch.path().join("metadata.json"), metadata.to_string()).unwrap();
+    let definition = json!({"id": "deps", "extractor": "cargo-dependencies", "inputs": {"metadataPath": "metadata.json"}});
+    let cx = projections_extractor_sdk::testing::context(scratch.path(), definition.clone());
+    let extraction = cargo(scratch.path(), &definition, &cx).unwrap();
+    assert!(!extraction.to_string().contains("canary-cargo-token"), "{extraction}");
+    let entity = &extraction["entities"][0];
+    assert_eq!(entity["data"]["source"], "git+https://example.test/o/tool?rev=1#0123456789");
+    assert_eq!(
+        entity["id"],
+        format!("cargo:tool:{}@0.1", percent("git+https://example.test/o/tool"))
     );
 }
 

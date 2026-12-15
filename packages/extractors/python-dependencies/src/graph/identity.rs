@@ -2,6 +2,7 @@
 
 use crate::model::Locked;
 use crate::version::{compare_versions, compatible_line};
+use projections_extractor_sdk::redaction::without_credentials;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Stable IDs for the reached packages that leave the version out, so an
@@ -45,7 +46,10 @@ pub(super) fn identities(packages: &[Locked], reached: &BTreeMap<usize, BTreeSet
         for (id, copies) in named {
             for index in &copies {
                 let source = packages[*index].source.as_deref().filter(|_| copies.len() > 1);
-                ids.insert(*index, source.map_or_else(|| id.clone(), |source| format!("{id}@{source}")));
+                ids.insert(
+                    *index,
+                    source.map_or_else(|| id.clone(), |source| format!("{id}@{}", without_credentials(source))),
+                );
             }
         }
     }

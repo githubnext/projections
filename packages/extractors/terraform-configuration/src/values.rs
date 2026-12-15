@@ -3,6 +3,7 @@
 use crate::expressions::{literal_string, text};
 use hcl::edit::expr::Expression;
 use hcl::edit::structure::{Block, Body, Structure};
+use projections_extractor_sdk::redaction::without_credentials;
 use std::collections::BTreeMap;
 
 /// What a value Projections never copies reads.
@@ -50,12 +51,13 @@ pub fn values(body: &Body, prefix: &str, out: &mut BTreeMap<String, String>, sec
 }
 
 /// An argument's expression as written, or `(sensitive value)` for a string
-/// written out in full under a `name` that holds a `secret`.
+/// written out in full under a `name` that holds a `secret`. A URL in it loses its
+/// credentials (a module's `git::https://user:token@…` source).
 pub fn written(name: &str, value: &Expression, secret: &Secret) -> String {
     if literal_string(value) && secret(name) {
         SENSITIVE.to_owned()
     } else {
-        text(value)
+        without_credentials(&text(value)).into_owned()
     }
 }
 

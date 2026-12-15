@@ -7,6 +7,7 @@ use crate::lockfile::{Installed, Target};
 use crate::source::Source;
 use crate::workspace::Workspace;
 use anyhow::Result;
+use projections_extractor_sdk::redaction::without_credentials;
 use serde_json::json;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
@@ -178,7 +179,7 @@ impl Transitive<'_> {
                 };
                 let mut data = json!({"type":dependency.kind});
                 if let Some(range) = &dependency.range {
-                    data["version"] = json!(range);
+                    data["version"] = json!(without_credentials(range));
                 }
                 if dependency.key != name {
                     data["alias"] = json!(dependency.key);
@@ -190,7 +191,7 @@ impl Transitive<'_> {
                 });
                 // A relationship's label is optional but never null: a lockfile entry without a range has none.
                 if let Some(range) = &dependency.range {
-                    relationship["label"] = json!(range);
+                    relationship["label"] = json!(without_credentials(range));
                 }
                 graph.relationships.push(relationship);
             }

@@ -88,6 +88,14 @@ fn pairs(entries: &[(&str, &str)]) -> BTreeMap<String, String> {
 }
 
 #[test]
+fn a_url_written_as_an_argument_loses_its_credentials() {
+    assert_eq!(
+        block_values("source = \"git::https://user:canary-terraform@git.example.test/modules.git?ref=v1\"\n"),
+        pairs(&[("source", "\"git::https://git.example.test/modules.git?ref=v1\"")])
+    );
+}
+
+#[test]
 fn a_lone_nested_block_keeps_its_keys_when_a_second_is_added() {
     let one = block_values("ingress {\n  from_port = 443\n}\n");
     assert_eq!(one, pairs(&[("ingress[0].from_port", "443")]));

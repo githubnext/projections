@@ -1,11 +1,13 @@
 //! Resolved Cargo metadata.
 
 use anyhow::{Context as _, Result, ensure};
+use projections_extractor_sdk::redaction::without_credentials;
 use projections_extractor_sdk::{
     Context, Descriptor, Trust, array, canonical, execute, extraction, input, key, object, parse_json, path, percent, read_json,
     relationship, stable, strings, text, unique_relationships,
 };
 use serde_json::{Value, json};
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
@@ -94,10 +96,11 @@ fn cargo(root: &Path, d: &Value, cx: &Context) -> Result<Value> {
     let workspace = text(&model["workspace_root"], "workspace_root")?;
     let mut packages = vec![];
     for p in array(&model["packages"], "Cargo packages")? {
+        // A Git source's URL can carry a token (`git+https://token@…`), which never belongs in an ID or the data.
         let source = if p["source"].is_null() {
-            "local"
+            Cow::Borrowed("local")
         } else {
-            text(&p["source"], "package.source")?
+            without_credentials(text(&p["source"], "package.source")?)
         };
         let place = if source == "local" {
             let manifest = text(&p["manifest_path"], "package.manifest_path")?;
@@ -342,7 +345,7 @@ struct Package<'a> {
     id: &'a str,
     name: &'a str,
     version: &'a str,
-    source: &'a str,
+    source: Cow<'a, str>,
     place: String,
 }
 
@@ -369,7 +372,7 @@ fn workspace_relative(workspace: &str, directory: &Path) -> String {
 /// two Git revisions) are told apart by their full version. Local packages are
 /// identified by name, and by their directory when several share it.
 fn package_identities(packages: &[Package]) -> Result<Vec<String>> {
-    let base = |p: &Package| key(&["cargo", p.name, source_identity(p.source)]);
+    let base = |p: &Package| key(&["cargo", p.name, source_identity(&p.source)]);
     let line = |p: &Package| format!("{}@{}", base(p), percent(&compatible_line(p.version)));
     let mut groups: BTreeMap<String, usize> = BTreeMap::new();
     for package in packages {
@@ -379,7 +382,7 @@ fn package_identities(packages: &[Package]) -> Result<Vec<String>> {
     let mut seen = BTreeSet::new();
     let mut result = vec![];
     for package @ Package { name, version, source, .. } in packages {
-        let id = if *source == "local" {
+        let id = if source == "local" {
             let id = base(package);
             // Local packages that share a name are told apart by where they live,
             // which, unlike their versions, is how the workspace distinguishes them.

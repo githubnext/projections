@@ -4,6 +4,7 @@
 
 use crate::model::{DEV, Declaration, Dependency, Locked, Lockfile, OPTIONAL};
 use anyhow::{Result, bail};
+use projections_extractor_sdk::redaction::without_credentials;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -176,7 +177,12 @@ pub(crate) fn build(projects: &[Project], lockfile: Option<&Lockfile>) -> Result
             data["buildBackend"] = json!(backend);
         }
         if let Some(requires) = &project.build_requires {
-            data["buildRequires"] = json!(requires);
+            data["buildRequires"] = json!(
+                requires
+                    .iter()
+                    .map(|requirement| without_credentials(requirement))
+                    .collect::<Vec<_>>()
+            );
         }
         let mut entity = json!({"id":id,"kind":"project","label":label,"data":data,"confidence":"authoritative"});
         if let Some(manifest) = &project.manifest {
@@ -193,7 +199,7 @@ pub(crate) fn build(projects: &[Project], lockfile: Option<&Lockfile>) -> Result
             data["version"] = json!(package.version);
         }
         if let Some(source) = &package.source {
-            data["source"] = json!(source);
+            data["source"] = json!(without_credentials(source));
         }
         entities.insert(
             id.clone(),
@@ -209,7 +215,7 @@ pub(crate) fn build(projects: &[Project], lockfile: Option<&Lockfile>) -> Result
         let mut relationship =
             json!({"from":from,"to":to,"kind":data["type"],"data":data,"confidence":"authoritative","evidence":evidence});
         if let Some(label) = label {
-            relationship["label"] = json!(label);
+            relationship["label"] = json!(without_credentials(label));
         }
         grouped
             .entry(format!("dependency:{}", json!(parts)))
@@ -340,7 +346,7 @@ fn distinct(id: String, mut group: Vec<(Vec<String>, Value)>) -> Vec<(String, Va
 fn data(kind: &str, dependency: &Dependency) -> Value {
     let mut data = json!({"type":kind});
     if let Some(specifier) = &dependency.specifier {
-        data["version"] = json!(specifier);
+        data["version"] = json!(without_credentials(specifier));
     }
     if !dependency.extras.is_empty() {
         data["extras"] = json!(dependency.extras);

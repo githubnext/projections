@@ -838,6 +838,26 @@ fn a_manifest_with_a_byte_order_mark_reads_as_node_reads_it() {
     assert_eq!(entity(&extraction, "workspace:./packages/a")["label"], "a");
 }
 
+#[test]
+fn a_specifier_s_credentials_are_in_neither_its_version_nor_its_label() {
+    let scratch = Scratch::new(
+        "credentials",
+        &[(
+            "package.json",
+            r#"{"name":"app","dependencies":{"tool":"git+https://x-access-token:canary-workspace@git.example.test/tool.git#v1"}}"#,
+        )],
+    );
+    let extraction = extract(&scratch.0, json!({})).unwrap();
+    let text = extraction.to_string();
+    assert!(!text.contains("canary-workspace"), "{text}");
+    assert!(
+        edges(&extraction)
+            .iter()
+            .any(|edge| edge.contains("git+https://git.example.test/tool.git#v1")),
+        "{text}"
+    );
+}
+
 /// A workspace whose `ui` member declares `ui` (its manifest's text) beside `reports` and `db`.
 fn lined_workspace(name: &str, ui: &str) -> Scratch {
     Scratch::new(

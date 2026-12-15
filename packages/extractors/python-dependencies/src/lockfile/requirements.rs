@@ -8,6 +8,7 @@ use crate::model::{DEPENDENCIES, Declaration, Dependency, Locked, Lockfile};
 use crate::requirement;
 use anyhow::Result;
 use projections_extractor_sdk::parent;
+use projections_extractor_sdk::redaction::without_credentials;
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -46,7 +47,9 @@ pub(crate) fn parse(files: &[String], read: &dyn Fn(&str) -> Result<Option<Strin
         };
         let (pins, includes, skipped) = lines(&file, &text);
         queue.extend(includes);
-        lockfile.skipped.extend(skipped.into_iter().map(|line| json!([file, line])));
+        lockfile
+            .skipped
+            .extend(skipped.into_iter().map(|line| json!([file, without_credentials(&line)])));
         let annotated = pins.iter().any(|pin| !pin.via.is_empty() || pin.required);
         // Each pin's package, and every copy of a name this file pins: one name can be pinned at several versions under
         // markers that exclude each other, and a `# via` annotation names only the name.
@@ -245,6 +248,25 @@ mod tests {
             .iter()
             .map(|d| format!("{} {}", d.dependency.name, d.dependency.version.as_deref().unwrap_or("-")))
             .collect()
+    }
+
+    #[test]
+    fn skipped_lines_lose_their_credentials() {
+        let lockfile = parse(
+            &["requirements.txt".into()],
+            &read(&[(
+                "requirements.txt",
+                "-e git+https://canary-python@git.example.test/a.git#egg=a\ntool @ https://user:canary-python@files.example.test/tool.whl\n",
+            )]),
+        )
+        .unwrap();
+        assert_eq!(
+            lockfile.skipped,
+            [
+                json!(["requirements.txt", "-e git+https://git.example.test/a.git#egg=a"]),
+                json!(["requirements.txt", "tool @ https://files.example.test/tool.whl"])
+            ]
+        );
     }
 
     #[test]

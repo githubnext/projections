@@ -318,7 +318,7 @@ fn operations_sharing_an_operation_id_are_told_apart_by_method_and_path() {
             },
         },
     });
-    let (extraction, notes) = projections_extractor_openapi_spec::extract(&root, "openapi.json", &[]).unwrap();
+    let (extraction, notes) = projections_extractor_openapi::extract(&root, "openapi.json", &[]).unwrap();
     let ids: Vec<&str> = extraction["entities"]
         .as_array()
         .unwrap()
@@ -352,12 +352,8 @@ fn operations_sharing_an_operation_id_are_told_apart_by_method_and_path() {
 
 /// A comparison of two documents' extractions, keeping `extensions`.
 fn compare_documents(before: &Value, after: &Value, extensions: &[String]) -> (Value, Value, Value) {
-    let base = projections_extractor_openapi_spec::extract(before, "api.json", extensions)
-        .unwrap()
-        .0;
-    let head = projections_extractor_openapi_spec::extract(after, "api.json", extensions)
-        .unwrap()
-        .0;
+    let base = projections_extractor_openapi::extract(before, "api.json", extensions).unwrap().0;
+    let head = projections_extractor_openapi::extract(after, "api.json", extensions).unwrap().0;
     let comparison = projections_comparator_default::compare(&base, &head, &json!({})).unwrap();
     (base, head, comparison)
 }
@@ -465,18 +461,18 @@ fn security_and_kept_extensions_are_attributes() {
         json!([{"name": "x-acme-permission", "value": "owner"}])
     );
     // Without inputs.extensions, none is kept.
-    let (plain, _) = projections_extractor_openapi_spec::extract(&document("a", "b"), "api.json", &[]).unwrap();
+    let (plain, _) = projections_extractor_openapi::extract(&document("a", "b"), "api.json", &[]).unwrap();
     assert!(!plain.to_string().contains("x-acme"));
 
     // inputs.extensions names x- extensions only.
     let definition = |extensions: Value| json!({"inputs": {"document": "api.json", "extensions": extensions}});
     assert_eq!(
-        projections_extractor_openapi_spec::extensions(&definition(json!(["x-acme-*"]))).unwrap(),
+        projections_extractor_openapi::extensions(&definition(json!(["x-acme-*"]))).unwrap(),
         ["x-acme-*"]
     );
-    let failure = projections_extractor_openapi_spec::extensions(&definition(json!(["acme"]))).unwrap_err();
+    let failure = projections_extractor_openapi::extensions(&definition(json!(["acme"]))).unwrap_err();
     assert!(failure.to_string().contains("doesn't start with x-"), "{failure}");
-    assert!(projections_extractor_openapi_spec::extensions(&definition(json!("x-acme"))).is_err());
+    assert!(projections_extractor_openapi::extensions(&definition(json!("x-acme"))).is_err());
 }
 
 #[test]
@@ -656,7 +652,7 @@ fn line(extraction: &Value, id: &str) -> Value {
 #[test]
 fn evidence_is_at_the_line_that_declares_each_item_in_yaml_and_json() {
     let yaml = "openapi: 3.0.3\ninfo: {title: Pets, version: '1'}\npaths:\n  /pets:\n    get:\n      operationId: listPets\n      responses:\n        '200': {description: OK}\n    post:\n      responses:\n        '201': {description: Created}\ncomponents:\n  schemas:\n    Pet:\n      type: object\n      properties:\n        id: {type: string}\n    Dog:\n      allOf:\n        - $ref: '#/components/schemas/Pet'\n        - type: object\n          properties:\n            bark: {type: boolean}\n  securitySchemes:\n    key: {type: apiKey, in: header, name: X-Key}\n";
-    let (extraction, _) = projections_extractor_openapi_spec::extract_source("openapi.yaml", yaml, &[]).unwrap();
+    let (extraction, _) = projections_extractor_openapi::extract_source("openapi.yaml", yaml, &[]).unwrap();
     assert_eq!(line(&extraction, "operation:listPets"), 5);
     assert_eq!(line(&extraction, "operation:POST /pets"), 9);
     assert_eq!(line(&extraction, "schema:Pet"), 14);
@@ -666,7 +662,7 @@ fn evidence_is_at_the_line_that_declares_each_item_in_yaml_and_json() {
     assert_eq!(line(&extraction, "security:key"), 25);
 
     let json = "{\n  \"swagger\": \"2.0\",\n  \"info\": {\"title\": \"Items\", \"version\": \"1\"},\n  \"paths\": {\n    \"/items\": {\n      \"get\": {\"responses\": {\"200\": {\"description\": \"OK\"}}}\n    }\n  },\n  \"parameters\": {\n    \"itemId\": {\"name\": \"itemId\", \"in\": \"path\", \"required\": true, \"type\": \"string\"}\n  }\n}\n";
-    let (extraction, _) = projections_extractor_openapi_spec::extract_source("swagger.json", json, &[]).unwrap();
+    let (extraction, _) = projections_extractor_openapi::extract_source("swagger.json", json, &[]).unwrap();
     assert_eq!(line(&extraction, "operation:GET /items"), 6);
     assert_eq!(line(&extraction, "parameter:itemId"), 10);
 }
@@ -675,8 +671,8 @@ fn evidence_is_at_the_line_that_declares_each_item_in_yaml_and_json() {
 fn an_operation_that_only_moves_within_the_document_is_no_change() {
     let before = "openapi: 3.0.3\ninfo: {title: Pets, version: '1'}\npaths:\n  /pets:\n    get:\n      responses:\n        '200': {description: OK}\n  /owners:\n    get:\n      responses:\n        '200': {description: OK}\n";
     let after = "openapi: 3.0.3\ninfo: {title: Pets, version: '1'}\npaths:\n  /owners:\n    get:\n      responses:\n        '200': {description: OK}\n  /pets:\n    get:\n      responses:\n        '200': {description: OK}\n";
-    let (base, _) = projections_extractor_openapi_spec::extract_source("openapi.yaml", before, &[]).unwrap();
-    let (head, _) = projections_extractor_openapi_spec::extract_source("openapi.yaml", after, &[]).unwrap();
+    let (base, _) = projections_extractor_openapi::extract_source("openapi.yaml", before, &[]).unwrap();
+    let (head, _) = projections_extractor_openapi::extract_source("openapi.yaml", after, &[]).unwrap();
     assert_eq!(line(&base, "operation:GET /pets"), 5);
     assert_eq!(line(&head, "operation:GET /pets"), 9);
     let comparison = projections_comparator_default::compare(&base, &head, &json!({})).unwrap();
@@ -709,8 +705,8 @@ fn a_field_added_to_a_large_inline_response_is_one_added_member() {
             }}},
         })
     };
-    let (before, _) = projections_extractor_openapi_spec::extract(&document(false), "zulip.yaml", &[]).unwrap();
-    let (after, _) = projections_extractor_openapi_spec::extract(&document(true), "zulip.yaml", &[]).unwrap();
+    let (before, _) = projections_extractor_openapi::extract(&document(false), "zulip.yaml", &[]).unwrap();
+    let (after, _) = projections_extractor_openapi::extract(&document(true), "zulip.yaml", &[]).unwrap();
     assert_eq!(signature(&before, "operation:register"), "register(apply_markdown) → 200: {…}");
     assert_eq!(signature(&before, "operation:register 200 setting_000"), "setting_000: boolean");
     assert_eq!(signature(&before, "operation:register 200 setting_001"), "setting_001?: boolean");

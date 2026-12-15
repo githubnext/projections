@@ -780,6 +780,37 @@ test(
 )
 
 test(
+  'render caps each image at max-width when it is set, and passes nothing when it is empty',
+  {skip: process.platform === 'win32' && 'Stands in for the CLI with a Node script'},
+  async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'projections-render-'))
+    const document = JSON.stringify({projection: {title: 'Teams'}})
+    const render = (name, extra) =>
+      script('pull-request/render.mjs', {
+        PROJECTIONS_INPUTS: renderInputs(path.join(directory, name), [['teams', document]], 1),
+        RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+        ...extra,
+      })
+    const capped = await render('capped', {INPUT_MAX_WIDTH: '1600'})
+    assert.equal(capped.status, 0, capped.stderr)
+    assert.match(capped.stdout, /^projections show --from \S+ --png \S+teams\.png --theme light,dark --max-width 1600$/mu)
+    const index = JSON.parse(readFileSync(path.join(capped.outputs.directory, comparisonIndex), 'utf8'))
+    assert.equal(index.projections[0].images.length, 2)
+    // Empty, as the workflow passes it by default: no --max-width, so the image hugs its content.
+    const hugging = await render('hugging', {INPUT_MAX_WIDTH: ''})
+    assert.equal(hugging.status, 0, hugging.stderr)
+    assert.match(hugging.stdout, /^projections show --from \S+ --png \S+teams\.png --theme light,dark$/mu)
+    assert.doesNotMatch(hugging.stdout, /--max-width/u)
+    // Anything but a positive whole number fails the step, naming the input, before anything is drawn.
+    const invalid = await render('invalid', {INPUT_MAX_WIDTH: '1600px'})
+    assert.notEqual(invalid.status, 0)
+    assert.match(invalid.stderr, /max-width must be a positive whole number of CSS pixels, not "1600px"/u)
+    assert.doesNotMatch(invalid.stdout, /projections show/u)
+    rmSync(directory, {recursive: true, force: true})
+  },
+)
+
+test(
   "render compares a custom comparator's projection with the base commit's comparator file, and says why it can't",
   {skip: process.platform === 'win32' && 'Stands in for the CLI with a Node script'},
   async () => {

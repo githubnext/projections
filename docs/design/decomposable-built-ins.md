@@ -248,7 +248,7 @@ the `graph` renderer's architecture layout without forking it.
 | ---------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------- | ------ |
 | `go-request-flows`           | Rust runner + Go (`go-support` helper)     | loader, call graph, routes, sinks, convention facts → entry points, reach, capabilities, flags, folds, detail | pilot  |
 | `go-public-api`              | Rust runner + Go (`go-support` helper)     | loader (shared with the pilot), exported-symbol model → packages, declarations, methods, fields               | done   |
-| `go-orm-schema`              | Rust (reads Go source without Go)          | Go lexer, struct-tag reader, model → models, columns, relations, naming                                       | L      |
+| `go-orm-schema`              | Rust (reads Go source without Go)          | Go lexer, struct-tag reader, model, ORM naming → files, models, entities                                      | done   |
 | `go-dependencies`            | Rust                                       | `go.mod` model → requirements, replacements, graph                                                            | S      |
 | `dotnet-public-api`          | Rust runner + .NET (`dotnet-support`)      | project/assembly loader, API model → visibility, symbols                                                      | M      |
 | `dotnet-di`                  | Rust runner + .NET (`dotnet-support`)      | loader, registration model → registrations, service graph                                                     | M      |
@@ -261,8 +261,8 @@ the `graph` renderer's architecture layout without forking it.
 | `rails-schema`               | Rust (`ruby-support`)                      | Ruby reader, SQL reader, schema model → tables, columns, relations                                            | L      |
 | `rails-routes`               | Rust (`ruby-support`)                      | Ruby reader, mapper/resource/scope model, routing DSL → files, evaluate, entities                             | done   |
 | `mix-dependencies`           | Rust (`elixir-support`)                    | term/manifest readers → apps, dependencies                                                                    | M      |
-| `phoenix-routes`             | Rust (`elixir-support`)                    | Elixir reader, router model → scopes, pipelines, routes                                                       | M      |
-| `ecto-schema`                | Rust (`elixir-support`)                    | Elixir reader, schema and migration model → schemas, migrations                                               | L      |
+| `phoenix-routes`             | Rust (`elixir-support`)                    | Elixir reader, router model, router DSL → files, evaluate, entities                                           | done   |
+| `ecto-schema`                | Rust (`elixir-support`)                    | Elixir reader, schema and migration model, schema DSL → files, schemas, migrations, entities                  | done   |
 | `swift-public-api`           | Rust (`swift-support`)                     | symbol-graph model → modules, declarations                                                                    | M      |
 | `swift-package-dependencies` | Rust (`swift-support`)                     | manifest and pin readers → graph                                                                              | M      |
 | `xcode-modules`              | Rust (`swift-support`)                     | project, target, plist and pin readers → targets, packages, modules                                           | L      |
@@ -283,7 +283,7 @@ the `graph` renderer's architecture layout without forking it.
 | `github-actions-jobs`        | Rust                                       | workflow and job model, expression and matrix evaluation → jobs, needs, services                              | M      |
 | `github-agentic-workflows`   | Rust                                       | document and import model, capability and trigger model → workflows, capabilities                             | L      |
 | `tetragon-policies`          | Rust (+ `helm`/`kustomize` when rendering) | CRD and policy model, selectors → hooks, scopes, enrichment                                                   | L      |
-| `openapi-spec`               | Rust                                       | document, schema and reference model → operations, security, schemas                                          | L      |
+| `openapi-spec`               | Rust                                       | document, schema and reference model → extensions, operations, shared, schemas, security                      | done   |
 | `openrewrite-data-tables`    | Rust                                       | CSV and table readers, run model → recipes, changes                                                           | L      |
 | `prisma-schema`              | Rust                                       | parser, model → models, relations                                                                             | M      |
 | `scip-file-references`       | Rust (+ the project's indexer)             | SCIP index reader → files, references                                                                         | M      |
@@ -313,7 +313,8 @@ core instead of each inventing one.
    the same loader, so no built-in runs the legacy helper any more (only its
    `packages` smoke test is left). `go-dependencies` follows. `go-orm-schema`
    reads Go source itself without a toolchain, so its lexer and tag reader
-   become a Rust library crate.
+   became a Rust library crate, `go-orm`, whose passes a team adds its naming
+   strategy to.
 2. **TypeScript helpers and the renderer kit.** `typescript-support` becomes a
    public typed loader exported from `@githubnext/projections-sdk`, and
    `typescript-public-api`, `effect-di` and `nestjs-di` become passes on top of
@@ -333,7 +334,10 @@ core instead of each inventing one.
    `mix-dependencies`. Routes come first because conventions matter most there
    (house route helpers and scopes). `rails-routes` was first: its library is
    the `rails-routing` crate, whose routing DSL a team adds its helpers to, on
-   `ruby-support`'s reader, which it re-exports.
+   `ruby-support`'s reader, which it re-exports. `phoenix-routes` followed the
+   same way, as the `phoenix-routing` crate on `elixir-support`'s reader.
+   `ecto-schema` followed, as the `ecto` crate, whose schema DSL a team adds its
+   field macros to.
 5. **Large renderers.** `graph` (architecture and dependency layouts), `api`,
    `database`, `dependency-injection` and `github-actions` move their models and
    passes into SDK exports.
@@ -343,7 +347,10 @@ core instead of each inventing one.
    `rust-public-api`, `workspace-dependencies`, `cargo-dependencies` and the
    rest. Each gets its parser and model published as a library crate with a
    default composition. Do the ones teams extend most often first: OpenAPI, JPA,
-   Spring and Terraform.
+   Spring and Terraform. `openapi-spec` was first: its library is the `openapi`
+   crate, whose declarations keep the part of the document each was read from,
+   so a team's pass reads its `x-` conventions there; `inputs.extensions` is
+   sugar for its `extensions` pass.
 7. **Small and development-only built-ins.** `code-statistics`,
    `repository-map`, `command-output`, `renderer-scenarios` and `gallery` come
    last because they have little to extend.

@@ -1,0 +1,1 @@
+package.json isn't an OpenAPI or Swagger document: it has no top-level `openapi` or `swagger` version

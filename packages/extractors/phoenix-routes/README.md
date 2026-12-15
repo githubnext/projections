@@ -27,6 +27,11 @@ the helper name, pipelines, live session, host, options and conditions it has.
   together. A file's routers are the modules in it that use `Phoenix.Router` (or
   `use MyAppWeb, :router`); a file with none is an error.
 
+The built-in is composable: it is the default composition of the public
+[`phoenix-routing`](../phoenix-routing/README.md) library's passes, and this
+crate only describes it. A team's own routing macros are macros it adds to the
+library's router DSL in a small custom extractor; see [Extending](#extending).
+
 ## How routes are read
 
 Projections evaluates the router's macros itself, with
@@ -63,7 +68,8 @@ comparisons can't afford.
 ## What it can't see
 
 - Other libraries' route macros (`live_dashboard`, `oban_dashboard`) are
-  `unresolved` entities: the routes they add aren't expanded.
+  `unresolved` entities: the routes they add aren't expanded. Your own macros,
+  and a library's, can be taught to it; see [Extending](#extending).
 - Routes whose path, plug or options are computed (a module attribute, a
   function's result, a variable no literal loop binds) are `unresolved`, with
   the reason.
@@ -94,11 +100,62 @@ comparisons can't afford.
 Each item's evidence names its router file and line. Metadata records the
 routers read, the number unresolved and the extraction's limitations.
 
+## Extending
+
+A routing macro of your own, such as `health_check` for the route every service
+has or `admin_scope "/admin" do … end` for the admin area's scope and pipelines,
+is listed as unresolved, or its block's routes as under a condition: the reader
+can't know what it does. Teach it the macro instead, as a macro of the router
+DSL defined by a pass of your own before `evaluate`. The extension is a custom
+extractor: a small Rust program that runs the library's `main` with the default
+composition and your pass. It draws every route the built-in draws, under the
+same IDs, plus your macros' routes:
+
+```rust
+use projections_extractor_phoenix_routing::{Macro, PASS_EVALUATE, Pass, defaults};
+
+fn main() -> std::process::ExitCode {
+    let macros = Pass::new("macros", |routing| {
+        // `health_check` stands for one line of Phoenix routing, in the scope it is in.
+        routing.dsl.define(
+            "health_check",
+            Macro::new(|evaluator, call, scope| {
+                if let Err(error) = evaluator.expand(call.statement, r#"get "/up", HealthController, :show"#, scope) {
+                    evaluator.unresolved(call.statement, error.to_string(), scope);
+                }
+            }),
+        );
+        Ok(())
+    });
+    projections_extractor_phoenix_routing::main(defaults().before(PASS_EVALUATE, [macros]))
+}
+```
+
+```json
+{
+  "id": "routes",
+  "extractor": {
+    "command": ["cargo", "run", "--quiet", "--manifest-path", "tools/routes/Cargo.toml"],
+    "sources": ["tools/routes"]
+  },
+  "renderer": "api"
+}
+```
+
+The [`phoenix-routing` README](../phoenix-routing/README.md) describes the core
+(the `Evaluator`, the `Dsl` and what a macro uses: `expand`, `scope`, `route`,
+`resources`, `arguments`), the passes, and the complete example its extension
+conformance test runs.
+
 ## Tests
 
 ```sh
 cargo test -p projections-extractor-phoenix-routes
 ```
+
+`tests/output.rs` pins the extraction (or failure) and the diagnostics the
+built-in writes for each fixture and input in `tests/fixtures/goldens`, byte for
+byte.
 
 The tests check the storefront fixture's route table against `Phoenix.Router`'s
 own expansion rules, and keep the `api` renderer's Phoenix scenario

@@ -503,3 +503,12 @@ export const opaqueFillAlpha = 0.99
 export const changeValueLength = 80
 /** How many characters of a changed value a `change-values` failure quotes. */
 export const changeValueQuoted = 60
+
+// playwright/transient.ts
+
+/**
+ * Network errors a stage page's request can meet that say nothing about the page or its renderer: Windows Server 2025
+ * and Windows 11 sometimes refuse a loopback connection with WSAENOBUFS while their randomized ephemeral port choice
+ * collides, with ports to spare, which Chromium reports as `net::ERR_NO_BUFFER_SPACE` (crbug.com/572515601).
+ */
+export const transientNetworkErrors: readonly string[] = ['net::ERR_NO_BUFFER_SPACE']

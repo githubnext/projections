@@ -1,0 +1,489 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "User",
+        "orm": "xorm",
+        "package": "",
+        "struct": "User",
+        "tableName": "naming"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "main.go"
+        }
+      ],
+      "id": "table:User",
+      "kind": "table",
+      "label": "User"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "databaseType": null,
+        "default": null,
+        "field": "ID",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:User",
+        "type": "int64"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "main.go"
+        }
+      ],
+      "id": "column:table%3AUser/i_d",
+      "kind": "column",
+      "label": "i_d"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "TeamID",
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:User",
+        "type": "int64"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "main.go"
+        }
+      ],
+      "id": "column:table%3AUser/team_i_d",
+      "kind": "column",
+      "label": "team_i_d"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": "varchar(64)",
+        "default": null,
+        "field": "Name",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:User",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "main.go"
+        }
+      ],
+      "id": "column:table%3AUser/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "i_d"
+        ],
+        "table": "table:User",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "main.go"
+        }
+      ],
+      "id": "constraint:table%3AUser/primary-key/%5B%22i_d%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (i_d)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "team_i_d"
+        ],
+        "table": "table:User",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "main.go"
+        }
+      ],
+      "id": "constraint:table%3AUser/index/%5B%22team_i_d%22%5D",
+      "kind": "constraint",
+      "label": "index (team_i_d)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "name"
+        ],
+        "table": "table:User",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "main.go"
+        }
+      ],
+      "id": "constraint:table%3AUser/unique/%5B%22name%22%5D",
+      "kind": "constraint",
+      "label": "unique (name)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "name": "Team",
+        "orm": "xorm",
+        "package": "",
+        "struct": "Team",
+        "tableName": "naming"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "main.go"
+        }
+      ],
+      "id": "table:Team",
+      "kind": "table",
+      "label": "Team"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "databaseType": null,
+        "default": null,
+        "field": "ID",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:Team",
+        "type": "int64"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "main.go"
+        }
+      ],
+      "id": "column:table%3ATeam/i_d",
+      "kind": "column",
+      "label": "i_d"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "field": "Name",
+        "hasDefault": false,
+        "primaryKey": false,
+        "table": "table:Team",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "main.go"
+        }
+      ],
+      "id": "column:table%3ATeam/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "i_d"
+        ],
+        "table": "table:Team",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "main.go"
+        }
+      ],
+      "id": "constraint:table%3ATeam/primary-key/%5B%22i_d%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (i_d)"
+    }
+  ],
+  "metadata": {
+    "authority": "Go struct tags of the registered xorm and GORM models, read statically by Projections",
+    "framework": "xorm",
+    "limitations": [
+      "The data model the registered structs declare, not a live database: columns come from exported fields and their xorm or gorm tags, and a database type is known only where a tag names it.",
+      "Models are those passed to RegisterModel, Sync, Sync2 or AutoMigrate as new(T), &T{} or T{}, with only RegisterModel's for xorm when some file calls it (a direct Sync or Sync2 is then a schema change, such as a migration's); models registered from a slice, a variable or another module aren't found, and are listed in metadata.unresolved when the call names them.",
+      "Tables are named by a TableName() method that returns a string literal, else by the ORM's naming: xorm's mapper as SetMapper configures it (SnakeMapper by default), GORM's pluralized snake case (singular with SingularTable). Table prefixes and custom naming strategies aren't applied.",
+      "xorm declares no foreign keys, so a <table>_id column is linked to the table it names (or GORM's plural of it), marked inferred (data.inferred, confidence derived); one named otherwise (owner_id for a user) isn't linked. GORM associations' foreign keys are declared.",
+      "Embedded structs (xorm extends, GORM's embedded fields and gorm.Model) are read as the table's own columns, and one from another module is listed in metadata.unresolved; any other struct field (an xorm embedded struct without extends, such as a JSON column, or a GORM field tagged with a type or serializer) is one column."
+    ],
+    "sources": [
+      "main.go"
+    ],
+    "unresolved": []
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "main.go"
+        }
+      ],
+      "from": "table:User",
+      "id": "contains:table%3AUser/column%3Atable%253AUser%2Fi_d/",
+      "kind": "contains",
+      "to": "column:table%3AUser/i_d"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "main.go"
+        }
+      ],
+      "from": "table:User",
+      "id": "contains:table%3AUser/column%3Atable%253AUser%2Fteam_i_d/",
+      "kind": "contains",
+      "to": "column:table%3AUser/team_i_d"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "main.go"
+        }
+      ],
+      "from": "table:User",
+      "id": "contains:table%3AUser/column%3Atable%253AUser%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3AUser/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "main.go"
+        }
+      ],
+      "from": "table:User",
+      "id": "contains:table%3AUser/constraint%3Atable%253AUser%2Fprimary-key%2F%255B%2522i_d%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3AUser/primary-key/%5B%22i_d%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "main.go"
+        }
+      ],
+      "from": "constraint:table%3AUser/primary-key/%5B%22i_d%22%5D",
+      "id": "constrains:constraint%3Atable%253AUser%2Fprimary-key%2F%255B%2522i_d%2522%255D/column%3Atable%253AUser%2Fi_d/",
+      "kind": "constrains",
+      "to": "column:table%3AUser/i_d"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "main.go"
+        }
+      ],
+      "from": "table:User",
+      "id": "contains:table%3AUser/constraint%3Atable%253AUser%2Findex%2F%255B%2522team_i_d%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3AUser/index/%5B%22team_i_d%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "main.go"
+        }
+      ],
+      "from": "constraint:table%3AUser/index/%5B%22team_i_d%22%5D",
+      "id": "constrains:constraint%3Atable%253AUser%2Findex%2F%255B%2522team_i_d%2522%255D/column%3Atable%253AUser%2Fteam_i_d/",
+      "kind": "constrains",
+      "to": "column:table%3AUser/team_i_d"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "main.go"
+        }
+      ],
+      "from": "table:User",
+      "id": "contains:table%3AUser/constraint%3Atable%253AUser%2Funique%2F%255B%2522name%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3AUser/unique/%5B%22name%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "main.go"
+        }
+      ],
+      "from": "constraint:table%3AUser/unique/%5B%22name%22%5D",
+      "id": "constrains:constraint%3Atable%253AUser%2Funique%2F%255B%2522name%2522%255D/column%3Atable%253AUser%2Fname/",
+      "kind": "constrains",
+      "to": "column:table%3AUser/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "main.go"
+        }
+      ],
+      "from": "table:Team",
+      "id": "contains:table%3ATeam/column%3Atable%253ATeam%2Fi_d/",
+      "kind": "contains",
+      "to": "column:table%3ATeam/i_d"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "main.go"
+        }
+      ],
+      "from": "table:Team",
+      "id": "contains:table%3ATeam/column%3Atable%253ATeam%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3ATeam/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "main.go"
+        }
+      ],
+      "from": "table:Team",
+      "id": "contains:table%3ATeam/constraint%3Atable%253ATeam%2Fprimary-key%2F%255B%2522i_d%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3ATeam/primary-key/%5B%22i_d%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "go-orm-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "main.go"
+        }
+      ],
+      "from": "constraint:table%3ATeam/primary-key/%5B%22i_d%22%5D",
+      "id": "constrains:constraint%3Atable%253ATeam%2Fprimary-key%2F%255B%2522i_d%2522%255D/column%3Atable%253ATeam%2Fi_d/",
+      "kind": "constrains",
+      "to": "column:table%3ATeam/i_d"
+    }
+  ],
+  "schema": "database/v0"
+}

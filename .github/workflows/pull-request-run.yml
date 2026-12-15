@@ -30,6 +30,10 @@ on:
         description: Also export each projection the pull request changes as a self-contained interactive viewer
         type: boolean
         default: false
+      max-width:
+        description: The most each image's width is, in CSS pixels; 0 hugs the content
+        type: number
+        default: 0
     outputs:
       html:
         description: With html, a JSON array of the viewers exported, [{id, path}], each path in the html artifact
@@ -63,6 +67,8 @@ jobs:
           comparison-artifact-name: projections-comparison-${{ inputs.run-id }}
           retention-days: ${{ inputs.retention-days }}
           html: ${{ inputs.html }}
+          # Only 0 hugs the content (compare's empty); any other value reaches compare, which rejects a negative one.
+          max-width: ${{ inputs.max-width != 0 && inputs.max-width || '' }}
   publish:
     needs: compare
     if: needs.compare.outputs.skip == 'false' && needs.compare.outputs.notable == 'true' && inputs.snapshots-branch != ''

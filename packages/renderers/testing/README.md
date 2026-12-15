@@ -474,7 +474,7 @@ test('cards never overlap while scrubbing', async ({page, inspector}) => {
   page after it has started 8 frames, so a spec that loads many scenarios in one
   page stays bounded in memory; page state from before is gone. `checkScenario`
   likewise runs WebKit's checks three at a time, each batch in a fresh stage
-  page.
+  page. Both retry once in a fresh page on `net::ERR_NO_BUFFER_SPACE` (Windows).
 - The handle: `frame` (the renderer document), `iframe`, `subject`,
   `seek(progress, options?)` (resolves after the renderer acknowledges that
   exact progress), `scrub(progresses, check)`, `select(id)`, `hover(id)`,

@@ -89,7 +89,8 @@ reason:
 
 - **Other libraries' route macros**, such as `live_dashboard` or
   `oban_dashboard`. The call itself is recorded, but the routes it adds aren't
-  expanded.
+  expanded, unless you teach the extractor the macro (see
+  [Extending it with your conventions](#extending-it-with-your-conventions)).
 - **Routes built from computed values**, such as a path in a module attribute
   (`get @health_path, ...`) or a path interpolating a function's result. A `for`
   loop over a literal list (`for prefix <- ["/", "/repos/:repository"]`) is
@@ -114,6 +115,19 @@ condition.
 | `router` | Router file or files; otherwise discovers each application's lib/<app>_web/router.ex. |
 
 <!-- end generated: inputs -->
+
+## Extending it with your conventions
+
+The built-in is composable: it is composed from the public
+[`phoenix-routing`](../../../packages/extractors/phoenix-routing/README.md)
+library. When your router uses macros of your own or a library's, such as
+`health_check` for a route every service has or `admin_scope "/admin"` for the
+admin area's scope and pipelines, teach the extractor each one as a macro of its
+router DSL: say which Phoenix routing it stands for, or which scope its block
+opens. You write this in a small typed program, run as a custom extractor,
+without forking the built-in; it keeps every route the built-in draws, under the
+same IDs. See
+[Extending](../../../packages/extractors/phoenix-routes/README.md#extending).
 
 ## What a comparison shows
 

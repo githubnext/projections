@@ -6,12 +6,13 @@
  */
 import {readFileSync, statSync} from 'node:fs'
 import {basename, dirname, join, resolve} from 'node:path'
-import {expect, test as base, type FrameLocator, type Locator, type Page} from '@playwright/test'
+import {expect, test as base, type FrameLocator, type Locator, type Page, type TestInfo} from '@playwright/test'
 import type {DefaultComparatorOptions, Comparison, Extraction} from '@githubnext/projections-schemas'
 import type {FilterPayload, RendererOptions} from '@githubnext/projections-renderer-sdk/protocol'
 import {type FixturesInspector, type InspectorOptions, startInspector} from './server.js'
 import {bounded, StageRecord, stageLiveness} from './bounded.js'
 import {checksPerStageRequest, framesPerStagePage, framesSinceNavigation, keepsRemovedFrames, stageNeedsFreshPage} from './frames.js'
+import {retryingTransient, type TransientFailure} from './transient.js'
 import {allChecks} from '../src/checks/catalog.js'
 import type {
   CheckId,
@@ -48,12 +49,12 @@ export function scenarioKeys(path: string): string[] {
   return (document.scenarios ?? []).map(scenario => `${source}/${scenario.id}`)
 }
 
-/** Opens the stage page, or starts it over in WebKit once it has started `frames` renderer frames. */
-async function stagePage(page: Page, inspector: FixturesInspector, frames = framesPerStagePage): Promise<void> {
+/** Opens the stage page, or starts it over when `fresh` or, in WebKit, once it has started `frames` renderer frames. */
+async function stagePage(page: Page, inspector: FixturesInspector, frames = framesPerStagePage, fresh = false): Promise<void> {
   if (!page.url().startsWith(inspector.page({view: 'stage'}).split('#')[0]!)) {
     framesSinceNavigation(page)
     await page.goto(inspector.page({view: 'stage'}))
-  } else if (stageNeedsFreshPage(page, frames)) {
+  } else if (fresh || stageNeedsFreshPage(page, frames)) {
     // A fresh document releases the frames WebKit kept (see `framesPerStagePage`).
     await page.reload()
   }
@@ -171,7 +172,36 @@ export async function openStage(
   inspector: FixturesInspector,
   request: OpenRequest | ({scenario: string} & Omit<Partial<StageLoad>, 'subject' | 'renderer'>),
 ): Promise<StageHandle> {
-  await stagePage(page, inspector)
+  return retryingTransient(page, 'openStage', fresh => presentOnStage(page, inspector, request, fresh), {retried})
+}
+
+/** The running test, or `undefined` outside one, as in a script that presents scenarios itself (`test.info()` throws). */
+function runningTest(): TestInfo | undefined {
+  try {
+    return base.info()
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Says that `what` was retried for a transient network error (`retryingTransient`): on the console, and as an annotation
+ * of the running test, if any, which reports list.
+ */
+function retried(what: string, failures: readonly TransientFailure[]): void {
+  const description = `${what} retried once in a fresh stage page after a transient network error: ${failures.join('; ')}`
+  console.warn(description)
+  runningTest()?.annotations.push({type: 'transient network error', description})
+}
+
+/** `openStage`'s attempt: in a fresh stage page when `fresh`. */
+async function presentOnStage(
+  page: Page,
+  inspector: FixturesInspector,
+  request: Parameters<typeof openStage>[2],
+  fresh: boolean,
+): Promise<StageHandle> {
+  await stagePage(page, inspector, framesPerStagePage, fresh)
   const record = new StageRecord()
   if ('scenario' in request) {
     const {scenario, ...overrides} = request
@@ -247,14 +277,17 @@ export async function checkScenario(
   const batch = keepsRemovedFrames(page) ? checksPerStageRequest : ids.length
   const results: CheckResult[] = []
   for (let start = 0; start < ids.length; start += batch) {
-    await stagePage(page, inspector, 1)
     const checks = ids.slice(start, start + batch)
-    results.push(
-      ...(await page.evaluate(([key, checkOptions]) => globalThis.projectionsStage.runChecks(key, checkOptions), [
+    const run = async (fresh: boolean) => {
+      await stagePage(page, inspector, 1, fresh)
+      return page.evaluate(([key, checkOptions]) => globalThis.projectionsStage.runChecks(key, checkOptions), [
         scenario,
         {...options, checks},
-      ] as const)),
-    )
+      ] as const)
+    }
+    // A check whose frame never became ready fails as a result, not by throwing.
+    const failed = (batchResults: CheckResult[]) => checkFailures(batchResults).length > 0
+    results.push(...(await retryingTransient(page, 'checkScenario', run, {failed, retried})))
   }
   return results
 }

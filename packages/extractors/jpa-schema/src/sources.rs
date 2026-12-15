@@ -7,7 +7,7 @@ use projections_extractor_sdk::{Context, globs, strings};
 use serde_json::Value;
 
 /// The sources scanned without `inputs.sources`.
-const DISCOVERED: [&str; 2] = ["**/*.java", "**/*.kt"];
+pub(crate) const DISCOVERED: [&str; 2] = ["**/*.java", "**/*.kt"];
 
 fn source_file(path: &str) -> bool {
     path.ends_with(".java") || path.ends_with(".kt")
@@ -57,13 +57,8 @@ fn selected(cx: &Context, files: &[String], selection: &str) -> Result<Vec<Strin
 pub fn select(cx: &Context, files: &[String], inputs: &Value) -> Result<Vec<String>> {
     let exclude = globs(inputs.get("exclude"), "JPA exclude")?;
     let mut chosen = match inputs.get("sources") {
-        None => {
-            // A revision without any Java or Kotlin (before the project began) has no entities.
-            if !cx.subject_matches_any(&DISCOVERED, files)? {
-                return Ok(Vec::new());
-            }
-            files.iter().filter(|f| discovered(f)).cloned().collect()
-        }
+        // The subject is then the sources that declare an entity, which the extraction anchors once they are mapped.
+        None => files.iter().filter(|f| discovered(f)).cloned().collect(),
         Some(value) => {
             let selections = match value {
                 Value::String(selection) => vec![selection.clone()],

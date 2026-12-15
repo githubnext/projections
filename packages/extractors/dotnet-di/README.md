@@ -52,9 +52,10 @@ complete example its extension conformance test runs.
 built-in writes for each fixture and input in `tests/fixtures/goldens`, byte for
 byte, and the facts the `dotnet-services` conformance test reads. It builds and
 runs the fixtures' applications, so it runs only with the native .NET suites
-selected. The goldens are written with the .NET SDK CI's Linux runner has, .NET
-11: the helper runs on the latest runtime installed, and what the hosts'
-frameworks register is that runtime's.
+selected, and with the .NET 8 runtime, which CI installs, beside any .NET SDK.
+It runs the helper on the oldest installed runtime it supports
+(`DOTNET_ROLL_FORWARD=Major`), so what the hosts' frameworks register is .NET
+8's whichever later runtimes are installed:
 
 ```sh
 PROJECTIONS_NATIVE_DOTNET=1 cargo test -p projections-extractor-dotnet-di --test output

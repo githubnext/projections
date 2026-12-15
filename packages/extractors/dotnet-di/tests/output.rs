@@ -2,9 +2,9 @@
 //! byte for byte, so a change to how it is built can prove its output unchanged.
 //!
 //! It builds and runs real applications, so it runs only when the native .NET suites are selected
-//! (`PROJECTIONS_NATIVE_DOTNET=1` or `PROJECTIONS_NATIVE_TESTS=1`), with the .NET SDK (`PROJECTIONS_DOTNET_EXECUTABLE`,
-//! default `dotnet` on `PATH`) CI's Linux runner has, .NET 11. The helper runs on the latest runtime installed, and what
-//! the hosts' frameworks register is that runtime's, so the goldens are written with it. The fixtures' packages are
+//! (`PROJECTIONS_NATIVE_DOTNET=1` or `PROJECTIONS_NATIVE_TESTS=1`), with a .NET SDK (`PROJECTIONS_DOTNET_EXECUTABLE`,
+//! default `dotnet` on `PATH`) and the .NET 8 runtime, which CI installs: the helper runs on the oldest installed
+//! runtime it supports, so the output is .NET 8's whichever later runtimes are installed. The fixtures' packages are
 //! restored once from `PROJECTIONS_NUGET_SOURCE` (default the package feed proxy CI uses), then extraction restores only
 //! from that cache.
 
@@ -23,6 +23,12 @@ const NUGET_SOURCE: &str = "https://packagefeedproxy.microsoft.io/nuget/v3/index
 
 /// The variables an extraction is granted, when this process has them.
 const GRANTED: [&str; 5] = ["HOME", "TMPDIR", "NUGET_PACKAGES", "DOTNET_ROOT", "DOTNET_ROLL_FORWARD"];
+
+/// The variable that selects the runtime a framework-dependent app runs on.
+const ROLL_FORWARD: &str = "DOTNET_ROLL_FORWARD";
+
+/// The lowest installed major runtime at or above the helper's own, .NET 8.
+const OLDEST_RUNTIME: &str = "Major";
 
 /// A stack frame of the helper's failure: it names the helper's own methods, which are no part of what it reports.
 const FRAME: &str = "   at ";
@@ -300,6 +306,10 @@ fn native_dotnet_di_output_is_pinned() {
             variables.insert(name.to_owned(), value);
         }
     }
+    // The helper runs on the oldest installed runtime it supports (CI's .NET 8), as the native tool suites run it: what
+    // the hosts' frameworks register, and how the runtime words a failure, are then .NET 8's whichever later runtimes
+    // are installed, and the telemetry host's packages are newer than the runtime's copies.
+    variables.insert(ROLL_FORWARD.to_owned(), OLDEST_RUNTIME.to_owned());
     let run = Run {
         scratch: scratch.0.clone(),
         packages: packages.clone(),
@@ -417,9 +427,6 @@ fn native_dotnet_di_output_is_pinned() {
     run.check("roslyn-host", &hosts, project("RoslynHost/RoslynHost.csproj"));
     run.check("efcore6-host", &hosts, project("EfCore6Host/EfCore6Host.csproj"));
     run.check("efcore5-host", &hosts, project("EfCore5Host/EfCore5Host.csproj"));
-    // Telemetry runs the helper on the oldest installed runtime it supports, so its packages are newer than the
-    // runtime's copies.
-    let oldest = BTreeMap::from([("DOTNET_ROLL_FORWARD".to_owned(), "Major".to_owned())]);
     let telemetry = |options: Value| {
         let mut inputs = project("TelemetryHost/TelemetryHost.csproj");
         for (key, value) in options.as_object().unwrap() {
@@ -427,22 +434,18 @@ fn native_dotnet_di_output_is_pinned() {
         }
         inputs
     };
-    run.check_with("telemetry-host", &hosts, telemetry(json!({})), true, &oldest);
+    run.check("telemetry-host", &hosts, telemetry(json!({})));
     for (name, method) in [("telemetry-adapter", "Services"), ("telemetry-posted", "Posted")] {
-        run.check_with(
+        run.check(
             name,
             &hosts,
             telemetry(json!({"factoryType": "TelemetryHost.Adapter", "factoryMethod": method, "greeter": "registered"})),
-            true,
-            &oldest,
         );
     }
-    run.check_with(
+    run.check(
         "telemetry-missing",
         &hosts,
         telemetry(json!({"factoryType": "TelemetryHost.Missing", "factoryMethod": "Services"})),
-        true,
-        &oldest,
     );
     // An application that requires configuration to build its host: without it, with placeholders, and with a granted
     // variable, which wins over its placeholder.

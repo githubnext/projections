@@ -173,16 +173,6 @@
     {
       "confidence": "authoritative",
       "data": {
-        "type": "Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.ContentEncodingNegotiationMatcherPolicy"
-      },
-      "evidence": [],
-      "id": "implementation:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.ContentEncodingNegotiationMatcherPolicy",
-      "kind": "implementation",
-      "label": "Microsoft.AspNetCore.Routing.Matching.ContentEncodingNegotiationMatcherPolicy"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
         "type": "Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.DataSourceDependentMatcher+Lifetime"
       },
       "evidence": [],
@@ -303,16 +293,6 @@
     {
       "confidence": "authoritative",
       "data": {
-        "type": "Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics"
-      },
-      "evidence": [],
-      "id": "implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics",
-      "kind": "implementation",
-      "label": "Microsoft.AspNetCore.MemoryPoolMetrics"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
         "type": "Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.HttpsConfigurationService"
       },
       "evidence": [],
@@ -353,16 +333,6 @@
     {
       "confidence": "authoritative",
       "data": {
-        "type": "Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory"
-      },
-      "evidence": [],
-      "id": "implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory",
-      "kind": "implementation",
-      "label": "Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
         "type": "Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerImpl"
       },
       "evidence": [],
@@ -373,32 +343,12 @@
     {
       "confidence": "authoritative",
       "data": {
-        "type": "Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Internal.DefaultSimpleMemoryPoolFactory"
-      },
-      "evidence": [],
-      "id": "implementation:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Internal.DefaultSimpleMemoryPoolFactory",
-      "kind": "implementation",
-      "label": "Microsoft.AspNetCore.Server.Kestrel.Internal.DefaultSimpleMemoryPoolFactory"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
         "type": "Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportFactory"
       },
       "evidence": [],
       "id": "implementation:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportFactory",
       "kind": "implementation",
       "label": "Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportFactory"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "type": "Microsoft.AspNetCore:Microsoft.AspNetCore.Antiforgery.DefaultCsrfProtection"
-      },
-      "evidence": [],
-      "id": "implementation:Microsoft.AspNetCore:Microsoft.AspNetCore.Antiforgery.DefaultCsrfProtection",
-      "kind": "implementation",
-      "label": "Microsoft.AspNetCore.Antiforgery.DefaultCsrfProtection"
     },
     {
       "confidence": "authoritative",
@@ -853,12 +803,12 @@
     {
       "confidence": "authoritative",
       "data": {
-        "type": "System.Diagnostics.DiagnosticSource:System.Diagnostics.W3CPropagator"
+        "type": "System.Diagnostics.DiagnosticSource:System.Diagnostics.LegacyPropagator"
       },
       "evidence": [],
-      "id": "implementation:System.Diagnostics.DiagnosticSource:System.Diagnostics.W3CPropagator",
+      "id": "implementation:System.Diagnostics.DiagnosticSource:System.Diagnostics.LegacyPropagator",
       "kind": "implementation",
-      "label": "System.Diagnostics.W3CPropagator"
+      "label": "System.Diagnostics.LegacyPropagator"
     },
     {
       "confidence": "authoritative",
@@ -893,43 +843,6 @@
       "id": "service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IConnectionListenerFactory:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportFactory",
       "kind": "registration",
       "label": "IConnectionListenerFactory: SocketTransportFactory"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "key": "unkeyed",
-        "type": "Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory`1[System.Private.CoreLib:System.Byte]"
-      },
-      "evidence": [],
-      "id": "service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory`1[System.Private.CoreLib:System.Byte]:unkeyed",
-      "kind": "service",
-      "label": "Microsoft.AspNetCore.Connections.IMemoryPoolFactory`1[System.Byte]"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "implementation": "Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Internal.DefaultSimpleMemoryPoolFactory",
-        "keyed": false,
-        "lifetime": "Singleton",
-        "registrationKind": "type"
-      },
-      "evidence": [],
-      "id": "service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory`1[System.Private.CoreLib:System.Byte]:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Internal.DefaultSimpleMemoryPoolFactory",
-      "kind": "registration",
-      "label": "IMemoryPoolFactory`1: DefaultSimpleMemoryPoolFactory"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "factory": "lambda in WebHostBuilderKestrelExtensions.UseKestrelCore",
-        "keyed": false,
-        "lifetime": "Singleton",
-        "registrationKind": "factory"
-      },
-      "evidence": [],
-      "id": "service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory`1[System.Private.CoreLib:System.Byte]:unkeyed:registration:factory:Microsoft.AspNetCore.Server.Kestrel:Microsoft.AspNetCore.Hosting.WebHostBuilderKestrelExtensions::UseKestrelCore:lambda",
-      "kind": "registration",
-      "label": "IMemoryPoolFactory`1: lambda in WebHostBuilderKestrelExtensions.UseKestrelCore"
     },
     {
       "confidence": "authoritative",
@@ -1236,30 +1149,6 @@
       "confidence": "authoritative",
       "data": {
         "key": "unkeyed",
-        "type": "Microsoft.AspNetCore.Http.Abstractions:Microsoft.AspNetCore.Antiforgery.ICsrfProtection"
-      },
-      "evidence": [],
-      "id": "service:Microsoft.AspNetCore.Http.Abstractions:Microsoft.AspNetCore.Antiforgery.ICsrfProtection:unkeyed",
-      "kind": "service",
-      "label": "Microsoft.AspNetCore.Antiforgery.ICsrfProtection"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "implementation": "Microsoft.AspNetCore:Microsoft.AspNetCore.Antiforgery.DefaultCsrfProtection",
-        "keyed": false,
-        "lifetime": "Singleton",
-        "registrationKind": "type"
-      },
-      "evidence": [],
-      "id": "service:Microsoft.AspNetCore.Http.Abstractions:Microsoft.AspNetCore.Antiforgery.ICsrfProtection:unkeyed:registration:Microsoft.AspNetCore:Microsoft.AspNetCore.Antiforgery.DefaultCsrfProtection",
-      "kind": "registration",
-      "label": "ICsrfProtection: DefaultCsrfProtection"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "key": "unkeyed",
         "type": "Microsoft.AspNetCore.Http.Abstractions:Microsoft.AspNetCore.Http.IHttpContextFactory"
       },
       "evidence": [],
@@ -1495,19 +1384,6 @@
       "id": "service:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.MatcherPolicy:unkeyed:registration:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.AcceptsMatcherPolicy",
       "kind": "registration",
       "label": "MatcherPolicy: AcceptsMatcherPolicy"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "implementation": "Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.ContentEncodingNegotiationMatcherPolicy",
-        "keyed": false,
-        "lifetime": "Singleton",
-        "registrationKind": "type"
-      },
-      "evidence": [],
-      "id": "service:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.MatcherPolicy:unkeyed:registration:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.ContentEncodingNegotiationMatcherPolicy",
-      "kind": "registration",
-      "label": "MatcherPolicy: ContentEncodingNegotiationMatcherPolicy"
     },
     {
       "confidence": "authoritative",
@@ -1803,30 +1679,6 @@
       "confidence": "authoritative",
       "data": {
         "key": "unkeyed",
-        "type": "Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics"
-      },
-      "evidence": [],
-      "id": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics:unkeyed",
-      "kind": "service",
-      "label": "Microsoft.AspNetCore.MemoryPoolMetrics"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "implementation": "Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics",
-        "keyed": false,
-        "lifetime": "Singleton",
-        "registrationKind": "type"
-      },
-      "evidence": [],
-      "id": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics",
-      "kind": "registration",
-      "label": "MemoryPoolMetrics: MemoryPoolMetrics"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "key": "unkeyed",
         "type": "Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.HttpsConfigurationService+IInitializer"
       },
       "evidence": [],
@@ -1875,30 +1727,6 @@
       "confidence": "authoritative",
       "data": {
         "key": "unkeyed",
-        "type": "Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.IHeartbeatHandler"
-      },
-      "evidence": [],
-      "id": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.IHeartbeatHandler:unkeyed",
-      "kind": "service",
-      "label": "Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.IHeartbeatHandler"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "factory": "lambda in WebHostBuilderKestrelExtensions.UseKestrelCore",
-        "keyed": false,
-        "lifetime": "Singleton",
-        "registrationKind": "factory"
-      },
-      "evidence": [],
-      "id": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.IHeartbeatHandler:unkeyed:registration:factory:Microsoft.AspNetCore.Server.Kestrel:Microsoft.AspNetCore.Hosting.WebHostBuilderKestrelExtensions::UseKestrelCore:lambda",
-      "kind": "registration",
-      "label": "IHeartbeatHandler: lambda in WebHostBuilderKestrelExtensions.UseKestrelCore"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "key": "unkeyed",
         "type": "Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.KestrelMetrics"
       },
       "evidence": [],
@@ -1918,30 +1746,6 @@
       "id": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.KestrelMetrics:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.KestrelMetrics",
       "kind": "registration",
       "label": "KestrelMetrics: KestrelMetrics"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "key": "unkeyed",
-        "type": "Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory"
-      },
-      "evidence": [],
-      "id": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory:unkeyed",
-      "kind": "service",
-      "label": "Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "implementation": "Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory",
-        "keyed": false,
-        "lifetime": "Singleton",
-        "registrationKind": "type"
-      },
-      "evidence": [],
-      "id": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory",
-      "kind": "registration",
-      "label": "PinnedBlockMemoryPoolFactory: PinnedBlockMemoryPoolFactory"
     },
     {
       "confidence": "authoritative",
@@ -2431,30 +2235,6 @@
       "confidence": "authoritative",
       "data": {
         "key": "unkeyed",
-        "type": "Microsoft.Extensions.Options:Microsoft.Extensions.Options.IAsyncStartupValidator"
-      },
-      "evidence": [],
-      "id": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IAsyncStartupValidator:unkeyed",
-      "kind": "service",
-      "label": "Microsoft.Extensions.Options.IAsyncStartupValidator"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "factory": "lambda in OptionsBuilderExtensions.ValidateOnStart<MetricsServiceExtensions.NoOpOptions>",
-        "keyed": false,
-        "lifetime": "Singleton",
-        "registrationKind": "factory"
-      },
-      "evidence": [],
-      "id": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IAsyncStartupValidator:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.DependencyInjection.OptionsBuilderExtensions::ValidateOnStart<Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions>:lambda",
-      "kind": "registration",
-      "label": "IAsyncStartupValidator: lambda in OptionsBuilderExtensions.ValidateOnStart<MetricsServiceExtensions.NoOpOptions>"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "key": "unkeyed",
         "type": "Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.AspNetCore.HttpOverrides:Microsoft.AspNetCore.Builder.ForwardedHeadersOptions]"
       },
       "evidence": [],
@@ -2596,30 +2376,6 @@
       "id": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.AspNetCore.Server.Kestrel.Transport.Quic:Microsoft.AspNetCore.Server.Kestrel.Transport.Quic.QuicTransportOptions]:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.ConfigureNamedOptions`1[Microsoft.AspNetCore.Server.Kestrel.Transport.Quic:Microsoft.AspNetCore.Server.Kestrel.Transport.Quic.QuicTransportOptions]",
       "kind": "registration",
       "label": "IConfigureOptions`1: ConfigureNamedOptions`1"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "key": "unkeyed",
-        "type": "Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportOptions]"
-      },
-      "evidence": [],
-      "id": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportOptions]:unkeyed",
-      "kind": "service",
-      "label": "Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportOptions]"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "factory": "lambda in OptionsBuilder<SocketTransportOptions>.Configure<IMemoryPoolFactory<byte>>",
-        "keyed": false,
-        "lifetime": "Transient",
-        "registrationKind": "factory"
-      },
-      "evidence": [],
-      "id": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder`1[Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportOptions]::Configure<Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory`1[System.Private.CoreLib:System.Byte]>:lambda",
-      "kind": "registration",
-      "label": "IConfigureOptions`1: lambda in OptionsBuilder<SocketTransportOptions>.Configure<IMemoryPoolFactory<byte>>"
     },
     {
       "confidence": "authoritative",
@@ -2829,28 +2585,28 @@
     {
       "confidence": "authoritative",
       "data": {
-        "factory": "lambda in OptionsBuilder<StartupValidatorOptions>.Configure<IOptions<MetricsServiceExtensions.NoOpOptions>, IOptionsMonitor<MetricsServiceExtensions.NoOpOptions>, IOptionsFactory<MetricsServiceExtensions.NoOpOptions>, IOptionsMonitorCache<MetricsServiceExtensions.NoOpOptions>>",
+        "factory": "lambda in OptionsBuilder<StartupValidatorOptions>.Configure<IOptionsMonitor<MetricsServiceExtensions.NoOpOptions>>",
         "keyed": false,
         "lifetime": "Transient",
         "registrationKind": "factory"
       },
       "evidence": [],
-      "id": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]::Configure<Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptions`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitor`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsFactory`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitorCache`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions]>:lambda",
+      "id": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]::Configure<Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitor`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions]>:lambda",
       "kind": "registration",
-      "label": "IConfigureOptions`1: lambda in OptionsBuilder<StartupValidatorOptions>.Configure<IOptions<MetricsServiceExtensions.NoOpOptions>, IOptionsMonitor<MetricsServiceExtensions.NoOpOptions>, IOptionsFactory<MetricsServiceExtensions.NoOpOptions>, IOptionsMonitorCache<MetricsServiceExtensions.NoOpOptions>>"
+      "label": "IConfigureOptions`1: lambda in OptionsBuilder<StartupValidatorOptions>.Configure<IOptionsMonitor<MetricsServiceExtensions.NoOpOptions>>"
     },
     {
       "confidence": "authoritative",
       "data": {
-        "factory": "lambda in OptionsBuilder<StartupValidatorOptions>.Configure<IOptions<MetricsServiceExtensions.NoOpOptions>, IOptionsMonitor<MetricsServiceExtensions.NoOpOptions>, IOptionsFactory<MetricsServiceExtensions.NoOpOptions>, IOptionsMonitorCache<MetricsServiceExtensions.NoOpOptions>> #2",
+        "factory": "lambda in OptionsBuilder<StartupValidatorOptions>.Configure<IOptionsMonitor<MetricsServiceExtensions.NoOpOptions>> #2",
         "keyed": false,
         "lifetime": "Transient",
         "registrationKind": "factory"
       },
       "evidence": [],
-      "id": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]::Configure<Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptions`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitor`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsFactory`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitorCache`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions]>:lambda#2",
+      "id": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]::Configure<Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitor`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions]>:lambda#2",
       "kind": "registration",
-      "label": "IConfigureOptions`1: lambda in OptionsBuilder<StartupValidatorOptions>.Configure<IOptions<MetricsServiceExtensions.NoOpOptions>, IOptionsMonitor<MetricsServiceExtensions.NoOpOptions>, IOptionsFactory<MetricsServiceExtensions.NoOpOptions>, IOptionsMonitorCache<MetricsServiceExtensions.NoOpOptions>> #2"
+      "label": "IConfigureOptions`1: lambda in OptionsBuilder<StartupValidatorOptions>.Configure<IOptionsMonitor<MetricsServiceExtensions.NoOpOptions>> #2"
     },
     {
       "confidence": "authoritative",
@@ -3167,39 +2923,28 @@
     {
       "confidence": "authoritative",
       "data": {
-        "factory": "lambda in OptionsBuilderExtensions.ValidateOnStart<MetricsServiceExtensions.NoOpOptions>",
+        "implementation": "Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator",
         "keyed": false,
-        "lifetime": "Singleton",
-        "registrationKind": "factory"
+        "lifetime": "Transient",
+        "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.DependencyInjection.OptionsBuilderExtensions::ValidateOnStart<Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions>:lambda",
+      "id": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator",
       "kind": "registration",
-      "label": "IStartupValidator: lambda in OptionsBuilderExtensions.ValidateOnStart<MetricsServiceExtensions.NoOpOptions>"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "key": "unkeyed",
-        "type": "Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator"
-      },
-      "evidence": [],
-      "id": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator:unkeyed",
-      "kind": "service",
-      "label": "Microsoft.Extensions.Options.StartupValidator"
+      "label": "IStartupValidator: StartupValidator"
     },
     {
       "confidence": "authoritative",
       "data": {
         "implementation": "Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator",
         "keyed": false,
-        "lifetime": "Singleton",
+        "lifetime": "Transient",
         "registrationKind": "type"
       },
       "evidence": [],
-      "id": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator",
+      "id": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator#2",
       "kind": "registration",
-      "label": "StartupValidator: StartupValidator"
+      "label": "IStartupValidator: StartupValidator#2"
     },
     {
       "confidence": "authoritative",
@@ -3287,15 +3032,15 @@
     {
       "confidence": "authoritative",
       "data": {
-        "implementation": "System.Diagnostics.DiagnosticSource:System.Diagnostics.W3CPropagator",
+        "implementation": "System.Diagnostics.DiagnosticSource:System.Diagnostics.LegacyPropagator",
         "keyed": false,
         "lifetime": "Singleton",
         "registrationKind": "instance"
       },
       "evidence": [],
-      "id": "service:System.Diagnostics.DiagnosticSource:System.Diagnostics.DistributedContextPropagator:unkeyed:registration:System.Diagnostics.DiagnosticSource:System.Diagnostics.W3CPropagator",
+      "id": "service:System.Diagnostics.DiagnosticSource:System.Diagnostics.DistributedContextPropagator:unkeyed:registration:System.Diagnostics.DiagnosticSource:System.Diagnostics.LegacyPropagator",
       "kind": "registration",
-      "label": "DistributedContextPropagator: W3CPropagator"
+      "label": "DistributedContextPropagator: LegacyPropagator"
     },
     {
       "confidence": "authoritative",
@@ -3532,18 +3277,6 @@
       "data": {
         "collection": false,
         "optional": false,
-        "parameter": "meterFactory"
-      },
-      "from": "implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics",
-      "id": "edge:dependsOn:[\"implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics\",\"service:System.Diagnostics.DiagnosticSource:System.Diagnostics.Metrics.IMeterFactory:unkeyed\",\"meterFactory\"]",
-      "kind": "dependsOn",
-      "to": "service:System.Diagnostics.DiagnosticSource:System.Diagnostics.Metrics.IMeterFactory:unkeyed"
-    },
-    {
-      "confidence": "derived",
-      "data": {
-        "collection": false,
-        "optional": false,
         "parameter": "initializer"
       },
       "from": "implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.HttpsConfigurationService",
@@ -3598,30 +3331,6 @@
       "id": "edge:dependsOn:[\"implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.KestrelMetrics\",\"service:System.Diagnostics.DiagnosticSource:System.Diagnostics.Metrics.IMeterFactory:unkeyed\",\"meterFactory\"]",
       "kind": "dependsOn",
       "to": "service:System.Diagnostics.DiagnosticSource:System.Diagnostics.Metrics.IMeterFactory:unkeyed"
-    },
-    {
-      "confidence": "derived",
-      "data": {
-        "collection": false,
-        "optional": false,
-        "parameter": "metrics"
-      },
-      "from": "implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory",
-      "id": "edge:dependsOn:[\"implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory\",\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics:unkeyed\",\"metrics\"]",
-      "kind": "dependsOn",
-      "to": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics:unkeyed"
-    },
-    {
-      "confidence": "derived",
-      "data": {
-        "collection": false,
-        "optional": true,
-        "parameter": "logger"
-      },
-      "from": "implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory",
-      "id": "edge:dependsOn:[\"implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory\",\"service:Microsoft.Extensions.Logging.Abstractions:Microsoft.Extensions.Logging.ILogger\\u00601:unkeyed\",\"logger\"]",
-      "kind": "dependsOn",
-      "to": "service:Microsoft.Extensions.Logging.Abstractions:Microsoft.Extensions.Logging.ILogger`1:unkeyed"
     },
     {
       "confidence": "derived",
@@ -3922,14 +3631,6 @@
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory`1[System.Private.CoreLib:System.Byte]:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Internal.DefaultSimpleMemoryPoolFactory",
-      "id": "edge:implements:[\"service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory\\u00601[System.Private.CoreLib:System.Byte]:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Internal.DefaultSimpleMemoryPoolFactory\",\"implementation:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Internal.DefaultSimpleMemoryPoolFactory\"]",
-      "kind": "implements",
-      "to": "implementation:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Internal.DefaultSimpleMemoryPoolFactory"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {},
       "from": "service:Microsoft.AspNetCore.Hosting.Abstractions:Microsoft.AspNetCore.Hosting.IHostingEnvironment:unkeyed:registration:Microsoft.AspNetCore.Hosting:Microsoft.AspNetCore.Hosting.HostingEnvironment",
       "id": "edge:implements:[\"service:Microsoft.AspNetCore.Hosting.Abstractions:Microsoft.AspNetCore.Hosting.IHostingEnvironment:unkeyed:registration:Microsoft.AspNetCore.Hosting:Microsoft.AspNetCore.Hosting.HostingEnvironment\",\"implementation:Microsoft.AspNetCore.Hosting:Microsoft.AspNetCore.Hosting.HostingEnvironment\"]",
       "kind": "implements",
@@ -4018,14 +3719,6 @@
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Microsoft.AspNetCore.Http.Abstractions:Microsoft.AspNetCore.Antiforgery.ICsrfProtection:unkeyed:registration:Microsoft.AspNetCore:Microsoft.AspNetCore.Antiforgery.DefaultCsrfProtection",
-      "id": "edge:implements:[\"service:Microsoft.AspNetCore.Http.Abstractions:Microsoft.AspNetCore.Antiforgery.ICsrfProtection:unkeyed:registration:Microsoft.AspNetCore:Microsoft.AspNetCore.Antiforgery.DefaultCsrfProtection\",\"implementation:Microsoft.AspNetCore:Microsoft.AspNetCore.Antiforgery.DefaultCsrfProtection\"]",
-      "kind": "implements",
-      "to": "implementation:Microsoft.AspNetCore:Microsoft.AspNetCore.Antiforgery.DefaultCsrfProtection"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {},
       "from": "service:Microsoft.AspNetCore.Http.Abstractions:Microsoft.AspNetCore.Http.IHttpContextFactory:unkeyed:registration:Microsoft.AspNetCore.Hosting:Microsoft.AspNetCore.Http.DefaultHttpContextFactory",
       "id": "edge:implements:[\"service:Microsoft.AspNetCore.Http.Abstractions:Microsoft.AspNetCore.Http.IHttpContextFactory:unkeyed:registration:Microsoft.AspNetCore.Hosting:Microsoft.AspNetCore.Http.DefaultHttpContextFactory\",\"implementation:Microsoft.AspNetCore.Hosting:Microsoft.AspNetCore.Http.DefaultHttpContextFactory\"]",
       "kind": "implements",
@@ -4094,14 +3787,6 @@
       "id": "edge:implements:[\"service:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.MatcherPolicy:unkeyed:registration:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.AcceptsMatcherPolicy\",\"implementation:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.AcceptsMatcherPolicy\"]",
       "kind": "implements",
       "to": "implementation:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.AcceptsMatcherPolicy"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {},
-      "from": "service:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.MatcherPolicy:unkeyed:registration:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.ContentEncodingNegotiationMatcherPolicy",
-      "id": "edge:implements:[\"service:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.MatcherPolicy:unkeyed:registration:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.ContentEncodingNegotiationMatcherPolicy\",\"implementation:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.ContentEncodingNegotiationMatcherPolicy\"]",
-      "kind": "implements",
-      "to": "implementation:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.ContentEncodingNegotiationMatcherPolicy"
     },
     {
       "confidence": "authoritative",
@@ -4194,14 +3879,6 @@
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics",
-      "id": "edge:implements:[\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics\",\"implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics\"]",
-      "kind": "implements",
-      "to": "implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {},
       "from": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.HttpsConfigurationService+IInitializer:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.HttpsConfigurationService+Initializer",
       "id": "edge:implements:[\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.HttpsConfigurationService\\u002BIInitializer:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.HttpsConfigurationService\\u002BInitializer\",\"implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.HttpsConfigurationService\\u002BInitializer\"]",
       "kind": "implements",
@@ -4222,14 +3899,6 @@
       "id": "edge:implements:[\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.KestrelMetrics:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.KestrelMetrics\",\"implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.KestrelMetrics\"]",
       "kind": "implements",
       "to": "implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.KestrelMetrics"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {},
-      "from": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory",
-      "id": "edge:implements:[\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory\",\"implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory\"]",
-      "kind": "implements",
-      "to": "implementation:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory"
     },
     {
       "confidence": "authoritative",
@@ -4602,8 +4271,16 @@
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator",
-      "id": "edge:implements:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator\",\"implementation:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator\"]",
+      "from": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator",
+      "id": "edge:implements:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator\",\"implementation:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator\"]",
+      "kind": "implements",
+      "to": "implementation:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator#2",
+      "id": "edge:implements:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator#2\",\"implementation:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator\"]",
       "kind": "implements",
       "to": "implementation:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator"
     },
@@ -4634,10 +4311,10 @@
     {
       "confidence": "authoritative",
       "data": {},
-      "from": "service:System.Diagnostics.DiagnosticSource:System.Diagnostics.DistributedContextPropagator:unkeyed:registration:System.Diagnostics.DiagnosticSource:System.Diagnostics.W3CPropagator",
-      "id": "edge:implements:[\"service:System.Diagnostics.DiagnosticSource:System.Diagnostics.DistributedContextPropagator:unkeyed:registration:System.Diagnostics.DiagnosticSource:System.Diagnostics.W3CPropagator\",\"implementation:System.Diagnostics.DiagnosticSource:System.Diagnostics.W3CPropagator\"]",
+      "from": "service:System.Diagnostics.DiagnosticSource:System.Diagnostics.DistributedContextPropagator:unkeyed:registration:System.Diagnostics.DiagnosticSource:System.Diagnostics.LegacyPropagator",
+      "id": "edge:implements:[\"service:System.Diagnostics.DiagnosticSource:System.Diagnostics.DistributedContextPropagator:unkeyed:registration:System.Diagnostics.DiagnosticSource:System.Diagnostics.LegacyPropagator\",\"implementation:System.Diagnostics.DiagnosticSource:System.Diagnostics.LegacyPropagator\"]",
       "kind": "implements",
-      "to": "implementation:System.Diagnostics.DiagnosticSource:System.Diagnostics.W3CPropagator"
+      "to": "implementation:System.Diagnostics.DiagnosticSource:System.Diagnostics.LegacyPropagator"
     },
     {
       "confidence": "authoritative",
@@ -4664,26 +4341,6 @@
       "id": "edge:registration:[\"service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IConnectionListenerFactory:unkeyed\",\"service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IConnectionListenerFactory:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportFactory\"]",
       "kind": "registration",
       "to": "service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IConnectionListenerFactory:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportFactory"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "ordinal": 0
-      },
-      "from": "service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory`1[System.Private.CoreLib:System.Byte]:unkeyed",
-      "id": "edge:registration:[\"service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory\\u00601[System.Private.CoreLib:System.Byte]:unkeyed\",\"service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory\\u00601[System.Private.CoreLib:System.Byte]:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Internal.DefaultSimpleMemoryPoolFactory\"]",
-      "kind": "registration",
-      "to": "service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory`1[System.Private.CoreLib:System.Byte]:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Internal.DefaultSimpleMemoryPoolFactory"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "ordinal": 1
-      },
-      "from": "service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory`1[System.Private.CoreLib:System.Byte]:unkeyed",
-      "id": "edge:registration:[\"service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory\\u00601[System.Private.CoreLib:System.Byte]:unkeyed\",\"service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory\\u00601[System.Private.CoreLib:System.Byte]:unkeyed:registration:factory:Microsoft.AspNetCore.Server.Kestrel:Microsoft.AspNetCore.Hosting.WebHostBuilderKestrelExtensions::UseKestrelCore:lambda\"]",
-      "kind": "registration",
-      "to": "service:Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory`1[System.Private.CoreLib:System.Byte]:unkeyed:registration:factory:Microsoft.AspNetCore.Server.Kestrel:Microsoft.AspNetCore.Hosting.WebHostBuilderKestrelExtensions::UseKestrelCore:lambda"
     },
     {
       "confidence": "authoritative",
@@ -4820,16 +4477,6 @@
       "data": {
         "ordinal": 0
       },
-      "from": "service:Microsoft.AspNetCore.Http.Abstractions:Microsoft.AspNetCore.Antiforgery.ICsrfProtection:unkeyed",
-      "id": "edge:registration:[\"service:Microsoft.AspNetCore.Http.Abstractions:Microsoft.AspNetCore.Antiforgery.ICsrfProtection:unkeyed\",\"service:Microsoft.AspNetCore.Http.Abstractions:Microsoft.AspNetCore.Antiforgery.ICsrfProtection:unkeyed:registration:Microsoft.AspNetCore:Microsoft.AspNetCore.Antiforgery.DefaultCsrfProtection\"]",
-      "kind": "registration",
-      "to": "service:Microsoft.AspNetCore.Http.Abstractions:Microsoft.AspNetCore.Antiforgery.ICsrfProtection:unkeyed:registration:Microsoft.AspNetCore:Microsoft.AspNetCore.Antiforgery.DefaultCsrfProtection"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "ordinal": 0
-      },
       "from": "service:Microsoft.AspNetCore.Http.Abstractions:Microsoft.AspNetCore.Http.IHttpContextFactory:unkeyed",
       "id": "edge:registration:[\"service:Microsoft.AspNetCore.Http.Abstractions:Microsoft.AspNetCore.Http.IHttpContextFactory:unkeyed\",\"service:Microsoft.AspNetCore.Http.Abstractions:Microsoft.AspNetCore.Http.IHttpContextFactory:unkeyed:registration:Microsoft.AspNetCore.Hosting:Microsoft.AspNetCore.Http.DefaultHttpContextFactory\"]",
       "kind": "registration",
@@ -4924,16 +4571,6 @@
       "id": "edge:registration:[\"service:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.MatcherPolicy:unkeyed\",\"service:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.MatcherPolicy:unkeyed:registration:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.AcceptsMatcherPolicy\"]",
       "kind": "registration",
       "to": "service:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.MatcherPolicy:unkeyed:registration:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.AcceptsMatcherPolicy"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "ordinal": 3
-      },
-      "from": "service:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.MatcherPolicy:unkeyed",
-      "id": "edge:registration:[\"service:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.MatcherPolicy:unkeyed\",\"service:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.MatcherPolicy:unkeyed:registration:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.ContentEncodingNegotiationMatcherPolicy\"]",
-      "kind": "registration",
-      "to": "service:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.MatcherPolicy:unkeyed:registration:Microsoft.AspNetCore.Routing:Microsoft.AspNetCore.Routing.Matching.ContentEncodingNegotiationMatcherPolicy"
     },
     {
       "confidence": "authoritative",
@@ -5070,16 +4707,6 @@
       "data": {
         "ordinal": 0
       },
-      "from": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics:unkeyed",
-      "id": "edge:registration:[\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics:unkeyed\",\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics\"]",
-      "kind": "registration",
-      "to": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.MemoryPoolMetrics"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "ordinal": 0
-      },
       "from": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.HttpsConfigurationService+IInitializer:unkeyed",
       "id": "edge:registration:[\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.HttpsConfigurationService\\u002BIInitializer:unkeyed\",\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.HttpsConfigurationService\\u002BIInitializer:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.HttpsConfigurationService\\u002BInitializer\"]",
       "kind": "registration",
@@ -5100,30 +4727,10 @@
       "data": {
         "ordinal": 0
       },
-      "from": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.IHeartbeatHandler:unkeyed",
-      "id": "edge:registration:[\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.IHeartbeatHandler:unkeyed\",\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.IHeartbeatHandler:unkeyed:registration:factory:Microsoft.AspNetCore.Server.Kestrel:Microsoft.AspNetCore.Hosting.WebHostBuilderKestrelExtensions::UseKestrelCore:lambda\"]",
-      "kind": "registration",
-      "to": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.IHeartbeatHandler:unkeyed:registration:factory:Microsoft.AspNetCore.Server.Kestrel:Microsoft.AspNetCore.Hosting.WebHostBuilderKestrelExtensions::UseKestrelCore:lambda"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "ordinal": 0
-      },
       "from": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.KestrelMetrics:unkeyed",
       "id": "edge:registration:[\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.KestrelMetrics:unkeyed\",\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.KestrelMetrics:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.KestrelMetrics\"]",
       "kind": "registration",
       "to": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.KestrelMetrics:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure.KestrelMetrics"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "ordinal": 0
-      },
-      "from": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory:unkeyed",
-      "id": "edge:registration:[\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory:unkeyed\",\"service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory\"]",
-      "kind": "registration",
-      "to": "service:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory:unkeyed:registration:Microsoft.AspNetCore.Server.Kestrel.Core:Microsoft.AspNetCore.Server.Kestrel.Core.Internal.PinnedBlockMemoryPoolFactory"
     },
     {
       "confidence": "authoritative",
@@ -5350,16 +4957,6 @@
       "data": {
         "ordinal": 0
       },
-      "from": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IAsyncStartupValidator:unkeyed",
-      "id": "edge:registration:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IAsyncStartupValidator:unkeyed\",\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IAsyncStartupValidator:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.DependencyInjection.OptionsBuilderExtensions::ValidateOnStart\\u003CMicrosoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions\\u002BNoOpOptions\\u003E:lambda\"]",
-      "kind": "registration",
-      "to": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IAsyncStartupValidator:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.DependencyInjection.OptionsBuilderExtensions::ValidateOnStart<Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions>:lambda"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "ordinal": 0
-      },
       "from": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.AspNetCore.HttpOverrides:Microsoft.AspNetCore.Builder.ForwardedHeadersOptions]:unkeyed",
       "id": "edge:registration:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions\\u00601[Microsoft.AspNetCore.HttpOverrides:Microsoft.AspNetCore.Builder.ForwardedHeadersOptions]:unkeyed\",\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions\\u00601[Microsoft.AspNetCore.HttpOverrides:Microsoft.AspNetCore.Builder.ForwardedHeadersOptions]:unkeyed:registration:Microsoft.AspNetCore:Microsoft.AspNetCore.ForwardedHeadersOptionsSetup\"]",
       "kind": "registration",
@@ -5424,16 +5021,6 @@
       "id": "edge:registration:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions\\u00601[Microsoft.AspNetCore.Server.Kestrel.Transport.Quic:Microsoft.AspNetCore.Server.Kestrel.Transport.Quic.QuicTransportOptions]:unkeyed\",\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions\\u00601[Microsoft.AspNetCore.Server.Kestrel.Transport.Quic:Microsoft.AspNetCore.Server.Kestrel.Transport.Quic.QuicTransportOptions]:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.ConfigureNamedOptions\\u00601[Microsoft.AspNetCore.Server.Kestrel.Transport.Quic:Microsoft.AspNetCore.Server.Kestrel.Transport.Quic.QuicTransportOptions]\"]",
       "kind": "registration",
       "to": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.AspNetCore.Server.Kestrel.Transport.Quic:Microsoft.AspNetCore.Server.Kestrel.Transport.Quic.QuicTransportOptions]:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.ConfigureNamedOptions`1[Microsoft.AspNetCore.Server.Kestrel.Transport.Quic:Microsoft.AspNetCore.Server.Kestrel.Transport.Quic.QuicTransportOptions]"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "ordinal": 0
-      },
-      "from": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportOptions]:unkeyed",
-      "id": "edge:registration:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions\\u00601[Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportOptions]:unkeyed\",\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions\\u00601[Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder\\u00601[Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportOptions]::Configure\\u003CMicrosoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory\\u00601[System.Private.CoreLib:System.Byte]\\u003E:lambda\"]",
-      "kind": "registration",
-      "to": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder`1[Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets:Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets.SocketTransportOptions]::Configure<Microsoft.AspNetCore.Connections.Abstractions:Microsoft.AspNetCore.Connections.IMemoryPoolFactory`1[System.Private.CoreLib:System.Byte]>:lambda"
     },
     {
       "confidence": "authoritative",
@@ -5531,9 +5118,9 @@
         "ordinal": 0
       },
       "from": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed",
-      "id": "edge:registration:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions\\u00601[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed\",\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions\\u00601[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder\\u00601[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]::Configure\\u003CMicrosoft.Extensions.Options:Microsoft.Extensions.Options.IOptions\\u00601[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions\\u002BNoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitor\\u00601[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions\\u002BNoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsFactory\\u00601[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions\\u002BNoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitorCache\\u00601[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions\\u002BNoOpOptions]\\u003E:lambda\"]",
+      "id": "edge:registration:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions\\u00601[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed\",\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions\\u00601[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder\\u00601[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]::Configure\\u003CMicrosoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitor\\u00601[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions\\u002BNoOpOptions]\\u003E:lambda\"]",
       "kind": "registration",
-      "to": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]::Configure<Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptions`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitor`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsFactory`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitorCache`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions]>:lambda"
+      "to": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]::Configure<Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitor`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions]>:lambda"
     },
     {
       "confidence": "authoritative",
@@ -5541,9 +5128,9 @@
         "ordinal": 1
       },
       "from": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed",
-      "id": "edge:registration:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions\\u00601[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed\",\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions\\u00601[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder\\u00601[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]::Configure\\u003CMicrosoft.Extensions.Options:Microsoft.Extensions.Options.IOptions\\u00601[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions\\u002BNoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitor\\u00601[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions\\u002BNoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsFactory\\u00601[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions\\u002BNoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitorCache\\u00601[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions\\u002BNoOpOptions]\\u003E:lambda#2\"]",
+      "id": "edge:registration:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions\\u00601[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed\",\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions\\u00601[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder\\u00601[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]::Configure\\u003CMicrosoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitor\\u00601[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions\\u002BNoOpOptions]\\u003E:lambda#2\"]",
       "kind": "registration",
-      "to": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]::Configure<Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptions`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitor`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsFactory`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions],Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitorCache`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions]>:lambda#2"
+      "to": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IConfigureOptions`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.Options.OptionsBuilder`1[Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidatorOptions]::Configure<Microsoft.Extensions.Options:Microsoft.Extensions.Options.IOptionsMonitor`1[Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions]>:lambda#2"
     },
     {
       "confidence": "authoritative",
@@ -5681,19 +5268,19 @@
         "ordinal": 0
       },
       "from": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed",
-      "id": "edge:registration:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed\",\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.DependencyInjection.OptionsBuilderExtensions::ValidateOnStart\\u003CMicrosoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions\\u002BNoOpOptions\\u003E:lambda\"]",
+      "id": "edge:registration:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed\",\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator\"]",
       "kind": "registration",
-      "to": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed:registration:factory:Microsoft.Extensions.Options:Microsoft.Extensions.DependencyInjection.OptionsBuilderExtensions::ValidateOnStart<Microsoft.Extensions.Diagnostics:Microsoft.Extensions.DependencyInjection.MetricsServiceExtensions+NoOpOptions>:lambda"
+      "to": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator"
     },
     {
       "confidence": "authoritative",
       "data": {
-        "ordinal": 0
+        "ordinal": 1
       },
-      "from": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator:unkeyed",
-      "id": "edge:registration:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator:unkeyed\",\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator\"]",
+      "from": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed",
+      "id": "edge:registration:[\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed\",\"service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator#2\"]",
       "kind": "registration",
-      "to": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator"
+      "to": "service:Microsoft.Extensions.Options:Microsoft.Extensions.Options.IStartupValidator:unkeyed:registration:Microsoft.Extensions.Options:Microsoft.Extensions.Options.StartupValidator#2"
     },
     {
       "confidence": "authoritative",
@@ -5731,9 +5318,9 @@
         "ordinal": 0
       },
       "from": "service:System.Diagnostics.DiagnosticSource:System.Diagnostics.DistributedContextPropagator:unkeyed",
-      "id": "edge:registration:[\"service:System.Diagnostics.DiagnosticSource:System.Diagnostics.DistributedContextPropagator:unkeyed\",\"service:System.Diagnostics.DiagnosticSource:System.Diagnostics.DistributedContextPropagator:unkeyed:registration:System.Diagnostics.DiagnosticSource:System.Diagnostics.W3CPropagator\"]",
+      "id": "edge:registration:[\"service:System.Diagnostics.DiagnosticSource:System.Diagnostics.DistributedContextPropagator:unkeyed\",\"service:System.Diagnostics.DiagnosticSource:System.Diagnostics.DistributedContextPropagator:unkeyed:registration:System.Diagnostics.DiagnosticSource:System.Diagnostics.LegacyPropagator\"]",
       "kind": "registration",
-      "to": "service:System.Diagnostics.DiagnosticSource:System.Diagnostics.DistributedContextPropagator:unkeyed:registration:System.Diagnostics.DiagnosticSource:System.Diagnostics.W3CPropagator"
+      "to": "service:System.Diagnostics.DiagnosticSource:System.Diagnostics.DistributedContextPropagator:unkeyed:registration:System.Diagnostics.DiagnosticSource:System.Diagnostics.LegacyPropagator"
     },
     {
       "confidence": "authoritative",

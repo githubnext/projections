@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 
 pub use projections_extractor_dotnet_services::{VOCABULARY, host_setting};
 
-pub const ID: &str = projections_extractor_dotnet_services::EXTRACTOR;
+pub const ID: &str = "dotnet-di";
 
 pub fn descriptor() -> Descriptor {
     Descriptor {

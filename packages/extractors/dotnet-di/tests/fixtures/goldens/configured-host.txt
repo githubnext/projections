@@ -1,0 +1,3 @@
+Extractor tool <dotnet> failed: <dotnet> exited with exit status: 1: System.InvalidOperationException: IdentityUrl is required
+System.InvalidOperationException: IdentityUrl is required
+

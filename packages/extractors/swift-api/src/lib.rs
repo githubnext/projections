@@ -32,9 +32,7 @@ pub use model::{Sources, api};
 pub use passes::{PASS_DECLARATIONS, PASS_GRAPHS, Pass, Passes, defaults};
 
 use anyhow::{Context as _, Result, anyhow, bail};
-use projections_extractor_sdk::{
-    Context, Failure, Scratch, canonical, execute, input, parse_json, path, read_file, run, slashed, strings,
-};
+use projections_extractor_sdk::{Context, Failure, Scratch, canonical, execute, input, parse_json, path, read_file, run, slashed, strings};
 use projections_extractor_swift_support::manifest::dump;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};

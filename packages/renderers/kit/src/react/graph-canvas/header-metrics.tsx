@@ -20,7 +20,8 @@ export function metricWords({slots}: CardLinesLayout['metrics'], diff: boolean, 
 
 /**
  * Each slot's widest text as drawn (`getComputedTextLength`, its value or transition with its unit, in card units),
- * measured before paint and again when fonts load; none outside a browser, where `placeMetrics` uses the estimate.
+ * measured before paint and again whenever a text's drawn size changes (a font loads, or the environment changes the
+ * type); none outside a browser, where `placeMetrics` uses the estimate.
  * Every value a slot can show is drawn at every progress (a change crossfades), so the widest is measurable now.
  */
 function useMeasuredWidths(
@@ -44,9 +45,11 @@ function useMeasuredWidths(
       setWidths(known => (next.every((width, index) => width === known[index]) && next.length === known.length ? known : next))
     }
     measure()
-    const fonts = typeof document === 'undefined' ? undefined : (document.fonts as FontFaceSet | undefined)
-    fonts?.addEventListener('loadingdone', measure)
-    return () => fonts?.removeEventListener('loadingdone', measure)
+    if (typeof ResizeObserver === 'undefined') return undefined
+    // Moving a text doesn't resize it, so placing the slots never measures them again.
+    const observer = new ResizeObserver(measure)
+    for (const group of refs.current.slice(0, count)) for (const text of group?.querySelectorAll('text') ?? []) observer.observe(text)
+    return () => observer.disconnect()
   }, [drawn, count])
   return {refs, widths}
 }

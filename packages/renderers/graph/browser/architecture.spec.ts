@@ -871,6 +871,26 @@ for (const last of ['glyph', 'plain'] as const) {
     renderer = await open('diff')
     await expect(renderer.frame.locator('[data-card-metric="lines"] .pk-svg-now').first()).toHaveText('1.1K')
     await flush()
+    // Larger type with no new render (an environment change) is measured again: each glyph stays clear of its text.
+    await renderer.frame.locator('.pk').evaluate(root => {
+      const style = root.ownerDocument.createElement('style')
+      style.textContent = '[data-card-metric] .node-detail { font-size: 18px; }'
+      root.ownerDocument.head.append(style)
+    })
+    await expect
+      .poll(() =>
+        renderer.frame.locator('.pk').evaluate(root =>
+          Math.min(
+            ...[...root.querySelectorAll<SVGGElement>('[data-card-metric]:has([data-card-icon])')].map(metric => {
+              const glyph = metric.querySelector<SVGGElement>('[data-card-icon]')?.getBoundingClientRect()
+              const text = metric.querySelector<SVGTextElement>('text')?.getBoundingClientRect()
+              return glyph && text ? text.left - glyph.right : Number.NaN
+            }),
+          ),
+        ),
+      )
+      .toBeGreaterThanOrEqual(0)
+    await flush()
   })
 }
 

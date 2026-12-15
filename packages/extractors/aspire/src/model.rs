@@ -26,7 +26,7 @@ pub(crate) use values::join;
 
 /// An AppHost: the directory of its project (or file-based app) and what its source declares.
 #[derive(Debug, Default)]
-pub(crate) struct AppHost {
+pub struct AppHost {
     pub directory: String,
     pub label: String,
     /// Its project file, when it has one (a file-based AppHost has none).
@@ -39,11 +39,16 @@ pub(crate) struct AppHost {
     /// The repository's directories that hold one project file, to it: a project named by its directory is that file.
     pub project_files: BTreeMap<String, String>,
     /// The `const` fields its source and the projects it references declare.
-    pub constants: Constants,
+    pub(crate) constants: Constants,
     /// The conditional compilation symbols its project defines (`<DefineConstants>`).
-    pub symbols: crate::lexer::Symbols,
+    pub(crate) symbols: crate::lexer::Symbols,
+    /// What kind of resource each `Add*` method adds: [`crate::Kinds::aspire`], unless a pass defines more.
+    pub kinds: crate::Kinds,
+    /// Its resources, by key: each one's entity's ID and label within the AppHost.
     pub resources: BTreeMap<String, Resource>,
+    /// The relationships between its resources, by kind (`references`, `waits-for`, `parent`), source and target key.
     pub edges: BTreeMap<(String, String, String), Edge>,
+    /// The calls it couldn't resolve statically, listed in `metadata.unresolved`.
     pub unresolved: Vec<Unresolved>,
 }
 
@@ -55,29 +60,38 @@ impl AppHost {
     }
 }
 
+/// A resource an `Add*` call adds.
 #[derive(Debug)]
-pub(crate) struct Resource {
+pub struct Resource {
     /// The condition of the conditional compilation branch (`#if`) that adds it, when the known symbols don't decide
     /// it: a resource of the same name in another branch is another resource.
     pub condition: Option<String>,
-    pub kind: &'static str,
+    /// Its entity's kind ([`crate::Kinds`]): `project`, `container`, `database`, `cache`, `broker`, … or `resource`.
+    pub kind: String,
+    /// Its entity's data: the `method` that adds it and what its arguments and calls say.
     pub data: Map<String, Json>,
+    /// Its endpoints, by name.
     pub endpoints: BTreeMap<String, Map<String, Json>>,
+    /// The calls on it that configure it.
     pub calls: Vec<String>,
+    /// Whether a condition or loop that may not run adds it.
     pub conditional: bool,
+    /// Where it is added.
     pub file: String,
     pub line: usize,
 }
 
+/// A relationship between two resources.
 #[derive(Debug)]
-pub(crate) struct Edge {
+pub struct Edge {
     /// The calls that make it, with what they name (`WithEnvironment(API_URL)`).
     pub via: BTreeSet<String>,
     pub conditional: bool,
 }
 
+/// A call that couldn't be resolved statically, where it is and why.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Unresolved {
+pub struct Unresolved {
     pub file: String,
     pub line: usize,
     pub message: String,

@@ -32,7 +32,7 @@ pub(crate) fn resource_id(app: &AppHost, name: &str) -> String {
     }
 }
 
-pub(crate) fn graph(apps: &[AppHost]) -> Value {
+pub(crate) fn graph(apps: &[&AppHost]) -> Value {
     let mut entities = Vec::new();
     let mut relationships = Vec::new();
     let mut unresolved = Vec::new();

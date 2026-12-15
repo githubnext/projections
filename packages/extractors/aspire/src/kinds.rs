@@ -1,6 +1,39 @@
 //! What kind of resource each `Add*` method adds, from its name alone. An
 //! integration this table doesn't name is a `resource`, with its method in
-//! `data.method`, rather than a guess.
+//! `data.method`, rather than a guess; a team names its own integrations'
+//! methods with [`Kinds::define`].
+
+use std::collections::BTreeMap;
+
+/// What kind of resource each `Add*` method adds: Aspire's integrations' methods by name and suffix
+/// ([`Kinds::aspire`]), and the methods a team defines, which come first.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Kinds {
+    defined: BTreeMap<String, String>,
+}
+
+impl Kinds {
+    /// Aspire's own and its community toolkit's integrations, as the built-in reads them.
+    pub fn aspire() -> Self {
+        Kinds::default()
+    }
+
+    /// Says `method` adds a resource of `kind` (`AddAcmeQueue` adds a `broker`), in place of what its name says.
+    pub fn define(&mut self, method: &str, kind: &str) -> &mut Self {
+        self.defined.insert(method.to_owned(), kind.to_owned());
+        self
+    }
+
+    /// The entity kind of a resource `method` adds: the kind defined for it, else what its name says.
+    pub fn kind(&self, method: &str) -> &str {
+        self.defined.get(method).map_or_else(|| kind(method), String::as_str)
+    }
+
+    /// The methods defined, with their kinds.
+    pub fn defined(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.defined.iter().map(|(method, kind)| (method.as_str(), kind.as_str()))
+    }
+}
 
 const PROJECTS: [&str; 3] = ["AddProject", "AddCSharpApp", "AddAzureFunctionsProject"];
 const CONTAINERS: [&str; 2] = ["AddContainer", "AddDockerfile"];
@@ -56,8 +89,8 @@ const STORAGE: [&str; 9] = [
     "AddSeaweedFS",
 ];
 
-/// The entity kind of a resource an `Add*` method adds.
-pub(crate) fn kind(method: &str) -> &'static str {
+/// The entity kind of a resource an `Add*` method adds, from its name alone.
+fn kind(method: &str) -> &'static str {
     let is = |list: &[&str]| list.contains(&method);
     if is(&PROJECTS) || method.ends_with("Project") {
         "project"

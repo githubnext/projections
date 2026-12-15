@@ -51,7 +51,7 @@ fn resources_variables_and_chained_relationships() {
     "#);
     let names: Vec<&str> = app.resources.keys().map(String::as_str).collect();
     assert_eq!(names, ["api", "cache", "catalogdb", "migrate", "pg-password", "postgres", "web"]);
-    let kind = |name: &str| app.resources[name].kind;
+    let kind = |name: &str| app.resources[name].kind.as_str();
     assert_eq!(
         ["api", "cache", "catalogdb", "migrate", "pg-password", "postgres", "web"].map(kind),
         [

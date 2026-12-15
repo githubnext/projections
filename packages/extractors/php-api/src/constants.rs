@@ -35,3 +35,6 @@ pub const CONSTRUCTOR_RETURNS: &str = "void";
 
 /// How a nested declaration's signature indents its second line (a class's `use` of traits).
 pub const INDENT: &str = "    ";
+
+/// What the extraction's metadata says it read and how.
+pub const ANALYSIS: &str = "PHP source read statically, never run: the files composer.json autoloads, their public declarations and the protected members of classes that can be extended, leaving out @internal ones";

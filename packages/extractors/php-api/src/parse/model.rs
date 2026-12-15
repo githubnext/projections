@@ -2,12 +2,15 @@
 
 use crate::lex::Token;
 
-/// What a declaration's doc comment says about its API: `@deprecated` (with its text), `@internal` and `@api`.
+/// What a declaration's doc comment says about its API: `@deprecated` (with its text), `@internal` and `@api`, which
+/// the built-in reads, and every tag's name, for a team's own (`@experimental`).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Doc {
     pub deprecated: Option<String>,
     pub internal: bool,
     pub api: bool,
+    /// Every tag's name, without its `@`, in the order the comment writes them.
+    pub tags: Vec<String>,
 }
 
 impl Doc {
@@ -24,6 +27,7 @@ impl Doc {
                 continue;
             };
             let (name, rest) = tag.split_once(char::is_whitespace).unwrap_or((tag, ""));
+            doc.tags.push(name.to_owned());
             match name {
                 "deprecated" => doc.deprecated = Some(rest.trim().to_owned()),
                 "internal" => doc.internal = true,

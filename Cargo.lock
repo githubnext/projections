@@ -1993,10 +1993,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-php-api"
+version = "0.7.0-rc.2"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-php-public-api"
 version = "0.7.0-rc.2"
 dependencies = [
  "anyhow",
+ "projections-extractor-php-api",
  "projections-extractor-sdk",
  "serde_json",
 ]

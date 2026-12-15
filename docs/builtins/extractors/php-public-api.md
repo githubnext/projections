@@ -127,6 +127,18 @@ many files it read.
 
 <!-- end generated: inputs -->
 
+## Extending it with your conventions
+
+The built-in is composable: it is composed from the public
+[`php-api`](../../../packages/extractors/php-api/README.md) library. When your
+team marks API its compatibility promise doesn't cover in ways PHP doesn't (an
+attribute of its own such as `#[Experimental]`, a doc comment tag the built-in
+doesn't read), add the convention as a pass that reads each declaration's doc
+comment tags and attributes and leaves out what isn't API. You write this in a
+small typed program, run as a custom extractor, without forking the built-in;
+every other declaration is the built-in's, under the same ID. See
+[Extending](../../../packages/extractors/php-public-api/README.md#extending).
+
 ## What a comparison shows
 
 The [`api`](../renderers/api.md) renderer shows every namespace and declaration
@@ -171,6 +183,9 @@ shares.
   `set`. A backed property with only a `get` hook can still be written, which
   this can't tell without reading the hook's body.
 - Names created at run time (`class_alias`, `define()`, `eval`) aren't seen.
+- Markers your team gives its API (an attribute of its own, a doc comment tag
+  other than `@internal`) don't change what is public, unless you add them as a
+  convention (see [Extending](#extending-it-with-your-conventions)).
 - The parser reads declarations, not every statement. Alternative syntax
   (`if (…): … endif;`) around declarations is read; a file it can't follow is
   reported unresolved rather than read wrongly.

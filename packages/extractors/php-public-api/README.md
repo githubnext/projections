@@ -25,33 +25,57 @@ parser written in Rust read them without PHP. The user guide is
 
 ## Parts
 
-- `src/composer.rs` reads `composer.json`: the directories and files its
-  `autoload` names (`psr-4`, `psr-0`, `classmap`, `files`), less
-  `exclude-from-classmap`, `autoload-dev`'s paths and directories that ship no
-  code (`vendor`, `tests`, `Tests`, `test`, `node_modules`, hidden ones), as
-  `sources`; and whether the package is a library (`classify`).
-  `projections explore` calls the same rules through the catalog's `candidacy`
-  to tell a library from an application.
-- `src/lex.rs` splits a file into tokens: inline HTML skipped, comments dropped
-  but the doc comment before a token kept on it, strings, heredocs and nowdocs
-  whole, qualified names as one token.
-- `src/parse.rs` reads a file's declarations from its tokens: namespaces
-  (`namespace A;` and braced), classes, interfaces, traits and enums with their
-  members, functions and namespace constants, including those inside a control
-  block (`if (! function_exists('collect')) { … }`). Bodies are skipped
-  balanced, unread. `src/parse/statements.rs` reads a file's statements,
-  `src/parse/members.rs` a class's body, `src/parse/signatures.rs` modifiers,
-  parameters, return types and property hooks, and `src/parse/model.rs` holds
-  what they read.
-- `src/print.rs` writes a run of tokens (a type, a default, a value, an
-  attribute) as normalized text, so reformatting changes nothing.
-- `src/emit.rs` decides what is public and writes the `api/v0` entities:
-  `src/emit/classes.rs` a class and which of its members are API (`reachable`),
-  `src/emit/members.rs` each member, and `src/emit/text.rs` signatures, contract
-  facts and deprecation.
-- `src/lib.rs` reads the files through the Context (so the runner can serve them
-  from Git objects, `access: files`) and reports a file it can't read as
-  unresolved.
+`src/lib.rs` is the descriptor and the default composition of the
+[`php-api`](../php-api/README.md) library's passes (`manifest`, `parse`,
+`declarations`), which reads `composer.json` and the sources it autoloads, reads
+each one's declarations without running PHP, and writes the public ones. The
+library's README describes each part: `composer.json`'s autoload and whether the
+package is a library, which `projections explore` calls through the catalog's
+`candidacy`; the lexer; the parser; and what is public.
+
+## Extending
+
+Teams mark API their compatibility promise doesn't cover in ways PHP doesn't: an
+attribute of their own (`#[Experimental]`), a doc comment tag the built-in
+doesn't read (`@experimental`), a naming convention. The built-in shows all of
+it as API. Add the convention as a pass of your own after `parse`, over the
+`php-api` library's default composition: each parsed declaration's `Declared`
+holds its name, its doc comment's tags and its attributes, and `Api::retain`
+leaves out the ones your markers say aren't API, with a class's members going
+with it. The extension is a custom extractor: a small Rust program that runs the
+library's `main` with the default composition and your pass. Every other
+declaration is the built-in's, under the same ID:
+
+```rust
+use projections_extractor_php_api::{PASS_PARSE, Pass, defaults};
+
+fn main() -> std::process::ExitCode {
+    let stable_only = Pass::new("stable-only", |api| {
+        api.retain(|declared| {
+            !declared.attributes.iter().any(|attribute| {
+                attribute.trim_start_matches("#[").trim_start_matches('\\').starts_with("Experimental")
+            })
+        });
+        Ok(())
+    });
+    projections_extractor_php_api::main(defaults().after(PASS_PARSE, [stable_only]))
+}
+```
+
+```json
+{
+  "id": "api",
+  "extractor": {
+    "command": ["cargo", "run", "--quiet", "--manifest-path", "tools/api/Cargo.toml"],
+    "sources": ["tools/api"]
+  },
+  "renderer": "api"
+}
+```
+
+The [`php-api` README](../php-api/README.md) describes the core (the `Api`, the
+parsed declarations and `retain`), the passes, and the example its extension
+conformance test runs.
 
 ## Contract facts
 
@@ -87,5 +111,7 @@ and compatible ones (an optional parameter, a method, an enum case, a class, a
 deprecation). `tests/fixtures/broken` has a file that can't be read. The api
 renderer's PHP scenario
 (`packages/renderers/api/fixtures/php-{before,after}.json`) is `ledgerkit`'s
-extraction; the unit tests compare it. Regenerate it with
+extraction; the library's unit tests compare it. `tests/output.rs` pins the
+extraction, or the failure, for every fixture and input, byte for byte, in
+`tests/fixtures/goldens`. Regenerate them with
 `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-php-public-api`.

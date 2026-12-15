@@ -1,14 +1,22 @@
 use super::*;
+
+/// The built-in's composition.
+fn collect(cx: &Context) -> Result<Value> {
+    crate::extract(cx, defaults())
+}
 use projections_extractor_sdk::testing::{self, golden};
 use projections_extractor_sdk::{normalize_extraction, repository_files};
 use std::path::{Path, PathBuf};
 
 fn fixtures() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").canonicalize().unwrap()
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../php-public-api/tests/fixtures")
+        .canonicalize()
+        .unwrap()
 }
 
 fn context(root: &Path, inputs: Value) -> Context {
-    let definition = json!({"id": "api", "extractor": ID, "inputs": inputs});
+    let definition = json!({"id": "api", "extractor": EXTRACTOR, "inputs": inputs});
     testing::context(root, definition).with_files(repository_files(root).unwrap())
 }
 
@@ -86,7 +94,7 @@ fn the_autoloaded_public_declarations_are_read_and_internal_private_and_test_one
     ] {
         assert!(!ids.contains(&absent), "{absent} in {ids:?}");
     }
-    // Each declaration is labeled as PHP spells it; a namespace's ID ends in `\`, and the global namespace has none.
+    // Each declaration is labeled as PHP spells it; a namespace's EXTRACTOR ends in `\`, and the global namespace has none.
     assert_eq!(
         entity(&extraction, "php:Acme\\Ledger\\Entry::$amount")["label"],
         "Acme\\Ledger\\Entry::$amount"

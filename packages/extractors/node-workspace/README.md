@@ -44,7 +44,8 @@ sources and the model. What a pass works with is public:
   `relationships` and `metadata` of the extraction.
 - A `Workspace` is the workspace's packages, the root first: each a `Package`
   with its `directory`, `manifest_path`, parsed `manifest` and where each of its
-  keys is (`lines`), and `package_ids`, each package's entity ID.
+  keys is (`lines`), and `package_ids`, each package's entity ID, with `by_id`
+  from an entity ID to its package.
 - `Dependencies::package(id)` is the workspace package entity `id` is drawn
   from; `None` for an installed package.
 - `unsupported_lockfile(definition, read)` says why a lockfile's version can't

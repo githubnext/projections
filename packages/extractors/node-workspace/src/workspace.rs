@@ -58,6 +58,8 @@ pub struct Workspace {
     pub owners: Vec<String>,
     /// Directory to package index.
     pub by_directory: BTreeMap<String, usize>,
+    /// Entity ID to package index.
+    pub by_id: BTreeMap<String, usize>,
 }
 
 /// The workspace patterns the manager reads: pnpm reads pnpm-workspace.yaml,
@@ -123,6 +125,7 @@ impl Workspace {
             owners,
         } = identities(&packages, manager == Manager::Pnpm)?;
         let by_directory = packages.iter().enumerate().map(|(i, p)| (p.directory.clone(), i)).collect();
+        let by_id = package_ids.iter().enumerate().map(|(i, id)| (id.clone(), i)).collect();
         Ok(Self {
             packages,
             ids,
@@ -130,6 +133,7 @@ impl Workspace {
             package_ids,
             owners,
             by_directory,
+            by_id,
         })
     }
 

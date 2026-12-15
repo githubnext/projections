@@ -208,8 +208,7 @@ impl<'c> Dependencies<'c> {
     /// `None` for an installed package.
     pub fn package(&self, id: &str) -> Option<&Package> {
         let workspace = self.workspace.as_ref()?;
-        let index = workspace.package_ids.iter().position(|package_id| package_id == id)?;
-        workspace.packages.get(index)
+        workspace.packages.get(*workspace.by_id.get(id)?)
     }
 
     /// The extraction: absent for a revision without the workspace, else the graph.

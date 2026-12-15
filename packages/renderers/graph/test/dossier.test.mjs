@@ -123,8 +123,14 @@ test('a later step disambiguates two callees with the same receiver label', () =
     ['b', ['deliver']],
   ])
   const follow = last => pathCards('route', ['Client.Send', last], entities, edges, () => undefined)
+  assert.equal(
+    pathCards('route', ['Client.Send'], entities, edges, () => undefined),
+    undefined,
+  )
   assert.deepEqual(follow('deliver'), ['route', 'b', 'deliver'])
   assert.equal(follow('missing'), undefined)
+  edges.set('a', ['deliver'])
+  assert.equal(follow('deliver'), undefined)
 })
 
 test('a reach path follows successive same-named methods in different packages', () => {

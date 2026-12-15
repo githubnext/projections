@@ -1,6 +1,5 @@
 // The cards a `reaches` relationship's path names (see `pathCards`), as `go-request-flows`' boundary reach names them.
 import type {Entity} from '@githubnext/projections-schemas'
-import {compareIds} from '@githubnext/projections-renderer-kit'
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [])
@@ -38,7 +37,7 @@ function unqualified(name: string, callees: readonly string[], entities: Readonl
  * boundary (`via`): each name is a step to a callee it names, or, for the entry point's own label or a function its card
  * folds in (`data.folds`), no step. A function is named by its label or, outside any type, after its package
  * (`pathNames`), its own package's name, never another's, or by the one callee its bare name can mean
- * (`unqualified`). A path any of whose names can't be followed names none.
+ * (`unqualified`). Only a single complete match can establish which cards crossed the boundary.
  */
 export function pathCards(
   entry: string,
@@ -48,28 +47,28 @@ export function pathCards(
   packageOf: (id: string) => string | undefined,
 ): string[] | undefined {
   const names = (id: string) => pathNames(entities.get(id)?.label ?? id, packageOf(id))
-  // Keep one path per reachable card at each step. A later name can disambiguate equal receiver labels.
-  let paths = new Map([[entry, [entry]]])
+  // A later name can disambiguate equal labels, but paths that converge stay ambiguous (undefined).
+  let paths = new Map<string, string[] | undefined>([[entry, [entry]]])
   for (const [index, name] of path.entries()) {
     if (index === 0 && names(entry).includes(name)) continue
-    const next = new Map<string, string[]>()
+    const next = new Map<string, string[] | undefined>()
     for (const [current, cards] of paths) {
       const callees = forward.get(current) ?? []
-      const matches = callees.filter(id => names(id).includes(name)).toSorted(compareIds)
-      if (!matches.length) {
+      const matches = new Set(callees.filter(id => names(id).includes(name)))
+      if (!matches.size) {
         const bare = unqualified(name, callees, entities)
-        if (bare !== undefined) matches.push(bare)
+        if (bare !== undefined) matches.add(bare)
       }
-      for (const id of matches) if (!next.has(id)) next.set(id, [...cards, id])
-      if (matches.length) continue
+      for (const id of matches) next.set(id, cards && !next.has(id) ? [...cards, id] : undefined)
+      if (matches.size) continue
       const entity = entities.get(current)
       const folds = strings(isRecord(entity?.data) ? entity.data.folds : undefined)
       const bare = name.slice(name.indexOf('.') + 1)
       const folded = (fold: string) => pathNames(fold, packageOf(current)).includes(name) || (fold === bare && !fold.includes('.'))
-      if (folds.some(folded) && !next.has(current)) next.set(current, cards)
+      if (folds.some(folded)) next.set(current, next.has(current) ? undefined : cards)
     }
     if (!next.size) return undefined
     paths = next
   }
-  return paths.values().next().value
+  return paths.size === 1 ? paths.values().next().value : undefined
 }

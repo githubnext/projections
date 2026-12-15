@@ -142,8 +142,8 @@ The Inspector's embedded assets also ship `engine/` (the engine and default
 comparator Wasm, and the engine Worker: `worker-entry.js`, `wasm-transport.js`,
 `comparator-transport.js`, `transport.js` and `constants/worker.js`) and
 `comparator/` (the comparator runtime Worker: `worker-entry.js`, `execute.js`,
-`abi.js`) as same-origin scripts. The host page's CSP needs
-`script-src 'self' 'wasm-unsafe-eval'` and `frame-src 'self'` (or
+`abi.js` and `constants/worker.js`) as same-origin scripts. The host page's CSP
+needs `script-src 'self' 'wasm-unsafe-eval'` and `frame-src 'self'` (or
 `default-src 'self'`).
 
 **Fixtures mode** (`projections serve --stdio --fixtures`) adds two endpoints:

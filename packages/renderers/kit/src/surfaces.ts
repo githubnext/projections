@@ -2,6 +2,7 @@
 // checks find every card, band, status cell, chip and route the kit draws, and report what a renderer draws without one.
 import type {Point} from './edge-arrows.js'
 import {sampleSpline, type Spline} from './splines.js'
+import {crossedSampleSpacing} from './constants.js'
 
 /**
  * What a kit primitive draws, as its `data-projections-surface` marker: a `card` (an entity's card), a `group` (a
@@ -57,9 +58,8 @@ export interface RouteObstacle extends Point {
  */
 export function crossedCards(route: Spline, cards: Iterable<RouteObstacle>, ends: readonly string[]): string[] {
   if (route.length < 2) return []
-  // Every 8 layout units, well under a card's height: a route through a card has samples inside it (a corner it only
-  // clips may fall between two).
-  const samples = sampleSpline(route, 8)
+  // A corner a route only clips may fall between two samples.
+  const samples = sampleSpline(route, crossedSampleSpacing)
   let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity]
   for (const {x, y} of samples) {
     left = Math.min(left, x)

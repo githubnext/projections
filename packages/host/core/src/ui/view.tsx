@@ -73,6 +73,7 @@ function DefaultView({projection: p, props}: {projection: ProjectionController; 
     view,
     beforeLabel,
     afterLabel,
+    paneLabels: props.paneLabels,
   })
   return (
     <ScopedRoot

@@ -3,7 +3,7 @@
 import type {KeyboardEvent, MouseEvent} from 'react'
 import {cardIconRoom, type CardIconName} from '../../card-icons.js'
 import {compactCard, compactCardMetrics} from '../../graph-canvas/compact-card.js'
-import {capMiddle, cardCornerRadius, expanderMetrics} from '../../constants.js'
+import {capMiddle, cardCornerRadius, expanderMetrics} from '../../constants/react.js'
 import {SvgIcon} from '../icons.js'
 import {CardIconGlyph} from './card-icon.js'
 

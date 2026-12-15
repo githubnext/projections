@@ -1,0 +1,4 @@
+Extractor tool <dotnet> failed: <dotnet> exited with exit status: 1: System.InvalidOperationException: Factory must return IServiceCollection
+System.InvalidOperationException: Factory must return IServiceCollection
+[lines of output omitted]
+

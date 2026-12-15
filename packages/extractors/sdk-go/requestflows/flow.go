@@ -64,6 +64,7 @@ func (f *Flow) Component(fn *types.Func, role string) string {
 		entity.Data["folds"] = names
 	}
 	if facts := core.funcs[fn]; facts != nil {
+		entity.Data["implementationDigest"] = facts.implementationDigest
 		entity.Evidence = f.Evidence(facts.file, facts.line)
 	}
 	f.Graph.Entity(entity)

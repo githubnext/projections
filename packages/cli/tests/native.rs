@@ -1477,8 +1477,9 @@ fn presentation_defaults_pass_through_without_changing_the_definition_digest() {
     write(None);
     let a = commit(repo);
     let presentation = json!({"highlighting":"on","changesOnly":true,"mode":"side-by-side",
-        "durationMs":4000,"rendererOptions":{"showFiles":false,"depth":2},
-        "kinds":{"secret":{"color":"danger","noun":{"singular":"secret","plural":"secrets"}},"hidden":{"color":"teal"}},
+        "durationMs":4000,"rendererOptions":{"showFiles":false,"depth":2,
+            "metrics":[{"field":"/data/lines","unit":"lines"},{"field":"/data/test~1count","unit":"tests","icon":"flask-conical"}]},
+        "kinds":{"secret":{"color":"danger","noun":{"singular":"secret","plural":"secrets"}},"hidden":{"color":"teal","icon":"lock"}},
         "versionAttributes":["version","resolved"]});
     write(Some(presentation.clone()));
     fs::write(repo.join("second.txt"), "second").unwrap();
@@ -1513,7 +1514,11 @@ fn presentation_defaults_pass_through_without_changing_the_definition_digest() {
         json!({"changesOnly":"yes"}),
         json!({"rendererOptions":{"bad id":true}}),
         json!({"rendererOptions":{"depth":[1]}}),
+        json!({"rendererOptions":{"metrics":[{"field":"/data/lines"}]}}),
+        json!({"rendererOptions":{"metrics":[{"field":"/data/nested/name","unit":"lines"}]}}),
+        json!({"rendererOptions":{"metrics":[{"field":"/data/lines","unit":"lines","icon":"<svg>"}]}}),
         json!({"kinds":{"secret":{"color":"#ff0000"}}}),
+        json!({"kinds":{"secret":{"icon":"<svg>"}}}),
         json!({"kinds":{"secret":{"noun":{"singular":"secret"}}}}),
         json!({"kinds":{"secret":{"tone":"danger"}}}),
         json!({"speed":2}),

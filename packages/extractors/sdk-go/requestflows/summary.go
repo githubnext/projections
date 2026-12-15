@@ -8,8 +8,11 @@ package requestflows
 // class hierarchy analysis over the module's own types.
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"go/ast"
 	"go/constant"
+	"go/printer"
 	"go/token"
 	"go/types"
 	"strconv"
@@ -19,10 +22,11 @@ import (
 type fnFacts struct {
 	obj *types.Func // nil for a literal
 	// node is the literal it summarizes, whose results are holders (see holder).
-	node *ast.FuncLit
-	pkg  *types.Package
-	file string
-	line int
+	node                 *ast.FuncLit
+	pkg                  *types.Package
+	file                 string
+	line                 int
+	implementationDigest string
 	// calls are the module functions it calls or refers to; dynamic the module interface methods it calls.
 	calls   map[*types.Func]bool
 	dynamic map[*types.Func]bool
@@ -40,6 +44,17 @@ type fnFacts struct {
 	args []callArgs
 	// held are the holders it calls through, resolved once every package is visited (see flows_held.go).
 	held map[holder]bool
+}
+
+// implementationDigest prints only the body. The loader drops comments and an
+// empty file set keeps the printer from reproducing the source's line breaks.
+func implementationDigest(body *ast.BlockStmt) string {
+	hash := sha256.New()
+	if err := printer.Fprint(hash, token.NewFileSet(), body); err != nil {
+		// A parsed block is printable and a hash never fails a write.
+		panic(err)
+	}
+	return hex.EncodeToString(hash.Sum(nil))
 }
 
 // callArgs is one call to a module function and what its arguments are.

@@ -1,0 +1,107 @@
+{
+  "protocolVersion": 0,
+  "schema": "graph/v0",
+  "entities": [
+    {
+      "id": "project",
+      "kind": "project",
+      "label": "Whole project",
+      "data": {
+        "product": 34840,
+        "test": 22400,
+        "other": 59850,
+        "proved": 3050,
+        "mutationChecked": 4200,
+        "propertyTested": 0,
+        "languages": ["CSS", "Rust", "TSX", "TypeScript"],
+        "otherKinds": {"docs": 57970, "config": 100, "tooling": 780, "generated": 1000}
+      }
+    },
+    {
+      "id": "area:packages/engine",
+      "kind": "area",
+      "label": "engine",
+      "data": {
+        "path": "packages/engine",
+        "group": "Core",
+        "product": 4300,
+        "test": 4400,
+        "other": 400,
+        "proved": 0,
+        "mutationChecked": 4200,
+        "propertyTested": 0,
+        "languages": ["Rust"],
+        "otherKinds": {"docs": 300, "config": 100}
+      }
+    },
+    {
+      "id": "area:packages/engine/verified",
+      "kind": "area",
+      "label": "engine/verified",
+      "data": {
+        "path": "packages/engine/verified",
+        "group": "Core",
+        "product": 2900,
+        "test": 0,
+        "other": 780,
+        "proved": 2450,
+        "mutationChecked": 0,
+        "propertyTested": 0,
+        "languages": ["Rust"],
+        "otherKinds": {"tooling": 680, "docs": 100}
+      }
+    },
+    {
+      "id": "area:packages/comparators/rules/verified",
+      "kind": "area",
+      "label": "rules/verified",
+      "data": {
+        "path": "packages/comparators/rules/verified",
+        "group": "Comparators",
+        "product": 640,
+        "test": 0,
+        "other": 120,
+        "proved": 600,
+        "mutationChecked": 0,
+        "propertyTested": 0,
+        "languages": ["Rust"],
+        "otherKinds": {"tooling": 100, "docs": 20}
+      }
+    },
+    {
+      "id": "area:packages/renderers/kit",
+      "kind": "area",
+      "label": "kit",
+      "data": {
+        "path": "packages/renderers/kit",
+        "group": "Renderers",
+        "product": 27000,
+        "test": 18000,
+        "other": 150,
+        "proved": 0,
+        "mutationChecked": 0,
+        "propertyTested": 0,
+        "languages": ["CSS", "TSX", "TypeScript"],
+        "otherKinds": {"docs": 150}
+      }
+    },
+    {
+      "id": "area:docs",
+      "kind": "area",
+      "label": "docs",
+      "data": {
+        "path": "docs",
+        "group": "Repository",
+        "product": 0,
+        "test": 0,
+        "other": 58400,
+        "proved": 0,
+        "mutationChecked": 0,
+        "propertyTested": 0,
+        "languages": [],
+        "otherKinds": {"docs": 57400, "generated": 1000}
+      }
+    }
+  ],
+  "relationships": []
+}

@@ -54,9 +54,10 @@ impl Symbol<'_> {
 
 /// Where a source file is, for evidence: the package's absolute directory as
 /// the compiler saw it, and the same directory relative to the repository.
-pub struct Sources<'a> {
+#[derive(Clone, Debug, Default)]
+pub struct Sources {
     pub absolute: Option<String>,
-    pub base: &'a str,
+    pub base: String,
 }
 
 /// A symbol's key: the module whose graph declares it, and its precise
@@ -64,6 +65,8 @@ pub struct Sources<'a> {
 /// re-exports another), each with that module's own relationships.
 type Key<'a> = (&'a str, &'a str);
 
+/// The `api/v0` extraction of `modules`' public symbols in `graphs`: a declaration for each, contained by its module or
+/// the type it is a member of, with its contract facts.
 pub fn api(graphs: &[Value], modules: &BTreeSet<String>, sources: &Sources) -> Result<Value> {
     let mut symbols: BTreeMap<Key, Symbol> = BTreeMap::new();
     let mut relationships: Vec<(&str, &Value)> = Vec::new();
@@ -225,7 +228,7 @@ struct Builder<'a> {
     /// Every declaration of each symbol entity.
     declarations: BTreeMap<String, Vec<Declaration>>,
     relationships: Vec<Value>,
-    sources: &'a Sources<'a>,
+    sources: &'a Sources,
 }
 
 /// One declaration of a symbol entity: its fragments, its own contract, the

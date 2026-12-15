@@ -20,7 +20,7 @@ func TestAFunctionHandedOnIsReached(t *testing.T) {
 	}
 	queue := func(_, callee *types.Func) (requestflows.Verdict, requestflows.Boundary) {
 		if callee.Pkg().Path() == "example.com/injected/jobs" {
-			return requestflows.Cross, requestflows.Boundary{System: "Job queue", Write: true}
+			return requestflows.Cross, requestflows.Boundary{System: "Job queue", Write: true, Category: "queue", Icon: "inbox"}
 		}
 		return requestflows.Follow, requestflows.Boundary{}
 	}
@@ -29,6 +29,15 @@ func TestAFunctionHandedOnIsReached(t *testing.T) {
 	extraction, err := requestflows.Run(analysis, dir, options, passes)
 	if err != nil {
 		t.Fatal(err)
+	}
+	var metadata map[string]any
+	for _, entity := range extraction.Entities {
+		if entity.ID == "boundary:job-queue:write" {
+			metadata = entity.Data
+		}
+	}
+	if metadata["category"] != "queue" || metadata["icon"] != "inbox" {
+		t.Errorf("missing classifier metadata on job queue: %v", metadata)
 	}
 	reaches := map[string][]string{}
 	for _, relationship := range extraction.Relationships {

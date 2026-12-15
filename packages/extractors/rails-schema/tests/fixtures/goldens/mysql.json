@@ -1,0 +1,804 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "charset": "utf8mb4",
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "table:/categories",
+      "kind": "table",
+      "label": "categories"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "integer",
+        "table": "table:/categories",
+        "type": "integer"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fcategories/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/categories",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fcategories/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": 0,
+        "hasDefault": true,
+        "limit": 2,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "integer",
+        "table": "table:/categories",
+        "type": "integer(2)",
+        "unsigned": true
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fcategories/position",
+      "kind": "column",
+      "label": "position"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": true,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "boolean",
+        "table": "table:/categories",
+        "type": "boolean"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fcategories/visible",
+      "kind": "column",
+      "label": "visible"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 6,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/categories",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fcategories/created_at",
+      "kind": "column",
+      "label": "created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/categories",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fcategories/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "name"
+        ],
+        "databaseName": "index_categories_on_name",
+        "table": "table:/categories",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fcategories/unique/index_categories_on_name",
+      "kind": "constraint",
+      "label": "index_categories_on_name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "charset": "utf8mb4",
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "table:/people",
+      "kind": "table",
+      "label": "people"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/people",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fpeople/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "limit": 100,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/people",
+        "type": "string(100)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fpeople/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "text",
+        "size": "medium",
+        "table": "table:/people",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fpeople/bio",
+      "kind": "column",
+      "label": "bio"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "integer",
+        "table": "table:/people",
+        "type": "integer"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fpeople/category_id",
+      "kind": "column",
+      "label": "category_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/people",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fpeople/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "category_id"
+        ],
+        "databaseName": "index_people_on_category_id",
+        "table": "table:/people",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fpeople/index/index_people_on_category_id",
+      "kind": "constraint",
+      "label": "index_people_on_category_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "name"
+        ],
+        "databaseName": "index_people_on_name",
+        "indexType": "fulltext",
+        "table": "table:/people",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fpeople/index/index_people_on_name",
+      "kind": "constraint",
+      "label": "index_people_on_name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "category_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:/people",
+        "target": "table:/categories",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fpeople/foreign-key/%5B%22category_id%22%5D/table%3A%2Fcategories",
+      "kind": "constraint",
+      "label": "foreign-key (category_id)"
+    }
+  ],
+  "metadata": {
+    "authority": "Rails db/structure.sql, read by Projections with sqlparser",
+    "extensions": [],
+    "framework": "rails",
+    "limitations": [
+      "The schema db/schema.rb or db/structure.sql declares, not a live database or the migrations that produced it; no Ruby, gem or database is involved.",
+      "Column types are Rails types with their limit, precision and scale, not the adapter's SQL types; db/structure.sql's SQL types are mapped to the Rails types schema.rb would show.",
+      "Statements other than Active Record's schema declarations (execute, plugin statements, conditionals; in db/structure.sql, functions, triggers and other SQL) are listed in metadata.skipped, not interpreted.",
+      "Default foreign-key columns follow ActiveSupport's inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "When an application has both db/schema.rb and db/structure.sql, an unconditional config.active_record.schema_format in config/application.rb chooses one; otherwise db/schema.rb is read.",
+      "db/structure.sql is read with sqlparser in the PostgreSQL, MySQL or SQLite dialect its dump tool's output shows, one statement at a time.",
+      "db/structure.sql's expressions (defaults, checks, index expressions and predicates) are kept as the dump writes them, which can differ in parentheses and casts from schema.rb's."
+    ],
+    "schemaVersions": [
+      {
+        "dialect": "mysql",
+        "format": null,
+        "source": "db/structure.sql",
+        "version": "20200101000000"
+      }
+    ],
+    "skipped": [],
+    "sources": [
+      "db/structure.sql"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/categories",
+      "id": "contains:table%3A%2Fcategories/column%3Atable%253A%252Fcategories%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fcategories/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/categories",
+      "id": "contains:table%3A%2Fcategories/column%3Atable%253A%252Fcategories%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fcategories/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/categories",
+      "id": "contains:table%3A%2Fcategories/column%3Atable%253A%252Fcategories%2Fposition/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fcategories/position"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/categories",
+      "id": "contains:table%3A%2Fcategories/column%3Atable%253A%252Fcategories%2Fvisible/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fcategories/visible"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/categories",
+      "id": "contains:table%3A%2Fcategories/column%3Atable%253A%252Fcategories%2Fcreated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fcategories/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/categories",
+      "id": "contains:table%3A%2Fcategories/constraint%3Atable%253A%252Fcategories%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fcategories/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fcategories/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fcategories%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Fcategories%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fcategories/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/categories",
+      "id": "contains:table%3A%2Fcategories/constraint%3Atable%253A%252Fcategories%2Funique%2Findex_categories_on_name/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fcategories/unique/index_categories_on_name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fcategories/unique/index_categories_on_name",
+      "id": "constrains:constraint%3Atable%253A%252Fcategories%2Funique%2Findex_categories_on_name/column%3Atable%253A%252Fcategories%2Fname/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fcategories/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/people",
+      "id": "contains:table%3A%2Fpeople/column%3Atable%253A%252Fpeople%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fpeople/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/people",
+      "id": "contains:table%3A%2Fpeople/column%3Atable%253A%252Fpeople%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fpeople/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/people",
+      "id": "contains:table%3A%2Fpeople/column%3Atable%253A%252Fpeople%2Fbio/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fpeople/bio"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/people",
+      "id": "contains:table%3A%2Fpeople/column%3Atable%253A%252Fpeople%2Fcategory_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fpeople/category_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/people",
+      "id": "contains:table%3A%2Fpeople/constraint%3Atable%253A%252Fpeople%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fpeople/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fpeople/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fpeople%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Fpeople%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fpeople/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/people",
+      "id": "contains:table%3A%2Fpeople/constraint%3Atable%253A%252Fpeople%2Findex%2Findex_people_on_category_id/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fpeople/index/index_people_on_category_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fpeople/index/index_people_on_category_id",
+      "id": "constrains:constraint%3Atable%253A%252Fpeople%2Findex%2Findex_people_on_category_id/column%3Atable%253A%252Fpeople%2Fcategory_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fpeople/category_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/people",
+      "id": "contains:table%3A%2Fpeople/constraint%3Atable%253A%252Fpeople%2Findex%2Findex_people_on_name/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fpeople/index/index_people_on_name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fpeople/index/index_people_on_name",
+      "id": "constrains:constraint%3Atable%253A%252Fpeople%2Findex%2Findex_people_on_name/column%3Atable%253A%252Fpeople%2Fname/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fpeople/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/people",
+      "id": "contains:table%3A%2Fpeople/constraint%3Atable%253A%252Fpeople%2Fforeign-key%2F%255B%2522category_id%2522%255D%2Ftable%253A%252Fcategories/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fpeople/foreign-key/%5B%22category_id%22%5D/table%3A%2Fcategories"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fpeople/foreign-key/%5B%22category_id%22%5D/table%3A%2Fcategories",
+      "id": "references:constraint%3Atable%253A%252Fpeople%2Fforeign-key%2F%255B%2522category_id%2522%255D%2Ftable%253A%252Fcategories/table%3A%2Fcategories/",
+      "kind": "references",
+      "to": "table:/categories"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fpeople/foreign-key/%5B%22category_id%22%5D/table%3A%2Fcategories",
+      "id": "constrains:constraint%3Atable%253A%252Fpeople%2Fforeign-key%2F%255B%2522category_id%2522%255D%2Ftable%253A%252Fcategories/column%3Atable%253A%252Fpeople%2Fcategory_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fpeople/category_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "column:table%3A%2Fpeople/category_id",
+      "id": "foreign-key:column%3Atable%253A%252Fpeople%2Fcategory_id/column%3Atable%253A%252Fcategories%2Fid/constraint%3Atable%253A%252Fpeople%2Fforeign-key%2F%255B%2522category_id%2522%255D%2Ftable%253A%252Fcategories",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Fcategories/id"
+    }
+  ],
+  "schema": "database/v0"
+}

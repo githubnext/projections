@@ -15,6 +15,8 @@ import {
   fieldPointer,
   cardChanges,
   fieldWords,
+  metricFields,
+  shownMetrics,
   parallelKinds,
   pointerField,
   unknownIconFacts,
@@ -152,6 +154,40 @@ test('a numeric field sizes cards and a text field is their subtitle', () => {
   // The number reads compact at the right of the kind line, and the legend says what it is.
   assert.deepEqual([facts.detail(engineCard), facts.detail(host), facts.detail(helper)], ['23K', '900', undefined])
   assert.deepEqual(facts.legend, {title: 'Cards', items: [{label: 'Number on each card: code'}]})
+})
+
+test('header metrics replace size by, keeping zero and precision and leaving nonnumeric changes to the diff', () => {
+  const row = {
+    before: entity('api', 'service', {lines: 1.8e12, 'test/count': 0, jobs: 'unknown'}),
+    after: entity('api', 'service', {lines: 1.83e12, jobs: 'pending'}),
+  }
+  const metrics = metricFields([
+    {field: '/data/lines', unit: 'lines', icon: 'unknown-icon'},
+    {field: '/data/test~1count', unit: 'tests', icon: 'flask-conical'},
+    {field: '/data/jobs', unit: 'jobs'},
+    {field: 'invalid', unit: 'ignored'},
+    null,
+  ])
+  const facts = cardFacts(
+    {...model, entities: [row]},
+    {
+      badges: 'none',
+      colorBy: 'none',
+      kinds: [],
+      colorMode: 'light',
+      locale: 'en',
+      sizeBy: '/data/lines',
+      metrics,
+    },
+  )
+  assert.equal(facts.detail, undefined)
+  assert.equal(facts.legend, undefined)
+  assert.deepEqual(facts.metrics(row.before), [
+    {path: '/data/lines', unit: 'lines', value: '1.8T'},
+    {path: '/data/test~1count', unit: 'tests', value: '0', icon: 'flask-conical'},
+  ])
+  assert.deepEqual(facts.metrics(row.after), [{path: '/data/lines', unit: 'lines', value: '1.83T'}])
+  assert.deepEqual(shownMetrics(row, metrics), ['lines', 'test/count'])
 })
 
 test('labels are worded badges, before the code badges', () => {

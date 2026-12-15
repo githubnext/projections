@@ -173,6 +173,10 @@ export const minDurationMs = 500
 export const maxDurationMs = 120_000
 /** The most renderer controls a definition's `presentation.rendererOptions` sets. */
 export const maxRendererOptions = 32
+/** Maximum numeric metrics a graph card can show on its header line. */
+export const maxCardMetrics = 4
+/** Maximum characters in a graph header metric's unit. */
+export const maxMetricUnitLength = 24
 /** The most data attributes `presentation.versionAttributes` names. */
 export const maxVersionAttributes = 16
 /** The longest data attribute `presentation.versionAttributes` names, in characters. */

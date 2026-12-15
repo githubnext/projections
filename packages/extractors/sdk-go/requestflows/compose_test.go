@@ -198,8 +198,14 @@ func TestBoundaryReachKeepsItsShape(t *testing.T) {
 	if write.Kind != "boundary" || write.Label != "SQL database write" || write.Data["system"] != "SQL database" || write.Data["write"] != true {
 		t.Errorf("write boundary %+v", write)
 	}
-	if call := boundary("boundary:sql-database:call"); call.Data["write"] != false || call.Label != "SQL database call" {
+	call := boundary("boundary:sql-database:call")
+	if call.Data["write"] != false || call.Label != "SQL database call" {
 		t.Errorf("call boundary %+v", call)
+	}
+	for _, b := range []extractor.Entity{write, call} {
+		if _, hasIcon := b.Data["icon"]; b.Data["category"] != "database" || hasIcon {
+			t.Errorf("expected database category and no icon on %+v", b)
+		}
 	}
 	found := false
 	for _, relationship := range extraction.Relationships {

@@ -1,5 +1,7 @@
-use super::*;
 use projections_extractor_sdk::{Output, normalize_extraction, testing};
+use projections_extractor_swift_public_api::{ID, collect, requires_trust};
+use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 fn fixture(name: &str) -> PathBuf {

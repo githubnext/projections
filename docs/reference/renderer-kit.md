@@ -20,6 +20,14 @@ The two lists aligned item by item, in order: a longest common subsequence of eq
 removed (Before's) or added (After's), a stretch's removed items before its added ones. Lists longer than `limit`
 (`listDiffMaxItems` by default) are aligned only where they start and end alike.
 
+### `architectureIcon`
+
+```ts
+architectureIcon(kind: string, icons?: ReadonlyMap<string, string>): CardIconName | undefined
+```
+
+The same kind gets the same glyph in headings and in the band.
+
 ### `ArrowBoundary`
 
 ```ts
@@ -156,11 +164,11 @@ Presentation attributes for an arrowhead path: filled and stroked in `color`, wi
 ### `badgeMetrics`
 
 ```ts
-badgeMetrics: { accent: number; gap: number; height: number; icon: number; iconGap: number; inset: number; row: number; tagGap: number }
+badgeMetrics: { accent: number; captionGap: number; gap: number; height: number; icon: number; iconGap: number; inset: number; row: number; tagGap: number }
 ```
 
 Badge geometry: a pill's height, its text's inset, the gap between pills and the pitch of their rows; a highlight's
-icon and the space after it; and the gap between quiet tags.
+icon and the space after it; the gap between quiet tags; and the space after a caption.
 
 ### `badgeText`
 
@@ -169,6 +177,14 @@ badgeText(badge: CardBadge): string
 ```
 
 A badge's text.
+
+### `BadgeTone`
+
+```ts
+type BadgeTone = "caption" | "highlight" | "note" | "quiet"
+```
+
+How a badge is set apart (see `CardBadge`).
 
 ### `balancedWrap`
 
@@ -443,13 +459,31 @@ A card's accent: its paint, and what it means in words (`scope: secret`), for as
 ### `CardBadge`
 
 ```ts
-type CardBadge = string | { prose?: true; text: string; tone?: "highlight" | "quiet" }
+type CardBadge = string | { prose?: true; text: string; tone?: BadgeTone }
 ```
 
 A badge: code, drawn in monospace on a pill, or `{text, prose: true}`, human words in sans on a pill. Its `tone`
 sets it apart: a `highlight` (words, with a shield check, in the accent hue) is a fact to see first, such as how it
 is formally verified; a `quiet` one is a code tag without a pill, muted, on rows of its own after the pills (where
-it runs, say).
+it runs, say). A `caption` names the badges after it: muted words without a pill, as a card's kind reads, that start
+a row of their own, the row's later lines indented past it (`Reaches` before the systems a component reaches); a `note` is muted
+text without a pill beside the badges, code or, with `prose`, words (`background loop`, `+6`).
+
+### `CardBand`
+
+```ts
+type CardBand = (entity: Entity) => Array<CardBandRow>
+```
+
+A graph card's recessed section, between its ordinary content and status footer.
+
+### `CardBandRow`
+
+```ts
+type CardBandRow = { icon: CardIconName; label: string } & { discs: Array<GlyphDisc>; empty: string } | { icon: CardIconName; label: string } & { items: Array<{ icon?: CardIconName; name: string; note?: string }>; more?: { plural: string; singular: string } }
+```
+
+A band row: a group of named discs, or ordered identifiers with optional notes and glyphs. Supply the complete set on each side.
 
 ### `cardBorderOutset`
 
@@ -507,7 +541,7 @@ inside its 24-unit box at that size, which the box is pulled left by so the glyp
 ### `CardIconName`
 
 ```ts
-type CardIconName = "activity" | "app-window" | "application" | "binary" | "blocks" | "book-open" | "bot" | "box" | "boxes" | "braces" | "brain" | "bytecode" | "cable" | "chart-bar" | "cloud" | "code" | "code-xml" | "command" | "component" | "container" | "cpu" | "credential" | "database" | "event" | "file" | "file-code" | "file-text" | "flask-conical" | "folder" | "folder-tree" | "gauge" | "git-branch" | "git-compare" | "git-merge" | "git-pull-request" | "globe" | "hammer" | "hard-drive" | "host" | "job" | "key-round" | "layers" | "layout-dashboard" | "library" | "list-tree" | "lock" | "mail" | "message-square" | "module" | "monitor" | "namespace" | "network" | "other" | "package" | "page" | "palette" | "panel-right" | "pickaxe" | "play" | "plug" | "plugin" | "policy" | "process" | "puzzle" | "rocket" | "route" | "scan" | "scan-search" | "schema" | "search" | "server" | "setting" | "settings" | "shapes" | "shield" | "smartphone" | "sparkles" | "square-terminal" | "symbol" | "table" | "terminal" | "test-tube" | "user" | "users" | "webhook" | "workflow" | "workload" | "wrench" | "zap"
+type CardIconName = "activity" | "app-window" | "application" | "arrow-up-right" | "binary" | "blocks" | "book-open" | "bot" | "box" | "boxes" | "braces" | "brain" | "bytecode" | "cable" | "chart-bar" | "cloud" | "code" | "code-xml" | "command" | "component" | "container" | "cpu" | "credential" | "database" | "event" | "file" | "file-code" | "file-text" | "flag" | "flask-conical" | "folder" | "folder-tree" | "gauge" | "git-branch" | "git-compare" | "git-merge" | "git-pull-request" | "globe" | "hammer" | "hard-drive" | "host" | "job" | "key-round" | "layers" | "layout-dashboard" | "library" | "list-tree" | "lock" | "mail" | "message-square" | "module" | "monitor" | "namespace" | "network" | "other" | "package" | "page" | "palette" | "panel-right" | "pickaxe" | "play" | "plug" | "plugin" | "policy" | "process" | "puzzle" | "refresh-cw" | "rocket" | "route" | "scan" | "scan-search" | "schema" | "search" | "server" | "setting" | "settings" | "shapes" | "shield" | "smartphone" | "sparkles" | "square-terminal" | "symbol" | "table" | "terminal" | "test-tube" | "user" | "users" | "webhook" | "workflow" | "workload" | "wrench" | "zap"
 ```
 
 A card icon's name: a subject in the SDK's icon vocabulary (`subjectIconNames`, such as `package` or `job`), drawn
@@ -528,7 +562,7 @@ bundles only these; any other name draws nothing.
 ### `cardIconNode`
 
 ```ts
-cardIconNode(name: "activity" | "app-window" | "binary" | "blocks" | "book-open" | "bot" | "box" | "boxes" | "braces" | "brain" | "cable" | "chart-bar" | "cloud" | "code" | "code-xml" | "component" | "container" | "cpu" | "database" | "file-code" | "file-text" | "flask-conical" | "folder" | "folder-tree" | "gauge" | "git-branch" | "git-compare" | "git-merge" | "git-pull-request" | "globe" | "hammer" | "hard-drive" | "key-round" | "layers" | "layout-dashboard" | "library" | "list-tree" | "lock" | "mail" | "message-square" | "monitor" | "palette" | "panel-right" | "pickaxe" | "play" | "plug" | "puzzle" | "rocket" | "scan" | "scan-search" | "search" | "server" | "shapes" | "shield" | "smartphone" | "sparkles" | "square-terminal" | "terminal" | "test-tube" | "user" | "users" | "webhook" | "workflow" | "wrench" | "zap"): IconNode
+cardIconNode(name: "activity" | "app-window" | "arrow-up-right" | "binary" | "blocks" | "book-open" | "bot" | "box" | "boxes" | "braces" | "brain" | "cable" | "chart-bar" | "cloud" | "code" | "code-xml" | "component" | "container" | "cpu" | "database" | "file-code" | "file-text" | "flag" | "flask-conical" | "folder" | "folder-tree" | "gauge" | "git-branch" | "git-compare" | "git-merge" | "git-pull-request" | "globe" | "hammer" | "hard-drive" | "key-round" | "layers" | "layout-dashboard" | "library" | "list-tree" | "lock" | "mail" | "message-square" | "monitor" | "palette" | "panel-right" | "pickaxe" | "play" | "plug" | "puzzle" | "refresh-cw" | "rocket" | "scan" | "scan-search" | "search" | "server" | "shapes" | "shield" | "smartphone" | "sparkles" | "square-terminal" | "terminal" | "test-tube" | "user" | "users" | "webhook" | "workflow" | "wrench" | "zap"): IconNode
 ```
 
 The SVG elements a Lucide card icon draws, in Lucide's 24-unit box, each a tag and its attributes.
@@ -578,6 +612,37 @@ widest card). Where it wraps onto a narrower balanced block (`wrappedLabelRoom`,
 the card for), it breaks at that block's width, so where an unchanged card's label breaks depends on the label
 alone, never on the width its graph's cards share. Otherwise (one line, a label that fits, or a word longer than a
 line, which no narrower block holds) it uses all the card holds, `fits`.
+
+### `CardMetric`
+
+```ts
+interface CardMetric
+```
+
+A number or formatted value with its unit at the right of a graph card's kind line.
+
+| Member | Signature | Description |
+|---|---|---|
+| `icon` | `icon?: CardIconName` | Optional glyph before the value. |
+| `path` | `path?: string` | Stable field pointer for matching sparse measurements and the comparator's volatile paths. |
+| `unit` | `unit: string` | Label following the value, written once for a transition. |
+| `value` | `value: number \| string` | Number or formatted value, without its unit. |
+
+### `CardMetrics`
+
+```ts
+type CardMetrics = (entity: Entity) => Array<CardMetric> | undefined
+```
+
+Metrics in reading order. Match by field pointer where available, otherwise by unit, icon and occurrence.
+
+### `cardSection`
+
+```ts
+cardSection(row: { after?: Entity | undefined; before?: Entity | undefined }, band: CardBand, width: number, scale: number, diff: boolean, locale?: string): { after: { height: number; lines: Array<{ details?: string; discs?: Array<GlyphDisc & { mark: "added" | "removed" | undefined }>; mark?: "added" | "removed" | undefined; note?: boolean; text: string } & { icon?: CardIconName; label: string; whole: string; x: number; y: number }> }; before: { height: number; lines: Array<{ details?: string; discs?: Array<GlyphDisc & { mark: "added" | "removed" | undefined }>; mark?: "added" | "removed" | undefined; note?: boolean; text: string } & { icon?: CardIconName; label: string; whole: string; x: number; y: number }> }; height: number }
+```
+
+Reserve both sides' maximum height for playback, or the union's in diff mode.
 
 ### `cardTextMetrics`
 
@@ -891,7 +956,7 @@ extraction splits its counts into test and other files (`testCode`, …).
 ### `ColorTokenName`
 
 ```ts
-type ColorTokenName = "accent" | "accent-emphasis" | "accent-muted" | "added" | "added-border" | "added-emphasis" | "added-highlight" | "added-muted" | "bg" | "bg-inset" | "bg-overlay" | "bg-subtle" | "border" | "border-emphasis" | "border-muted" | "divider" | "fg" | "fg-muted" | "fg-on-emphasis" | "fg-subtle" | "focus" | "highlight" | "modified" | "modified-border" | "modified-emphasis" | "modified-highlight" | "modified-muted" | "moved" | "moved-border" | "moved-emphasis" | "moved-highlight" | "moved-muted" | "removed" | "removed-border" | "removed-emphasis" | "removed-highlight" | "removed-muted" | "surface-canvas" | "surface-header" | "surface-inset" | "surface-raised"
+type ColorTokenName = "accent" | "accent-emphasis" | "accent-muted" | "added" | "added-border" | "added-emphasis" | "added-highlight" | "added-inset" | "added-muted" | "bg" | "bg-inset" | "bg-overlay" | "bg-subtle" | "border" | "border-emphasis" | "border-muted" | "divider" | "fg" | "fg-muted" | "fg-on-emphasis" | "fg-subtle" | "focus" | "highlight" | "modified" | "modified-border" | "modified-emphasis" | "modified-highlight" | "modified-inset" | "modified-muted" | "moved" | "moved-border" | "moved-emphasis" | "moved-highlight" | "moved-inset" | "moved-muted" | "removed" | "removed-border" | "removed-emphasis" | "removed-highlight" | "removed-inset" | "removed-muted" | "surface-canvas" | "surface-header" | "surface-inset" | "surface-raised"
 ```
 
 Color token names without `color-`, such as `fg-muted` or `added-border`.
@@ -1604,6 +1669,7 @@ What `diffCardText` lays out: an entity row's two versions and the renderer's ca
 | `icon` | `icon?: boolean \| undefined` | Whether the card shows an icon before its kind line (see `GraphCanvasProps.icon`), which its kind line makes room for. |
 | `kind` | `kind?: undefined \| { context?: boolean; identifier?: boolean; note?: string; text: string }` | The card's kind line (see `GraphCanvasProps.kindLine`); the entity's kind otherwise. |
 | `labelLines` | `labelLines?: number \| undefined` | Most lines the label's width is measured on (see `GraphCanvasProps.labelLines`, `titleLines` by default), by the card label width rule (`cardLabelWidth`): a label longer than the widest card holds on one line needs only the widest line of the block it wraps onto, so long dotted names don't widen the card to the widest. It still wraps whole, however many lines it takes. |
+| `metrics` | `metrics?: CardMetrics \| undefined` | Header metrics, measured including their value transitions (see `GraphCanvasProps.metrics`). |
 | `prose` | `prose?: boolean` | The label is human language, drawn in sans. |
 | `reserve` | `reserve?: number \| undefined` | Room kept free at the right of the kind line, for an expander (see `EntityCard`). |
 | `status` | `status?: Array<StatusPart> \| undefined` | The parts of the card's status footer (see `SvgChangeStatus`), which the card is wide enough to hold. |
@@ -2188,6 +2254,14 @@ entityPresence(change: EntityChange<unknown>, progress: number): number
 
 Linear presence for renderers without staged timing: arrivals fade in, departures out.
 
+### `entryIcons`
+
+```ts
+entryIcons: { "app-host": "host"; "feature-flag": "flag"; "web-service": "globe"; api: "globe"; background: "refresh-cw"; boundary: "server"; cache: "zap"; command: "square-terminal"; database: "database"; event: "zap"; flag: "flag"; function: "braces"; handler: "webhook"; middleware: "shield"; module: "module"; package: "package"; route: "route"; tool: "wrench" }
+```
+
+Default architecture glyphs for cards and their entry points, overridable by a definition.
+
 ### `excerptAttribute`
 
 ```ts
@@ -2709,6 +2783,20 @@ gatherChanges(steps: Array<{ op: ProseRun["op"]; part: ProsePart }>): Array<{ op
 The aligned tokens as runs, each stretch of changes gathered into one removed run then one added run: spaces kept
 between two changes join both sides, so `the old way` → `a new path` reads as one change, not three interleaved ones.
 
+### `GlyphDisc`
+
+```ts
+interface GlyphDisc
+```
+
+A named disc. Only bundled icons are drawn, never markup from an extraction.
+
+| Member | Signature | Description |
+|---|---|---|
+| `group` | `group: string` | Discs with the same label share a stack and count. |
+| `icon` | `icon: "github" \| CardIconName` | Bundled glyph drawn in this disc. |
+| `name` | `name: string` | System name, used for membership, the tooltip and the accessible label. |
+
 ### `GraphAlignment`
 
 ```ts
@@ -2742,6 +2830,7 @@ What decides a graph card's width, besides its entity: the renderer's card text 
 | `kindLabel` | `kindLabel?: ((kind: string) => string \| undefined) \| undefined` | The renderer's declared word for a kind's kind line (`GraphCanvasProps.kindLabel`), which `entityKindLine` shows. |
 | `kindLine` | `kindLine?: ((entity: Entity) => KindLineText \| undefined) \| undefined` | The renderer's kind line for an entity (`GraphCanvasProps.kindLine`); `entityKindLine` of its kind otherwise. |
 | `labelLines` | `labelLines?: number \| undefined` | Most lines a label wraps onto (`GraphCanvasProps.labelLines`, `titleLines` by default): the card then needs only its widest line's width. |
+| `metrics` | `metrics?: CardMetrics \| undefined` | The card's header metrics in reading order (see `GraphCanvasProps.metrics`). |
 | `prose` | `prose?: ((entity: Entity) => boolean) \| undefined` | Whether an entity's label is human language, measured in semibold sans; otherwise it is measured as code. |
 | `status` | `status?: ((row: EntityChange<Entity>) => Array<StatusPart> \| undefined) \| undefined` | In a comparison, the parts of a row's status footer (the domain's wording, else the comparison's own), which the card makes room for; leave it out for one revision, which has no status. |
 | `textScale` | `textScale?: number` | The theme's extra-small type size over the default 12: text, and the cards that hold it, scale with it. |
@@ -3143,7 +3232,7 @@ Whether either version of the row has one of `kinds`, so a row that changed kind
 ### `isLucideCardIconName`
 
 ```ts
-isLucideCardIconName(name: CardIconName): name is "activity" | "app-window" | "binary" | "blocks" | "book-open" | "bot" | "box" | "boxes" | "braces" | "brain" | "cable" | "chart-bar" | "cloud" | "code" | "code-xml" | "component" | "container" | "cpu" | "database" | "file-code" | "file-text" | "flask-conical" | "folder" | "folder-tree" | "gauge" | "git-branch" | "git-compare" | "git-merge" | "git-pull-request" | "globe" | "hammer" | "hard-drive" | "key-round" | "layers" | "layout-dashboard" | "library" | "list-tree" | "lock" | "mail" | "message-square" | "monitor" | "palette" | "panel-right" | "pickaxe" | "play" | "plug" | "puzzle" | "rocket" | "scan" | "scan-search" | "search" | "server" | "shapes" | "shield" | "smartphone" | "sparkles" | "square-terminal" | "terminal" | "test-tube" | "user" | "users" | "webhook" | "workflow" | "wrench" | "zap"
+isLucideCardIconName(name: CardIconName): name is "activity" | "app-window" | "arrow-up-right" | "binary" | "blocks" | "book-open" | "bot" | "box" | "boxes" | "braces" | "brain" | "cable" | "chart-bar" | "cloud" | "code" | "code-xml" | "component" | "container" | "cpu" | "database" | "file-code" | "file-text" | "flag" | "flask-conical" | "folder" | "folder-tree" | "gauge" | "git-branch" | "git-compare" | "git-merge" | "git-pull-request" | "globe" | "hammer" | "hard-drive" | "key-round" | "layers" | "layout-dashboard" | "library" | "list-tree" | "lock" | "mail" | "message-square" | "monitor" | "palette" | "panel-right" | "pickaxe" | "play" | "plug" | "puzzle" | "refresh-cw" | "rocket" | "scan" | "scan-search" | "search" | "server" | "shapes" | "shield" | "smartphone" | "sparkles" | "square-terminal" | "terminal" | "test-tube" | "user" | "users" | "webhook" | "workflow" | "wrench" | "zap"
 ```
 
 Whether a card icon is one of the kit's Lucide drawings; any other is the icon vocabulary's, its host token.
@@ -3398,6 +3487,14 @@ layerGap: number
 ```
 
 Space between layers: room for a route's tail stub, two full turns (`routeRadius`) and its arrowhead's lead-in.
+
+### `layoutBand`
+
+```ts
+layoutBand(before: Array<CardBandRow>, after: Array<CardBandRow>, width: number, scale: number, compare: boolean, locale?: string): { height: number; lines: Array<{ details?: string; discs?: Array<GlyphDisc & { mark: "added" | "removed" | undefined }>; mark?: "added" | "removed" | undefined; note?: boolean; text: string } & { icon?: CardIconName; label: string; whole: string; x: number; y: number }> }
+```
+
+Lay out complete bands for a diff or one revision. Each line reserves the same leading icon column.
 
 ### `LayoutBlock`
 
@@ -3682,7 +3779,7 @@ The sign that marks an item a list gained or lost (`ListChangeMark`, a text `Mem
 ### `LucideCardIconName`
 
 ```ts
-type LucideCardIconName = "activity" | "app-window" | "binary" | "blocks" | "book-open" | "bot" | "box" | "boxes" | "braces" | "brain" | "cable" | "chart-bar" | "cloud" | "code" | "code-xml" | "component" | "container" | "cpu" | "database" | "file-code" | "file-text" | "flask-conical" | "folder" | "folder-tree" | "gauge" | "git-branch" | "git-compare" | "git-merge" | "git-pull-request" | "globe" | "hammer" | "hard-drive" | "key-round" | "layers" | "layout-dashboard" | "library" | "list-tree" | "lock" | "mail" | "message-square" | "monitor" | "palette" | "panel-right" | "pickaxe" | "play" | "plug" | "puzzle" | "rocket" | "scan" | "scan-search" | "search" | "server" | "shapes" | "shield" | "smartphone" | "sparkles" | "square-terminal" | "terminal" | "test-tube" | "user" | "users" | "webhook" | "workflow" | "wrench" | "zap"
+type LucideCardIconName = "activity" | "app-window" | "arrow-up-right" | "binary" | "blocks" | "book-open" | "bot" | "box" | "boxes" | "braces" | "brain" | "cable" | "chart-bar" | "cloud" | "code" | "code-xml" | "component" | "container" | "cpu" | "database" | "file-code" | "file-text" | "flag" | "flask-conical" | "folder" | "folder-tree" | "gauge" | "git-branch" | "git-compare" | "git-merge" | "git-pull-request" | "globe" | "hammer" | "hard-drive" | "key-round" | "layers" | "layout-dashboard" | "library" | "list-tree" | "lock" | "mail" | "message-square" | "monitor" | "palette" | "panel-right" | "pickaxe" | "play" | "plug" | "puzzle" | "refresh-cw" | "rocket" | "scan" | "scan-search" | "search" | "server" | "shapes" | "shield" | "smartphone" | "sparkles" | "square-terminal" | "terminal" | "test-tube" | "user" | "users" | "webhook" | "workflow" | "wrench" | "zap"
 ```
 
 A card icon drawn from Lucide: a name in `cardIconNames` that isn't in the icon vocabulary.
@@ -4140,11 +4237,12 @@ text's size (`scale`, `canvasTextScale`), so the glyphs stay inside the box coll
 ### `placeBadges`
 
 ```ts
-placeBadges(values: Array<CardBadge>, room: number, textScale?: number): Array<{ prose: boolean; row: number; text: string; tone: "highlight" | "quiet" | undefined; width: number; x: number }>
+placeBadges(values: Array<CardBadge>, room: number, textScale?: number): Array<{ prose: boolean; row: number; text: string; tone: BadgeTone | undefined; width: number; x: number }>
 ```
 
 Badges in rows `room` wide, each as wide as its text; one too wide for a row ends in an ellipsis. Quiet tags start a
-row of their own after the pills.
+row of their own after the pills, and so does each caption, whose badges wrap to lines indented past it (by at most
+half the room). Words without a pill (a prose note) end their row.
 
 ### `placedAttribute`
 
@@ -5238,6 +5336,7 @@ as long as glyph and word say what the color says.
 
 | Member | Signature | Description |
 |---|---|---|
+| `explainsChange` | `explainsChange?: boolean` | The label describes the actual change in prose, not just its classification. |
 | `glyph` | `glyph: string` | The part as a text glyph, for plain-text contexts (titles, keys); rendered status shows `icon`. |
 | `icon` | `icon: "added" \| "additive" \| "agent" \| "application" \| "blocked" \| "breaking" \| "bytecode" \| "changed" \| "collapse" \| "command" \| "comparator" \| "compatible" \| "credential" \| "downgraded" \| "enforced" \| "error" \| "event" \| "exclude" \| "expand" \| "extractor" \| "file" \| "generated" \| "hidden" \| "host" \| "import" \| "include" \| "info" \| "job" \| "modified" \| "module" \| "moved" \| "namespace" \| "network" \| "other" \| "package" \| "page" \| "plugin" \| "policy" \| "process" \| "read" \| "redeploy" \| "removed" \| "renamed" \| "renderer" \| "replace" \| "rescoped" \| "route" \| "schema" \| "setting" \| "settings" \| "symbol" \| "table" \| "unenforced" \| "unknown" \| "upgraded" \| "varied" \| "visible" \| "warning" \| "workload"` | The icon drawn beside the word (see `Icon`). |
 | `label` | `label: string` | The word, in sentence case (`Added`, or a domain's own such as `Replace`). |
@@ -5627,7 +5726,24 @@ svgStatusWidth(parts: Array<StatusPart>, change?: { renamed?: boolean | undefine
 
 The width an SVG status line (`SvgChangeStatus`) takes with its words estimated rather than measured: per part an
 icon, a gap and the word, parts a gap apart, then the volatile marker. A card reserves it so its status always
-fits; `textScale` is the theme's extra-small type size over the default 12.
+fits; `textScale` is the theme's extra-small type size over the default 12. Explanations fit the available footer
+instead of widening every card and rewrapping unrelated subtitles at neutral endpoints.
+
+### `systemCategories`
+
+```ts
+systemCategories: { auth: readonly ["key-round", "Auth"]; cache: readonly ["zap", "Cache"]; database: readonly ["database", "Data"]; http: readonly ["globe", "Web"]; queue: readonly ["layers", "Queue"]; runtime: readonly ["cpu", "Runtime"]; service: readonly ["server", "Service"]; storage: readonly ["hard-drive", "Data"]; table: readonly ["table", "Data"] }
+```
+
+Glyph and display group for each outside-system category.
+
+### `systemDisc`
+
+```ts
+systemDisc(name: string, category: unknown, icon?: unknown): GlyphDisc
+```
+
+Resolve an outside system's category and optional icon, falling back to a generic service.
 
 ### `TableRow`
 
@@ -6376,7 +6492,7 @@ segment's title has it rather than the text, so hovering it says what hovering w
 ### `CardChangeMarks`
 
 ```ts
-CardChangeMarks({ change, classification, parts, emphasis, x, y, width, height, inset, footer, fill }: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; classification: ChangeClassification; emphasis: number; fill?: boolean; footer?: number; height: number; inset: number; parts?: Array<StatusPart> | undefined; width: number; x: number; y: number }): Element | null
+CardChangeMarks({ change, classification, parts, emphasis, x, y, width, height, inset, footer, fill }: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; classification: ChangeClassification; emphasis: number; fill?: boolean; footer?: number | undefined; height: number; inset: number; parts?: Array<StatusPart> | undefined; width: number; x: number; y: number }): Element | null
 ```
 
 A changed card's marks, as every kit card draws them: the card filled with its change's soft hue under a strong
@@ -7039,6 +7155,7 @@ and lays out again only when that changes.
 | `aliases` | `aliases?: ((id: string) => Array<string> \| undefined) \| undefined` | Other items a row's card presents besides its own, by their IDs, such as a project drawn on its one target framework's card: the card carries them in `data-entity-aliases` (the SDK's `entityAliasesAttribute`), so the host's hover, selection, filter and annotations of them find it. The card still reports its own row's ID. |
 | `anchor` | `anchor?: GraphAnchor \| undefined` | What the next view of the same document (`source`) keeps in place, when the person changed the view by activating a card, such as a summary card that expands its group: see `GraphAnchor`. Pass a new object for each activation. |
 | `badges` | `badges?: ((entity: Entity) => Array<CardBadge> \| undefined) \| undefined` | Short facts drawn as badges in rows under a card's text, such as a data field's values: the card grows a row for each row of badges either revision needs. They crossfade with the card's own step when they change; in the diff, badges a modified card gained or lost are marked added or removed. A badge is code, in monospace (`network`), or `{text, prose: true}` for human words, in sans (`property tests`). |
+| `band` | `band?: CardBand \| undefined` | A recessed section after badges and before the footer. Return full rows for each revision, not just visible items. |
 | `changedFields` | `changedFields?: ((row: EntityChange<Entity>) => Array<FieldLine> \| undefined) \| undefined` | Diff mode's field changes of a modified entity, drawn inline on its card (the name, then the old value struck through and the new one), which grows to hold them: at most three, then a count of the rest. Values are shown verbatim and whole (see `diffCardText`). |
 | `changedRelationshipFields` | `changedRelationshipFields?: ((row: EntityChange<Relationship>) => Array<FieldLine> \| undefined) \| false \| undefined` | Diff mode's field changes of a modified relationship (a dependency's version range, a call's weight), drawn on the card it points to after that card's own, each led by the card it comes from: in the phrase the definition declares for the field (`presentation.kinds.<kind>.fields.<field>.phrase`, `@acme/web requires ^5.1.0 → ^5.2.0`), else by the field's name (`← checkout version`), and by its kind when relationships of more than one kind join the two cards (`← web (waits for) conditional`). By default every data field that changed (`relationshipLines`). A relationship whose ends changed is drawn as its old and new routes instead. `false` draws none, for a renderer that shows them another way. |
 | `colorMode` | `colorMode: ColorMode` | The host theme's color mode, for colors a renderer computes itself (see `categoryPalette`). |
@@ -7064,10 +7181,12 @@ and lays out again only when that changes.
 | `hoveredId` | `hoveredId: null \| string` | The entity the host says is hovered, in this frame or another pane, or `null`. The shell already marks its elements with `data-projections-hovered`; use this only for richer hover presentation. |
 | `icon` | `icon?: ((entity: Entity) => string \| undefined) \| undefined` | A small icon before a card's kind line, and before a boundary's heading, that says at a glance what the entity is: a name in `cardIconNames` (a subject of the SDK's icon vocabulary, such as `package`, `job` or `schema`, which draws the host's icon for it, or a Lucide name such as `terminal`), drawn 14 units square in the muted text color, always beside the kind line's word. Any other name draws nothing, so a renderer may pass a data field's value as it is; the kind line keeps room for the icon wherever either revision has one. A changed icon crossfades with the card's own step; the diff shows the After revision's. |
 | `init` | `init: InitPayload` | The host's `init` message as received: the extraction, or both revisions and their comparison. |
+| `kindIcons` | `kindIcons?: ReadonlyMap<string, string> \| undefined` | Icon overrides declared by the definition for its entry points. |
 | `kindLabel` | `kindLabel?: ((kind: string) => string \| undefined) \| undefined` | A kind's word on its cards' kind line where `kindLine` gives none, exactly as declared ("Workspace", "Data source"): the renderer's own literal, since no casing is derived from a kind. The definition's declared singular for the kind (`presentation.kinds.<kind>.noun`) comes first, and without either the kind line is the kind as written (`entityKindLine`): the order counts and folds take (`useKindLabel`). |
 | `kindLine` | `kindLine?: ((entity: Entity) => KindLineText \| undefined) \| undefined` | A card's kind line (and a boundary's heading) instead of the entity's kind, for example a resource type. `identifier` draws it in the monospace font. `note` follows it in the text font (`aws_db_instance · Replace`). The kind is the more important label: where the two don't fit, the note gives way first (to the tooltip), and a kind still too long is cut at its end. |
 | `labelLines` | `labelLines?: number \| undefined` | Most lines a card's label takes (`titleLines`, 3, by default), by the wrap-before-truncating rule. A label longer than the widest card holds on one line wraps between its words, after its dots, slashes and other separators, onto up to this many lines (see `cardLabelLines`), and only a label that needs more is cut, keeping its end (`cutKeepingEnd`); the card grows a line (`cardTextMetrics.labelLine`) for each line beyond the first either revision needs, and the layout places it at that height. The graph's shared card width holds only its labels' widest wrapped line, so a graph of long dotted names (`Microsoft.Extensions.Logging.Abstractions`) is narrower and shows them whole. A file card's path stays on one line; a diff card's label wraps whole, however many lines it takes, but its width likewise holds only the widest line of the block it wraps onto in this many lines. Pass 1 only where a card has no room to grow. |
 | `locale` | `locale: string` | BCP 47 locale for formatting numbers and dates, for example `en-US`. |
+| `metrics` | `metrics?: CardMetrics \| undefined` | Muted, right-aligned values with units and optional card icons, after the kind and any detail. The diff shows changed values as `was → now unit`; during playback each slot keeps its wider value's width. |
 | `model` | `model: ComparisonModel` | `init` resolved for presentation (see `createModel`): rows keyed by identity, built once per document. |
 | `onAction` | `onAction: (listener: (id: string) => void) => () => void` | Subscribes to the host's `action` messages for declared action controls; returns an unsubscribe function. |
 | `onOpen` | `onOpen: (path: string, line?: number) => void` | Ask the host to navigate to source evidence; the host decides. |
@@ -7090,6 +7209,7 @@ and lays out again only when that changes.
 | `setControl` | `setControl: (id: string, value: ControlValue) => void` | Sets a declared control from the renderer's own content, as the person changed it there (a sortable column header): the host applies it as if they had set it in its settings, remembers it and sends it back in `controls`. The new value shows at once. |
 | `sign` | `sign: EmphasisOf` | How far a change's sign has grown in now, 0 to 1, for `Chip`'s `sign`: 0 at both endpoints and before its step, rising on the same clock as `emphasis` but whatever the host's highlighting, so turning highlighting off never resizes a chip; 1 in the diff, 0 in a held pane (see `stepSigns`). |
 | `source` | `source?: unknown` | What `model` is a view of, when a renderer derives it (for example with groups expanded or collapsed): while a new model of the same document is laid out, the current layout stays on screen, and keyboard focus with it, instead of the loading state. |
+| `sourceSubtitle` | `sourceSubtitle?: ((entity: Entity, subtitle: string) => boolean) \| undefined` | Whether the subtitle is a source location, set in monospace. |
 | `subtitle` | `subtitle?: ((entity: Entity) => string \| undefined) \| undefined` | A few words under a card's label, such as what the entity is for: human text in sans, wrapped to the card on at most `subtitleMetrics.lines` lines and ending in an ellipsis when longer (the tooltip has it whole). The card grows a line for each line either revision needs; a changed one crossfades with the card's own step. |
 | `synthetic` | `synthetic?: ((id: string) => boolean) \| undefined` | Presentation-only cards and links that stand for no extracted entity or relationship, such as a summary of collapsed items: drawn and activated (through `onSelect`) like the others, but carrying no selection ID (`data-graph-synthetic` instead of `data-entity-id`), so hosts never see them. |
 | `syntheticAction` | `syntheticAction?: ((entity: Entity) => undefined \| { expanded?: boolean; label: string }) \| undefined` | A synthetic card's accessible name and, for one that opens or closes a group of cards, whether that group is open (`aria-expanded`). Defaults to `Show` and the card's label. |
@@ -7572,6 +7692,7 @@ Everything a kit renderer component receives for one host state.
 | `highlighting` | `highlighting: number` | Host-chosen change emphasis, exactly 0 at both endpoints and for extractions. Use `emphasis(row)` for a change's own emphasis: it is scoped to the change's step. |
 | `hoveredId` | `hoveredId: null \| string` | The entity the host says is hovered, in this frame or another pane, or `null`. The shell already marks its elements with `data-projections-hovered`; use this only for richer hover presentation. |
 | `init` | `init: InitPayload<RendererExtraction<T>>` | The host's `init` message as received: the extraction, or both revisions and their comparison. |
+| `kindIcons` | `kindIcons?: ReadonlyMap<string, string> \| undefined` | Icon overrides declared by the definition for its entry points. |
 | `locale` | `locale: string` | BCP 47 locale for formatting numbers and dates, for example `en-US`. |
 | `model` | `model: ComparisonModel<RendererExtraction<T>>` | `init` resolved for presentation (see `createModel`): rows keyed by identity, built once per document. |
 | `onAction` | `onAction: (listener: (id: string) => void) => () => void` | Subscribes to the host's `action` messages for declared action controls; returns an unsubscribe function. |

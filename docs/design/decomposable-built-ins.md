@@ -258,12 +258,12 @@ the `graph` renderer's architecture layout without forking it.
 | `effect-di`                  | Rust runner + Node (`typescript-support`)  | loader, layer model → services, provisions, layers                                                            | done   |
 | `nestjs-di`                  | Rust runner + Node (`typescript-support`)  | container loader, registration model → modules, registrations, dependencies                                   | done   |
 | `bundler-dependencies`       | Rust (`ruby-support`)                      | `Gemfile.lock`/gemspec readers → graph, sources                                                               | M      |
-| `rails-schema`               | Rust (`ruby-support`)                      | Ruby reader, SQL reader, schema model → tables, columns, relations                                            | L      |
+| `rails-schema`               | Rust (`ruby-support`)                      | Ruby reader, SQL reader, schema model, schema DSL → files, schemas, entities                                  | done   |
 | `rails-routes`               | Rust (`ruby-support`)                      | Ruby reader, mapper/resource/scope model, routing DSL → files, evaluate, entities                             | done   |
 | `mix-dependencies`           | Rust (`elixir-support`)                    | term/manifest readers → apps, dependencies                                                                    | M      |
 | `phoenix-routes`             | Rust (`elixir-support`)                    | Elixir reader, router model, router DSL → files, evaluate, entities                                           | done   |
 | `ecto-schema`                | Rust (`elixir-support`)                    | Elixir reader, schema and migration model, schema DSL → files, schemas, migrations, entities                  | done   |
-| `swift-public-api`           | Rust (`swift-support`)                     | symbol-graph model → modules, declarations                                                                    | M      |
+| `swift-public-api`           | Rust (`swift-support`)                     | symbol-graph model → graphs, declarations                                                                     | done   |
 | `swift-package-dependencies` | Rust (`swift-support`)                     | manifest and pin readers → graph                                                                              | M      |
 | `xcode-modules`              | Rust (`swift-support`)                     | project, target, plist and pin readers → targets, packages, modules                                           | L      |
 | `python-public-api`          | Rust runner + Python helper                | module layout, `ast` reader → modules, symbols                                                                | L      |
@@ -337,7 +337,8 @@ core instead of each inventing one.
    `ruby-support`'s reader, which it re-exports. `phoenix-routes` followed the
    same way, as the `phoenix-routing` crate on `elixir-support`'s reader.
    `ecto-schema` followed, as the `ecto` crate, whose schema DSL a team adds its
-   field macros to.
+   field macros to. `rails-schema` became the `active-record` crate, whose
+   schema DSL a team adds its gems' statements to.
 5. **Large renderers.** `graph` (architecture and dependency layouts), `api`,
    `database`, `dependency-injection` and `github-actions` move their models and
    passes into SDK exports.
@@ -350,10 +351,11 @@ core instead of each inventing one.
    Spring and Terraform. `openapi-spec` was first: its library is the `openapi`
    crate, whose declarations keep the part of the document each was read from,
    so a team's pass reads its `x-` conventions there; `inputs.extensions` is
-   sugar for its `extensions` pass. `spring-di` is done too: its library is the
-   `spring-beans` crate, whose Java helper writes the bean model (each bean's
-   facts, with the annotations on its class and `@Bean` method as convention
-   facts) and whose passes draw it.
+   sugar for its `extensions` pass. `swift-public-api` became the `swift-api`
+   crate, whose passes a team adds its API conventions to, before the symbol
+   graphs are converted. `spring-di` became the `spring-beans` crate, whose Java
+   helper writes the bean model (each bean's facts, with the annotations on its
+   class and `@Bean` method as convention facts) and whose passes draw it.
 7. **Small and development-only built-ins.** `code-statistics`,
    `repository-map`, `command-output`, `renderer-scenarios` and `gallery` come
    last because they have little to extend.

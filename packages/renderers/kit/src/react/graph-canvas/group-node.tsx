@@ -61,12 +61,14 @@ export function GroupNode({node, drawing, holdsChanges = false}: {node: Transiti
       )}
       <CardIcon node={node} icon={props.icon} diff={diff} x={node.x - node.width / 2 + 16} baseline={node.y - node.height / 2 + 28} />
       <text
-        className="node-label pk-diff-text"
+        className="node-label"
         x={node.x - node.width / 2 + 16 + (hasIcon(node, props.icon) ? cardIconRoom : 0)}
         y={node.y - node.height / 2 + 28}
       >
         {groupHeading(kindOf(entity), entity.kind, diff, props.kindLabel?.(entity.kind))}
-        <tspan {...identifier}>{entity.label}</tspan>
+        <tspan className="pk-diff-text" {...identifier}>
+          {entity.label}
+        </tspan>
       </text>
       {/* The boundary's bottom padding is its status footer. */}
       <SvgChangeStatus

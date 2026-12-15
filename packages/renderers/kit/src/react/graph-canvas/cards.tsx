@@ -16,8 +16,8 @@ import type {DiffCardLine, DiffCardSpan, DiffCardText} from '../../diff-card/met
 import {excerptAttribute} from '../../cut.js'
 import {crossfaded} from '@githubnext/projections-renderer-sdk/crossover'
 
-export function displayed(node: TransitionNode): Entity {
-  return crossfaded(node, node.local)!
+export function displayed(node: TransitionNode, mix = node.local): Entity {
+  return crossfaded(node, mix)!
 }
 
 /** Marks a card's kind label and the note after it for the renderer checks (see `kindAttribute`). */
@@ -69,7 +69,7 @@ export function groupHeading(given: KindLineText | undefined, fallback: string, 
  * A diff card's text, laid out whole by `diffCardText`: each line in its own style, values struck or added. A line
  * holding only a note that describes the view around the card is marked as context whole, its paint with it.
  */
-export function DiffCardLines({card, top, left}: {card: DiffCardText; top: number; left: number}) {
+export function DiffCardLines({card, top, left, fieldOffset = 0}: {card: DiffCardText; top: number; left: number; fieldOffset?: number}) {
   const tones = {was: 'pk-svg-was', now: 'pk-svg-now', arrow: 'pk-svg-arrow', note: 'node-note'} as const
   return (
     <g className="node-text">
@@ -77,8 +77,8 @@ export function DiffCardLines({card, top, left}: {card: DiffCardText; top: numbe
         <text
           key={key}
           x={left + line.x}
-          y={top + line.y}
-          className={`${line.className} pk-diff-text`}
+          y={top + line.y + (line.className.startsWith('node-field-') ? fieldOffset : 0)}
+          className={line.className.startsWith('node-label') ? `${line.className} pk-diff-text` : line.className}
           {...(line.anchor ? {textAnchor: line.anchor} : {})}
           {...(line.identifier ? identifier : {})}
           {...(line.wrap ? {[wrapAttribute]: line.wrap} : {})}

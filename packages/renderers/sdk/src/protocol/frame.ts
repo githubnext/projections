@@ -72,6 +72,8 @@ export interface RendererProjection {
 
 /** How the definition presents one extraction kind (see `RendererProjection.kinds`). */
 export interface RendererKind {
+  /** A bundled entry-point icon name. Unknown names use the kind's default. */
+  icon?: string
   /** The kind's color: a meaning or a categorical hue, which renderers paint with theme tokens. */
   color?: KindColor
   /** The kind's noun for counts, for example `{singular: 'service', plural: 'services'}`. */

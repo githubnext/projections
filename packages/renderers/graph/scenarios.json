@@ -1078,6 +1078,38 @@
     },
     {
       "renderer": "architecture",
+      "id": "architecture-metrics",
+      "title": "Card header metrics",
+      "description": "The router gains tests while its implementation shrinks. Scrub to compare the values in place, or switch to Diff to see the old and new numbers together.",
+      "presentation": {
+        "rendererOptions": {
+          "metrics": [
+            {"field": "/data/lines", "unit": "lines"},
+            {"field": "/data/tests", "unit": "tests", "icon": "flask-conical"}
+          ]
+        }
+      },
+      "before": {
+        "protocolVersion": 0,
+        "schema": "architecture/v0",
+        "entities": [
+          {"id": "router", "kind": "service", "label": "Request router", "data": {"lines": 1120, "tests": 9}},
+          {"id": "cache", "kind": "store", "label": "Route cache", "data": {"lines": 72}}
+        ],
+        "relationships": [{"id": "lookup", "kind": "reads", "from": "router", "to": "cache"}]
+      },
+      "after": {
+        "protocolVersion": 0,
+        "schema": "architecture/v0",
+        "entities": [
+          {"id": "router", "kind": "service", "label": "Request router", "data": {"lines": 837, "tests": 14}},
+          {"id": "cache", "kind": "store", "label": "Route cache", "data": {"lines": 72}}
+        ],
+        "relationships": [{"id": "lookup", "kind": "reads", "from": "router", "to": "cache"}]
+      }
+    },
+    {
+      "renderer": "architecture",
       "id": "architecture-icons",
       "title": "Card icons",
       "description": "Each component's data names its icon (presentation.rendererOptions.icon): the engine's changes from cpu to server and crossfades, a worker arrives with its own, and the site names an icon the renderer doesn't draw, so it draws none and the summary warns of it.",
@@ -1890,6 +1922,15 @@
       "description": "What go-request-flows reads from a synthetic Go shop, net/http in front of a chi API: each route's handler and middleware inside the API package, the functions they call in the store, cache and weather client packages, and the PostgreSQL, Redis and weather API they read, write or call. A new route reads an order, and the order handler now calls a payments client that calls the payment provider: the changes are those direct relationships, not a path per route.",
       "before": "fixtures/go-request-flows-before.json",
       "after": "fixtures/go-request-flows-after.json"
+    },
+    {
+      "renderer": "architecture",
+      "id": "go-request-flows-band",
+      "title": "Go request flows: entry points and outside systems",
+      "description": "A recessed band groups the systems each component reaches. Hover a disc to see its name.",
+      "before": "fixtures/go-request-flows-before.json",
+      "after": "fixtures/go-request-flows-after.json",
+      "presentation": {"mode": "diff", "rendererOptions": {"source": true, "runsIn": true, "reaches": true}}
     },
     {
       "renderer": "architecture",

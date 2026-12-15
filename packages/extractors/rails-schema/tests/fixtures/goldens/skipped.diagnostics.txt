@@ -1,0 +1,4 @@
+db/schema.rb:4: not a schema declaration Projections reads: t.string "y" if ENV["Y"]
+db/schema.rb:6: not a schema declaration Projections reads: execute "CREATE FUNCTION f() ..."
+db/schema.rb:7: not a schema declaration Projections reads: create_function :f, sql_definition: <<-SQL
+db/schema.rb:10: not a schema declaration Projections reads: create_trigger("a_touch", generated: true).on("a").before(:update) do

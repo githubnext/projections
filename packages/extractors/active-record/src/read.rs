@@ -1,8 +1,12 @@
 //! The schema a `db/schema.rb` declares, read without running Ruby.
 
 mod columns;
+mod dsl;
 mod table;
 mod values;
+
+pub use dsl::{Declaration, Dsl, Invocation};
+pub use table::{add_check_constraint, add_foreign_key, add_index, create_table, foreign_key};
 
 use anyhow::{Result, bail};
 use projections_extractor_ruby_support::{Call, Expr, Kind, Stmt, inflect::Inflections};
@@ -87,11 +91,13 @@ impl Schema {
             .is_some_and(|major| major >= 7)
     }
 
-    pub(crate) fn table_mut(&mut self, name: &str) -> Option<&mut Table> {
+    /// The table `name` declares, to change.
+    pub fn table_mut(&mut self, name: &str) -> Option<&mut Table> {
         self.tables.iter_mut().find(|t| t.name == name)
     }
 
-    pub(crate) fn skip(&mut self, line: usize, text: &str) {
+    /// Lists the statement at `line`, by its first line of `text`, in `metadata.skipped`: one the reader doesn't read.
+    pub fn skip(&mut self, line: usize, text: &str) {
         self.skipped.push((line, text.lines().next().unwrap_or_default().trim().to_owned()));
     }
 }
@@ -117,8 +123,9 @@ fn definition(statements: &[Stmt]) -> Option<(Option<String>, &Call)> {
     })
 }
 
-/// Reads the schema in `statements`, from the file `path`.
-pub fn read(statements: &[Stmt], path: &str, inflections: &Inflections) -> Result<Schema> {
+/// Reads the schema in `statements`, from the file `path`, each top-level statement by the `dsl`'s declaration of its
+/// name: a statement it has none for is skipped.
+pub fn read(statements: &[Stmt], path: &str, inflections: &Inflections, dsl: &Dsl) -> Result<Schema> {
     let Some((format, define)) = definition(statements) else {
         bail!("{path} has no ActiveRecord::Schema.define block; it isn't a Rails schema file");
     };
@@ -133,7 +140,13 @@ pub fn read(statements: &[Stmt], path: &str, inflections: &Inflections) -> Resul
     for statement in &define.block.as_ref().expect("define has a block").body {
         match statement {
             Stmt::Expr(expr) => match expr.call() {
-                Some(call) if call.receiver.is_none() => statement_call(&mut schema, expr, call, inflections)?,
+                Some(call) if call.receiver.is_none() => {
+                    let invocation = Invocation { expr, call, inflections };
+                    match dsl.get(&call.name) {
+                        Some(declaration) => (declaration.read)(&mut schema, &invocation)?,
+                        None => schema.skip(expr.line, &expr.text),
+                    }
+                }
                 _ => schema.skip(expr.line, &expr.text),
             },
             Stmt::If { line, .. } => schema.skip(*line, &conditional(statement)),
@@ -166,52 +179,56 @@ fn first_name(call: &Call) -> Option<String> {
     call.positional().next().and_then(Expr::name).map(str::to_owned)
 }
 
-fn statement_call(schema: &mut Schema, expr: &Expr, call: &Call, inflections: &Inflections) -> Result<()> {
-    let line = expr.line;
-    match call.name.as_str() {
-        "create_table" => table::create_table(schema, call, line, inflections)?,
-        "enable_extension" => match first_name(call) {
-            Some(name) => schema.extensions.push(Named {
+/// `enable_extension "pgcrypto"`: an extension, listed in `metadata.extensions`.
+pub fn enable_extension(schema: &mut Schema, invocation: &Invocation) -> Result<()> {
+    let (expr, call) = (invocation.expr, invocation.call);
+    match first_name(call) {
+        Some(name) => schema.extensions.push(Named {
+            name,
+            line: expr.line,
+            data: Map::new(),
+        }),
+        None => schema.skip(expr.line, &expr.text),
+    }
+    Ok(())
+}
+
+/// `create_enum "status", ["open", "closed"]`: a database enum type.
+pub fn create_enum(schema: &mut Schema, invocation: &Invocation) -> Result<()> {
+    let (expr, call) = (invocation.expr, invocation.call);
+    let values = call.positional().nth(1).and_then(Expr::names);
+    match (first_name(call), values) {
+        (Some(name), Some(values)) => schema.enums.push(Named {
+            name,
+            line: expr.line,
+            data: Map::from_iter([("values".to_owned(), json!(values))]),
+        }),
+        _ => schema.skip(expr.line, &expr.text),
+    }
+    Ok(())
+}
+
+/// `create_view "name", sql_definition: <<-SQL`, as Scenic dumps one: a view, materialized or not.
+pub fn create_view(schema: &mut Schema, invocation: &Invocation) -> Result<()> {
+    let (expr, call) = (invocation.expr, invocation.call);
+    match first_name(call) {
+        Some(name) => {
+            let mut data = Map::new();
+            if let Some(sql) = call.option("sql_definition").and_then(Expr::string) {
+                data.insert("definition".into(), json!(sql.trim()));
+            }
+            if call.option("materialized").is_some_and(|m| m.kind == Kind::Bool(true)) {
+                data.insert("materialized".into(), json!(true));
+            }
+            schema.tables.push(Table {
                 name,
-                line,
-                data: Map::new(),
-            }),
-            None => schema.skip(line, &expr.text),
-        },
-        "create_enum" => {
-            let values = call.positional().nth(1).and_then(Expr::names);
-            match (first_name(call), values) {
-                (Some(name), Some(values)) => schema.enums.push(Named {
-                    name,
-                    line,
-                    data: Map::from_iter([("values".to_owned(), json!(values))]),
-                }),
-                _ => schema.skip(line, &expr.text),
-            }
+                line: expr.line,
+                view: true,
+                data,
+                ..Table::default()
+            });
         }
-        "create_view" => match first_name(call) {
-            Some(name) => {
-                let mut data = Map::new();
-                if let Some(sql) = call.option("sql_definition").and_then(Expr::string) {
-                    data.insert("definition".into(), json!(sql.trim()));
-                }
-                if call.option("materialized").is_some_and(|m| m.kind == Kind::Bool(true)) {
-                    data.insert("materialized".into(), json!(true));
-                }
-                schema.tables.push(Table {
-                    name,
-                    line,
-                    view: true,
-                    data,
-                    ..Table::default()
-                });
-            }
-            None => schema.skip(line, &expr.text),
-        },
-        "add_index" => table::add_index(schema, expr, call),
-        "add_check_constraint" => table::add_check_constraint(schema, expr, call),
-        "add_foreign_key" => table::add_foreign_key(schema, expr, call, inflections),
-        _ => schema.skip(line, &expr.text),
+        None => schema.skip(expr.line, &expr.text),
     }
     Ok(())
 }

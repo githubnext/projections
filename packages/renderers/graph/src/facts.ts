@@ -2,18 +2,20 @@
 // the icon a field names, a numeric field to size cards by, a card color by kind or data field, which relationship
 // kinds to draw and a color per relationship kind, each described in the host legend.
 import type {Entity, Relationship} from '@githubnext/projections-schemas'
-import type {CardAccent, CardBadge, ComparisonModel, LegendItem, RendererLegend} from '@githubnext/projections-renderer-kit'
-import {badgeValues, colorValue, iconValue, numberValue, pointerField, textValue} from './facts/fields.js'
-import {compactNumbers} from './facts/numbers.js'
+import type {CardAccent, CardBadge, CardMetrics, ComparisonModel, LegendItem, RendererLegend} from '@githubnext/projections-renderer-kit'
+import {badgeValues, colorValue, iconValue, pointerField, textValue} from './facts/fields.js'
+import {headerNumbers, type MetricField} from './facts/metrics.js'
 import {factPalette} from './facts/palette.js'
 
 export * from './facts/fields.js'
 export * from './facts/controls.js'
 export * from './facts/changes.js'
 export * from './facts/icons.js'
+export * from './facts/metrics.js'
 export * from './facts/palette.js'
 
 export interface CardFacts {
+  metrics?: CardMetrics
   badges?: (entity: Entity) => readonly CardBadge[] | undefined
   subtitle?: (entity: Entity) => string | undefined
   /** The card icon a field names (`cardIconNames`), before the card's kind line. */
@@ -23,27 +25,6 @@ export interface CardFacts {
   accent?: (entity: Entity) => CardAccent | undefined
   relationshipColor?: (relationship: Relationship) => string | undefined
   legend: RendererLegend | undefined
-}
-
-/**
- * How each card writes its size field's number: compactly (`12K`), and for an item whose number changed, as precisely
- * as it takes to tell its two values apart (`1.8T → 1.83T`), both revisions alike.
- */
-function sizeFormats(model: ComparisonModel, field: string, locale: string | undefined) {
-  const plain = compactNumbers([], locale)
-  const changed = new Map<string, (value: number) => string>()
-  // By value too, for a card the canvas draws for items that changed alike (a group of identical changes): it holds
-  // their values, under an ID of its own. One format tells every changed value apart, so no pair's change reads as none.
-  const changedValues = new Set<number>()
-  for (const {before, after} of model.entities) {
-    const values = [before && numberValue(before, field), after && numberValue(after, field)]
-    if (!before || !after || values[0] === undefined || values[1] === undefined || values[0] === values[1]) continue
-    const format = compactNumbers([values[0], values[1]], locale)
-    changed.set(before.id, format).set(after.id, format)
-    changedValues.add(values[0]).add(values[1])
-  }
-  const anyChanged = compactNumbers([...changedValues], locale)
-  return (entity: Entity, value: number) => changed.get(entity.id) ?? (changedValues.has(value) ? anyChanged : plain)
 }
 
 /** The card fact control values (pointers or `none`) a document's cards are drawn with. */
@@ -58,6 +39,7 @@ export interface CardFactOptions {
   subtitle?: string
   icon?: string
   sizeBy?: string
+  metrics?: readonly MetricField[]
   locale?: string | undefined
 }
 
@@ -69,8 +51,7 @@ export function cardFacts(model: ComparisonModel, options: CardFactOptions): Car
   const tagField = pointerField(options.tags ?? 'none')
   const subtitleField = pointerField(options.subtitle ?? 'none')
   const iconField = pointerField(options.icon ?? 'none')
-  const sizeField = pointerField(options.sizeBy ?? 'none')
-  const compact = sizeField === undefined ? undefined : sizeFormats(model, sizeField, options.locale)
+  const {header, sizeField} = headerNumbers(model, options.metrics, options.sizeBy, options.locale)
   const colorBy = options.colorBy === 'kind' || pointerField(options.colorBy) !== undefined ? options.colorBy : undefined
   const palette = factPalette(model, colorBy, options.kinds, options.colorMode)
   const field = colorBy && colorBy !== 'kind' ? pointerField(colorBy) : undefined
@@ -98,17 +79,10 @@ export function cardFacts(model: ComparisonModel, options: CardFactOptions): Car
   if (badgeField !== undefined) badgeParts.push(entity => badgeValues(entity, badgeField))
   if (tagField !== undefined) badgeParts.push(entity => badgeValues(entity, tagField).map(text => ({text, tone: 'quiet' as const})))
   return {
+    ...header,
     ...(badgeParts.length ? {badges: (entity: Entity) => badgeParts.flatMap(part => part(entity))} : {}),
     ...(subtitleField === undefined ? {} : {subtitle: (entity: Entity) => textValue(entity, subtitleField)}),
     ...(iconField === undefined ? {} : {icon: (entity: Entity) => iconValue(entity, iconField)}),
-    ...(compact === undefined || sizeField === undefined
-      ? {}
-      : {
-          detail: (entity: Entity) => {
-            const value = numberValue(entity, sizeField)
-            return value === undefined ? undefined : compact(entity, value)(value)
-          },
-        }),
     ...(colorBy && palette
       ? {
           accent: (entity: Entity) => {

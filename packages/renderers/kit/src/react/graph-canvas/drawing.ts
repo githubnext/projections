@@ -9,7 +9,10 @@ import {fieldLineWords, type FieldLine} from '../../diff/lines.js'
 import type {KindLineText} from '../../card-text.js'
 import type {GraphCanvasProps} from './props.js'
 import {badgeText} from '../../graph-canvas/badges.js'
+import type {MeasuredSection} from './card-growth.js'
 import type {GraphCap} from '../../graph-canvas/cap.js'
+import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
+import {revisionMix} from './revision-mix.js'
 
 export type LaidOutGraphProps = GraphCanvasProps & {
   transition: GraphTransition
@@ -21,6 +24,7 @@ export type LaidOutGraphProps = GraphCanvasProps & {
   textScale: number
   /** How much each card grows for its badge rows (see `GraphCanvasProps.badges`). */
   badgeGrowth: ReadonlyMap<string, number> | undefined
+  sections?: ReadonlyMap<string, MeasuredSection> | undefined
   /** How much each card grows for its subtitle (see `GraphCanvasProps.subtitle`). */
   subtitleGrowth: ReadonlyMap<string, number> | undefined
   /**
@@ -71,6 +75,7 @@ export function drawing(props: LaidOutGraphProps, diff: boolean, inset: number, 
     const worded = statusOf(node)
       ?.map(part => part.label)
       .join(', ')
+    if (worded?.startsWith(`${generic} · `)) return worded
     return worded && worded !== generic ? `${generic}, ${worded}` : generic
   }
   const label = (node: TransitionNode, entity: Entity) => {
@@ -81,6 +86,14 @@ export function drawing(props: LaidOutGraphProps, diff: boolean, inset: number, 
     const facts = [props.subtitle?.(entity), props.accent?.(entity)?.label, ...(props.badges?.(entity) ?? []).map(badgeText)].filter(
       Boolean,
     )
+    const section = props.sections?.get(node.id)
+    const after = diff || !node.before || (node.after && showsAfter(revisionMix(node, props.progress)))
+    const content = after ? section?.after : section?.before
+    for (const line of content?.lines ?? []) {
+      if (line.icon) facts.push(line.label)
+      if (line.discs) facts.push(...line.discs.map(disc => [disc.mark, disc.name].filter(Boolean).join(' ')))
+      else facts.push(line.details ?? [line.mark, line.whole].filter(Boolean).join(' '))
+    }
     const told = facts.length ? `, ${facts.join(', ')}` : ''
     return `${selectable ? 'Inspect ' : ''}${kind ? `${kind} ` : ''}${entity.label}${told}${comparing ? `, ${describe(node)}${was}${changed}` : ''}`
   }

@@ -252,6 +252,13 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "icon": {
+          "description": "A bundled card icon for this kind of entry point.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9-]+$"
+        },
         "color": {
           "description": "The color its items take where a renderer colors by kind: a meaning (`danger`, `warning`, `success`, `info`, `neutral`) or a categorical hue. Renderers paint it with theme tokens.",
           "enum": [
@@ -325,9 +332,31 @@
           "maximum": 120000
         },
         "rendererOptions": {
-          "description": "Initial values of the renderer's declared controls, keyed by control ID. Hosts ignore unknown IDs and invalid values, with a notice.",
+          "description": "Initial values of the renderer's declared controls and optional graph card metrics.",
           "type": "object",
           "additionalProperties": {"anyOf": [{"type": "string"}, {"type": "number"}, {"type": "boolean"}]},
+          "properties": {
+            "metrics": {
+              "anyOf": [
+                {"anyOf": [{"type": "string"}, {"type": "number"}, {"type": "boolean"}]},
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["field", "unit"],
+                    "properties": {
+                      "field": {"type": "string", "pattern": "^/data/([^~/]|~[01])+$", "maxLength": 64},
+                      "unit": {"type": "string", "minLength": 1, "pattern": "\\S", "maxLength": 24},
+                      "icon": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-z0-9-]+$"}
+                    }
+                  },
+                  "minItems": 1,
+                  "maxItems": 4
+                }
+              ]
+            }
+          },
           "maxProperties": 32,
           "propertyNames": {"pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"}
         },

@@ -185,6 +185,9 @@ The [`architecture`](../renderers/graph.md) presentation animates the change:
 
 - **A new route** appears with the handler and functions it brings, and the
   arrows to what they reach.
+- **An edit inside a function, handler or middleware** changes its card even if
+  the arrows stay the same. `data.implementationDigest` tracks that function's
+  own body, ignoring comments, layout and the signature.
 - **A route that reaches something new** shows the one arrow that changed: a
   handler now calling the payments client (with the client and
   `api.payments.example` it brings), or a shared helper that now writes to the

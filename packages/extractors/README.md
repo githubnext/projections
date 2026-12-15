@@ -20,12 +20,14 @@ with its code, README, fixtures and any ecosystem helper together:
 | `go-support/` | The toolchain runner for the Go extractors, whose programs are in the Go SDK ([Go support](go-support/README.md)) |
 | `openapi/` | The core of `openapi-spec`, its OpenAPI and Swagger document reader and passes, public so a team adds its own API conventions ([OpenAPI](openapi/README.md)) |
 | `go-orm/` | The core of `go-orm-schema`, its Go reader, model resolution, ORM naming and passes, public so a team applies its own naming strategy ([Go ORM](go-orm/README.md)) |
+| `active-record/` | The core of `rails-schema`, its schema.rb and structure.sql readers, schema DSL and passes, public so a team adds its own schema statements and conventions ([Active Record](active-record/README.md)) |
 | `spring-beans/` | The core of `spring-di`, its Spring helper, bean model and passes, public so a team adds its own Spring conventions ([Spring beans](spring-beans/README.md)) |
 | `rails-routing/` | The core of `rails-routes`, its routing DSL evaluator and passes, public so a team adds its own routing helpers ([Rails routing](rails-routing/README.md)) |
 | `ruby-support/` | The reader for declarative Ruby and ActiveSupport's inflections that `rails-schema` and `rails-routes` share ([Ruby support](ruby-support/README.md)) |
 | `phoenix-routing/` | The core of `phoenix-routes`, its router DSL evaluator and passes, public so a team adds its own routing macros ([Phoenix routing](phoenix-routing/README.md)) |
 | `ecto/` | The core of `ecto-schema`, its schema DSL reader, migrations and passes, public so a team adds its own field macros ([Ecto](ecto/README.md)) |
 | `elixir-support/` | The reader for Elixir source that `phoenix-routes` and `ecto-schema` share ([Elixir support](elixir-support/README.md)) |
+| `swift-api/` | The core of `swift-public-api`, its symbol-graph model and passes, public so a team applies its own API conventions ([Swift API](swift-api/README.md)) |
 | `swift-support/` | The Swift lexer, package manifest readers and `Package.resolved` shared by the Swift extractors ([Swift support](swift-support/README.md)) |
 
 Built-in extractors are deterministic: the same revision produces the same

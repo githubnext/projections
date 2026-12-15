@@ -1,0 +1,520 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null,
+        "values": [
+          "open",
+          "closed"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "enum:OrderStatus",
+      "kind": "enum",
+      "label": "OrderStatus"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null,
+        "unlogged": true
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "table:/parents",
+      "kind": "table",
+      "label": "parents"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "comment": "The `code`",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "text",
+        "table": "table:/parents",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fparents/code",
+      "kind": "column",
+      "label": "code"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "array": true,
+        "default": [
+          null,
+          "NULL",
+          "NULL"
+        ],
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "text",
+        "table": "table:/parents",
+        "type": "text[]"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fparents/tags",
+      "kind": "column",
+      "label": "tags"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "enum_type": "OrderStatus",
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "enum",
+        "table": "table:/parents",
+        "type": "OrderStatus"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fparents/status",
+      "kind": "column",
+      "label": "status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "array": true,
+        "default": null,
+        "enum_type": "OrderStatus",
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "enum",
+        "table": "table:/parents",
+        "type": "OrderStatus[]"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fparents/history",
+      "kind": "column",
+      "label": "history"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "code"
+        ],
+        "databaseName": null,
+        "table": "table:/parents",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fparents/primary-key/%5B%22code%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (code)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "table:/children",
+      "kind": "table",
+      "label": "children"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "bigint",
+        "table": "table:/children",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fchildren/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "text",
+        "table": "table:/children",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fchildren/parent_code",
+      "kind": "column",
+      "label": "parent_code"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "parent_code"
+        ],
+        "references": [
+          "code"
+        ],
+        "table": "table:/children",
+        "target": "table:/parents",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fchildren/foreign-key/%5B%22parent_code%22%5D/table%3A%2Fparents",
+      "kind": "constraint",
+      "label": "foreign-key (parent_code)"
+    }
+  ],
+  "metadata": {
+    "authority": "Rails db/structure.sql, read by Projections with sqlparser",
+    "extensions": [],
+    "framework": "rails",
+    "limitations": [
+      "The schema db/schema.rb or db/structure.sql declares, not a live database or the migrations that produced it; no Ruby, gem or database is involved.",
+      "Column types are Rails types with their limit, precision and scale, not the adapter's SQL types; db/structure.sql's SQL types are mapped to the Rails types schema.rb would show.",
+      "Statements other than Active Record's schema declarations (execute, plugin statements, conditionals; in db/structure.sql, functions, triggers and other SQL) are listed in metadata.skipped, not interpreted.",
+      "Default foreign-key columns follow ActiveSupport's inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "When an application has both db/schema.rb and db/structure.sql, an unconditional config.active_record.schema_format in config/application.rb chooses one; otherwise db/schema.rb is read.",
+      "db/structure.sql is read with sqlparser in the PostgreSQL, MySQL or SQLite dialect its dump tool's output shows, one statement at a time.",
+      "db/structure.sql's expressions (defaults, checks, index expressions and predicates) are kept as the dump writes them, which can differ in parentheses and casts from schema.rb's."
+    ],
+    "schemaVersions": [
+      {
+        "dialect": "postgresql",
+        "format": null,
+        "source": "db/structure.sql",
+        "version": "20240102000000"
+      }
+    ],
+    "skipped": [],
+    "sources": [
+      "db/structure.sql"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/parents",
+      "id": "contains:table%3A%2Fparents/column%3Atable%253A%252Fparents%2Fcode/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fparents/code"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/parents",
+      "id": "contains:table%3A%2Fparents/column%3Atable%253A%252Fparents%2Ftags/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fparents/tags"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/parents",
+      "id": "contains:table%3A%2Fparents/column%3Atable%253A%252Fparents%2Fstatus/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fparents/status"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "column:table%3A%2Fparents/status",
+      "id": "enum-type:column%3Atable%253A%252Fparents%2Fstatus/enum%3AOrderStatus/",
+      "kind": "enum-type",
+      "to": "enum:OrderStatus"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/parents",
+      "id": "contains:table%3A%2Fparents/column%3Atable%253A%252Fparents%2Fhistory/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fparents/history"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "column:table%3A%2Fparents/history",
+      "id": "enum-type:column%3Atable%253A%252Fparents%2Fhistory/enum%3AOrderStatus/",
+      "kind": "enum-type",
+      "to": "enum:OrderStatus"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/parents",
+      "id": "contains:table%3A%2Fparents/constraint%3Atable%253A%252Fparents%2Fprimary-key%2F%255B%2522code%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fparents/primary-key/%5B%22code%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fparents/primary-key/%5B%22code%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fparents%2Fprimary-key%2F%255B%2522code%2522%255D/column%3Atable%253A%252Fparents%2Fcode/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fparents/code"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/children",
+      "id": "contains:table%3A%2Fchildren/column%3Atable%253A%252Fchildren%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fchildren/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/children",
+      "id": "contains:table%3A%2Fchildren/column%3Atable%253A%252Fchildren%2Fparent_code/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fchildren/parent_code"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/children",
+      "id": "contains:table%3A%2Fchildren/constraint%3Atable%253A%252Fchildren%2Fforeign-key%2F%255B%2522parent_code%2522%255D%2Ftable%253A%252Fparents/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fchildren/foreign-key/%5B%22parent_code%22%5D/table%3A%2Fparents"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fchildren/foreign-key/%5B%22parent_code%22%5D/table%3A%2Fparents",
+      "id": "references:constraint%3Atable%253A%252Fchildren%2Fforeign-key%2F%255B%2522parent_code%2522%255D%2Ftable%253A%252Fparents/table%3A%2Fparents/",
+      "kind": "references",
+      "to": "table:/parents"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fchildren/foreign-key/%5B%22parent_code%22%5D/table%3A%2Fparents",
+      "id": "constrains:constraint%3Atable%253A%252Fchildren%2Fforeign-key%2F%255B%2522parent_code%2522%255D%2Ftable%253A%252Fparents/column%3Atable%253A%252Fchildren%2Fparent_code/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fchildren/parent_code"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "column:table%3A%2Fchildren/parent_code",
+      "id": "foreign-key:column%3Atable%253A%252Fchildren%2Fparent_code/column%3Atable%253A%252Fparents%2Fcode/constraint%3Atable%253A%252Fchildren%2Fforeign-key%2F%255B%2522parent_code%2522%255D%2Ftable%253A%252Fparents",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Fparents/code"
+    }
+  ],
+  "schema": "database/v0"
+}

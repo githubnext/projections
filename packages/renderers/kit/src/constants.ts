@@ -127,6 +127,20 @@ export const cardTextMetrics = {
  * text longer than the widest card holds is cut short with an ellipsis, and the card's tooltip has it whole.
  */
 export const cardWidthRange = {min: 112, max: 216} as const
+/** A recessed card section: room for a leading icon, rows, and overlapping system discs. */
+export const bandMetrics = {
+  width: 320,
+  leading: 22,
+  top: 8,
+  bottom: 10,
+  row: 20,
+  gap: 7,
+  groupGap: 12,
+  disc: 20,
+  stride: 15,
+  labelGap: 5,
+  glyph: 12,
+} as const
 /**
  * A card's subtitle (see `GraphCanvasProps.subtitle`): human text under the label, `line` apart, its first baseline
  * `gap` under the text above it, on at most `lines` lines.
@@ -185,9 +199,9 @@ export const coverGap = 8
 export const pillMetrics = {height: 17, baseline: 13, padding: 3} as const
 /**
  * Badge geometry: a pill's height, its text's inset, the gap between pills and the pitch of their rows; a highlight's
- * icon and the space after it; and the gap between quiet tags.
+ * icon and the space after it; the gap between quiet tags; and the space after a caption.
  */
-export const badgeMetrics = {height: 16, inset: 6, gap: 4, row: 20, accent: 4, icon: 10, iconGap: 4, tagGap: 10}
+export const badgeMetrics = {height: 16, inset: 6, gap: 4, row: 20, accent: 4, icon: 10, iconGap: 4, tagGap: 10, captionGap: 6}
 
 // graph-canvas/compact-card.ts
 

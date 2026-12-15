@@ -15,7 +15,8 @@ export const cliPath = () => required(process.env.PROJECTIONS_CLI, 'PROJECTIONS_
  * Stops `child` and waits for it to exit; at once when it has already (or was never started). A viewer stopped by a
  * signal shuts down gracefully, for up to seconds while its open pages' requests finish, and writes to its cache
  * meanwhile (it removes its record, and work in flight finishes), so a spec removes that directory only after this:
- * removed sooner, it can fail with ENOTEMPTY. Windows also keeps a running process's directory in use.
+ * removed sooner, it can fail with ENOTEMPTY. Windows has no such signal (`kill` terminates the process), but keeps a
+ * running process's directory in use.
  */
 export async function stop(child?: ChildProcess): Promise<void> {
   if (child?.exitCode !== null || child.signalCode !== null) return

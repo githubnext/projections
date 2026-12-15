@@ -94,9 +94,11 @@ test('the viewer opens on a renderer package scenario', async ({page}) => {
     await expect(page.locator('.ph[data-mode="extraction"]')).toBeVisible()
 
     // Stopped, it removes its record from the cache as it shuts down: the cache is removed only once it has exited
-    // (`stop`).
+    // (`stop`). Not on Windows, where `kill` terminates it without its shutdown.
     await stop(viewer)
-    expect(readdirSync(join(cache, 'views')).filter(name => name.endsWith('.json') && !name.endsWith('.address.json'))).toEqual([])
+    if (process.platform !== 'win32') {
+      expect(readdirSync(join(cache, 'views')).filter(name => name.endsWith('.json') && !name.endsWith('.address.json'))).toEqual([])
+    }
   } finally {
     await stop(viewer)
     rmSync(cache, {recursive: true, force: true, maxRetries: 10, retryDelay: 200})

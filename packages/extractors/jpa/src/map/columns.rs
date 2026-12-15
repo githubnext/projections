@@ -69,7 +69,7 @@ impl<'a> Mapper<'a> {
         let attr = &item.attr;
         let (annotation, at) = self.column_annotation(item);
         let logical = self.logical(item);
-        let mut column = Column::new(self.naming.physical(&logical), ty.display(), self.span(&attr.at, attr.field.line));
+        let mut column = Column::new(self.naming.column(&logical), ty.display(), self.span(&attr.at, attr.field.line));
         let kotlin = self.index.unit(attr.at.file).kotlin;
         let basic = self.field_annotation(attr, "Basic");
         let optional = self.flag(&attr.at, basic, "optional");

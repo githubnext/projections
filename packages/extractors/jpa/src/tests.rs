@@ -1,10 +1,11 @@
-use super::{declares_entity, extract};
+use super::{Naming, declares_entity, extract_sources};
 use crate::naming::snake_case;
 use serde_json::{Value, json};
 
 fn schema(files: &[(&str, &str)], naming: &str) -> Value {
     let sources: Vec<(String, String)> = files.iter().map(|(path, text)| ((*path).to_owned(), (*text).to_owned())).collect();
-    extract(&sources, naming).unwrap()
+    let naming = Naming::from_input(Some(&json!(naming))).unwrap();
+    extract_sources(&sources, &naming).unwrap()
 }
 
 fn jpa(files: &[(&str, &str)]) -> Value {

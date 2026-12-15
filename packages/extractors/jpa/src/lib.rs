@@ -1,0 +1,280 @@
+//! The core of the `jpa-schema` built-in, public so a team composes its own schema conventions on top of it rather than
+//! fork it: the database schema that JPA (`javax.persistence` or `jakarta.persistence`) and Hibernate annotations on
+//! Java and Kotlin entity classes describe, read statically. The sources are parsed by this crate's own skimming
+//! parser, so extraction needs no JDK, no build and no trust. The mapping follows the JPA specification's defaults as
+//! Hibernate applies them; what a running persistence unit adds beyond the annotations (XML mappings, dialect types) is
+//! outside it, and the metadata says so.
+//!
+//! The built-in is [`defaults`], a composition of named passes over a [`Database`]: [`PASS_FILES`] reads and parses
+//! the selected sources, [`PASS_SCHEMA`] maps their annotations to tables with the [`Naming`] strategy, and
+//! [`PASS_ENTITIES`] draws them. A team's conventions are passes of its own: its own physical naming strategy, as a
+//! `PhysicalNamingStrategy` of its own applies it, is a [`Naming`] set before [`PASS_SCHEMA`]; a change to the tables
+//! mapped is a pass after it. [`main`] runs a composition as an extractor.
+//!
+//! ```no_run
+//! use projections_extractor_jpa::{PASS_SCHEMA, Pass, defaults};
+//!
+//! fn main() -> std::process::ExitCode {
+//!     // A `PhysicalNamingStrategy` that prefixes every table, on top of the naming `inputs.naming` selects.
+//!     let prefix = Pass::new("table-prefix", |database| {
+//!         let naming = database.naming.clone();
+//!         database.naming = naming.clone().tables(move |logical| format!("shop_{}", naming.table(logical)));
+//!         Ok(())
+//!     });
+//!     projections_extractor_jpa::main(defaults().before(PASS_SCHEMA, [prefix]))
+//! }
+//! ```
+
+mod emit;
+mod index;
+mod jpa;
+mod lex;
+mod map;
+mod model;
+mod naming;
+mod parse;
+mod passes;
+mod sources;
+mod syntax;
+
+pub use index::Source;
+pub use model::{Column, Enumeration, Foreign, Key, KeyKind, Origin, Schema, Span, Table, TableKey};
+pub use naming::{NAMING_JPA, NAMING_SPRING_BOOT, Naming, snake_case};
+pub use passes::{PASS_ENTITIES, PASS_FILES, PASS_SCHEMA, Pass, Passes, defaults};
+pub use sources::select;
+pub use syntax::Unit;
+
+use anyhow::{Context as _, Result};
+use index::Index;
+use projections_extractor_sdk::{Context, database_extraction, pre_exported_schema};
+use serde_json::{Map, Value, json};
+use std::collections::BTreeSet;
+use std::process::ExitCode;
+
+/// The built-in's name, which [`main`] reports its failures under.
+pub const EXTRACTOR: &str = "jpa-schema";
+
+/// The largest source file read, in bytes.
+const MAX_SOURCE: usize = 32 * 1024 * 1024;
+
+/// What the reader always leaves out, listed in `metadata.limitations`.
+pub const LIMITATIONS: [&str; 7] = [
+    "Read statically from the annotations in the scanned sources, not from a running persistence unit or a live database: orm.xml and other XML mappings, programmatic configuration and schema migrations are not read.",
+    "Physical names follow JPA's defaults or Spring Boot's snake_case naming (inputs.naming); a custom PhysicalNamingStrategy or ImplicitNamingStrategy is not applied.",
+    "Column types are the declared Java or Kotlin types; dialect-specific SQL types are not inferred, and databaseType is only a declared columnDefinition.",
+    "Field access only: mapping annotations on getters (property access) are not read, and a Kotlin @get: target is ignored.",
+    "Not modeled: @SecondaryTable, @OrderColumn and map key columns, @MapsId, @Any, Hibernate @NaturalId and @Check, Bean Validation beyond @NotNull, collections inside an embeddable collection element, and generated constraint names.",
+    "Types, superclasses and constants are resolved only among the scanned sources; what they don't declare is listed in metadata.unresolved.",
+    "Annotation arguments are evaluated from literals and declared constants, with + on strings and integers and Kotlin templates of constant names; an argument evaluated any other way is listed in metadata.unresolved and JPA's default applies.",
+];
+
+/// Whether `source` may hold a JPA mapping: it names the persistence package.
+fn mentions_persistence(source: &str) -> bool {
+    source.contains("javax.persistence") || source.contains("jakarta.persistence")
+}
+
+/// Whether the extractor scans `path` when its inputs don't select sources: a
+/// `.java` or `.kt` file outside test source sets.
+pub fn discovers(path: &str) -> bool {
+    sources::discovered(path)
+}
+
+/// Whether a Java or Kotlin source (by its `path`'s extension) declares a JPA
+/// `@Entity` class: what `projections explore` proposes this extractor for.
+pub fn declares_entity(path: &str, source: &str) -> bool {
+    if !source.contains("Entity") || !mentions_persistence(source) {
+        return false;
+    }
+    let Ok(unit) = parse::parse(source, path, path.ends_with(".kt")) else {
+        return false;
+    };
+    // Each declaration with the types enclosing it, whose names its annotations see.
+    let mut pending: Vec<(&syntax::TypeDecl, Vec<&syntax::TypeDecl>)> = unit.types.iter().map(|decl| (decl, Vec::new())).collect();
+    while let Some((decl, outer)) = pending.pop() {
+        let local = |name: &str| jpa::in_scope(&unit, &outer, name);
+        let names = jpa::Names {
+            unit: &unit,
+            local: &local,
+        };
+        if jpa::find(names, &decl.annotations, jpa::Family::Persistence, "Entity", false).is_some() {
+            return true;
+        }
+        let mut scope = outer.clone();
+        scope.push(decl);
+        pending.extend(decl.nested.iter().map(|nested| (nested, scope.clone())));
+    }
+    false
+}
+
+/// Parses the sources, given as repository-relative paths and contents. A file
+/// that doesn't parse fails the extraction when it names the persistence
+/// package, and is otherwise skipped: it can only hold enums and constants.
+pub fn parse(sources: &[(String, String)]) -> Result<Vec<Source>> {
+    let mut parsed = Vec::new();
+    for (path, text) in sources {
+        match parse::parse(text, path, path.ends_with(".kt")) {
+            Ok(unit) => parsed.push(Source { path: path.clone(), unit }),
+            Err(error) if mentions_persistence(text) => return Err(error).context("Invalid JPA source"),
+            Err(_) => {}
+        }
+    }
+    Ok(parsed)
+}
+
+/// The physical schema the parsed `sources`' JPA mappings describe, with physical names by `naming`.
+pub fn schema(sources: &[Source], naming: &Naming) -> Schema {
+    map::Mapper::map(&Index::new(sources), naming.clone())
+}
+
+/// The `database/v0` entities and relationships of a mapped `schema`, whose spans are in `sources`.
+pub fn entities(schema: &Schema, sources: &[Source]) -> (Vec<Value>, Vec<Value>) {
+    emit::emit(schema, sources)
+}
+
+/// What passes share: the revision they read, the naming strategy, the parsed sources, the schema mapped from them, and
+/// the entities, relationships and metadata they draw.
+pub struct Database<'c> {
+    /// The extractor's context: the revision's files and the definition's inputs.
+    pub cx: &'c Context,
+    /// The physical naming strategy: `inputs.naming`'s, by [`PASS_FILES`].
+    pub naming: Naming,
+    /// The parsed sources, by [`PASS_FILES`].
+    pub sources: Vec<Source>,
+    /// The tables, columns, keys and enums the sources map, by [`PASS_SCHEMA`].
+    pub schema: Schema,
+    /// The extraction's entities and relationships, by [`PASS_ENTITIES`].
+    pub entities: Vec<Value>,
+    pub relationships: Vec<Value>,
+    /// More metadata of the extraction, beside its framework, naming, sources, unresolved references and limitations.
+    pub metadata: Map<String, Value>,
+}
+
+impl<'c> Database<'c> {
+    /// What passes start from for the revision `cx` examines.
+    pub fn new(cx: &'c Context) -> Self {
+        Database {
+            cx,
+            naming: Naming::jpa(),
+            sources: vec![],
+            schema: Schema::default(),
+            entities: vec![],
+            relationships: vec![],
+            metadata: Map::new(),
+        }
+    }
+
+    /// The files pass: the naming `inputs.naming` selects, and the Java and Kotlin sources `inputs.sources` selects
+    /// (every one outside test sources by default) but those `inputs.exclude` matches, read and parsed.
+    pub fn read_files(&mut self) -> Result<()> {
+        let (cx, inputs) = (self.cx, &self.cx.definition()["inputs"]);
+        self.naming = Naming::from_input(inputs.get("naming"))?;
+        let files = cx.files()?;
+        let sources = sources::select(cx, files, inputs)?
+            .into_iter()
+            .map(|file| {
+                // A source in a legacy encoding still parses: its identifiers and annotations are ASCII.
+                let bytes = cx.read_bytes(&file, MAX_SOURCE)?;
+                Ok((file, String::from_utf8_lossy(&bytes).into_owned()))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        self.sources = parse(&sources)?;
+        Ok(())
+    }
+
+    /// The schema pass: the sources' JPA mappings as tables, named by [`Database::naming`].
+    pub fn map(&mut self) -> Result<()> {
+        self.schema = schema(&self.sources, &self.naming);
+        Ok(())
+    }
+
+    /// The entities pass: each table, its columns, keys and indexes, the foreign keys between them, and the enums
+    /// columns store.
+    pub fn draw(&mut self) -> Result<()> {
+        let (entities, relationships) = entities(&self.schema, &self.sources);
+        self.entities.extend(entities);
+        self.relationships.extend(relationships);
+        Ok(())
+    }
+
+    /// The extraction, before the SDK normalizes it.
+    fn extraction(self) -> Value {
+        extraction(
+            &self.naming,
+            &self.sources,
+            &self.schema,
+            self.entities,
+            self.relationships,
+            self.metadata,
+        )
+    }
+}
+
+/// The extraction of what `schema`, mapped from `sources` with `naming`, draws, before the SDK normalizes it.
+fn extraction(
+    naming: &Naming,
+    sources: &[Source],
+    schema: &Schema,
+    entities: Vec<Value>,
+    relationships: Vec<Value>,
+    mut metadata: Map<String, Value>,
+) -> Value {
+    let mut files = BTreeSet::new();
+    for table in &schema.tables {
+        files.insert(table.span.file);
+        files.extend(table.columns.iter().map(|column| column.span.file));
+    }
+    files.extend(schema.enums.values().map(|enumeration| enumeration.span.file));
+    let paths: Vec<&str> = files.into_iter().map(|file| sources[file].path.as_str()).collect();
+    metadata.insert("framework".into(), json!("jpa"));
+    metadata.insert(
+        "authority".into(),
+        json!("JPA annotations in Java and Kotlin sources, parsed by Projections"),
+    );
+    metadata.insert("naming".into(), json!(naming.name()));
+    metadata.insert("sources".into(), json!(paths));
+    metadata.insert("limitations".into(), json!(LIMITATIONS));
+    if !schema.unresolved.is_empty() {
+        metadata.insert("unresolved".into(), json!(schema.unresolved));
+    }
+    let presence = if entities.is_empty() { "absent" } else { "present" };
+    json!({
+        "protocolVersion": 0,
+        "schema": "database/v0",
+        "entities": entities,
+        "relationships": relationships,
+        "presence": presence,
+        "metadata": metadata,
+    })
+}
+
+/// The `database/v0` extraction of `sources` (repository-relative paths and contents) by the default passes' mapping,
+/// with physical names by `naming`, without a revision to read: what a test or a tool checks a mapping with.
+pub fn extract_sources(sources: &[(String, String)], naming: &Naming) -> Result<Value> {
+    let parsed = parse(sources)?;
+    let schema = schema(&parsed, naming);
+    let (entities, relationships) = entities(&schema, &parsed);
+    Ok(extraction(naming, &parsed, &schema, entities, relationships, Map::new()))
+}
+
+/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`]. With
+/// `inputs.snapshot`, it is the pre-exported schema, read without parsing.
+pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
+    let definition = cx.definition();
+    if definition["inputs"].get("snapshot").is_some() {
+        return pre_exported_schema(cx, definition);
+    }
+    let mut database = Database::new(cx);
+    for pass in &passes.0 {
+        pass.run(&mut database)?;
+    }
+    database_extraction(database.extraction())
+}
+
+/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// [`projections_extractor_sdk::main`]).
+pub fn main(passes: Passes) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+}
+
+#[cfg(test)]
+mod tests;

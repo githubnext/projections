@@ -96,7 +96,7 @@ impl<'a> Mapper<'a> {
         };
         let annotation = self.field_annotation(attr, "JoinTable");
         let default = self.naming.join_table(&mapped.table.1, &attr.field.name, &target_table.1);
-        let name = self.text(&attr.at, annotation, "name").map(|name| self.naming.physical(&name));
+        let name = self.text(&attr.at, annotation, "name").map(|name| self.naming.table(&name));
         let key = (self.namespace(&attr.at, annotation), name.unwrap_or(default));
         let span = self.span(&attr.at, attr.field.line);
         self.schema.ensure(&key, Origin::JoinTable, span);
@@ -129,7 +129,7 @@ impl<'a> Mapper<'a> {
         let name = self
             .text(&attr.at, annotation, "name")
             .unwrap_or_else(|| format!("{owner}_{}", attr.field.name));
-        let key = (self.namespace(&attr.at, annotation), self.naming.physical(&name));
+        let key = (self.namespace(&attr.at, annotation), self.naming.table(&name));
         let span = self.span(&attr.at, attr.field.line);
         self.schema.ensure(&key, Origin::CollectionTable, span);
         let joins = jpa::nested(annotation.and_then(|a| jpa::arg(a, "joinColumns")));

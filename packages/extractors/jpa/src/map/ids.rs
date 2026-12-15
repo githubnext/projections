@@ -68,7 +68,7 @@ impl<'a> Mapper<'a> {
                     let logical = self.logical(item);
                     let ty = item.attr.field.ty.as_ref().map(|ty| ty.display()).unwrap_or_default();
                     key.push(KeyColumn {
-                        name: self.naming.physical(&logical),
+                        name: self.naming.column(&logical),
                         logical,
                         ty,
                     });
@@ -103,14 +103,14 @@ impl<'a> Mapper<'a> {
             // Each declaration renames the parent key column it references, or the one in its position.
             let referenced = self
                 .text(&at, Some(join), "referencedColumnName")
-                .map(|name| self.naming.physical(&name));
+                .map(|name| self.naming.column(&name));
             let index = match referenced {
                 Some(referenced) => parent_key.iter().position(|column| column.name == referenced),
                 None => Some(position),
             };
             let name = self.text(&at, Some(join), "name");
             if let (Some(column), Some(name)) = (index.and_then(|index| key.get_mut(index)), name) {
-                column.name = self.naming.physical(&name);
+                column.name = self.naming.column(&name);
                 column.logical = name;
             }
         }

@@ -117,7 +117,7 @@ impl<'a> Mapper<'a> {
             .iter()
             .filter_map(|name| self.text(at, annotation, name))
             .collect();
-        let parts: Vec<String> = parts.iter().map(|name| self.naming.physical(name)).collect();
+        let parts: Vec<String> = parts.iter().map(|name| self.naming.namespace(name)).collect();
         (!parts.is_empty()).then(|| parts.join("."))
     }
 
@@ -126,7 +126,7 @@ impl<'a> Mapper<'a> {
         let at = self.index.inside(ty);
         let table = self.type_annotation(ty, "Table");
         let name = self.text(&at, table, "name").unwrap_or_else(|| self.entities[entity].name.clone());
-        (self.namespace(&at, table), self.naming.physical(&name))
+        (self.namespace(&at, table), self.naming.table(&name))
     }
 
     fn table_of(&mut self, entity: usize) -> Option<TableKey> {

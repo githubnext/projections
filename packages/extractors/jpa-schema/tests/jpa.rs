@@ -5,7 +5,9 @@
 //! constant. Regenerate the golden extraction with
 //! `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-jpa-schema`.
 
-use projections_extractor_jpa_schema::{collect, extract};
+use anyhow::Result;
+use projections_extractor_jpa::{Naming, extract_sources};
+use projections_extractor_jpa_schema::collect;
 use projections_extractor_sdk::testing::{self, golden};
 use projections_extractor_sdk::{Context, repository_files};
 use serde_json::{Value, json};
@@ -19,6 +21,11 @@ fn context(root: &Path, inputs: Value) -> Context {
     let files = repository_files(root).unwrap();
     let definition = json!({"id": "schema", "extractor": "jpa-schema", "inputs": inputs});
     testing::context(root, definition).with_files(files)
+}
+
+/// The extraction of `sources` with the naming `naming` names.
+fn extract(sources: &[(String, String)], naming: &str) -> Result<Value> {
+    extract_sources(sources, &Naming::from_input(Some(&json!(naming)))?)
 }
 
 fn clinic(inputs: Value) -> Value {

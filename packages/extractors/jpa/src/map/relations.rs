@@ -76,7 +76,7 @@ impl<'a> Mapper<'a> {
             return key
                 .iter()
                 .map(|column| Join {
-                    name: self.naming.physical(&format!("{prefix}_{}", column.logical)),
+                    name: self.naming.column(&format!("{prefix}_{}", column.logical)),
                     references: column.name.clone(),
                     ty: column.ty.clone(),
                     nullable: None,
@@ -89,7 +89,7 @@ impl<'a> Mapper<'a> {
         for (position, annotation) in annotations.iter().enumerate() {
             let referenced = self
                 .text(at, Some(annotation), "referencedColumnName")
-                .map(|name| self.naming.physical(&name));
+                .map(|name| self.naming.column(&name));
             let column = match &referenced {
                 Some(name) => key.iter().find(|column| &column.name == name),
                 None => key.get(position),
@@ -103,7 +103,7 @@ impl<'a> Mapper<'a> {
                 .map(|c| c.ty.clone())
                 .or_else(|| self.column_type(table.as_ref(), &references));
             joins.push(Join {
-                name: self.naming.physical(&name),
+                name: self.naming.column(&name),
                 references,
                 ty: ty.unwrap_or_else(|| "unknown".to_owned()),
                 nullable: self.flag(at, Some(annotation), "nullable"),

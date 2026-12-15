@@ -87,7 +87,7 @@ impl<'a> Mapper<'a> {
             _ => "String",
         };
         let mut column = Column::new(
-            self.naming.physical(&name),
+            self.naming.column(&name),
             ty_name.to_owned(),
             self.span(&at, self.index.types[ty].decl.line),
         );
@@ -107,7 +107,7 @@ impl<'a> Mapper<'a> {
         let mut orders = Vec::new();
         for part in list.split(',').map(str::trim).filter(|part| !part.is_empty()) {
             let mut words = part.split_whitespace();
-            columns.push(self.naming.physical(words.next().unwrap_or_default()));
+            columns.push(self.naming.column(words.next().unwrap_or_default()));
             orders.push(words.next().map_or("asc".to_owned(), str::to_lowercase));
         }
         let ordered = orders.iter().any(|order| order != "asc");
@@ -137,7 +137,7 @@ impl<'a> Mapper<'a> {
             let names: Vec<String> = jpa::items(jpa::arg(constraint, "columnNames"))
                 .into_iter()
                 .filter_map(|expr| self.index.text(at, expr))
-                .map(|name| self.naming.physical(&name))
+                .map(|name| self.naming.column(&name))
                 .collect();
             let name = self.text(at, Some(constraint), "name");
             keys.push(Key {

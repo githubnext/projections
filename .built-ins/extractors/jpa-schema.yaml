@@ -1,2 +1,7 @@
-decomposed: {}
-pending: [extractors/jpa-schema]
+decomposed:
+  extractors/jpa-schema:
+    library: [packages/extractors/jpa]
+    entry: [packages/extractors/jpa-schema/src/lib.rs]
+    composition: defaults
+    conformance: packages/extractors/jpa/tests/extend.rs
+pending: []

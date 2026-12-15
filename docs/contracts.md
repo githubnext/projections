@@ -225,9 +225,12 @@ text view keep them. `@githubnext/projections-sdk/schemas` exports `proseSpans`,
 ## Trust
 
 Running code that comes from a repository requires explicit trust (`--trust` on
-the CLI, or the trust confirmation in the Inspector). **Code from the reviewed
-revision runs freely; code that only a comparison's head supplies needs explicit
-trust.**
+the CLI, or the trust confirmation in the Inspector). **Projections' own code
+and declarative data run freely; repository code needs explicit trust, whichever
+revision supplies it—a comparison's base, its head, or the working tree.**
+Granting trust doesn't change whose definition applies: a comparison applies the
+base revision's definition to both sides unless `--definition head` picks the
+head's.
 
 - An **extractor** needs trust whenever it runs a custom command or a built-in
   extractor that invokes a toolchain (surfaced as `requiresTrust` in

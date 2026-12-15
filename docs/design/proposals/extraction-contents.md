@@ -898,7 +898,9 @@ once the defaults they relax exist and are tested.
   `--diagnostics full`. `terraform-plan`, `terraform-configuration`,
   `azure-what-if` and `dotnet-support` switch to the shared rules. The canary
   helpers and the first tests (the boundary's), with `canaries` and
-  `canaries-pending` in `.built-ins/`.
+  `canaries-pending` in `.built-ins/`. Its first change, shared diagnostics
+  without tools' text, is done; what's left of it is listed under
+  [phase 1's follow-ups](#phase-1-decisions-and-follow-ups).
 - **Phase 2: committed credentials.** `without_credentials` in every Medium
   dependency row, before IDs are built; `github-agentic-workflows`' unrecognized
   values. Each lands with its built-in's canaries.
@@ -935,6 +937,38 @@ pull requests rather than here:
 The failure-text finding is a bug today too, but its fix is this proposal's
 diagnostics envelope, a product decision about what CI shows, so it lands as
 phase 1 once the envelope is agreed rather than as a separate fix.
+
+## Phase 1: decisions and follow-ups
+
+Phase 1 is implemented, held for review until the 0.7.0 release is out. Its
+decisions, which the owner accepted:
+
+- Raw stderr stays out of shared output. An extractor that writes no failure
+  report is said by how it exited, with a pointer to the run's log, linked to
+  the run's attempt in GitHub Actions. The extractor contract tells custom
+  extractor authors to report a failure with `fail` and a summary of their own
+  when they want its reason shown.
+- The diagnostic code stays `RUNNER_ERROR`, and no schema changes.
+- `spring-di`'s helper diagnosis is the failure's first error as a whole, so its
+  remedy is in the log rather than the shared summary, until the helper
+  separates the two.
+
+Follow-ups, each its own change:
+
+- `spring-di`: the Java helper writes its own remedy (which service, which input
+  to set) apart from the application's exception text, so the remedy can be the
+  shared summary again.
+- Warnings: an extractor's warnings are recorded among a saved extraction's
+  limitations as written. They carry tools' messages too, so they need the same
+  envelope, with message-only warnings an extractor wrote itself kept.
+- The CLI's own surfaces: the `--json` error document's `stderr`, the viewer's
+  jobs API `outputs`, MCP results and prepare-step failures still carry raw
+  output.
+- The other SDKs: the Go SDK's `Main` and the TypeScript and Python SDKs write a
+  failure report only for `fail`, so their extractors' other errors are said by
+  how they exited until they report every error as the Rust SDK does.
+- `--diagnostics full`, to put tools' redacted messages in saved output for
+  local debugging.
 
 ## Alternatives considered
 

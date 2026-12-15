@@ -649,30 +649,72 @@ mod first_run_on_windows {
     use super::*;
     use std::process::Command;
 
-    /// The user's persistent PATH as the registry holds it (HKCU\Environment): its type and unexpanded value.
-    fn user_path() -> Option<(String, String)> {
-        let output = Command::new("reg")
-            .args(["query", r"HKCU\Environment", "/v", "Path"])
-            .output()
-            .unwrap();
-        if !output.status.success() {
+    /// `text` as a NUL-terminated UTF-16 string.
+    fn wide(text: &str) -> Vec<u16> {
+        text.encode_utf16().chain([0]).collect()
+    }
+
+    /// The user's persistent PATH as the registry holds it (HKCU\Environment): its type and unexpanded UTF-16 value.
+    fn user_path() -> Option<(u32, Vec<u16>)> {
+        use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
+        use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_NOEXPAND, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ, RegGetValueW};
+        let (key, name) = (wide("Environment"), wide("Path"));
+        let flags = RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ | RRF_NOEXPAND;
+        let (mut kind, mut size) = (0, 0);
+        // SAFETY: the names are NUL-terminated and outlive the call; a null buffer asks only for the size.
+        let status = unsafe {
+            RegGetValueW(
+                HKEY_CURRENT_USER,
+                key.as_ptr(),
+                name.as_ptr(),
+                flags,
+                &mut kind,
+                std::ptr::null_mut(),
+                &mut size,
+            )
+        };
+        if status == ERROR_FILE_NOT_FOUND {
             return None;
         }
-        String::from_utf8_lossy(&output.stdout).lines().find_map(|line| {
-            let rest = line.trim_start().strip_prefix("Path")?.trim_start();
-            let (kind, value) = rest.split_once(char::is_whitespace)?;
-            Some((kind.to_owned(), value.trim_start().to_owned()))
-        })
+        assert_eq!(status, ERROR_SUCCESS, "Could not read the user PATH's size");
+        let mut value = vec![0u16; size as usize / 2];
+        // SAFETY: `value` holds `size` bytes.
+        let status = unsafe {
+            RegGetValueW(
+                HKEY_CURRENT_USER,
+                key.as_ptr(),
+                name.as_ptr(),
+                flags,
+                &mut kind,
+                value.as_mut_ptr().cast(),
+                &mut size,
+            )
+        };
+        assert_eq!(status, ERROR_SUCCESS, "Could not read the user PATH");
+        value.truncate(size as usize / 2);
+        Some((kind, value))
     }
 
     /// Puts back the user's PATH a failing run changed, so the machine running the test keeps it.
-    fn restore(before: Option<&(String, String)>) {
-        let mut reg = Command::new("reg");
-        match before {
-            Some((kind, value)) => reg.args(["add", r"HKCU\Environment", "/v", "Path", "/t", kind, "/d", value, "/f"]),
-            None => reg.args(["delete", r"HKCU\Environment", "/v", "Path", "/f"]),
+    fn restore(before: Option<&(u32, Vec<u16>)>) {
+        use windows_sys::Win32::Foundation::ERROR_SUCCESS;
+        use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RegDeleteKeyValueW, RegSetKeyValueW};
+        let (key, name) = (wide("Environment"), wide("Path"));
+        // SAFETY: the names are NUL-terminated, and `value` (with its NUL) is `value.len() * 2` bytes.
+        let status = unsafe {
+            match before {
+                Some((kind, value)) => RegSetKeyValueW(
+                    HKEY_CURRENT_USER,
+                    key.as_ptr(),
+                    name.as_ptr(),
+                    *kind,
+                    value.as_ptr().cast(),
+                    u32::try_from(value.len() * 2).unwrap(),
+                ),
+                None => RegDeleteKeyValueW(HKEY_CURRENT_USER, key.as_ptr(), name.as_ptr()),
+            }
         };
-        assert!(reg.status().unwrap().success(), "Could not restore the user PATH");
+        assert_eq!(status, ERROR_SUCCESS, "Could not restore the user PATH");
     }
 
     #[test]

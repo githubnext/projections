@@ -1,0 +1,935 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "type": "Fixture:Fixture.Greeter"
+      },
+      "evidence": [],
+      "id": "implementation:Fixture:Fixture.Greeter",
+      "kind": "implementation",
+      "label": "Fixture.Greeter"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "type": "Fixture:Fixture.Message"
+      },
+      "evidence": [],
+      "id": "implementation:Fixture:Fixture.Message",
+      "kind": "implementation",
+      "label": "Fixture.Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "type": "Fixture:Fixture.OtherMessage"
+      },
+      "evidence": [],
+      "id": "implementation:Fixture:Fixture.OtherMessage",
+      "kind": "implementation",
+      "label": "Fixture.OtherMessage"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "type": "Fixture:Fixture.Repository`1"
+      },
+      "evidence": [],
+      "id": "implementation:Fixture:Fixture.Repository`1",
+      "kind": "implementation",
+      "label": "Fixture.Repository`1[T]"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "type": "Fixture:Fixture.SystemClock"
+      },
+      "evidence": [],
+      "id": "implementation:Fixture:Fixture.SystemClock",
+      "kind": "implementation",
+      "label": "Fixture.SystemClock"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "key": "unkeyed",
+        "type": "Fixture:Fixture.IClock"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IClock:unkeyed",
+      "kind": "service",
+      "label": "Fixture.IClock"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "implementation": "Fixture:Fixture.SystemClock",
+        "keyed": false,
+        "lifetime": "Singleton",
+        "registrationKind": "type"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IClock:unkeyed:registration:Fixture:Fixture.SystemClock",
+      "kind": "registration",
+      "label": "IClock: SystemClock"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "key": "unkeyed",
+        "type": "Fixture:Fixture.IGreeter"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IGreeter:unkeyed",
+      "kind": "service",
+      "label": "Fixture.IGreeter"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "implementation": "Fixture:Fixture.Greeter",
+        "keyed": false,
+        "lifetime": "Singleton",
+        "registrationKind": "type"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IGreeter:unkeyed:registration:Fixture:Fixture.Greeter",
+      "kind": "registration",
+      "label": "IGreeter: Greeter"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "key": "Route { Instance = \"primary\", Name = \"orders\" }",
+        "type": "Fixture:Fixture.IMessage"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:Fixture:Fixture.Route{\"Instance\":\"System.Private.CoreLib:System.String:primary\",\"Name\":\"System.Private.CoreLib:System.String:orders\"}",
+      "kind": "service",
+      "label": "Fixture.IMessage"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "implementation": "Fixture:Fixture.Message",
+        "keyed": true,
+        "lifetime": "Singleton",
+        "registrationKind": "type"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:Fixture:Fixture.Route{\"Instance\":\"System.Private.CoreLib:System.String:primary\",\"Name\":\"System.Private.CoreLib:System.String:orders\"}:registration:Fixture:Fixture.Message",
+      "kind": "registration",
+      "label": "IMessage: Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "key": "Route { Instance = \"x\", Name = \"y,Name=System.Private.CoreLib:System.String:z\" }",
+        "type": "Fixture:Fixture.IMessage"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:Fixture:Fixture.Route{\"Instance\":\"System.Private.CoreLib:System.String:x\",\"Name\":\"System.Private.CoreLib:System.String:y,Name=System.Private.CoreLib:System.String:z\"}",
+      "kind": "service",
+      "label": "Fixture.IMessage"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "implementation": "Fixture:Fixture.Message",
+        "keyed": true,
+        "lifetime": "Singleton",
+        "registrationKind": "type"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:Fixture:Fixture.Route{\"Instance\":\"System.Private.CoreLib:System.String:x\",\"Name\":\"System.Private.CoreLib:System.String:y,Name=System.Private.CoreLib:System.String:z\"}:registration:Fixture:Fixture.Message",
+      "kind": "registration",
+      "label": "IMessage: Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "key": "Route { Instance = \"x,Name=System.Private.CoreLib:System.String:y\", Name = \"z\" }",
+        "type": "Fixture:Fixture.IMessage"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:Fixture:Fixture.Route{\"Instance\":\"System.Private.CoreLib:System.String:x,Name=System.Private.CoreLib:System.String:y\",\"Name\":\"System.Private.CoreLib:System.String:z\"}",
+      "kind": "service",
+      "label": "Fixture.IMessage"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "implementation": "Fixture:Fixture.Message",
+        "keyed": true,
+        "lifetime": "Singleton",
+        "registrationKind": "type"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:Fixture:Fixture.Route{\"Instance\":\"System.Private.CoreLib:System.String:x,Name=System.Private.CoreLib:System.String:y\",\"Name\":\"System.Private.CoreLib:System.String:z\"}:registration:Fixture:Fixture.Message",
+      "kind": "registration",
+      "label": "IMessage: Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "key": "'\\n'",
+        "type": "Fixture:Fixture.IMessage"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.Char:\n",
+      "kind": "service",
+      "label": "Fixture.IMessage"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "implementation": "Fixture:Fixture.Message",
+        "keyed": true,
+        "lifetime": "Singleton",
+        "registrationKind": "type"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.Char:\n:registration:Fixture:Fixture.Message",
+      "kind": "registration",
+      "label": "IMessage: Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "key": "42L",
+        "type": "Fixture:Fixture.IMessage"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.Int64:42",
+      "kind": "service",
+      "label": "Fixture.IMessage"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "implementation": "Fixture:Fixture.Message",
+        "keyed": true,
+        "lifetime": "Singleton",
+        "registrationKind": "type"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.Int64:42:registration:Fixture:Fixture.Message",
+      "kind": "registration",
+      "label": "IMessage: Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "key": "\"blue\"",
+        "type": "Fixture:Fixture.IMessage"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.String:blue",
+      "kind": "service",
+      "label": "Fixture.IMessage"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "implementation": "Fixture:Fixture.Message",
+        "keyed": true,
+        "lifetime": "Singleton",
+        "registrationKind": "type"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.String:blue:registration:Fixture:Fixture.Message",
+      "kind": "registration",
+      "label": "IMessage: Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "key": "\"factory\"",
+        "type": "Fixture:Fixture.IMessage"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.String:factory",
+      "kind": "service",
+      "label": "Fixture.IMessage"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "factory": "lambda in Composition.Services",
+        "keyed": true,
+        "lifetime": "Transient",
+        "registrationKind": "factory"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.String:factory:registration:factory:Fixture:Fixture.Composition::Services:lambda",
+      "kind": "registration",
+      "label": "IMessage: lambda in Composition.Services"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "key": "typeof(Dictionary<string, int>.KeyCollection)",
+        "type": "Fixture:Fixture.IMessage"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:type:System.Private.CoreLib:System.Collections.Generic.Dictionary`2+KeyCollection[System.Private.CoreLib:System.String,System.Private.CoreLib:System.Int32]",
+      "kind": "service",
+      "label": "Fixture.IMessage"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "implementation": "Fixture:Fixture.Message",
+        "keyed": true,
+        "lifetime": "Singleton",
+        "registrationKind": "type"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:type:System.Private.CoreLib:System.Collections.Generic.Dictionary`2+KeyCollection[System.Private.CoreLib:System.String,System.Private.CoreLib:System.Int32]:registration:Fixture:Fixture.Message",
+      "kind": "registration",
+      "label": "IMessage: Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "key": "typeof(List<int>[])",
+        "type": "Fixture:Fixture.IMessage"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:type:System.Private.CoreLib:System.Collections.Generic.List`1[System.Private.CoreLib:System.Int32][]",
+      "kind": "service",
+      "label": "Fixture.IMessage"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "implementation": "Fixture:Fixture.Message",
+        "keyed": true,
+        "lifetime": "Singleton",
+        "registrationKind": "type"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:type:System.Private.CoreLib:System.Collections.Generic.List`1[System.Private.CoreLib:System.Int32][]:registration:Fixture:Fixture.Message",
+      "kind": "registration",
+      "label": "IMessage: Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "key": "unkeyed",
+        "type": "Fixture:Fixture.IMessage"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:unkeyed",
+      "kind": "service",
+      "label": "Fixture.IMessage"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "implementation": "Fixture:Fixture.Message",
+        "keyed": false,
+        "lifetime": "Singleton",
+        "registrationKind": "type"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:unkeyed:registration:Fixture:Fixture.Message",
+      "kind": "registration",
+      "label": "IMessage: Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "implementation": "Fixture:Fixture.OtherMessage",
+        "keyed": false,
+        "lifetime": "Transient",
+        "registrationKind": "type"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:unkeyed:registration:Fixture:Fixture.OtherMessage",
+      "kind": "registration",
+      "label": "IMessage: OtherMessage"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "implementation": "Fixture:Fixture.OtherMessage",
+        "keyed": false,
+        "lifetime": "Transient",
+        "registrationKind": "type"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:unkeyed:registration:Fixture:Fixture.OtherMessage#2",
+      "kind": "registration",
+      "label": "IMessage: OtherMessage#2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "factory": "lambda in Composition.AddGeneric<OtherMessage>",
+        "keyed": false,
+        "lifetime": "Scoped",
+        "registrationKind": "factory"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:unkeyed:registration:factory:Fixture:Fixture.Composition::AddGeneric<Fixture:Fixture.OtherMessage>:lambda",
+      "kind": "registration",
+      "label": "IMessage: lambda in Composition.AddGeneric<OtherMessage>"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "factory": "lambda in Composition.AddNamed",
+        "keyed": false,
+        "lifetime": "Scoped",
+        "registrationKind": "factory"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:unkeyed:registration:factory:Fixture:Fixture.Composition::AddNamed:lambda",
+      "kind": "registration",
+      "label": "IMessage: lambda in Composition.AddNamed"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "factory": "Composition.Build<Message>",
+        "keyed": false,
+        "lifetime": "Transient",
+        "registrationKind": "factory"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:unkeyed:registration:factory:Fixture:Fixture.Composition::Build<Fixture:Fixture.Message>(System.ComponentModel:System.IServiceProvider)",
+      "kind": "registration",
+      "label": "IMessage: Composition.Build<Message>"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "factory": "Composition.Build<OtherMessage>",
+        "keyed": false,
+        "lifetime": "Transient",
+        "registrationKind": "factory"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:unkeyed:registration:factory:Fixture:Fixture.Composition::Build<Fixture:Fixture.OtherMessage>(System.ComponentModel:System.IServiceProvider)",
+      "kind": "registration",
+      "label": "IMessage: Composition.Build<OtherMessage>"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "factory": "lambda in Composition.Services",
+        "keyed": false,
+        "lifetime": "Singleton",
+        "registrationKind": "factory"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:unkeyed:registration:factory:Fixture:Fixture.Composition::Services:lambda",
+      "kind": "registration",
+      "label": "IMessage: lambda in Composition.Services"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "factory": "lambda in Composition.Services #2",
+        "keyed": false,
+        "lifetime": "Singleton",
+        "registrationKind": "factory"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:unkeyed:registration:factory:Fixture:Fixture.Composition::Services:lambda#2",
+      "kind": "registration",
+      "label": "IMessage: lambda in Composition.Services #2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "factory": "lambda in Registrar<Message>.Add",
+        "keyed": false,
+        "lifetime": "Transient",
+        "registrationKind": "factory"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:unkeyed:registration:factory:Fixture:Fixture.Registrar`1[Fixture:Fixture.Message]::Add:lambda",
+      "kind": "registration",
+      "label": "IMessage: lambda in Registrar<Message>.Add"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "key": "unkeyed",
+        "type": "Fixture:Fixture.IRepository`1"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IRepository`1:unkeyed",
+      "kind": "service",
+      "label": "Fixture.IRepository`1[T]"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "implementation": "Fixture:Fixture.Repository`1",
+        "keyed": false,
+        "lifetime": "Scoped",
+        "registrationKind": "type"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IRepository`1:unkeyed:registration:Fixture:Fixture.Repository`1",
+      "kind": "registration",
+      "label": "IRepository`1: Repository`1"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "key": "unkeyed",
+        "type": "Fixture:Fixture.Message"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.Message:unkeyed",
+      "kind": "service",
+      "label": "Fixture.Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "implementation": "Fixture:Fixture.Message",
+        "keyed": false,
+        "lifetime": "Singleton",
+        "registrationKind": "instance"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.Message:unkeyed:registration:Fixture:Fixture.Message",
+      "kind": "registration",
+      "label": "Message: Message"
+    }
+  ],
+  "metadata": {
+    "limitations": [
+      "Factory registrations are recorded, not invoked. Instance state is not serialized. Registration ordinal is scoped to service type and key.",
+      "Constructor dependencies are derived by applying the container's own constructor selection to type registrations; factory, instance and open generic registrations contribute no dependency edges."
+    ],
+    "unidentifiedKeyedRegistrations": [
+      "Fixture:Fixture.IMessage keyed by Fixture:Fixture.CaseInsensitiveRoute",
+      "Fixture:Fixture.IMessage keyed by Fixture:Fixture.OpaqueKey"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "derived",
+      "data": {
+        "collection": false,
+        "optional": false,
+        "parameter": "clock"
+      },
+      "from": "implementation:Fixture:Fixture.Greeter",
+      "id": "edge:dependsOn:[\"implementation:Fixture:Fixture.Greeter\",\"service:Fixture:Fixture.IClock:unkeyed\",\"clock\"]",
+      "kind": "dependsOn",
+      "to": "service:Fixture:Fixture.IClock:unkeyed"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "collection": false,
+        "optional": false,
+        "parameter": "blue"
+      },
+      "from": "implementation:Fixture:Fixture.Greeter",
+      "id": "edge:dependsOn:[\"implementation:Fixture:Fixture.Greeter\",\"service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.String:blue\",\"blue\"]",
+      "kind": "dependsOn",
+      "to": "service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.String:blue"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "collection": true,
+        "optional": false,
+        "parameter": "all"
+      },
+      "from": "implementation:Fixture:Fixture.Greeter",
+      "id": "edge:dependsOn:[\"implementation:Fixture:Fixture.Greeter\",\"service:Fixture:Fixture.IMessage:unkeyed\",\"all\"]",
+      "kind": "dependsOn",
+      "to": "service:Fixture:Fixture.IMessage:unkeyed"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "collection": false,
+        "optional": false,
+        "parameter": "message"
+      },
+      "from": "implementation:Fixture:Fixture.Greeter",
+      "id": "edge:dependsOn:[\"implementation:Fixture:Fixture.Greeter\",\"service:Fixture:Fixture.IMessage:unkeyed\",\"message\"]",
+      "kind": "dependsOn",
+      "to": "service:Fixture:Fixture.IMessage:unkeyed"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "collection": false,
+        "optional": false,
+        "parameter": "repository"
+      },
+      "from": "implementation:Fixture:Fixture.Greeter",
+      "id": "edge:dependsOn:[\"implementation:Fixture:Fixture.Greeter\",\"service:Fixture:Fixture.IRepository\\u00601:unkeyed\",\"repository\"]",
+      "kind": "dependsOn",
+      "to": "service:Fixture:Fixture.IRepository`1:unkeyed"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "service:Fixture:Fixture.IClock:unkeyed:registration:Fixture:Fixture.SystemClock",
+      "id": "edge:implements:[\"service:Fixture:Fixture.IClock:unkeyed:registration:Fixture:Fixture.SystemClock\",\"implementation:Fixture:Fixture.SystemClock\"]",
+      "kind": "implements",
+      "to": "implementation:Fixture:Fixture.SystemClock"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "service:Fixture:Fixture.IGreeter:unkeyed:registration:Fixture:Fixture.Greeter",
+      "id": "edge:implements:[\"service:Fixture:Fixture.IGreeter:unkeyed:registration:Fixture:Fixture.Greeter\",\"implementation:Fixture:Fixture.Greeter\"]",
+      "kind": "implements",
+      "to": "implementation:Fixture:Fixture.Greeter"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "service:Fixture:Fixture.IMessage:Fixture:Fixture.Route{\"Instance\":\"System.Private.CoreLib:System.String:primary\",\"Name\":\"System.Private.CoreLib:System.String:orders\"}:registration:Fixture:Fixture.Message",
+      "id": "edge:implements:[\"service:Fixture:Fixture.IMessage:Fixture:Fixture.Route{\\u0022Instance\\u0022:\\u0022System.Private.CoreLib:System.String:primary\\u0022,\\u0022Name\\u0022:\\u0022System.Private.CoreLib:System.String:orders\\u0022}:registration:Fixture:Fixture.Message\",\"implementation:Fixture:Fixture.Message\"]",
+      "kind": "implements",
+      "to": "implementation:Fixture:Fixture.Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "service:Fixture:Fixture.IMessage:Fixture:Fixture.Route{\"Instance\":\"System.Private.CoreLib:System.String:x,Name=System.Private.CoreLib:System.String:y\",\"Name\":\"System.Private.CoreLib:System.String:z\"}:registration:Fixture:Fixture.Message",
+      "id": "edge:implements:[\"service:Fixture:Fixture.IMessage:Fixture:Fixture.Route{\\u0022Instance\\u0022:\\u0022System.Private.CoreLib:System.String:x,Name=System.Private.CoreLib:System.String:y\\u0022,\\u0022Name\\u0022:\\u0022System.Private.CoreLib:System.String:z\\u0022}:registration:Fixture:Fixture.Message\",\"implementation:Fixture:Fixture.Message\"]",
+      "kind": "implements",
+      "to": "implementation:Fixture:Fixture.Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "service:Fixture:Fixture.IMessage:Fixture:Fixture.Route{\"Instance\":\"System.Private.CoreLib:System.String:x\",\"Name\":\"System.Private.CoreLib:System.String:y,Name=System.Private.CoreLib:System.String:z\"}:registration:Fixture:Fixture.Message",
+      "id": "edge:implements:[\"service:Fixture:Fixture.IMessage:Fixture:Fixture.Route{\\u0022Instance\\u0022:\\u0022System.Private.CoreLib:System.String:x\\u0022,\\u0022Name\\u0022:\\u0022System.Private.CoreLib:System.String:y,Name=System.Private.CoreLib:System.String:z\\u0022}:registration:Fixture:Fixture.Message\",\"implementation:Fixture:Fixture.Message\"]",
+      "kind": "implements",
+      "to": "implementation:Fixture:Fixture.Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.Char:\n:registration:Fixture:Fixture.Message",
+      "id": "edge:implements:[\"service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.Char:\\n:registration:Fixture:Fixture.Message\",\"implementation:Fixture:Fixture.Message\"]",
+      "kind": "implements",
+      "to": "implementation:Fixture:Fixture.Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.Int64:42:registration:Fixture:Fixture.Message",
+      "id": "edge:implements:[\"service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.Int64:42:registration:Fixture:Fixture.Message\",\"implementation:Fixture:Fixture.Message\"]",
+      "kind": "implements",
+      "to": "implementation:Fixture:Fixture.Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.String:blue:registration:Fixture:Fixture.Message",
+      "id": "edge:implements:[\"service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.String:blue:registration:Fixture:Fixture.Message\",\"implementation:Fixture:Fixture.Message\"]",
+      "kind": "implements",
+      "to": "implementation:Fixture:Fixture.Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "service:Fixture:Fixture.IMessage:type:System.Private.CoreLib:System.Collections.Generic.Dictionary`2+KeyCollection[System.Private.CoreLib:System.String,System.Private.CoreLib:System.Int32]:registration:Fixture:Fixture.Message",
+      "id": "edge:implements:[\"service:Fixture:Fixture.IMessage:type:System.Private.CoreLib:System.Collections.Generic.Dictionary\\u00602\\u002BKeyCollection[System.Private.CoreLib:System.String,System.Private.CoreLib:System.Int32]:registration:Fixture:Fixture.Message\",\"implementation:Fixture:Fixture.Message\"]",
+      "kind": "implements",
+      "to": "implementation:Fixture:Fixture.Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "service:Fixture:Fixture.IMessage:type:System.Private.CoreLib:System.Collections.Generic.List`1[System.Private.CoreLib:System.Int32][]:registration:Fixture:Fixture.Message",
+      "id": "edge:implements:[\"service:Fixture:Fixture.IMessage:type:System.Private.CoreLib:System.Collections.Generic.List\\u00601[System.Private.CoreLib:System.Int32][]:registration:Fixture:Fixture.Message\",\"implementation:Fixture:Fixture.Message\"]",
+      "kind": "implements",
+      "to": "implementation:Fixture:Fixture.Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "service:Fixture:Fixture.IMessage:unkeyed:registration:Fixture:Fixture.Message",
+      "id": "edge:implements:[\"service:Fixture:Fixture.IMessage:unkeyed:registration:Fixture:Fixture.Message\",\"implementation:Fixture:Fixture.Message\"]",
+      "kind": "implements",
+      "to": "implementation:Fixture:Fixture.Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "service:Fixture:Fixture.IMessage:unkeyed:registration:Fixture:Fixture.OtherMessage",
+      "id": "edge:implements:[\"service:Fixture:Fixture.IMessage:unkeyed:registration:Fixture:Fixture.OtherMessage\",\"implementation:Fixture:Fixture.OtherMessage\"]",
+      "kind": "implements",
+      "to": "implementation:Fixture:Fixture.OtherMessage"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "service:Fixture:Fixture.IMessage:unkeyed:registration:Fixture:Fixture.OtherMessage#2",
+      "id": "edge:implements:[\"service:Fixture:Fixture.IMessage:unkeyed:registration:Fixture:Fixture.OtherMessage#2\",\"implementation:Fixture:Fixture.OtherMessage\"]",
+      "kind": "implements",
+      "to": "implementation:Fixture:Fixture.OtherMessage"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "service:Fixture:Fixture.IRepository`1:unkeyed:registration:Fixture:Fixture.Repository`1",
+      "id": "edge:implements:[\"service:Fixture:Fixture.IRepository\\u00601:unkeyed:registration:Fixture:Fixture.Repository\\u00601\",\"implementation:Fixture:Fixture.Repository\\u00601\"]",
+      "kind": "implements",
+      "to": "implementation:Fixture:Fixture.Repository`1"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "service:Fixture:Fixture.Message:unkeyed:registration:Fixture:Fixture.Message",
+      "id": "edge:implements:[\"service:Fixture:Fixture.Message:unkeyed:registration:Fixture:Fixture.Message\",\"implementation:Fixture:Fixture.Message\"]",
+      "kind": "implements",
+      "to": "implementation:Fixture:Fixture.Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 0
+      },
+      "from": "service:Fixture:Fixture.IClock:unkeyed",
+      "id": "edge:registration:[\"service:Fixture:Fixture.IClock:unkeyed\",\"service:Fixture:Fixture.IClock:unkeyed:registration:Fixture:Fixture.SystemClock\"]",
+      "kind": "registration",
+      "to": "service:Fixture:Fixture.IClock:unkeyed:registration:Fixture:Fixture.SystemClock"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 0
+      },
+      "from": "service:Fixture:Fixture.IGreeter:unkeyed",
+      "id": "edge:registration:[\"service:Fixture:Fixture.IGreeter:unkeyed\",\"service:Fixture:Fixture.IGreeter:unkeyed:registration:Fixture:Fixture.Greeter\"]",
+      "kind": "registration",
+      "to": "service:Fixture:Fixture.IGreeter:unkeyed:registration:Fixture:Fixture.Greeter"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 0
+      },
+      "from": "service:Fixture:Fixture.IMessage:Fixture:Fixture.Route{\"Instance\":\"System.Private.CoreLib:System.String:primary\",\"Name\":\"System.Private.CoreLib:System.String:orders\"}",
+      "id": "edge:registration:[\"service:Fixture:Fixture.IMessage:Fixture:Fixture.Route{\\u0022Instance\\u0022:\\u0022System.Private.CoreLib:System.String:primary\\u0022,\\u0022Name\\u0022:\\u0022System.Private.CoreLib:System.String:orders\\u0022}\",\"service:Fixture:Fixture.IMessage:Fixture:Fixture.Route{\\u0022Instance\\u0022:\\u0022System.Private.CoreLib:System.String:primary\\u0022,\\u0022Name\\u0022:\\u0022System.Private.CoreLib:System.String:orders\\u0022}:registration:Fixture:Fixture.Message\"]",
+      "kind": "registration",
+      "to": "service:Fixture:Fixture.IMessage:Fixture:Fixture.Route{\"Instance\":\"System.Private.CoreLib:System.String:primary\",\"Name\":\"System.Private.CoreLib:System.String:orders\"}:registration:Fixture:Fixture.Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 0
+      },
+      "from": "service:Fixture:Fixture.IMessage:Fixture:Fixture.Route{\"Instance\":\"System.Private.CoreLib:System.String:x,Name=System.Private.CoreLib:System.String:y\",\"Name\":\"System.Private.CoreLib:System.String:z\"}",
+      "id": "edge:registration:[\"service:Fixture:Fixture.IMessage:Fixture:Fixture.Route{\\u0022Instance\\u0022:\\u0022System.Private.CoreLib:System.String:x,Name=System.Private.CoreLib:System.String:y\\u0022,\\u0022Name\\u0022:\\u0022System.Private.CoreLib:System.String:z\\u0022}\",\"service:Fixture:Fixture.IMessage:Fixture:Fixture.Route{\\u0022Instance\\u0022:\\u0022System.Private.CoreLib:System.String:x,Name=System.Private.CoreLib:System.String:y\\u0022,\\u0022Name\\u0022:\\u0022System.Private.CoreLib:System.String:z\\u0022}:registration:Fixture:Fixture.Message\"]",
+      "kind": "registration",
+      "to": "service:Fixture:Fixture.IMessage:Fixture:Fixture.Route{\"Instance\":\"System.Private.CoreLib:System.String:x,Name=System.Private.CoreLib:System.String:y\",\"Name\":\"System.Private.CoreLib:System.String:z\"}:registration:Fixture:Fixture.Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 0
+      },
+      "from": "service:Fixture:Fixture.IMessage:Fixture:Fixture.Route{\"Instance\":\"System.Private.CoreLib:System.String:x\",\"Name\":\"System.Private.CoreLib:System.String:y,Name=System.Private.CoreLib:System.String:z\"}",
+      "id": "edge:registration:[\"service:Fixture:Fixture.IMessage:Fixture:Fixture.Route{\\u0022Instance\\u0022:\\u0022System.Private.CoreLib:System.String:x\\u0022,\\u0022Name\\u0022:\\u0022System.Private.CoreLib:System.String:y,Name=System.Private.CoreLib:System.String:z\\u0022}\",\"service:Fixture:Fixture.IMessage:Fixture:Fixture.Route{\\u0022Instance\\u0022:\\u0022System.Private.CoreLib:System.String:x\\u0022,\\u0022Name\\u0022:\\u0022System.Private.CoreLib:System.String:y,Name=System.Private.CoreLib:System.String:z\\u0022}:registration:Fixture:Fixture.Message\"]",
+      "kind": "registration",
+      "to": "service:Fixture:Fixture.IMessage:Fixture:Fixture.Route{\"Instance\":\"System.Private.CoreLib:System.String:x\",\"Name\":\"System.Private.CoreLib:System.String:y,Name=System.Private.CoreLib:System.String:z\"}:registration:Fixture:Fixture.Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 0
+      },
+      "from": "service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.Char:\n",
+      "id": "edge:registration:[\"service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.Char:\\n\",\"service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.Char:\\n:registration:Fixture:Fixture.Message\"]",
+      "kind": "registration",
+      "to": "service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.Char:\n:registration:Fixture:Fixture.Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 0
+      },
+      "from": "service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.Int64:42",
+      "id": "edge:registration:[\"service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.Int64:42\",\"service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.Int64:42:registration:Fixture:Fixture.Message\"]",
+      "kind": "registration",
+      "to": "service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.Int64:42:registration:Fixture:Fixture.Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 0
+      },
+      "from": "service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.String:blue",
+      "id": "edge:registration:[\"service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.String:blue\",\"service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.String:blue:registration:Fixture:Fixture.Message\"]",
+      "kind": "registration",
+      "to": "service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.String:blue:registration:Fixture:Fixture.Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 0
+      },
+      "from": "service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.String:factory",
+      "id": "edge:registration:[\"service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.String:factory\",\"service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.String:factory:registration:factory:Fixture:Fixture.Composition::Services:lambda\"]",
+      "kind": "registration",
+      "to": "service:Fixture:Fixture.IMessage:System.Private.CoreLib:System.String:factory:registration:factory:Fixture:Fixture.Composition::Services:lambda"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 0
+      },
+      "from": "service:Fixture:Fixture.IMessage:type:System.Private.CoreLib:System.Collections.Generic.Dictionary`2+KeyCollection[System.Private.CoreLib:System.String,System.Private.CoreLib:System.Int32]",
+      "id": "edge:registration:[\"service:Fixture:Fixture.IMessage:type:System.Private.CoreLib:System.Collections.Generic.Dictionary\\u00602\\u002BKeyCollection[System.Private.CoreLib:System.String,System.Private.CoreLib:System.Int32]\",\"service:Fixture:Fixture.IMessage:type:System.Private.CoreLib:System.Collections.Generic.Dictionary\\u00602\\u002BKeyCollection[System.Private.CoreLib:System.String,System.Private.CoreLib:System.Int32]:registration:Fixture:Fixture.Message\"]",
+      "kind": "registration",
+      "to": "service:Fixture:Fixture.IMessage:type:System.Private.CoreLib:System.Collections.Generic.Dictionary`2+KeyCollection[System.Private.CoreLib:System.String,System.Private.CoreLib:System.Int32]:registration:Fixture:Fixture.Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 0
+      },
+      "from": "service:Fixture:Fixture.IMessage:type:System.Private.CoreLib:System.Collections.Generic.List`1[System.Private.CoreLib:System.Int32][]",
+      "id": "edge:registration:[\"service:Fixture:Fixture.IMessage:type:System.Private.CoreLib:System.Collections.Generic.List\\u00601[System.Private.CoreLib:System.Int32][]\",\"service:Fixture:Fixture.IMessage:type:System.Private.CoreLib:System.Collections.Generic.List\\u00601[System.Private.CoreLib:System.Int32][]:registration:Fixture:Fixture.Message\"]",
+      "kind": "registration",
+      "to": "service:Fixture:Fixture.IMessage:type:System.Private.CoreLib:System.Collections.Generic.List`1[System.Private.CoreLib:System.Int32][]:registration:Fixture:Fixture.Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 0
+      },
+      "from": "service:Fixture:Fixture.IMessage:unkeyed",
+      "id": "edge:registration:[\"service:Fixture:Fixture.IMessage:unkeyed\",\"service:Fixture:Fixture.IMessage:unkeyed:registration:Fixture:Fixture.Message\"]",
+      "kind": "registration",
+      "to": "service:Fixture:Fixture.IMessage:unkeyed:registration:Fixture:Fixture.Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 1
+      },
+      "from": "service:Fixture:Fixture.IMessage:unkeyed",
+      "id": "edge:registration:[\"service:Fixture:Fixture.IMessage:unkeyed\",\"service:Fixture:Fixture.IMessage:unkeyed:registration:Fixture:Fixture.OtherMessage\"]",
+      "kind": "registration",
+      "to": "service:Fixture:Fixture.IMessage:unkeyed:registration:Fixture:Fixture.OtherMessage"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 2
+      },
+      "from": "service:Fixture:Fixture.IMessage:unkeyed",
+      "id": "edge:registration:[\"service:Fixture:Fixture.IMessage:unkeyed\",\"service:Fixture:Fixture.IMessage:unkeyed:registration:Fixture:Fixture.OtherMessage#2\"]",
+      "kind": "registration",
+      "to": "service:Fixture:Fixture.IMessage:unkeyed:registration:Fixture:Fixture.OtherMessage#2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 8
+      },
+      "from": "service:Fixture:Fixture.IMessage:unkeyed",
+      "id": "edge:registration:[\"service:Fixture:Fixture.IMessage:unkeyed\",\"service:Fixture:Fixture.IMessage:unkeyed:registration:factory:Fixture:Fixture.Composition::AddGeneric\\u003CFixture:Fixture.OtherMessage\\u003E:lambda\"]",
+      "kind": "registration",
+      "to": "service:Fixture:Fixture.IMessage:unkeyed:registration:factory:Fixture:Fixture.Composition::AddGeneric<Fixture:Fixture.OtherMessage>:lambda"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 7
+      },
+      "from": "service:Fixture:Fixture.IMessage:unkeyed",
+      "id": "edge:registration:[\"service:Fixture:Fixture.IMessage:unkeyed\",\"service:Fixture:Fixture.IMessage:unkeyed:registration:factory:Fixture:Fixture.Composition::AddNamed:lambda\"]",
+      "kind": "registration",
+      "to": "service:Fixture:Fixture.IMessage:unkeyed:registration:factory:Fixture:Fixture.Composition::AddNamed:lambda"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 3
+      },
+      "from": "service:Fixture:Fixture.IMessage:unkeyed",
+      "id": "edge:registration:[\"service:Fixture:Fixture.IMessage:unkeyed\",\"service:Fixture:Fixture.IMessage:unkeyed:registration:factory:Fixture:Fixture.Composition::Build\\u003CFixture:Fixture.Message\\u003E(System.ComponentModel:System.IServiceProvider)\"]",
+      "kind": "registration",
+      "to": "service:Fixture:Fixture.IMessage:unkeyed:registration:factory:Fixture:Fixture.Composition::Build<Fixture:Fixture.Message>(System.ComponentModel:System.IServiceProvider)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 4
+      },
+      "from": "service:Fixture:Fixture.IMessage:unkeyed",
+      "id": "edge:registration:[\"service:Fixture:Fixture.IMessage:unkeyed\",\"service:Fixture:Fixture.IMessage:unkeyed:registration:factory:Fixture:Fixture.Composition::Build\\u003CFixture:Fixture.OtherMessage\\u003E(System.ComponentModel:System.IServiceProvider)\"]",
+      "kind": "registration",
+      "to": "service:Fixture:Fixture.IMessage:unkeyed:registration:factory:Fixture:Fixture.Composition::Build<Fixture:Fixture.OtherMessage>(System.ComponentModel:System.IServiceProvider)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 5
+      },
+      "from": "service:Fixture:Fixture.IMessage:unkeyed",
+      "id": "edge:registration:[\"service:Fixture:Fixture.IMessage:unkeyed\",\"service:Fixture:Fixture.IMessage:unkeyed:registration:factory:Fixture:Fixture.Composition::Services:lambda\"]",
+      "kind": "registration",
+      "to": "service:Fixture:Fixture.IMessage:unkeyed:registration:factory:Fixture:Fixture.Composition::Services:lambda"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 6
+      },
+      "from": "service:Fixture:Fixture.IMessage:unkeyed",
+      "id": "edge:registration:[\"service:Fixture:Fixture.IMessage:unkeyed\",\"service:Fixture:Fixture.IMessage:unkeyed:registration:factory:Fixture:Fixture.Composition::Services:lambda#2\"]",
+      "kind": "registration",
+      "to": "service:Fixture:Fixture.IMessage:unkeyed:registration:factory:Fixture:Fixture.Composition::Services:lambda#2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 9
+      },
+      "from": "service:Fixture:Fixture.IMessage:unkeyed",
+      "id": "edge:registration:[\"service:Fixture:Fixture.IMessage:unkeyed\",\"service:Fixture:Fixture.IMessage:unkeyed:registration:factory:Fixture:Fixture.Registrar\\u00601[Fixture:Fixture.Message]::Add:lambda\"]",
+      "kind": "registration",
+      "to": "service:Fixture:Fixture.IMessage:unkeyed:registration:factory:Fixture:Fixture.Registrar`1[Fixture:Fixture.Message]::Add:lambda"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 0
+      },
+      "from": "service:Fixture:Fixture.IRepository`1:unkeyed",
+      "id": "edge:registration:[\"service:Fixture:Fixture.IRepository\\u00601:unkeyed\",\"service:Fixture:Fixture.IRepository\\u00601:unkeyed:registration:Fixture:Fixture.Repository\\u00601\"]",
+      "kind": "registration",
+      "to": "service:Fixture:Fixture.IRepository`1:unkeyed:registration:Fixture:Fixture.Repository`1"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 0
+      },
+      "from": "service:Fixture:Fixture.Message:unkeyed",
+      "id": "edge:registration:[\"service:Fixture:Fixture.Message:unkeyed\",\"service:Fixture:Fixture.Message:unkeyed:registration:Fixture:Fixture.Message\"]",
+      "kind": "registration",
+      "to": "service:Fixture:Fixture.Message:unkeyed:registration:Fixture:Fixture.Message"
+    }
+  ],
+  "schema": "architecture/v0",
+  "vocabularies": [
+    "dependency-injection/v0"
+  ]
+}

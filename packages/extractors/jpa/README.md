@@ -35,8 +35,11 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 ## The core
 
 - `parse(sources)` parses Java and Kotlin sources into `Source`s (a path and its
-  `Unit`). A source that names the persistence package and doesn't parse fails;
-  any other is skipped.
+  `Unit`): the package, `Import`s and `TypeDecl`s, each of a `TypeKind` with its
+  `Annotation`s (their `Arg`s and `Expr` values), its `Field`s (with their
+  `TypeRef`s) and its nested types. A pass can read them, or add to them before
+  `schema` maps them. A source that names the persistence package and doesn't
+  parse fails; any other is skipped.
 - `schema(sources, naming)` maps their JPA annotations, following JPA's defaults
   as Hibernate applies them, to a `Schema`: its `Table`s (each with a `TableKey`
   of namespace and name, its `Origin`, `Column`s, `Key`s and `Foreign` keys),

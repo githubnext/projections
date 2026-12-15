@@ -42,7 +42,7 @@ pub use model::{Column, Enumeration, Foreign, Key, KeyKind, Origin, Schema, Span
 pub use naming::{NAMING_JPA, NAMING_SPRING_BOOT, Naming, snake_case};
 pub use passes::{PASS_ENTITIES, PASS_FILES, PASS_SCHEMA, Pass, Passes, defaults};
 pub use sources::select;
-pub use syntax::Unit;
+pub use syntax::{Annotation, Arg, Expr, Field, Import, Kind as TypeKind, TypeDecl, TypeRef, Unit};
 
 use anyhow::{Context as _, Result};
 use index::Index;

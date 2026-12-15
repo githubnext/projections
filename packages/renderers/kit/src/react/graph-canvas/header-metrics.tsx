@@ -34,8 +34,9 @@ function useMeasuredWidths(
   const refs = useRef<(SVGGElement | null)[]>([])
   const [widths, setWidths] = useState<readonly (number | undefined)[]>([])
   const count = slots.length
-  // What the slots draw: they are a new array on every render, so they are measured again only when this changes.
-  const drawn = JSON.stringify([diff, slots.map(({was, now, unit, changed}) => [was, now, unit, changed])])
+  // What the slots draw (each slot's key names its field, unit and icon, so a new key is a new group of texts): they
+  // are a new array on every render, so they are measured again only when this changes.
+  const drawn = JSON.stringify([diff, slots.map(({key, was, now, changed}) => [key, was, now, changed])])
   useLayoutEffect(() => {
     const measure = () => {
       const next = Array.from({length: count}, (_, index) => {

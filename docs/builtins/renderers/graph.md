@@ -435,9 +435,8 @@ cards already in the bar. Each presentation then appends its own summary facts:
   count pending actions the same way, excluding modules and resource groups.
 - `dependencies` counts workspaces (or projects and target frameworks),
   packages, and dependency kinds (`dev dependency`, `peer dependency`). In
-  comparisons, it counts changes of source first (`2 sources changed`, see the
-  [renderer's README](../../../packages/renderers/graph/README.md#dependency-graphs)),
-  then breaks down version bumps by semver level
+  comparisons, it counts changes of source first (`2 sources changed`), then
+  breaks down version bumps by semver level
   (`18 major upgrades · 6 minor upgrades · 4 patch upgrades · 1 patch downgrade`),
   notes non-orderable or renamed packages (`2 packages changed otherwise`), and
   highlights direct dependency changes (`3 direct dependencies changed`). Cards

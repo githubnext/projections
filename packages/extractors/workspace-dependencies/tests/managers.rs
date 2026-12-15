@@ -1396,7 +1396,7 @@ fn a_source_change_to_a_second_installed_copy_shows() {
         ],
     );
     assert_eq!(data(&base, "ms").get("sources"), None);
-    // In lockfile order: npm's nested copy's key sorts first.
+    // In the parsed lockfile's key order: npm's nested copy's install path sorts first.
     assert_eq!(
         data(&head, "ms")["sources"],
         json!([{"kind":"registry","host":PRIVATE},{"kind":"registry","host":"https://registry.npmjs.org"}])

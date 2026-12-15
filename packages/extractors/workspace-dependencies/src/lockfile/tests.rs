@@ -4,29 +4,29 @@ use super::yarn_berry::berry_descriptor;
 use super::yarn_classic::descriptor_name;
 use super::*;
 
-/// The registries of a repository that configures none.
-fn defaults() -> Registries {
-    Registries::read(Manager::Npm, &|_| Ok(None)).unwrap()
+/// The registries `manager` uses in a repository that configures none.
+fn defaults(manager: Manager) -> Registries {
+    Registries::read(manager, &|_| Ok(None)).unwrap()
 }
 
 fn npm(text: &str) -> Result<Lockfile> {
-    super::npm(text, &defaults())
+    super::npm(text, &defaults(Manager::Npm))
 }
 
 fn pnpm(text: &str) -> Result<Lockfile> {
-    super::pnpm(text, &defaults())
+    super::pnpm(text, &defaults(Manager::Pnpm))
 }
 
 fn yarn_classic(text: &str) -> Result<Lockfile> {
-    super::yarn_classic(text, &defaults())
+    super::yarn_classic(text, &defaults(Manager::YarnClassic))
 }
 
 fn yarn_berry(text: &str) -> Result<Lockfile> {
-    super::yarn_berry(text, &defaults())
+    super::yarn_berry(text, &defaults(Manager::YarnBerry))
 }
 
 fn bun(text: &str) -> Result<Lockfile> {
-    super::bun::bun(text, &defaults())
+    super::bun::bun(text, &defaults(Manager::Bun))
 }
 
 #[test]

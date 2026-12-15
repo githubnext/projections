@@ -140,9 +140,10 @@ the same version:
   registry URL that embeds credentials doesn't leak into an extraction. Absent
   when it can't be known, as when a registry setting names an environment
   variable (`${NPM_REGISTRY}`).
-- `sources`: every source, in lockfile order, when the copies of one package
-  version installed in several places (npm and Bun nesting) came from different
-  sources, so a change to a nested copy alone shows; absent when they agree.
+- `sources`: every source, in the parsed lockfile's key order, when the copies
+  of one package version installed in several places (npm and Bun nesting) came
+  from different sources, so a change to a nested copy alone shows; absent when
+  they agree.
 - `integrity`: `{algorithm, fingerprint}` for the hash the lockfile records: the
   strongest of a Subresource Integrity string (`sha512`), or Yarn Berry's
   `checksum` under its cache key (`yarn-cache-10c0`), or, for an older Yarn

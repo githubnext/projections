@@ -36,8 +36,9 @@ pub enum Target {
 pub struct Installed {
     pub name: String,
     pub version: String,
-    /// Every source its installed copies were fetched from, in the order the lockfile lists them; empty when neither
-    /// the lockfile nor the configuration says.
+    /// Every source its installed copies were fetched from, in the order their entries are read (the parsed
+    /// lockfile's key order, such as npm's install paths sorted); empty when neither the lockfile nor the
+    /// configuration says.
     pub sources: Vec<Source>,
     /// A fingerprint of its copies' integrity hashes; `None` when the lockfile records none.
     pub integrity: Option<Integrity>,

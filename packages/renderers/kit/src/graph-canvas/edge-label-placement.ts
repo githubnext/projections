@@ -1,7 +1,7 @@
 // Edge labels (#739): each label placed on its route, clear of cards, other labels, lines and outlines.
 import type {Point} from '../edge-arrows.js'
 import {sampleSpline, type Spline} from '../splines.js'
-import {edgeLabelMetrics} from '../constants.js'
+import {edgeLabelMetrics} from '../constants/react.js'
 import type {EdgeLabel} from './edge-labels.js'
 import {centres} from './edge-label-runs.js'
 

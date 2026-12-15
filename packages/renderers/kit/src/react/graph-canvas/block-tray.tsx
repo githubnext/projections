@@ -9,7 +9,7 @@ import type {Drawing} from './drawing.js'
 import {surfaceMark} from '../../surfaces.js'
 import {countedAttribute, countOfAttribute, kindCountText} from '../../counts.js'
 import {useKindNoun} from '../kind-nouns.js'
-import {captionBaseline} from '../../constants.js'
+import {captionBaseline} from '../../constants/react.js'
 import {isDrawn} from '../../policy/emphasis.js'
 
 const changeOrder: readonly ChangeClassification[] = ['added', 'removed', 'modified', 'renamed']

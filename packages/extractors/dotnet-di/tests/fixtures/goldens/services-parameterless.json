@@ -1,0 +1,70 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "type": "Fixture:Fixture.Message"
+      },
+      "evidence": [],
+      "id": "implementation:Fixture:Fixture.Message",
+      "kind": "implementation",
+      "label": "Fixture.Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "key": "unkeyed",
+        "type": "Fixture:Fixture.IMessage"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:unkeyed",
+      "kind": "service",
+      "label": "Fixture.IMessage"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "implementation": "Fixture:Fixture.Message",
+        "keyed": false,
+        "lifetime": "Singleton",
+        "registrationKind": "type"
+      },
+      "evidence": [],
+      "id": "service:Fixture:Fixture.IMessage:unkeyed:registration:Fixture:Fixture.Message",
+      "kind": "registration",
+      "label": "IMessage: Message"
+    }
+  ],
+  "metadata": {
+    "limitations": [
+      "Factory registrations are recorded, not invoked. Instance state is not serialized. Registration ordinal is scoped to service type and key.",
+      "Constructor dependencies are derived by applying the container's own constructor selection to type registrations; factory, instance and open generic registrations contribute no dependency edges."
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "service:Fixture:Fixture.IMessage:unkeyed:registration:Fixture:Fixture.Message",
+      "id": "edge:implements:[\"service:Fixture:Fixture.IMessage:unkeyed:registration:Fixture:Fixture.Message\",\"implementation:Fixture:Fixture.Message\"]",
+      "kind": "implements",
+      "to": "implementation:Fixture:Fixture.Message"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 0
+      },
+      "from": "service:Fixture:Fixture.IMessage:unkeyed",
+      "id": "edge:registration:[\"service:Fixture:Fixture.IMessage:unkeyed\",\"service:Fixture:Fixture.IMessage:unkeyed:registration:Fixture:Fixture.Message\"]",
+      "kind": "registration",
+      "to": "service:Fixture:Fixture.IMessage:unkeyed:registration:Fixture:Fixture.Message"
+    }
+  ],
+  "schema": "architecture/v0",
+  "vocabularies": [
+    "dependency-injection/v0"
+  ]
+}

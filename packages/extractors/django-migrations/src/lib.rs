@@ -285,7 +285,7 @@ pub fn extract(apps: &[AppSource], options: &Options) -> Result<(Value, Vec<Stri
     let mut state = state::State::default();
     let mut latest: BTreeMap<String, String> = BTreeMap::new();
     for migration in &ordered {
-        state.apply(migration, &swappable);
+        state.apply(migration, &swappable, &state::Operations::django())?;
         latest.insert(migration.app.clone(), migration.name.clone());
     }
     notes.append(&mut state.notes);

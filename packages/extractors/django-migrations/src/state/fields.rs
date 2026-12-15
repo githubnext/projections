@@ -4,10 +4,10 @@ use super::{Op, State, field_of, text};
 use crate::python::Expr;
 
 impl State {
-    pub(super) fn add_field(&mut self, op: Op) {
+    pub fn add_field(&mut self, op: &Op) {
         let Op {
             app, kind, call, origin, ..
-        } = op;
+        } = op.clone();
         let Some(name) = text(call.arg(1, "name")) else { return };
         let Some(mut new) = field_of(call.arg(2, "field"), &origin) else {
             return;
@@ -24,20 +24,20 @@ impl State {
         }
     }
 
-    pub(super) fn remove_field(&mut self, op: Op) {
+    pub fn remove_field(&mut self, op: &Op) {
         let Op {
             app, kind, call, origin, ..
-        } = op;
+        } = op.clone();
         let Some(name) = text(call.arg(1, "name")) else { return };
         if let Some(model) = self.model(app, call.arg(0, "model_name"), &origin, kind) {
             model.fields.retain(|(n, _)| *n != name);
         }
     }
 
-    pub(super) fn rename_field(&mut self, op: Op) {
+    pub fn rename_field(&mut self, op: &Op) {
         let Op {
             app, kind, call, origin, ..
-        } = op;
+        } = op.clone();
         let (Some(old), Some(new)) = (text(call.arg(1, "old_name")), text(call.arg(2, "new_name"))) else {
             return;
         };

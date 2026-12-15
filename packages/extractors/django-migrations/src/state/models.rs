@@ -5,8 +5,8 @@ use crate::python::Expr;
 use crate::swappable::swappable_setting;
 
 impl State {
-    pub(super) fn create_model(&mut self, op: Op) {
-        let Op { app, call, origin, .. } = op;
+    pub fn create_model(&mut self, op: &Op) {
+        let Op { app, call, origin, .. } = op.clone();
         let Some(name) = text(call.arg(0, "name")) else { return };
         let options = call.arg(2, "options");
         let option = |key: &str| match options {
@@ -67,21 +67,21 @@ impl State {
         self.models.insert((app.to_owned(), name.to_lowercase()), model);
     }
 
-    pub(super) fn delete_model(&mut self, op: Op) {
-        let Op { app, call, .. } = op;
+    pub fn delete_model(&mut self, op: &Op) {
+        let Op { app, call, .. } = op.clone();
         if let Some(name) = text(call.arg(0, "name")) {
             self.models.remove(&(app.to_owned(), name.to_lowercase()));
         }
     }
 
-    pub(super) fn rename_model(&mut self, op: Op) {
+    pub fn rename_model(&mut self, op: &Op) {
         let Op {
             app,
             call,
             origin,
             swappable,
             ..
-        } = op;
+        } = op.clone();
         let (Some(old), Some(new)) = (text(call.arg(0, "old_name")), text(call.arg(1, "new_name"))) else {
             return;
         };
@@ -117,30 +117,30 @@ impl State {
         }
     }
 
-    pub(super) fn alter_table(&mut self, op: Op) {
+    pub fn alter_table(&mut self, op: &Op) {
         let Op {
             app, kind, call, origin, ..
-        } = op;
+        } = op.clone();
         let table = text(call.arg(1, "table"));
         if let Some(model) = self.model(app, call.arg(0, "name"), &origin, kind) {
             model.db_table = table;
         }
     }
 
-    pub(super) fn alter_table_comment(&mut self, op: Op) {
+    pub fn alter_table_comment(&mut self, op: &Op) {
         let Op {
             app, kind, call, origin, ..
-        } = op;
+        } = op.clone();
         let comment = call.arg(1, "table_comment").cloned();
         if let Some(model) = self.model(app, call.arg(0, "name"), &origin, kind) {
             model.comment = comment.filter(|c| !c.is_none());
         }
     }
 
-    pub(super) fn alter_options(&mut self, op: Op) {
+    pub fn alter_options(&mut self, op: &Op) {
         let Op {
             app, kind, call, origin, ..
-        } = op;
+        } = op.clone();
         let managed = match call.arg(1, "options") {
             Some(Expr::Dict(pairs)) => pairs
                 .iter()
@@ -153,10 +153,10 @@ impl State {
         }
     }
 
-    pub(super) fn alter_together(&mut self, op: Op) {
+    pub fn alter_together(&mut self, op: &Op) {
         let Op {
             app, kind, call, origin, ..
-        } = op;
+        } = op.clone();
         let key = if kind == "AlterUniqueTogether" {
             "unique_together"
         } else {
@@ -175,10 +175,10 @@ impl State {
         }
     }
 
-    pub(super) fn alter_order(&mut self, op: Op) {
+    pub fn alter_order(&mut self, op: &Op) {
         let Op {
             app, kind, call, origin, ..
-        } = op;
+        } = op.clone();
         let field = text(call.arg(1, "order_with_respect_to"));
         if let Some(model) = self.model(app, call.arg(0, "name"), &origin, kind) {
             model.order_with_respect_to = field;

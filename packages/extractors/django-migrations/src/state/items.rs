@@ -4,10 +4,10 @@ use super::{Item, Op, Origin, State, strings, text};
 use crate::python::{Call, Expr};
 
 impl State {
-    pub(super) fn add_item(&mut self, op: Op) {
+    pub fn add_item(&mut self, op: &Op) {
         let Op {
             app, kind, call, origin, ..
-        } = op;
+        } = op.clone();
         let position = if kind == "AlterConstraint" { 2 } else { 1 };
         let key = if kind.contains("Index") { "index" } else { "constraint" };
         let Some(Expr::Call(item)) = call.arg(position, key) else { return };
@@ -31,10 +31,10 @@ impl State {
         }
     }
 
-    pub(super) fn remove_item(&mut self, op: Op) {
+    pub fn remove_item(&mut self, op: &Op) {
         let Op {
             app, kind, call, origin, ..
-        } = op;
+        } = op.clone();
         let name = text(call.arg(1, "name"));
         if let Some(model) = self.model(app, call.arg(0, "model_name"), &origin, kind) {
             let list = if kind.contains("Index") {
@@ -46,10 +46,10 @@ impl State {
         }
     }
 
-    pub(super) fn rename_index(&mut self, op: Op) {
+    pub fn rename_index(&mut self, op: &Op) {
         let Op {
             app, kind, call, origin, ..
-        } = op;
+        } = op.clone();
         let new = text(call.arg(1, "new_name"));
         let old = text(call.arg(2, "old_name"));
         let old_fields = call.kwarg("old_fields").map(|value| strings(Some(value)));
@@ -83,15 +83,15 @@ impl State {
         }
     }
 
-    pub(super) fn create_extension(&mut self, op: Op) {
-        let Op { call, origin, .. } = op;
+    pub fn create_extension(&mut self, op: &Op) {
+        let Op { call, origin, .. } = op.clone();
         if let Some(name) = text(call.arg(0, "name")) {
             self.extensions.push((name, origin));
         }
     }
 
-    pub(super) fn named_extension(&mut self, op: Op) {
-        let Op { kind, origin, .. } = op;
+    pub fn named_extension(&mut self, op: &Op) {
+        let Op { kind, origin, .. } = op.clone();
         let name = match kind {
             "BloomExtension" => "bloom",
             "BtreeGinExtension" => "btree_gin",

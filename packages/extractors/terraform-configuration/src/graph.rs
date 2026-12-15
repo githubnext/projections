@@ -11,7 +11,7 @@ const REGISTRY: &str = "registry.terraform.io";
 
 /// A declaration's entity ID: its address in the root module (as in a plan),
 /// else prefixed by its module's directory (`modules/flow-log:aws_flow_log.this`).
-pub(crate) fn entity_id(directory: &str, address: &str) -> String {
+pub fn entity_id(directory: &str, address: &str) -> String {
     if directory == "." {
         address.to_owned()
     } else {
@@ -20,11 +20,11 @@ pub(crate) fn entity_id(directory: &str, address: &str) -> String {
 }
 
 /// A module directory's entity ID.
-pub(crate) fn module_id(directory: &str) -> String {
+pub fn module_id(directory: &str) -> String {
     format!("module:{directory}")
 }
 
-pub(crate) fn graph(configuration: &Configuration) -> Value {
+pub fn graph(configuration: &Configuration) -> Value {
     let mut entities: BTreeMap<String, Value> = BTreeMap::new();
     let mut edges: Vec<Value> = vec![];
     let mut linker = Linker {

@@ -76,7 +76,7 @@ fn only_secret_sounding_names_are_sensitive() {
 fn block_values(source: &str) -> BTreeMap<String, String> {
     let body = hcl::edit::parser::parse_body(source).unwrap();
     let mut out = BTreeMap::new();
-    values(&body, "", &mut out);
+    values(&body, "", &mut out, &sensitive_name);
     out
 }
 

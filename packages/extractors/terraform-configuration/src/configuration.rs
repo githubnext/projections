@@ -1,7 +1,7 @@
 //! A repository's Terraform modules: each directory's declarations, read from its `.tf` files.
 
 use crate::expressions::{references, text};
-use crate::values::{SENSITIVE, sensitive_name, values, written};
+use crate::values::{SENSITIVE, Secret, values, written};
 use anyhow::{Context as _, Result, bail};
 use hcl::edit::Span;
 use hcl::edit::expr::Expression;
@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 
 /// What a module declares.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Kind {
+pub enum Kind {
     Resource,
     DataSource,
     ModuleCall,
@@ -21,7 +21,7 @@ pub(crate) enum Kind {
 }
 
 impl Kind {
-    pub(crate) fn entity_kind(self) -> &'static str {
+    pub fn entity_kind(self) -> &'static str {
         match self {
             Kind::Resource => "resource",
             Kind::DataSource => "data-source",
@@ -36,14 +36,14 @@ impl Kind {
 /// A reference one declaration makes: from an argument (or nested block), or
 /// from `depends_on` (`attribute` is `None`).
 #[derive(Debug)]
-pub(crate) struct Use {
+pub struct Use {
     pub attribute: Option<String>,
     pub path: Vec<String>,
 }
 
 /// One declaration of a module: a resource, data source, module call, variable, output or local.
 #[derive(Debug)]
-pub(crate) struct Declaration {
+pub struct Declaration {
     pub kind: Kind,
     /// Its address within the module: `aws_vpc.this`, `data.aws_iam_policy_document.x`,
     /// `module.vpc`, `var.name`, `output.vpc_id`, `local.tags`.
@@ -64,7 +64,7 @@ pub(crate) struct Declaration {
 
 /// One directory's Terraform module.
 #[derive(Debug, Default)]
-pub(crate) struct Module {
+pub struct Module {
     /// `.` for the repository's root, else the directory (`modules/flow-log`).
     pub directory: String,
     pub declarations: BTreeMap<String, Declaration>,
@@ -77,14 +77,14 @@ pub(crate) struct Module {
 }
 
 #[derive(Debug, Default)]
-pub(crate) struct Configuration {
+pub struct Configuration {
     pub modules: BTreeMap<String, Module>,
     /// Override files, which merge into other files' blocks and aren't read.
     pub skipped: Vec<String>,
 }
 
-/// Every module the `.tf` `files` hold, read through `read`.
-pub(crate) fn read(files: &[&str], read: impl Fn(&str) -> Result<String>) -> Result<Configuration> {
+/// Every module the `.tf` `files` hold, read through `read`, with the values of names that hold a `secret` replaced.
+pub fn read(files: &[&str], read: impl Fn(&str) -> Result<String>, secret: &Secret) -> Result<Configuration> {
     let mut configuration = Configuration::default();
     for file in files {
         let name = file.rsplit('/').next().unwrap_or(file);
@@ -99,7 +99,9 @@ pub(crate) fn read(files: &[&str], read: impl Fn(&str) -> Result<String>) -> Res
             directory,
             ..Module::default()
         });
-        module.read(file, &source, &body).with_context(|| format!("Cannot read {file}"))?;
+        module
+            .read(file, &source, &body, secret)
+            .with_context(|| format!("Cannot read {file}"))?;
     }
     Ok(configuration)
 }
@@ -122,7 +124,7 @@ pub fn configures_root(source: &str) -> bool {
 }
 
 impl Module {
-    fn read(&mut self, file: &str, source: &str, body: &Body) -> Result<()> {
+    fn read(&mut self, file: &str, source: &str, body: &Body, secret: &Secret) -> Result<()> {
         let line = |block: &Block| block.span().map_or(1, |span| source[..span.start].matches('\n').count() + 1);
         for structure in body.iter() {
             let Structure::Block(block) = structure else {
@@ -131,11 +133,11 @@ impl Module {
             let labels: Vec<&str> = block.labels.iter().map(|label| label.as_str()).collect();
             let at = line(block);
             match (block.ident.as_str(), labels.as_slice()) {
-                ("resource", [kind, name]) => self.declare(Kind::Resource, file, at, Some(kind), name, &block.body)?,
-                ("data", [kind, name]) => self.declare(Kind::DataSource, file, at, Some(kind), name, &block.body)?,
-                ("module", [name]) => self.declare(Kind::ModuleCall, file, at, None, name, &block.body)?,
-                ("variable", [name]) => self.declare(Kind::Variable, file, at, None, name, &block.body)?,
-                ("output", [name]) => self.declare(Kind::Output, file, at, None, name, &block.body)?,
+                ("resource", [kind, name]) => self.declare(Kind::Resource, file, at, Some(kind), name, &block.body, secret)?,
+                ("data", [kind, name]) => self.declare(Kind::DataSource, file, at, Some(kind), name, &block.body, secret)?,
+                ("module", [name]) => self.declare(Kind::ModuleCall, file, at, None, name, &block.body, secret)?,
+                ("variable", [name]) => self.declare(Kind::Variable, file, at, None, name, &block.body, secret)?,
+                ("output", [name]) => self.declare(Kind::Output, file, at, None, name, &block.body, secret)?,
                 ("locals", []) => {
                     for inner in block.body.iter() {
                         if let Structure::Attribute(attribute) = inner {
@@ -143,7 +145,7 @@ impl Module {
                             let name = attribute.key.as_str();
                             let mut declaration = Declaration::new(Kind::Local, format!("local.{name}"), name, file, at);
                             // A local is redacted as an argument of its name would be.
-                            declaration.values.insert("value".into(), written(name, &attribute.value));
+                            declaration.values.insert("value".into(), written(name, &attribute.value, secret));
                             declaration.uses_of("value", &attribute.value, &[]);
                             self.insert(declaration)?;
                         }
@@ -178,7 +180,17 @@ impl Module {
         Ok(())
     }
 
-    fn declare(&mut self, kind: Kind, file: &str, line: usize, resource_type: Option<&str>, name: &str, body: &Body) -> Result<()> {
+    #[allow(clippy::too_many_arguments)]
+    fn declare(
+        &mut self,
+        kind: Kind,
+        file: &str,
+        line: usize,
+        resource_type: Option<&str>,
+        name: &str,
+        body: &Body,
+        secret: &Secret,
+    ) -> Result<()> {
         let address = match kind {
             Kind::Resource => format!("{}.{name}", resource_type.unwrap_or_default()),
             Kind::DataSource => format!("data.{}.{name}", resource_type.unwrap_or_default()),
@@ -189,7 +201,7 @@ impl Module {
         };
         let mut declaration = Declaration::new(kind, address, name, file, line);
         declaration.resource_type = resource_type.map(str::to_owned);
-        values(body, "", &mut declaration.values);
+        values(body, "", &mut declaration.values, secret);
         // A sensitive variable's default, or a secret-sounding one's that isn't a flag or a number, is never copied.
         if kind == Kind::Variable
             && let Some(default) = body.get_attribute("default")
@@ -198,7 +210,7 @@ impl Module {
                 .get_attribute("sensitive")
                 .is_some_and(|attribute| matches!(&attribute.value, Expression::Bool(value) if *value.value()));
             let plain = matches!(&default.value, Expression::Null(_) | Expression::Bool(_) | Expression::Number(_));
-            if (marked && !matches!(&default.value, Expression::Null(_))) || (sensitive_name(name) && !plain) {
+            if (marked && !matches!(&default.value, Expression::Null(_))) || (secret(name) && !plain) {
                 declaration.values.insert("default".into(), SENSITIVE.into());
             }
         }

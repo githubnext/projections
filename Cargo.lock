@@ -2139,6 +2139,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-terraform-configuration"
+version = "0.7.0-rc.1"
+dependencies = [
+ "anyhow",
+ "hcl-rs",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-terraform-infrastructure"
 version = "0.7.0-rc.1"
 dependencies = [
@@ -2155,10 +2166,10 @@ name = "projections-extractor-terraform-modules"
 version = "0.7.0-rc.1"
 dependencies = [
  "anyhow",
- "hcl-rs",
  "projections-comparator-default",
  "projections-engine",
  "projections-extractor-sdk",
+ "projections-extractor-terraform-configuration",
  "serde_json",
  "tempfile",
 ]

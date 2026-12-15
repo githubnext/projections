@@ -6,7 +6,11 @@ use hcl::edit::structure::{Block, Body, Structure};
 use std::collections::BTreeMap;
 
 /// What a value Projections never copies reads.
-pub(crate) const SENSITIVE: &str = "(sensitive value)";
+pub const SENSITIVE: &str = "(sensitive value)";
+
+/// Whether an argument, local or variable named so holds a secret, whose value written out in full is never copied:
+/// [`sensitive_name`] by default.
+pub type Secret = dyn Fn(&str) -> bool;
 
 /// A body's arguments, one line each, keyed by their path: nested blocks by
 /// type and labels, always numbered by their position among the blocks of that
@@ -16,7 +20,7 @@ pub(crate) const SENSITIVE: &str = "(sensitive value)";
 /// shifts the later ones' numbers, since nothing else names a block. Strings
 /// written out in full under a secret-sounding name (`password`, `token`, …)
 /// read `(sensitive value)`.
-pub(crate) fn values(body: &Body, prefix: &str, out: &mut BTreeMap<String, String>) {
+pub fn values(body: &Body, prefix: &str, out: &mut BTreeMap<String, String>, secret: &Secret) {
     let key = |block: &Block| {
         std::iter::once(block.ident.as_str())
             .chain(block.labels.iter().map(|label| label.as_str()))
@@ -28,7 +32,7 @@ pub(crate) fn values(body: &Body, prefix: &str, out: &mut BTreeMap<String, Strin
         match structure {
             Structure::Attribute(attribute) => {
                 let name = attribute.key.as_str();
-                out.insert(format!("{prefix}{name}"), written(name, &attribute.value));
+                out.insert(format!("{prefix}{name}"), written(name, &attribute.value, secret));
             }
             Structure::Block(block) => {
                 let base = key(block);
@@ -38,7 +42,7 @@ pub(crate) fn values(body: &Body, prefix: &str, out: &mut BTreeMap<String, Strin
                 if block.body.is_empty() {
                     out.insert(path, "{}".into());
                 } else {
-                    values(&block.body, &format!("{path}."), out);
+                    values(&block.body, &format!("{path}."), out, secret);
                 }
             }
         }
@@ -46,9 +50,9 @@ pub(crate) fn values(body: &Body, prefix: &str, out: &mut BTreeMap<String, Strin
 }
 
 /// An argument's expression as written, or `(sensitive value)` for a string
-/// written out in full under a secret-sounding `name`.
-pub(crate) fn written(name: &str, value: &Expression) -> String {
-    if literal_string(value) && sensitive_name(name) {
+/// written out in full under a `name` that holds a `secret`.
+pub fn written(name: &str, value: &Expression, secret: &Secret) -> String {
+    if literal_string(value) && secret(name) {
         SENSITIVE.to_owned()
     } else {
         text(value)
@@ -57,7 +61,7 @@ pub(crate) fn written(name: &str, value: &Expression) -> String {
 
 /// Whether an argument's name says it holds a secret (`password`, `client_secret`,
 /// `auth_token`), but not one that only identifies or describes one (`kms_key_id`, `secret_name`).
-pub(crate) fn sensitive_name(name: &str) -> bool {
+pub fn sensitive_name(name: &str) -> bool {
     let key = name.to_lowercase().replace(['_', '-'], "");
     name != "key"
         && ["password", "secret", "token", "connectionstring", "sas", "credential", "key"]

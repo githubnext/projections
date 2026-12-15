@@ -1,0 +1,247 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "sqlserver"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "providers/sqlserver.prisma"
+        }
+      ],
+      "id": "table:/Account",
+      "kind": "table",
+      "label": "Account"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Account",
+        "type": "Int",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "providers/sqlserver.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FAccount/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": "nvarchar(160)",
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": [
+          "NVarChar",
+          [
+            "160"
+          ]
+        ],
+        "nullable": false,
+        "table": "table:/Account",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "providers/sqlserver.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FAccount/email",
+      "kind": "column",
+      "label": "email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "clustered": false,
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:/Account",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "providers/sqlserver.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FAccount/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "clustered": true,
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "email"
+          }
+        ],
+        "table": "table:/Account",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "providers/sqlserver.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FAccount/unique/%5B%22email%22%5D",
+      "kind": "constraint",
+      "label": "unique (email)"
+    }
+  ],
+  "metadata": {
+    "authority": "Prisma schema language, parsed by Projections",
+    "framework": "prisma",
+    "limitations": [
+      "Desired Prisma model, not a live database or migration history; no database connection, generation or Prisma installation is involved.",
+      "Ignored (@ignore, @@ignore) and Unsupported fields are not columns; composite types are not relational columns.",
+      "Implicit many-to-many relations are relationships, not invented physical join tables.",
+      "Unnamed constraint identities use ordered database columns, not connector-generated SQL names; relationMode, mapped foreign-key names and implicit referential-action defaults are not inferred.",
+      "Connector-specific capability checks (supported native types, index types and arguments per database) are left to Prisma."
+    ],
+    "sources": [
+      "providers/sqlserver.prisma"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "providers/sqlserver.prisma"
+        }
+      ],
+      "from": "table:/Account",
+      "id": "contains:table%3A%2FAccount/column%3Atable%253A%252FAccount%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2FAccount/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "providers/sqlserver.prisma"
+        }
+      ],
+      "from": "table:/Account",
+      "id": "contains:table%3A%2FAccount/column%3Atable%253A%252FAccount%2Femail/",
+      "kind": "contains",
+      "to": "column:table%3A%2FAccount/email"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "providers/sqlserver.prisma"
+        }
+      ],
+      "from": "table:/Account",
+      "id": "contains:table%3A%2FAccount/constraint%3Atable%253A%252FAccount%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FAccount/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "providers/sqlserver.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FAccount/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FAccount%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252FAccount%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FAccount/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "providers/sqlserver.prisma"
+        }
+      ],
+      "from": "table:/Account",
+      "id": "contains:table%3A%2FAccount/constraint%3Atable%253A%252FAccount%2Funique%2F%255B%2522email%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FAccount/unique/%5B%22email%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "providers/sqlserver.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FAccount/unique/%5B%22email%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FAccount%2Funique%2F%255B%2522email%2522%255D/column%3Atable%253A%252FAccount%2Femail/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FAccount/email"
+    }
+  ],
+  "schema": "database/v0"
+}

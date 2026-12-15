@@ -1,0 +1,455 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "sqlserver"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "cases/sqlserver-options.prisma"
+        }
+      ],
+      "id": "table:/M",
+      "kind": "table",
+      "label": "M"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/M",
+        "type": "Int",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "cases/sqlserver-options.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FM/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": "nvarchar(max)",
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": [
+          "NVarChar",
+          [
+            "Max"
+          ]
+        ],
+        "nullable": false,
+        "table": "table:/M",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "cases/sqlserver-options.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FM/s",
+      "kind": "column",
+      "label": "s"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/M",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "cases/sqlserver-options.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FM/t",
+      "kind": "column",
+      "label": "t"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": "varchar(100)",
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": [
+          "VarChar",
+          [
+            "100"
+          ]
+        ],
+        "nullable": false,
+        "table": "table:/M",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "cases/sqlserver-options.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FM/u",
+      "kind": "column",
+      "label": "u"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "clustered": true,
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "id",
+            "sortOrder": "desc"
+          }
+        ],
+        "table": "table:/M",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "cases/sqlserver-options.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FM/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "t",
+            "sortOrder": "asc"
+          }
+        ],
+        "table": "table:/M",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "cases/sqlserver-options.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FM/unique/%5B%22t%22%5D",
+      "kind": "constraint",
+      "label": "unique (t)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "clustered": false,
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "u",
+            "sortOrder": "asc"
+          }
+        ],
+        "indexType": "normal",
+        "table": "table:/M",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "cases/sqlserver-options.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FM/index/%5B%22u%22%5D",
+      "kind": "constraint",
+      "label": "index (u)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": "plain",
+        "fields": [
+          {
+            "name": "u"
+          }
+        ],
+        "indexType": "normal",
+        "table": "table:/M",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "cases/sqlserver-options.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FM/index/plain",
+      "kind": "constraint",
+      "label": "plain"
+    }
+  ],
+  "metadata": {
+    "authority": "Prisma schema language, parsed by Projections",
+    "framework": "prisma",
+    "limitations": [
+      "Desired Prisma model, not a live database or migration history; no database connection, generation or Prisma installation is involved.",
+      "Ignored (@ignore, @@ignore) and Unsupported fields are not columns; composite types are not relational columns.",
+      "Implicit many-to-many relations are relationships, not invented physical join tables.",
+      "Unnamed constraint identities use ordered database columns, not connector-generated SQL names; relationMode, mapped foreign-key names and implicit referential-action defaults are not inferred.",
+      "Connector-specific capability checks (supported native types, index types and arguments per database) are left to Prisma."
+    ],
+    "sources": [
+      "cases/sqlserver-options.prisma"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "cases/sqlserver-options.prisma"
+        }
+      ],
+      "from": "table:/M",
+      "id": "contains:table%3A%2FM/column%3Atable%253A%252FM%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2FM/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "cases/sqlserver-options.prisma"
+        }
+      ],
+      "from": "table:/M",
+      "id": "contains:table%3A%2FM/column%3Atable%253A%252FM%2Fs/",
+      "kind": "contains",
+      "to": "column:table%3A%2FM/s"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "cases/sqlserver-options.prisma"
+        }
+      ],
+      "from": "table:/M",
+      "id": "contains:table%3A%2FM/column%3Atable%253A%252FM%2Ft/",
+      "kind": "contains",
+      "to": "column:table%3A%2FM/t"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "cases/sqlserver-options.prisma"
+        }
+      ],
+      "from": "table:/M",
+      "id": "contains:table%3A%2FM/column%3Atable%253A%252FM%2Fu/",
+      "kind": "contains",
+      "to": "column:table%3A%2FM/u"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "cases/sqlserver-options.prisma"
+        }
+      ],
+      "from": "table:/M",
+      "id": "contains:table%3A%2FM/constraint%3Atable%253A%252FM%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FM/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "cases/sqlserver-options.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FM/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FM%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252FM%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FM/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "cases/sqlserver-options.prisma"
+        }
+      ],
+      "from": "table:/M",
+      "id": "contains:table%3A%2FM/constraint%3Atable%253A%252FM%2Funique%2F%255B%2522t%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FM/unique/%5B%22t%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "cases/sqlserver-options.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FM/unique/%5B%22t%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FM%2Funique%2F%255B%2522t%2522%255D/column%3Atable%253A%252FM%2Ft/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FM/t"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "cases/sqlserver-options.prisma"
+        }
+      ],
+      "from": "table:/M",
+      "id": "contains:table%3A%2FM/constraint%3Atable%253A%252FM%2Findex%2F%255B%2522u%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FM/index/%5B%22u%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "cases/sqlserver-options.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FM/index/%5B%22u%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FM%2Findex%2F%255B%2522u%2522%255D/column%3Atable%253A%252FM%2Fu/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FM/u"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "cases/sqlserver-options.prisma"
+        }
+      ],
+      "from": "table:/M",
+      "id": "contains:table%3A%2FM/constraint%3Atable%253A%252FM%2Findex%2Fplain/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FM/index/plain"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "cases/sqlserver-options.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FM/index/plain",
+      "id": "constrains:constraint%3Atable%253A%252FM%2Findex%2Fplain/column%3Atable%253A%252FM%2Fu/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FM/u"
+    }
+  ],
+  "schema": "database/v0"
+}

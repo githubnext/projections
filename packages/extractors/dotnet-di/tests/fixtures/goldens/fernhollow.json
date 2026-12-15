@@ -1,0 +1,232 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "type": "Fernhollow:Fernhollow.Billing.InvoiceHandler"
+      },
+      "evidence": [],
+      "id": "implementation:Fernhollow:Fernhollow.Billing.InvoiceHandler",
+      "kind": "implementation",
+      "label": "Fernhollow.Billing.InvoiceHandler"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "type": "Fernhollow:Fernhollow.Platform.Channel"
+      },
+      "evidence": [],
+      "id": "implementation:Fernhollow:Fernhollow.Platform.Channel",
+      "kind": "implementation",
+      "label": "Fernhollow.Platform.Channel"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "type": "Fernhollow:Fernhollow.Shipping.ParcelHandler"
+      },
+      "evidence": [],
+      "id": "implementation:Fernhollow:Fernhollow.Shipping.ParcelHandler",
+      "kind": "implementation",
+      "label": "Fernhollow.Shipping.ParcelHandler"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "key": "unkeyed",
+        "type": "Fernhollow:Fernhollow.Platform.IChannel"
+      },
+      "evidence": [],
+      "id": "service:Fernhollow:Fernhollow.Platform.IChannel:unkeyed",
+      "kind": "service",
+      "label": "Fernhollow.Platform.IChannel"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "implementation": "Fernhollow:Fernhollow.Platform.Channel",
+        "keyed": false,
+        "lifetime": "Singleton",
+        "registrationKind": "type"
+      },
+      "evidence": [],
+      "id": "service:Fernhollow:Fernhollow.Platform.IChannel:unkeyed:registration:Fernhollow:Fernhollow.Platform.Channel",
+      "kind": "registration",
+      "label": "IChannel: Channel"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "key": "unkeyed",
+        "type": "Fernhollow:Fernhollow.Platform.IMessageHandler`1[Fernhollow:Fernhollow.Billing.InvoiceIssued]"
+      },
+      "evidence": [],
+      "id": "service:Fernhollow:Fernhollow.Platform.IMessageHandler`1[Fernhollow:Fernhollow.Billing.InvoiceIssued]:unkeyed",
+      "kind": "service",
+      "label": "Fernhollow.Platform.IMessageHandler`1[Fernhollow.Billing.InvoiceIssued]"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "implementation": "Fernhollow:Fernhollow.Billing.InvoiceHandler",
+        "keyed": false,
+        "lifetime": "Scoped",
+        "registrationKind": "type"
+      },
+      "evidence": [],
+      "id": "service:Fernhollow:Fernhollow.Platform.IMessageHandler`1[Fernhollow:Fernhollow.Billing.InvoiceIssued]:unkeyed:registration:Fernhollow:Fernhollow.Billing.InvoiceHandler",
+      "kind": "registration",
+      "label": "IMessageHandler`1: InvoiceHandler"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "key": "unkeyed",
+        "type": "Fernhollow:Fernhollow.Platform.IMessageHandler`1[Fernhollow:Fernhollow.Shipping.ParcelDispatched]"
+      },
+      "evidence": [],
+      "id": "service:Fernhollow:Fernhollow.Platform.IMessageHandler`1[Fernhollow:Fernhollow.Shipping.ParcelDispatched]:unkeyed",
+      "kind": "service",
+      "label": "Fernhollow.Platform.IMessageHandler`1[Fernhollow.Shipping.ParcelDispatched]"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "implementation": "Fernhollow:Fernhollow.Shipping.ParcelHandler",
+        "keyed": false,
+        "lifetime": "Scoped",
+        "registrationKind": "type"
+      },
+      "evidence": [],
+      "id": "service:Fernhollow:Fernhollow.Platform.IMessageHandler`1[Fernhollow:Fernhollow.Shipping.ParcelDispatched]:unkeyed:registration:Fernhollow:Fernhollow.Shipping.ParcelHandler",
+      "kind": "registration",
+      "label": "IMessageHandler`1: ParcelHandler"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "key": "unkeyed",
+        "type": "Fernhollow:Fernhollow.Shipping.LedgerClient"
+      },
+      "evidence": [],
+      "id": "service:Fernhollow:Fernhollow.Shipping.LedgerClient:unkeyed",
+      "kind": "service",
+      "label": "Fernhollow.Shipping.LedgerClient"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "factory": "lambda in FernhollowServiceCollectionExtensions.AddFernhollowClient<LedgerClient>",
+        "keyed": false,
+        "lifetime": "Singleton",
+        "registrationKind": "factory"
+      },
+      "evidence": [],
+      "id": "service:Fernhollow:Fernhollow.Shipping.LedgerClient:unkeyed:registration:factory:Fernhollow:Fernhollow.Platform.FernhollowServiceCollectionExtensions::AddFernhollowClient<Fernhollow:Fernhollow.Shipping.LedgerClient>:lambda",
+      "kind": "registration",
+      "label": "LedgerClient: lambda in FernhollowServiceCollectionExtensions.AddFernhollowClient<LedgerClient>"
+    }
+  ],
+  "metadata": {
+    "limitations": [
+      "Factory registrations are recorded, not invoked. Instance state is not serialized. Registration ordinal is scoped to service type and key.",
+      "Constructor dependencies are derived by applying the container's own constructor selection to type registrations; factory, instance and open generic registrations contribute no dependency edges."
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "derived",
+      "data": {
+        "collection": false,
+        "optional": false,
+        "parameter": "channel"
+      },
+      "from": "implementation:Fernhollow:Fernhollow.Billing.InvoiceHandler",
+      "id": "edge:dependsOn:[\"implementation:Fernhollow:Fernhollow.Billing.InvoiceHandler\",\"service:Fernhollow:Fernhollow.Platform.IChannel:unkeyed\",\"channel\"]",
+      "kind": "dependsOn",
+      "to": "service:Fernhollow:Fernhollow.Platform.IChannel:unkeyed"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "collection": false,
+        "optional": false,
+        "parameter": "channel"
+      },
+      "from": "implementation:Fernhollow:Fernhollow.Shipping.ParcelHandler",
+      "id": "edge:dependsOn:[\"implementation:Fernhollow:Fernhollow.Shipping.ParcelHandler\",\"service:Fernhollow:Fernhollow.Platform.IChannel:unkeyed\",\"channel\"]",
+      "kind": "dependsOn",
+      "to": "service:Fernhollow:Fernhollow.Platform.IChannel:unkeyed"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "service:Fernhollow:Fernhollow.Platform.IChannel:unkeyed:registration:Fernhollow:Fernhollow.Platform.Channel",
+      "id": "edge:implements:[\"service:Fernhollow:Fernhollow.Platform.IChannel:unkeyed:registration:Fernhollow:Fernhollow.Platform.Channel\",\"implementation:Fernhollow:Fernhollow.Platform.Channel\"]",
+      "kind": "implements",
+      "to": "implementation:Fernhollow:Fernhollow.Platform.Channel"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "service:Fernhollow:Fernhollow.Platform.IMessageHandler`1[Fernhollow:Fernhollow.Billing.InvoiceIssued]:unkeyed:registration:Fernhollow:Fernhollow.Billing.InvoiceHandler",
+      "id": "edge:implements:[\"service:Fernhollow:Fernhollow.Platform.IMessageHandler\\u00601[Fernhollow:Fernhollow.Billing.InvoiceIssued]:unkeyed:registration:Fernhollow:Fernhollow.Billing.InvoiceHandler\",\"implementation:Fernhollow:Fernhollow.Billing.InvoiceHandler\"]",
+      "kind": "implements",
+      "to": "implementation:Fernhollow:Fernhollow.Billing.InvoiceHandler"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "service:Fernhollow:Fernhollow.Platform.IMessageHandler`1[Fernhollow:Fernhollow.Shipping.ParcelDispatched]:unkeyed:registration:Fernhollow:Fernhollow.Shipping.ParcelHandler",
+      "id": "edge:implements:[\"service:Fernhollow:Fernhollow.Platform.IMessageHandler\\u00601[Fernhollow:Fernhollow.Shipping.ParcelDispatched]:unkeyed:registration:Fernhollow:Fernhollow.Shipping.ParcelHandler\",\"implementation:Fernhollow:Fernhollow.Shipping.ParcelHandler\"]",
+      "kind": "implements",
+      "to": "implementation:Fernhollow:Fernhollow.Shipping.ParcelHandler"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 0
+      },
+      "from": "service:Fernhollow:Fernhollow.Platform.IChannel:unkeyed",
+      "id": "edge:registration:[\"service:Fernhollow:Fernhollow.Platform.IChannel:unkeyed\",\"service:Fernhollow:Fernhollow.Platform.IChannel:unkeyed:registration:Fernhollow:Fernhollow.Platform.Channel\"]",
+      "kind": "registration",
+      "to": "service:Fernhollow:Fernhollow.Platform.IChannel:unkeyed:registration:Fernhollow:Fernhollow.Platform.Channel"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 0
+      },
+      "from": "service:Fernhollow:Fernhollow.Platform.IMessageHandler`1[Fernhollow:Fernhollow.Billing.InvoiceIssued]:unkeyed",
+      "id": "edge:registration:[\"service:Fernhollow:Fernhollow.Platform.IMessageHandler\\u00601[Fernhollow:Fernhollow.Billing.InvoiceIssued]:unkeyed\",\"service:Fernhollow:Fernhollow.Platform.IMessageHandler\\u00601[Fernhollow:Fernhollow.Billing.InvoiceIssued]:unkeyed:registration:Fernhollow:Fernhollow.Billing.InvoiceHandler\"]",
+      "kind": "registration",
+      "to": "service:Fernhollow:Fernhollow.Platform.IMessageHandler`1[Fernhollow:Fernhollow.Billing.InvoiceIssued]:unkeyed:registration:Fernhollow:Fernhollow.Billing.InvoiceHandler"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 0
+      },
+      "from": "service:Fernhollow:Fernhollow.Platform.IMessageHandler`1[Fernhollow:Fernhollow.Shipping.ParcelDispatched]:unkeyed",
+      "id": "edge:registration:[\"service:Fernhollow:Fernhollow.Platform.IMessageHandler\\u00601[Fernhollow:Fernhollow.Shipping.ParcelDispatched]:unkeyed\",\"service:Fernhollow:Fernhollow.Platform.IMessageHandler\\u00601[Fernhollow:Fernhollow.Shipping.ParcelDispatched]:unkeyed:registration:Fernhollow:Fernhollow.Shipping.ParcelHandler\"]",
+      "kind": "registration",
+      "to": "service:Fernhollow:Fernhollow.Platform.IMessageHandler`1[Fernhollow:Fernhollow.Shipping.ParcelDispatched]:unkeyed:registration:Fernhollow:Fernhollow.Shipping.ParcelHandler"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "ordinal": 0
+      },
+      "from": "service:Fernhollow:Fernhollow.Shipping.LedgerClient:unkeyed",
+      "id": "edge:registration:[\"service:Fernhollow:Fernhollow.Shipping.LedgerClient:unkeyed\",\"service:Fernhollow:Fernhollow.Shipping.LedgerClient:unkeyed:registration:factory:Fernhollow:Fernhollow.Platform.FernhollowServiceCollectionExtensions::AddFernhollowClient\\u003CFernhollow:Fernhollow.Shipping.LedgerClient\\u003E:lambda\"]",
+      "kind": "registration",
+      "to": "service:Fernhollow:Fernhollow.Shipping.LedgerClient:unkeyed:registration:factory:Fernhollow:Fernhollow.Platform.FernhollowServiceCollectionExtensions::AddFernhollowClient<Fernhollow:Fernhollow.Shipping.LedgerClient>:lambda"
+    }
+  ],
+  "schema": "architecture/v0",
+  "vocabularies": [
+    "dependency-injection/v0"
+  ]
+}

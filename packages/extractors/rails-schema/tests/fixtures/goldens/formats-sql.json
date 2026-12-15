@@ -1,0 +1,93 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "table:/from_sql",
+      "kind": "table",
+      "label": "from_sql"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "bigint",
+        "table": "table:/from_sql",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Ffrom_sql/id",
+      "kind": "column",
+      "label": "id"
+    }
+  ],
+  "metadata": {
+    "authority": "Rails db/structure.sql, read by Projections with sqlparser",
+    "extensions": [],
+    "framework": "rails",
+    "limitations": [
+      "The schema db/schema.rb or db/structure.sql declares, not a live database or the migrations that produced it; no Ruby, gem or database is involved.",
+      "Column types are Rails types with their limit, precision and scale, not the adapter's SQL types; db/structure.sql's SQL types are mapped to the Rails types schema.rb would show.",
+      "Statements other than Active Record's schema declarations (execute, plugin statements, conditionals; in db/structure.sql, functions, triggers and other SQL) are listed in metadata.skipped, not interpreted.",
+      "Default foreign-key columns follow ActiveSupport's inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "When an application has both db/schema.rb and db/structure.sql, an unconditional config.active_record.schema_format in config/application.rb chooses one; otherwise db/schema.rb is read.",
+      "db/structure.sql is read with sqlparser in the PostgreSQL, MySQL or SQLite dialect its dump tool's output shows, one statement at a time.",
+      "db/structure.sql's expressions (defaults, checks, index expressions and predicates) are kept as the dump writes them, which can differ in parentheses and casts from schema.rb's."
+    ],
+    "schemaVersions": [
+      {
+        "dialect": "postgresql",
+        "format": null,
+        "source": "db/structure.sql",
+        "version": null
+      }
+    ],
+    "skipped": [],
+    "sources": [
+      "db/structure.sql"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/from_sql",
+      "id": "contains:table%3A%2Ffrom_sql/column%3Atable%253A%252Ffrom_sql%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Ffrom_sql/id"
+    }
+  ],
+  "schema": "database/v0"
+}

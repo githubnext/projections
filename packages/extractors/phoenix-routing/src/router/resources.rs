@@ -5,7 +5,7 @@ use projections_extractor_elixir_support::{Arg, Block, Expr};
 
 impl Evaluator<'_> {
     /// `resources path, Controller, options` and its nested routes.
-    pub(super) fn resources(&mut self, statement: &Expr, args: &[Arg], block: Option<&Block>, scope: &Scope) {
+    pub fn resources(&mut self, statement: &Expr, args: &[Arg], block: Option<&Block>, scope: &Scope) {
         let (positional, mut pairs) = split(args);
         let [path_arg, controller, rest @ ..] = positional.as_slice() else {
             return self.unresolved(statement, "resources takes a path and a controller", scope);

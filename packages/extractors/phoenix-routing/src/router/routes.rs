@@ -92,7 +92,7 @@ impl Evaluator<'_> {
     }
 
     /// `get path, Controller, :action, options` and the other verbs.
-    pub(super) fn route(&mut self, statement: &Expr, verb: &str, args: &[Arg], scope: &Scope) {
+    pub fn route(&mut self, statement: &Expr, verb: &str, args: &[Arg], scope: &Scope) {
         let (positional, mut pairs) = split(args);
         let (plug, action) = match positional.as_slice() {
             [_, plug, action] | [_, plug, action, _] => (*plug, action_text(action)),
@@ -127,7 +127,7 @@ impl Evaluator<'_> {
     }
 
     /// `live path, LiveView, :action, options`.
-    pub(super) fn live(&mut self, statement: &Expr, args: &[Arg], scope: &Scope) {
+    pub fn live(&mut self, statement: &Expr, args: &[Arg], scope: &Scope) {
         let (positional, mut pairs) = split(args);
         let (view, action) = match positional.as_slice() {
             [_, view] => (*view, None),
@@ -150,7 +150,7 @@ impl Evaluator<'_> {
     }
 
     /// `forward path, Plug, plug_options, router_options`.
-    pub(super) fn forward(&mut self, statement: &Expr, args: &[Arg], scope: &Scope) {
+    pub fn forward(&mut self, statement: &Expr, args: &[Arg], scope: &Scope) {
         let (positional, pairs) = split(args);
         let Some(plug) = positional.get(1) else {
             return self.unresolved(statement, "forward takes a path and a plug", scope);

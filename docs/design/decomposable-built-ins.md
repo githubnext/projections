@@ -261,7 +261,7 @@ the `graph` renderer's architecture layout without forking it.
 | `rails-schema`               | Rust (`ruby-support`)                      | Ruby reader, SQL reader, schema model → tables, columns, relations                                            | L      |
 | `rails-routes`               | Rust (`ruby-support`)                      | Ruby reader, mapper/resource/scope model, routing DSL → files, evaluate, entities                             | done   |
 | `mix-dependencies`           | Rust (`elixir-support`)                    | term/manifest readers → apps, dependencies                                                                    | M      |
-| `phoenix-routes`             | Rust (`elixir-support`)                    | Elixir reader, router model → scopes, pipelines, routes                                                       | M      |
+| `phoenix-routes`             | Rust (`elixir-support`)                    | Elixir reader, router model, router DSL → files, evaluate, entities                                           | done   |
 | `ecto-schema`                | Rust (`elixir-support`)                    | Elixir reader, schema and migration model → schemas, migrations                                               | L      |
 | `swift-public-api`           | Rust (`swift-support`)                     | symbol-graph model → modules, declarations                                                                    | M      |
 | `swift-package-dependencies` | Rust (`swift-support`)                     | manifest and pin readers → graph                                                                              | M      |
@@ -333,7 +333,8 @@ core instead of each inventing one.
    `mix-dependencies`. Routes come first because conventions matter most there
    (house route helpers and scopes). `rails-routes` was first: its library is
    the `rails-routing` crate, whose routing DSL a team adds its helpers to, on
-   `ruby-support`'s reader, which it re-exports.
+   `ruby-support`'s reader, which it re-exports. `phoenix-routes` followed the
+   same way, as the `phoenix-routing` crate on `elixir-support`'s reader.
 5. **Large renderers.** `graph` (architecture and dependency layouts), `api`,
    `database`, `dependency-injection` and `github-actions` move their models and
    passes into SDK exports.

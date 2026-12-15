@@ -20,6 +20,7 @@ with its code, README, fixtures and any ecosystem helper together:
 | `go-support/` | The toolchain runner for the Go extractors, whose programs are in the Go SDK ([Go support](go-support/README.md)) |
 | `rails-routing/` | The core of `rails-routes`, its routing DSL evaluator and passes, public so a team adds its own routing helpers ([Rails routing](rails-routing/README.md)) |
 | `ruby-support/` | The reader for declarative Ruby and ActiveSupport's inflections that `rails-schema` and `rails-routes` share ([Ruby support](ruby-support/README.md)) |
+| `phoenix-routing/` | The core of `phoenix-routes`, its router DSL evaluator and passes, public so a team adds its own routing macros ([Phoenix routing](phoenix-routing/README.md)) |
 | `elixir-support/` | The reader for Elixir source that `phoenix-routes` and `ecto-schema` share ([Elixir support](elixir-support/README.md)) |
 | `swift-support/` | The Swift lexer, package manifest readers and `Package.resolved` shared by the Swift extractors ([Swift support](swift-support/README.md)) |
 

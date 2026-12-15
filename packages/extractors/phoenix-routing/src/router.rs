@@ -4,7 +4,9 @@
 //! Phoenix's order, and `live` and `forward` route to their modules. Anything
 //! that needs the compiled application is listed as unresolved, never guessed.
 
-use projections_extractor_elixir_support::{Arg, Block, Expr, Kind};
+use projections_extractor_elixir_support::{Arg, Block, Expr, Kind, parse};
+
+pub use dsl::{Dsl, Invocation, Macro};
 
 /// What a route reaches.
 #[derive(Clone, Debug, PartialEq)]
@@ -82,9 +84,10 @@ pub struct Router {
     pub unresolved: Vec<Unresolved>,
 }
 
-/// The state a scope gives the routes inside it.
+/// The state a scope gives the routes inside it: its path, alias, helper prefix, pipelines, hosts, options, conditions
+/// and live session.
 #[derive(Clone, Default)]
-struct Scope {
+pub struct Scope {
     path: Vec<String>,
     alias: Vec<String>,
     r#as: Vec<String>,
@@ -97,27 +100,8 @@ struct Scope {
     bindings: Vec<(String, String)>,
 }
 
-const VERBS: [&str; 9] = ["get", "post", "put", "patch", "delete", "options", "connect", "trace", "head"];
 /// A resource's actions, in the order Phoenix adds their routes.
 const ACTIONS: [&str; 7] = ["index", "edit", "new", "show", "create", "update", "delete"];
-/// Module-level declarations that define no routes.
-const QUIET: [&str; 14] = [
-    "use",
-    "import",
-    "alias",
-    "require",
-    "def",
-    "defp",
-    "defmacro",
-    "defmacrop",
-    "defdelegate",
-    "defstruct",
-    "defoverridable",
-    "defmodule",
-    "defguard",
-    "defguardp",
-];
-
 /// `MyAppWeb.UserController` to `user`, as `Phoenix.Naming.resource_name` names a resource.
 pub fn resource_name(module: &str, suffix: &str) -> String {
     let last = module.rsplit('.').next().unwrap_or(module);
@@ -191,13 +175,16 @@ fn keywords(pairs: &[(&str, &Expr)]) -> String {
         .join(", ")
 }
 
-struct Evaluator<'a> {
+/// Evaluates a router module's body with a router DSL ([`Dsl`]): what a DSL [`Macro`] works with.
+pub struct Evaluator<'a> {
     path: &'a str,
     router: Router,
+    dsl: &'a Dsl,
 }
 
 impl Evaluator<'_> {
-    fn unresolved(&mut self, expr: &Expr, reason: impl Into<String>, scope: &Scope) {
+    /// Records `expr` as a declaration whose routes aren't expanded, for `reason`, under `scope`'s conditions.
+    pub fn unresolved(&mut self, expr: &Expr, reason: impl Into<String>, scope: &Scope) {
         self.router.unresolved.push(Unresolved {
             text: expr.text.clone(),
             reason: reason.into(),
@@ -207,13 +194,16 @@ impl Evaluator<'_> {
         });
     }
 
-    fn body(&mut self, body: &[Expr], scope: &mut Scope) {
+    /// Evaluates the statements `body` in `scope`, which a `pipe_through` among them adds to.
+    pub fn body(&mut self, body: &[Expr], scope: &mut Scope) {
         for statement in body {
             self.statement(statement, scope);
         }
     }
 
-    fn statement(&mut self, statement: &Expr, scope: &mut Scope) {
+    /// Evaluates one statement as the DSL's macro of its name does: one the DSL lacks is evaluated as another
+    /// library's macro ([`Evaluator::unknown`]).
+    pub fn statement(&mut self, statement: &Expr, scope: &mut Scope) {
         if matches!(statement.kind, Kind::Attribute { .. }) {
             return;
         }
@@ -221,63 +211,53 @@ impl Evaluator<'_> {
             self.unresolved(statement, "Elixir the routes reader doesn't evaluate", scope);
             return;
         };
-        match name {
-            "pipeline" => self.pipeline(statement, args, block, scope),
-            "pipe_through" => match args {
-                [Arg::Positional(pipes)] => match pipelines(pipes) {
-                    Some(pipes) => scope.pipes.extend(pipes),
-                    None => self.unresolved(statement, "the pipelines are computed", scope),
-                },
-                _ => self.unresolved(statement, "pipe_through takes one pipeline or a list of them", scope),
-            },
-            "scope" => self.scope(statement, args, block, scope),
-            "live_session" => self.live_session(statement, args, block, scope),
-            "resources" => self.resources(statement, args, block, scope),
-            "live" => self.live(statement, args, scope),
-            "forward" => self.forward(statement, args, scope),
-            "match" => match args.first() {
-                Some(Arg::Positional(verb)) => match verb.atom() {
-                    Some(atom) => {
-                        let verb = if atom == "*" { "ANY".to_owned() } else { atom.to_uppercase() };
-                        self.route(statement, &verb, &args[1..], scope);
-                    }
-                    None => self.unresolved(statement, "the verb is computed", scope),
-                },
-                _ => self.unresolved(statement, "match takes a verb, a path, a plug and its options", scope),
-            },
-            verb if VERBS.contains(&verb) => self.route(statement, &verb.to_uppercase(), args, scope),
-            "if" | "unless" => self.condition(statement, name, args, block, scope),
-            "for" if block.is_some() && loops::literal_loop(args).is_some() => {
-                let (variable, values) = loops::literal_loop(args).unwrap();
-                for value in values {
-                    let mut inner = scope.clone();
-                    inner.bindings.push((variable.clone(), value));
-                    self.body(&block.unwrap().body, &mut inner);
-                }
-            }
-            "plug" => self.unresolved(statement, "a plug outside a pipeline", scope),
-            _ if QUIET.contains(&name) => {}
-            _ => match block {
-                // Another macro's block, such as a feature flag's: its routes are listed with the macro as their
-                // condition, since whether and how it includes them depends on the macro.
-                Some(block) => {
-                    let head = statement.text.lines().next().unwrap_or_default().trim();
-                    let head = head.strip_suffix(" do").unwrap_or(head);
-                    let mut inner = scope.clone();
-                    inner.conditions.push(format!("within {head}"));
-                    self.body(&block.body, &mut inner);
-                    for (section, body) in &block.sections {
-                        let mut inner = scope.clone();
-                        inner.conditions.push(format!("within {head} {section}"));
-                        self.body(body, &mut inner);
-                    }
-                }
-                None => self.unresolved(statement, format!("`{name}` isn't part of Phoenix's router"), scope),
-            },
+        let invocation = Invocation {
+            statement,
+            name,
+            args,
+            block,
+        };
+        match self.dsl.get(name).cloned() {
+            Some(evaluate) => (evaluate.evaluate)(self, &invocation, scope),
+            None => self.unknown(&invocation, scope),
         }
     }
 
-    fn condition(&mut self, statement: &Expr, name: &str, args: &[Arg], block: Option<&Block>, scope: &Scope) {
+    /// Another library's macro, which the router DSL doesn't know: with a block (such as a feature flag's), its routes
+    /// are listed with the macro as their condition, since whether and how it includes them depends on the macro;
+    /// without one, it is listed as unresolved.
+    pub fn unknown(&mut self, invocation: &Invocation, scope: &Scope) {
+        let (statement, name) = (invocation.statement, invocation.name);
+        match invocation.block {
+            Some(block) => {
+                let head = statement.text.lines().next().unwrap_or_default().trim();
+                let head = head.strip_suffix(" do").unwrap_or(head);
+                let mut inner = scope.clone();
+                inner.conditions.push(format!("within {head}"));
+                self.body(&block.body, &mut inner);
+                for (section, body) in &block.sections {
+                    let mut inner = scope.clone();
+                    inner.conditions.push(format!("within {head} {section}"));
+                    self.body(body, &mut inner);
+                }
+            }
+            None => self.unresolved(statement, format!("`{name}` isn't part of Phoenix's router"), scope),
+        }
+    }
+
+    /// Evaluates `elixir`, router DSL that `statement` stands for, in `scope`, as if it were written at `statement`'s
+    /// line: every expression it holds, however many lines it spans, gives that line as its evidence. How a house
+    /// macro says which Phoenix routes it draws.
+    pub fn expand(&mut self, statement: &Expr, elixir: &str, scope: &mut Scope) -> anyhow::Result<()> {
+        let mut body = parse(elixir, self.path)?;
+        for expr in &mut body {
+            at_line(expr, statement.line);
+        }
+        self.body(&body, scope);
+        Ok(())
+    }
+
+    pub(crate) fn condition(&mut self, statement: &Expr, name: &str, args: &[Arg], block: Option<&Block>, scope: &Scope) {
         let (Some(Arg::Positional(test)), Some(block)) = (args.first(), block) else {
             self.unresolved(statement, format!("`{name}` without a block"), scope);
             return;
@@ -293,7 +273,7 @@ impl Evaluator<'_> {
         }
     }
 
-    fn pipeline(&mut self, statement: &Expr, args: &[Arg], block: Option<&Block>, scope: &Scope) {
+    pub(crate) fn pipeline(&mut self, statement: &Expr, args: &[Arg], block: Option<&Block>, scope: &Scope) {
         let (Some(name), Some(block)) = (args.first().and_then(positional_atom), block) else {
             self.unresolved(statement, "a pipeline is a name and a block of plugs", scope);
             return;
@@ -350,6 +330,11 @@ fn is_router(body: &[Expr]) -> bool {
 
 /// The routers `statements` (a file's) define: each module that uses `Phoenix.Router`, at any depth.
 pub fn routers(statements: &[Expr], path: &str) -> Vec<Router> {
+    routers_with(statements, path, &Dsl::phoenix())
+}
+
+/// The routers `statements` (a file's) define, evaluated with `dsl`.
+pub fn routers_with(statements: &[Expr], path: &str, dsl: &Dsl) -> Vec<Router> {
     let mut found = vec![];
     for statement in statements {
         let Some(("defmodule", [Arg::Positional(name), ..], Some(block))) = statement.local_call() else {
@@ -362,16 +347,59 @@ pub fn routers(statements: &[Expr], path: &str) -> Vec<Router> {
                     module: name.alias().map_or_else(|| name.compact(), str::to_owned),
                     ..Router::default()
                 },
+                dsl,
             };
             evaluator.body(&block.body, &mut Scope::default());
             found.push(evaluator.router);
         } else {
-            found.extend(routers(&block.body, path));
+            found.extend(routers_with(&block.body, path, dsl));
         }
     }
     found
 }
 
+/// Places `expr`, and everything in it, at `line`.
+fn at_line(expr: &mut Expr, line: usize) {
+    expr.line = line;
+    let args = |args: &mut Vec<Arg>| {
+        for arg in args {
+            match arg {
+                Arg::Positional(value) | Arg::Pair(_, value) => at_line(value, line),
+            }
+        }
+    };
+    match &mut expr.kind {
+        Kind::Attribute { value: Some(value), .. } => at_line(value, line),
+        Kind::List(items) | Kind::Tuple(items) => args(items),
+        Kind::Map { r#struct, entries } => {
+            if let Some(r#struct) = r#struct {
+                at_line(r#struct, line);
+            }
+            args(entries);
+        }
+        Kind::Call(call) => {
+            if let Some(receiver) = &mut call.receiver {
+                at_line(receiver, line);
+            }
+            args(&mut call.args);
+            if let Some(block) = &mut call.block {
+                block.body.iter_mut().for_each(|inner| at_line(inner, line));
+                for (_, section) in &mut block.sections {
+                    section.iter_mut().for_each(|inner| at_line(inner, line));
+                }
+            }
+        }
+        Kind::Binary { left, right, .. } => {
+            at_line(left, line);
+            at_line(right, line);
+        }
+        Kind::Unary { operand, .. } => at_line(operand, line),
+        Kind::Fn(clauses) => clauses.iter_mut().for_each(|inner| at_line(inner, line)),
+        _ => {}
+    }
+}
+
+mod dsl;
 mod loops;
 mod pipelines;
 mod resources;

@@ -4,7 +4,8 @@ use super::{Evaluator, LiveSession, Scope, pairs_of, positional_atom, segments, 
 use projections_extractor_elixir_support::{Arg, Block, Expr};
 
 impl Evaluator<'_> {
-    pub(super) fn scope(&mut self, statement: &Expr, args: &[Arg], block: Option<&Block>, outer: &Scope) {
+    /// `scope "/path", Alias, options do … end`: its block, evaluated in the scope it opens.
+    pub fn scope(&mut self, statement: &Expr, args: &[Arg], block: Option<&Block>, outer: &Scope) {
         let Some(block) = block else {
             self.unresolved(statement, "a scope without a block", outer);
             return;
@@ -76,7 +77,8 @@ impl Evaluator<'_> {
         self.body(&block.body, &mut scope);
     }
 
-    pub(super) fn live_session(&mut self, statement: &Expr, args: &[Arg], block: Option<&Block>, outer: &Scope) {
+    /// `live_session :name, options do … end`: its block's LiveView routes, in the session.
+    pub fn live_session(&mut self, statement: &Expr, args: &[Arg], block: Option<&Block>, outer: &Scope) {
         let (Some(name), Some(block)) = (args.first().and_then(positional_atom), block) else {
             self.unresolved(statement, "a live_session is a name, options and a block", outer);
             return;

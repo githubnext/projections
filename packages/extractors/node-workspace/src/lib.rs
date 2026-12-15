@@ -95,7 +95,7 @@ impl<'c> Dependencies<'c> {
     /// the revision doesn't have it.
     fn read_text(&self, name: &str) -> Result<Option<String>> {
         let file = format!("{}{name}", self.base);
-        if self.cx.files()?.iter().any(|present| *present == file) {
+        if self.cx.files()?.contains(&file) {
             Ok(Some(without_bom(&self.cx.read_source(&file)?).to_owned()))
         } else {
             Ok(None)

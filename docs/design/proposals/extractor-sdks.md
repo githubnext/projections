@@ -386,11 +386,11 @@ changes the recommendation for constants, messages and weights.
 **One runner, a driver per SDK.** Each SDK ships a small driver program (about
 150 lines) that reads `{"family": "…", "case": {…}}` on stdin and writes
 `{"value": …}` or `{"error": "…"}` on stdout. One runner,
-`tools test sdk-conformance`, runs every case of every family through every
-SDK's driver, so a new SDK proves conformance by adding a driver, never by
-copying cases. This is the pattern `extractor-helpers.test.mjs` already uses for
-TypeScript and Python, made general. An SDK may also run the cases in process
-for a fast loop, as Go does.
+`tools test sdk-conformance`, runs every case of the families each SDK's tiers
+cover (see below) through its driver, so a new SDK proves conformance by adding
+a driver, never by copying cases. This is the pattern
+`extractor-helpers.test.mjs` already uses for TypeScript and Python, made
+general. An SDK may also run the cases in process for a fast loop, as Go does.
 
 **Families**, in `packages/schemas/fixtures/sdk/`, each with its expected
 outputs:
@@ -420,7 +420,10 @@ removed.
 **Tiers.** The families group into tiers an SDK passes whole: **core**
 (`protocol`, `round-trip`, `contract`, `failures`, `files`, `canonical`),
 **paths and processes**, **generated values**, **tokens**, and **decomposition**
-(`composition`, `preservation`). An SDK ships when it passes core. A built-in's
+(`composition`, `preservation`). An SDK declares the tiers it implements in
+`.sdks/<language>.yaml`, and the runner runs those tiers' families whole, with
+core always required; a tier it doesn't declare is a gap in the concept table,
+not a list of failing cases. An SDK ships when it passes core. A built-in's
 library may live in an SDK only once that SDK passes decomposition, and paths
 and processes if the library runs tools.
 
@@ -566,19 +569,26 @@ static Pass LarkspurModules() => new("larkspur-modules", collection =>
 });
 ```
 
-Its definition runs it with the repository's own .NET, restored beforehand by a
-prepare step, since extractors run without the network:
+A prepare step in the repository's environment file builds it
+(`{"id": "larkspur-projections", "run": ["dotnet", "build", "-c", "Release", "tools/Larkspur.Projections"], "key": ["tools/Larkspur.Projections/**"]}`),
+since extractors run without the network and the protocol's stdout must hold
+only the extraction: `dotnet run` would build first, and MSBuild's output could
+reach stdout before the SDK's entry point controls it. The definition then runs
+the built assembly directly, with the repository's own .NET:
 
 ```json
 {
   "id": "services",
   "extractor": {
-    "command": ["dotnet", "run", "--no-restore", "-c", "Release", "--project", "tools/Larkspur.Projections"],
+    "command": ["dotnet", "tools/Larkspur.Projections/bin/Release/net8.0/Larkspur.Projections.dll"],
     "sources": ["tools/Larkspur.Projections"]
   },
   "renderer": "dependency-injection",
   "inputs": {"project": "src/Billing.Api/Billing.Api.csproj"},
-  "execution": {"environment": ["HOME", "DOTNET_ROOT", "NUGET_PACKAGES"]}
+  "execution": {
+    "environment": ["HOME", "DOTNET_ROOT", "NUGET_PACKAGES"],
+    "prepare": ["larkspur-projections"]
+  }
 }
 ```
 
@@ -626,13 +636,18 @@ into it without a change in what they report:
 | `conformanceEvidence` | (c): a test case uses the composition through the library's import, in code a test case runs |
 
 Each adapter reads source without the language's toolchain, so
-`tools check --fast` stays fast and runs on machines without .NET or a JDK. For
-C#, references come from the project file's XML (`ProjectReference`,
-`PackageReference`), which is exact; `using` directives and test attributes
-(`[Fact]`, `[Theory]`, `[Test]`) come from a small lexer that skips comments and
-strings, as the Rust and Go adapters do. Where the lexer can't be exact, the
-SDK's own test job adds the exact check with its compiler, and the gate checks
-that the test exists.
+`tools check --fast` stays fast and runs on machines without .NET or a JDK. That
+makes it an approximation where the build evaluates more than the files say. For
+C#, the adapter reads the project file's `ProjectReference` and
+`PackageReference` items, and `using` directives and test attributes (`[Fact]`,
+`[Theory]`, `[Test]`) with a small lexer that skips comments and strings, as the
+Rust and Go adapters do. MSBuild can add references through
+`Directory.Build.props`, targets and imports, under properties and conditions,
+so the project file alone isn't the reference set. The .NET job therefore also
+checks the references MSBuild evaluates for each entry project
+(`dotnet msbuild -getItem:ProjectReference -getItem:PackageReference`) against
+the same allowed list, and the gate checks that this test exists. Each later
+language's job does the same with its build tool's evaluated dependencies.
 
 ### Libraries already shipped in Rust
 
@@ -979,19 +994,23 @@ models Django built, abstract bases included.
 
 ### Dependency injection
 
-The container has already run every registration, so whatever a team's helpers
-register is in the facts, and the common conventions (an attribute or annotation
-that puts a service in a module, a factory known to depend on a service) are
-tier 1. What a team means by a decorator, a keyed resolution rule or a factory
+For `dotnet-di`, `spring-di` and `nestjs-di`, the container has already run
+every registration, so whatever a team's helpers register is in the facts, and
+the common conventions (an attribute or annotation that puts a service in a
+module, a factory known to depend on a service) are tier 1. `effect-di` is
+different: it reads the project's syntax and types with its compiler and runs
+nothing, so wiring behind runtime branches or layers that functions build is
+missing from its facts, as its README says, and conventions there are more often
+code. What a team means by a decorator, a keyed resolution rule or a factory
 that builds several services is code, so tier 3 is more common here than
 anywhere else.
 
-| Built-in    | Tiers   | Existing                            | Tier 3                                                                   |
-| ----------- | ------- | ----------------------------------- | ------------------------------------------------------------------------ |
-| `dotnet-di` | 1, 2, 3 | none                                | factories and decorators; C#. The Extending example's modules are tier 1 |
-| `spring-di` | 1, 2, 3 | `profiles`, `properties`, `include` | custom conditions and factory beans; Java                                |
-| `nestjs-di` | 1, 2, 3 | none                                | dynamic modules; TypeScript, whose SDK exists                            |
-| `effect-di` | 1, 2, 3 | none                                | layers built by functions of the team's own; TypeScript                  |
+| Built-in    | Tiers   | Existing                            | Tier 3                                                                              |
+| ----------- | ------- | ----------------------------------- | ----------------------------------------------------------------------------------- |
+| `dotnet-di` | 1, 2, 3 | none                                | factories and decorators; C#. The Extending example's modules are tier 1            |
+| `spring-di` | 1, 2, 3 | `profiles`, `properties`, `include` | custom conditions and factory beans; Java                                           |
+| `nestjs-di` | 1, 2, 3 | none                                | dynamic modules; TypeScript, whose SDK exists                                       |
+| `effect-di` | 1, 2, 3 | none                                | layers its static analysis can't see, built by the team's own functions; TypeScript |
 
 ### Request flows
 
@@ -1068,8 +1087,10 @@ transform("schema", mark_pci)
 - **It can't change what the built-in finds.** A new entry point that reach
   should follow, a custom kind whose references should be drawn, or a naming
   strategy that changes physical table names all happen inside the passes.
-- **Bounds.** Upstream extractions are capped at 8 MiB each and eight per
-  definition.
+- **Bounds.** At most eight upstream extractions, each held to the downstream
+  definition's `execution.maxOutputBytes` and `maxEntities` (64 MiB and 50,000
+  entities by default, up to 128 MiB and 250,000). The composition design's "8
+  MiB per extraction" predates those limits.
 - **Trust.** It is a custom extractor, so it needs `--trust`, which tiers 1 and
   2 of [conventions](#conventions-in-three-tiers) don't.
 
@@ -1120,8 +1141,11 @@ Checks:
 
 - `tools generated` reports nothing stale, and `tools fix` regenerates
   everything without a toolchain.
-- `tools test sdk-conformance` passes for all four SDKs, and `gaps.json` has no
-  more entries than `notApplicable` and the Rust exemptions have today.
+- `tools test sdk-conformance` passes, for each of the four SDKs, the families
+  of the tiers it declares: Rust, Go and TypeScript every tier they implement
+  today, and Python core and tokens (it has no generated values, processes or
+  passes, which phase 0 doesn't add). `gaps.json` has no more entries than
+  `notApplicable` and the Rust exemptions have today.
 - `extractor-sdks.test.mjs` passes against the generated table.
 - `check-built-ins.test.mjs` passes unchanged.
 

@@ -27,6 +27,9 @@ const AnalysisText = "`go/types` exported package-level declarations, method set
 // each declaration, a `contains` relationship from each to its parent, and metadata naming the ecosystem and the
 // analysis. An Analysis serves one Run.
 func Run(analysis *Analysis, root string, options Options, passes Passes) (extractor.Extraction, error) {
+	if err := passes.Check(); err != nil {
+		return extractor.Extraction{}, err
+	}
 	if analysis.used {
 		return extractor.Extraction{}, fmt.Errorf("this Analysis already served a Run: call Analyze again for another composition")
 	}
@@ -101,6 +104,11 @@ func Extract(request *extractor.Request, compose func(Options) Passes, visitors 
 	if err != nil {
 		return extractor.Extraction{}, err
 	}
+	// The composition is checked before the module loads, so its own failure comes first.
+	passes := compose(options)
+	if err := passes.Check(); err != nil {
+		return extractor.Extraction{}, err
+	}
 	absent := extractor.Extraction{Schema: Schema, Metadata: map[string]any{"ecosystem": Ecosystem}}
 	manifest := "go.mod"
 	if options.Module != "" {
@@ -136,7 +144,7 @@ func Extract(request *extractor.Request, compose func(Options) Passes, visitors 
 	if err != nil {
 		return extractor.Extraction{}, err
 	}
-	return Run(analysis, directory, options, compose(options))
+	return Run(analysis, directory, options, passes)
 }
 
 // presentPatterns are the patterns whose directories the revision has, as written. `./pkg/...` and `./pkg` name a

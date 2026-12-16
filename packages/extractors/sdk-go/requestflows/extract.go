@@ -30,6 +30,9 @@ var Limitations = []string{
 // extraction: its items, and metadata naming the module, the router libraries, what each entry point reaches and the
 // limitations. An Analysis serves one Run, since passes such as FlagChecks mark it.
 func Run(analysis *Analysis, root string, options Options, passes Passes) (extractor.Extraction, error) {
+	if err := passes.Check(); err != nil {
+		return extractor.Extraction{}, err
+	}
 	if analysis.used {
 		return extractor.Extraction{}, fmt.Errorf("this Analysis already served a Run: call Analyze again for another composition")
 	}
@@ -111,6 +114,11 @@ func Extract(request *extractor.Request, compose func(Options) Passes, visitors 
 	if err != nil {
 		return extractor.Extraction{}, err
 	}
+	// The composition is checked before the module loads, so its own failure comes first.
+	passes := compose(options)
+	if err := passes.Check(); err != nil {
+		return extractor.Extraction{}, err
+	}
 	absent := extractor.Extraction{Schema: Schema, Metadata: map[string]any{"ecosystem": "go", "limitations": Limitations}}
 	manifest := "go.mod"
 	if options.Module != "" {
@@ -168,7 +176,7 @@ func Extract(request *extractor.Request, compose func(Options) Passes, visitors 
 	if err != nil {
 		return extractor.Extraction{}, err
 	}
-	return Run(analysis, directory, options, compose(options))
+	return Run(analysis, directory, options, passes)
 }
 
 // Main runs a composition as an extractor process: it reads the request on stdin and writes the extraction on stdout

@@ -17,6 +17,8 @@ use crate::{
     snapshot,
 };
 
+mod pages;
+
 #[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum Theme {
     Light,
@@ -505,23 +507,7 @@ fn check_drawing(png: &Png, comparison: bool) -> Result<()> {
 /// Fails before any extraction when `--png` can't be written or drawn.
 /// `comparison` is unknown for a saved document until it is read.
 pub(super) fn ready_to_draw(png: &Png, comparison: Option<bool>) -> Result<()> {
-    let pages = [("--html", &png.html), ("--pr-artifact", &png.pr_artifact)];
-    for (flag, path) in pages {
-        let Some(path) = path else { continue };
-        ensure!(
-            std::fs::symlink_metadata(path).is_err(),
-            "{} already exists; {flag} never overwrites files",
-            path.display()
-        );
-        ensure!(
-            png.images().iter().all(|(_, image)| image != path) && ![&png.frames, &png.apng].contains(&&Some(path.clone())),
-            "{flag} and the image need different paths"
-        );
-    }
-    ensure!(
-        png.html.is_none() || png.html != png.pr_artifact,
-        "--html and --pr-artifact need different paths"
-    );
+    pages::ready(png)?;
     let images: Vec<PathBuf> = png
         .images()
         .into_iter()

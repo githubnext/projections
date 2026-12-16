@@ -1715,9 +1715,21 @@ name = "projections-extractor-command-output"
 version = "0.7.0"
 dependencies = [
  "anyhow",
+ "projections-extractor-command-results",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-command-results"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
  "projections-extractor-sdk",
  "regex",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2103,12 +2115,24 @@ dependencies = [
 ]
 
 [[package]]
-name = "projections-extractor-openrewrite-data-tables"
+name = "projections-extractor-openrewrite"
 version = "0.7.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
  "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-openrewrite-data-tables"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-openrewrite",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2275,12 +2299,25 @@ dependencies = [
 ]
 
 [[package]]
-name = "projections-extractor-repository-map"
+name = "projections-extractor-repository-layout"
 version = "0.7.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
+ "regex",
  "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-repository-map"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-repository-layout",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2311,7 +2348,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "projections-extractor-scip-file-references"
+name = "projections-extractor-scip"
 version = "0.7.0"
 dependencies = [
  "anyhow",
@@ -2319,6 +2356,20 @@ dependencies = [
  "protobuf",
  "scip",
  "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-scip-file-references"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-scip",
+ "projections-extractor-sdk",
+ "protobuf",
+ "scip",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2457,14 +2508,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-tetragon"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "regex",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-tetragon-policies"
 version = "0.7.0"
 dependencies = [
  "anyhow",
  "projections-engine",
  "projections-extractor-sdk",
- "regex",
+ "projections-extractor-tetragon",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]

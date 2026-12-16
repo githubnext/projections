@@ -167,6 +167,12 @@ export function RendererPane(props: RendererPaneProps) {
     state: loadingLifecycle,
     activities: {
       frames: ({count}, context) => {
+        // A hidden page draws nothing and runs no frames: there's nothing to wait for.
+        const view = globalThis.document
+        if (view.visibilityState === 'hidden') {
+          context.send({type: 'presented'})
+          return () => undefined
+        }
         // The first frame is the one the revealed frame is first shown in; `presented` comes in the frame after `count`
         // of them, so the status leaves no sooner than after they're painted.
         let left = count
@@ -179,8 +185,15 @@ export function RendererPane(props: RendererPaneProps) {
           left -= 1
           handle = requestAnimationFrame(tick)
         }
+        const hidden = () => {
+          if (view.visibilityState === 'hidden') context.send({type: 'presented'})
+        }
+        view.addEventListener('visibilitychange', hidden)
         handle = requestAnimationFrame(tick)
-        return () => cancelAnimationFrame(handle)
+        return () => {
+          cancelAnimationFrame(handle)
+          view.removeEventListener('visibilitychange', hidden)
+        }
       },
     },
   })

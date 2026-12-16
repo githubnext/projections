@@ -35,7 +35,10 @@ export type PaneLifecycleState =
 export type PaneLifecycleEvent =
   | {readonly type: 'ready'; readonly capabilities: RendererCapabilities}
   | {readonly type: 'revealed'}
-  /** The revealed frame has been shown for `revealPresentFrames` of the host's frames, or `revealPresentFallbackMs`. */
+  /**
+   * The revealed frame has been shown for `revealPresentFrames` of the host's frames, the page is hidden, or
+   * `revealPresentFallbackMs` has passed.
+   */
   | {readonly type: 'presented'}
   | {readonly type: 'failed'; readonly message: string}
   /** The renderer acknowledged painting `progress` of the document `init`, at its frame's `size` when it says. */
@@ -210,7 +213,7 @@ export const paneLifecycle = defineMachine<PaneLifecycleState, PaneLifecycleEven
         reinit,
         reloaded: () => loadingLifecycle,
       },
-      // A page that runs no frames (a hidden one) presents nothing either: the fallback ends the wait.
+      // The fallback ends the wait on a page that runs no frames, which presents nothing either.
       activities: () => [
         {type: 'frames', key: 'present', count: revealPresentFrames},
         after('present-fallback', revealPresentFallbackMs, {type: 'presented'}),

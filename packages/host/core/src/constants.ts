@@ -148,8 +148,11 @@ export const keptRendererErrors = 5
  */
 export const revealPresentFrames = 2
 
-/** How long, ms, a shown frame waits for those frames before its status leaves anyway: a hidden page runs none. */
-export const revealPresentFallbackMs = 500
+/**
+ * How long, ms, a revealed frame waits for those frames before its status leaves anyway: a safety net for a page that
+ * runs no frames while it's visible. (A hidden page doesn't wait.) Long, since a busy page's frames can be slow.
+ */
+export const revealPresentFallbackMs = 5000
 
 // playback.ts
 

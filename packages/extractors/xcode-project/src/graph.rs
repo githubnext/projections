@@ -41,6 +41,8 @@ pub fn build(targets: &[Target], pins: &[Pin], projects: &[String], imports: boo
             modules.entry(module.as_str()).or_default().push(target);
         }
     }
+    // Only targets drawn are ends of a relationship: a pass may leave out a target another depends on or links.
+    let drawn: BTreeSet<&str> = targets.iter().map(|target| target.id.as_str()).collect();
     let mut entities = Vec::new();
     let mut relationships = Vec::new();
     let mut unresolved = Vec::new();
@@ -85,7 +87,7 @@ pub fn build(targets: &[Target], pins: &[Pin], projects: &[String], imports: boo
             }
         }
         entities.push(entity(target, &projects[target.project], imports.then_some(other)));
-        for (to, link) in links.into_iter().filter(|(to, _)| to != &target.id) {
+        for (to, link) in links.into_iter().filter(|(to, _)| to != &target.id && drawn.contains(to.as_str())) {
             relationships.push(relationship(&target.id, &to, &link, imports));
         }
         for (product, (to, imported)) in products {

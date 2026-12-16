@@ -122,6 +122,29 @@ fn a_teams_conventions_compose_on_the_built_in() {
 }
 
 #[test]
+fn leaving_out_a_target_another_depends_on_leaves_out_what_points_to_it() {
+    let without_kit = Pass::new("without-kit", |xcode| {
+        xcode.targets.retain(|target| target.name != "HarborKit");
+        Ok(())
+    });
+    let extended = collect(defaults().after(PASS_TARGETS, [without_kit])).unwrap();
+    let kit = target("HarborKit");
+    assert!(!by_id(&extended, "entities").contains_key(&kit));
+    for relationship in by_id(&extended, "relationships").values() {
+        assert!(
+            relationship["from"] != kit.as_str() && relationship["to"] != kit.as_str(),
+            "{relationship}"
+        );
+    }
+    // Harbor still draws its other relationships.
+    assert!(
+        by_id(&extended, "relationships")
+            .values()
+            .any(|relationship| relationship["from"] == target("Harbor").as_str())
+    );
+}
+
+#[test]
 fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
     let error = collect(defaults().after("schemes", [ours()])).unwrap_err().to_string();
     assert!(

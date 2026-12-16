@@ -36,7 +36,7 @@ Projections 0.7.0 makes twenty-one more built-in extractors composable: each is 
 
 ### For renderer authors in 0.7.0
 
-Upgrade `@githubnext/projections-sdk` to `https://github.com/githubnext/projections/releases/download/v0.7.0-rc.4/githubnext-projections-sdk-0.7.0-rc.4.tgz` together with the 0.7.0-rc.4 CLI.
+Upgrade `@githubnext/projections-sdk` to `https://github.com/githubnext/projections/releases/download/v0.7.0/githubnext-projections-sdk-0.7.0.tgz` together with the 0.7.0 CLI.
 
 - **Renderers can report their content's own width** (#1059): the optional `width` message (`client.width(px)`, the kit's `useContentWidth`) reports the frame width that draws the content whole at its own size, so an image that hugs its content is as wide as it. The kit's `useFitScale` sends it; renderers whose content fills whatever width they are given don't.
 - **Nothing derives a word's case from its text** (#1030). A lint rule, `words/no-derived-casing`, reports raising a string's first letter (`text.charAt(0).toUpperCase()`, `text[0]?.toUpperCase()`, a `replace` of `/^./` that raises it). Write a word as it starts a label: a literal, or a declared label. `MountOptions.subjectLabel` is `subjectNoun` as it starts a title (`Workflow`, for "Workflow not added yet"); without it, the kit's absent state starts with the noun as written. `AbsentDomain` takes it as `label`.

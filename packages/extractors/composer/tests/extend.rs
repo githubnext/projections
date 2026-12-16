@@ -151,6 +151,25 @@ fn a_pass_after_graph_draws_layers_and_marks_a_requirement_that_reaches_up() {
 }
 
 #[test]
+fn a_pass_before_graph_may_remove_locked_packages() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    monorepo(root);
+    // Leave the first locked package out: every index after it moves.
+    let unlock = Pass::new("unlock-checkout", |database: &mut Database| {
+        database.locks[0].lockfile.packages.remove(0);
+        Ok(())
+    });
+    let extraction = run(root, defaults().before(PASS_GRAPH, [unlock])).unwrap();
+    assert_eq!(find(&extraction, "entities", "package:psr%2Flog")["data"]["version"], "3.0.2");
+    assert!(
+        find(&extraction, "entities", "project:packages%2Forders")["data"]
+            .get("layer")
+            .is_none()
+    );
+}
+
+#[test]
 fn a_composition_naming_a_missing_pass_fails() {
     let directory = tempfile::tempdir().unwrap();
     monorepo(directory.path());

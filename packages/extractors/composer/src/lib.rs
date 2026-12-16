@@ -171,11 +171,15 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The graph pass: [`graph`] of the projects and lockfiles, with the metadata: the lockfiles read, the
+    /// The graph pass: [`graph`] of the projects and lockfiles (each [`Lock::reindex`]ed first), with the metadata: the lockfiles read, the
     /// requirements that resolved to nothing a lockfile locks, the [`LIMITATIONS`] and the manifests skipped.
     pub fn draw(&mut self) -> Result<()> {
         if !self.present {
             return Ok(());
+        }
+        // A pass before this one may have edited the lockfiles' packages or the projects.
+        for lock in &mut self.locks {
+            lock.reindex(&self.projects);
         }
         let graph = graph(&self.projects, &self.locks);
         let mut limitations: Vec<String> = LIMITATIONS.iter().map(|limitation| (*limitation).to_owned()).collect();

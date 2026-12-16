@@ -23,8 +23,24 @@ pub struct Lock {
 impl Lock {
     /// `lockfile`, the lockfile of `projects[project]`, with the project each package a path repository installs is.
     pub fn new(project: usize, lockfile: Lockfile, projects: &[Manifest]) -> Self {
-        let directory = &projects[project].directory;
-        let local = lockfile
+        let mut lock = Self {
+            project,
+            directory: String::new(),
+            lockfile,
+            local: vec![],
+            by_name: BTreeMap::new(),
+        };
+        lock.reindex(projects);
+        lock
+    }
+
+    /// Derives [`Lock::directory`], [`Lock::local`] and the name index again from the lockfile's packages and
+    /// `projects`, as [`Lock::new`] does: after a pass adds, removes or renames packages, or changes the projects. The
+    /// graph pass does it before drawing, so a pass before it needs no more than its edit.
+    pub fn reindex(&mut self, projects: &[Manifest]) {
+        let directory = &projects[self.project].directory;
+        self.local = self
+            .lockfile
             .packages
             .iter()
             .map(|package| {
@@ -32,19 +48,14 @@ impl Lock {
                 projects.iter().position(|candidate| candidate.directory == path)
             })
             .collect();
-        let by_name = lockfile
+        self.by_name = self
+            .lockfile
             .packages
             .iter()
             .enumerate()
             .map(|(index, package)| (package.name.clone(), index))
             .collect();
-        Self {
-            project,
-            directory: directory.clone(),
-            lockfile,
-            local,
-            by_name,
-        }
+        self.directory = directory.clone();
     }
 }
 

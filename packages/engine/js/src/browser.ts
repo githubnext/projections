@@ -8,6 +8,8 @@ import {createComparatorTransport, type ComparatorModuleOptions} from './compara
 export {EngineError, EngineTransportError, limits} from './transport.js'
 export type {WasmEngineOptions} from './wasm-transport.js'
 export type {ComparatorModuleOptions} from './comparator-transport.js'
+export {createJsEngine} from './js-transport.js'
+export type {JsEngineOptions, JsModuleFactory} from './js-transport.js'
 
 /**
  * Creates the engine in this thread from its WebAssembly build, for browsers and Node, with no Node APIs. Both

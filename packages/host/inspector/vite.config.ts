@@ -32,6 +32,11 @@ const assets = new Map([
     '/engine/default-comparator.wasm',
     {type: 'application/wasm', path: new URL(import.meta.resolve('@githubnext/projections-engine/default-comparator.wasm'))},
   ],
+  // The same modules as JavaScript, for a pull request artifact's page (`projections compare --pr-artifact`).
+  ...['engine.factory.js', 'default-comparator.factory.js'].map(
+    name =>
+      [`/engine/${name}`, {type: 'text/javascript', path: new URL(import.meta.resolve(`@githubnext/projections-engine/${name}`))}] as const,
+  ),
   // The comparator runtime's dedicated Worker; these modules import only each other.
   ...['worker-entry.js', 'execute.js', 'abi.js', 'constants/worker.js'].map(
     name => [`/comparator/${name}`, {type: 'text/javascript', path: new URL(name, comparatorDirectory)}] as const,

@@ -44,6 +44,10 @@ writeFileSync(
 copyFileSync(`${root}/${targetDirectory}/wasm32-unknown-unknown/release/projections_engine.wasm`, `${packageRoot}/artifacts/engine.wasm`)
 copyFileSync(`${root}/packages/comparators/default/dist/default-comparator.wasm`, `${packageRoot}/artifacts/default-comparator.wasm`)
 copyFileSync(`${root}/LICENSE`, `${packageRoot}/artifacts/LICENSE`)
+// The same modules as JavaScript, for pages that may run neither WebAssembly nor Workers (js-transport.ts).
+const {buildFactory} = await import('./js-engine.mjs')
+await buildFactory(`${packageRoot}/artifacts/engine.wasm`, `${packageRoot}/artifacts/engine.factory.js`)
+await buildFactory(`${packageRoot}/artifacts/default-comparator.wasm`, `${packageRoot}/artifacts/default-comparator.factory.js`)
 // The notices cover the CLI's dependencies on every release platform, not only this build host.
 const {crateNotices, noticeBuilds} = await import('../../../../tools/scripts/crate-notices.mjs')
 writeFileSync(

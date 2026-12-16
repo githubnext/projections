@@ -157,6 +157,8 @@ impl Drawing {
             progress: None,
             focus: snapshot::Focus::default(),
             theme: snapshot::Theme::Light,
+            look: snapshot::Look::Projections,
+            fitted: true,
             frame: snapshot::Frame::Page,
             matte: None,
             size: snapshot::Size::exact(VIEWPORT.0, VIEWPORT.1),

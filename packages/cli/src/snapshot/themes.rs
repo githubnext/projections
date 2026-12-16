@@ -18,8 +18,8 @@ use anyhow::{Context, Result, bail};
 use serde_json::json;
 
 use super::{
-    Browser, Capture, Frame, Request, Snapshot, Theme, UNSETTLED, browser, card, hugging, late, open, paint, prepare, readiness,
-    stable_capture, wait_ready,
+    Browser, Capture, Request, Snapshot, Theme, UNSETTLED, browser, card, hugging, late, open, paint, prepare, readiness, stable_capture,
+    wait_ready,
 };
 
 /// The snapshot page's event that switches its theme in place (the page's `snapshotThemeEvent`).
@@ -233,7 +233,7 @@ pub(super) fn others(
 /// One snapshot for each theme, the request's first; every one has the same size, notices and warnings, apart from
 /// whether it settled and whether it is complete.
 pub async fn render_themes(request: Request, also: &[Theme], browsers: &browser::Pool) -> Result<Vec<Snapshot>> {
-    let hug = request.frame != Frame::Page;
+    let hug = super::size::hugs(request.frame, request.fitted);
     let mut prepared = prepare(request).await?;
     let host = prepared.host;
     let notices = std::mem::take(&mut prepared.notices);

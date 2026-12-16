@@ -8,7 +8,6 @@ use crate::hover::variable_markdown;
 use crate::resolve::type_at;
 use crate::tokens::{Kind, locals};
 use crate::{Analysis, Cel};
-use projections_comparator_rules::check::NAMESPACES;
 use projections_comparator_rules::types::{self, Ty};
 
 /// Whether a member function applies to a value of `ty`.
@@ -74,16 +73,44 @@ pub(super) fn after_dot(items: &mut Items, analysis: &Analysis, cel: &Cel, prefi
                 items.add(key, "property", "comparator option", "", None);
             }
         }
-        Some(namespace) if NAMESPACES.contains(&namespace) && !shadowed(namespace) => {
-            for function in docs::library_in(Some(namespace)) {
+        Some("tables") if analysis.structural.is_some() && !shadowed("tables") => {
+            for table in analysis.structural.iter().flat_map(|structural| &structural.tables) {
+                items.add(
+                    table,
+                    "property",
+                    "table",
+                    "One of the file's tables: `.row(entity)` is an entity's row, an optional value.",
+                    None,
+                );
+            }
+        }
+        Some(namespace) if analysis.namespaces().contains(&namespace) && !shadowed(namespace) => {
+            // Only what the file's checker accepts: a structural expression has no comparator library.
+            for function in docs::library_in(Some(namespace)).filter(|function| analysis.allows(function.name)) {
                 let label = &function.name[namespace.len() + 1..];
                 items.library(function, label);
             }
-            for doc in BUILTINS {
+            for doc in BUILTINS.iter().filter(|doc| analysis.allows(doc.name)) {
                 if let Some(label) = doc.name.strip_prefix(&format!("{namespace}.")) {
                     items.doc(doc, label, "function");
                 }
             }
+        }
+        // `tables.<name>.`: the table's row of an entity.
+        // Only a bare, unshadowed `tables`: not a property (`x.tables.`) nor a local or parameter of that name.
+        _ if analysis.structural.is_some()
+            && operand >= 2
+            && kind(operand - 1) == Some(Kind::Dot)
+            && text(operand - 2) == "tables"
+            && !shadowed("tables")
+            && (operand < 3 || kind(operand - 3) != Some(Kind::Dot)) =>
+        {
+            items.call(
+                "row",
+                "method",
+                "row(entity: Entity) -> optional<map<string, dyn>>",
+                "The entity's row of the table, matched on its key, as an optional value.",
+            );
         }
         _ => members(items, &type_at(analysis, prefix, operand)),
     }

@@ -12,6 +12,7 @@ import {
 import type {ComparisonModel} from './model.js'
 import {boundaryKinds, moduleGroups} from './layout/groups.js'
 import {compareIds, type LayoutEdge, type LayoutNode} from './layout/model.js'
+import {summaryEnvelopeBytes} from './constants.js'
 
 /** What a renderer's summary facts are computed from (`MountOptions.facts`): the document and its control values. */
 export interface SummaryFactContext {
@@ -40,7 +41,7 @@ export type SummaryFacts = (context: SummaryFactContext) => readonly SummaryFact
 export type SummaryNounsOf = (context: SummaryFactContext) => SummaryNouns
 
 /** A summary message's JSON budget: the protocol's message limit, less room for its envelope. */
-const summaryBudget = rendererLimits.messageBytes - 512
+const summaryBudget = rendererLimits.messageBytes - summaryEnvelopeBytes
 
 /**
  * Facts the protocol accepts as given: at most `rendererLimits.summaryItems`, and without `ids` (so not a filter) when

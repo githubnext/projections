@@ -8,9 +8,11 @@ on:
     branches: [main]
   pull_request:
 permissions: {}
+# A newer commit on a pull request cancels the older one's run. Each commit on main keeps its run: a pull request is
+# compared with its base's exact commit, so a later commit's projection can't stand in for it.
 concurrency:
-  group: projections-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: own-projections-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   project:
     runs-on: ubuntu-24.04

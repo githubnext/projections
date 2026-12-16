@@ -35,22 +35,23 @@ export function exportTransport(data: ExportData): InspectorTransport {
   }
 }
 
+const isFactory = (value: unknown): value is JsModuleFactory => typeof value === 'function'
+
 /**
  * A JavaScript engine module's factory (`artifacts/*.factory.js`, a function expression) from its source: run as a
  * script element carrying the page's `nonce`, as a page whose policy forbids `eval` may still do.
  */
 function scriptFactory(source: string, nonce: string): JsModuleFactory {
   const key = '__projectionsFactory'
-  const global = globalThis as Record<string, unknown>
   const script = document.createElement('script')
   if (nonce) script.nonce = nonce
   script.textContent = `globalThis.${key}=${source}`
   document.head.append(script)
   script.remove()
-  const factory = global[key]
-  delete global[key]
-  if (typeof factory !== 'function') throw new Error('The exported page could not start its engine')
-  return factory as JsModuleFactory
+  const factory: unknown = Reflect.get(globalThis, key)
+  Reflect.deleteProperty(globalThis, key)
+  if (!isFactory(factory)) throw new TypeError('The exported page could not start its engine')
+  return factory
 }
 
 /** The engine the page holds: its Worker and Wasm modules, or its JavaScript build, run in the document. */

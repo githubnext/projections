@@ -59,10 +59,9 @@ const scriptEngine = ['script', 'comparatorScript', 'comparatorDigest']
 
 /** Whether `value` is one of the engines a page holds: its Worker and modules, or its JavaScript build. */
 const isEngine = (value: unknown) =>
+  isRecord(value) &&
   strings(value) &&
-  [workerEngine, scriptEngine].some(
-    keys => keys.length === Object.keys(value as object).length && keys.every(key => key in (value as object)),
-  )
+  [workerEngine, scriptEngine].some(keys => keys.length === Object.keys(value).length && keys.every(key => key in value))
 
 /** Whether `value` has the shape of the export data. */
 function isExport(value: unknown): value is ExportFile {
@@ -115,16 +114,19 @@ const text = async (packed: Packed) => new TextDecoder().decode(await inflate(pa
 
 /** The file's data, inflated. */
 export async function unpackExport(file: ExportFile): Promise<ExportData> {
+  const held = file.engine
   const engine: Promise<ExportData['engine']> =
-    'script' in file.engine
-      ? Promise.all([text(file.engine.script), text(file.engine.comparatorScript)]).then(([script, comparatorScript]) => ({
+    'script' in held
+      ? Promise.all([text(held.script), text(held.comparatorScript)]).then(([script, comparatorScript]) => ({
           script,
           comparatorScript,
-          comparatorDigest: (file.engine as {comparatorDigest: string}).comparatorDigest,
+          comparatorDigest: held.comparatorDigest,
         }))
-      : Promise.all([text(file.engine.worker), inflate(file.engine.wasm), inflate(file.engine.comparator)]).then(
-          ([worker, wasm, comparator]) => ({worker, wasm, comparator}),
-        )
+      : Promise.all([text(held.worker), inflate(held.wasm), inflate(held.comparator)]).then(([worker, wasm, comparator]) => ({
+          worker,
+          wasm,
+          comparator,
+        }))
   const [document, unpackedEngine, custom, documents] = await Promise.all([
     text(file.document),
     engine,

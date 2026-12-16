@@ -112,6 +112,39 @@ pub fn template_expression(text: &str) -> bool {
     text.starts_with('[') && !text.starts_with("[[") && text.ends_with(']')
 }
 
+/// Removes the property at `path` from `value`, a payload or part of one: a readable property path as
+/// [`resource_ids`] writes it, so it matches the same properties. Its segments are object keys, any of which may be
+/// inside a `properties` object, as ARM nests a sub-resource's own; arrays are looked into element by element.
+pub fn remove_path(value: &mut Value, path: &str) {
+    let segments: Vec<&str> = path.split('.').collect();
+    remove_segments(value, &segments);
+}
+
+fn remove_segments(value: &mut Value, segments: &[&str]) {
+    let Some((first, rest)) = segments.split_first() else {
+        return;
+    };
+    match value {
+        Value::Array(items) => items.iter_mut().for_each(|item| remove_segments(item, segments)),
+        Value::Object(map) => {
+            match rest.is_empty() {
+                true => {
+                    map.remove(*first);
+                }
+                false => {
+                    if let Some(child) = map.get_mut(*first) {
+                        remove_segments(child, rest);
+                    }
+                }
+            }
+            if let Some(inner) = map.get_mut("properties") {
+                remove_segments(inner, segments);
+            }
+        }
+        _ => {}
+    }
+}
+
 /// Every string anywhere in a payload but its own `id` that parses as a resource ID, with a readable property path:
 /// without `properties` and a trailing `id` (`ipConfigurations.subnet`).
 pub fn resource_ids(payload: &Value) -> Vec<(String, ResourceId)> {

@@ -50,7 +50,7 @@ pub use graph::{
 pub use native::native;
 pub use passes::{PASS_CONTAINMENT, PASS_DEPENDENCIES, PASS_REFERENCES, PASS_RESOURCES, PASS_WHAT_IF, Pass, Passes, defaults};
 pub use payload::{
-    BACK_REFERENCES, BOOKKEEPING, IDENTIFIER_SUFFIXES, KNOWN_AFTER_DEPLOYMENT, SECRET_WORDS, SENSITIVE, Secrets, resource_ids,
+    BACK_REFERENCES, BOOKKEEPING, IDENTIFIER_SUFFIXES, KNOWN_AFTER_DEPLOYMENT, SECRET_WORDS, SENSITIVE, Secrets, remove_path, resource_ids,
     template_expression,
 };
 pub use resource_id::{ResourceId, ancestors, is_ancestor, parse_id};
@@ -92,7 +92,8 @@ pub struct Database<'c> {
     /// changes it.
     pub secrets: Secrets,
     /// The read-only properties pointing back at what uses a resource, which are neither its values nor references:
-    /// [`BACK_REFERENCES`], unless a pass changes them.
+    /// [`BACK_REFERENCES`], unless a pass changes them. Each is a property path as [`resource_ids`] writes it
+    /// (`settings.owner` for `properties.settings.owner.id`).
     pub back_references: Vec<String>,
     /// The resources the deployment leaves, by key, and the raw IDs of those it deletes, by [`PASS_RESOURCES`].
     pub resources: Resources,

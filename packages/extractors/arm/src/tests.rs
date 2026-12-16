@@ -68,3 +68,20 @@ fn bicep_names_and_dependencies_evaluate() {
     assert_eq!(e.evaluate("[uniqueString(resourceGroup().id)]"), None);
     assert_eq!(e.evaluate("[parameters('missing')]"), None);
 }
+
+#[test]
+fn a_back_reference_path_is_left_out_of_values_as_of_references() {
+    let owner = format!("{SUBNET}/owners/a");
+    let payload = json!({"properties": {"settings": {"properties": {"owner": {"id": owner}, "mode": "on"}},
+        "rules": [{"owner": {"id": owner}}, {"owner": {"id": owner}, "name": "b"}]}});
+    let paths: Vec<String> = resource_ids(&payload).into_iter().map(|(path, _)| path).collect();
+    assert_eq!(paths, ["rules.owner", "rules.owner", "settings.owner"]);
+    let mut values = payload.clone();
+    for path in ["settings.owner", "rules.owner"] {
+        remove_path(&mut values, path);
+    }
+    assert_eq!(
+        values,
+        json!({"properties": {"settings": {"properties": {"mode": "on"}}, "rules": [{}, {"name": "b"}]}})
+    );
+}

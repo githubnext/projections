@@ -1,7 +1,7 @@
 //! Listed resources: one entity per what-if change that leaves a resource in scope.
 
 use super::{Resource, Resources};
-use crate::payload::Secrets;
+use crate::payload::{Secrets, remove_path};
 use crate::resource_id::{ResourceId, parse_id};
 use anyhow::{Context as _, Result, bail, ensure};
 use projections_extractor_sdk::{array, text};
@@ -124,20 +124,26 @@ fn change_details(change_type: &str, change: &Value, data: &mut Map<String, Valu
     }
 }
 
-/// The payload's safe values, without back-references; `None` when there are none.
+/// The payload's safe values, without back-references (the property paths [`crate::references`] skips, too); `None`
+/// when there are none.
 fn values(payload: &Value, secrets: &Secrets, back_references: &[String]) -> Option<Value> {
     if !payload.is_object() {
         return None;
     }
-    let mut values = Map::new();
+    let mut raw = Value::Object(Map::new());
     for key in ["location", "kind", "sku", "zones", "tags", "properties"] {
         if let Some(value) = payload.get(key).filter(|v| !v.is_null()) {
-            let mut value = value.clone();
-            if let Some(properties) = value.as_object_mut().filter(|_| key == "properties") {
-                properties.retain(|k, _| !back_references.iter().any(|reference| reference == k));
-            }
-            values.insert(key.into(), secrets.safe(&value));
+            raw[key] = value.clone();
         }
     }
+    for path in back_references {
+        remove_path(&mut raw, path);
+    }
+    let values: Map<String, Value> = raw
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(key, value)| (key.clone(), secrets.safe(value)))
+        .collect();
     (!values.is_empty()).then_some(Value::Object(values))
 }

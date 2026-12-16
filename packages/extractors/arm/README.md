@@ -47,7 +47,9 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 - `resource_ids(payload)` finds every resource ID in a payload, with its
   readable property path (`ipConfigurations.subnet`). `BACK_REFERENCES` are the
   read-only properties ARM fills in on the referenced resource, which are
-  neither references nor values.
+  neither references nor values. Each is such a path (`settings.owner` for
+  `properties.settings.owner.id`), and `remove_path` leaves one out of a
+  payload's values.
 - `Expressions { template }.evaluate(text)` evaluates the literal template
   expressions Bicep emits in names and `dependsOn`: string literals, `format`,
   `concat`, `parameters` with literal defaults, `variables` and `resourceId`.

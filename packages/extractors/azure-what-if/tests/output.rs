@@ -67,11 +67,6 @@ fn fixtures_are_pinned() {
     );
     check("what-if-missing", &root, json!({"whatIfJsonPath": "missing.json"}));
     check(
-        "template-file-missing",
-        &root,
-        json!({"templateFile": "missing.bicep", "resourceGroup": "rg"}),
-    );
-    check(
         "untrusted",
         &root,
         json!({"templateFile": "head/main.bicep", "resourceGroup": "rg-shop-prod"}),
@@ -192,4 +187,10 @@ fn native_mode_is_pinned() {
         json!({"templateFile": "head/main.bicep", "resourceGroup": "rg", "parameters": ["@secrets"]}),
     );
     pin("native-template-unset", &host, &root, json!({}));
+    pin(
+        "template-file-missing",
+        &host,
+        &root,
+        json!({"templateFile": "missing.bicep", "resourceGroup": "rg"}),
+    );
 }

@@ -126,7 +126,7 @@ const tableResult = {
   'not-produced': 'not produced at the head',
   unavailable: 'not extracted at the base',
   error: "couldn't be compared",
-  'custom-comparator': "not compared: its custom comparator isn't in the artifacts",
+  'custom-comparator': 'not compared: its custom comparator was unavailable',
 }
 
 /** A projection's images: light, switching to dark with the reader's theme, linked to the full-size light image. */

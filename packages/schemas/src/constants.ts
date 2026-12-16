@@ -255,8 +255,10 @@ const mebibyte = 1024 * 1024
  * across jobs' artifacts) rather than one consumer reading an unbounded manifest.
  */
 export const maxArtifactProjections = 60
-/** The documents an artifact holds per extracted projection: its extraction and its verification. */
-export const artifactDocumentsPerProjection = 2
+/** An extraction, verification and (possibly shared) comparator. */
+export const artifactDocumentsPerProjection = 3
+/** The comparator contract's per-file ceiling. */
+export const maxArtifactComparatorBytes = mebibyte
 /** The largest manifest the CLI imports, in bytes: room for every projection's bounded diagnostics and notices. */
 export const maxArtifactManifestBytes = mebibyte
 /**

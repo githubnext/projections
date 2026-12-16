@@ -7,6 +7,7 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {sha256, snapshotIndex} from '../src/lib.mjs'
 import {unzip} from '../src/zip.mjs'
+import {checkComparators} from '../src/pull-request/comparators.mjs'
 import {
   baseRuns,
   changeCounts,
@@ -92,7 +93,7 @@ test('the comparison joins the base branch run of the commit the merge commit me
     undefined,
   )
   assert.match(
-    manifestProblem({...manifest('projections 0.4.0'), version: 2}, {kind: 'push', repository, run: 5}),
+    manifestProblem({...manifest('projections 0.4.0'), version: 3}, {kind: 'push', repository, run: 5}),
     /not a projections\.artifact manifest/u,
   )
 
@@ -431,7 +432,7 @@ test('nothing changed deletes the comment; a base not projected yet says so; ske
   // A custom comparator's projection is listed, not compared.
   assert.match(
     comparisonComment(checkIndex(comparison([{id: 'flows', status: 'custom-comparator', notable: false}]))),
-    /\| \x60flows\x60 \| not compared: its custom comparator isn't in the artifacts \|/u,
+    /\| \x60flows\x60 \| not compared: its custom comparator was unavailable \|/u,
   )
   const named = comparator => comparatorFile({provenance: {definition: {comparator}}})
   assert.equal(named('.github/projections/flows.comparator.yaml'), '.github/projections/flows.comparator.yaml')
@@ -1285,6 +1286,29 @@ test('end to end: compare joins a pull request run with its base run and draws w
   rmSync(directory, {recursive: true, force: true})
 })
 
+test('artifact comparators require safe paths, matching digests, bounded sizes and complete listings', () => {
+  const bytes = Buffer.from('version: 0')
+  const entry = {path: teamsComparator, sha256: sha256(bytes), bytes: bytes.length}
+  const file = `comparators/${entry.sha256}.yaml`
+  const check = (comparators, data = bytes) => checkComparators({version: 2, comparators, projections: []}, new Map([[file, data]]))
+  check([entry])
+  assert.throws(() => check([]), /Unlisted/u)
+  assert.throws(() => check([{...entry, path: '../comparator.yaml'}]), /Invalid comparator/u)
+  assert.throws(() => check([{...entry, sha256: '../outside'}]), /Invalid comparator/u)
+  assert.throws(() => check([entry], Buffer.from('version: 1')), /match/u)
+  assert.throws(() => checkComparators({version: 2, comparators: [entry], projections: []}, new Map()), /match/u)
+  const huge = Buffer.alloc(1024 * 1024 + 1)
+  const digest = sha256(huge)
+  assert.throws(
+    () =>
+      checkComparators(
+        {version: 2, projections: [], comparators: [{...entry, bytes: huge.length, sha256: digest}]},
+        new Map([[`comparators/${digest}.yaml`, huge]]),
+      ),
+    /match/u,
+  )
+})
+
 test("end to end: a custom comparator judges the pull request by the base commit's comparator file, in the images and the comment", async t => {
   if (!existsSync(cli)) {
     t.skip(`build the CLI (${cli}) to run the comparison end to end`)
@@ -1337,8 +1361,7 @@ classify:
   )
   api.state.commits.set(merge, [base, head])
   api.state.pulls.set(4, {number: 4, head: {sha: head, ref: 'change', repo: own}, base: {ref: 'main', sha: base}, merge_commit_sha: merge})
-  // The repository's files at the base commit, which the compare command reads the comparator file from.
-  api.state.files.set(base, new Map([[teamsComparator, Buffer.from(rules)]]))
+  api.state.fail.set(/^GET \/(contents|commits)\//u, 403)
   const eventPath = path.join(directory, 'workflow-run.json')
   const workflowRun = {
     id: 200,
@@ -1382,11 +1405,9 @@ classify:
   }
 
   const {resolved, rendered, byId} = await compare()
-  // Read once, at the base commit, raw: never the head's, and never from an artifact.
-  const reads = api.state.requests.filter(request => request.path.includes('/contents/'))
   assert.deepEqual(
-    reads.map(request => [request.path, request.search, request.accept]),
-    [[`/repos/${repository}/contents/${teamsComparator}`, `?ref=${base}`, 'application/vnd.github.raw+json']],
+    api.state.requests.filter(request => /\/(?:contents|commits)\//u.test(request.path)),
+    [],
   )
   const plan = JSON.parse(readFileSync(path.join(resolved.outputs.directory, planFile), 'utf8'))
   assert.deepEqual(plan.comparators, [
@@ -1401,6 +1422,45 @@ classify:
   const saved = JSON.parse(readFileSync(path.join(rendered.outputs.directory, 'comparisons', 'teams.json'), 'utf8'))
   assert.equal(saved.comparator.id, teamsComparator)
   assert.ok(saved.comparison.changes.some(change => change.summary === '\x60zeta\x60 joins the teams.'))
+  // Neither commit exists in this directory. The CLI has only the two uploaded artifacts.
+  const offline = spawnSync(
+    cli,
+    ['compare', '--json', '-p', 'teams', '--artifact', baseArtifact, '--artifact', headArtifact, `${base}..${merge}`],
+    {
+      cwd: directory,
+      encoding: 'utf8',
+    },
+  )
+  assert.equal(offline.status, 0, offline.stderr + offline.stdout)
+  assert.deepEqual(JSON.parse(offline.stdout).comparison, saved.comparison)
+  // A head copy that disagrees even with an unchanged recorded definition digest
+  // cannot silently replace the base judge.
+  const edited = path.join(directory, 'edited')
+  cpSync(headArtifact, edited, {recursive: true})
+  const manifestFile = path.join(edited, 'projections.artifact.json')
+  const editedManifest = JSON.parse(readFileSync(manifestFile, 'utf8'))
+  const replacement = Buffer.from(rules.replace('joins the teams', 'joins the group'))
+  const digest = sha256(replacement)
+  Object.assign(editedManifest.comparators[0], {sha256: digest, bytes: replacement.length})
+  rmSync(path.join(edited, plan.comparators[0].path))
+  writeFileSync(path.join(edited, `comparators/${digest}.yaml`), replacement)
+  writeFileSync(manifestFile, JSON.stringify(editedManifest))
+  api.state.runs[0].artifacts[0].directory = edited
+  const changed = await compare()
+  assert.equal(changed.byId.teams.status, 'redefined')
+  assert.deepEqual(JSON.parse(readFileSync(path.join(changed.resolved.outputs.directory, planFile), 'utf8')).comparators, plan.comparators)
+  api.state.runs[0].artifacts[0].directory = headArtifact
+  for (const source of ['base', 'head']) {
+    const result = spawnSync(
+      cli,
+      ['compare', '--json', '-p', 'teams', '--artifact', baseArtifact, '--artifact', edited, '--definition', source, `${base}..${merge}`],
+      {cwd: directory, encoding: 'utf8'},
+    )
+    assert.equal(result.status, 0, result.stderr + result.stdout)
+    const judged = JSON.parse(result.stdout)
+    assert.match(JSON.stringify(judged.notices), /changes the comparator file/u)
+    assert.match(JSON.stringify(judged.comparison), source === 'base' ? /joins the teams/u : /joins the group/u)
+  }
   const browserless = /No Chrome, Chromium or Microsoft Edge was found/u.test(rendered.stdout) && !process.env.CI
   if (!browserless) {
     assert.deepEqual(
@@ -1423,7 +1483,50 @@ classify:
   assert.equal(commented.status, 0, commented.stderr + commented.stdout)
   assert.match(api.state.comments[0].body, /zeta\x60 joins the teams\./u)
 
-  // The base commit has no such file (its definition's path is a nested project's, say): the comment says why.
+  // Repeat resolution across every generation. Only legacy bases need a Contents request.
+  api.state.fail.clear()
+  api.state.files.set(base, new Map([[teamsComparator, Buffer.from(rules)]]))
+  const versioned = artifactDirectory => {
+    const file = path.join(artifactDirectory, 'projections.artifact.json')
+    const original = JSON.parse(readFileSync(file, 'utf8'))
+    return version => {
+      const manifest = structuredClone(original)
+      manifest.version = version
+      if (version < 2) {
+        delete manifest.comparators
+        for (const projection of manifest.projections) delete projection.comparator
+        rmSync(path.join(artifactDirectory, 'comparators'), {recursive: true, force: true})
+      }
+      writeFileSync(file, JSON.stringify(manifest))
+    }
+  }
+  const setBase = versioned(baseArtifact)
+  const setHead = versioned(headArtifact)
+  for (const baseVersion of [2, 1, 0]) {
+    setBase(baseVersion)
+    for (const headVersion of [2, 1, 0]) {
+      if (headVersion === 2) {
+        mkdirSync(path.join(headArtifact, 'comparators'), {recursive: true})
+        writeFileSync(path.join(headArtifact, plan.comparators[0].path), rules)
+      }
+      setHead(headVersion)
+      const start = api.state.requests.length
+      const result = await script('pull-request/resolve.mjs', {
+        ...github,
+        GH_TOKEN: 'read-token',
+        RUNNER_TEMP: temporary('resolve'),
+        PROJECTIONS_TEST_CLI: cli,
+      })
+      assert.equal(result.status, 0, result.stderr + result.stdout)
+      assert.deepEqual(JSON.parse(readFileSync(path.join(result.outputs.directory, planFile), 'utf8')).comparators, plan.comparators)
+      const reads = api.state.requests.slice(start).filter(request => request.path.includes('/contents/'))
+      assert.deepEqual(
+        reads.map(request => request.search),
+        baseVersion < 2 ? [`?ref=${base}`] : [],
+      )
+    }
+  }
+  // A legacy base whose comparator is absent still reports a per-projection failure.
   api.state.files.set(base, new Map())
   const missing = await compare()
   assert.equal(missing.byId.teams.status, 'error')

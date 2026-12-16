@@ -81,6 +81,11 @@ impl Runner {
                 let copy = revision.copy()?;
                 let extraction = self.show_from(&copy, &copy, &id)?;
                 let mut item = json!({"id":id,"status":"extracted","extraction":extraction});
+                let definition = &item["extraction"]["provenance"]["definition"];
+                if let Some(path) = crate::project::comparator_file(definition) {
+                    let bytes = self.comparator_bytes(definition, &revision)?.context("Missing comparator file")?;
+                    item["comparator"] = crate::ci_artifacts::batch_comparator(&path, &bytes)?;
+                }
                 // The projection step enforces the rules read from the same revision.
                 let read = self.rules_source_in(&revision, &id);
                 if let Some(found) = FoundRules::of(&read) {
@@ -116,6 +121,22 @@ impl Runner {
     /// A projection the definition revision lacks is shown at the other
     /// revision alone, with its own definition.
     pub fn compare_all(&self, before: &str, after: &str, selected: &[String], source: DefinitionSource) -> Result<Value> {
+        if self.artifact_range(before, after) {
+            let ids = if selected.is_empty() {
+                self.artifact_ids(before, after)?
+            } else {
+                selected.to_vec()
+            };
+            let mut results = Vec::new();
+            for id in ids {
+                self.check_cancelled()?;
+                let result = self
+                    .compare_with(&id, before, after, source)
+                    .map(|compared| compared.batch_item(&id));
+                results.push(self.batch_result(&id, None, result)?);
+            }
+            return Ok(batch_document("compare", results));
+        }
         let first = self.capture(before)?;
         let second = self.capture(after)?;
         let (program, other) = match source {

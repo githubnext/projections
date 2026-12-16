@@ -23,6 +23,7 @@
 //! Any other imported extraction is reused but labelled imported
 //! (`official: false`), because nothing confirms the run its manifest names.
 
+mod comparators;
 mod contract;
 mod github;
 mod index;
@@ -36,8 +37,18 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
     path::{Path, PathBuf},
-    sync::Mutex,
+    sync::{Arc, Mutex, MutexGuard},
 };
+
+/// The resolved repository path and original file bytes for the Action's batch.
+pub(crate) fn batch_comparator(path: &str, bytes: &[u8]) -> Result<Value> {
+    ensure!(
+        path.chars().count() <= CONTRACT.comparator.max_path_length,
+        "Comparator path is too long: {path}"
+    );
+    ensure!(bytes.len() <= CONTRACT.comparator.max_bytes, "Comparator file {path} exceeds 1 MiB");
+    Ok(json!({"path":path, "rules":artifact::base64(bytes)}))
+}
 
 /// The run an artifact came from, and how that was established:
 /// `authentication` is `download` or `attestation`, or `None` for an
@@ -53,7 +64,7 @@ pub(crate) struct Origin {
 /// What CI's artifacts hold for one projection at one commit.
 pub enum Lookup {
     /// Its verified extraction, labelled with the run that produced it.
-    Found(Value),
+    Found(Value, Option<Arc<[u8]>>),
     /// None, and, when an artifact source is configured, why: a sentence such
     /// as ``CI hasn't projected `files` at `abc1234`: run 7 is in_progress``.
     Missing(Option<String>),
@@ -76,6 +87,14 @@ pub struct Artifacts {
 }
 
 impl Artifacts {
+    /// Without Git only a full object name identifies an artifact's revision.
+    pub(crate) fn names_commits(&self, before: &str, after: &str) -> bool {
+        self.enabled()
+            && [before, after]
+                .iter()
+                .all(|name| [40, 64].contains(&name.len()) && name.bytes().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()))
+    }
+
     /// Artifacts in `directories`, and, when `download`, the repository's own
     /// CI runs' artifacts, from the workflow files `workflows` names.
     pub fn new(directories: Vec<PathBuf>, download: bool, workflows: Vec<String>) -> Self {
@@ -112,24 +131,22 @@ impl Artifacts {
     /// run and saying whether it is official (authenticated); else why there
     /// is none.
     pub fn find(&self, runner: &Runner, commit: &str, id: &str, digest: &str) -> Result<Lookup> {
-        if !self.enabled() {
-            return Ok(Lookup::Missing(None));
-        }
+        self.lookup(runner, commit, id, Some(digest))
+    }
+
+    fn for_commit(&self, runner: &Runner, commit: &str, matches: impl Fn(&index::Held) -> bool) -> Result<MutexGuard<'_, Option<Index>>> {
         let mut index = self.index.lock().expect("artifact index");
         if index.is_none() {
             *index = Some(self.load_all(runner)?);
         }
-        // An authenticated extraction comes before an imported one.
-        let matching = |index: &Index| {
-            let mut candidates = index
-                .held
-                .iter()
-                .filter(|held| held.commit == commit && held.id == id && held.digest == digest);
-            let first = candidates.clone().find(|held| held.origin.authentication.is_some());
-            first.or_else(|| candidates.next()).cloned()
-        };
-        let mut found = matching(index.as_ref().expect("index"));
-        if found.as_ref().is_none_or(|held| held.origin.authentication.is_none())
+        let mut matching = index
+            .as_ref()
+            .expect("index")
+            .held
+            .iter()
+            .filter(|held| held.commit == commit && matches(held));
+        let found = matching.clone().next().is_some();
+        if !matching.any(|held| held.origin.authentication.is_some())
             && self.download
             && self.attempted.lock().expect("attempts").insert(commit.to_owned())
         {
@@ -144,7 +161,7 @@ impl Artifacts {
             match downloaded {
                 Ok(loaded) => index.as_mut().expect("index").extend(loaded),
                 // Downloading only tried to authenticate a usable import.
-                Err(error) if found.is_some() => {
+                Err(error) if found => {
                     eprintln!(
                         "projections: note: CI's artifact for {commit} couldn't be downloaded, so the imported one is used ({error:#})"
                     );
@@ -156,8 +173,45 @@ impl Artifacts {
                     return Err(error);
                 }
             }
-            found = matching(index.as_ref().expect("index"));
         }
+        Ok(index)
+    }
+
+    pub(crate) fn ids(&self, runner: &Runner, commit: &str) -> Result<BTreeSet<String>> {
+        let index = self.for_commit(runner, commit, |_| true)?;
+        let index = index.as_ref().expect("index");
+        Ok(index
+            .held
+            .iter()
+            .filter(|held| held.commit == commit)
+            .map(|held| held.id.clone())
+            .chain(
+                index
+                    .unproduced
+                    .iter()
+                    .filter(|entry| entry.commit == commit)
+                    .map(|entry| entry.id.clone()),
+            )
+            .collect())
+    }
+
+    pub(crate) fn lookup(&self, runner: &Runner, commit: &str, id: &str, digest: Option<&str>) -> Result<Lookup> {
+        if !self.enabled() {
+            return Ok(Lookup::Missing(None));
+        }
+        let matches = |held: &index::Held| held.id == id && digest.is_none_or(|digest| held.digest == digest);
+        let index = self.for_commit(runner, commit, matches)?;
+        let mut candidates = index
+            .as_ref()
+            .expect("index")
+            .held
+            .iter()
+            .filter(|held| held.commit == commit && matches(held));
+        let found = candidates
+            .clone()
+            .find(|held| held.origin.authentication.is_some())
+            .or_else(|| candidates.next())
+            .cloned();
         let Some(held) = found else {
             let reason = self.missing(index.as_ref().expect("index"), commit, id);
             return Ok(Lookup::Missing(Some(format!(
@@ -199,7 +253,7 @@ impl Artifacts {
             }
         }
         document["provenance"]["execution"] = execution;
-        artifact::validate_extraction(&document).map(Lookup::Found)
+        Ok(Lookup::Found(artifact::validate_extraction(&document)?, held.comparator))
     }
 
     /// Why the artifacts hold no extraction of `id` at `commit` with the

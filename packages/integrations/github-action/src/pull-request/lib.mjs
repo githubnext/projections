@@ -2,12 +2,13 @@
 // whether the pull request changed each projection (comment.mjs writes the comment command's comment). It compares
 // saved extractions only: CI runs project their own commits, and nothing here extracts or checks out the pull
 // request. No dependencies; Node 20 or later.
-import {builtinComparators} from '../builtin-comparators.generated.mjs'
+import {artifactContract} from '../artifact-contract.generated.mjs'
 import {pageSize} from '../github.mjs'
 import {artifactManifest, commitSha, markdownText} from '../lib.mjs'
 import {compareTags} from '../release.mjs'
 
 export {artifactManifest, compareTags}
+export {comparatorFile} from '../artifact.mjs'
 /** The comparison's index, beside its images in the artifact the compare command uploads. */
 export const comparisonIndex = 'comparison.json'
 /** What resolve.mjs hands render.mjs, beside the two artifacts and the CLI. */
@@ -41,8 +42,7 @@ export const maxImageBytes = 10 * 1024 * 1024
 /** The themes each changed projection is drawn in, the comment showing the reader's. */
 export const themes = ['light', 'dark']
 
-/** The artifact manifest versions the compare command reads: what the Action writes, and before it, version 0. */
-const artifactVersions = new Set([0, 1])
+const artifactVersions = new Set(artifactContract.versions)
 
 const releaseVersion = /^projections (\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]{1,50})?$/u
 
@@ -159,21 +159,10 @@ export function changeCounts(comparison) {
   return counts
 }
 
-/**
- * The custom comparator a saved extraction's definition compares with: its comparator file's path, as the definition
- * writes it, or undefined for the default or a built-in comparator. A string that is a built-in comparator's ID
- * (`"comparator": "api-compatibility"`) names a comparator that ships with the CLI, as the CLI reads it.
- */
-export function comparatorFile(document) {
-  const comparator = document?.provenance?.definition?.comparator
-  if (typeof comparator === 'string') return builtinComparators.includes(comparator) ? undefined : comparator
-  return typeof comparator?.file === 'string' ? comparator.file : undefined
-}
-
 /** The most bytes of a comparator file the compare command reads: every host's limit (docs/contracts/comparisons.md). */
-export const maxComparatorBytes = 1024 * 1024
+export const maxComparatorBytes = artifactContract.comparator.maxBytes
 /** The longest comparator file path, from the repository's root, the compare command reads: a definition's longest path. */
-const maxComparatorPath = 1024
+const maxComparatorPath = artifactContract.comparator.maxPathLength
 /** What a comparator file is named: `comparator.yaml`, or `<name>.comparator.yaml` (or `.yml`), as the schema says. */
 const comparatorName = /(?:^|[/.])comparator\.ya?ml$/u
 
@@ -184,7 +173,7 @@ const comparatorName = /(?:^|[/.])comparator\.ya?ml$/u
  * project (`working-directory`) names a file the repository's root doesn't have.
  */
 export function comparatorPath(file) {
-  if (typeof file !== 'string' || file.length > maxComparatorPath || /[\\\0]/u.test(file)) return undefined
+  if (typeof file !== 'string' || [...file].length > maxComparatorPath || /[\\\0]/u.test(file) || /^[A-Za-z]:/u.test(file)) return undefined
   const segments = file.split('/').filter(segment => segment !== '.')
   if (segments.some(segment => segment === '' || segment === '..')) return undefined
   const joined = segments.join('/')

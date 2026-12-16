@@ -284,7 +284,12 @@ pub async fn compare(directory: &Path, args: Compare) -> Result<()> {
         .into_iter()
         .flatten()
         .collect();
-    let (runner, candidate) = with_candidate(runner, args.projection.as_deref(), &references)?;
+    let offline = args.definition_revision.is_none() && runner.artifact_range(&before, &after);
+    let (runner, candidate) = if offline && runner.repository_root().is_err() {
+        (runner, None)
+    } else {
+        with_candidate(runner, args.projection.as_deref(), &references)?
+    };
     install_cancellation(&runner)?;
     let source = args.definition.map_or(DefinitionSource::Base, DefinitionSource::from);
     if args.all {
@@ -292,9 +297,18 @@ pub async fn compare(directory: &Path, args: Compare) -> Result<()> {
         present(&value, &args.format, || render::batch(&value), &[])?;
         return batch_failed(&value);
     }
+    let named = if offline && args.projection.is_none() {
+        let ids = runner.artifact_ids(&before, &after)?;
+        if ids.len() != 1 {
+            bail!("Choose a projection with -p: the artifacts contain {}", ids.join(", "));
+        }
+        ids.into_iter().next()
+    } else {
+        args.projection
+    };
     let id = projection(
         &runner,
-        args.projection,
+        named,
         match &args.definition_revision {
             Some(revision) => revision,
             None if source == DefinitionSource::Base => &before,

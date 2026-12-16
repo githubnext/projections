@@ -38,6 +38,15 @@
           "description": "A bookmark's projection, for `bookmark run`, whose `id` is the bookmark's."
         },
         "extraction": {"$ref": "https://schemas.projections.githubnext.com/extraction-document/v0.json"},
+        "comparator": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "rules"],
+          "properties": {
+            "path": {"type": "string"},
+            "rules": {"description": "Base64 of the comparator at the projected revision.", "type": "string"}
+          }
+        },
         "comparison": {"$ref": "https://schemas.projections.githubnext.com/comparison-document/v0.json"},
         "notices": {"type": "array", "items": {"type": "string"}},
         "review": {

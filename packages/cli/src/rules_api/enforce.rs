@@ -89,10 +89,10 @@ pub fn enforce(runner: &Runner, request: &EnforceRequest) -> Result<Value> {
         .map(|(id, source)| projection(runner, id, source, request.strict))
         .collect();
     runner.check_cancelled()?;
-    let enforcement = crate::verification::overall(
-        projections
-            .iter()
-            .map(|projection| projection["enforcement"].as_str().unwrap_or("fail")),
-    );
+    let levels: Vec<&str> = projections
+        .iter()
+        .map(|projection| projection["enforcement"].as_str().unwrap_or("fail"))
+        .collect();
+    let enforcement = crate::verification::overall(&levels);
     Ok(json!({"enforcement": enforcement, "projections": projections}))
 }

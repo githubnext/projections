@@ -100,7 +100,11 @@ pub async fn enforce(directory: &Path, args: Enforce) -> Result<()> {
     if let Some(path) = &args.sarif {
         write_sarif(path, &sarif_projections(&documents, &enforced))?;
     }
-    let enforcement = verification::overall(documents.iter().map(|document| document["enforcement"].as_str().unwrap_or("fail")));
+    let levels: Vec<&str> = documents
+        .iter()
+        .map(|document| document["enforcement"].as_str().unwrap_or("fail"))
+        .collect();
+    let enforcement = verification::overall(&levels);
     let report = json!({"format": "projections.enforce", "version": 0, "enforcement": enforcement, "projections": documents});
     let text = || {
         let mut text = verification::painted_enforce(&report, Paint::stdout());

@@ -200,7 +200,7 @@ fn only_judges_the_scope_against_its_allowed_forms_and_table_rows() {
     assert_eq!(libraries["enforcement"], "warn");
     assert_eq!(
         libraries["violations"][0]["message"],
-        "`workspace:@acme/engine` dependencies `package:@radix-ui/react-menu`: `non-skins` never reaches `libraries` (libraries-only-in-skins)."
+        "`workspace:@acme/engine` depends on `package:@radix-ui/react-menu` directly (libraries-only-in-skins). Only skins use component libraries."
     );
     assert_eq!(verification["enforcement"], "fail");
 }
@@ -358,7 +358,7 @@ rules:
     assert_eq!(found["violations"][0]["evidence"]["entities"], json!(["ui", "api", "db"]));
     assert_eq!(
         found["violations"][0]["message"],
-        "`ui` reaches `db` through `ui` → `api` → `db`: the rule's `from` never reaches the rule's `to` (ui-never-reaches-db)."
+        "`ui` reaches `db` through `ui` → `api` → `db` (ui-never-reaches-db). The UI never depends on the database layer."
     );
     let errors = load_errors(&format!(
         "{rules}    exceptions:\n      - {{from: ui, to: db, reason: Accepted.}}\n"
@@ -394,7 +394,7 @@ fn generated_messages_name_entities_by_label_and_a_never_message_reads_the_path(
     let found = result(&verification, "web-never-reaches-db");
     assert_eq!(
         found["violations"][0]["message"],
-        "`@acme/web` reaches `@acme/db` through `@acme/web` → `@acme/ui` → `@acme/db`: the rule's `from` never reaches the rule's `to` (web-never-reaches-db)."
+        "`@acme/web` reaches `@acme/db` through `@acme/web` → `@acme/ui` → `@acme/db` (web-never-reaches-db). D."
     );
     // Keys stay IDs.
     assert_eq!(

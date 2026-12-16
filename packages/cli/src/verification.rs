@@ -249,10 +249,10 @@ pub fn painted_enforce(document: &Value, paint: Paint) -> String {
 }
 
 /// The overall enforcement of several: `fail`, then `warn`, else `pass`.
-pub fn overall<'a>(levels: impl IntoIterator<Item = &'a str>) -> &'static str {
+pub fn overall(levels: &[&str]) -> &'static str {
     let mut overall = "pass";
     for level in levels {
-        match level {
+        match *level {
             "fail" => return "fail",
             "warn" => overall = "warn",
             _ => {}

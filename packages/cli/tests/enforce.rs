@@ -144,7 +144,7 @@ fn a_required_rule_fails_until_its_violation_is_fixed_or_excepted() {
     assert_eq!(verification["results"][0]["violations"][0]["from"], "ui");
     let text = String::from_utf8(cli(root, &["enforce", "--trust"]).stdout).unwrap();
     assert!(
-        text.contains("✗ `ui` depends-on `db`: `ui` never reaches the rule's `to` (ui-never-uses-db)."),
+        text.contains("✗ `ui` depends on `db` directly (ui-never-uses-db). The UI never depends on the database directly."),
         "{text}"
     );
     assert!(text.ends_with("Structural verification: fail (1 projection)\n"), "{text}");
@@ -347,7 +347,7 @@ fn record_leaves_violations_an_entry_matches_but_rejects_for_a_person_to_decide(
     );
     for to in ["db", "reports"] {
         let line = format!(
-            "  ui-never-uses-db: `ui` depends-on `{to}`: `ui` never reaches the rule's `to` (ui-never-uses-db). An entry matches it but doesn't accept it: /rules/0/exceptions/0 (2 violations on `ui`, more than the budget of 1). Decide by hand.\n"
+            "  ui-never-uses-db: `ui` depends on `{to}` directly (ui-never-uses-db). The UI never depends on the database directly. An entry matches it but doesn't accept it: /rules/0/exceptions/0 (2 violations on `ui`, more than the budget of 1). Decide by hand.\n"
         );
         assert!(stderr.contains(&line), "{line}{stderr}");
     }

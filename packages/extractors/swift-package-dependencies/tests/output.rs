@@ -39,7 +39,7 @@ fn golden(path: &Path, actual: &str) {
 /// Pins what collecting with `cx` writes: the extraction as `<name>.json` (or the failure as `<name>.txt`), and its
 /// diagnostics as `<name>.diagnostics.txt` when it has any.
 fn check(name: &str, cx: &Context) {
-    let goldens = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/goldens");
+    let goldens = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/goldens");
     fs::create_dir_all(&goldens).unwrap();
     match testing::extract(cx, collect) {
         Ok(extraction) => golden(
@@ -89,24 +89,39 @@ fn scratch() -> (tempfile::TempDir, PathBuf) {
 #[test]
 fn reads_the_fixtures_in_each_mode() {
     check("static", &fixture(json!({"root": "harbor"})));
-    check("imported", &fixture(json!({"root": "harbor", "manifestJsonPath": "harbor.dump.json"})));
+    check(
+        "imported",
+        &fixture(json!({"root": "harbor", "manifestJsonPath": "harbor.dump.json"})),
+    );
     check("dump-package", &dumping(json!({"root": "harbor", "manifest": "dump-package"})));
     check("absent", &fixture(json!({"root": "missing"})));
-    check("absent-imported", &fixture(json!({"root": "harbor", "manifestJsonPath": "missing.dump.json"})));
+    check(
+        "absent-imported",
+        &fixture(json!({"root": "harbor", "manifestJsonPath": "missing.dump.json"})),
+    );
     check("computed", &fixture(json!({"root": "computed"})));
-    check("computed-imported", &fixture(json!({"root": "computed", "manifestJsonPath": "computed.dump.json"})));
+    check(
+        "computed-imported",
+        &fixture(json!({"root": "computed", "manifestJsonPath": "computed.dump.json"})),
+    );
 }
 
 #[test]
 fn refuses_what_it_cant_read() {
-    check("untrusted-dump-package", &fixture(json!({"root": "harbor", "manifest": "dump-package"})));
+    check(
+        "untrusted-dump-package",
+        &fixture(json!({"root": "harbor", "manifest": "dump-package"})),
+    );
     check("unknown-manifest", &fixture(json!({"root": "harbor", "manifest": "evaluate"})));
     check(
         "dump-package-imported",
         &fixture(json!({"root": "harbor", "manifest": "dump-package", "manifestJsonPath": "harbor.dump.json"})),
     );
     check("outside", &fixture(json!({"root": "../elsewhere"})));
-    check("not-dump-package", &fixture(json!({"root": "harbor", "manifestJsonPath": "harbor/Package.resolved"})));
+    check(
+        "not-dump-package",
+        &fixture(json!({"root": "harbor", "manifestJsonPath": "harbor/Package.resolved"})),
+    );
 }
 
 #[test]

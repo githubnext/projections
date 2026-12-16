@@ -2192,9 +2192,20 @@ version = "0.7.0-rc.4"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-swift-packages",
  "projections-extractor-swift-support",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-swift-packages"
+version = "0.7.0-rc.4"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "projections-extractor-swift-support",
+ "serde_json",
 ]
 
 [[package]]

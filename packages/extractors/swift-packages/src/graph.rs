@@ -1,6 +1,7 @@
-//! Entities and relationships: each package's products and targets, what
-//! each target depends on, and the packages they come from.
+//! Entities and relationships: each package's products and targets, what each target depends on, and the packages they
+//! come from.
 
+use crate::constants::{AUTHORITATIVE, DEPENDS_ON, INCLUDES, PREFIX, PRODUCT, TARGET};
 use crate::packages::Package;
 use projections_extractor_sdk::key;
 use projections_extractor_swift_support::Pin;
@@ -17,12 +18,14 @@ pub(crate) struct Graph {
     pub unresolved: Vec<Value>,
 }
 
-fn target_id(package: &Package, name: &str) -> String {
-    key(&["swiftpm", package.place(), "target", name])
+/// The ID of the target `name` of `package`: `swiftpm:<place>:target:<name>`.
+pub fn target_id(package: &Package, name: &str) -> String {
+    key(&[PREFIX, package.place(), TARGET, name])
 }
 
-fn product_id(package: &Package, name: &str) -> String {
-    key(&["swiftpm", package.place(), "product", name])
+/// The ID of the product `name` of `package`: `swiftpm:<place>:product:<name>`.
+pub fn product_id(package: &Package, name: &str) -> String {
+    key(&[PREFIX, package.place(), PRODUCT, name])
 }
 
 /// Where a target dependency leads.
@@ -72,7 +75,7 @@ impl Graph {
             if let Some(path) = &target.path {
                 data["path"] = json!(path);
             }
-            self.entities.push(json!({"id": target_id(package, &target.name), "kind": "target", "label": target.name, "data": data, "confidence": "authoritative"}));
+            self.entities.push(json!({"id": target_id(package, &target.name), "kind": TARGET, "label": target.name, "data": data, "confidence": AUTHORITATIVE}));
         }
         for product in &package.manifest.products {
             let id = product_id(package, &product.name);
@@ -81,11 +84,13 @@ impl Graph {
                 data["linkage"] = json!(linkage);
             }
             self.entities
-                .push(json!({"id": id, "kind": "product", "label": product.name, "data": data, "confidence": "authoritative"}));
+                .push(json!({"id": id, "kind": PRODUCT, "label": product.name, "data": data, "confidence": AUTHORITATIVE}));
             for target in &product.targets {
                 if package.manifest.targets.iter().any(|declared| &declared.name == target) {
                     let to = target_id(package, target);
-                    self.relationships.push(json!({"id": key(&["includes", &id, &to]), "kind": "includes", "from": id, "to": to, "confidence": "authoritative"}));
+                    self.relationships.push(
+                        json!({"id": key(&[INCLUDES, &id, &to]), "kind": INCLUDES, "from": id, "to": to, "confidence": AUTHORITATIVE}),
+                    );
                 } else {
                     self.unresolved.push(json!([id, target]));
                 }
@@ -99,9 +104,9 @@ impl Graph {
             data["product"] = json!(dependency.name);
         }
         condition(&mut data, &dependency.condition);
-        let id = key(&["depends-on", from, to, &dependency.name]);
+        let id = key(&[DEPENDS_ON, from, to, &dependency.name]);
         self.relationships
-            .push(json!({"id": id, "kind": "depends-on", "from": from, "to": to, "data": data, "confidence": "authoritative"}));
+            .push(json!({"id": id, "kind": DEPENDS_ON, "from": from, "to": to, "data": data, "confidence": AUTHORITATIVE}));
     }
 }
 

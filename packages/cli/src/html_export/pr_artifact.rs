@@ -17,6 +17,9 @@ const CANVAS_LIGHT: &str = "#ffffff";
 const CANVAS_DARK: &str = "#0d1117";
 /// How long the fallback (the stills and the summary) waits to show, in case the page's scripts never run.
 const FALLBACK_DELAY: &str = "2s";
+/// How long the view's own loading indicators ("Starting…", "Computing…") wait to show while a still is held over the
+/// stage: longer than the still takes to be placed, so none flashes before it.
+const INDICATOR_DELAY: &str = "600ms";
 /// The still's fade into the drawing, as the Inspector's `stillFadeMs` times it.
 const FADE: &str = "180ms ease-out";
 
@@ -124,6 +127,7 @@ pub(super) fn html(document: &Value, artifact: &PrArtifact, data: &str, notices:
 html, body {{ margin: 0; min-height: 100%; }}
 .projections-still {{ display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 16px; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; animation: projections-reveal 0s {FALLBACK_DELAY} both; }}
 @keyframes projections-reveal {{ from {{ visibility: hidden; }} }}
+body:has(> .projections-placeholder) .ph-loading {{ animation: projections-reveal 0s {INDICATOR_DELAY} both; }}
 .projections-still picture {{ order: -1; }}
 .projections-still img {{ display: block; max-width: 100%; height: auto; }}
 .projections-still pre {{ margin: 0; white-space: pre-wrap; font: 12px/1.5 ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }}

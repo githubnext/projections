@@ -180,7 +180,9 @@ test("a pull request artifact page starts its viewer when GitHub's preview inser
   await expect(frames.first().contentFrame().locator('[data-entity-id^="package:"]').first()).toBeVisible({timeout: 30_000})
 })
 
-test("a pull request artifact page's still shows only on the stage's box, where the drawing lands", async ({page: tab}) => {
+test("a pull request artifact page's still shows only on the stage's box, where the drawing lands, with no loading screen before it", async ({
+  page: tab,
+}) => {
   // Each frame while the still shows: its box and the stage's, as the view lays out and the notices above it arrive.
   await tab.addInitScript(() => {
     const seen: string[] = []
@@ -193,6 +195,9 @@ test("a pull request artifact page's still shows only on the stage's box, where 
       const layer = document.querySelector('.projections-placeholder')
       if (layer && getComputedStyle(layer).visibility === 'visible')
         seen.push(`${box(layer)} ${box(document.querySelector('.ph-workspace'))}`)
+      // While a still is coming or held, the view's own loading indicators wait rather than flash before it.
+      const loading = [...document.querySelectorAll('.ph-loading')].find(element => getComputedStyle(element).visibility === 'visible')
+      if (layer && loading) seen.push(`loading ${loading.textContent}`)
       if (seen.length < 2000) requestAnimationFrame(sample)
     }
     requestAnimationFrame(sample)

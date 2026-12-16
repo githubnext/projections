@@ -24,7 +24,7 @@ export interface ExportFile {
   /** The document's custom renderer's document, when it draws with one the CLI could serve. */
   custom?: Packed
   /**
-   * The look the page takes instead of Projections' own, for a surface it is shown in: `github`, Primer's (a pull
+   * The look the page takes instead of Projections' own, for a surface it is shown in: `github`, GitHub's (a pull
    * request artifact on GitHub).
    */
   theme?: ExportTheme

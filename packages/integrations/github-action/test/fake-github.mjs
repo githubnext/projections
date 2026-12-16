@@ -1,12 +1,16 @@
 // An in-memory stand-in for the parts of GitHub's Git database API that publish.mjs uses, for its tests and the
 // Action's end-to-end check (test/e2e/), which runs it as a server: `node test/fake-github.mjs STATE_FILE` listens on a
-// free port, prints its URL and writes what it holds to STATE_FILE after every request.
-import {writeFileSync} from 'node:fs'
+// free port, prints its URL and writes what it holds to STATE_FILE as it answers each request, before the response.
 import {createServer} from 'node:http'
 import {fileURLToPath} from 'node:url'
 import {gitBlobSha} from '../src/lib.mjs'
+import {writeState} from './state-file.mjs'
 
-/** An in-memory stand-in for the parts of GitHub's Git database API that publish.mjs uses. */
+/**
+ * An in-memory stand-in for the parts of GitHub's Git database API that publish.mjs uses. `onRequest(response)` runs
+ * once a request is handled and before its response is sent, so a client that has the response finds what the
+ * request changed.
+ */
 export async function fakeGitHub({branches = {}, fail, repository = 'octo-org/delivery', pulls = {}, runs = {}, onRequest} = {}) {
   const blobs = new Map()
   const trees = new Map([['tree-0', new Map()]])
@@ -26,9 +30,9 @@ export async function fakeGitHub({branches = {}, fail, repository = 'octo-org/de
     const route = url.pathname.replace(`/repos/${repository}`, '')
     requests.push({method: request.method, route, body, authorization: request.headers.authorization})
     const reply = (status, value) => {
+      onRequest?.(response)
       response.writeHead(status, {'content-type': 'application/json'})
       response.end(JSON.stringify(value ?? {}))
-      onRequest?.()
     }
     if (fail) return reply(fail)
     let match
@@ -107,8 +111,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const api = await fakeGitHub({
     repository,
     branches: branches ? JSON.parse(branches) : {},
-    onRequest: () => writeFileSync(state, JSON.stringify(fakeState(api))),
+    onRequest: () => writeState(state, fakeState(api)),
   })
-  writeFileSync(state, JSON.stringify(fakeState(api)))
+  writeState(state, fakeState(api))
   console.log(api.url)
 }

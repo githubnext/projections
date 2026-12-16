@@ -1,4 +1,4 @@
-// The comparator file language service on the extension's side: the worker, rules-editor.wasm's
+// The rules language service (comparator files and structural rules files) on the extension's side: the worker, rules-editor.wasm's
 // `projections_rules_editor`, and the conversion to VS Code's positions and token encoding (run after npm run build).
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
@@ -19,6 +19,7 @@ import {
   utf16Range,
 } from '../src/rules-service.ts'
 import {editorCall, hasEditor} from '../src/rules-worker.ts'
+import {rulesPathsForTests} from '../src/definition-layout.ts'
 
 const wasm = fileURLToPath(new URL('../dist/rules-editor.wasm', import.meta.url))
 const interpreter = fileURLToPath(new URL('../../../comparators/rules/dist/rules.wasm', import.meta.url))
@@ -42,14 +43,23 @@ test('comparator files and their tests are recognised by name', () => {
   assert.equal(rulesKind('/a/compare.comparator.test.yml'), 'tests')
   assert.equal(rulesKind('/a/.github/workflows/ci.yaml'), undefined)
   assert.equal(rulesKind('/a/rules.yaml'), undefined)
-  assert.equal(rulesKind('/a/compare.rules.yaml'), undefined)
-  assert.equal(rulesKind('/a/compare.rules.test.yaml'), undefined)
+  assert.equal(rulesKind('/a/compare.rules.yaml'), 'structural')
+  assert.equal(rulesKind('/a/compare.rules.test.yml'), 'structural-tests')
   // A bare comparator.yaml only in a projection's folder.
   assert.equal(rulesKind('/a/.github/projections/deps/comparator.yaml'), 'rules')
   assert.equal(rulesKind('/a/.projections/deps/comparator.yml'), 'rules')
   assert.equal(rulesKind('/a/.github/projections/deps/comparator.test.yaml'), 'tests')
   assert.equal(rulesKind('/a/tools/comparator.yaml'), undefined)
-  assert.equal(rulesKind('/a/.github/projections/deps/rules.yaml'), undefined)
+  assert.equal(rulesKind('/a/.github/projections/deps/rules.yaml'), 'structural')
+  assert.equal(rulesKind('/a/.projections/deps/rules.test.yaml'), 'structural-tests')
+  assert.equal(rulesKind('/a/tools/rules.yaml'), undefined)
+  assert.equal(rulesKind('/a/.github/projections/deps/rules.test.json'), undefined)
+  // A tests file is checked against its rules file, written either way.
+  assert.deepEqual(rulesPathsForTests('/a/.github/projections/deps/rules.test.yml'), [
+    '/a/.github/projections/deps/rules.yml',
+    '/a/.github/projections/deps/rules.yaml',
+  ])
+  assert.deepEqual(rulesPathsForTests('/a/deps.rules.test.yaml'), ['/a/deps.rules.yaml', '/a/deps.rules.yml'])
 })
 
 test('columns convert between code points and UTF-16', () => {
@@ -152,6 +162,62 @@ test('the shipped language service answers editor requests', () => {
     kind: 'tests',
   })
   assert.equal(tests.diagnostics[0].code, 'invalid-tests')
+})
+
+const builtIns = fileURLToPath(new URL('../../../../.github/projections/built-ins/', import.meta.url))
+
+test("a projection's structural rules and their tests are read as the rules interpreter reads them", () => {
+  const structural = readFileSync(path.join(builtIns, 'rules.yaml'), 'utf8')
+  const ruleTests = readFileSync(path.join(builtIns, 'rules.test.yaml'), 'utf8')
+  // The repository's own rules load cleanly, and their tests name only rules they have.
+  assert.deepEqual(editorCall(module, {op: 'diagnostics', source: structural, kind: 'structural'}).diagnostics, [])
+  assert.deepEqual(editorCall(module, {op: 'diagnostics', source: ruleTests, kind: 'structural-tests', rules: structural}).diagnostics, [])
+  const lines = structural.split('\n')
+  const tokens = editorCall(module, {op: 'tokens', source: structural, kind: 'structural'}).tokens
+  const spelled = tokens.map(token => [
+    token.line,
+    [...lines[token.line - 1]].slice(token.column - 1, token.column - 1 + token.length).join(''),
+    token.type,
+  ])
+  const lineOf = pattern => lines.findIndex(line => line.includes(pattern)) + 1
+  const goldens = lineOf('expression: has(item.data.goldens)')
+  assert.deepEqual(
+    spelled.filter(([line]) => line === goldens).map(([, text, type]) => [text, type]),
+    [
+      ['has', 'macro'],
+      ['(', 'operator'],
+      ['item', 'parameter'],
+      ['.', 'operator'],
+      ['data', 'property'],
+      ['.', 'operator'],
+      ['goldens', 'property'],
+      [')', 'operator'],
+    ],
+  )
+  assert.ok(spelled.some(([line, text, type]) => line === goldens + 1 && text === 'prose' && type === 'namespace'))
+  for (const token of tokens) assert.ok(tokenTypes.includes(token.type), token.type)
+
+  // Loading checks names, as the interpreter does, and the editor reports what loading reports.
+  const source =
+    'format: projections.rules\nversion: 0\nrules:\n  - id: named\n    description: Every entity has a name.\n    enforcement: advisory\n    must:\n      select: {}\n      expression: itme.label != ""\n      message: prose.code(item.id) + " has no name"\n'
+  const [diagnostic] = editorCall(module, {op: 'diagnostics', source, kind: 'structural'}).diagnostics
+  assert.deepEqual([diagnostic.line, diagnostic.column, diagnostic.endColumn], [9, 19, 23])
+  assert.match(diagnostic.message, /Unknown variable \x60itme\x60; this expression can see \x60item\x60/u)
+  const message = source.split('\n')[9]
+  const hover = editorCall(module, {op: 'hover', source, kind: 'structural', line: 10, column: message.indexOf('item') + 2}).hover
+  assert.match(hover.markdown, /item: Entity/u)
+  const at = message.indexOf('item.') + 6
+  const fields = editorCall(module, {op: 'complete', source, kind: 'structural', line: 10, column: at}).items.map(item => item.label)
+  assert.ok(fields.includes('label'), fields.join(', '))
+  // Without its rules file, a tests file is only checked as itself; with one, a case naming a missing rule is marked.
+  const unknown = ruleTests.replace('built-in-kinds-have-nouns: {outcome', 'no-such-rule: {outcome')
+  assert.notEqual(unknown, ruleTests)
+  assert.deepEqual(editorCall(module, {op: 'diagnostics', source: unknown, kind: 'structural-tests'}).diagnostics, [])
+  const marked = editorCall(module, {op: 'diagnostics', source: unknown, kind: 'structural-tests', rules: structural})
+  assert.ok(
+    marked.diagnostics.some(item => item.message.includes('no-such-rule')),
+    JSON.stringify(marked.diagnostics),
+  )
 })
 
 test('the service runs requests in a worker, and restarts it after a deadline', async () => {

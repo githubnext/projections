@@ -242,7 +242,6 @@ installs the Action's version: `@v0.7.0` installs v0.7.0, and `@v0` the release
 |---|---|---|
 | `trust` | `false` | Pass `--trust`, so extractors that run repository code run. See below. |
 | `summary` | `true` | Write what was projected, each projection's status and its verification results to the job summary. |
-| `comment` | `false` | Deprecated: [the pull request workflow](#pull-request-comments) replaces it. |
 | `retention-days` | repository default | How long GitHub keeps the artifact. |
 | `artifact-profile` | none | A JSON file of the limits a destination of the artifact accepts (an [artifact profile](../contracts/saved-documents.md#limits-and-profiles)). The artifact is checked against it before it's uploaded, and the step fails, naming what exceeds which limit, rather than publish one that destination would reject. |
 | `attest` | `false` | Attest the artifact's manifest with [GitHub artifact attestations](#attesting-the-artifact). Needs `id-token: write` and `attestations: write`. |
@@ -251,7 +250,6 @@ installs the Action's version: `@v0.7.0` installs v0.7.0, and `@v0` the release
 | `sarif` | `false` | Upload the structural verification to [code scanning](../guides/structural-verification.md#sarif-and-code-scanning) instead of annotating its violations. Needs `security-events: write`, and in a private repository `actions: read` and GitHub Code Security. Skipped from forks' pull requests. |
 | `snapshots` | none | Projection IDs to render as PNG [snapshots](#snapshots), light and dark. |
 | `max-width` | none | The most each snapshot's width is, in CSS pixels; wider content is scaled down to fit. By default each image hugs its content, up to the CLI's 4000. GitHub shows images in a comment or summary at its column's width anyway, so lowering it mainly changes the full-size image you get on click. |
-| `snapshots-commit`, `snapshots-path`, `snapshots-commit-message`, `snapshots-branch` | | Deprecated: the [publish command](#publishing-snapshots) replaces them. |
 | `version` | the Action's version | A CLI release such as `v0.7.0`, a major version such as `v0` (on an Action at that tag), or `latest`, which trusts github.com's redirect to pick the version (never older than the Action's own): pin an exact tag for rollback resistance. |
 | `build-from-source` | `false` | Build the CLI from the Action's source instead (needs Rust), for testing unreleased versions. |
 | `cli-path` | none | A CLI an earlier step installed and verified, which the Action neither downloads nor verifies: for GitHub Enterprise Server syncing actions with actions-sync (no release assets), or a runner that can't reach github.com's release assets or Sigstore ([more](action-cli.md#a-cli-the-action-doesnt-install)). |
@@ -402,14 +400,13 @@ start fresh.
 Its inputs and outputs are in the
 [GitHub Action reference](../reference/github-action.md#publish).
 
-**Migrating from `snapshots-commit` and `snapshots-branch`.** Earlier versions
-committed the snapshots from the step itself, with `snapshots-commit` (and
-`snapshots-path` and `snapshots-commit-message`) and `snapshots-branch`. They
-still work in this release, with a warning naming the job that replaces them,
-and will be removed in the next: move them to a publish job as above, where
-`snapshots-path` becomes `path`, `snapshots-commit-message` becomes `message`
-and `snapshots-branch` becomes `branch`, and drop `contents: write` from the job
-that projects.
+**Migrating from `snapshots-commit` and `snapshots-branch`.** 0.8.0 removed
+these inputs, with `snapshots-path`, `snapshots-commit-message` and the
+`snapshots-commit` output, and a step that still sets one fails, showing the
+publish job that replaces it. Move them to a publish job as above:
+`snapshots-path` becomes `path`, `snapshots-commit-message` becomes `message`,
+`snapshots-branch` becomes `branch`, and the output becomes publish's `commit`.
+Then drop `contents: write` from the job that projects.
 
 ## Reviewing the results
 
@@ -537,10 +534,10 @@ and never checks out or extracts the pull request.
 each job does, and [Draw a comparison as Mermaid](../guides/mermaid.md) posts a
 Mermaid diagram instead.
 
-**Migrating from `comment: true`.** The step's `comment` input posted the run's
-own summary as a comment. It still works in this release, with a warning, and
-will be removed in the next: add that workflow instead, and drop
-`pull-requests: write` from the job that projects.
+**Migrating from `comment: true`.** 0.8.0 removed the step's `comment` input,
+which posted the run's own summary, and a step that still sets it fails, showing
+the workflow that replaces it. Add that workflow, remove `comment` from the
+step, and drop `pull-requests: write` from the job that projects.
 
 ## Trust
 

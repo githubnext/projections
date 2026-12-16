@@ -114,7 +114,11 @@ fn a_pass_after_graph_draws_layers_and_marks_a_requirement_that_reaches_up() {
 
     let orders = find(&extended, "entities", "project:packages%2Forders");
     assert_eq!(orders["data"]["layer"], "domain");
-    assert!(find(&builtin, "entities", "project:packages%2Forders")["data"].get("layer").is_none());
+    assert!(
+        find(&builtin, "entities", "project:packages%2Forders")["data"]
+            .get("layer")
+            .is_none()
+    );
     let upward = "depends-on:project%3Apackages%252Forders:project%3Apackages%252Fmailer";
     assert_eq!(
         find(&extended, "relationships", upward)["data"]["violation"],
@@ -136,7 +140,11 @@ fn a_pass_after_graph_draws_layers_and_marks_a_requirement_that_reaches_up() {
         extended["relationships"].as_array().unwrap(),
     );
     assert_eq!(built.len(), extended_relationships.len());
-    for (before, after) in built.iter().zip(extended_relationships).filter(|(before, _)| before["id"] != upward) {
+    for (before, after) in built
+        .iter()
+        .zip(extended_relationships)
+        .filter(|(before, _)| before["id"] != upward)
+    {
         assert_eq!(before, after);
     }
     assert_eq!(extended["metadata"], builtin["metadata"]);

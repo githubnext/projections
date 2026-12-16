@@ -85,7 +85,11 @@ fn edit(root: &Path, path: &str, edit: impl FnOnce(String) -> String) {
 
 #[test]
 fn the_storefront_s_two_revisions_and_the_split_framework() {
-    for (name, fixture_name) in [("storefront-v1", "storefront/v1"), ("storefront-v2", "storefront/v2"), ("framework", "framework")] {
+    for (name, fixture_name) in [
+        ("storefront-v1", "storefront/v1"),
+        ("storefront-v2", "storefront/v2"),
+        ("framework", "framework"),
+    ] {
         let copied = fixture(fixture_name);
         check(name, copied.path(), json!({}));
     }
@@ -118,7 +122,9 @@ fn a_lockfile_out_of_date_and_requirements_by_provided_names() {
         )
     });
     check("out-of-date", root, json!({}));
-    edit(root, "packages/catalog/composer.json", |text| text.replace("^1.0 || ^2.0 || ^3.0", "^1.0"));
+    edit(root, "packages/catalog/composer.json", |text| {
+        text.replace("^1.0 || ^2.0 || ^3.0", "^1.0")
+    });
     check("provider-rejected", root, json!({}));
 }
 
@@ -132,9 +138,15 @@ fn several_lockfiles() {
         write(
             root,
             &format!("{directory}/composer.json"),
-            &format!(r#"{{"name": "acme/{tool}", "require": {{"acme/sdk": "dev-main", "psr/log": "^3.0", "ext-json": "*"}}, "require-dev": {{"phpunit/phpunit": "^11.0", "php": ">=8.2"}}}}"#),
+            &format!(
+                r#"{{"name": "acme/{tool}", "require": {{"acme/sdk": "dev-main", "psr/log": "^3.0", "ext-json": "*"}}, "require-dev": {{"phpunit/phpunit": "^11.0", "php": ">=8.2"}}}}"#
+            ),
         );
-        write(root, &format!("{directory}/composer.lock"), &lockfile("acme/sdk", reference).to_string());
+        write(
+            root,
+            &format!("{directory}/composer.lock"),
+            &lockfile("acme/sdk", reference).to_string(),
+        );
     }
     check("several-lockfiles", root, json!({}));
 }
@@ -165,7 +177,11 @@ fn vendor_directories_unreadable_manifests_and_shared_names() {
         "\u{feff}{\"name\": \"Acme/App\", \"type\": \"project\", \"version\": \"1.0.0\", \"config\": {\"vendor-dir\": \"lib/vendor\"}, \"repositories\": {\"tools\": {\"type\": \"path\", \"url\": \"tools/*\"}}, \"require\": {\"php\": \"^8.3\", \"ext-intl\": \"*\", \"acme/cli\": \"@dev\", \"acme/other\": \"*\", \"symfony/polyfill-mbstring\": \"*\"}, \"replace\": {\"symfony/polyfill-mbstring\": \"*\", \"acme/cli\": \"self.version\"}, \"provide\": {\"psr/container-implementation\": \"2.0\"}}",
     );
     write(root, "lib/vendor/acme/thing/composer.json", r#"{"name": "acme/thing"}"#);
-    write(root, "tools/cli/composer.json", r#"{"name": "acme/cli", "require": {"acme/other": "^1"}}"#);
+    write(
+        root,
+        "tools/cli/composer.json",
+        r#"{"name": "acme/cli", "require": {"acme/other": "^1"}}"#,
+    );
     write(root, "tools/copy/composer.json", r#"{"name": "acme/cli"}"#);
     write(root, "tools/template/composer.json", r#"{"name": {{ name }}}"#);
     write(root, "tools/array/composer.json", "[]");

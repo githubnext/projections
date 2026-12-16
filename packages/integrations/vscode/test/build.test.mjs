@@ -347,6 +347,7 @@ test("the repository's bundle: every built-in extractor and renderer handle has 
   for (const [page, text] of pages) assert.doesNotMatch(text, /!\[[^\]]*\]\((?!https:)/u, `${page} loads an image`)
   for (const [page, text] of pages) assert.doesNotMatch(text, /^---\n/u, `${page} keeps its front matter`)
   const size = [...pages.values()].reduce((total, text) => total + text.length, 0)
-  // Guards against accidentally bundling generated or binary-like content, not against ordinary doc growth.
-  assert.ok(size < 2_000_000, `${size} characters`)
+  // Guards against accidentally bundling generated or binary-like content, not against ordinary doc growth: the
+  // built-ins' pages passed 2,000,000 characters at 0.7.0, with every composable built-in's Extending section.
+  assert.ok(size < 2_500_000, `${size} characters`)
 })

@@ -211,6 +211,7 @@ export {copilotCanvasThemeTokens, copilotCanvasVariableNames, readCopilotCanvasT
 export type {CopilotCanvasTheme, CopilotCanvasVariables} from './copilot-canvas-theme.js'
 export {formatThemeSeed, parseThemeSeed, parseThemeSeedText, themeSeedKeys, themeSeedMaxLength, themeSeedTokens} from './theme-seed.js'
 export type {ThemeSeed, ThemeSeedColors, ThemeSeedResult} from './theme-seed.js'
+export {githubThemeSeed, githubThemeTokens} from './github-theme.js'
 export {
   rendererContentSecurityPolicy,
   rendererMetaContentSecurityPolicy,

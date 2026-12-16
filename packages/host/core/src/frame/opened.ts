@@ -1,3 +1,4 @@
+import {withFragment} from '@githubnext/projections-renderer-sdk'
 import {openedDocumentWorked, pageRendererDocuments, type RendererDocumentOpener} from './documents.js'
 import type {FrameLifecycle} from './lifecycle.js'
 
@@ -29,15 +30,20 @@ export class OpenedDocument {
     if (!opener) return
     lifecycle.rearm()
     opener(url).then(
-      blob => {
+      opened => {
         // A renderer that answered meanwhile (one slow to start) keeps its document.
         if (lifecycle.status !== 'loading') {
-          URL.revokeObjectURL(blob)
+          if (typeof opened === 'string') URL.revokeObjectURL(opened)
           return
         }
-        this.url = blob
         lifecycle.reloading()
-        iframe.src = `${blob}${url.hash}`
+        if (typeof opened !== 'string') {
+          // A `srcdoc` document has no URL of its own to carry the channel: it sets its fragment from inside.
+          iframe.srcdoc = withFragment(opened.srcdoc, url.hash.slice(1))
+          return
+        }
+        this.url = opened
+        iframe.src = `${opened}${url.hash}`
       },
       (error: unknown) => {
         // Nor does a renderer that answered meanwhile depend on this document.

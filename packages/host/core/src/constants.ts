@@ -283,6 +283,19 @@ export const utilitySide = 12
 /** The longest seed accepted, as JSON text. */
 export const themeSeedMaxLength = 4096
 
+// github-theme.ts
+
+/** Primer's corner radii as renderer radius tokens: `borderRadius-small`, `-medium` and `-large`. */
+export const githubRadii = {'radius-sm': '3px', radius: '6px', 'radius-lg': '12px'} as const
+
+// app-theme.ts
+
+/**
+ * The chrome's base radius (`--pj-radius`) over the renderer `radius` token it is drawn from when a host sets one:
+ * the chrome's controls are 0.8 of the base (theme.css), so they get the token's radius exactly.
+ */
+export const chromeRadiusPerToken = 1.25
+
 // ui/about.tsx
 
 /** How many hex digits of a comparator's digest the About text shows, after `sha256:`. */

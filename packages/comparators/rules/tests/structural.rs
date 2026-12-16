@@ -935,3 +935,72 @@ fn tokens_needs_the_file_to_name_a_version_it_ships() {
     let family = without.replace("version: 0\n", "version: 0\ntokens: {estimator: '1', family: gpt2}\n");
     assert!(load_errors(&family).iter().any(|e| e.contains("unknown token family")));
 }
+
+#[test]
+fn an_expression_may_call_cel_and_the_rules_own_functions_and_no_comparator_library() {
+    use projections_comparator_rules::structural::callable;
+    for name in ["size", "entity", "tokens", "lists.range", "math.abs", "prose.code"] {
+        assert!(callable(name), "{name}");
+    }
+    for name in ["json", "match", "lists.zip", "graph.entity", "prose.unknown", "nope.size"] {
+        assert!(!callable(name), "{name}");
+    }
+    // The checker says so of a call it doesn't accept.
+    let rules = WORKSPACES.replacen("rules:", "rules:\n  - id: zipped\n    description: Zips.\n    enforcement: advisory\n    must:\n      select: {kind: workspace}\n      expression: size(lists.zip([1], [2])) > 0\n      message: prose.code(item.id)", 1);
+    let failure = Rules::from_yaml(&rules).err().expect("lists.zip is no structural function");
+    assert!(
+        failure
+            .iter()
+            .any(|diagnostic| diagnostic.message.contains("Unknown function `lists.zip`")),
+        "{failure:?}"
+    );
+    let ranged = rules.replace("lists.zip([1], [2])", "lists.range(2)");
+    assert!(Rules::from_yaml(&ranged).is_ok());
+}
+
+#[test]
+fn a_rule_tests_file_is_checked_without_running_against_its_rules_or_alone() {
+    let rules = Rules::from_yaml(WORKSPACES).unwrap();
+    assert!(rules.check_tests(TESTS).is_ok());
+    // A case naming a rule the file lacks: wrong against the rules, and not checked without them.
+    let named = TESTS
+        .replacen("rules: [workspaces-depend-downward]", "rules: [no-such-rule]", 1)
+        .replacen("workspaces-depend-downward:", "no-such-rule:", 1);
+    assert_ne!(named, TESTS);
+    let failure = rules.check_tests(&named).unwrap_err();
+    assert!(
+        failure
+            .iter()
+            .any(|diagnostic| diagnostic.message.contains("no rule `no-such-rule`")),
+        "{failure:?}"
+    );
+    assert!(projections_comparator_rules::structural::check_tests(&named).is_ok());
+    // Its own format is checked either way.
+    let shapeless = "format: projections.rule-tests\nversion: 0\ncases: nope\n";
+    let failure = projections_comparator_rules::structural::check_tests(shapeless).unwrap_err();
+    assert_eq!(failure[0].path, "/cases");
+    assert!(rules.check_tests(shapeless).is_err());
+}
+
+#[cfg(feature = "editing")]
+#[test]
+fn an_editor_reads_each_expression_with_what_it_sees_however_wrong_the_file() {
+    use projections_comparator_rules::structural::sites;
+    let text = "format: projections.rules\nversion: 0\ntokens: {estimator: 1}\ntables:\n  owners: {description: Owners., key: id, columns: [team], rows: [{key: a, team: [core]}]}\nrules:\n  - id: named\n    description: Named.\n    enforcement: advisory\n    must:\n      select: not-yet\n      expression: item.label != ''\n      message: prose.code(item.id)\n";
+    let found = sites(text).unwrap();
+    assert_eq!(found.tables, ["owners"]);
+    assert!(found.tokens);
+    let paths: Vec<(&str, &str, Vec<&str>)> = found
+        .sites
+        .iter()
+        .map(|site| (site.path.as_str(), site.source.as_str(), site.variables.clone()))
+        .collect();
+    assert_eq!(
+        paths,
+        [
+            ("/rules/0/must/message", "prose.code(item.id)", vec!["item"]),
+            ("/rules/0/must/expression", "item.label != ''", vec!["item"]),
+        ]
+    );
+    assert!(sites("rules: [").is_none());
+}

@@ -1,29 +1,30 @@
 use super::*;
+use projections_extractor_sdk::{canonical, percent};
+use std::path::Path;
 
-fn pkg<'a>(name: &'a str, version: &'a str, source: &'a str) -> Package<'a> {
+fn pkg(name: &str, version: &str, source: &str) -> Package {
     Package {
-        id: "",
-        name,
-        version,
-        source,
-        place: String::new(),
+        name: name.into(),
+        version: version.into(),
+        source: source.into(),
+        ..Package::default()
     }
 }
 
-fn local<'a>(name: &'a str, place: &str) -> Package<'a> {
+fn local(name: &str, place: &str) -> Package {
     Package {
-        id: "",
-        name,
-        version: "0.1.0",
-        source: "local",
+        name: name.into(),
+        version: "0.1.0".into(),
+        source: "local".into(),
         place: place.into(),
+        ..Package::default()
     }
 }
 
 #[test]
 fn ids_leave_out_git_revisions_and_keep_the_compatible_line_whatever_else_resolved() {
     let crates = "registry+https://github.com/rust-lang/crates.io-index";
-    let ids = package_identities(&[
+    let ids = package_ids(&[
         pkg("serde", "1.0.200", crates),
         pkg("syn", "1.0.109", crates),
         pkg("syn", "2.0.60", crates),
@@ -47,17 +48,17 @@ fn ids_leave_out_git_revisions_and_keep_the_compatible_line_whatever_else_resolv
         ]
     );
     // A compatible update keeps the ID, and so does a second line appearing or going.
-    assert_eq!(package_identities(&[pkg("serde", "1.0.210", crates)]).unwrap()[0], ids[0]);
-    assert_eq!(package_identities(&[pkg("syn", "2.0.61", crates)]).unwrap()[0], ids[2]);
-    assert_eq!(package_identities(&[pkg("rand", "0.8.5", crates)]).unwrap()[0], ids[3]);
-    let same_line = package_identities(&[
+    assert_eq!(package_ids(&[pkg("serde", "1.0.210", crates)]).unwrap()[0], ids[0]);
+    assert_eq!(package_ids(&[pkg("syn", "2.0.61", crates)]).unwrap()[0], ids[2]);
+    assert_eq!(package_ids(&[pkg("rand", "0.8.5", crates)]).unwrap()[0], ids[3]);
+    let same_line = package_ids(&[
         pkg("x", "1.0.0", "git+https://e/x?rev=1#1"),
         pkg("x", "1.2.0", "git+https://e/x?rev=2#2"),
     ])
     .unwrap();
     assert!(same_line[0].ends_with("@1.0.0") && same_line[1].ends_with("@1.2.0"));
     assert!(
-        package_identities(&[
+        package_ids(&[
             pkg("x", "1.0.0", "git+https://e/x?rev=1#1"),
             pkg("x", "1.0.0", "git+https://e/x?rev=2#2"),
         ])
@@ -67,7 +68,7 @@ fn ids_leave_out_git_revisions_and_keep_the_compatible_line_whatever_else_resolv
 
 #[test]
 fn local_packages_sharing_a_name_are_told_apart_by_their_directory() {
-    let ids = package_identities(&[local("util", "crates/a/util"), local("util", "crates/b/util"), local("app", ".")]).unwrap();
+    let ids = package_ids(&[local("util", "crates/a/util"), local("util", "crates/b/util"), local("app", ".")]).unwrap();
     assert_eq!(
         ids,
         [
@@ -118,7 +119,7 @@ fn lockfile_seen(root: &Path, files: &[&str], version: &str, update: bool) -> (O
                 stderr: String::new(),
             })
         });
-    let extraction = collect(&cx).unwrap();
+    let extraction = extract(&cx, defaults()).unwrap();
     let seen = seen.lock().unwrap().clone();
     (seen, extraction)
 }
@@ -156,7 +157,7 @@ fn cargo_reads_only_the_lockfile_the_revision_holds() {
     assert_eq!(seen, Some(None));
     assert!(!root.join("Cargo.lock").exists());
     assert!(limitations(&extraction).contains("has no Cargo.lock"), "{extraction}");
-    assert_eq!(cargo_release("cargo 1.100.0-nightly (abc 2027-01-01)"), Some((1, 100)));
+    assert_eq!(resolve::cargo_release("cargo 1.100.0-nightly (abc 2027-01-01)"), Some((1, 100)));
 }
 
 #[test]
@@ -175,7 +176,7 @@ fn cargo_never_installs_a_toolchain_and_a_missing_one_says_how_to_install_it() {
             anyhow::bail!("error: toolchain '1.90.0-x86_64-unknown-linux-gnu' is not installed")
         },
     );
-    let error = format!("{:#}", collect(&cx).unwrap_err());
+    let error = format!("{:#}", extract(&cx, defaults()).unwrap_err());
     assert_eq!(seen.lock().unwrap().as_deref(), Some("0"));
     assert!(error.contains("never installs one"), "{error}");
     let _ = std::fs::remove_dir_all(&root);

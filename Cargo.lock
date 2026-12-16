@@ -1590,6 +1590,17 @@ name = "projections-extractor-cargo-dependencies"
 version = "0.7.0-rc.4"
 dependencies = [
  "anyhow",
+ "projections-extractor-cargo-packages",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-cargo-packages"
+version = "0.7.0-rc.4"
+dependencies = [
+ "anyhow",
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",

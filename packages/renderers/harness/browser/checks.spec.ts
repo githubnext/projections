@@ -33,7 +33,13 @@ const databaseScenarios = everyScenario.filter(({directory}) => directory === 'd
 interface ScopedIssue {
   cause: string
   waives: (detail: string) => boolean
+  /** The platforms whose fonts it fails with, when only some: elsewhere it isn't listed, so it isn't expected to fail. */
+  platforms?: readonly NodeJS.Platform[]
 }
+
+/** Whether a known issue applies on the platform the checks run on. */
+const applies = (issue: string | ScopedIssue) =>
+  typeof issue === 'string' || issue.platforms === undefined || issue.platforms.includes(process.platform)
 
 /** How much of a text a neutral-endpoints failure quotes, in characters: `quotedText` in the testing package. */
 const quotedText = 60
@@ -104,6 +110,8 @@ const knownIssues: Record<string, Partial<Record<CheckId, string | ScopedIssue>>
       cause:
         "A middleware group's signature gains `, append Illuminate\\Http\\Middleware\\AddLinkHeadersForPreloadedAssets`: in the diff its inserted run starts with the comma, after the kit's whole-word token for HandleInertiaRequests, and WebKit breaks between the token's inline block and the comma.",
       waives: breaksBeforeInsertedComma,
+      // Linux's fonts set the token where the line runs out; macOS's set it earlier on the line.
+      platforms: ['linux'],
     },
   },
   'database/laravel-helpdesk': {
@@ -144,7 +152,9 @@ for (const [index, {key}] of everyScenario.entries()) {
       test.skip(info.project.name !== projects[(index * parts + part) % projects.length], 'Each check runs once, in desktop Chromium.')
       test.slow()
       const checks = checksOf(part, count)
-      const known = Object.fromEntries(Object.entries(knownIssues[key] ?? {}).filter(([id]) => checks.some(check => check === id)))
+      const known = Object.fromEntries(
+        Object.entries(knownIssues[key] ?? {}).filter(([id, issue]) => checks.some(check => check === id) && applies(issue)),
+      )
       const results = await checkScenario(page, harnessInspector(), key, {checks})
       const failures = results.filter(result => result.status === 'fail')
       /** Whether a known issue waives `detail` of its check: every detail, or only those it is scoped to. */

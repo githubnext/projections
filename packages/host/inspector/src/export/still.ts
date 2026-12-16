@@ -2,14 +2,16 @@
 // stage while the view starts, then faded into the drawing, so the page goes from the still to the live view in one
 // step: no fallback, "Starting…", "Computing…" or "Loading the … renderer…" in between, and no jump. The page's own
 // stylesheet places it (`.projections-placeholder`); this moves it to the stage's box and lets it go.
-import {stillFadeMs, stillHoldMs} from '../constants.js'
+import {createActor} from '@githubnext/projections-machine'
+import {stillMachine} from './still-lifecycle.js'
 
 /** The stage's renderer has drawn, or won't: `data-renderer-status` other than `loading` (`RendererStatus`). */
 const settled = (status: string | null) => status !== null && status !== 'loading'
 
 /**
  * Takes the still out of `root`'s fallback (which a running page never shows) and holds it over the stage until the
- * renderer has drawn, or at most `stillHoldMs`, then fades it out over `stillFadeMs`. Does nothing without one.
+ * renderer has drawn, or at most `stillHoldMs`, then fades it out over `stillFadeMs` (`stillMachine`). Does nothing
+ * without one.
  */
 export function holdStill(root: HTMLElement): void {
   const fallback = root.querySelector('.projections-still')
@@ -32,25 +34,28 @@ export function holdStill(root: HTMLElement): void {
     layer.dataset.placed = ''
     Object.assign(layer.style, {left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px`})
   }
-  // Fades it into the drawing under it, once: a frame after the renderer says it drew, so the drawing is on screen.
-  const fade = () => {
-    requestAnimationFrame(() => {
-      layer.dataset.leaving = ''
-      setTimeout(() => layer.remove(), stillFadeMs)
-    })
-  }
-  const holding = new AbortController()
-  const leave = () => {
-    if (holding.signal.aborted) return
-    holding.abort()
-    fade()
-  }
-  const watch = new MutationObserver(() => {
-    place()
-    if (settled(document.querySelector('.ph')?.getAttribute('data-renderer-status') ?? null)) leave()
-  })
-  holding.signal.addEventListener('abort', () => watch.disconnect())
-  watch.observe(root, {subtree: true, childList: true, attributes: true, attributeFilter: ['data-renderer-status', 'class', 'style']})
-  const hold = setTimeout(leave, stillHoldMs)
-  holding.signal.addEventListener('abort', () => clearTimeout(hold))
+  createActor(stillMachine, {
+    state: {kind: 'holding'},
+    effects: {
+      fade: () => {
+        layer.dataset.leaving = ''
+      },
+      remove: () => layer.remove(),
+    },
+    activities: {
+      // Places the still on the stage as the view lays out, and says when the renderer has drawn.
+      watch: (_activity, {send}) => {
+        const watch = new MutationObserver(() => {
+          place()
+          if (settled(document.querySelector('.ph')?.getAttribute('data-renderer-status') ?? null)) send({type: 'drawn'})
+        })
+        watch.observe(root, {subtree: true, childList: true, attributes: true, attributeFilter: ['data-renderer-status', 'class', 'style']})
+        return () => watch.disconnect()
+      },
+      frame: (_activity, {send}) => {
+        const frame = requestAnimationFrame(() => send({type: 'painted'}))
+        return () => cancelAnimationFrame(frame)
+      },
+    },
+  }).start()
 }

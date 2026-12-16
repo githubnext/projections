@@ -128,6 +128,7 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
             },
             theme,
             look: crate::snapshot::Look::Projections,
+            fitted: true,
             frame: crate::snapshot::Frame::Card,
             matte: None,
             size,

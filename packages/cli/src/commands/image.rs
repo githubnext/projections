@@ -318,16 +318,7 @@ pub(super) async fn draw_with(
         export_html(path, export(html_export::Target::File))?;
     }
     if let Some(path) = &png.pr_artifact {
-        let pictures = stills::pr_artifact_pictures(
-            png,
-            &document,
-            runner,
-            source,
-            override_revision.clone(),
-            renderer_bundle.clone(),
-            cancel.clone(),
-        )
-        .await;
+        let pictures = stills::pr_artifact_pictures(png, &document, runner, source, override_revision.clone(), cancel.clone()).await;
         export_html(
             path,
             export(html_export::Target::PrArtifact(html_export::PrArtifact::of(&exported, pictures))),
@@ -362,6 +353,7 @@ pub(super) async fn draw_with(
         focus: png.focus(),
         theme: png.theme[0].snapshot(),
         look: snapshot::Look::Projections,
+        fitted: true,
         frame: match png.frame {
             ImageFrame::Card => snapshot::Frame::Card,
             ImageFrame::None => snapshot::Frame::None,

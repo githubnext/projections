@@ -340,6 +340,7 @@ pub(super) async fn sweep_thumbnail(state: &Arc<ServiceState>, query: Option<&st
         theme,
         // Thumbnails keep the Inspector's own look.
         look: crate::snapshot::Look::Projections,
+        fitted: true,
         frame: crate::snapshot::Frame::Page,
         matte: None,
         // A desktop-sized view, scaled down: the whole picture in a small image.

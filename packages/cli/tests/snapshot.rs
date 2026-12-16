@@ -2430,6 +2430,7 @@ async fn the_port_and_pipe_transports_render_the_same_image() {
         focus: snapshot::Focus::default(),
         theme: snapshot::Theme::Light,
         look: snapshot::Look::Projections,
+        fitted: true,
         frame: snapshot::Frame::Card,
         matte: None,
         size: snapshot::Size::exact(400, 300),
@@ -2472,6 +2473,7 @@ async fn renders_sharing_a_browser_match_a_fresh_one() {
         focus: snapshot::Focus::default(),
         theme,
         look: snapshot::Look::Projections,
+        fitted: true,
         frame: snapshot::Frame::Card,
         matte: None,
         size: snapshot::Size::exact(400, 300),
@@ -2892,4 +2894,80 @@ fn a_pr_artifact_path_is_checked_before_anything_is_written() {
         "--pr-artifact never overwrites files",
     );
     assert_eq!(fs::read_to_string(&page).unwrap(), "kept");
+}
+
+/// A bare frame drawn unfitted (a pull request artifact's still) is the stage at exactly its size, as a viewer opens it:
+/// content larger than it isn't drawn smaller to fit, as a fitted capture of the same size draws it. Only a bare frame
+/// of an exact size is drawn unfitted.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_unfitted_bare_frame_is_the_stage_at_its_size() {
+    let Some(browser) = prerequisites("unfitted bare frame") else {
+        return;
+    };
+    // A workflow of sixty jobs, wider and taller than the frame: its renderer asks for more room than it has.
+    let (repo, _, _) = repository();
+    jobs_projection(repo.path());
+    let output = tempfile::tempdir().unwrap();
+    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
+    let (before, after) = (file("before.json"), file("after.json"));
+    fs::write(&before, serde_json::to_vec(&workflow(60, 1)).unwrap()).unwrap();
+    fs::write(&after, serde_json::to_vec(&workflow(60, 2)).unwrap()).unwrap();
+    let compared = cli(
+        repo.path(),
+        &browser,
+        &[
+            "compare",
+            "--before-extraction",
+            &before,
+            "--after-extraction",
+            &after,
+            "-p",
+            "jobs",
+            "--json",
+        ],
+    );
+    succeeded(&compared);
+    let document: serde_json::Value = serde_json::from_slice(&compared.stdout).unwrap();
+    let request = |fitted, frame| snapshot::Request {
+        document: document.clone(),
+        repo: repo.path().to_owned(),
+        trust: false,
+        definition: DefinitionSource::Base,
+        definition_revision: None,
+        renderer_bundle: None,
+        assets: assets(),
+        mode: None,
+        progress: None,
+        focus: snapshot::Focus::default(),
+        theme: snapshot::Theme::Light,
+        look: snapshot::Look::Github,
+        fitted,
+        frame,
+        matte: None,
+        size: snapshot::Size::exact(240, 160),
+        scale: 1.0,
+        browser: browser.clone(),
+        transport: Transport::default(),
+        sandbox: browser::Sandbox::On,
+        timeout: Duration::from_secs(60),
+        cancel: Arc::new(AtomicBool::new(false)),
+    };
+    let smaller = |snapshot: &snapshot::Snapshot| {
+        snapshot
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("% of its size") || warning.contains("draws it smaller"))
+    };
+    let fitted = snapshot::render(request(true, snapshot::Frame::None)).await.unwrap();
+    assert!(
+        smaller(&fitted),
+        "the fitted capture draws the content smaller: {:?}",
+        fitted.warnings
+    );
+    let unfitted = snapshot::render(request(false, snapshot::Frame::None)).await.unwrap();
+    assert_eq!(dimensions(&unfitted.png), (240, 160));
+    assert!(!smaller(&unfitted), "{:?}", unfitted.warnings);
+    assert!(unfitted.incomplete.is_none());
+    let card = snapshot::render(request(false, snapshot::Frame::Card)).await;
+    assert!(card.is_err_and(|error| error.to_string().contains("Only a bare frame of an exact size is drawn unfitted")));
 }

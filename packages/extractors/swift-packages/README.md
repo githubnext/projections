@@ -24,9 +24,9 @@ fn main() -> std::process::ExitCode {
 
 It uses [`swift-support`](../swift-support/README.md) to read manifests and
 `Package.resolved`, and re-exports the model it reads them into (`Manifest`,
-`Target`, `Product`, `Dependency`, `Pin`, …), so an extension needs only this
-crate and the [Rust extractor SDK](../sdk/README.md). Add them from this
-repository at the release of the Projections that runs it:
+`Target`, `Product`, `Dependency`, `Requirement`, `Pin`, …), so an extension
+needs only this crate and the [Rust extractor SDK](../sdk/README.md). Add them
+from this repository at the release of the Projections that runs it:
 
 ```toml
 [dependencies]

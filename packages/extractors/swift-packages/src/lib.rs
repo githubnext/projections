@@ -41,7 +41,7 @@ pub use packages::{Mode, Package, Read, dumped, join, limitations, local_dir, mo
 pub use passes::{Pass, Passes, defaults};
 pub use projections_extractor_swift_support::Pin;
 pub use projections_extractor_swift_support::manifest::{
-    Condition, Dependency, DependencyKind, Manifest, Product, Source, Target, TargetDependency,
+    Condition, Dependency, DependencyKind, Manifest, Product, Requirement, Source, Target, TargetDependency,
 };
 pub use projections_extractor_swift_support::packages::id as external_id;
 

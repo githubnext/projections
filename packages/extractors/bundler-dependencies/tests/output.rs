@@ -190,9 +190,21 @@ fn revisions_without_a_lockfile() {
 fn lockfiles_bundler_can_t_have_written() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
-    write(root, "conflict/Gemfile.lock", "GEM\n  remote: https://rubygems.org/\n  specs:\n<<<<<<< HEAD\n    rack (3.1.7)\n");
-    write(root, "indent/Gemfile.lock", "GEM\n  remote: https://rubygems.org/\n  specs:\n     rack (3.1.7)\n");
-    write(root, "unversioned/Gemfile.lock", "GEM\n  remote: https://rubygems.org/\n  specs:\n    rack\n");
+    write(
+        root,
+        "conflict/Gemfile.lock",
+        "GEM\n  remote: https://rubygems.org/\n  specs:\n<<<<<<< HEAD\n    rack (3.1.7)\n",
+    );
+    write(
+        root,
+        "indent/Gemfile.lock",
+        "GEM\n  remote: https://rubygems.org/\n  specs:\n     rack (3.1.7)\n",
+    );
+    write(
+        root,
+        "unversioned/Gemfile.lock",
+        "GEM\n  remote: https://rubygems.org/\n  specs:\n    rack\n",
+    );
     write(root, "orphan/Gemfile.lock", "  rack (3.1.7)\n");
     for name in ["conflict", "indent", "unversioned", "orphan"] {
         check(name, root, json!({"lockfile": format!("{name}/Gemfile.lock")}));

@@ -61,7 +61,9 @@ fn ownership() -> Pass {
             }
         }
         for entity in &mut database.entities {
-            let Some(owner) = entity["id"].as_str().and_then(|id| marks.get(id)) else { continue };
+            let Some(owner) = entity["id"].as_str().and_then(|id| marks.get(id)) else {
+                continue;
+            };
             entity["data"]["internal"] = json!(true);
             if let Some(owner) = owner {
                 entity["data"]["owner"] = json!(owner);
@@ -111,7 +113,10 @@ fn a_pass_after_graph_marks_the_team_s_own_gems_and_keeps_the_built_in_s_graph()
     for id in ["project-root", "package:jwt", "package:rack"] {
         assert_eq!(entity(&extended, id), entity(&builtin, id), "{id}");
     }
-    assert_eq!(extended["entities"].as_array().unwrap().len(), builtin["entities"].as_array().unwrap().len());
+    assert_eq!(
+        extended["entities"].as_array().unwrap().len(),
+        builtin["entities"].as_array().unwrap().len()
+    );
     assert_eq!(extended["relationships"], builtin["relationships"]);
     assert_eq!(extended["metadata"], builtin["metadata"]);
 }

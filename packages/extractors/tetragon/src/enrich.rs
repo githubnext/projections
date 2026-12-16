@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 pub use agent::agent;
 pub use kernels::kernels;
-pub use workloads::workloads;
+pub use workloads::{WorkloadKind, workload_kinds, workloads};
 
 fn finding(model: &mut Model, id: &str, kind: &str, message: Terms, profiles: Option<&[String]>) {
     let Some(entity) = model

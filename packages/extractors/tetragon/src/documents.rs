@@ -69,7 +69,7 @@ const LISTED: usize = 5;
 /// selected, a policy that doesn't parse or can't be read, or one declared again (the
 /// first by path and document order is kept), is skipped and recorded as a limitation
 /// and a warning; in rendered manifests, it fails.
-pub(crate) fn read(
+pub fn read(
     cx: &Context,
     model: &mut policy::Model,
     sources: &[Source],

@@ -8,10 +8,51 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-const WORKLOAD_KINDS: &[&str] = &["Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "Job", "CronJob", "Pod"];
+/// A kind of Kubernetes workload whose pods a policy's scope can cover: its `kind`, and where its pod template is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorkloadKind {
+    /// The resource's `kind` (`Deployment`).
+    pub kind: String,
+    /// The keys from the resource to its pod template (`spec`, `template`); none for a `Pod`, which is its own.
+    pub template: Vec<String>,
+}
 
-/// The repository's Kubernetes workloads and which policies cover them.
-pub fn workloads(model: &mut Model, root: &Path, files: &[String], patterns: &Value, namespace: Option<&str>) -> Result<()> {
+impl WorkloadKind {
+    /// The workload kind `kind`, whose pod template is at `template`.
+    pub fn new(kind: &str, template: &[&str]) -> Self {
+        WorkloadKind {
+            kind: kind.to_owned(),
+            template: template.iter().map(|key| (*key).to_owned()).collect(),
+        }
+    }
+
+    /// The pod template of `item`, a resource of this kind.
+    fn template<'a>(&self, item: &'a Value) -> &'a Value {
+        self.template.iter().fold(item, |value, key| &value[key.as_str()])
+    }
+}
+
+/// The workload kinds the built-in reads: Kubernetes' own.
+pub fn workload_kinds() -> Vec<WorkloadKind> {
+    let template = ["spec", "template"];
+    let mut kinds: Vec<WorkloadKind> = ["Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "Job"]
+        .iter()
+        .map(|kind| WorkloadKind::new(kind, &template))
+        .collect();
+    kinds.push(WorkloadKind::new("CronJob", &["spec", "jobTemplate", "spec", "template"]));
+    kinds.push(WorkloadKind::new("Pod", &[]));
+    kinds
+}
+
+/// The repository's Kubernetes workloads of `kinds`, in the files `patterns` select, and which policies cover them.
+pub fn workloads(
+    model: &mut Model,
+    root: &Path,
+    files: &[String],
+    patterns: &Value,
+    namespace: Option<&str>,
+    kinds: &[WorkloadKind],
+) -> Result<()> {
     let include = globs(Some(patterns), "inputs.workloadPaths")?;
     let mut matched: Vec<&String> = files.iter().filter(|file| include.iter().any(|glob| glob.is_match(file))).collect();
     matched.sort();
@@ -19,7 +60,7 @@ pub fn workloads(model: &mut Model, root: &Path, files: &[String], patterns: &Va
     let mut seen = BTreeSet::new();
     for file in matched {
         let source = read_source(root, file)?;
-        if !WORKLOAD_KINDS.iter().any(|kind| source.contains(kind)) {
+        if !kinds.iter().any(|kind| source.contains(kind.kind.as_str())) {
             continue;
         }
         for document in parse_yaml_documents(&source, file)? {
@@ -30,9 +71,9 @@ pub fn workloads(model: &mut Model, root: &Path, files: &[String], patterns: &Va
             };
             for item in items {
                 let kind = item["kind"].as_str().unwrap_or_default();
-                if !WORKLOAD_KINDS.contains(&kind) {
+                let Some(kind) = kinds.iter().find(|known| known.kind == kind) else {
                     continue;
-                }
+                };
                 workload(model, item, kind, file, namespace, &mut seen)?;
             }
         }
@@ -82,14 +123,18 @@ fn covers(
 }
 
 /// One workload, recorded as an entity, and the policies that cover it.
-fn workload(model: &mut Model, item: &Value, kind: &str, file: &str, namespace: Option<&str>, seen: &mut BTreeSet<String>) -> Result<()> {
+fn workload(
+    model: &mut Model,
+    item: &Value,
+    workload_kind: &WorkloadKind,
+    file: &str,
+    namespace: Option<&str>,
+    seen: &mut BTreeSet<String>,
+) -> Result<()> {
+    let kind = workload_kind.kind.as_str();
     let name = text(&item["metadata"]["name"], &format!("{file}: {kind} metadata.name"))?;
     let workload_namespace = item["metadata"]["namespace"].as_str().or(namespace).unwrap_or("default");
-    let template = match kind {
-        "Pod" => item,
-        "CronJob" => &item["spec"]["jobTemplate"]["spec"]["template"],
-        _ => &item["spec"]["template"],
-    };
+    let template = workload_kind.template(item);
     let mut labels: BTreeMap<String, String> = template["metadata"]["labels"]
         .as_object()
         .map(|labels| {

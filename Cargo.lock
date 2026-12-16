@@ -2265,13 +2265,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-tetragon"
+version = "0.7.0-rc.4"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "regex",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-tetragon-policies"
 version = "0.7.0-rc.4"
 dependencies = [
  "anyhow",
  "projections-engine",
  "projections-extractor-sdk",
- "regex",
+ "projections-extractor-tetragon",
  "serde_json",
  "tempfile",
 ]

@@ -7,14 +7,17 @@ use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::Path;
 
-const DEFAULT_PATHS: &[&str] = &["**/*.yaml", "**/*.yml"];
+/// The globs read without `inputs.paths`.
+pub const DEFAULT_PATHS: &[&str] = &["**/*.yaml", "**/*.yml"];
 
 /// One file of manifests.
-pub(crate) struct Source {
-    pub(crate) label: String,
-    pub(crate) text: String,
+pub struct Source {
+    /// The file's path, or the command that rendered it (`helm template deploy/tetragon`).
+    pub label: String,
+    /// Its manifests' YAML.
+    pub text: String,
     /// Selected by a glob, so it may be a file of another kind that only mentions policies.
-    pub(crate) globbed: bool,
+    pub globbed: bool,
 }
 
 /// Renders a chart or kustomization with the user's own tool, without a shell.
@@ -96,7 +99,7 @@ fn helm_template(cx: &Context, root: &Path, helm: &Value, chart: &str, field: &F
 /// none (the revision predates what it selects) is recorded as missing; when
 /// they select the policies themselves (`subject`), they are the anchors of the
 /// extraction's subject ([`Context::subject_matches`]).
-pub(crate) fn matching(cx: &Context, files: &[String], patterns: &Value, label: &str, subject: bool) -> Result<Value> {
+pub fn matching(cx: &Context, files: &[String], patterns: &Value, label: &str, subject: bool) -> Result<Value> {
     let mut present = vec![];
     for pattern in strings(patterns, label)? {
         let matches = if subject {
@@ -119,7 +122,7 @@ pub(crate) fn matching(cx: &Context, files: &[String], patterns: &Value, label: 
 /// The manifests to read, and whether the policy set is present: whether any of
 /// what selects it (rendered manifests, a chart, a kustomization, `paths` or the
 /// default globs) exists at the revision.
-pub(crate) fn sources(root: &Path, files: &[String], definition: &Value, cx: &Context) -> Result<(Vec<Source>, bool)> {
+pub fn sources(root: &Path, files: &[String], definition: &Value, cx: &Context) -> Result<(Vec<Source>, bool)> {
     let inputs = &definition["inputs"];
     if let Some(path) = inputs.get("renderedManifestsPath").filter(|v| !v.is_null()) {
         let path = text(path, "inputs.renderedManifestsPath")?;

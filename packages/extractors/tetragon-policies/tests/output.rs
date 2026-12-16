@@ -95,7 +95,8 @@ fn failures_are_pinned() {
     fs::write(root.join("values.yaml"), "tetragon:\n  enablePolicyFilter: maybe\n").unwrap();
     fs::write(root.join("kernels.yaml"), "profiles:\n  - name: a\n    kernel: latest\n").unwrap();
     fs::create_dir_all(root.join("apps")).unwrap();
-    let deployment = "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\nspec:\n  template:\n    metadata:\n      labels: {app: api}\n";
+    let deployment =
+        "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\nspec:\n  template:\n    metadata:\n      labels: {app: api}\n";
     fs::write(root.join("apps/api.yaml"), format!("{deployment}---\n{deployment}")).unwrap();
     let selector = "        - matchActions: [{action: Post}]\n";
     let cases: Vec<(&str, String, Value)> = vec![
@@ -155,9 +156,17 @@ fn failures_are_pinned() {
         check(&format!("failure-{name}"), root, inputs);
     }
     // In files a glob selects, broken policies are skipped and recorded, and documentation is skipped.
-    fs::write(root.join("policy.yaml"), format!("{HEADER}  kprobes:\n    - call: f\n---\n{HEADER}  kprobes: []\n")).unwrap();
+    fs::write(
+        root.join("policy.yaml"),
+        format!("{HEADER}  kprobes:\n    - call: f\n---\n{HEADER}  kprobes: []\n"),
+    )
+    .unwrap();
     fs::create_dir_all(root.join("docs")).unwrap();
-    fs::write(root.join("docs/guide.yaml"), "title: Writing a TracingPolicy\nsteps: [\n  - kind: TracingPolicy\n").unwrap();
+    fs::write(
+        root.join("docs/guide.yaml"),
+        "title: Writing a TracingPolicy\nsteps: [\n  - kind: TracingPolicy\n",
+    )
+    .unwrap();
     fs::write(root.join("broken.yaml"), format!("{HEADER}  kprobes: [\n")).unwrap();
     check("globbed-skipped", root, json!({"paths": ["**/*.yaml"]}));
 }

@@ -12,6 +12,9 @@ use projections_extractor_sdk::key;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 
+/// Adds one policy resource, `document`, to `model`: the policy, its probes, hooks and selectors, and the workloads it
+/// applies to (`default_namespace` for a namespaced policy that names none). A policy declared again, or one that
+/// isn't valid, fails.
 pub fn add(model: &mut Model, document: &Document, default_namespace: Option<&str>) -> Result<()> {
     let value = document.value;
     let kind = value["kind"].as_str().unwrap_or_default();
@@ -173,6 +176,7 @@ pub fn add(model: &mut Model, document: &Document, default_namespace: Option<&st
     }));
     // Last, so a policy that fails leaves no identity behind.
     model.identities.insert(policy.clone(), document.source.to_owned());
+    model.resources.insert(policy.clone(), value.clone());
     model.scopes.push((policy, workloads));
     Ok(())
 }

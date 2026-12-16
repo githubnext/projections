@@ -56,6 +56,9 @@ pub struct Model {
     /// Each policy's workload scope, for agent and workload checks.
     pub scopes: Vec<(String, Workloads)>,
     pub sites: Vec<Site>,
+    /// Each policy's resource as it is declared, by the policy's ID, so a pass reads what the model doesn't keep (its
+    /// labels and annotations, say) without parsing it again.
+    pub resources: BTreeMap<String, Value>,
 }
 
 impl Model {
@@ -83,6 +86,7 @@ impl Model {
         self.limitations.extend(staged.limitations);
         self.scopes.extend(staged.scopes);
         self.sites.extend(staged.sites);
+        self.resources.extend(staged.resources);
     }
 
     /// Discards a staged policy, keeping only the identities it borrowed.

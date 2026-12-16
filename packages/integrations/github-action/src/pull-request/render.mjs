@@ -199,14 +199,10 @@ async function exportHtml(id, document) {
   return {path: name, sha256: sha256(readFileSync(path.join(htmlOut, name)))}
 }
 
-/** Writes `document`'s page for the pull request's Artifacts tab (`writePrArtifact`), its images light and dark drawn again. */
+/** Writes `document`'s page for the pull request's Artifacts tab (`writePrArtifact`); the CLI draws its stills itself. */
 function exportPrArtifact(id, document) {
   return writePrArtifact(out, id, {
-    temporary,
-    draw: async (pictures, page) =>
-      (await drawThemes(pictures, id, drawing => show(document, [...drawing, '--pr-artifact', page]), {maxWidth})).map(
-        run => run.result,
-      )[0],
+    write: page => show(document, ['--pr-artifact', page]),
     describe: failure,
     warn: message => console.log(annotation('warning', `Projection ${id}`, message)),
   })

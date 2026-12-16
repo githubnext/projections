@@ -1,3 +1,4 @@
+import {useId} from 'react'
 import {classifyChange} from '../../emphasis.js'
 import {isDrawn} from '../../policy/emphasis.js'
 import {identifier, keyed} from '@githubnext/projections-renderer-sdk/presentation'
@@ -10,6 +11,7 @@ import type {Drawing} from './drawing.js'
 import {revisionMix} from './revision-mix.js'
 import {CardIconGlyph} from './card-icon.js'
 import {SvgHttpMethod} from './svg-http-method.js'
+import {chipEdge, discStackGap} from '../../constants/chips.js'
 
 // Octicons mark-github-16, MIT (see LICENSE).
 const github =
@@ -19,10 +21,25 @@ const github =
 
 type Lines = ReturnType<typeof layoutBand>['lines']
 
+/**
+ * A row's glyph discs, each a chip (surface-chips.css): a fill and a hairline inside its edge. Each overlaps the next by
+ * `disc - stride`, and is cut away under the one in front of it with a clear ring (`discStackGap`), so their translucent
+ * fills never stack.
+ */
 function GlyphStack({discs}: {discs: NonNullable<Lines[number]['discs']>}) {
   const offset = (m.disc - m.glyph) / 2
-  return keyed(discs, disc => disc.name).map(([key, disc], index) => {
+  const stack = useId().replaceAll(/[^\w-]/gu, '')
+  const cut = (index: number) => `${stack}-disc-${index}`
+  // In each disc's own user space (it is translated along the row): the one in front of it, a gap wider, cut away.
+  const cuts = discs.slice(0, -1).map((_, index) => (
+    <mask key={cut(index)} id={cut(index)} maskUnits="userSpaceOnUse" x={0} y={0} width={m.disc} height={m.disc}>
+      <rect width={m.disc} height={m.disc} fill="white" />
+      <circle cx={m.stride + m.disc / 2} cy={m.disc / 2} r={m.disc / 2 + discStackGap} fill="black" />
+    </mask>
+  ))
+  const stacked = keyed(discs, disc => disc.name).map(([key, disc], index) => {
     const label = [disc.mark, disc.name].filter(Boolean).join(' ')
+    const covered = index < discs.length - 1
     return (
       <g
         key={key}
@@ -31,9 +48,11 @@ function GlyphStack({discs}: {discs: NonNullable<Lines[number]['discs']>}) {
         role="img"
         aria-label={label}
         data-change={disc.mark}
+        {...(covered ? {mask: `url(#${cut(index)})`} : {})}
       >
         <title>{label}</title>
-        <circle cx={m.disc / 2} cy={m.disc / 2} r={(m.disc - 1) / 2} />
+        <circle className="pk-svg-chip-fill" cx={m.disc / 2} cy={m.disc / 2} r={m.disc / 2} />
+        <circle className="pk-svg-chip-edge" cx={m.disc / 2} cy={m.disc / 2} r={(m.disc - chipEdge) / 2} strokeWidth={chipEdge} />
         <g transform={`translate(${offset} ${offset})`}>
           {disc.icon === 'github' ? (
             <svg width={m.glyph} height={m.glyph} viewBox="0 0 16 16" aria-hidden="true">
@@ -48,6 +67,12 @@ function GlyphStack({discs}: {discs: NonNullable<Lines[number]['discs']>}) {
       </g>
     )
   })
+  return (
+    <>
+      {cuts.length > 0 && <defs>{cuts}</defs>}
+      {stacked}
+    </>
+  )
 }
 
 function BandRows({lines, opacity, textScale}: {lines: Lines; opacity: number; textScale: number}) {

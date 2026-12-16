@@ -777,7 +777,7 @@ for (const colorMode of ['light', 'dark'] as const) {
         await expect(sink.locator('.node-kind')).toHaveCSS('text-decoration-line', 'none')
         await expect(sink.locator('.node-label')).toHaveCSS('text-decoration-line', 'line-through')
         const lost = renderer.frame.locator('.node-disc[data-change="removed"]').first()
-        await expect(lost.locator(':scope > circle')).not.toHaveCSS('stroke-dasharray', 'none')
+        await expect(lost.locator(':scope > .pk-svg-chip-edge')).not.toHaveCSS('stroke-dasharray', 'none')
       }
     }
   })
@@ -946,7 +946,7 @@ test("a request flow's card facts say what runs a component and what it reaches,
   })
   expect(Math.abs(bottomGap)).toBeLessThan(1)
   const padding = await middleware.evaluate(node => {
-    const disc = node.querySelector('.node-disc circle')
+    const disc = node.querySelector('.node-disc > .pk-svg-chip-fill')
     const surface = node.querySelector('.node-surface')
     if (!disc || !surface) throw new Error('Missing last fact or card')
     return (surface.getBoundingClientRect().bottom - disc.getBoundingClientRect().bottom) / disc.getBoundingClientRect().height

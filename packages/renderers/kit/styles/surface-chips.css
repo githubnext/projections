@@ -1,0 +1,73 @@
+/*
+ * Chips on surfaces. A chip is a small filled shape that stands on a card, a band or a row: a request method's pill
+ * (`HttpMethod`, `SvgHttpMethod`) or a band's glyph disc. It never draws a neutral fill of its own, which would read as
+ * gray on a change's green, red or amber. Its fill takes the hue of the surface it stands on, at a low strength, over
+ * whatever is under it: the change's hue on a change's fill, and the text color on a neutral surface (a step darker in
+ * light, a step lighter in dark). Its edge is a hairline of the text color, the same on every surface, so a chip still
+ * reads where its fill is close to the surface.
+ *
+ * A surface says what it is with `--pk-chip-hue`, its own hue, and `--pk-chip-strength`, how strongly a chip on it
+ * takes that hue. A graph card takes them from its change fill, a band from its card, and an HTML change region
+ * (`pk-region`) from its change, fading with its `--emphasis`. Anything that holds changes is neutral, as the nesting
+ * rule draws it (nesting.css). The fill is spelled at each chip, so it reads the surface the chip stands on, not the root.
+ */
+.pk {
+  /* How strongly a chip's fill takes the surface's hue: on a neutral surface, and on a change's fill. */
+  --pk-chip-neutral: 9%;
+  --pk-chip-change: 16%;
+  /* A struck chip (a removed item's, its text muted): lighter, so its muted text keeps 4.5:1 on any surface. */
+  --pk-chip-struck: 8%;
+  /* A chip's hairline: the text color at this strength, on every surface. */
+  --pk-chip-edge: color-mix(in srgb, var(--text) 16%, transparent);
+  --pk-chip-hue: var(--text);
+  --pk-chip-strength: var(--pk-chip-neutral);
+}
+
+/* A graph card's own fill, as graph.css draws it; a modified card with a band keeps a neutral body (section.css). */
+.pk .graph-node:has(> .node-emphasis.added) {
+  --pk-chip-hue: var(--green);
+  --pk-chip-strength: var(--pk-chip-change);
+}
+.pk .graph-node:has(> .node-emphasis.removed) {
+  --pk-chip-hue: var(--red);
+  --pk-chip-strength: var(--pk-chip-change);
+}
+.pk .graph-node:has(> .node-emphasis.modified):where(:not(:has(> .node-section))) {
+  --pk-chip-hue: var(--amber);
+  --pk-chip-strength: var(--pk-chip-change);
+}
+.pk .graph-node:has(> .node-emphasis.renamed) {
+  --pk-chip-hue: var(--violet);
+  --pk-chip-strength: var(--pk-chip-change);
+}
+
+/* An HTML change region, its hue fading with the region's fill. */
+.pk .pk-region[data-change] {
+  --pk-chip-hue: color-mix(in srgb, var(--pk-change-ink) calc(var(--emphasis, 1) * 100%), var(--text));
+  --pk-chip-strength: calc(var(--pk-chip-neutral) + (var(--pk-chip-change) - var(--pk-chip-neutral)) * var(--emphasis, 1));
+}
+
+/* What holds changes is drawn neutral (nesting.css), so the chips on it are too. */
+.pk
+  :is(
+    :is([data-change], [data-status]):has(:is([data-change]:not(.pk-status-tab), .pk-svg-was, .pk-svg-now, .pk-svg-own)),
+    .graph-node:has(:is([data-change], .pk-svg-was, .pk-svg-now, .pk-svg-own)),
+    .pk-holds-changes,
+    .pk-mixed-change
+  ) {
+  --pk-chip-hue: var(--text);
+  --pk-chip-strength: var(--pk-chip-neutral);
+}
+
+/*
+ * The SVG chips: a fill to the chip's edge (`pk-svg-chip-fill`), and its hairline (`pk-svg-chip-edge`) drawn inside it,
+ * over the fill, as an HTML pill's border is drawn over its background.
+ */
+.pk .pk-svg-chip-fill {
+  fill: color-mix(in srgb, var(--pk-chip-hue) var(--pk-chip-strength), transparent);
+  stroke: none;
+}
+.pk .pk-svg-chip-edge {
+  fill: none;
+  stroke: var(--pk-chip-edge);
+}

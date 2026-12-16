@@ -1,4 +1,5 @@
 use super::*;
+use serde_json::json;
 
 const SUBNET: &str = "/subscriptions/0000/resourceGroups/rg-shop/providers/Microsoft.Network/virtualNetworks/vnet-shop/subnets/app";
 
@@ -41,7 +42,7 @@ fn secret_named_properties_and_expressions_are_replaced() {
     let payload = json!({"adminPassword":"p","keyVaultId":"/x","primaryKey":"k","enableKey":true,
             "connectionStrings":[{"value":"s"}],"etag":"w","name":"[reference('x').name]","escaped":"[[literal]"});
     assert_eq!(
-        safe(&payload),
+        Secrets::default().safe(&payload),
         json!({"adminPassword":"(sensitive value)","keyVaultId":"/x","primaryKey":"(sensitive value)","enableKey":true,
                 "connectionStrings":"(sensitive value)","name":"(known after deployment)","escaped":"[[literal]"})
     );
@@ -52,21 +53,18 @@ fn bicep_names_and_dependencies_evaluate() {
     let template = json!({"parameters":{"vnetName":{"type":"string","defaultValue":"vnet-shop"}},"variables":{"subnet":"app"}});
     let e = Expressions { template: &template };
     assert_eq!(
-        e.evaluate("[format('{0}/{1}', parameters('vnetName'), variables('subnet'))]", 0),
+        e.evaluate("[format('{0}/{1}', parameters('vnetName'), variables('subnet'))]"),
         Some(Evaluated::Text("vnet-shop/app".into()))
     );
     assert_eq!(
-        e.evaluate(
-            "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('vnetName'), 'it''s')]",
-            0
-        ),
+        e.evaluate("[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('vnetName'), 'it''s')]"),
         Some(Evaluated::Resource(
             "Microsoft.Network/virtualNetworks/subnets".into(),
             "vnet-shop/it's".into()
         ))
     );
-    assert_eq!(e.evaluate("[concat('a', 'b')]", 0), Some(Evaluated::Text("ab".into())));
-    assert_eq!(e.evaluate("plain", 0), Some(Evaluated::Text("plain".into())));
-    assert_eq!(e.evaluate("[uniqueString(resourceGroup().id)]", 0), None);
-    assert_eq!(e.evaluate("[parameters('missing')]", 0), None);
+    assert_eq!(e.evaluate("[concat('a', 'b')]"), Some(Evaluated::Text("ab".into())));
+    assert_eq!(e.evaluate("plain"), Some(Evaluated::Text("plain".into())));
+    assert_eq!(e.evaluate("[uniqueString(resourceGroup().id)]"), None);
+    assert_eq!(e.evaluate("[parameters('missing')]"), None);
 }

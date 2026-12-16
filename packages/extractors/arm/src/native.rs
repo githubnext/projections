@@ -6,9 +6,10 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// Runs the user's Azure CLI: what-if, and `bicep build` for a Bicep template's dependencies;
-/// `None` when the revision lacks the declared template.
-pub(crate) fn native(root: &Path, d: &Value, cx: &Context) -> Result<Option<(Value, Option<Value>)>> {
+/// Runs the user's Azure CLI for `inputs.templateFile` (with trust): what-if, and `bicep build` for a Bicep template's
+/// dependencies (an ARM template is read as it is). The what-if result and the compiled template; `None` when the
+/// revision lacks the declared template.
+pub fn native(root: &Path, d: &Value, cx: &Context) -> Result<Option<(Value, Option<Value>)>> {
     cx.require_trust()?;
     let az = input(d, "azPath", Some("az"))?.to_owned();
     let relative = input(d, "templateFile", None).context("azure-what-if needs whatIfJsonPath, or templateFile to run what-if")?;

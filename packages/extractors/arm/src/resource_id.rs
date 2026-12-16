@@ -1,21 +1,29 @@
 //! ARM resource IDs: their type, names, resource group and parent.
 
+use std::collections::BTreeSet;
+
 /// A parsed ARM resource ID.
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) struct ResourceId {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResourceId {
     /// Lower-cased: ARM IDs are case-insensitive.
-    pub(crate) key: String,
-    pub(crate) resource_type: String,
+    pub key: String,
+    /// The full resource type, `Microsoft.Network/virtualNetworks/subnets` for a subnet.
+    pub resource_type: String,
     /// The resource's own name segments, `vnet/subnet` for a child.
-    pub(crate) names: Vec<String>,
-    pub(crate) resource_group: Option<String>,
-    pub(crate) parent: Option<String>,
+    pub names: Vec<String>,
+    /// The key of its resource group, if it is in one.
+    pub resource_group: Option<String>,
+    /// The key of the resource it is a child or an extension of, else its resource group's.
+    pub parent: Option<String>,
 }
 
 /// One `providers/<namespace>/<type>/<name>[/<type>/<name>…]` block: its start segment, namespace and type/name pairs.
 type Block<'a> = (usize, &'a str, Vec<(&'a str, &'a str)>);
 
-pub(crate) fn parse_id(id: &str) -> Option<ResourceId> {
+/// The resource ID `id` names, `None` when it isn't one: `/subscriptions/<id>[/resourceGroups/<name>]` followed by one
+/// or more `providers/<namespace>/<type>/<name>[/<type>/<name>…]` blocks (an extension resource repeats them), or a
+/// resource group's own ID.
+pub fn parse_id(id: &str) -> Option<ResourceId> {
     let segments: Vec<&str> = id.trim_end_matches('/').split('/').collect();
     if segments.first() != Some(&"") || !segments.get(1)?.eq_ignore_ascii_case("subscriptions") {
         return None;
@@ -89,6 +97,18 @@ fn provider_blocks<'a>(segments: &[&'a str], mut i: usize) -> Option<Vec<Block<'
     Some(blocks)
 }
 
-pub(crate) fn is_ancestor(ancestor: &str, key: &str) -> bool {
+/// Whether the resource keyed `ancestor` contains the one keyed `key`: `key` extends it by at least one segment.
+pub fn is_ancestor(ancestor: &str, key: &str) -> bool {
     key.starts_with(ancestor) && key.as_bytes().get(ancestor.len()) == Some(&b'/')
+}
+
+/// The keys of every resource that contains the one keyed `key`, through its resource group.
+pub fn ancestors(key: &str) -> BTreeSet<String> {
+    let mut found = BTreeSet::new();
+    let mut next = parse_id(key).and_then(|i| i.parent);
+    while let Some(p) = next {
+        next = parse_id(&p).and_then(|i| i.parent);
+        found.insert(p);
+    }
+    found
 }

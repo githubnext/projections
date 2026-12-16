@@ -1543,6 +1543,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-arm"
+version = "0.7.0-rc.4"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-aspire"
 version = "0.7.0-rc.4"
 dependencies = [
@@ -1571,6 +1581,7 @@ dependencies = [
  "anyhow",
  "projections-comparator-default",
  "projections-engine",
+ "projections-extractor-arm",
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",

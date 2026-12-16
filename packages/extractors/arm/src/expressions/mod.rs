@@ -4,22 +4,33 @@
 
 mod parser;
 
+use crate::constants::MAX_EXPRESSION_DEPTH;
 use crate::payload::template_expression;
 use parser::Parser;
 use serde_json::Value;
 
-pub(crate) struct Expressions<'a> {
-    pub(crate) template: &'a Value,
+/// The expressions of one compiled template, which `parameters` and `variables` read.
+pub struct Expressions<'a> {
+    pub template: &'a Value,
 }
 
-#[derive(Debug, PartialEq)]
-pub(crate) enum Evaluated {
+/// What a literal expression evaluates to.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Evaluated {
+    /// A string: a name, or a part of one.
     Text(String),
+    /// A `resourceId(…)`: the resource's type and its names, joined with `/`.
     Resource(String, String),
 }
 
 impl Expressions<'_> {
-    pub(crate) fn evaluate(&self, value: &str, depth: usize) -> Option<Evaluated> {
+    /// What `value` evaluates to: itself when it isn't an expression (`[[` escapes a literal `[`), `None` when it uses
+    /// anything but literals, `format`, `concat`, `parameters` with literal defaults, `variables` and `resourceId`.
+    pub fn evaluate(&self, value: &str) -> Option<Evaluated> {
+        self.evaluate_at(value, 0)
+    }
+
+    fn evaluate_at(&self, value: &str, depth: usize) -> Option<Evaluated> {
         if !template_expression(value) {
             return Some(Evaluated::Text(value.replacen("[[", "[", 1)));
         }
@@ -33,7 +44,7 @@ impl Expressions<'_> {
     }
 
     fn call(&self, p: &mut Parser, depth: usize) -> Option<Evaluated> {
-        if depth > 16 {
+        if depth > MAX_EXPRESSION_DEPTH {
             return None;
         }
         p.skip();
@@ -87,11 +98,11 @@ impl Expressions<'_> {
             "parameters" => {
                 let default = &self.template["parameters"][texts.first()?]["defaultValue"];
                 let text = default.as_str()?;
-                self.evaluate(text, depth + 1)
+                self.evaluate_at(text, depth + 1)
             }
             "variables" => {
                 let text = self.template["variables"][texts.first()?].as_str()?;
-                self.evaluate(text, depth + 1)
+                self.evaluate_at(text, depth + 1)
             }
             "resourceid" => {
                 // resourceId([subscriptionId], [resourceGroupName], type, name…): the type has a slash.

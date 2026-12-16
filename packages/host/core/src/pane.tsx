@@ -169,13 +169,12 @@ export function RendererPane(props: RendererPaneProps) {
       frames: ({count}, context) => {
         let left = count
         let handle = 0
-        const frame = () => {
+        const tick = () => {
           left -= 1
-          // The next frame is asked for first, so `presented` ending this activity cancels it.
-          if (left > 0) handle = requestAnimationFrame(frame)
+          if (left > 0) handle = requestAnimationFrame(tick)
           else context.send({type: 'presented'})
         }
-        handle = requestAnimationFrame(frame)
+        handle = requestAnimationFrame(tick)
         return () => cancelAnimationFrame(handle)
       },
     },

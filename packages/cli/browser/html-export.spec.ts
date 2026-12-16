@@ -180,6 +180,34 @@ test("a pull request artifact page starts its viewer when GitHub's preview inser
   await expect(frames.first().contentFrame().locator('[data-entity-id^="package:"]').first()).toBeVisible({timeout: 30_000})
 })
 
+test("a pull request artifact page's still shows only on the stage's box, where the drawing lands", async ({page: tab}) => {
+  // Each frame while the still shows: its box and the stage's, as the view lays out and the notices above it arrive.
+  await tab.addInitScript(() => {
+    const seen: string[] = []
+    Reflect.set(globalThis, 'stillFrames', seen)
+    const box = (element: Element | null) => {
+      const rect = element?.getBoundingClientRect()
+      return rect ? [rect.left, rect.top, rect.width, rect.height].map(Math.round).join(',') : 'none'
+    }
+    const sample = () => {
+      const layer = document.querySelector('.projections-placeholder')
+      if (layer && getComputedStyle(layer).visibility === 'visible')
+        seen.push(`${box(layer)} ${box(document.querySelector('.ph-workspace'))}`)
+      if (seen.length < 2000) requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+  })
+  await tab.goto(pathToFileURL(artifact).href)
+  await expect(tab.locator('iframe.ph-frame').first()).toHaveAttribute('srcdoc', /.+/u, {timeout: 30_000})
+  await expect(tab.locator('.projections-placeholder')).toHaveCount(0, {timeout: 30_000})
+  const frames = await tab.evaluate(() => Reflect.get(globalThis, 'stillFrames') as string[])
+  expect(frames.length).toBeGreaterThan(0)
+  for (const frame of frames) {
+    const [still, stage] = frame.split(' ')
+    expect(still, 'the still is on the stage').toBe(stage)
+  }
+})
+
 test("a pull request artifact page presents the comparison from disk in GitHub's policy, its details docked beside the view", async ({
   page: tab,
 }) => {

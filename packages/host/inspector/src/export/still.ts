@@ -1,7 +1,8 @@
 // A pull request artifact's still image (`#root .projections-still picture`, the CLI's `--pr-artifact`) held over the
 // stage while the view starts, then faded into the drawing, so the page goes from the still to the live view in one
-// step: no fallback, "Starting…", "Computing…" or "Loading the … renderer…" in between, and no jump. The page's own
-// stylesheet places it (`.projections-placeholder`); this moves it to the stage's box and lets it go.
+// step: no fallback, "Starting…", "Computing…" or "Loading the … renderer…" in between, and no jump. It shows only once
+// it is on the stage's box as the view lays it out (`.projections-placeholder[data-placed]`), since the bands above the
+// stage (notices, which wrap) can't be known before; this places it there and lets it go.
 import {createActor} from '@githubnext/projections-machine'
 import {stillMachine} from './still-lifecycle.js'
 

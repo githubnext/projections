@@ -15,14 +15,10 @@ pub const STILL_HEIGHT: u32 = 712;
 /// GitHub's canvas, light and dark (its `bgColor-default`), the page's first paint before its stylesheet loads.
 const CANVAS_LIGHT: &str = "#ffffff";
 const CANVAS_DARK: &str = "#0d1117";
-/// Where the view's stage starts, before the page has measured it: under the toolbar and one line of notices, so the
-/// still waits where the drawing will be and doesn't move when the view arrives.
-const STAGE_TOP: &str = "80px";
 /// How long the fallback (the stills and the summary) waits to show, in case the page's scripts never run.
 const FALLBACK_DELAY: &str = "2s";
-/// The still's fade into the drawing and its move to the stage, as the Inspector's `stillFadeMs` times them.
+/// The still's fade into the drawing, as the Inspector's `stillFadeMs` times it.
 const FADE: &str = "180ms ease-out";
-const MOVE: &str = "160ms ease-out";
 
 /// A PNG's signature, where its first chunk's type is, and where that header chunk keeps the width and the height.
 const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
@@ -131,8 +127,8 @@ html, body {{ margin: 0; min-height: 100%; }}
 .projections-still picture {{ order: -1; }}
 .projections-still img {{ display: block; max-width: 100%; height: auto; }}
 .projections-still pre {{ margin: 0; white-space: pre-wrap; font: 12px/1.5 ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }}
-.projections-placeholder {{ position: fixed; inset: {STAGE_TOP} 0 0 0; z-index: 2147483000; display: flex; align-items: center; justify-content: center; overflow: hidden; background: inherit; pointer-events: none; transition: opacity {FADE}, left {MOVE}, top {MOVE}, width {MOVE}, height {MOVE}; }}
-.projections-placeholder[data-placed] {{ right: auto; bottom: auto; }}
+.projections-placeholder {{ position: fixed; z-index: 2147483000; display: flex; align-items: center; justify-content: center; overflow: hidden; background: inherit; pointer-events: none; transition: opacity {FADE}; }}
+.projections-placeholder:not([data-placed]) {{ visibility: hidden; }}
 .projections-placeholder[data-leaving] {{ opacity: 0; }}
 .projections-placeholder picture {{ display: contents; }}
 .projections-placeholder img {{ display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: scale-down; }}

@@ -5,7 +5,7 @@ import {ValueChange} from './diff-components.js'
 import {breakable} from './breakable.js'
 import type {DataTableColumn} from './data-table.js'
 import {codeCell} from './data-table-font.js'
-import {valueChangeLimit} from '../constants.js'
+import {valueChangeLimit} from '../constants/react.js'
 import type {TableRow} from '../table.js'
 
 /** Whether a cell's value draws anything: a missing one (`undefined`, `null`, `false` or empty) doesn't. */

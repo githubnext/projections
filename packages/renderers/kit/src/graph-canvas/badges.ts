@@ -2,7 +2,7 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {cardTextMetrics, cardTextWidth, cardWidthRange, cutText, type CardTextStyle} from '../card-text.js'
-import {badgeMetrics, badgeWidthGrowth, badgeWidthStep, pillMetrics} from '../constants.js'
+import {badgeMetrics, badgeWidthGrowth, cardWidthStep, pillMetrics} from '../constants.js'
 import {unionBadges} from './badge-captions.js'
 export {pillMetrics, badgeMetrics} from '../constants.js'
 export {badgeKeys, unionBadges} from './badge-captions.js'
@@ -140,7 +140,7 @@ export function badgeCardWidth(
     }
   }
   if (!widest) return cardWidthRange.min
-  return Math.min(badgeWidthLimit, Math.ceil((widest + 2 * cardTextMetrics.inset) / badgeWidthStep) * badgeWidthStep)
+  return Math.min(badgeWidthLimit, Math.ceil((widest + 2 * cardTextMetrics.inset) / cardWidthStep) * cardWidthStep)
 }
 
 /** The width a card's badges may take: its text's room. */

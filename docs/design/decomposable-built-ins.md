@@ -257,7 +257,7 @@ the `graph` renderer's architecture layout without forking it.
 | `dotnet-public-api`          | Rust runner + .NET (`dotnet-support`)      | project/assembly loader, API model → visibility, symbols                                                      | M      |
 | `dotnet-di`                  | Rust runner + .NET (`dotnet-support`)      | loader, registration model → registrations, service graph                                                     | M      |
 | `efcore-schema`              | Rust runner + .NET (`dotnet-support`)      | loader, EF model → entities, keys, relations                                                                  | M      |
-| `nuget-dependencies`         | Rust (+ `dotnet` when restoring)           | restore/assets reader, package graph → direct, transitive                                                     | M      |
+| `nuget-dependencies`         | Rust (+ `dotnet` when restoring)           | restore/assets reader, package graph → assets, graph, limitations                                             | M      |
 | `typescript-public-api`      | Rust runner + Node (`typescript-support`)  | program loader, declaration model → exports, symbols                                                          | M      |
 | `effect-di`                  | Rust runner + Node (`typescript-support`)  | loader, layer model → services, provisions, layers                                                            | M      |
 | `nestjs-di`                  | Rust runner + Node (`typescript-support`)  | container loader, registration model → modules, registrations, dependencies                                   | M      |
@@ -283,6 +283,7 @@ the `graph` renderer's architecture layout without forking it.
 | `terraform-infrastructure`   | Rust (+ `terraform` when planning)         | plan and module model, references, sensitivity → resources, references                                        | L      |
 | `terraform-modules`          | Rust                                       | HCL expressions, values, references → modules, graph                                                          | L      |
 | `azure-what-if`              | Rust (+ `az` when running)                 | payload and resource-ID model → resources, references                                                         | M      |
+| `kubernetes-resources`       | Rust                                       | manifest and object model → namespaces, networking, workloads, scaling, access                                | done   |
 | `aspire-app-model`           | Rust                                       | lexer, parser, MSBuild reader → resources, references                                                         | L      |
 | `github-actions-jobs`        | Rust                                       | workflow and job model, expression and matrix evaluation → jobs, needs, services                              | M      |
 | `github-agentic-workflows`   | Rust                                       | document and import model, capability and trigger model → workflows, capabilities                             | L      |

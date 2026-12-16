@@ -3,7 +3,7 @@ import {Fragment} from 'react'
 import {identifier, type SubjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
 import {useDrawnPart} from './drawn-report.js'
 import {nothingDrawn} from '../drawn.js'
-import {absentNamed} from '../constants.js'
+import {absentNamed} from '../constants/react.js'
 
 /** A missing input's last segment, which the absent state names: `v2-router.yml` for `.github/workflows/v2-router.yml`. */
 const baseName = (path: string) =>

@@ -3,13 +3,10 @@
 // them in a README; on a pull request, with `branch`, under `pull/<number>/` on that dedicated branch, so a comment
 // can show them. Commits are skipped when nothing changed. Nothing here runs repository code or Git, and no Git
 // credentials are written to disk.
-//
-// The Projections Action runs it too, for its deprecated snapshots-commit and snapshots-branch inputs, until they are
-// removed: INPUT_SNAPSHOTS_COMMIT is set only there.
 import {appendFileSync, existsSync, readFileSync, statSync} from 'node:fs'
 import path from 'node:path'
 import {gitBlobSha, snapshotIndex} from './lib.mjs'
-import {checkSnapshots, deprecatedPublishNames, deprecatedPublishOptions, publishTarget, subjectProblem} from './publish-target.mjs'
+import {checkSnapshots, publishTarget, subjectProblem} from './publish-target.mjs'
 import {runPullRequest} from './run-pull-request.mjs'
 
 const environment = process.env
@@ -57,21 +54,6 @@ if (runId && (eventName !== 'workflow_run' || !/^[1-9]\d{0,18}$/u.test(runId))) 
 }
 const runEvent = runId ? {...event, workflow_run: await request(`/actions/runs/${runId}`)} : event
 
-/** The target from the publish command's inputs, or from the Action's deprecated ones. */
-function target() {
-  if (environment.INPUT_SNAPSHOTS_COMMIT === undefined) {
-    const options = {branch: environment.INPUT_BRANCH, path: environment.INPUT_PATH, message: environment.INPUT_MESSAGE, of: index.of}
-    return publishTarget(index.subject, runEvent, options, repository)
-  }
-  const options = deprecatedPublishOptions(index.subject, {
-    commit: environment.INPUT_SNAPSHOTS_COMMIT === 'true',
-    path: environment.INPUT_SNAPSHOTS_PATH,
-    branch: environment.INPUT_SNAPSHOTS_BRANCH,
-    message: environment.INPUT_SNAPSHOTS_COMMIT_MESSAGE,
-  })
-  return options.reason ? options : publishTarget(index.subject, runEvent, options, repository, deprecatedPublishNames)
-}
-
 // Checked before anything is committed: they may come from an artifact another job uploaded.
 const snapshots = checkSnapshots(
   index,
@@ -80,7 +62,12 @@ const snapshots = checkSnapshots(
 )
 const problem = subjectProblem(index.subject, eventName, runEvent)
 if (problem) throw new Error(`These snapshots can't be published from this run: ${problem}`)
-const destination = target()
+const destination = publishTarget(
+  index.subject,
+  runEvent,
+  {branch: environment.INPUT_BRANCH, path: environment.INPUT_PATH, message: environment.INPUT_MESSAGE, of: index.of},
+  repository,
+)
 if (!destination.branch) {
   console.log(`Snapshots are not committed: ${destination.reason}.`)
   process.exit(0)

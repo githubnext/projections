@@ -8,6 +8,7 @@ import {appendFileSync, existsSync, readFileSync} from 'node:fs'
 import path from 'node:path'
 import {gitHub} from '../github.mjs'
 import {runPullRequest} from '../run-pull-request.mjs'
+import {prArtifactLinks} from './artifacts.mjs'
 import {checkIndex, comparisonComment, comparisonMarker, shownState} from './comment.mjs'
 import {baseRunPages, comparisonIndex, notable} from './lib.mjs'
 
@@ -118,6 +119,7 @@ try {
     images,
     artifactUrl: environment.PROJECTIONS_ARTIFACT_URL || undefined,
     htmlArtifactUrl: environment.PROJECTIONS_HTML_ARTIFACT_URL || undefined,
+    prArtifacts: prArtifactLinks(environment.PROJECTIONS_PR_ARTIFACTS, {server, repository, number: index.number}),
     runUrl,
     server,
   })

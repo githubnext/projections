@@ -10,7 +10,7 @@ import {useSelectControl} from './select-control.js'
 import type {TextFont} from './type.js'
 import {BreakableText} from './breakable.js'
 import {LineLimitedText} from './line-limit.js'
-import {tableHeadingLines} from '../constants.js'
+import {tableHeadingLines} from '../constants/react.js'
 
 /** Whether an axis sets its values as code: its `font`, or the older `code`. */
 const codeAxis = (axis: MatrixAxis | undefined) => (axis?.font ?? (axis?.code ? 'code' : 'text')) === 'code'

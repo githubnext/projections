@@ -182,3 +182,9 @@ export const viewerRefreshMs = 400
 /** How many random bytes a viewer page's ID has, and the base they are written in. */
 export const pageIdBytes = 16
 export const hexRadix = 16
+
+// An exported page's still (export/still.ts).
+/** How long the still fades into the drawing under it, once the renderer has drawn. */
+export const stillFadeMs = 180
+/** The longest the still covers the stage: past this the view's own status (loading, a failure) shows. */
+export const stillHoldMs = 8000

@@ -189,12 +189,11 @@ for the reading rules and the extraction model.
 
 To add your conventions to this graph, extend the built-in (see
 [above](#extending-it-with-your-conventions)). Consider a custom extractor of
-your own when you need what the files don't say: what
-Composer would resolve for a project without a lockfile, the packages a private
-repository serves, or which classes a package autoloads. Running
-`composer show --tree` in an extractor that declares `--trust` gives Composer's
-own view. To draw the same graph differently, keep this extractor and write a
-custom renderer.
+your own when you need what the files don't say: what Composer would resolve for
+a project without a lockfile, the packages a private repository serves, or which
+classes a package autoloads. Running `composer show --tree` in an extractor that
+declares `--trust` gives Composer's own view. To draw the same graph
+differently, keep this extractor and write a custom renderer.
 
 [Write your first extractor](../../guides/first-extractor.md) walks through a
 complete example, and

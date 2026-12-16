@@ -65,11 +65,11 @@ directory), the `skipped` manifests, the `locks`, the `project_ids` and
 `database.locked(id)` the `Lock` and `Locked` package a package's entity is.
 `defaults()` is, in order:
 
-| Pass        | What it does                                                                                                    |
-| ----------- | --------------------------------------------------------------------------------------------------------------- |
-| `projects`  | Finds every `composer.json` under `inputs.root` that isn't excluded or installed, and reads it.                 |
-| `lockfiles` | Reads the `composer.lock` beside each project.                                                                  |
-| `graph`     | Resolves each requirement and draws the projects, the packages and what depends on what, with the metadata.    |
+| Pass        | What it does                                                                                                |
+| ----------- | ----------------------------------------------------------------------------------------------------------- |
+| `projects`  | Finds every `composer.json` under `inputs.root` that isn't excluded or installed, and reads it.             |
+| `lockfiles` | Reads the `composer.lock` beside each project.                                                              |
+| `graph`     | Resolves each requirement and draws the projects, the packages and what depends on what, with the metadata. |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
 composition that names a pass it doesn't have fails, naming the passes it has.

@@ -30,20 +30,22 @@ The subject is `<root>/**/composer.json`: a revision with none is
 
 ## Reading the files
 
-- Projects (the library's `src/paths.rs`): every `composer.json` under `root` but those in a
-  `vendor`, `node_modules`, `fixtures`, `Fixtures`, `__fixtures__` or `testdata`
-  directory, under the root manifest's `config.vendor-dir`, or matched by
-  `exclude`. One that isn't a JSON object is skipped, listed in
-  `metadata.skipped` with why, so one template doesn't hide the rest.
-- `composer.json` (the library's `src/manifest.rs`): `name` (lowercased, as Composer compares
-  names), `type`, `version`, `require`, `require-dev`, `replace`, `provide`, and
-  the `url` of each `path` repository (`repositories` as a list or an object).
-  Platform packages (`php` and its builds, `hhvm`, `ext-*`, `lib-*`, `composer`,
-  `composer-plugin-api`, `composer-runtime-api`) are the project's toolchain,
-  not packages.
-- `composer.lock` (the library's `src/lockfile.rs`), beside a tracked manifest: each entry of
-  `packages` and `packages-dev`, with its version, `require`, `replace`,
-  `provide`, source (or dist) URL and reference, and a `path` dist's directory.
+- Projects (the library's `src/paths.rs`): every `composer.json` under `root`
+  but those in a `vendor`, `node_modules`, `fixtures`, `Fixtures`,
+  `__fixtures__` or `testdata` directory, under the root manifest's
+  `config.vendor-dir`, or matched by `exclude`. One that isn't a JSON object is
+  skipped, listed in `metadata.skipped` with why, so one template doesn't hide
+  the rest.
+- `composer.json` (the library's `src/manifest.rs`): `name` (lowercased, as
+  Composer compares names), `type`, `version`, `require`, `require-dev`,
+  `replace`, `provide`, and the `url` of each `path` repository (`repositories`
+  as a list or an object). Platform packages (`php` and its builds, `hhvm`,
+  `ext-*`, `lib-*`, `composer`, `composer-plugin-api`, `composer-runtime-api`)
+  are the project's toolchain, not packages.
+- `composer.lock` (the library's `src/lockfile.rs`), beside a tracked manifest:
+  each entry of `packages` and `packages-dev`, with its version, `require`,
+  `replace`, `provide`, source (or dist) URL and reference, and a `path` dist's
+  directory.
 
 ## Resolution
 
@@ -59,10 +61,10 @@ applies (`Resolver::resolve` in the library's `src/resolve.rs`):
    matched as PHP's `glob` reads it, segment by segment: `*`, `?`, `[a-z]`,
    `[!c]` and braces (`packages/{billing,support}`, the first 256 expansions).
 3. The packages the lockfile locks that replace or provide it at a version the
-   requirement accepts (the library's `src/constraint.rs`, Composer's carets, tildes,
-   wildcards, hyphen ranges and comparisons; `self.version` is the package's own
-   version). An offer that isn't a list of versions (`*`), or a constraint it
-   can't read, counts as accepted.
+   requirement accepts (the library's `src/constraint.rs`, Composer's carets,
+   tildes, wildcards, hyphen ranges and comparisons; `self.version` is the
+   package's own version). An offer that isn't a list of versions (`*`), or a
+   constraint it can't read, counts as accepted.
 4. A name a project replaces with no project of that name: nothing, which is
    neither drawn nor unresolved.
 5. The package by name, with no version.

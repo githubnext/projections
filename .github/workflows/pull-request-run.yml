@@ -30,6 +30,10 @@ on:
         description: Also export each projection the pull request changes as a self-contained interactive viewer
         type: boolean
         default: false
+      pr-artifacts:
+        description: Also publish each projection the pull request changes as a pull request artifact, in its Artifacts tab
+        type: boolean
+        default: false
       max-width:
         description: The most each image's width is, in CSS pixels; 0 hugs the content
         type: number
@@ -67,6 +71,7 @@ jobs:
           comparison-artifact-name: projections-comparison-${{ inputs.run-id }}
           retention-days: ${{ inputs.retention-days }}
           html: ${{ inputs.html }}
+          pr-artifacts: ${{ inputs.pr-artifacts }}
           # Only 0 hugs the content (compare's empty); any other value reaches compare, which rejects a negative one.
           max-width: ${{ inputs.max-width != 0 && inputs.max-width || '' }}
   publish:
@@ -106,8 +111,15 @@ jobs:
       actions: read
       pull-requests: write
     steps:
+      # The artifacts first, so the comment links them; in this job, which has the one permission they need.
+      - id: artifact
+        if: inputs.pr-artifacts
+        uses: $/artifact
+        with:
+          artifact-name: projections-comparison-${{ inputs.run-id }}
       - uses: $/comment
         with:
+          pr-artifacts: ${{ steps.artifact.outputs.artifacts }}
           artifact-name: projections-comparison-${{ inputs.run-id }}
           images: ${{ needs.publish.outputs.images }}
           artifact-url: ${{ needs.compare.outputs.artifact-url }}

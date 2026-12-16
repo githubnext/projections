@@ -3,7 +3,7 @@ import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentati
 import type {ComparisonModel} from './model.js'
 import {type ScheduledStep, motionWindow, stepProgress} from './timeline.js'
 import {fadeIn, fadeOut, smootherstep, unitProgress} from './motion.js'
-import {fadeRadius, unscheduledWindow} from './constants.js'
+import {fadeRadius, oneWayWindow, restructureWindow, unscheduledWindow} from './constants.js'
 import {windowProgress} from '@githubnext/projections-renderer-sdk/timing'
 export {unscheduledWindow} from './constants.js'
 
@@ -65,20 +65,22 @@ export function stepWindows(step: ScheduledStep, rows: ReadonlyMap<string, Entit
   if (removes && adds) {
     return {
       step,
-      fadeOut: {time: time - radius * 0.8, radius: radius * 0.2},
-      fadeIn: {time: time + radius * 0.8, radius: radius * 0.2},
-      move: {time, radius: radius * 0.6},
+      fadeOut: {time: time - radius * restructureWindow.fadeAt, radius: radius * restructureWindow.fade},
+      fadeIn: {time: time + radius * restructureWindow.fadeAt, radius: radius * restructureWindow.fade},
+      move: {time, radius: radius * restructureWindow.move},
       easing: 'restructure',
-      rewire: {time, radius: radius * 0.6},
+      rewire: {time, radius: radius * restructureWindow.move},
     }
   }
   if (removes) {
-    const fade = {time: time - radius * 0.65, radius: radius * 0.35}
-    return {step, fadeOut: fade, fadeIn: fade, move: {time: time + radius * 0.35, radius: radius * 0.65}, easing: 'remove', rewire: fade}
+    const fade = {time: time - radius * oneWayWindow.fadeAt, radius: radius * oneWayWindow.fade}
+    const move = {time: time + radius * oneWayWindow.moveAt, radius: radius * oneWayWindow.move}
+    return {step, fadeOut: fade, fadeIn: fade, move, easing: 'remove', rewire: fade}
   }
   if (adds) {
-    const fade = {time: time + radius * 0.65, radius: radius * 0.35}
-    return {step, fadeOut: fade, fadeIn: fade, move: {time: time - radius * 0.35, radius: radius * 0.65}, easing: 'add', rewire: fade}
+    const fade = {time: time + radius * oneWayWindow.fadeAt, radius: radius * oneWayWindow.fade}
+    const move = {time: time - radius * oneWayWindow.moveAt, radius: radius * oneWayWindow.move}
+    return {step, fadeOut: fade, fadeIn: fade, move, easing: 'add', rewire: fade}
   }
   const center = {time, radius: Math.min(fadeRadius, radius)}
   return {step, fadeOut: center, fadeIn: center, move: {time, radius}, easing: 'restructure', rewire: center}

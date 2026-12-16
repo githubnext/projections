@@ -14,6 +14,8 @@ import {maxCustomRendererBase} from '../constants.js'
  */
 export interface SnapshotSettings extends SnapshotFrameSettings, SnapshotPlaybackSettings {
   theme: 'light' | 'dark'
+  /** `github`: drawn in GitHub's look (`githubThemeTokens`), as a pull request artifact shows it; omitted, Projections'. */
+  look?: 'github'
   /** Explicitly requested; omitted, animated when the renderer has it, else its default. */
   mode?: SnapshotMode
   /** Explicitly requested animated transition progress, 0 (before) to 1 (after); omitted, 1. */
@@ -41,6 +43,8 @@ export function snapshotSettings(search: string): SnapshotSettings {
   const query = new URLSearchParams(search)
   const theme = query.get('theme') ?? 'light'
   if (theme !== 'light' && theme !== 'dark') throw new Error(`Unknown snapshot theme ${theme}`)
+  const look = query.get('look') ?? undefined
+  if (look !== undefined && look !== 'github') throw new Error(`Unknown snapshot look ${look}`)
   const framing = snapshotFrameSettings(query)
   const mode = query.get('mode') ?? undefined
   if (mode !== undefined && !modes.has(mode as SnapshotMode)) throw new Error(`Unknown snapshot mode ${mode}`)
@@ -68,6 +72,7 @@ export function snapshotSettings(search: string): SnapshotSettings {
   const subjects = {...subject('before'), ...subject('after')}
   return {
     theme,
+    ...(look ? {look} : {}),
     ...framing,
     withheld: query.get('withheld') === '1',
     ...(Object.keys(focus).length ? {focus} : {}),

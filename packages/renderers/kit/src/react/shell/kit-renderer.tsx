@@ -55,7 +55,7 @@ import {useSelection} from './selection.js'
 import {useSummaryReport} from './summary.js'
 import {useDetailsReport} from './details.js'
 import {uncheckedSurfacesAttribute} from '../../surfaces.js'
-import {stateHeight} from '../../constants.js'
+import {stateHeight} from '../../constants/react.js'
 
 const ignoreSelect = () => undefined
 

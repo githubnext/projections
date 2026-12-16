@@ -4,7 +4,6 @@
 use crate::docs;
 use crate::tokens::{Kind, binds_variable};
 use crate::{Analysis, Cel};
-use projections_comparator_rules::check::NAMESPACES;
 use projections_comparator_rules::library;
 use projections_comparator_rules::types::{self, Ty, list};
 
@@ -128,7 +127,7 @@ fn call(analysis: &Analysis, cel: &Cel, end: usize, depth: usize) -> Ty {
         return Ty::Dyn;
     }
     let receiver = callee - 2;
-    if kind(cel, receiver) == Some(Kind::Ident) && bare(cel, receiver) && NAMESPACES.contains(&text(cel, receiver).as_str()) {
+    if kind(cel, receiver) == Some(Kind::Ident) && bare(cel, receiver) && analysis.namespaces().contains(&text(cel, receiver).as_str()) {
         let full = format!("{}.{name}", text(cel, receiver));
         if let Some(function) = library::function(&full) {
             return (function.returns)();

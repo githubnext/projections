@@ -7,10 +7,7 @@ import type {SchemaBox, SchemaLayout, SchemaPoint} from './schema.js'
 import {morphClearance, morphSamples, morphStep} from './constants.js'
 
 const inside = (point: SchemaPoint, box: SchemaBox) =>
-  point.x > box.x + morphClearance &&
-  point.x < box.x + box.width - morphClearance &&
-  point.y > box.y + morphClearance &&
-  point.y < box.y + box.height - morphClearance
+  point.x > box.x && point.x < box.x + box.width && point.y > box.y && point.y < box.y + box.height
 
 /** How far apart two points are along both axes together: at least as far as the straight distance. */
 const travelOf = (a: SchemaPoint, b: SchemaPoint) => Math.abs(b.x - a.x) + Math.abs(b.y - a.y)
@@ -26,17 +23,35 @@ function hullOf(spline: readonly SchemaPoint[]): SchemaBox {
 /** Whether two boxes share any interior: a card a route's hull doesn't reach can't hold any of it. */
 const overlaps = (a: SchemaBox, b: SchemaBox) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 
+/** A box grown by `margin` on every side. */
+const grown = (box: SchemaBox, margin: number): SchemaBox => ({
+  x: box.x - margin,
+  y: box.y - margin,
+  width: box.width + 2 * margin,
+  height: box.height + 2 * margin,
+})
+
 /**
  * Whether every frame of a morph keeps the link out of every card both stages lay out (a card only one stage has is
- * hidden while the cards move), its ports where the cards are. Frames are checked evenly through the move, closely
- * enough that no route point or card edge travels more than half the smallest card's smaller side (and never less
- * than `morphStep`) between two checks, so a long move can't carry a crossing past a card unseen; only cards the route's hull reaches are sampled against.
+ * hidden while the cards move), its ports where the cards are.
+ *
+ * Frames are checked so closely that no point of the route moves more than `morphStep` relative to any card between
+ * two checks, and each checked route is sampled at most `morphStep` apart along its length. So every point the route
+ * passes through between two checks lies within `morphStep` of a sampled point; a check that keeps the sampled points
+ * that far from every card therefore keeps the whole move clear, corners included, however long it is. The link's own
+ * two cards are checked without that margin: its ports sit on their edges and move with them. Only cards the route's
+ * hull reaches are sampled against.
  */
-export function morphStaysClear(morph: LinkMorph, layouts: readonly [SchemaLayout, SchemaLayout], self: boolean): boolean {
+export function morphStaysClear(
+  morph: LinkMorph,
+  layouts: readonly [SchemaLayout, SchemaLayout],
+  self: boolean,
+  ends: readonly string[],
+): boolean {
   const [a, b] = layouts
   const shared = [...a.tables].flatMap(([id, box]) => {
     const other = b.tables.get(id)
-    return other ? [[box, other] as const] : []
+    return other ? [{box, other, margin: ends.includes(id) ? -morphClearance : morphStep}] : []
   })
   const {mode, sides} = morph.from
   const pointsAt = (mix: number) => {
@@ -56,19 +71,16 @@ export function morphStaysClear(morph: LinkMorph, layouts: readonly [SchemaLayou
   const routeTravel = Math.max(0, ...first.map((point, index) => travelOf(point, last[index] ?? point)))
   const cardTravel = Math.max(
     0,
-    ...shared.map(([box, other]) => travelOf(box, other) + Math.abs(other.width - box.width) + Math.abs(other.height - box.height)),
+    ...shared.map(({box, other}) => travelOf(box, other) + Math.abs(other.width - box.width) + Math.abs(other.height - box.height)),
   )
-  // No card can slip between two checks that move it, relative to the route, by under half its smaller side.
-  const smallest = Math.min(Infinity, ...shared.flatMap(([box, other]) => [box.width, box.height, other.width, other.height]))
-  const step = Math.max(morphStep, Number.isFinite(smallest) ? smallest / 2 : morphStep)
-  const samples = Math.max(morphSamples, Math.ceil((routeTravel + cardTravel) / step))
+  const samples = Math.max(morphSamples, Math.ceil((routeTravel + cardTravel) / morphStep))
   for (let sample = 1; sample < samples; sample++) {
     const mix = sample / samples
     const {points, tracks} = pointsAt(mix)
     const spline = linkRoute({points, sides, tracks, shape: mode === 'stack' || self ? 'orthogonal' : 'curved'})
     const hull = hullOf(spline)
-    const near = shared.map(([box, other]) => lerpBox(box, other, mix)).filter(box => overlaps(box, hull))
-    if (near.length && sampleSpline(spline).some(point => near.some(box => inside(point, box)))) return false
+    const near = shared.map(({box, other, margin}) => grown(lerpBox(box, other, mix), margin)).filter(box => overlaps(box, hull))
+    if (near.length && sampleSpline(spline, morphStep).some(point => near.some(box => inside(point, box)))) return false
   }
   return true
 }

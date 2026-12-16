@@ -648,30 +648,34 @@ test('a link both revisions draw stays drawn through every frame, each way: pres
   assert.equal(issues.length, 0, `${issues.length} problems, first:\n${issues.slice(0, 20).join('\n')}`)
 })
 
-test('a morph that would carry a link through a card on a long move is refused, however far it travels between frames', async () => {
+test('a morph that would carry a link through a card between two checked frames is refused: on a long move, or clipping a corner', async () => {
   const {linkMorph} = await import('../node_modules/.cache/test/link-morph.js')
   const {morphStaysClear} = await import('../node_modules/.cache/test/morph-clearance.js')
-  // A link crossing one rank, whose crossing slides 3200px down: past a card in that rank about 1/64 of the way through.
-  const shape = y => ({
+  // A link crossing one rank, drawn at an offset (dx, dy).
+  const shape = (dx, dy) => ({
     mode: 'columns',
     sides: ['left', 'right'],
     route: [
-      {x: 666, y},
-      {x: 366, y},
+      {x: 666 + dx, y: 83 + dy},
+      {x: 366 + dx, y: 83 + dy},
     ],
     tracks: [0, 0],
     ports: {from: 0, to: 0},
-    start: {x: 732, y},
-    end: {x: 300, y},
-    signature: `columns:left/right:666,366:${y}`,
+    start: {x: 732 + dx, y: 83 + dy},
+    end: {x: 300 + dx, y: 83 + dy},
+    signature: `columns:left/right:${666 + dx},${366 + dx}`,
   })
-  const layout = card => ({tables: new Map([['table:in-the-way', card]])})
-  const morph = linkMorph(shape(54), shape(3254))
-  assert.ok(morph)
-  const crossed = {x: 400, y: 74, width: 200, height: 71}
-  assert.equal(morphStaysClear(morph, [layout(crossed), layout(crossed)], false), false)
-  const aside = {x: 400, y: 4000, width: 200, height: 71}
-  assert.equal(morphStaysClear(morph, [layout(aside), layout(aside)], false), true)
+  const clear = (from, to, card) => {
+    const layout = {tables: new Map([['table:in-the-way', card]])}
+    return morphStaysClear(linkMorph(from, to), [layout, layout], false, [])
+  }
+  // Sliding 3200px down, the crossing passes a card about 1/64 of the way through.
+  assert.equal(clear(shape(0, -29), shape(0, 3171), {x: 400, y: 74, width: 200, height: 71}), false)
+  assert.equal(clear(shape(0, -29), shape(0, 3171), {x: 400, y: 4000, width: 200, height: 71}), true)
+  // Moving diagonally, its end clips a card's corner near the middle of the move, between frames a looser check takes.
+  assert.equal(clear(shape(0, 0), shape(732, 400), {x: 366, y: 274, width: 300, height: 71}), false)
+  // A card the route never comes near is no reason to refuse it.
+  assert.equal(clear(shape(0, 0), shape(732, 400), {x: 0, y: 1000, width: 300, height: 71}), true)
 })
 
 test("diff mode's union draws every link as a revision does: legal ports, drafted S's on tracks, nothing crossed", async () => {

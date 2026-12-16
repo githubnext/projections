@@ -170,11 +170,12 @@ export const growingBendRoom = 4
 /** The fewest frames a morph is checked at, evenly through its move: each must keep the link clear of every card. */
 export const morphSamples = 32
 /**
- * The least distance, CSS px, a morph's clearance check lets any route point or card edge move between two checked
- * frames: it otherwise allows half the smallest card's smaller side, which no card can slip through.
+ * How far, CSS px, any point of a morphing route may move relative to a card between two checked frames, and how far
+ * apart along the route each frame is sampled: every card but the link's own is checked grown by this, so nothing the
+ * route passes through between two samples can reach a card.
  */
 export const morphStep = 4
-/** How far inside a card's edge, CSS px, a morphing route may not pass: its ports sit on the edge itself. */
+/** How far inside its own two cards' edges, CSS px, a morphing route may not pass: its ports sit on the edges themselves. */
 export const morphClearance = 1
 
 // measure.tsx

@@ -34,7 +34,9 @@ function morphBetween(staged: Staged, key: string, from: number, to: number, sel
     const a = staged.shapes.get(key)?.[from],
       b = staged.shapes.get(key)?.[to]
     const morph = a && b ? linkMorph(a, b) : undefined
-    const clear = morph && morphStaysClear(morph, [staged.layouts[from]!, staged.layouts[to]!], self)
+    const link = staged.models[from]?.links.find(item => item.key === key)
+    const ends = link ? [link.dependent, link.principal] : []
+    const clear = morph && morphStaysClear(morph, [staged.layouts[from]!, staged.layouts[to]!], self, ends)
     staged.morphs.set(id, clear ? morph : null)
   }
   return staged.morphs.get(id) ?? undefined

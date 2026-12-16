@@ -26,11 +26,13 @@ pub fn normalize(name: &str) -> String {
 pub struct Requirement {
     /// The normalized name.
     pub name: String,
+    /// The extras it requests (`httpx[http2]`).
     pub extras: Vec<String>,
     /// The version specifier as written (`>=1.2,<2`), without Poetry's parentheses.
     pub specifier: Option<String>,
     /// A direct reference's URL (`name @ https://…`).
     pub url: Option<String>,
+    /// Its environment marker, as written.
     pub marker: Option<String>,
 }
 

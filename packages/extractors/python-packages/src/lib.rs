@@ -52,8 +52,9 @@ pub use lockfile::{
 };
 pub use model::{DEPENDENCIES, DEV, Declaration, Dependency, Locked, Lockfile, OPTIONAL};
 pub use passes::{PASS_GRAPH, PASS_LOCKFILE, PASS_PROJECTS, Pass, Passes, defaults};
-pub use pyproject::Manifest;
-pub use requirement::normalize;
+pub use pyproject::{Manifest, poetry_dependency};
+pub use requirement::{Requirement, marker_extra, normalize, parse as parse_requirement};
+pub use version::{compare_versions, compatible_line};
 
 use anyhow::{Result, bail};
 use projections_extractor_sdk::{Context, extraction, glob, input, repository_path, strings};
@@ -121,7 +122,8 @@ impl<'c> Database<'c> {
 
     /// The revision's file `path`, when it has it.
     fn read(&self, path: &str) -> Result<Option<String>> {
-        if self.cx.files()?.iter().any(|file| file == path) {
+        // The revision's files are in byte order.
+        if self.cx.files()?.binary_search_by(|file| file.as_str().cmp(path)).is_ok() {
             Ok(Some(self.cx.read_source(path)?))
         } else {
             Ok(None)

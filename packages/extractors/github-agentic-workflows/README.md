@@ -32,6 +32,11 @@ The markdown is the workflow, so reading it runs nothing and needs no trust
 (`access: files`, `determinism: pure`): the same files always give the same
 extraction, whatever order they are listed in.
 
+The built-in is the default composition of the public
+[`agentic-workflows`](../agentic-workflows/README.md) library, whose modules
+read the workflows, their imports and lock files; a team composes its own
+conventions on top of it (see [Extending](#extending)).
+
 ## What it reads
 
 - **Workflows**: every `.md` the `paths` globs select (default
@@ -156,6 +161,48 @@ git clone --depth 1 --branch v1.3.0 https://github.com/github/gh-aw /tmp/gh-aw
 GH_AW_CHECKOUT=/tmp/gh-aw cargo test -p projections-extractor-github-agentic-workflows --test corpus -- --ignored --nocapture
 ```
 
+## Extending
+
+A convention of your own, such as showing the team that owns each workflow or
+flagging a workflow whose network reaches beyond your organization's allowlist,
+is a pass over the workflows the built-in reads. The extension is a custom
+extractor: a small Rust program that runs the
+[`agentic-workflows`](../agentic-workflows/README.md) library's `main` with the
+default composition and your pass. It draws every workflow and group the
+built-in draws, under the same IDs, with what your pass adds:
+
+```rust
+use projections_extractor_agentic_workflows::{PASS_CAPABILITIES, Pass, defaults};
+
+fn main() -> std::process::ExitCode {
+    // Each workflow shows the team that owns it, which it names in gh-aw's free-form `metadata.owner`.
+    let owners = Pass::new("owners", |workflows| {
+        for workflow in &mut workflows.workflows {
+            if let Some(owner) = workflow.front.get("metadata").and_then(|metadata| metadata.get("owner")) {
+                workflow.data.insert("owner".into(), owner.clone());
+            }
+        }
+        Ok(())
+    });
+    projections_extractor_agentic_workflows::main(defaults().after(PASS_CAPABILITIES, [owners]))
+}
+```
+
+```json
+{
+  "id": "agentic-workflows",
+  "extractor": {
+    "command": ["cargo", "run", "--quiet", "--manifest-path", "tools/agentic-workflows/Cargo.toml"],
+    "sources": ["tools/agentic-workflows"]
+  },
+  "renderer": "agentic-workflows"
+}
+```
+
+The [`agentic-workflows` README](../agentic-workflows/README.md) describes the
+workflow model, the passes and the complete example its extension conformance
+test runs.
+
 ## Fixtures
 
 [`tests/fixtures`](tests/fixtures/README.md): real workflows from gh-aw and
@@ -164,6 +211,24 @@ requests compiled by gh-aw v1.3.0: `repo-ask` widens a public workflow's network
 and outputs, and `docs-bot` widens a group of documentation workflows'
 repositories, toolsets, bash, network and budgets, removes a guardrail skill and
 leaves one lock stale. `scripts/fixtures.mjs` regenerates them.
+
+## Tests
+
+`tests/extractions.rs` compares each fixture's extraction with its
+`*.expected.json` (which the renderer's scenarios and the comparator's tests
+read) and checks the facts a reviewer relies on. `tests/output.rs` pins the
+extraction (or failure) for each fixture and input in `tests/fixtures/goldens`,
+byte for byte: every input in each valid and invalid form, a revision without a
+workflow, and a synthetic repository of workflows whose locks are current (one
+with only its prompt changed), stale, legacy, unverified or compiled by a newer
+gh-aw, with imports of every kind, triggers, safe outputs, settings and front
+matter that can't be read. `PROJECTIONS_UPDATE_GOLDEN=1` rewrites both.
+[`tests/corpus.rs`](tests/corpus.rs) checks the locks of a gh-aw checkout
+(above).
+
+```sh
+cargo test -p projections-extractor-github-agentic-workflows
+```
 
 ## What fails
 

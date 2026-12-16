@@ -1941,11 +1941,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-nuget"
+version = "0.7.0-rc.4"
+dependencies = [
+ "anyhow",
+ "projections-extractor-dotnet-support",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-nuget-dependencies"
 version = "0.7.0-rc.4"
 dependencies = [
  "anyhow",
  "projections-extractor-dotnet-support",
+ "projections-extractor-nuget",
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",

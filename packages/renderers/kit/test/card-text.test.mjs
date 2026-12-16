@@ -25,6 +25,7 @@ import {
   graphCardWidth,
   kindText,
   labelRoom,
+  changedMethodRoom,
   methodLabel,
   methodLabelLines,
   methodRoom,
@@ -128,22 +129,33 @@ test("a route's label is measured with its method's pill room in place of its me
   assert.equal(first.x, first.method.x + methodRoom('GET') * cardTextMetrics.monoAdvance)
   assert.ok(rest.every(line => line.method === undefined && line.x === first.method.x))
   assert.equal([first, ...rest].flatMap(line => line.spans.map(span => span.text)).join(''), '/api/orders/{id}/items/{itemId}')
-  // A relabeled route shows each revision's title with its own method: the old one's line is struck (`was`), and so is
-  // its pill as drawn (`DiffCardLines`).
-  const relabeled = diffCardText({
+  // A relabeled route shows each revision's title with its own method: the old one's line is struck (`was`), and its
+  // pill, where the methods differ, is the old method's change pill (`replaced`), the new one's the new method's.
+  const titles = (before, after) =>
+    diffCardText({
+      before: {id: 'route', kind: 'route', label: before},
+      after: {id: 'route', kind: 'route', label: after},
+      method: side => side.label.split(' ')[0],
+    })
+      .lines.filter(line => line.className === 'node-label')
+      .map(line => [line.method?.name, line.method?.was, line.method?.replaced, line.spans.map(span => [span.tone, span.text])])
+  assert.deepEqual(titles('GET /orders', 'POST /orders/{id}'), [
+    ['GET', undefined, 'removed', [['was', '/orders']]],
+    ['POST', undefined, 'added', [['now', '/orders/{id}']]],
+  ])
+  assert.deepEqual(titles('GET /orders', 'GET /orders/{id}'), [
+    ['GET', undefined, undefined, [['was', '/orders']]],
+    ['GET', undefined, undefined, [['now', '/orders/{id}']]],
+  ])
+  // A route whose method alone changed is one line, as `HttpMethod` draws it with `was`: both pills and the arrow's room,
+  // then its path, in no change's tone.
+  assert.deepEqual(titles('GET /orders', 'POST /orders'), [['POST', 'GET', undefined, [[undefined, '/orders']]]])
+  const changed = diffCardText({
     before: {id: 'route', kind: 'route', label: 'GET /orders'},
     after: {id: 'route', kind: 'route', label: 'POST /orders'},
     method: side => side.label.split(' ')[0],
-  })
-  assert.deepEqual(
-    relabeled.lines
-      .filter(line => line.className === 'node-label')
-      .map(line => [line.method?.name, line.spans.map(span => [span.tone, span.text])]),
-    [
-      ['GET', [['was', '/orders']]],
-      ['POST', [['now', '/orders']]],
-    ],
-  )
+  }).lines.find(line => line.className === 'node-label')
+  assert.equal(changed.x, changed.method.x + changedMethodRoom('GET', 'POST') * cardTextMetrics.monoAdvance)
 })
 
 test("a card band item that leads with a request method draws its pill, then the rest, the pill's room taken", () => {

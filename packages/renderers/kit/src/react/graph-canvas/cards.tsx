@@ -16,7 +16,7 @@ import {entityKindLine, kindText, noteParts, type KindLineText} from '../../card
 import type {DiffCardLine, DiffCardSpan, DiffCardText} from '../../diff-card/metrics.js'
 import {excerptAttribute} from '../../cut.js'
 import {crossfaded} from '@githubnext/projections-renderer-sdk/crossover'
-import {SvgHttpMethod} from './svg-http-method.js'
+import {DiffLineMethod} from './svg-http-method.js'
 
 export function displayed(node: TransitionNode, mix = node.local): Entity {
   return crossfaded(node, mix)!
@@ -80,13 +80,12 @@ export function DiffCardLines({card, top, left, fieldOffset = 0}: {card: DiffCar
         ([key, line]) => (
           <Fragment key={key}>
             {line.method && (
-              <SvgHttpMethod
-                method={line.method.name}
+              <DiffLineMethod
+                method={line.method}
                 x={left + line.method.x}
                 baseline={top + line.y}
-                textScale={line.method.textScale}
-                // A relabeled route's old title is struck through: its method is too, muted on its neutral veil.
-                change={line.spans.some(span => span.tone === 'was') ? 'removed' : undefined}
+                // A relabeled route's old title is struck through: its own pill is too, muted.
+                struck={line.spans.some(span => span.tone === 'was')}
               />
             )}
             <text

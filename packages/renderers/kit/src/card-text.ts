@@ -7,6 +7,7 @@ import {metricLayout, type CardMetrics} from './card-metrics.js'
 import {wrapCut, wrapText} from './wrap.js'
 import {cutKeepingEnd} from './cut.js'
 import {cardTextMetrics, cardWidthRange, cardWidthStep, titleLines, kindLineLength, subtitleMetrics, svgMethodMetrics} from './constants.js'
+import {changeArrowGlyph} from './change-arrow.js'
 export {cardTextMetrics, cardWidthRange, subtitleMetrics, kindLineLength, titleLines} from './constants.js'
 
 /** A card's kind line, the small text above its label (see `GraphCanvasProps.kindLine` and `entityKindLine`). */
@@ -101,6 +102,17 @@ export function labelLinesSpan(lines: readonly string[], method: string | undefi
  */
 export function methodRoom(method: string, textScale = 1): number {
   return Math.ceil((svgMethodWidth(method, textScale) + svgMethodMetrics.gap) / cardTextWidth('x', 'mono', textScale))
+}
+
+/**
+ * How many characters of code a method that changed takes in a card's text, drawn as `HttpMethod` draws one with
+ * `was` (`SvgHttpMethodChange`): its old pill, the kit's change arrow and its new pill, a gap between each, and the gap
+ * before the path.
+ */
+export function changedMethodRoom(was: string, now: string, textScale = 1): number {
+  const {gap} = svgMethodMetrics
+  const width = svgMethodWidth(was, textScale) + gap + changeArrowGlyph.width + gap + svgMethodWidth(now, textScale) + gap
+  return Math.ceil(width / cardTextWidth('x', 'mono', textScale))
 }
 
 /**

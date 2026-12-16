@@ -50,9 +50,12 @@ export interface DiffCardLine {
   /**
    * A label's line that leads with a request method's pill (`SvgHttpMethod`, `DiffCardInput.method`): the method, the
    * pill's left edge from the card's left side (the line's text starts `methodRoom` characters on, at `x`), and the
-   * text's scale it is measured in.
+   * text's scale it is measured in. A method that changed while its path didn't leads one line with its old method
+   * too (`was`), drawn as `HttpMethod` draws a changed one: the old change pill, the change arrow and the new
+   * (`SvgHttpMethodChange`). A relabeled route's old and new lines whose methods differ draw theirs as those change
+   * pills (`replaced`), the old one removed, the new one added.
    */
-  method?: {name: string; x: number; textScale: number}
+  method?: {name: string; x: number; textScale: number; was?: string; replaced?: 'removed' | 'added'}
   /** The items whose change the line shows, when they aren't its card (see `FieldLine.of`). */
   of?: readonly string[]
   /**

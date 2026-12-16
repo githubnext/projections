@@ -864,6 +864,16 @@ The items a changed relationship starts or ends at. Relationships aren't counted
 read with what they join), so the items they join carry their change: a reader reads a rewired dependency, or a
 requirement that moved, at the cards it joins. A picture that only rewires its items still draws changes.
 
+### `changedMethodRoom`
+
+```ts
+changedMethodRoom(was: string, now: string, textScale?: number): number
+```
+
+How many characters of code a method that changed takes in a card's text, drawn as `HttpMethod` draws one with
+`was` (`SvgHttpMethodChange`): its old pill, the kit's change arrow and its new pill, a gap between each, and the gap
+before the path.
+
 ### `ChangeGroup`
 
 ```ts
@@ -1738,7 +1748,7 @@ One line of a diff card's text: an SVG `<text>` at (`x`, `y`) made of styled spa
 | `className` | `className: string` | The line's role, for its style: `node-kind`, `node-label`, `node-detail`, `node-field-key` or `node-field-value`. |
 | `excerpt` | `excerpt?: boolean` | The line shows an excerpt of a changed value: what both sides share at their start or end is left out, marked by an ellipsis, by design (the changed-value rule, `changedValueLines`). Drawn as `excerptAttribute`, which the `wrap-before-cut` check passes by. |
 | `identifier` | `identifier: boolean` | Drawn in the monospace font (an identifier or value). |
-| `method` | `method?: { name: string; textScale: number; x: number }` | A label's line that leads with a request method's pill (`SvgHttpMethod`, `DiffCardInput.method`): the method, the pill's left edge from the card's left side (the line's text starts `methodRoom` characters on, at `x`), and the text's scale it is measured in. |
+| `method` | `method?: { name: string; replaced?: "added" \| "removed"; textScale: number; was?: string; x: number }` | A label's line that leads with a request method's pill (`SvgHttpMethod`, `DiffCardInput.method`): the method, the pill's left edge from the card's left side (the line's text starts `methodRoom` characters on, at `x`), and the text's scale it is measured in. A method that changed while its path didn't leads one line with its old method too (`was`), drawn as `HttpMethod` draws a changed one: the old change pill, the change arrow and the new (`SvgHttpMethodChange`). A relabeled route's old and new lines whose methods differ draw theirs as those change pills (`replaced`), the old one removed, the new one added. |
 | `of` | `of?: Array<string>` | The items whose change the line shows, when they aren't its card (see `FieldLine.of`). |
 | `spans` | `spans: Array<DiffCardSpan>` | The line's text in runs, each in its own tone. |
 | `wrap` | `wrap?: string` | Names the value this line is part of when the value wraps onto more lines, the same for each of its lines (see the SDK's `wrapAttribute`). |
@@ -7511,13 +7521,14 @@ value as that side has it, in its change's hue, with no signs and nothing struck
 ### `HttpMethod`
 
 ```ts
-HttpMethod({ method, was, tint }: HttpMethodProps): ReactNode
+HttpMethod({ method, was }: HttpMethodProps): ReactNode
 ```
 
-A request method in a pill, as a route leads with it (`HttpRoute` composes it with the path): a neutral fill, or with
-`tint` a soft one in the hue of what the request does. It never takes its item's change hue. In an added item it
-stays as it is; in a removed one (struck text, `pk-diff-text`, or a removed `ValueMark`) it follows the text around
-it, its method struck through and muted on a faint neutral veil, its tint set aside. A method that changed (`was`) is
+A request method in a pill, as a route leads with it (`HttpRoute` composes it with the path): a chip
+(surface-chips.css), its fill the hue of the surface it stands on at a low strength (an added item's green, a removed
+one's red, neutral on a neutral surface) and its edge a hairline of the text color, its method in the text color. In
+a removed item (struck text, `pk-diff-text`, or a removed `ValueMark`) it follows the text around it, its method
+struck through and muted on a struck chip's lighter fill. A method that changed (`was`) is
 its old pill struck through, the kit's change arrow and its new pill (`Replacement`), each a change pill, said in
 words; a held pane shows its own side's method alone.
 
@@ -7532,13 +7543,12 @@ Props of `HttpMethod`.
 | Member | Signature | Description |
 |---|---|---|
 | `method` | `method: string` | The request method, as extracted (`GET`), or the methods a route shares (`POST\|PUT`), a pill each. |
-| `tint` | `tint?: boolean` | Colors the pill by what the request does: writes (POST, PUT, PATCH) indigo and deletes pink, from the categorical palette, which avoids the change hues; reads stay neutral. Off (the default), every method is one neutral pill. |
 | `was` | `was?: string \| undefined` | The method before, when it changed: drawn as the old pill struck through, an arrow, then the new one. |
 
 ### `HttpRoute`
 
 ```ts
-HttpRoute({ method, path, was, tint }: HttpRouteProps): Element
+HttpRoute({ method, path, was }: HttpRouteProps): Element
 ```
 
 A route as the request it answers: its method in a pill (`HttpMethod`), then its path in the code font on one line,
@@ -7560,7 +7570,6 @@ Props of `HttpRoute`.
 |---|---|---|
 | `method` | `method: string` | The request method, as extracted (`GET`), or the methods a route shares (`POST\|PUT`), a pill each. |
 | `path` | `path: string` | The path the route answers, as extracted (`/api/orders/{id}`). |
-| `tint` | `tint?: boolean` | Colors the pill by what the request does: writes (POST, PUT, PATCH) indigo and deletes pink, from the categorical palette, which avoids the change hues; reads stay neutral. Off (the default), every method is one neutral pill. |
 | `was` | `was?: string \| undefined` | The method before, when it changed: drawn as the old pill struck through, an arrow, then the new one. |
 
 ### `Icon`
@@ -8115,14 +8124,26 @@ row's `tspan`s (spacing between them with `dx` is centred with them). Lay its te
 ### `SvgHttpMethod`
 
 ```ts
-SvgHttpMethod({ method, x, baseline, change, textScale, opacity }: { baseline: number; change?: "added" | "removed" | undefined; method: string; opacity?: number | undefined; textScale?: number; x: number }): Element
+SvgHttpMethod({ method, x, baseline, change, replaced, textScale, opacity }: { baseline: number; change?: "added" | "removed" | undefined; method: string; opacity?: number | undefined; replaced?: "added" | "removed" | undefined; textScale?: number; x: number }): Element
 ```
 
 A request method in a pill, its left edge at `x` and centred on the capitals of the line whose baseline is `baseline`,
 as a route's card title or a card's **Runs in** row leads with it. The path that follows starts `methodRoom`
-characters on (`methodLabel` measures a route's label with that room). Neutral, as `HttpMethod` is by default, and
-never in its item's change hue: in a removed card or row (`change`, or the card's own `data-change`) it follows the
-text around it, its method struck through and muted on a faint neutral veil.
+characters on (`methodLabel` measures a route's label with that room). A chip, as `HttpMethod` is: a fill in the hue of
+the card or band under it and a hairline inside its edge (surface-chips.css). Its method is never in its item's
+change hue: in a removed card or row (`change`, or the card's own `data-change`) it follows the text around it, its
+method struck through and muted on a struck chip's lighter fill. A changed method's old or new pill (`replaced`) is a
+change pill instead, as `HttpMethod` draws one: the change's soft fill and edge, the old one's method struck through.
+
+### `SvgHttpMethodChange`
+
+```ts
+SvgHttpMethodChange({ was, method, x, baseline, textScale }: { baseline: number; method: string; textScale?: number; was: string; x: number }): Element
+```
+
+A method that changed, as `HttpMethod` draws one with `was`: the old method's change pill (struck through), the kit's
+change arrow and the new method's change pill, a gap (`svgMethodMetrics.gap`) between each, from `x` on the line whose
+baseline is `baseline`; `changedMethodRoom` measures the room. A held pane shows its own side's method alone.
 
 ### `SvgIcon`
 

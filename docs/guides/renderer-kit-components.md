@@ -505,25 +505,26 @@ leave or change.
 
 ## HTTP routes
 
-`HttpRoute({method, path, was?, tint?})` draws a route as its method in a pill,
-then its path in the code font on one line, cut short where it doesn't fit (the
-whole route is its tooltip); `HttpMethod` is the pill alone. `parseHttpRoute`
+`HttpRoute({method, path, was?})` draws a route as its method in a pill, then
+its path in the code font on one line, cut short where it doesn't fit (the whole
+route is its tooltip); `HttpMethod` is the pill alone. `parseHttpRoute`
 (framework-free) splits `GET /api/orders/{id}` into `{method, path}`, or returns
 `undefined` for a label that doesn't start with one of `httpMethods`. A route
 several methods share (`POST|PUT /webhooks/:provider`) gets a pill for each.
 
-- **Tint.** Neutral by default. `tint` colors writes (POST, PUT, PATCH) indigo
-  and deletes pink, from the categorical palette, which avoids the change hues;
-  reads stay neutral, and the method's name always says which it is.
+- **Surface.** The pill is a chip: its fill takes the hue of the surface it
+  stands on at a low strength (an added item's green, a removed one's red,
+  neutral elsewhere) with a hairline of the text color, so it is never a gray
+  box on a change's fill. Its method stays in the text color.
 - **Change.** The route's change is its container's (a `ValueList` item's
-  `change`, an `EntityCard`'s `mark`); the pill never takes that hue. In a
-  removed item it follows the text around it: struck through, muted on a faint
-  neutral veil, its tint set aside.
+  `change`, an `EntityCard`'s `mark`). In a removed item the pill follows the
+  text around it: struck through and muted, on a lighter fill.
 - **A changed method.** With `was`, the old pill is struck through, then the
   change arrow and the new pill, said in words. A held pane shows its own side.
-- **In SVG.** `SvgHttpMethod` draws the same box, from the same tokens, in a
-  graph card's title and band rows, and a line it leads keeps room for it: see
-  `method` in [graphs](renderer-kit-graphs.md).
+- **In SVG.** `SvgHttpMethod` draws the same box and chip, from the same tokens,
+  in a graph card's title and band rows, and a line it leads keeps room for it;
+  a route whose method alone changed draws the change pills and arrow
+  (`SvgHttpMethodChange`): see `method` in [graphs](renderer-kit-graphs.md).
 
 ## Data tables
 

@@ -521,6 +521,38 @@ fn a_verified_ci_artifact_supplies_a_commit_without_running_anything() {
 }
 
 #[test]
+fn artifact_batches_distinguish_absent_projections_from_unverified_ones() {
+    use projections_cli::runtime::DefinitionSource;
+    let repository = Repository::new("");
+    let before = git(repository.path(), &["rev-parse", "HEAD"]);
+    fs::write(repository.path().join("file.txt"), "second").unwrap();
+    let after = commit(repository.path());
+    let probe = repository.runner().show("probe", &before, None).unwrap();
+    let files = repository.runner().show("files", &after, None).unwrap();
+    let base = tempfile::tempdir().unwrap();
+    let head = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let runner = || Runner::new(outside.path().into(), false).with_artifacts(vec![base.path().into(), head.path().into()], false);
+    artifact_of(base.path(), &[("probe", &probe)], 1);
+    artifact_of(head.path(), &[("files", &files)], 1);
+    let batch = runner().compare_all(&before, &after, &[], DefinitionSource::Base).unwrap();
+    assert_eq!(batch["results"][0]["status"], "head-only", "{batch}");
+    let batch = runner().compare_all(&before, &after, &[], DefinitionSource::Head).unwrap();
+    assert_eq!(batch["results"][1]["status"], "base-only", "{batch}");
+
+    // The first document belongs to the base; the second is from the wrong commit.
+    artifact_of(base.path(), &[("probe", &probe), ("files", &files)], 2);
+    let file = base.path().join("projections.artifact.json");
+    let mut manifest: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    manifest["comparators"] = json!([]);
+    fs::write(file, serde_json::to_vec(&manifest).unwrap()).unwrap();
+    let batch = runner().compare_all(&before, &after, &[], DefinitionSource::Base).unwrap();
+    assert_eq!(batch["results"][0]["status"], "error", "{batch}");
+    let batch = runner().compare_all(&before, &after, &[], DefinitionSource::Head).unwrap();
+    assert_eq!(batch["results"][1]["status"], "base-only", "{batch}");
+}
+
+#[test]
 fn ci_artifact_comparators_come_from_the_definition_commit_or_its_verified_copy() {
     let repository = Repository::new("");
     let path = "teams.comparator.yaml";

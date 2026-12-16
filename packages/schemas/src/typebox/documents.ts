@@ -566,7 +566,7 @@ export const ArtifactManifestV1Schema = defineV1(undefined, artifactManifest(1, 
 
 const comparatorPath = Type.String({
   maxLength: maxPathLength,
-  pattern: '^(?![A-Za-z]:)(?:(?!\\.{1,2}/)[^/\\\\\\u0000]+/)*(?:[^/\\\\\\u0000]+\\.)?comparator\\.ya?ml$',
+  pattern: '^(?![A-Za-z]:)(?:(?!\\.{1,2}/)[^/\\\\\\u0000]+/)*(?:[^/\\\\\\u0000]*\\.)?comparator\\.ya?ml$',
   description: 'Resolved repository-relative path, the key in comparators. Never used as an archive path.',
 })
 /** A version 2 extraction references its custom comparator by repository path. */
@@ -576,6 +576,12 @@ export const ArtifactManifestSchema = define(
   artifact,
   undefined,
   artifactManifest(2, ArtifactProjectionSchema, {
+    project: Type.Optional(
+      Type.String({
+        maxLength: maxPathLength,
+        description: 'Nested project directory used in definition digests. Omitted at the repository root.',
+      }),
+    ),
     comparators: Type.Array(
       Closed({path: comparatorPath, sha256: ArtifactSha256, bytes: Type.Integer({minimum: 0, maximum: maxArtifactComparatorBytes})}),
       {maxItems: maxArtifactProjections},

@@ -87,7 +87,7 @@
                 "description": "Resolved repository-relative path, the key in comparators. Never used as an archive path.",
                 "type": "string",
                 "maxLength": 1024,
-                "pattern": "^(?![A-Za-z]:)(?:(?!\\.{1,2}/)[^/\\\\\\u0000]+/)*(?:[^/\\\\\\u0000]+\\.)?comparator\\.ya?ml$"
+                "pattern": "^(?![A-Za-z]:)(?:(?!\\.{1,2}/)[^/\\\\\\u0000]+/)*(?:[^/\\\\\\u0000]*\\.)?comparator\\.ya?ml$"
               },
               "sha256": {"$ref": "https://schemas.projections.githubnext.com/artifact/v0.json#/$defs/sha256"},
               "notices": {"$ref": "https://schemas.projections.githubnext.com/artifact/v0.json#/$defs/notices"},
@@ -154,6 +154,11 @@
       },
       "maxItems": 60
     },
+    "project": {
+      "description": "Nested project directory used in definition digests. Omitted at the repository root.",
+      "type": "string",
+      "maxLength": 1024
+    },
     "comparators": {
       "type": "array",
       "items": {
@@ -165,7 +170,7 @@
             "description": "Resolved repository-relative path, the key in comparators. Never used as an archive path.",
             "type": "string",
             "maxLength": 1024,
-            "pattern": "^(?![A-Za-z]:)(?:(?!\\.{1,2}/)[^/\\\\\\u0000]+/)*(?:[^/\\\\\\u0000]+\\.)?comparator\\.ya?ml$"
+            "pattern": "^(?![A-Za-z]:)(?:(?!\\.{1,2}/)[^/\\\\\\u0000]+/)*(?:[^/\\\\\\u0000]*\\.)?comparator\\.ya?ml$"
           },
           "sha256": {"$ref": "https://schemas.projections.githubnext.com/artifact/v0.json#/$defs/sha256"},
           "bytes": {"type": "integer", "minimum": 0, "maximum": 1048576}

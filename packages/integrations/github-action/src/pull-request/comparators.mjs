@@ -57,7 +57,13 @@ export function checkComparators(manifest, files) {
       if (entry.path !== `projections/${entry.id}.json` || !savedDocumentPath.test(entry.path)) throw new Error('Invalid extraction path')
       const bytes = files.get(entry.path)
       if (!bytes || sha256(bytes) !== entry.sha256) throw new Error(`Invalid extraction for ${entry.id}`)
-      const custom = comparatorFile(JSON.parse(bytes.toString('utf8'))) !== undefined
+      let custom
+      try {
+        custom = comparatorFile(JSON.parse(bytes.toString('utf8'))) !== undefined
+      } catch {
+        // render.mjs diagnoses unreadable documents without losing the other projections.
+        continue
+      }
       if (custom ? !listed.has(entry.comparator) : entry.comparator !== undefined) {
         throw new Error(`Invalid comparator reference for ${entry.id}`)
       }

@@ -108,7 +108,7 @@ impl Runner {
         };
         let (mut base, base_rules) = side(before)?;
         let (mut head, head_rules) = side(after)?;
-        let changed = base_rules.is_some() && head_rules.is_some() && base_rules != head_rules;
+        let changed = matches!((&base_rules, &head_rules), (Some(old), Some(new)) if old.bytes != new.bytes);
         // A comparator edit changes the definition digest, but not the extraction.
         // Only re-pair when both digests are reproducible from the comparator alone:
         // a change to extractor sources must still prevent a saved comparison.
@@ -116,11 +116,15 @@ impl Runner {
             && changed
             && base["provenance"]["definitionDigest"] != head["provenance"]["definitionDigest"]
         {
-            for (document, bytes) in [(&base, old), (&head, new)] {
+            ensure!(
+                old.project == new.project && old.path == new.path,
+                "Different comparator locations for {id}"
+            );
+            for (document, copy) in [(&base, old), (&head, new)] {
                 let definition = &document["provenance"]["definition"];
-                let path = crate::project::comparator_file(definition).context("Missing comparator path")?;
                 ensure!(
-                    Self::digest_sources(definition, [(path.as_str(), bytes.as_ref())])? == document["provenance"]["definitionDigest"],
+                    Self::digest_sources(definition, &copy.project, [(copy.path.as_str(), copy.bytes.as_ref())])?
+                        == document["provenance"]["definitionDigest"],
                     "Cannot verify that only the comparator file changed for {id}; compare with a checkout"
                 );
             }
@@ -131,8 +135,8 @@ impl Runner {
             other["provenance"]["definitionDigest"] = selected["provenance"]["definitionDigest"].clone();
         }
         let (reference, document, copy) = match source {
-            DefinitionSource::Base => (before, &base, base_rules),
-            DefinitionSource::Head => (after, &head, head_rules),
+            DefinitionSource::Base => (before, &base, base_rules.map(|copy| copy.bytes)),
+            DefinitionSource::Head => (after, &head, head_rules.map(|copy| copy.bytes)),
         };
         let rules = if self.repository_root().and_then(|root| self.resolve(&root, reference)).is_ok() {
             let program = self.capture(reference)?;

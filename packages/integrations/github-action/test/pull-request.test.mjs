@@ -1292,6 +1292,9 @@ test('artifact comparators require safe paths, matching digests, bounded sizes a
   const file = `comparators/${entry.sha256}.yaml`
   const check = (comparators, data = bytes) => checkComparators({version: 2, comparators, projections: []}, new Map([[file, data]]))
   check([entry])
+  const invalid = Buffer.from('{')
+  const projection = {id: 'broken', status: 'extracted', path: 'projections/broken.json', sha256: sha256(invalid)}
+  checkComparators({version: 2, comparators: [], projections: [projection]}, new Map([[projection.path, invalid]]))
   assert.throws(() => check([]), /Unlisted/u)
   assert.throws(() => check([{...entry, path: '../comparator.yaml'}]), /Invalid comparator/u)
   assert.throws(() => check([{...entry, sha256: '../outside'}]), /Invalid comparator/u)
@@ -1307,6 +1310,39 @@ test('artifact comparators require safe paths, matching digests, bounded sizes a
       ),
     /match/u,
   )
+})
+
+test('offline comparator edits use the producing nested project, not the current directory', t => {
+  if (!existsSync(cli)) return t.skip('build the CLI first')
+  const directory = mkdtempSync(path.join(tmpdir(), 'projections-nested-'))
+  t.after(() => rmSync(directory, {recursive: true, force: true}))
+  const {repo, git} = pullRequestRepository(directory)
+  const app = path.join(repo, 'app')
+  mkdirSync(path.join(app, '.projections'), {recursive: true})
+  writeFileSync(
+    path.join(app, '.projections/files.json'),
+    JSON.stringify({id: 'files', extractor: 'repository-map', renderer: 'file-packing', comparator: '../shared.comparator.yaml'}),
+  )
+  const pack = description => {
+    writeFileSync(path.join(repo, 'shared.comparator.yaml'), `format: projections.comparator\nversion: 0\ndescription: ${description}\n`)
+    git('add', '-A')
+    git('commit', '-qm', description)
+    const revision = git('rev-parse', 'HEAD')
+    const artifact = collect(directory, app, 'push', {after: revision}, {GITHUB_REF: 'refs/heads/main', GITHUB_RUN_ID: '100'})
+    return {revision, artifact}
+  }
+  const base = pack('Original rules')
+  const head = pack('Updated rules')
+  const result = spawnSync(
+    cli,
+    ['compare', '--json', '--artifact', base.artifact, '--artifact', head.artifact, `${base.revision}..${head.revision}`],
+    {
+      cwd: directory,
+      encoding: 'utf8',
+    },
+  )
+  assert.equal(result.status, 0, result.stderr + result.stdout)
+  assert.match(JSON.stringify(JSON.parse(result.stdout).notices), /changes the comparator file/u)
 })
 
 test("end to end: a custom comparator judges the pull request by the base commit's comparator file, in the images and the comment", async t => {

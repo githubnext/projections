@@ -123,6 +123,7 @@ saved document per projection at `projections/<id>.json`:
   "run": {"id": 456, "attempt": 1},
   "subject": {"kind": "pull-request", "number": 42, "base": "<sha>", "head": "<sha>", "revision": "<sha>"},
   "trust": false,
+  "project": "app",
   "comparators": [{"path": "app/deps.comparator.yaml", "sha256": "<rules-hex>", "bytes": 341}],
   "projections": [
     {"id": "dependencies", "status": "extracted", "path": "projections/dependencies.json", "sha256": "<hex>", "comparator": "app/deps.comparator.yaml"},
@@ -139,7 +140,9 @@ or `{"enforcement": "fail", "diagnostics": [...]}` when its rules couldn't be
 enforced.
 
 For a custom comparator, `comparator` references a `comparators` entry by
-resolved repository path, even in a nested project. The archive path is
+resolved repository path, even in a nested project. For a nested project,
+`project` records the repository-relative directory used in the definition
+digest so an offline reader can reproduce it. The archive path is
 `comparators/<sha256>.yaml`, derived only from the lowercase SHA-256 of the
 original bytes, not the canonical rules digest. Store each distinct path in the
 list once and each distinct byte sequence on disk once. The list is empty when

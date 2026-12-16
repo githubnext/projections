@@ -432,11 +432,12 @@ test('shared custom comparators are stored once and counted against both destina
   const bytes = Buffer.from('version: 0\n')
   for (const item of batch.results) {
     item.extraction.provenance = {definition: {comparator: '../shared.comparator.yaml'}}
-    item.comparator = {path: resolved, rules: bytes.toString('base64')}
+    item.comparator = {path: resolved, project: 'nested/app', rules: bytes.toString('base64')}
   }
   const {manifest, files} = splitBatch(batch, splitOptions)
   assert.ok(validateManifest(manifest), JSON.stringify(validateManifest.errors))
   assert.deepEqual(manifest.comparators, [{path: resolved, sha256: sha256(bytes), bytes: bytes.length}])
+  assert.equal(manifest.project, 'nested/app')
   assert.deepEqual(
     manifest.projections.map(entry => entry.comparator),
     [resolved, resolved],

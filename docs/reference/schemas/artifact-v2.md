@@ -26,6 +26,7 @@ definitions into [`packages/schemas/schemas/artifact/v2.json`](../../../packages
 | `subject` | object or object | Yes |  |
 | `trust` | boolean | Yes | Whether the workflow author passed `--trust`, allowing extractors that run repository code. |
 | `projections` | array of object or object | Yes | At most 60 items. |
+| `project` | string |  | Nested project directory used in definition digests. Omitted at the repository root. At most 1024 characters. |
 | `comparators` | array of object | Yes | At most 60 items. |
 
 No other properties are allowed.

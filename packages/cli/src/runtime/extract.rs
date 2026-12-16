@@ -90,7 +90,7 @@ impl Runner {
                 crate::ci_artifacts::Lookup::Found(mut document, comparator) => {
                     if let Some(copy) = comparator {
                         ensure!(
-                            self.comparator_bytes(definition, program)?.as_deref() == Some(copy.as_ref()),
+                            self.comparator_bytes(definition, program)?.as_deref() == Some(copy.bytes.as_ref()),
                             "CI comparator for {} disagrees with the definition revision",
                             definition["id"]
                         );

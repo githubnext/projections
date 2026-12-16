@@ -47,7 +47,18 @@ pub(crate) fn batch_comparator(path: &str, bytes: &[u8]) -> Result<Value> {
         "Comparator path is too long: {path}"
     );
     ensure!(bytes.len() <= CONTRACT.comparator.max_bytes, "Comparator file {path} exceeds 1 MiB");
-    Ok(json!({"path":path, "rules":artifact::base64(bytes)}))
+    let mut copy = json!({"path":path, "rules":artifact::base64(bytes)});
+    if !crate::project::prefix().is_empty() {
+        copy["project"] = json!(crate::project::prefix());
+    }
+    Ok(copy)
+}
+
+#[derive(Clone)]
+pub struct ComparatorCopy {
+    pub(crate) project: String,
+    pub(crate) path: String,
+    pub(crate) bytes: Arc<[u8]>,
 }
 
 /// The run an artifact came from, and how that was established:
@@ -64,7 +75,7 @@ pub(crate) struct Origin {
 /// What CI's artifacts hold for one projection at one commit.
 pub enum Lookup {
     /// Its verified extraction, labelled with the run that produced it.
-    Found(Value, Option<Arc<[u8]>>),
+    Found(Value, Option<ComparatorCopy>),
     /// None, and, when an artifact source is configured, why: a sentence such
     /// as ``CI hasn't projected `files` at `abc1234`: run 7 is in_progress``.
     Missing(Option<String>),
@@ -180,19 +191,18 @@ impl Artifacts {
     pub(crate) fn ids(&self, runner: &Runner, commit: &str) -> Result<BTreeSet<String>> {
         let index = self.for_commit(runner, commit, |_| true)?;
         let index = index.as_ref().expect("index");
-        Ok(index
+        let mut ids: BTreeSet<_> = index
             .held
             .iter()
             .filter(|held| held.commit == commit)
             .map(|held| held.id.clone())
-            .chain(
-                index
-                    .unproduced
-                    .iter()
-                    .filter(|entry| entry.commit == commit)
-                    .map(|entry| entry.id.clone()),
-            )
-            .collect())
+            .collect();
+        if let Some(listed) = index.listed.get(commit) {
+            ids.extend(listed.iter().cloned());
+        } else {
+            ensure!(!ids.is_empty(), "Missing CI artifact for {commit}");
+        }
+        Ok(ids)
     }
 
     pub(crate) fn lookup(&self, runner: &Runner, commit: &str, id: &str, digest: Option<&str>) -> Result<Lookup> {

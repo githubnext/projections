@@ -269,16 +269,23 @@ impl Runner {
         }
         let files: Vec<String> = files.into_iter().collect();
         let contents = self.read_entries(revision, &files)?;
-        Self::digest_sources(definition, files.iter().map(String::as_str).zip(contents.iter().map(Vec::as_slice)))
+        Self::digest_sources(
+            definition,
+            crate::project::prefix(),
+            files.iter().map(String::as_str).zip(contents.iter().map(Vec::as_slice)),
+        )
     }
 
-    pub(super) fn digest_sources<'a>(definition: &Value, sources: impl IntoIterator<Item = (&'a str, &'a [u8])>) -> Result<String> {
+    pub(super) fn digest_sources<'a>(
+        definition: &Value,
+        project: &str,
+        sources: impl IntoIterator<Item = (&'a str, &'a [u8])>,
+    ) -> Result<String> {
         let mut hasher = Sha256::new();
         hasher.update(
             projections_engine::canonical(&projections_engine::extraction_definition(definition))
                 .map_err(|failure| anyhow!("Cannot canonicalize the definition: {}", failure[0]))?,
         );
-        let project = crate::project::prefix();
         if !project.is_empty() {
             hasher.update(b"\0project\0");
             hasher.update(project.as_bytes());

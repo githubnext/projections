@@ -122,6 +122,11 @@ impl Runner {
     /// revision alone, with its own definition.
     pub fn compare_all(&self, before: &str, after: &str, selected: &[String], source: DefinitionSource) -> Result<Value> {
         if self.artifact_range(before, after) {
+            let (program, other) = match source {
+                DefinitionSource::Base => (before, after),
+                DefinitionSource::Head => (after, before),
+            };
+            let defined = self.artifacts.ids(self, program)?;
             let ids = if selected.is_empty() {
                 self.artifact_ids(before, after)?
             } else {
@@ -130,9 +135,17 @@ impl Runner {
             let mut results = Vec::new();
             for id in ids {
                 self.check_cancelled()?;
-                let result = self
-                    .compare_with(&id, before, after, source)
-                    .map(|compared| compared.batch_item(&id));
+                let result = if defined.contains(&id) {
+                    self.compare_with(&id, before, after, source)
+                        .map(|compared| compared.batch_item(&id))
+                } else {
+                    self.artifacts.lookup(self, other, &id, None).and_then(|lookup| match lookup {
+                        crate::ci_artifacts::Lookup::Found(extraction, _) => Ok(json!({
+                            "id":id,"status":format!("{}-only",source.sides().other),"extraction":extraction
+                        })),
+                        crate::ci_artifacts::Lookup::Missing(reason) => bail!("{}", reason.context("Missing CI artifact")?),
+                    })
+                };
                 results.push(self.batch_result(&id, None, result)?);
             }
             return Ok(batch_document("compare", results));

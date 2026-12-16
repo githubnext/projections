@@ -130,6 +130,7 @@ export function splitBatch(parsed, {subject, repository, run, cli, action, trust
   const files = new Map()
   const projections = []
   const comparators = new Map()
+  let project
   // A pinned older CLI has no comparator bytes in its batch. Keep its whole artifact on the previous layout.
   const legacy = batch.results.some(
     item => item?.status === 'extracted' && comparatorFile(item.extraction) !== undefined && !item.comparator,
@@ -159,6 +160,7 @@ export function splitBatch(parsed, {subject, repository, run, cli, action, trust
     const reference = {}
     if (!legacy && item.comparator) {
       const {path, rules} = item.comparator
+      project = item.comparator.project
       const contents = Buffer.from(rules, 'base64')
       const digest = sha256(contents)
       const copy = comparatorCopy(digest)
@@ -175,7 +177,7 @@ export function splitBatch(parsed, {subject, repository, run, cli, action, trust
   const manifest = {
     format: 'projections.artifact',
     version: legacy ? 1 : artifactVersion,
-    ...(!legacy && {comparators: [...comparators.values()]}),
+    ...(!legacy && {comparators: [...comparators.values()], ...(project && {project})}),
     protocolVersion: 0,
     producer: {cli: truncate(cli, 100), ...(action ? {action: truncate(action, 200)} : {})},
     repository: {provider: 'github', id: repository.id, owner: repository.owner, name: repository.name},

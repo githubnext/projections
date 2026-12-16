@@ -44,6 +44,7 @@
           "required": ["path", "rules"],
           "properties": {
             "path": {"type": "string"},
+            "project": {"type": "string"},
             "rules": {"description": "Base64 of the comparator at the projected revision.", "type": "string"}
           }
         },

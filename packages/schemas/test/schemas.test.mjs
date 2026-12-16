@@ -611,6 +611,12 @@ test('a version 1 artifact manifest keeps each document role in its own director
   const comparator = {path, sha256: 'e'.repeat(64), bytes: 1024 * 1024}
   const v2 = {...manifest, version: 2, projections: [{...entry('api'), comparator: path}], comparators: [comparator]}
   assert.equal(validate('artifact', v2, 2), true)
+  for (const name of ['.comparator.yaml', 'nested/.comparator.yml']) {
+    assert.equal(
+      validate('artifact', {...v2, comparators: [{...comparator, path: name}], projections: [{...entry('api'), comparator: name}]}, 2),
+      true,
+    )
+  }
   assert.equal(validate('artifact', {...manifest, version: 2}, 2), false)
   for (const invalid of [{path: 'nested/../comparator.yaml'}, {path: '/comparator.yaml'}, {sha256: 'bad'}, {bytes: comparator.bytes + 1}]) {
     assert.equal(validate('artifact', {...v2, comparators: [{...comparator, ...invalid}]}, 2), false)

@@ -31,6 +31,7 @@ One projection's (or bookmark's) result: its document, or why it failed.
 | `extraction` | [Projections saved extraction](extraction-document.md) |  |  |
 | `comparator` | object |  |  |
 | `comparator.path` | string | Yes |  |
+| `comparator.project` | string |  |  |
 | `comparator.rules` | string | Yes | Base64 of the comparator at the projected revision. |
 | `comparison` | [Projections saved comparison](comparison-document.md) |  |  |
 | `notices` | array of string |  |  |

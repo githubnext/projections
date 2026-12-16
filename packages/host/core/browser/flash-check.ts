@@ -25,8 +25,8 @@ export async function watchFrames(page: Page): Promise<void> {
       const channels = colour.match(/[\d.]+%?/gu) ?? []
       if (colour === 'transparent' || channels.length < 3) return false
       if (channels.length === 3) return true
-      const alpha = channels.at(-1)!
-      return alpha.endsWith('%') ? parseFloat(alpha) === 100 : parseFloat(alpha) === 1
+      const alpha = channels.at(-1) ?? ''
+      return alpha.endsWith('%') ? Number.parseFloat(alpha) === 100 : Number.parseFloat(alpha) === 1
     }
     const covered = (frame: HTMLIFrameElement) => {
       const slot = frame.parentElement?.querySelector(':scope > .ph-pane-status-slot')
@@ -48,14 +48,21 @@ export async function watchFrames(page: Page): Promise<void> {
         }
         // A reveal the watch sees, in view: a frame it saw unrevealed, visible as it's revealed. One revealed while its
         // pane is hidden, or shown again later, is past it.
-        if (frame.dataset.revealed !== 'true') unrevealed.add(frame)
-        else if (unrevealed.has(frame) && !shownAt.has(frame) && visible) shownAt.set(frame, state.samples)
-        else unrevealed.delete(frame)
-        if (visible && shownAt.has(frame) && !established.has(frame)) {
-          const shownFor = state.samples - shownAt.get(frame)!
-          if (shownFor >= presentFrames) established.add(frame)
-          else if (!covered(frame))
+        if (frame.dataset.revealed !== 'true') {
+          unrevealed.add(frame)
+        } else if (unrevealed.has(frame) && !shownAt.has(frame) && visible) {
+          shownAt.set(frame, state.samples)
+        } else {
+          unrevealed.delete(frame)
+        }
+        const shown = shownAt.get(frame)
+        if (visible && shown !== undefined && !established.has(frame)) {
+          const shownFor = state.samples - shown
+          if (shownFor >= presentFrames) {
+            established.add(frame)
+          } else if (!covered(frame)) {
             state.violations.push(`${frame.getAttribute('aria-label')} uncovered ${shownFor} frames after it was shown`)
+          }
         }
       }
       requestAnimationFrame(tick)

@@ -1,15 +1,15 @@
 // The Action's commands, each an action.yml, in GitHub's pattern for a repository of several actions: the project
 // command at the repository root (`githubnext/projections@v0`) and each other command in a directory of its own
 // (`githubnext/projections/publish@v0`, `compare`, `comment` and `artifact`). Each declares only its own inputs: an input none of its steps reads belongs
-// to another command, or to none. The project command's inputs that belong to another command are deprecated, naming
-// it, until they are removed.
+// to another command, or to none. The project command's inputs that belonged to another command are removed, and a
+// workflow that still sets one fails, naming the command that replaces it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync, readFileSync, readdirSync} from 'node:fs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {parse} from 'yaml'
-import {deprecatedInputs} from '../src/deprecated.mjs'
+import {removedInputs} from '../src/removed.mjs'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const read = file => parse(readFileSync(path.join(root, file), 'utf8'))
@@ -31,11 +31,14 @@ test('the commands are project, publish, compare, comment and artifact', () => {
   assert.deepEqual(Object.keys(commands).toSorted(), ['artifact', 'comment', 'compare', 'project', 'publish'])
 })
 
+/** The project command's step that fails on a removed input, the one step that reads inputs no command declares. */
+const removedInputsStep = step => step.id === 'removed-inputs'
+
 test('each action.yml declares only its own inputs: every input it declares, its steps read, and no other', () => {
   for (const [command, file] of Object.entries(commands)) {
     const action = read(file)
     const declared = Object.keys(action.inputs ?? {})
-    const used = readInputs([action.runs.steps, action.outputs])
+    const used = readInputs([action.runs.steps.filter(step => !removedInputsStep(step)), action.outputs])
     assert.deepEqual(
       declared.filter(input => !used.has(input)),
       [],
@@ -53,34 +56,27 @@ test('each action.yml declares only its own inputs: every input it declares, its
   }
 })
 
-test("the project command's inputs that belong to another command are deprecated, naming it, until they are removed", () => {
+test("the project command's removed inputs are undeclared, its first step fails on each, and each names its replacement", () => {
   const action = read(commands.project)
-  const deprecated = Object.entries(action.inputs)
-    .filter(([, input]) => input.deprecationMessage)
-    .map(([name]) => name)
-  assert.deepEqual(
-    deprecated,
-    deprecatedInputs.map(entry => entry.input),
-    "action.yml's deprecationMessage inputs and deprecated.mjs deprecatedInputs disagree",
-  )
-  for (const entry of deprecatedInputs) {
-    const input = action.inputs[entry.input]
+  for (const entry of removedInputs) {
+    assert.equal(action.inputs[entry.input], undefined, `${entry.input} is removed, but action.yml still declares it`)
     assert.ok(commands[entry.command], `${entry.input} names ${entry.command}, which is no command`)
-    assert.match(input.deprecationMessage, new RegExp(`githubnext/projections/${entry.command}@v0`, 'u'))
-    assert.match(input.description, /^Deprecated/u)
-    assert.equal(String(input.default), entry.unset, `${entry.input}'s default is what leaves it off`)
     if (entry.replacement) {
       assert.ok(read(commands[entry.command]).inputs[entry.replacement], `${entry.command} has no ${entry.replacement} input`)
     }
   }
-  // The step that warns about them is told each one, and the artifact-name its replacement downloads.
-  const warn = action.runs.steps.find(step => step.id === 'deprecations')
+  // It runs first, so nothing is installed or projected for a workflow that still sets one; it is told each one, and
+  // the artifact-name its replacement downloads, and reads nothing else.
+  const [first] = action.runs.steps
+  assert.ok(removedInputsStep(first), 'the removed-inputs step is not the first')
+  const variable = input => `INPUT_${input.toUpperCase().replaceAll('-', '_')}`
   assert.deepEqual(
-    Object.keys(warn.env).toSorted(),
-    [...deprecatedInputs.map(entry => `INPUT_${entry.input.toUpperCase().replaceAll('-', '_')}`), 'INPUT_ARTIFACT_NAME'].toSorted(),
+    Object.keys(first.env).toSorted(),
+    [...removedInputs.map(entry => variable(entry.input)), 'INPUT_ARTIFACT_NAME'].toSorted(),
   )
-  // No other command has deprecated inputs: they are new.
-  for (const [command, file] of Object.entries(commands).filter(([name]) => name !== 'project')) {
+  for (const entry of removedInputs) assert.equal(first.env[variable(entry.input)], `\${{ inputs.${entry.input} }}`)
+  // No command has deprecated inputs left.
+  for (const [command, file] of Object.entries(commands)) {
     const inputs = Object.entries(read(file).inputs ?? {})
     assert.deepEqual(
       inputs.filter(([, input]) => input.deprecationMessage).map(([name]) => name),

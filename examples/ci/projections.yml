@@ -7,10 +7,10 @@ on:
   pull_request:
   push:
     branches: [main]
+# For a pull request comment showing what each pull request changes, add the pull request workflow beside this one
+# (docs/setup/pull-request-comments.md); this job keeps contents: read.
 permissions:
   contents: read
-  # For comment: true (below), also grant pull-requests: write. Pull requests from forks never get it, and then
-  # simply get no comment.
 jobs:
   projections:
     runs-on: ubuntu-latest
@@ -23,7 +23,5 @@ jobs:
       - uses: githubnext/projections@v0
         with:
           retention-days: 30
-          # Opt in to a pull request comment listing this run's projections (needs pull-requests: write):
-          # comment: true
           # trust: true would run extractors that execute repository code, including
           # a pull request's own code. See the guide before enabling it.

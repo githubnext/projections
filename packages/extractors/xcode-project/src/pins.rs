@@ -6,9 +6,13 @@ use projections_extractor_sdk::Context;
 use projections_extractor_swift_support::{Pin, resolved};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// The `Package.resolved` Xcode keeps for the project: in its own workspace,
-/// else in a workspace beside it.
-pub(crate) fn pins(cx: &Context, project: &Project, files: &[String]) -> Result<Option<(String, Vec<Pin>)>> {
+/// For each package the projects pin differently, what each project pins: `{identity: {project path: pin}}`, a pin
+/// being its version, `branch <name>` or `revision <hash>`.
+pub type Conflicts = BTreeMap<String, BTreeMap<String, String>>;
+
+/// The `Package.resolved` Xcode keeps for the project, as its path and its pins: in its own workspace, else in a
+/// workspace beside it (`files` are the revision's). `None` when it has neither.
+pub fn pins(cx: &Context, project: &Project, files: &[String]) -> Result<Option<(String, Vec<Pin>)>> {
     let own = crate::join(&project.path, "project.xcworkspace/xcshareddata/swiftpm/Package.resolved");
     let beside = files.iter().find(|file| {
         crate::parent_dir(file).ends_with(".xcworkspace/xcshareddata/swiftpm")
@@ -28,7 +32,8 @@ pub(crate) fn pins(cx: &Context, project: &Project, files: &[String]) -> Result<
 /// Every project's pins, one per package (the first project's), and, for each
 /// package the projects pin differently, what each project pins: an upgrade in
 /// one project must not hide behind another's pin.
-pub(crate) fn merge(per_project: Vec<(String, Vec<Pin>)>) -> (Vec<Pin>, BTreeMap<String, BTreeMap<String, String>>) {
+/// `per_project` is each project's path and pins.
+pub fn merge(per_project: Vec<(String, Vec<Pin>)>) -> (Vec<Pin>, Conflicts) {
     let state = |pin: &Pin| {
         pin.version
             .clone()

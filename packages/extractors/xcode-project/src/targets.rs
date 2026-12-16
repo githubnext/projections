@@ -11,44 +11,63 @@ use projections_extractor_sdk::{Context, key};
 use projections_extractor_swift_support::{Import, imports};
 use serde_json::{Map, Value, json};
 
-pub(crate) struct Target {
+/// One target of a project read, with what its entity and relationships are drawn from.
+#[derive(Debug, Clone)]
+pub struct Target {
+    /// Its entity's ID ([`id`]): `xcode:App%2FHarbor.xcodeproj:target:Harbor`.
     pub id: String,
+    /// The index of its project among those read.
     pub project: usize,
+    /// Its name: `Harbor Widgets`.
     pub name: String,
+    /// Its product type without Apple's prefix ([`product_type`]): `application`, `framework`, `bundle.unit-test`.
     pub kind: String,
     /// `PRODUCT_MODULE_NAME`; none when a setting it uses isn't known here.
     pub module: Option<String>,
+    /// `SDKROOT`: `iphoneos`.
     pub sdk: Option<String>,
+    /// The configuration its settings come from.
     pub configuration: Option<String>,
     /// Targets it names as dependencies, and targets whose products it links.
     pub dependencies: Vec<String>,
     pub links: Vec<String>,
+    /// The package products it uses.
     pub products: Vec<ProductDependency>,
+    /// What its Swift sources import, when imports are read.
     pub imports: Vec<Import>,
     /// `{file, reason}` for each source whose imports were read only up to a
     /// part the reader can't read.
     pub unread: Vec<Value>,
     /// Sources the project lists that the revision doesn't have: generated at build time, or ignored by Git.
     pub missing: Vec<String>,
+    /// More data its entity shows, beside its project, type, module, SDK, configuration and imports; a pass of a team's
+    /// own adds to it.
+    pub data: Map<String, Value>,
 }
 
-pub(crate) fn id(project: &Project, name: &str) -> String {
+/// The entity ID of the target `name` of `project`.
+pub fn id(project: &Project, name: &str) -> String {
     key(&["xcode", &project.path, "target", name])
 }
 
-pub(crate) struct Options<'a> {
-    pub configuration: Option<&'a str>,
+/// How targets are read.
+#[derive(Debug, Clone)]
+pub struct Options {
+    /// The configuration whose settings name modules; `None` for each target's default.
+    pub configuration: Option<String>,
+    /// Whether to read the modules each target's Swift sources import.
     pub imports: bool,
 }
 
-pub(crate) fn targets(cx: &Context, projects: &[Project], options: &Options) -> Result<Vec<Target>> {
+/// Every target of `projects`, in their order, read as `options` says.
+pub fn targets(cx: &Context, projects: &[Project], options: &Options) -> Result<Vec<Target>> {
     let files = cx.files()?;
     let mut found = Vec::new();
     for (index, project) in projects.iter().enumerate() {
         let locals = local_products(cx, project)?;
         for (object_id, target) in project.targets() {
             let name = target.get("name").and_then(Value::as_str).unwrap_or_default().to_owned();
-            let configuration = configuration(project, target, options.configuration).map(str::to_owned);
+            let configuration = configuration(project, target, options.configuration.as_deref()).map(str::to_owned);
             let settings = match &configuration {
                 Some(configuration) => settings(cx, project, Some(target), configuration)?,
                 None => Default::default(),
@@ -84,6 +103,7 @@ pub(crate) fn targets(cx: &Context, projects: &[Project], options: &Options) -> 
                 imports: imported,
                 unread,
                 missing,
+                data: Map::new(),
                 name,
             });
         }

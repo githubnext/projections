@@ -5,7 +5,7 @@ use super::Settings;
 
 /// `value` with every reference replaced, or `None` when one names a setting
 /// that isn't set or a modifier this reader doesn't apply.
-pub(crate) fn expand(settings: &Settings, value: &str) -> Option<String> {
+pub fn expand(settings: &Settings, value: &str) -> Option<String> {
     expand_at(settings, value, 0)
 }
 

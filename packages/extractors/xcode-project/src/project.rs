@@ -6,7 +6,9 @@ use anyhow::{Context as _, Result, bail};
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 
-pub(crate) struct Project {
+/// One `.xcodeproj`, read from its `project.pbxproj`: its objects, and the path of every file reference and group in
+/// the repository.
+pub struct Project {
     /// The `.xcodeproj` directory, project-relative: `App/Harbor.xcodeproj`.
     pub path: String,
     /// The directory holding it.
@@ -14,6 +16,7 @@ pub(crate) struct Project {
     /// Its source root: `dir` with the project's `projectDirPath`, which
     /// `SOURCE_ROOT` paths and local packages are relative to.
     pub source_root: String,
+    /// `objectVersion`: `77` for a project Xcode 16 wrote.
     pub object_version: String,
     objects: Map<String, Value>,
     root: String,
@@ -22,6 +25,7 @@ pub(crate) struct Project {
 }
 
 impl Project {
+    /// The project at `path` (its `.xcodeproj` directory), whose `project.pbxproj` is `text`.
     pub fn read(path: &str, text: &str) -> Result<Self> {
         let document = plist::parse(text).with_context(|| format!("{path}/project.pbxproj isn't a property list"))?;
         let Value::Object(objects) = document["objects"].clone() else {
@@ -53,14 +57,17 @@ impl Project {
         Ok(project)
     }
 
+    /// The object `id` names.
     pub fn object(&self, id: &str) -> Option<&Map<String, Value>> {
         self.objects.get(id).and_then(Value::as_object)
     }
 
+    /// The project object (`PBXProject`) `rootObject` names.
     pub fn root_object(&self) -> &Map<String, Value> {
         self.object(&self.root).expect("rootObject names an object")
     }
 
+    /// Whether `id` names the project object.
     pub fn is_root(&self, id: &str) -> bool {
         id == self.root
     }
@@ -131,7 +138,7 @@ impl Project {
 }
 
 /// A `/`-separated path with `.` and `..` segments folded; leading `..` kept.
-pub(crate) fn normalize(path: &str) -> String {
+pub fn normalize(path: &str) -> String {
     let mut parts: Vec<&str> = Vec::new();
     for part in path.split('/') {
         match part {
@@ -146,7 +153,7 @@ pub(crate) fn normalize(path: &str) -> String {
 }
 
 /// A product type without Apple's prefix: `application`, `framework`, `bundle.unit-test`.
-pub(crate) fn product_type(target: &Map<String, Value>) -> String {
+pub fn product_type(target: &Map<String, Value>) -> String {
     match target.get("productType").and_then(Value::as_str) {
         Some(kind) => kind.strip_prefix("com.apple.product-type.").unwrap_or(kind).to_owned(),
         None if target.get("isa").and_then(Value::as_str) == Some("PBXAggregateTarget") => "aggregate".into(),

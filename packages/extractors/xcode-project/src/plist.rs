@@ -6,6 +6,7 @@
 use anyhow::{Result, bail};
 use serde_json::{Map, Value};
 
+/// The property list `text` as JSON: a `project.pbxproj`'s `{objects, rootObject, objectVersion, …}`.
 pub fn parse(text: &str) -> Result<Value> {
     let mut parser = Parser {
         chars: text.chars().collect(),

@@ -8,8 +8,13 @@ use projections_extractor_swift_support::packages::Externals;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
-pub(crate) struct Graph {
+/// The entities and relationships drawn from the targets: each target, each package a target uses or the projects pin,
+/// and what each target depends on, links and imports.
+#[derive(Debug, Default)]
+pub struct Graph {
+    /// Sorted by ID.
     pub entities: Vec<Value>,
+    /// Sorted by ID, each once.
     pub relationships: Vec<Value>,
     /// `[target ID, product]` for each product whose package isn't known.
     pub unresolved: Vec<Value>,
@@ -26,7 +31,9 @@ struct Link {
     testable: bool,
 }
 
-pub(crate) fn build(targets: &[Target], pins: &[Pin], projects: &[String], imports: bool) -> Graph {
+/// The graph of `targets`, with the packages they use pinned by `pins`. `projects` are the projects' paths, which
+/// [`Target::project`] indexes; with `imports`, each target and relationship records what its sources import.
+pub fn build(targets: &[Target], pins: &[Pin], projects: &[String], imports: bool) -> Graph {
     let mut externals = Externals::new(pins);
     let mut modules: BTreeMap<&str, Vec<&Target>> = BTreeMap::new();
     for target in targets {
@@ -136,6 +143,9 @@ fn entity(target: &Target, project: &str, imports: Option<BTreeSet<String>>) -> 
     }
     if let Some(imports) = imports {
         data["imports"] = json!(imports);
+    }
+    for (field, value) in &target.data {
+        data[field] = value.clone();
     }
     json!({"id": target.id, "kind": "target", "label": target.name, "data": data, "confidence": "authoritative"})
 }

@@ -6,17 +6,24 @@ use projections_extractor_sdk::Context;
 use projections_extractor_swift_support::manifest::{Requirement, identity};
 use serde_json::{Map, Value};
 
-#[derive(Clone)]
-pub(crate) struct Package {
+/// A Swift package a target uses a product of.
+#[derive(Debug, Clone)]
+pub struct Package {
+    /// Its identity, as SwiftPM derives it from its URL or folder: `swift-collections`.
     pub identity: String,
     /// `repository` or `local`.
     pub source: &'static str,
     /// The repository URL, or the local package's project-relative directory.
     pub location: String,
+    /// The version requirement the project declares for a repository package, as SwiftPM describes it:
+    /// `1.1.0..<2.0.0`.
     pub requirement: Option<String>,
 }
 
-pub(crate) struct ProductDependency {
+/// A package product a target uses (`XCSwiftPackageProductDependency`).
+#[derive(Debug, Clone)]
+pub struct ProductDependency {
+    /// The product's name: `OrderedCollections`.
     pub product: String,
     /// The package it comes from, if known. A local product without a package
     /// reference may be attributed by its name.
@@ -70,20 +77,30 @@ fn package(cx: &Context, project: &Project, reference: &Map<String, Value>) -> O
     }
 }
 
-pub(crate) fn local_references(project: &Project) -> impl Iterator<Item = &str> {
+/// The relative path of each local Swift package the project refers to (`XCLocalSwiftPackageReference`).
+pub fn local_references(project: &Project) -> impl Iterator<Item = &str> {
     project
         .references("XCLocalSwiftPackageReference")
         .filter_map(|reference| reference.get("relativePath")?.as_str())
 }
 
-/// A local package folder relative to its project, only when the SDK can resolve it within the repository.
-pub(crate) fn local_folder(cx: &Context, project: &Project, relative: &str) -> Option<String> {
+/// A local package folder (`relative` to the project's source root) as a repository path, only when the SDK can resolve
+/// it within the repository: `None` for one outside it, or an absolute path.
+pub fn local_folder(cx: &Context, project: &Project, relative: &str) -> Option<String> {
     if std::path::Path::new(relative).has_root() {
         return None;
     }
     let folder = crate::join(&project.source_root, relative);
     cx.repository_path(&folder).ok()?;
     Some(normalize(&folder))
+}
+
+/// The local Swift package references of `project` whose folders are outside the repository, which aren't read: a
+/// product that names one stays unresolved.
+pub fn local_references_outside<'p>(cx: &Context, project: &'p Project) -> Vec<&'p str> {
+    local_references(project)
+        .filter(|path| local_folder(cx, project, path).is_none())
+        .collect()
 }
 
 /// A package reference's requirement, as SwiftPM describes it.

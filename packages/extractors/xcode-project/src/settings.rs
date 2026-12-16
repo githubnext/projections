@@ -10,13 +10,14 @@ use projections_extractor_sdk::Context;
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 
-pub(crate) use expand::expand;
+pub use expand::expand;
 
-pub(crate) type Settings = BTreeMap<String, String>;
+/// Build settings by name, unexpanded: `PRODUCT_MODULE_NAME = $(PRODUCT_NAME:c99extidentifier)`.
+pub type Settings = BTreeMap<String, String>;
 
 /// The configuration a target's settings come from: `requested`, or its
 /// configuration list's default (else its first).
-pub(crate) fn configuration<'a>(project: &'a Project, target: &'a Map<String, Value>, requested: Option<&'a str>) -> Option<&'a str> {
+pub fn configuration<'a>(project: &'a Project, target: &'a Map<String, Value>, requested: Option<&'a str>) -> Option<&'a str> {
     let (_, list) = project.follow(target, "buildConfigurationList")?;
     if let Some(requested) = requested {
         return Some(requested);
@@ -27,7 +28,7 @@ pub(crate) fn configuration<'a>(project: &'a Project, target: &'a Map<String, Va
 }
 
 /// The settings of `target` (or of the project when `None`) in `configuration`.
-pub(crate) fn settings(cx: &Context, project: &Project, target: Option<&Map<String, Value>>, configuration: &str) -> Result<Settings> {
+pub fn settings(cx: &Context, project: &Project, target: Option<&Map<String, Value>>, configuration: &str) -> Result<Settings> {
     let mut settings = Settings::new();
     if let Some(target) = target {
         let name = target.get("name").and_then(Value::as_str).unwrap_or_default();

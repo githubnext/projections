@@ -6,7 +6,8 @@ use crate::project::Project;
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;
 
-pub(crate) fn swift_files(project: &Project, target_id: &str, target: &Map<String, Value>, files: &[String]) -> BTreeSet<String> {
+/// The Swift files the target `target_id` (`target`) of `project` compiles, of the revision's `files`.
+pub fn swift_files(project: &Project, target_id: &str, target: &Map<String, Value>, files: &[String]) -> BTreeSet<String> {
     let mut found = BTreeSet::new();
     for (_, phase) in project.each(target, "buildPhases") {
         if phase.get("isa").and_then(Value::as_str) != Some("PBXSourcesBuildPhase") {

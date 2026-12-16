@@ -25,6 +25,7 @@ fn target(id: &str, project: usize, module: &str, dependencies: &[&str], imports
             .collect(),
         unread: Vec::new(),
         missing: Vec::new(),
+        data: serde_json::Map::new(),
     }
 }
 

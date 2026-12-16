@@ -30,6 +30,7 @@ the release of the Projections that runs it:
 [dependencies]
 projections-extractor-bundler = { git = "https://github.com/githubnext/projections", tag = "v<version>" }
 projections-extractor-sdk = { git = "https://github.com/githubnext/projections", tag = "v<version>" }
+serde_json = "1"
 ```
 
 ## The core
@@ -93,6 +94,10 @@ use std::collections::BTreeMap;
 
 fn ownership() -> Pass {
     Pass::new("acme-ownership", |database| {
+        // Only a lockfile locks gems from a server; a revision without one (before the project) is left as it is.
+        if database.lockfile.is_none() {
+            return Ok(());
+        }
         let owners: BTreeMap<String, String> = database
             .cx
             .read_source(".gem-owners")?

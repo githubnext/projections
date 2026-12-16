@@ -44,6 +44,10 @@ const OWNERS: &str = "# gem team\nacme-auth identity\nledger-client payments\n";
 /// The team's convention: a gem from its own server is internal, owned by the team `.gem-owners` names.
 fn ownership() -> Pass {
     Pass::new("acme-ownership", |database: &mut Database| {
+        // Only a lockfile locks gems from a server; a revision without one (before the project) is left as it is.
+        if database.lockfile.is_none() {
+            return Ok(());
+        }
         let owners: BTreeMap<String, String> = database
             .cx
             .read_source(".gem-owners")?
@@ -119,6 +123,15 @@ fn a_pass_after_graph_marks_the_team_s_own_gems_and_keeps_the_built_in_s_graph()
     );
     assert_eq!(extended["relationships"], builtin["relationships"]);
     assert_eq!(extended["metadata"], builtin["metadata"]);
+}
+
+#[test]
+fn a_revision_before_the_project_stays_absent() {
+    let directory = tempfile::tempdir().unwrap();
+    fs::write(directory.path().join("README.md"), "no gems yet\n").unwrap();
+    let extended = run(directory.path(), defaults().after(PASS_GRAPH, [ownership()])).unwrap();
+    assert_eq!(extended, run(directory.path(), defaults()).unwrap());
+    assert_eq!(extended["presence"], "absent");
 }
 
 #[test]

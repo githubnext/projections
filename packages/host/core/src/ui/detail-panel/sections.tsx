@@ -58,7 +58,13 @@ export function Evidence({
   )
 }
 
-const directionWords = {outgoing: '→', incoming: '←', from: 'From', to: 'To'} as const
+/** How each direction shows, and what a screen reader says for it: arrows are decorative, words aren't. */
+const directions = {
+  outgoing: {mark: '→', spoken: 'Outgoing to'},
+  incoming: {mark: '←', spoken: 'Incoming from'},
+  from: {mark: 'From', spoken: undefined},
+  to: {mark: 'To', spoken: undefined},
+} as const
 
 /** The item's connections, each selecting its item, its change in the panel's one chip size. */
 export function Connections({details, onSelect}: {details: RowDetails; onSelect: (rowId: string) => void}) {
@@ -75,9 +81,7 @@ export function Connections({details, onSelect}: {details: RowDetails; onSelect:
               data-direction={connection.direction}
               onClick={() => onSelect(connection.rowId)}
             >
-              <span aria-hidden="true" className="pj:shrink-0 pj:text-muted-foreground">
-                {directionWords[connection.direction]}
-              </span>
+              <Direction direction={connection.direction} />
               <span className="pj:min-w-0 pj:break-words pj:text-lens">{connection.label}</span>
               {(connection.direction === 'outgoing' || connection.direction === 'incoming') && connection.kind && (
                 <span className="pj:min-w-0 pj:flex-1 pj:truncate pj:text-muted-foreground">{connection.kind}</span>
@@ -93,5 +97,17 @@ export function Connections({details, onSelect}: {details: RowDetails; onSelect:
       </ul>
       {details.moreConnections > 0 && <p className="pj:text-xs pj:text-muted-foreground">and {details.moreConnections} more</p>}
     </section>
+  )
+}
+
+/** A connection's direction: an arrow, hidden from screen readers in favour of its words, or its word itself. */
+function Direction({direction}: {direction: keyof typeof directions}) {
+  const {mark, spoken} = directions[direction]
+  if (spoken === undefined) return <span className="pj:shrink-0 pj:text-muted-foreground">{mark}</span>
+  return (
+    <span className="pj:shrink-0 pj:text-muted-foreground">
+      <span aria-hidden="true">{mark}</span>
+      <span className="pj:sr-only">{spoken}</span>
+    </span>
   )
 }

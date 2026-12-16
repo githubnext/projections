@@ -12,6 +12,8 @@ export class OpenedDocument {
   /** Whether the frame opens its document from the start, as an earlier frame on the page needed to. */
   readonly first: boolean
   private url: string | undefined
+  /** Whether the frame loaded a document it opened, a Blob or a `srcdoc` one. */
+  private opened = false
 
   constructor(documents: RendererDocumentOpener | null | undefined) {
     const page = pageRendererDocuments()
@@ -37,6 +39,7 @@ export class OpenedDocument {
           return
         }
         lifecycle.reloading()
+        this.opened = true
         if (typeof opened !== 'string') {
           // A `srcdoc` document has no URL of its own to carry the channel: it sets its fragment from inside.
           iframe.srcdoc = withFragment(opened.srcdoc, url.hash.slice(1))
@@ -55,7 +58,7 @@ export class OpenedDocument {
 
   /** The frame's renderer is ready: later frames on the page start with an opened document if this one needed it. */
   ready(): void {
-    if (this.url && this.opener) openedDocumentWorked(this.opener)
+    if (this.opened && this.opener) openedDocumentWorked(this.opener)
     this.revoke()
   }
 

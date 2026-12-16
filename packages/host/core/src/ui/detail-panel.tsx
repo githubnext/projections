@@ -1,7 +1,7 @@
 import {useId} from 'react'
 import {X} from 'lucide-react'
-import {rowDetails, type RowDetails} from '../details.js'
-import {itemFields, valueText, type FieldChange} from '../details/fields.js'
+import {rowDetails, rowProperties, type RowDetails} from '../details.js'
+import type {FieldChange} from '../details/fields.js'
 import {rowItems, rowTitles, type Row} from '../model.js'
 import type {ProjectionController} from '../projection.js'
 import {Button} from './components/button.js'
@@ -127,13 +127,6 @@ function Value({before, after}: {before?: string | undefined; after?: string | u
   )
 }
 
-/** The item's present fields, for an unchanged item of a comparison: what it is, as it was and is. */
-function properties(p: ProjectionController, row: Row): FieldChange[] {
-  const {before, after} = rowItems(p.subject, row)
-  const item = after[0] ?? before[0]
-  return item ? itemFields(item, after[0] ? 'after' : 'before').filter(field => valueText(field.after) !== undefined) : []
-}
-
 /** What changed and the item's facts: the changed fields only, or once that nothing did and then its properties. */
 function Change({
   projection: p,
@@ -147,13 +140,14 @@ function Change({
   comparing: boolean
 }) {
   const changed = comparing && details.parts.length > 0
-  const shown = changed || !comparing ? details.fields : properties(p, row)
+  const {fields: shown, more} = changed || !comparing ? {fields: details.fields, more: details.moreFields} : rowProperties(p.subject, row)
+  const apart = details.generated.length > 0 || details.varied.length > 0
   const {after} = rowItems(p.subject, row)
   const confidence = after[0]?.confidence
   const sure = confidence === undefined ? undefined : confidenceWords[confidence]
   return (
     <>
-      {(changed || details.tags.length > 0 || details.summary) && (
+      {(changed || apart || details.tags.length > 0 || details.summary) && (
         <section className={cn('ph-detail-changes', section)}>
           {changed && <h4 className={heading}>Changed</h4>}
           {details.tags.length > 0 && <p className="pj:text-xs pj:text-muted-foreground">{details.tags.join(' · ')}</p>}
@@ -167,7 +161,7 @@ function Change({
           {changed && details.fields.length === 0 && details.varied.length === 0 && details.generated.length === 0 && (
             <p className="pj:text-muted-foreground">No field changed.</p>
           )}
-          {details.moreFields > 0 && <p className="pj:text-xs pj:text-muted-foreground">and {details.moreFields} more</p>}
+          {changed && details.moreFields > 0 && <p className="pj:text-xs pj:text-muted-foreground">and {details.moreFields} more</p>}
           <VariedList varied={details.varied} />
         </section>
       )}
@@ -178,6 +172,7 @@ function Change({
         <section className={cn('ph-detail-properties', section)}>
           <h4 className={heading}>Properties</h4>
           <Fields fields={shown} label="Properties" />
+          {more > 0 && <p className="pj:text-xs pj:text-muted-foreground">and {more} more</p>}
         </section>
       )}
       {sure && <p className={cn('ph-detail-confidence pj:text-xs pj:text-muted-foreground', section)}>{sure}</p>}

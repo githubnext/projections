@@ -39,16 +39,39 @@ export function BareFrame({
         {viewer ? (
           <div className="pi-viewer-main pj:flex pj:min-h-0 pj:min-w-0 pj:flex-1">
             {aside}
-            <div className="pi-viewer-body pj:flex pj:min-h-0 pj:min-w-0 pj:flex-1 pj:flex-col">{children}</div>
+            <Docked className="pi-viewer-body" details={details} dock={dock}>
+              {children}
+            </Docked>
           </div>
         ) : (
-          <div className="pi-bare-main pj:flex pj:min-h-0 pj:min-w-0 pj:flex-1 pj:flex-col pj:sm:flex-row">
-            <div className="pi-bare-body pj:flex pj:min-h-0 pj:min-w-0 pj:flex-1 pj:flex-col">{children}</div>
-            {dock && <DockedDetails {...details} />}
-          </div>
+          <Docked className="pi-bare-body" details={details} dock={dock}>
+            {children}
+          </Docked>
         )}
       </div>
     </ScopedRoot>
+  )
+}
+
+/** A bare view's body and, with `dock`, its docked details beside it (under it on a narrow view). */
+function Docked({
+  className,
+  details,
+  dock,
+  children,
+}: {
+  className: string
+  details: DockedDetailsProps
+  dock: boolean
+  children: ReactNode
+}) {
+  const body = <div className={cn(className, 'pj:flex pj:min-h-0 pj:min-w-0 pj:flex-1 pj:flex-col')}>{children}</div>
+  if (!dock) return body
+  return (
+    <div className="pi-bare-main pj:flex pj:min-h-0 pj:min-w-0 pj:flex-1 pj:flex-col pj:sm:flex-row">
+      {body}
+      <DockedDetails {...details} />
+    </div>
   )
 }
 

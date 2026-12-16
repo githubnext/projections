@@ -44,6 +44,10 @@
     "workspaceContains:**/*.comparator.yml",
     "workspaceContains:**/.github/projections/*/comparator.{yaml,yml}",
     "workspaceContains:**/.projections/*/comparator.{yaml,yml}",
+    "workspaceContains:**/*.rules.yaml",
+    "workspaceContains:**/*.rules.yml",
+    "workspaceContains:**/*.rules.test.yaml",
+    "workspaceContains:**/*.rules.test.yml",
     "workspaceContains:.github/projections/*/projection.json",
     "workspaceContains:.projections/*/projection.json",
     "workspaceContains:.github/projections/*.json",
@@ -146,6 +150,12 @@
         "title": "Refresh",
         "category": "Projections",
         "icon": "$(refresh)"
+      },
+      {
+        "command": "projections.enforceRules",
+        "title": "Enforce Structural Rules",
+        "category": "Projections",
+        "icon": "$(projections-rules)"
       },
       {
         "command": "projections.adoptCandidate",
@@ -368,6 +378,13 @@
         "default": {
           "fontPath": "./media/icons/projections-icons.woff",
           "fontCharacter": "\\E003"
+        }
+      },
+      "projections-rules": {
+        "description": "A projection's structural rules: three arcs ringing the extraction's dot.",
+        "default": {
+          "fontPath": "./media/icons/projections-icons.woff",
+          "fontCharacter": "\\E004"
         }
       }
     },
@@ -1621,6 +1638,7 @@
     "test:vscode": "node test/smoke/run.mjs",
     "screenshots": "node scripts/screenshots/screenshots.mjs",
     "screenshots:rules": "node scripts/screenshots/rules-screenshots.mjs",
+    "screenshots:structural-rules": "node scripts/screenshots/structural-rules-screenshots.mjs",
     "screenshots:jobs": "node scripts/screenshots/jobs-screenshots.mjs",
     "screenshots:new-projection": "node scripts/screenshots/new-projection-screenshots.mjs"
   },

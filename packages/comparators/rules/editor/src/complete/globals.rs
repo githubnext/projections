@@ -3,10 +3,9 @@
 //! functions and the keywords.
 
 use super::Items;
-use crate::docs::{self, BUILTINS, Form, INPUTS, MACROS};
+use crate::docs::{self, BUILTINS, Form, MACROS};
 use crate::tokens::locals;
 use crate::{Analysis, Cel};
-use projections_comparator_rules::check::NAMESPACES;
 
 pub(super) fn in_scope(items: &mut Items, analysis: &Analysis, cel: &Cel, prefix: &Cel) {
     let scope = analysis.scope(&cel.path);
@@ -27,8 +26,7 @@ pub(super) fn in_scope(items: &mut Items, analysis: &Analysis, cel: &Cel, prefix
         if name.starts_with("variables.") {
             variables = true;
         } else {
-            let doc = INPUTS.iter().find(|(input, _)| input == name).map_or("", |(_, doc)| *doc);
-            items.add(name, "input", &format!("{name}: {ty}"), doc, None);
+            items.add(name, "input", &format!("{name}: {ty}"), analysis.input_doc(name), None);
         }
     }
     if variables {
@@ -44,14 +42,17 @@ pub(super) fn in_scope(items: &mut Items, analysis: &Analysis, cel: &Cel, prefix
             .to_owned();
         items.call(&name, "function", &signature, &description);
     }
-    for doc in MACROS {
-        items.doc(doc, doc.name, "macro");
+    // The rules macros (`match`, `cond`, …) are the comparator language's.
+    if analysis.structural.is_none() {
+        for doc in MACROS {
+            items.doc(doc, doc.name, "macro");
+        }
     }
     items.doc(docs::builtin("has", false).expect("has is documented"), "has", "macro");
-    for function in docs::library_in(None) {
+    for function in docs::library_in(None).filter(|function| analysis.allows(function.name)) {
         items.library(function, function.name);
     }
-    for namespace in NAMESPACES {
+    for namespace in analysis.namespaces() {
         items.add(namespace, "namespace", &format!("{namespace}.*"), "", None);
     }
     for doc in BUILTINS {

@@ -566,8 +566,8 @@ Editors get the exact same view of comparator files as the interpreter through
 ([`projections-rules-editor`](../../packages/comparators/rules/editor)), a
 dedicated module built from the interpreter crate and kept separate from the
 smaller `rules.wasm` viewers download. Its `projections_rules_editor` export
-handles `{op, source, kind, line?, column?}` using the same YAML reader and type
-checker:
+handles `{op, source, kind, rules?, line?, column?}` using the same YAML reader
+and type checker:
 
 - **`tokens`.** Highlights CEL inside expression fields only (`expression`,
   `body`, `assert`, `message`, `path`, `key`, `claims`, `when`, `where`,
@@ -618,6 +618,19 @@ checker:
   names, functions, macros, and built-ins otherwise. Tolerant parsing turns
   incomplete expressions into `null` so completions still work mid-edit.
 
+A projection's [structural rules](../contracts/structural-rules.md) use the same
+module with `kind: structural` (`rules.yaml`) and `kind: structural-tests`
+(`rules.test.yaml`). The structural reader records each expression it reads (a
+selector's `where`, a rule's `expression` and `message`) with the variables it
+sees, so tokens, hovers and completions see exactly what the interpreter does:
+the inputs `item`, `from`, `to`, `violation` and `path`, `entity` and `tokens`,
+the `math`, `lists`, `strings`, `optional` and `prose` libraries (and none of
+the comparator language's inputs or library), and the file's `tables` with their
+`row`. Diagnostics are loading's. A tests file is checked against the rules file
+whose text the request's `rules` gives (an editor sends the open or saved rules
+file beside it), so a case naming a rule that file lacks is marked; without it,
+only the tests' own format is checked.
+
 Positions use 1-based lines and Unicode code-point columns (editors convert to
 UTF-16 as needed). Editor-only docs and parameter-name tables live solely in the
 editor module, leaving `language.json` and the interpreter digest untouched, and
@@ -628,15 +641,16 @@ The VS Code extension
 runs `rules-editor.wasm` in a worker thread (compiled once, instantiated per
 request) — no CLI, no workspace trust, and no typing lag. Using a semantic
 tokens provider rather than a TextMate injection scopes highlighting strictly to
-comparator and test files instead of every YAML file, and answering only inside
-expression values lets the YAML extension's `yamlValidation`, hovers, and
-completions keep working around them. **Why a separate Wasm module?** Bundling
-the CEL lexer, test reader, tolerant parser, and scope recorder into
-`rules.wasm` would add ~250 KB (~86 KB compressed) for every viewer. Instead,
-the editor crate links the interpreter with `editing` enabled and `abi`
-disabled, while `rules.wasm` builds without either (enforced by a build check
-forbidding `projections_rules_editor` in `rules.wasm`). `rules-editor.wasm` is
-~2.2 MB (~650 KB compressed) and ships only with the VS Code extension.
+comparator files, structural rules files and their tests instead of every YAML
+file, and answering only inside expression values lets the YAML extension's
+`yamlValidation`, hovers, and completions keep working around them. **Why a
+separate Wasm module?** Bundling the CEL lexer, test reader, tolerant parser,
+and scope recorder into `rules.wasm` would add ~250 KB (~86 KB compressed) for
+every viewer. Instead, the editor crate links the interpreter with `editing`
+enabled and `abi` disabled, while `rules.wasm` builds without either (enforced
+by a build check forbidding `projections_rules_editor` in `rules.wasm`).
+`rules-editor.wasm` is ~2.2 MB (~650 KB compressed) and ships only with the VS
+Code extension.
 
 ## The core and the comparator
 

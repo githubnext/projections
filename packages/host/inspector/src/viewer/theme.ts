@@ -179,3 +179,37 @@ export function markStatusBar() {
   if (!color || /^rgba\(.*,\s*0(?:\.0+)?\)$|transparent/u.test(color)) return
   if (root.style.getPropertyValue('--status-bar-color') !== color) root.style.setProperty('--status-bar-color', color)
 }
+
+/**
+ * A theme the page brings for both color modes, such as GitHub's in a pull request artifact (`tokensFor`, renderer
+ * token overrides for a mode), applied as an app's theme (`applyAppTheme`), with the system's color mode: a page that
+ * another site frames hears nothing of that site's theme but `prefers-color-scheme`, and its own root's
+ * `data-color-mode` may be the framing document's rather than the person's, so it is not read.
+ */
+export function bundledTheme(doc: Document, tokensFor: (colorMode: ColorMode) => Tokens): NonNullable<InspectorHost['theme']> {
+  const modes = {light: tokensFor('light'), dark: tokensFor('dark')}
+  const dark = matchMedia('(prefers-color-scheme: dark)')
+  const read = (): InspectorHostTheme => {
+    const colorMode: ColorMode = dark.matches ? 'dark' : 'light'
+    const theme = applyAppTheme(doc, {colorMode, tokens: modes[colorMode], modes}) ?? {colorMode}
+    const accent = modes[colorMode]['color-accent']
+    return accent ? {...theme, accent} : theme
+  }
+  let current = read()
+  const listeners = new Set<() => void>()
+  const changed = () => {
+    current = read()
+    for (const listener of Array.from(listeners)) listener()
+  }
+  return {
+    get: () => current,
+    subscribe(listener) {
+      if (!listeners.size) dark.addEventListener('change', changed)
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+        if (!listeners.size) dark.removeEventListener('change', changed)
+      }
+    },
+  }
+}

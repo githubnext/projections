@@ -164,6 +164,9 @@ export const selfLoopClearance = 4
  * kit's `sTurn` draws no S in under 2), and its bend grows with its room beyond it.
  */
 export const growingBendRoom = 4
+
+// morph-clearance.ts
+
 /** The fewest frames a morph is checked at, evenly through its move: each must keep the link clear of every card. */
 export const morphSamples = 32
 /**

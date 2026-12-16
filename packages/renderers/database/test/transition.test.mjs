@@ -649,7 +649,8 @@ test('a link both revisions draw stays drawn through every frame, each way: pres
 })
 
 test('a morph that would carry a link through a card on a long move is refused, however far it travels between frames', async () => {
-  const {linkMorph, morphStaysClear} = await import('../node_modules/.cache/test/link-morph.js')
+  const {linkMorph} = await import('../node_modules/.cache/test/link-morph.js')
+  const {morphStaysClear} = await import('../node_modules/.cache/test/morph-clearance.js')
   // A link crossing one rank, whose crossing slides 3200px down: past a card in that rank about 1/64 of the way through.
   const shape = y => ({
     mode: 'columns',

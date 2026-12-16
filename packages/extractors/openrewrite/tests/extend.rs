@@ -131,6 +131,42 @@ fn a_teams_own_data_table_composes_on_the_default() {
 }
 
 #[test]
+fn a_nested_project_reads_the_teams_table_beside_a_table_outside_it() {
+    let scratch = tempfile::tempdir().unwrap();
+    let root = scratch.path().canonicalize().unwrap();
+    fs::create_dir_all(root.join("app/src/main/java/a")).unwrap();
+    fs::write(root.join("app/src/main/java/a/App.java"), "").unwrap();
+    fs::create_dir_all(root.join("tables")).unwrap();
+    fs::write(
+        root.join("tables/TypeUses.csv"),
+        "sourceFile,concreteType\napp/src/main/java/a/App.java,java.time.Instant\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join(format!("tables/{FLAG_CHECKS}.csv")),
+        format!("# @name {FLAG_CHECKS}\nsourceFile,flag\napp/src/main/java/a/App.java,clock-skew\n"),
+    )
+    .unwrap();
+    let definition = json!({"id": "openrewrite", "extractor": "openrewrite-data-tables", "inputs": {"tables": "../tables/TypeUses.csv"}});
+    let mut request = testing::request(&root, definition, false);
+    request["repository"]["project"] = json!("app");
+    let cx = projections_extractor_sdk::Context::new("openrewrite-data-tables", request)
+        .unwrap()
+        .with_files(repository_files(&root).unwrap());
+    let extraction = testing::extract(&cx, |cx| extract(cx, compose())).unwrap();
+    let edge = extraction["relationships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|edge| edge["kind"] == "checks")
+        .unwrap();
+    assert_eq!(
+        (&edge["from"], &edge["to"]),
+        (&json!(source_id("src/main/java/a/App.java")), &json!("flag:clock-skew"))
+    );
+}
+
+#[test]
 fn a_composition_naming_a_pass_it_lacks_fails() {
     let scratch = tempfile::tempdir().unwrap();
     let definition = json!({"id": "openrewrite", "extractor": "openrewrite-data-tables", "inputs": {"tables": "rewrite"}});

@@ -196,17 +196,30 @@ pub fn source_root(cx: &Context, inputs: &Value) -> Result<String> {
         .map_err(|error| anyhow::anyhow!("inputs.root must stay within the repository: {error}"))
 }
 
-/// The CSV files in the directories of `paths` (the tables' files) that aren't among them, with `ignored`, sorted.
-fn beside(files: &[String], paths: &[String], ignored: &[String]) -> Vec<String> {
-    let directories: BTreeSet<&str> = paths.iter().map(|path| parent(path)).collect();
+/// The CSV files in the directories of `paths` (the tables' files, project-relative) that aren't among them, with
+/// `ignored`, sorted and project-relative. A directory outside the project (`../tables`) is listed from the repository's
+/// files.
+fn beside(cx: &Context, paths: &[String], ignored: &[String]) -> Result<Vec<String>> {
+    // Each directory, repository-relative, and as the paths name it.
+    let mut directories: BTreeMap<String, &str> = BTreeMap::new();
+    for path in paths {
+        directories.insert(parent(&cx.repository_path(path)?).to_owned(), parent(path));
+    }
     let mut beside: BTreeSet<String> = ignored.iter().cloned().collect();
-    beside.extend(
-        files
-            .iter()
-            .filter(|file| table_file(file) && directories.contains(parent(file)) && !paths.contains(file))
-            .cloned(),
-    );
-    beside.into_iter().collect()
+    for file in cx.repository_files()?.iter().filter(|file| table_file(file)) {
+        let Some(directory) = directories.get(parent(file)) else {
+            continue;
+        };
+        let name = basename(file);
+        let path = match directory.is_empty() {
+            true => name.to_owned(),
+            false => format!("{directory}/{name}"),
+        };
+        if !paths.contains(&path) {
+            beside.insert(path);
+        }
+    }
+    Ok(beside.into_iter().collect())
 }
 
 /// What passes share: the revision they read and the drawing options, the tables read and the other CSV files, and the
@@ -268,7 +281,7 @@ impl<'c> Database<'c> {
                 None => self.ignored.push(path.clone()),
             }
         }
-        self.beside = beside(cx.files()?, &paths, &self.ignored);
+        self.beside = beside(cx, &paths, &self.ignored)?;
         if self.tables.is_empty() {
             bail!(
                 "None of {} is an OpenRewrite data table this extractor reads. It reads {}, identified by the `# @name` line OpenRewrite writes above the header, else by the file name",

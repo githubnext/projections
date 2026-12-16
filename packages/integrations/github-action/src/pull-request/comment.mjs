@@ -4,7 +4,7 @@ import {commentLimit, commitSha, htmlText, markdownCode, markdownText, projectio
 import {invalidBaseField} from './base-state.mjs'
 import {htmlName, imageName, maxChangeText, maxNoteText, maxNotes, themes} from './lib.mjs'
 
-/** Starts the sticky comment, so a later run finds and updates it; the Action's own `comment` input uses another. */
+/** Starts the sticky comment, so a later run finds and updates it. */
 export const comparisonMarker = '<!-- projections:pull-request-comparison -->'
 /** The most projections an index lists: every projection either side's artifact (at most 60 each) has. */
 const maxIndexed = 120

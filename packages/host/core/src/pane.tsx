@@ -167,12 +167,17 @@ export function RendererPane(props: RendererPaneProps) {
     state: loadingLifecycle,
     activities: {
       frames: ({count}, context) => {
+        // The first frame is the one the revealed frame is first shown in; `presented` comes in the frame after `count`
+        // of them, so the status leaves no sooner than after they're painted.
         let left = count
         let handle = 0
         const tick = () => {
+          if (left === 0) {
+            context.send({type: 'presented'})
+            return
+          }
           left -= 1
-          if (left > 0) handle = requestAnimationFrame(tick)
-          else context.send({type: 'presented'})
+          handle = requestAnimationFrame(tick)
         }
         handle = requestAnimationFrame(tick)
         return () => cancelAnimationFrame(handle)

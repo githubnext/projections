@@ -105,7 +105,9 @@ func Extract(request *extractor.Request, compose func(Options) Passes, visitors 
 		return extractor.Extraction{}, err
 	}
 	// The composition is checked before the module loads, so its own failure comes first.
-	passes := compose(options.own())
+	// The composition and its passes see options of their own, so what they change doesn't change what loads.
+	composed := options.own()
+	passes := compose(composed)
 	if err := passes.Check(); err != nil {
 		return extractor.Extraction{}, err
 	}
@@ -144,7 +146,7 @@ func Extract(request *extractor.Request, compose func(Options) Passes, visitors 
 	if err != nil {
 		return extractor.Extraction{}, err
 	}
-	return Run(analysis, directory, options, passes)
+	return Run(analysis, directory, composed, passes)
 }
 
 // presentPatterns are the patterns whose directories the revision has, as written. `./pkg/...` and `./pkg` name a

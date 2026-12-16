@@ -115,7 +115,9 @@ func Extract(request *extractor.Request, compose func(Options) Passes, visitors 
 		return extractor.Extraction{}, err
 	}
 	// The composition is checked before the module loads, so its own failure comes first.
-	passes := compose(options.own())
+	// The composition and its passes see options of their own, so what they change doesn't change what loads.
+	composed := options.own()
+	passes := compose(composed)
 	if err := passes.Check(); err != nil {
 		return extractor.Extraction{}, err
 	}
@@ -176,7 +178,7 @@ func Extract(request *extractor.Request, compose func(Options) Passes, visitors 
 	if err != nil {
 		return extractor.Extraction{}, err
 	}
-	return Run(analysis, directory, options, passes)
+	return Run(analysis, directory, composed, passes)
 }
 
 // Main runs a composition as an extractor process: it reads the request on stdin and writes the extraction on stdout

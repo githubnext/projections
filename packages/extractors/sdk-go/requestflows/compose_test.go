@@ -102,7 +102,7 @@ func TestACompositionThatChangesItsOptionsDoesntChangeWhatLoads(t *testing.T) {
 		t.Fatal(err)
 	}
 	text, err := json.Marshal(map[string]any{"protocolVersion": 0,
-		"projection":   map[string]any{"id": "flows", "definition": map[string]any{"id": "flows", "inputs": map[string]any{}}},
+		"projection":   map[string]any{"id": "flows", "definition": map[string]any{"id": "flows", "inputs": map[string]any{"flagChecks": []string{"enabled"}}}},
 		"repository":   map[string]any{"mode": "materialized", "root": root, "revision": map[string]any{"kind": "working-tree"}},
 		"capabilities": map[string]any{"trusted": true}})
 	if err != nil {
@@ -112,13 +112,22 @@ func TestACompositionThatChangesItsOptionsDoesntChangeWhatLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var seen []string
 	compose := func(options requestflows.Options) requestflows.Passes {
 		options.Patterns[0] = "./missing/..."
-		return requestflows.Default(options)
+		options.FlagChecks[0] = "mine"
+		passes := requestflows.Default(options)
+		return passes.After(passes[len(passes)-1].Name, requestflows.Pass{Name: "mine", Run: func(flow *requestflows.Flow) error {
+			seen = flow.Options.FlagChecks
+			return nil
+		}})
 	}
 	extraction, err := requestflows.Extract(request, compose)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if strings.Join(seen, " ") != "mine" {
+		t.Errorf("the passes saw %v, not the options the composition was given", seen)
 	}
 	if extraction.Presence != extractor.Present || len(extraction.Entities) == 0 {
 		t.Errorf("%s: %d entities", extraction.Presence, len(extraction.Entities))

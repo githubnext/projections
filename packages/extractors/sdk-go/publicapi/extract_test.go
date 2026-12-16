@@ -52,13 +52,20 @@ func TestAPatternsDirectoryIsCheckedCleaned(t *testing.T) {
 }
 
 func TestACompositionThatChangesItsOptionsDoesntChangeWhatLoads(t *testing.T) {
+	var seen []string
 	compose := func(options publicapi.Options) publicapi.Passes {
 		options.Patterns[0] = "./api/..."
-		return publicapi.Default(options)
+		return publicapi.Default(options).After(publicapi.PassFields, publicapi.Pass{Name: "mine", Run: func(api *publicapi.API) error {
+			seen = api.Options.Patterns
+			return nil
+		}})
 	}
 	extraction, err := publicapi.Extract(request(t, map[string]any{"patterns": []string{"./exp/..."}}), compose)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if strings.Join(seen, " ") != "./api/..." {
+		t.Errorf("the passes saw %v, not the options the composition was given", seen)
 	}
 	if extraction.Presence != extractor.Present || !strings.Contains(entityIDs(extraction), "go:example.com/ledger/exp/rebalance.Rebalance") {
 		t.Errorf("%s %s", extraction.Presence, entityIDs(extraction))

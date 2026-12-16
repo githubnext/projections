@@ -17,19 +17,26 @@ struct Found {
     source: std::result::Result<RulesSource, String>,
 }
 
-/// Every defined projection's rule tests in the working tree: those with a tests file, and those whose rules files
-/// can't be read (tests without rules, say), so the view says why; and every projection's rules file, tested or not.
-fn found(runner: &Runner) -> Result<(Vec<Found>, Vec<Value>)> {
+/// Every defined projection's rule tests in the working tree that `wanted` keeps: those with a tests file, and those
+/// whose rules files can't be read (tests without rules, say), so the view says why; and each such projection's rules
+/// file, tested or not. The working tree is scanned once for them all.
+fn found(runner: &Runner, wanted: impl Fn(&str) -> bool) -> Result<(Vec<Found>, Vec<Value>)> {
     let root = runner.repository_root()?;
     // A repository without commits has no definitions to read yet.
     if runner.resolve(&root, "HEAD").is_err() {
         return Ok((Vec::new(), Vec::new()));
     }
+    let mut ids = Vec::new();
+    for definition in runner.discover("working-tree")? {
+        let id = definition["id"].as_str().context("Missing ID")?;
+        if wanted(id) {
+            ids.push(id.to_owned());
+        }
+    }
     let mut found = Vec::new();
     let mut rules = Vec::new();
-    for definition in runner.discover("working-tree")? {
-        let id = definition["id"].as_str().context("Missing ID")?.to_owned();
-        match runner.rules_source("working-tree", &id) {
+    for (id, source) in runner.rules_sources("working-tree", &ids)? {
+        match source {
             Ok(Some(source)) => {
                 rules.push(json!({"projection": id, "path": source.path}));
                 if let Some((tests, _)) = &source.tests {
@@ -104,7 +111,7 @@ fn cases(found: &Found) -> std::result::Result<(Vec<Value>, Positions), Vec<Valu
 /// `GET /api/rule-tests`: every projection's rule tests file and its cases, parsed but not run, and every
 /// projection's rules file (`rules`: `{projection, path}`), so a view lists its Rules check before it has run.
 pub fn list(runner: &Runner) -> Result<Value> {
-    let (found, rules) = found(runner)?;
+    let (found, rules) = found(runner, |_| true)?;
     let files: Vec<Value> = found
         .iter()
         .map(|found| {
@@ -264,7 +271,15 @@ fn run_found(found: &Found, chosen: Option<&[String]>) -> Value {
         return result;
     }
     let Ok(source) = &found.source else { return result };
-    let report = match runtime::test_rules(source) {
+    // A run of chosen cases runs only those, so one case's outcome never depends on another's cost.
+    let only: Option<Vec<usize>> = chosen.map(|chosen| {
+        listed
+            .iter()
+            .filter(|case| chosen.iter().any(|id| case["id"] == id.as_str()))
+            .filter_map(|case| case["index"].as_u64().map(|index| index as usize))
+            .collect()
+    });
+    let report = match runtime::test_rules(source, only.as_deref()) {
         Ok(Some(report)) => report,
         Ok(None) => return result,
         Err(error) => {
@@ -278,7 +293,7 @@ fn run_found(found: &Found, chosen: Option<&[String]>) -> Value {
     };
     let mut results = Vec::new();
     for (case, reported) in listed.iter().zip(report["cases"].as_array().into_iter().flatten()) {
-        if chosen.is_some_and(|chosen| !chosen.iter().any(|id| case["id"] == id.as_str())) {
+        if reported["skipped"] == true {
             continue;
         }
         let index = case["index"].as_u64().unwrap_or_default() as usize;
@@ -312,10 +327,11 @@ fn run_found(found: &Found, chosen: Option<&[String]>) -> Value {
 
 /// `POST /api/rule-tests/run`: runs the selected rule tests files (all by default), each for its projection.
 pub fn run(runner: &Runner, request: &RunRequest) -> Result<Value> {
-    let (mut found, _) = found(runner)?;
-    if let Some(id) = &request.projection {
-        found.retain(|found| &found.projection == id);
-    }
+    // Only the projections the request could select are read: its projection, and those whose files its path can be.
+    let (mut found, _) = found(runner, |id| {
+        request.projection.as_deref().is_none_or(|wanted| wanted == id)
+            && request.path.as_deref().is_none_or(|path| runtime::may_hold_rules(id, path))
+    })?;
     if let Some(path) = &request.path {
         found.retain(|found| &found.tests == path);
         ensure!(

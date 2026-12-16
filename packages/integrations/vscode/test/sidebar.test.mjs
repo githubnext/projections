@@ -386,6 +386,13 @@ test("the Testing view: a projection's Rules check at its rules file, and its ru
   )
   // A rule tests file belongs to its projection, never an item of its own.
   assert.equal(tree.length, 3)
+  // One that doesn't parse lists no cases, but keeps its coverage check, which shows why on a run, in place of the step.
+  const broken = testTree({projections, files: [{...files[0], cases: []}], rules: ruleFiles, reported})
+  assert.deepEqual(broken[0].children.slice(-2).map(brief), [
+    ['check:rules', 'Rules', rules, 1],
+    [`coverage:${tests}`, 'Every rule fires and has a conforming witness', tests, null],
+  ])
+  assert.ok(!broken[0].children.some(node => node.check === 'rule-tests'))
 })
 
 test("a check run's steps as each item's outcome: renderer steps merge, warnings pass, unreported ones skip", () => {

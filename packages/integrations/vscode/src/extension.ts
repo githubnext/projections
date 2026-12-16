@@ -84,15 +84,17 @@ export function activate(context: vscode.ExtensionContext) {
   const enforce = async (folderUri?: vscode.Uri, projection?: string) => {
     const folder = folderUri ? vscode.workspace.getWorkspaceFolder(folderUri) : await chooseFolder()
     if (!folder) return undefined
+    const abort = new AbortController()
     try {
       const enforced = await vscode.window.withProgress(
         {location: vscode.ProgressLocation.Notification, title: 'Projections: enforcing structural rules…', cancellable: true},
         (_progress, token) => {
-          const abort = new AbortController()
           token.onCancellationRequested(() => abort.abort())
           return services.withBackend(folder, runner => enforceRules(runner, folder, rulesProblems, projection, abort.signal))
         },
       )
+      // Cancelled: nothing to say.
+      if (!enforced) return undefined
       for (const sentence of enforced.sentences) output.info(`Structural rules: ${sentence}`)
       const said = enforced.sentences.length ? enforced.sentences.join('; ') : 'No projection here has a rules file (rules.yaml).'
       if (enforced.failed || enforced.warned) {
@@ -106,6 +108,8 @@ export function activate(context: vscode.ExtensionContext) {
       } else void vscode.window.showInformationMessage(`Projections: ${said}`)
       return enforced
     } catch (error) {
+      // Cancelling aborts the request, which rejects: that's no failure.
+      if (abort.signal.aborted) return undefined
       const message = error instanceof Error ? error.message : String(error)
       output.error(message)
       void vscode.window.showErrorMessage(`Projections: ${message}`)

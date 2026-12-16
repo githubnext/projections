@@ -78,16 +78,18 @@ pub fn projection(runner: &Runner, id: &str, source: &Result<runtime::RulesSourc
     }
 }
 
-/// `POST /api/enforce`: extracts the working tree for each selected projection with a rules file and enforces its
-/// rules: `{enforcement, projections: [{projection, rules, enforcement, problems, verification | error}]}`, each
-/// problem `{rule, level, message, location: {path, line?, column?}}`.
+/// `POST /api/enforce`'s job: extracts the working tree for each selected projection with a rules file and enforces
+/// its rules: `{enforcement, projections: [{projection, rules, enforcement, problems, verification | error}]}`, each
+/// problem `{rule, level, message, location: {path, line?, column?}}`, the job's `enforcement`.
 pub fn enforce(runner: &Runner, request: &EnforceRequest) -> Result<Value> {
     let ids = request.projection.clone().into_iter().collect();
     let selected = runner.rules_selected("working-tree", ids)?;
-    let projections: Vec<Value> = selected
-        .iter()
-        .map(|(id, source)| projection(runner, id, source, request.strict))
-        .collect();
+    let mut projections: Vec<Value> = Vec::new();
+    for (id, source) in &selected {
+        // A cancelled job extracts no further projections.
+        runner.check_cancelled()?;
+        projections.push(projection(runner, id, source, request.strict));
+    }
     runner.check_cancelled()?;
     let levels: Vec<&str> = projections
         .iter()

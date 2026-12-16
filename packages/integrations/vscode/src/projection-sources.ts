@@ -3,7 +3,7 @@ import {
   comparatorTestsPath,
   definitionFile as findDefinition,
   environmentPath,
-  ruleTestsPath,
+  ruleTestsPaths,
   rulesPathCandidates,
   type LayoutReader,
 } from './definition-layout.js'
@@ -163,14 +163,20 @@ export class ProjectionSources {
         break
       }
     }
-    const ruleTests = rules === undefined ? undefined : ruleTestsPath(rules)
+    let ruleTests: string | undefined
+    for (const candidate of rules === undefined ? [] : ruleTestsPaths(rules)) {
+      if (await exists(at(candidate))) {
+        ruleTests = candidate
+        break
+      }
+    }
     return definitionModel({
       ...(file ? {definition: relative(file)} : {}),
       parts,
       ...(tests && tests !== comparator && (await exists(at(tests))) ? {comparatorTests: tests} : {}),
       ...(rendererSource ? {rendererSource} : {}),
       ...(rules ? {rules} : {}),
-      ...(ruleTests && (await exists(at(ruleTests))) ? {ruleTests} : {}),
+      ...(ruleTests ? {ruleTests} : {}),
       ...(definition ? {scenarios: await rendererScenarios(folder, definition)} : {}),
       ...(environment && (await exists(environment)) ? {environment: relative(environment)} : {}),
     })

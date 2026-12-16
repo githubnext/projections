@@ -16,7 +16,9 @@ answers in offline review or fixtures mode.
   doesn't parse, or rules that can't be read (tests without a rules file, say),
   has no cases and says why in `diagnostics`.
 - `POST /api/rule-tests/run` takes `{"path"?, "cases"?, "projection"?}` and runs
-  every rule tests file, one `path`, chosen cases of it, or one projection's:
+  every rule tests file, one `path`, chosen cases of it (only those run, in the
+  interpreter too, so one case's outcome never depends on another's cost, and
+  `coverage`, which takes every case, is then empty), or one projection's:
   `{"results": [{"path", "rules", "projection", "cases": [...], "diagnostics": [...], "coverage": [...], "durationMs"?}]}`.
   A case is
   `{"id", "name", "status": "pass"|"fail", "location", "failures": [{"rule"?, "message", "location", "expected"?, "actual"?}]}`:
@@ -31,9 +33,12 @@ answers in offline review or fixtures mode.
   cases, and its `diagnostics` are at their places in that file. Rule tests run
   in the sandboxed rules interpreter and read only the two files, so they need
   no `--trust`. They have no snapshots: `update` is refused (400).
-- `POST /api/enforce` takes `{"projection"?, "strict"?}`, extracts the working
-  tree for each projection with a rules file (or the one given) and enforces its
-  rules, as `projections enforce` does:
+- `POST /api/enforce` takes `{"projection"?, "strict"?}` and starts a job
+  (`202`, as `POST /api/jobs` does: poll `GET /api/jobs/:id`, cancel with
+  `POST /api/jobs/:id/cancel`), since extracting can take far longer than a
+  request may. The job extracts the working tree for each projection with a
+  rules file (or the one given) and enforces its rules, as `projections enforce`
+  does; once `completed`, its `enforcement` is
   `{"enforcement": "pass"|"warn"|"fail", "projections": [{"projection", "rules", "enforcement", "problems": [...], "verification" | "error"}]}`.
   A projection whose rules couldn't be enforced (rules that don't load, or an
   extraction that failed) has `error` (a diagnostic) in place of its

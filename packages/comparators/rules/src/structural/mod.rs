@@ -82,7 +82,14 @@ impl Rules {
     /// Runs the rules' tests, the text of a `projections.rule-tests` file.
     pub fn test(&self, tests: &str) -> Result<Value, Failure> {
         let document = yaml::parse(tests)?;
-        suite::run(&self.file, &document)
+        suite::run(&self.file, &document, None)
+    }
+
+    /// Runs only the cases at `only` (indices into the file's `cases`): the others are reported `skipped`, in their
+    /// places, and the report says nothing of the rules' coverage (its `rules` is empty), which takes every case.
+    pub fn test_cases(&self, tests: &str, only: &[usize]) -> Result<Value, Failure> {
+        let document = yaml::parse(tests)?;
+        suite::run(&self.file, &document, Some(only))
     }
 }
 
@@ -210,7 +217,23 @@ pub fn test(input: &[u8]) -> Vec<u8> {
         let tests = request["tests"]
             .as_str()
             .ok_or_else(|| (false, fail("invalid-input", "/tests", "Expected the tests file's text")))?;
-        match rules.test(tests) {
+        // `cases`, when given, the indices of the cases to run.
+        let only = match &request["cases"] {
+            Value::Null => None,
+            Value::Array(items) => Some(
+                items
+                    .iter()
+                    .map(|item| item.as_u64().map(|index| index as usize))
+                    .collect::<Option<Vec<_>>>()
+                    .ok_or_else(|| (false, fail("invalid-input", "/cases", "Expected the indices of the cases to run")))?,
+            ),
+            _ => return Err((false, fail("invalid-input", "/cases", "Expected the indices of the cases to run"))),
+        };
+        let report = match &only {
+            Some(only) => rules.test_cases(tests, only),
+            None => rules.test(tests),
+        };
+        match report {
             Ok(report) => Ok(json!({"report": report})),
             Err(failure) => Ok(invalid("tests", &failure)),
         }

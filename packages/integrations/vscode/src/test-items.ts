@@ -101,15 +101,20 @@ export function testTree(input: {
       ...(listed.location ? {line: listed.location.line, column: listed.location.column} : {}),
       children: [],
     }))
+  // Every rule tests file has its coverage check, even one without cases (one that doesn't parse, or an empty suite), so
+  // a run shows why.
   const coverage = (file: ListedFile, projection: string): TestNode[] =>
-    file.kind === 'rules' && file.cases.length
+    file.kind === 'rules'
       ? [{id: `coverage:${file.path}`, label: coverageLabel, kind: 'coverage', projection, path: file.path, children: []}]
       : []
   const projections = input.projections.map((projection): TestNode => {
     const own = input.files.filter(file => file.projections.includes(projection.id))
     const tested = (kind: ListedFile['kind']) => own.some(file => file.kind === kind && file.cases.length > 0)
-    // Its cases stand for the comparator tests' and rule tests' steps.
-    const standIns: Record<string, boolean> = {'comparator-tests': tested('comparator'), 'rule-tests': tested('rules')}
+    // Its cases stand for the comparator tests' step, and a rule tests file's coverage check for the rule tests'.
+    const standIns: Record<string, boolean> = {
+      'comparator-tests': tested('comparator'),
+      'rule-tests': own.some(file => file.kind === 'rules'),
+    }
     const rules = input.rules?.get(projection.id)
     const ids: string[] = [...defaultChecks, ...(rules ? ['rules'] : [])]
     for (const step of input.reported?.get(projection.id) ?? []) {

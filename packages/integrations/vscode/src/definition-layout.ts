@@ -141,7 +141,11 @@ export function rulesPathCandidates(definition: string): string[] {
   return [`${stem}.yaml`, `${stem}.yml`]
 }
 
-/** The tests file beside a rules file: `rules.test.yaml` for `rules.yaml`, `X.rules.test.yaml` for `X.rules.yaml`. */
-export function ruleTestsPath(rules: string): string {
-  return rules.replace(/rules\.(ya?ml)$/u, 'rules.test.$1')
+/**
+ * Where a rules file's tests may be, as the CLI discovers them: beside it, `rules.test.yaml` or `rules.test.yml` for
+ * `rules.yaml` (either extension, whatever the rules file's), `X.rules.test.yaml` for `X.rules.yaml`.
+ */
+export function ruleTestsPaths(rules: string): string[] {
+  const stem = rules.replace(/rules\.ya?ml$/u, 'rules.test')
+  return [`${stem}.yaml`, `${stem}.yml`]
 }

@@ -76,7 +76,9 @@ export function diagnosticsByFile(problems: readonly RulesProblem[]): Map<string
   const files = new Map<string, ProblemDiagnostic[]>()
   for (const problem of problems) {
     const diagnostic = problemDiagnostic(problem)
-    files.set(diagnostic.path, [...(files.get(diagnostic.path) ?? []), diagnostic])
+    const bucket = files.get(diagnostic.path)
+    if (bucket) bucket.push(diagnostic)
+    else files.set(diagnostic.path, [diagnostic])
   }
   return files
 }
@@ -97,7 +99,7 @@ export interface ProjectionEnforcement {
 const enforcements: readonly unknown[] = ['pass', 'warn', 'fail'] satisfies Enforcement[]
 const isEnforcement = (value: unknown): value is Enforcement => enforcements.includes(value)
 
-/** `POST /api/enforce`'s body: each projection's enforcement, dropping malformed entries. */
+/** An enforcement job's `enforcement` (`POST /api/enforce`): each projection's enforcement, dropping malformed entries. */
 export function parseEnforcement(body: unknown): ProjectionEnforcement[] {
   const projections = record(body)?.projections
   if (!Array.isArray(projections)) throw new TypeError('The backend enforced the rules in an unexpected shape')

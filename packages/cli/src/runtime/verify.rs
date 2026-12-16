@@ -38,6 +38,11 @@ pub fn rules_paths(id: &str) -> Vec<String> {
     candidates(id).into_iter().filter(|path| !layout::is_rule_tests(path)).collect()
 }
 
+/// Whether `path` is one of the files a projection's rules or rule tests may be.
+pub fn may_hold_rules(id: &str, path: &str) -> bool {
+    candidates(id).iter().any(|candidate| candidate == path)
+}
+
 fn candidates(id: &str) -> Vec<String> {
     definition_directories()
         .into_iter()
@@ -55,28 +60,43 @@ impl Runner {
         self.rules_source_in(&revision, id)
     }
 
+    /// The rules each of `ids` has at `reference`, as [`Runner::rules_source`] reads them, from one capture of
+    /// every one's candidate paths (one working-tree scan, however many projections), or why each can't be read.
+    pub fn rules_sources(&self, reference: &str, ids: &[String]) -> Result<Vec<(String, Result<Option<RulesSource>>)>> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let paths: Vec<String> = ids.iter().flat_map(|id| candidates(id)).collect();
+        let revision = self.capture_paths(reference, Some(&paths))?;
+        Ok(ids.iter().map(|id| (id.clone(), self.rules_source_in(&revision, id))).collect())
+    }
+
     /// The rules each selected projection has, or why they can't be read: a
     /// projection whose rules file can't be read fails on its own, and the others
     /// are still enforced.
     pub fn rules_selected(&self, reference: &str, ids: Vec<String>) -> Result<Vec<(String, Result<RulesSource>)>> {
-        let read = |id: &str| match self.rules_source(reference, id) {
+        let read = |read: Result<Option<RulesSource>>| match read {
             Ok(source) => Ok(source.map(Ok)),
             Err(error) if UnreadableRules::path(&error).is_some() => Ok(Some(Err(error))),
             Err(error) => Err(error),
         };
         if ids.is_empty() {
-            let mut found = Vec::new();
+            let mut all = Vec::new();
             for definition in self.discover(reference)? {
-                let id = definition["id"].as_str().context("Missing ID")?.to_owned();
-                if let Some(source) = read(&id)? {
+                all.push(definition["id"].as_str().context("Missing ID")?.to_owned());
+            }
+            let mut found = Vec::new();
+            for (id, source) in self.rules_sources(reference, &all)? {
+                if let Some(source) = read(source)? {
                     found.push((id, source));
                 }
             }
             return Ok(found);
         }
-        ids.into_iter()
-            .map(|id| {
-                let source = read(&id)?.with_context(|| {
+        self.rules_sources(reference, &ids)?
+            .into_iter()
+            .map(|(id, source)| {
+                let source = read(source)?.with_context(|| {
                     format!("Projection {id} has no rules: write them in .github/projections/{id}/rules.yaml, beside its definition")
                 })?;
                 Ok((id, source))
@@ -323,11 +343,15 @@ pub fn record(source: &RulesSource, document: &Value, add: bool) -> Result<Value
 }
 
 /// Runs a projection's rule tests: a `projections.rule-test-report`.
-pub fn test(source: &RulesSource) -> Result<Option<Value>> {
+pub fn test(source: &RulesSource, only: Option<&[usize]>) -> Result<Option<Value>> {
     let Some((path, tests)) = &source.tests else {
         return Ok(None);
     };
-    let input = json!({"protocolVersion": 0, "rules": source.text, "tests": tests});
+    let mut input = json!({"protocolVersion": 0, "rules": source.text, "tests": tests});
+    // Only these cases, by index: the interpreter runs no others, and says nothing of coverage.
+    if let Some(only) = only {
+        input["cases"] = json!(only);
+    }
     let mut output = call(RULES_TEST_EXPORT, &input, &source.path, Some(path))?;
     output
         .remove("report")

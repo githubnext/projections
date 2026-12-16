@@ -22,6 +22,12 @@ export interface ProjectionSource {
   readonly onDidChange: vscode.Event<void>
 }
 
+/** A settled request's response, or its failure thrown as an error. */
+function settledValue<T>(settled: PromiseSettledResult<T>): T {
+  if (settled.status === 'fulfilled') return settled.value
+  throw settled.reason instanceof Error ? settled.reason : new Error(String(settled.reason))
+}
+
 /**
  * Projections in VS Code's Testing view: one item per projection, whose children are its checks (`projections
  * check`'s steps, through the `check` tool, its Rules among them), its comparator tests and its rule tests, one per
@@ -160,19 +166,34 @@ export class ProjectionTests implements vscode.Disposable {
   async refresh(folder: vscode.WorkspaceFolder): Promise<void> {
     const watched = this.watched.get(folder.uri.toString())
     if (!watched) return
+    const warn = (error: unknown) =>
+      this.output.warn(`Projection tests in ${folder.name}: ${error instanceof Error ? error.message : String(error)}`)
     try {
       const runner = await watched.lease.current()
-      const [comparators, rules] = await Promise.all([
+      const [comparators, rules] = await Promise.allSettled([
         runner.request({method: 'GET', path: listPath}),
         runner.request({method: 'GET', path: ruleTestsListPath}),
       ])
-      if (comparators.status !== statusOk) throw new Error(refusalMessage(comparators.status, comparators.body))
-      // A CLI from before rule tests doesn't know the route: its comparator tests are still listed.
-      const ruleFiles = rules.status === statusNotFound ? [] : parseListing(this.checked(rules), 'rules')
-      watched.rules = rules.status === statusNotFound ? new Map<string, string>() : parseRulesFiles(rules.body)
-      watched.files = [...parseListing(comparators.body), ...ruleFiles]
+      // Each listing applies on its own: one that fails keeps its last files and never holds the other back.
+      let comparatorFiles = watched.files.filter(file => file.kind === 'comparator')
+      let ruleFiles = watched.files.filter(file => file.kind === 'rules')
+      try {
+        comparatorFiles = parseListing(this.checked(settledValue(comparators)))
+      } catch (error) {
+        warn(error)
+      }
+      try {
+        const listed = settledValue(rules)
+        // A CLI from before rule tests doesn't know the route: its comparator tests are still listed.
+        const known = listed.status !== statusNotFound
+        ruleFiles = known ? parseListing(this.checked(listed), 'rules') : []
+        watched.rules = known ? parseRulesFiles(listed.body) : new Map<string, string>()
+      } catch (error) {
+        warn(error)
+      }
+      watched.files = [...comparatorFiles, ...ruleFiles]
     } catch (error) {
-      this.output.warn(`Projection tests in ${folder.name}: ${error instanceof Error ? error.message : String(error)}`)
+      warn(error)
     }
     await this.apply(watched)
   }

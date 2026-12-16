@@ -27,7 +27,7 @@ pub(super) fn steps(runner: &Runner, id: &str, extraction: Option<&Value>, narro
 }
 
 fn tests(source: &runtime::RulesSource) -> Value {
-    let report = match runtime::test_rules(source) {
+    let report = match runtime::test_rules(source, None) {
         Ok(Some(report)) => report,
         Ok(None) => {
             let path = crate::layout::tests_for_rules(&source.path);

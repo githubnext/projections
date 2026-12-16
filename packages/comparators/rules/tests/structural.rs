@@ -707,6 +707,14 @@ fn rule_tests_judge_cases_and_require_a_violation_and_a_witness_per_rule() {
             .unwrap()
             .starts_with("skins-depend-only-on-primitives: unexpected violation")
     );
+    // A run of some cases runs only those, in their places, and says nothing of coverage.
+    let report = rules.test_cases(&wrong, &[0]).unwrap();
+    let cases = report["cases"].as_array().unwrap();
+    assert_eq!(cases.len(), 2);
+    assert_eq!(cases[0]["ok"], true);
+    assert_eq!(cases[1]["skipped"], true);
+    assert_eq!(report["rules"], json!([]));
+    assert_eq!(report["ok"], true);
 }
 
 #[test]

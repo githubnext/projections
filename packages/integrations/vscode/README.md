@@ -280,8 +280,8 @@ on the working tree and shows what they find the way the Inspector does:
   the rule; a stale or loose exception is an error at the exception. Excepted
   violations are accepted, so they aren't problems. Rules that don't load are
   errors at their places in the rules file. A projection's next run replaces its
-  findings. The problems are `POST /api/enforce`'s, the SARIF log's results for
-  the same verification.
+  findings. The problems are those of a `POST /api/enforce` job, the SARIF log's
+  results for the same verification.
 - **The panel and projection tabs**: showing one revision alone, the view draws
   the Inspector's verification in VS Code's controls: a marker on each item that
   breaks a rule, **N rule violations** at the summary bar's end (a toggle that

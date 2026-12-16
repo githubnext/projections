@@ -409,6 +409,11 @@ async fn rule_tests_are_listed_and_run_without_trust_each_failure_at_its_expecta
         result["coverage"][0]["location"],
         json!({"path": ".projections/example.rules.yaml", "line": 4, "column": 9})
     );
+    // One case runs alone, and says nothing of coverage, which takes every case.
+    let one = run(json!({"path": tests, "cases": ["another item conforms"]})).await;
+    assert_eq!(one["coverage"], json!([]));
+    assert_eq!(one["cases"].as_array().unwrap().len(), 1);
+    assert_eq!(one["cases"][0]["id"], "another item conforms");
 
     // A rules file that doesn't load is the run's diagnostics, at their place in it.
     fs::write(
@@ -428,9 +433,12 @@ async fn enforcing_locates_each_finding_and_keeps_required_and_advisory_apart() 
     let untrusted = Fixture::new(false, false, false).await;
     rules_repository(&untrusted.root.join("repo"));
     let response = untrusted.request("POST", "/api/enforce", untrusted.auth(), b"{}").await;
-    assert_eq!(response.status, 200, "{}", response.text());
+    // Enforcing is a job: it takes as long as the extractions do, past a request's deadline, and can be cancelled.
+    assert_eq!(response.status, 202, "{}", response.text());
+    let job = untrusted.finished(response.json()["id"].as_str().unwrap()).await;
+    assert_eq!(job["status"], "completed", "{job:#}");
     // The extractor is repository code, which runs only with trust: nothing to judge, and no problem in the rules.
-    let projection = &response.json()["projections"][0];
+    let projection = &job["enforcement"]["projections"][0];
     assert_eq!(projection["enforcement"], "fail");
     assert!(projection["error"]["message"].is_string(), "{projection:#}");
     assert_eq!(projection["problems"], json!([]));
@@ -443,8 +451,10 @@ async fn enforcing_locates_each_finding_and_keeps_required_and_advisory_apart() 
         let fixture = &fixture;
         async move {
             let response = fixture.request("POST", "/api/enforce", fixture.auth(), body).await;
-            assert_eq!(response.status, 200, "{}", response.text());
-            response.json()
+            assert_eq!(response.status, 202, "{}", response.text());
+            let job = fixture.finished(response.json()["id"].as_str().unwrap()).await;
+            assert_eq!(job["status"], "completed", "{job:#}");
+            job["enforcement"].clone()
         }
     };
     let report = enforce(br#"{"projection": "example"}"#).await;

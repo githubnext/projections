@@ -77,7 +77,7 @@ async fn dispatch(state: &Arc<ServiceState>, request: Request) -> Result<Respons
                 return repository::run_comparator_tests(state, request).await;
             }
             "/api/rule-tests/run" => return repository::run_rule_tests(state, request).await,
-            "/api/enforce" => return repository::enforce(state, request).await,
+            "/api/enforce" => return jobs::enforce(state, request).await,
             "/api/adopt" => return onboard(state, request).await,
             "/api/sweep" => return sweep(state, request).await,
             "/api/prepare" => return prepare::start(state, request).await,

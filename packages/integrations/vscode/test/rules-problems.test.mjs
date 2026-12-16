@@ -21,6 +21,7 @@ import {
   stepProblems,
 } from '../src/rules-problems-model.ts'
 import {startRunner} from '../src/runner.ts'
+import {finishedJob} from '../src/folder-model/requests.ts'
 
 const noop = () => undefined
 const cli = fileURLToPath(new URL(`../../../cli/dist/projections${process.platform === 'win32' ? '.exe' : ''}`, import.meta.url))
@@ -148,9 +149,10 @@ test(
       execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.com', 'commit', '--quiet', '-m', 'Start'], {cwd: root})
       const runner = await startRunner({executable: cli, repository: root, trust: true, log: noop})
       try {
-        const enforced = await runner.request({method: 'POST', path: '/api/enforce', body: {}})
-        assert.equal(enforced.status, 200)
-        const results = new Map(parseEnforcement(enforced.body).map(result => [result.projection, result]))
+        // Enforcing is a job, followed until it finishes.
+        const job = await finishedJob(runner, '/api/enforce', {}, new AbortController().signal)
+        assert.equal(job.status, 'completed')
+        const results = new Map(parseEnforcement(job.enforcement).map(result => [result.projection, result]))
         assert.equal(results.get('passing').enforcement, 'pass')
         assert.deepEqual(results.get('passing').problems, [])
         assert.equal(results.get('violating').enforcement, 'fail')

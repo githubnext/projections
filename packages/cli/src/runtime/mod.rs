@@ -62,7 +62,9 @@ pub use reasons::{Circumstance, error_line, located_line, process_reason, report
 pub use revision::read_regular;
 /// Removes a directory tree, read-only directories (Go's module cache) included.
 pub(crate) use temporary::remove as remove_tree;
-pub use verify::{InvalidRules, RulesSource, UnreadableRules, Verify, canonical_inputs, record, rules_paths, test as test_rules, verify};
+pub use verify::{
+    InvalidRules, RulesSource, UnreadableRules, Verify, canonical_inputs, may_hold_rules, record, rules_paths, test as test_rules, verify,
+};
 
 use std::{
     collections::BTreeMap,

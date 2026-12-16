@@ -198,6 +198,15 @@ export const kindExamples = 3
 /** Kinds of difference `ci replay` lists, the most common first. */
 export const kindsListed = 20
 
+// Browser job diagnostics (lib/ci-browser-deaths.ts, tools/scripts/browser-diagnostics.mjs)
+
+/** How often a browser job samples the runner's memory, ms: a test's 90 s stage bound sees many samples. */
+export const memorySampleIntervalMs = 5_000
+/** The processes each memory sample names, the largest first. */
+export const memorySampleProcesses = 4
+/** Kernel and WebKit lines a failed browser job prints of each kind; the artifact keeps them all. */
+export const browserDeathLinesShown = 20
+
 /**
  * Runner-minutes per check: medians of the last 8 full runs on main and of pull request runs (narrowed harness jobs,
  * docs), and `browser (rest)` as its setup and build plus each suite it runs. Measured 2026-11-21; public-product and

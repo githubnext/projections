@@ -58,19 +58,10 @@ inputs:
   summary:
     description: Write what the run projected, each projection's result and how to compare them to the job summary
     default: 'true'
-  comment:
-    description: >-
-      Deprecated: the pull request workflow's comment command replaces it, with what the pull request changes. Until
-      it is removed, also posts the summary as one pull request comment, updated on each run (needs pull-requests
-      write).
-    deprecationMessage: >-
-      Use githubnext/projections/.github/workflows/pull-request.yml@v0 on workflow_run, or the comment command
-      githubnext/projections/comment@v0 (docs/setup/ci.md#pull-request-comments).
-    default: 'false'
   hosted-url:
     description: >-
       Origin of a hosted view of the uploaded artifact, such as https://projections.example, to link from the
-      summary and the comment. Empty links none.
+      summary. Empty links none.
     default: ''
   snapshots:
     description: >-
@@ -92,27 +83,6 @@ inputs:
       won't start with it. Custom renderers from the repository then run without the browser's process isolation, so
       turn it on only where the job itself is isolated. 'true' turns it off; anything else keeps it.
     default: 'false'
-  snapshots-commit:
-    description: >-
-      Deprecated: commit snapshots with githubnext/projections/publish@v0 in a job of its own instead. Until it is
-      removed, on pushes to the default branch, commits the snapshots to snapshots-path. Needs contents: write.
-    deprecationMessage: >-
-      Use githubnext/projections/publish@v0 in a job of its own with contents: write (docs/setup/ci.md#publishing-snapshots).
-    default: 'false'
-  snapshots-path:
-    description: Deprecated, with snapshots-commit; publish's path replaces it. Repository directory for committed snapshots.
-    deprecationMessage: Use the path input of githubnext/projections/publish@v0 (docs/setup/ci.md#publishing-snapshots).
-    default: .github/projections/snapshots
-  snapshots-commit-message:
-    description: Deprecated, with snapshots-commit; publish's message replaces it. Commit message for snapshots-commit.
-    deprecationMessage: Use the message input of githubnext/projections/publish@v0 (docs/setup/ci.md#publishing-snapshots).
-    default: Update Projections snapshots
-  snapshots-branch:
-    description: >-
-      Deprecated: publish's branch replaces it. Until it is removed, on pull requests from this repository, commits the
-      snapshots to this dedicated branch under pull/<number>/. Needs contents: write.
-    deprecationMessage: Use the branch input of githubnext/projections/publish@v0 (docs/setup/ci.md#publishing-snapshots).
-    default: ''
   fail-on-error:
     description: >-
       Fail the job when any projection fails. By default failures are reported per projection and the job succeeds. A
@@ -134,9 +104,8 @@ inputs:
     default: 'false'
   token:
     description: >-
-      Token for the SARIF upload, the comment and snapshot commits, on the job's own host. Installing the CLI uses no
-      token on any host: the public release and its attestation bundle are downloaded from github.com and verified
-      without one.
+      Token for the SARIF upload, on the job's own host. Installing the CLI uses no token on any host: the public
+      release and its attestation bundle are downloaded from github.com and verified without one.
     default: ${{ github.token }}
 outputs:
   directory:
@@ -175,23 +144,21 @@ outputs:
   snapshots-artifact-id:
     description: ID of the uploaded snapshots artifact
     value: ${{ steps.upload-snapshots.outputs.artifact-id }}
-  snapshots-commit:
-    description: Deprecated, with the snapshots-commit and snapshots-branch inputs; publish's commit output replaces it.
-    value: ${{ steps.publish-snapshots.outputs.commit }}
 runs:
   using: composite
   steps:
-    # Names the command that replaces each deprecated input a workflow sets; reads only its own environment.
-    - id: deprecations
+    # Fails when a workflow still sets an input removed in 0.8.0, naming what replaces it: GitHub only warns about an
+    # input the Action doesn't declare. Reads only its own environment.
+    - id: removed-inputs
       shell: bash
       env:
+        INPUT_COMMENT: ${{ inputs.comment }}
         INPUT_SNAPSHOTS_COMMIT: ${{ inputs.snapshots-commit }}
         INPUT_SNAPSHOTS_PATH: ${{ inputs.snapshots-path }}
         INPUT_SNAPSHOTS_COMMIT_MESSAGE: ${{ inputs.snapshots-commit-message }}
         INPUT_SNAPSHOTS_BRANCH: ${{ inputs.snapshots-branch }}
         INPUT_ARTIFACT_NAME: ${{ inputs.artifact-name }}
-        INPUT_COMMENT: ${{ inputs.comment }}
-      run: node "$GITHUB_ACTION_PATH/packages/integrations/github-action/src/deprecations.mjs"
+      run: node "$GITHUB_ACTION_PATH/packages/integrations/github-action/src/removed-inputs.mjs"
     # No token: the install downloads and verifies the public release without one, on every host.
     - id: install
       shell: bash
@@ -266,18 +233,6 @@ runs:
         if-no-files-found: error
         include-hidden-files: false
         overwrite: true
-    # Deprecated (snapshots-commit and snapshots-branch): githubnext/projections/publish@v0 replaces it.
-    - id: publish-snapshots
-      if: steps.snapshots.outputs.count != '' && steps.snapshots.outputs.count != '0' && (inputs.snapshots-commit == 'true' || inputs.snapshots-branch != '')
-      shell: bash
-      env:
-        GH_TOKEN: ${{ inputs.token }}
-        PROJECTIONS_SNAPSHOTS: ${{ steps.snapshots.outputs.directory }}
-        INPUT_SNAPSHOTS_COMMIT: ${{ inputs.snapshots-commit }}
-        INPUT_SNAPSHOTS_PATH: ${{ inputs.snapshots-path }}
-        INPUT_SNAPSHOTS_COMMIT_MESSAGE: ${{ inputs.snapshots-commit-message }}
-        INPUT_SNAPSHOTS_BRANCH: ${{ inputs.snapshots-branch }}
-      run: node "$GITHUB_ACTION_PATH/packages/integrations/github-action/src/publish.mjs"
     # Reads the saved documents only; no token is passed.
     - id: summary
       if: inputs.summary == 'true'
@@ -287,21 +242,8 @@ runs:
         INPUT_HOSTED_URL: ${{ inputs.hosted-url }}
         INPUT_ARTIFACT_NAME: ${{ inputs.artifact-name }}
         PROJECTIONS_SNAPSHOTS: ${{ steps.snapshots.outputs.directory }}
-        PROJECTIONS_SNAPSHOT_IMAGES: ${{ steps.publish-snapshots.outputs.images }}
         PROJECTIONS_SNAPSHOTS_ARTIFACT_URL: ${{ steps.upload-snapshots.outputs.artifact-url }}
       run: node "$GITHUB_ACTION_PATH/packages/integrations/github-action/src/summary.mjs"
-    # Deprecated (comment): the comment command replaces it.
-    - if: inputs.comment == 'true' && steps.collect.outputs.pull-request != ''
-      shell: bash
-      env:
-        GH_TOKEN: ${{ inputs.token }}
-        PROJECTIONS_MANIFEST: ${{ steps.collect.outputs.manifest }}
-        INPUT_HOSTED_URL: ${{ inputs.hosted-url }}
-        INPUT_ARTIFACT_NAME: ${{ inputs.artifact-name }}
-        PROJECTIONS_SNAPSHOTS: ${{ steps.snapshots.outputs.directory }}
-        PROJECTIONS_SNAPSHOT_IMAGES: ${{ steps.publish-snapshots.outputs.images }}
-        PROJECTIONS_SNAPSHOTS_ARTIFACT_URL: ${{ steps.upload-snapshots.outputs.artifact-url }}
-      run: node "$GITHUB_ACTION_PATH/packages/integrations/github-action/src/comment.mjs"
     - if: inputs.fail-on-error == 'true' && steps.collect.outputs.failed != '0'
       shell: bash
       env:

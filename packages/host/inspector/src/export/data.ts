@@ -13,24 +13,54 @@ export interface ExportFile {
   version: 0
   /** The extraction or comparison the page presents, as JSON. */
   document: Packed
-  /** The engine's Worker as one module's source, and its Wasm modules. */
-  engine: {worker: Packed; wasm: Packed; comparator: Packed}
+  /**
+   * The engine's Worker as one module's source, and its Wasm modules; or, for a page that may run neither (`script`),
+   * the engine's JavaScript build (`artifacts/engine.factory.js`) and the digest of the default comparator's Wasm
+   * module, which names the comparator its comparison was made with: such a page presents its comparison as saved and
+   * computes none, so it holds no comparator.
+   */
+  engine: {worker: Packed; wasm: Packed; comparator: Packed} | {script: Packed; comparatorDigest: string}
   /** The built-in renderers the page offers: their catalog (`renderers/index.json`) and each one's document, by name. */
   renderers: {catalog: unknown; documents: Record<string, Packed>}
   /** The document's custom renderer's document, when it draws with one the CLI could serve. */
   custom?: Packed
+  /**
+   * The look the page takes instead of Projections' own, for a surface it is shown in: `github`, GitHub's (a pull
+   * request artifact on GitHub).
+   */
+  theme?: ExportTheme
+  /** `srcdoc`: renderer frames load their documents as `srcdoc`, for a page whose policy admits no `blob:` frames. */
+  frames?: 'srcdoc'
+  /** `panel`: the selection's details dock beside the view (`InspectorAppProps.detailsPanel`), not over it. */
+  details?: 'panel'
 }
+
+/** The looks an exported page can take (`ExportFile.theme`). */
+export const exportThemes = ['github'] as const
+export type ExportTheme = (typeof exportThemes)[number]
 
 /** The page's data, inflated. */
 export interface ExportData {
   document: ExtractionDocument | ComparisonDocument
-  engine: {worker: string; wasm: Uint8Array<ArrayBuffer>; comparator: Uint8Array<ArrayBuffer>}
+  engine: {worker: string; wasm: Uint8Array<ArrayBuffer>; comparator: Uint8Array<ArrayBuffer>} | {script: string; comparatorDigest: string}
   renderers: {catalog: unknown; documents: Record<string, string>}
   custom?: string
+  theme?: ExportTheme
+  frames?: 'srcdoc'
+  details?: 'panel'
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const strings = (record: unknown) => isRecord(record) && Object.values(record).every(item => typeof item === 'string')
+
+const workerEngine = ['worker', 'wasm', 'comparator']
+const scriptEngine = ['script', 'comparatorDigest']
+
+/** Whether `value` is one of the engines a page holds: its Worker and modules, or its JavaScript build. */
+const isEngine = (value: unknown) =>
+  isRecord(value) &&
+  strings(value) &&
+  [workerEngine, scriptEngine].some(keys => keys.length === Object.keys(value).length && keys.every(key => key in value))
 
 /** Whether `value` has the shape of the export data. */
 function isExport(value: unknown): value is ExportFile {
@@ -39,10 +69,13 @@ function isExport(value: unknown): value is ExportFile {
     value.format === 'projections.html-export' &&
     value.version === 0 &&
     typeof value.document === 'string' &&
-    strings(value.engine) &&
+    isEngine(value.engine) &&
     isRecord(value.renderers) &&
     strings(value.renderers.documents) &&
-    (value.custom === undefined || typeof value.custom === 'string')
+    (value.custom === undefined || typeof value.custom === 'string') &&
+    (value.theme === undefined || (exportThemes as readonly unknown[]).includes(value.theme)) &&
+    (value.frames === undefined || value.frames === 'srcdoc') &&
+    (value.details === undefined || value.details === 'panel')
   )
 }
 
@@ -80,11 +113,18 @@ const text = async (packed: Packed) => new TextDecoder().decode(await inflate(pa
 
 /** The file's data, inflated. */
 export async function unpackExport(file: ExportFile): Promise<ExportData> {
-  const [document, worker, wasm, comparator, custom, documents] = await Promise.all([
+  const held = file.engine
+  const engine: Promise<ExportData['engine']> =
+    'script' in held
+      ? text(held.script).then(script => ({script, comparatorDigest: held.comparatorDigest}))
+      : Promise.all([text(held.worker), inflate(held.wasm), inflate(held.comparator)]).then(([worker, wasm, comparator]) => ({
+          worker,
+          wasm,
+          comparator,
+        }))
+  const [document, unpackedEngine, custom, documents] = await Promise.all([
     text(file.document),
-    text(file.engine.worker),
-    inflate(file.engine.wasm),
-    inflate(file.engine.comparator),
+    engine,
     file.custom === undefined ? undefined : text(file.custom),
     Promise.all(Object.entries(file.renderers.documents).map(async ([name, packed]) => [name, await text(packed)] as const)),
   ])
@@ -92,8 +132,11 @@ export async function unpackExport(file: ExportFile): Promise<ExportData> {
   if (!isDocument(parsed)) throw new Error(unreadable)
   return {
     document: parsed,
-    engine: {worker, wasm, comparator},
+    engine: unpackedEngine,
     renderers: {catalog: file.renderers.catalog, documents: Object.fromEntries(documents)},
     ...(custom === undefined ? {} : {custom}),
+    ...(file.theme === undefined ? {} : {theme: file.theme}),
+    ...(file.frames === undefined ? {} : {frames: file.frames}),
+    ...(file.details === undefined ? {} : {details: file.details}),
   }
 }

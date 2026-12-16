@@ -123,74 +123,6 @@ const allowed = [
     rules: ['revision'],
     reason: "`show --from` draws this run's own saved extraction document; it names a file, not a revision.",
   },
-  {
-    file: 'packages/integrations/github-action/src/publish.mjs',
-    line: '?ref=',
-    rules: ['other-commit'],
-    reason: 'Reads the branch publish commits the snapshots to, to skip unchanged images; nothing is extracted from it.',
-  },
-  {
-    file: 'packages/integrations/github-action/src/publish.mjs',
-    line: '/git/commits/',
-    rules: ['other-commit'],
-    reason: 'Appends a commit to the branch publish commits the snapshots to; nothing is extracted from it.',
-  },
-  {
-    file: 'packages/integrations/github-action/src/publish.mjs',
-    line: "method: 'POST'",
-    rules: ['writes'],
-    commands: ['project'],
-    reason: 'The deprecated snapshots-commit and snapshots-branch inputs, until they are removed; the publish command replaces them.',
-  },
-  {
-    file: 'packages/integrations/github-action/src/publish.mjs',
-    line: "method: 'PATCH'",
-    rules: ['writes'],
-    commands: ['project'],
-    reason: 'The deprecated snapshots-commit input, until it is removed; the publish command replaces it.',
-  },
-  {
-    file: 'packages/integrations/github-action/src/comment.mjs',
-    line: "method: '",
-    rules: ['writes'],
-    commands: ['project'],
-    reason: 'The deprecated comment input, until it is removed; the comment command replaces it.',
-  },
-  {
-    file: 'packages/integrations/github-action/src/publish-target.mjs',
-    line: '/compare`',
-    rules: ['compare'],
-    commands: ['project'],
-    reason: "Where publish commits the compare command's images; the project command compares nothing.",
-  },
-  {
-    file: 'packages/integrations/github-action/src/publish.mjs',
-    line: 'workflow_run: await request(',
-    rules: ['other-runs'],
-    commands: ['project'],
-    reason: "The publish command's run-id: the compared pull request run, which the project command never passes.",
-  },
-  {
-    file: 'packages/integrations/github-action/src/publish.mjs',
-    line: 'pull.head?.sha !== run.head_sha',
-    rules: ['other-commit'],
-    commands: ['project'],
-    reason: "Checks the pull request publish commits a workflow run's snapshots for is that run's; nothing is read or extracted.",
-  },
-  {
-    file: 'packages/integrations/github-action/src/publish-target.mjs',
-    line: 'subject.head !==',
-    rules: ['other-commit'],
-    commands: ['project'],
-    reason: "Checks the snapshots publish commits are of the event's own pull request head; nothing is read or extracted.",
-  },
-  {
-    file: 'packages/integrations/github-action/src/publish-target.mjs',
-    line: 'pull?.head?.sha',
-    rules: ['other-commit'],
-    commands: ['project'],
-    reason: "Checks the snapshots publish commits are of the event's own pull request; nothing is read or extracted.",
-  },
 ]
 
 /**
@@ -211,6 +143,7 @@ const commands = {
   publish: {file: 'publish/action.yml', rules: ['git', 'checkout', 'merge-base', 'extract']},
   compare: {file: 'compare/action.yml', rules: ['git', 'checkout', 'merge-base', 'extract']},
   comment: {file: 'comment/action.yml', rules: ['git', 'checkout', 'merge-base', 'extract']},
+  artifact: {file: 'artifact/action.yml', rules: ['git', 'checkout', 'merge-base', 'extract']},
   plan: {file: '.github/actions/pull-request-plan/action.yml', rules: ['git', 'checkout', 'merge-base', 'extract', 'writes']},
 }
 

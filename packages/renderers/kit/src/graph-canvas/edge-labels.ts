@@ -1,7 +1,7 @@
 // Edge labels (#739): which relationships carry a label, and what it says. Most carry none: a label names the kinds of
 // the relationships between two cards only where their arrows alone would leave which is which ambiguous.
 import {relationshipKindLabel} from '@githubnext/projections-schemas'
-import {ambiguousKinds} from '../constants.js'
+import {ambiguousKinds} from '../constants/react.js'
 
 /**
  * The edge label rule: two cards' relationships are labelled only when relationships of more than one kind join them

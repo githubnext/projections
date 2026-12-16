@@ -207,6 +207,11 @@ but missing tools or broken native tests fail explicitly when enabled.
   locals, `dynamic` and `for` scopes, `depends_on`, `moved` renames, redaction
   of literal secrets and sensitive defaults, include and exclude globs, and
   parse errors; explore's choice between it and `terraform-infrastructure`.
+- `kubernetes-resources`: Golden extractions of a shop's manifests at two
+  revisions, covering Ingress, Service, workload, autoscaler and RBAC
+  references, namespaces, redaction of Secrets and literal secrets, lists,
+  repeated objects, retired API groups, chart templates, rendered manifests and
+  absence; explore's detection of manifests.
 - `terraform-infrastructure`: Real Terraform 1.14 and OpenTofu 1.12 plan and
   state JSON plus a production-like AWS change covering sensitive and unknown
   redaction (including unmarked copies of sensitive values), count and for_each
@@ -283,6 +288,26 @@ but missing tools or broken native tests fail explicitly when enabled.
   nesting, `live` routes and live sessions, `match :*`, `forward`,
   `alias: false`, plus unresolved library macros and computed paths, conditions,
   and other macros' blocks.
+- `laravel-routes`: Static route-file evaluation of a synthetic Laravel 11
+  helpdesk at two revisions, registered by `bootstrap/app.php`'s `withRouting`
+  (`web`, `api`, `health` and `then`), and a Laravel 10 application registered
+  by its `RouteServiceProvider` with an `Http\Kernel`, its route table checked
+  against `route:list`'s expansion rules: verbs, views and redirects, chained
+  and array groups with prefixes, names, middleware, controllers, namespaces,
+  domains and constraints, `require`d files, resources, API resources,
+  singletons, nesting, `shallow`, `only`, `except` and `middlewareFor`, a loop
+  over a literal list, conditions, the middleware groups, aliases and settings
+  configured, an unregistered route file, plus unresolved package routes and an
+  absent subject.
+- `laravel-schema`: Static migration replay of a synthetic Laravel 11 helpdesk
+  at two revisions and of an application squashed into a MySQL schema dump:
+  Blueprint columns with Laravel's default arguments, modifiers, `change()`,
+  `after()`, `foreignId()->constrained()`, `foreignIdFor`,
+  `foreign()->references()->on()`, morphs, composite keys, named indexes,
+  column, index and table renames and drops, `Schema::hasColumn` conditions, the
+  dump's tables with only later migrations applied, plus unresolved raw SQL and
+  dump statements, skipped row changes, applications found by
+  `laravel/framework` and an absent subject.
 - `ecto-schema`: Static reading of a Phoenix storefront's Ecto schemas and
   migrations at two revisions: `__using__` defaults, binary IDs, composite and
   absent primary keys, `source:` columns, `Ecto.Enum`, `belongs_to` with

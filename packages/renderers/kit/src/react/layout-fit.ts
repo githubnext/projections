@@ -3,7 +3,7 @@
 // elements, is measured once for all of them after a commit (a microtask, before paint), and again when the box their
 // lines are laid out in changes width or a font arrives.
 import {useLayoutEffect, useRef, type RefObject} from 'react'
-import {layoutFitWidthSlack as widthSlack} from '../constants.js'
+import {layoutFitWidthSlack as widthSlack} from '../constants/react.js'
 
 /** The box an element's lines are laid out in: its nearest ancestor that isn't an inline box. */
 export function lineBox(element: HTMLElement): HTMLElement | undefined {

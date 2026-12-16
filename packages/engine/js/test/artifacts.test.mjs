@@ -168,6 +168,23 @@ test('comparison documents rerun the default comparator and reject tampered clai
   )
 })
 
+test("comparisons: 'saved' checks a default comparator's comparison against its extractions, with no comparator", async () => {
+  const before = await document()
+  const after = await document({...extraction, entities: [{...extraction.entities[0], label: 'Renamed label'}]})
+  const saved = await comparisonDocument(before, after)
+  // As a pull request artifact's page has it: an engine that holds no comparator.
+  const noComparator = () => Promise.reject(new Error('no comparator'))
+  const presenting = {...engine, compare: noComparator, defaultComparator: noComparator}
+  const options = {engine: presenting, comparisons: 'saved'}
+  assert.deepEqual(await loadArtifact(encode(saved), options), unrecorded(saved))
+  await assert.rejects(loadArtifact(encode(saved), {engine: presenting}), /no comparator/u)
+  // Its changes still have to be the extractions': none hidden, none invented.
+  await assert.rejects(
+    loadArtifact(encode({...saved, comparison: {...saved.comparison, changes: [], steps: []}}), options),
+    error => error instanceof ArtifactError && error.diagnostics[0].code === 'ARTIFACT_COMPARISON',
+  )
+})
+
 test('comparator options come from the shared definition', async () => {
   const options = {order: {by: 'dependents'}}
   const configured = {...definition, comparator: {options}}

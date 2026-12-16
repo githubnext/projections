@@ -4,15 +4,52 @@
 
 use regex::Regex;
 use serde_json::{Map, Value, json};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
 /// The engine gh-aw runs when a workflow names none.
 const DEFAULT_ENGINE: &str = "copilot";
 
-/// `{id, model?, version?, declared}`: `engine` as a string or object, with
-/// the top-level `model` when the engine names none.
-pub fn engine(front: &Map<String, Value>) -> Value {
+/// The engine a workflow runs, and its model.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Engine {
+    /// The engine's ID (`copilot`, `claude`, `codex`), `copilot` when the workflow names none.
+    pub id: String,
+    /// The engine's `model`, else the top-level `model`, as written.
+    pub model: Option<Value>,
+    /// The engine's `version`, as written.
+    pub version: Option<Value>,
+    /// Whether the workflow names its engine.
+    pub declared: bool,
+}
+
+impl Default for Engine {
+    fn default() -> Self {
+        Engine {
+            id: DEFAULT_ENGINE.to_owned(),
+            model: None,
+            version: None,
+            declared: false,
+        }
+    }
+}
+
+impl Engine {
+    /// The engine as extraction data: `{id, model?, version?, declared}`.
+    pub fn data(&self) -> Value {
+        let mut engine = json!({"id": self.id, "declared": self.declared});
+        if let Some(model) = &self.model {
+            engine["model"] = model.clone();
+        }
+        if let Some(version) = &self.version {
+            engine["version"] = version.clone();
+        }
+        engine
+    }
+}
+
+/// `engine` as a string or object, with the top-level `model` when the engine names none.
+pub fn engine(front: &Map<String, Value>) -> Engine {
     let declared = front.get("engine");
     let (id, model, version) = match declared {
         Some(Value::String(id)) => (Some(id.clone()), None, None),
@@ -23,16 +60,20 @@ pub fn engine(front: &Map<String, Value>) -> Value {
         ),
         _ => (None, None, None),
     };
-    let mut engine = Map::new();
-    engine.insert("id".into(), json!(id.unwrap_or_else(|| DEFAULT_ENGINE.to_owned())));
-    if let Some(model) = model.or_else(|| front.get("model").cloned()) {
-        engine.insert("model".into(), model);
+    Engine {
+        id: id.unwrap_or_else(|| DEFAULT_ENGINE.to_owned()),
+        model: model.or_else(|| front.get("model").cloned()),
+        version,
+        declared: declared.is_some(),
     }
-    if let Some(version) = version {
-        engine.insert("version".into(), version);
-    }
-    engine.insert("declared".into(), json!(declared.is_some()));
-    Value::Object(engine)
+}
+
+/// One budget of a workflow: its value, and whether the workflow declares it or it is gh-aw's default.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Budget {
+    /// A number, `unlimited`, or an expression or other text as written; AI credits as a number (`2k` is 2000).
+    pub value: Value,
+    pub declared: bool,
 }
 
 /// A budget's value: a number, `unlimited`, or an expression or other text as written.
@@ -58,24 +99,39 @@ fn amount(value: &Value, credits: bool) -> Value {
     }
 }
 
-/// Each budget as `{value, declared}`, with gh-aw's default where it has one:
-/// 20 minutes, 1000 AI credits per run, no daily AI credit limit. Turn and tool
-/// call caps appear only when declared.
-pub fn limits(front: &Map<String, Value>) -> Value {
-    let mut limits = Map::new();
+/// Each budget by its extraction name (`timeoutMinutes`, `maxTurns`, `maxToolCalls`, `maxAiCredits`,
+/// `maxDailyAiCredits`), with gh-aw's default where it has one: 20 minutes, 1000 AI credits per run, no daily AI credit
+/// limit. Turn and tool call caps appear only when declared.
+pub fn limits(front: &Map<String, Value>) -> BTreeMap<String, Budget> {
+    let mut limits = BTreeMap::new();
     let mut add = |name: &str, key: &str, default: Option<Value>, credits: bool| {
-        let entry = match (front.get(key), default) {
-            (Some(value), _) => json!({"value": amount(value, credits), "declared": true}),
-            (None, Some(default)) => json!({"value": default, "declared": false}),
+        let budget = match (front.get(key), default) {
+            (Some(value), _) => Budget {
+                value: amount(value, credits),
+                declared: true,
+            },
+            (None, Some(default)) => Budget {
+                value: default,
+                declared: false,
+            },
             (None, None) => return,
         };
-        limits.insert(name.to_owned(), entry);
+        limits.insert(name.to_owned(), budget);
     };
     add("timeoutMinutes", "timeout-minutes", Some(json!(20)), false);
     add("maxTurns", "max-turns", None, false);
     add("maxToolCalls", "max-tool-calls", None, false);
     add("maxAiCredits", "max-ai-credits", Some(json!(1000)), true);
     add("maxDailyAiCredits", "max-daily-ai-credits", Some(json!("unlimited")), true);
+    limits
+}
+
+/// The budgets as extraction data: each `{value, declared}` by name.
+pub fn limits_data(limits: &BTreeMap<String, Budget>) -> Value {
+    let limits: Map<String, Value> = limits
+        .iter()
+        .map(|(name, budget)| (name.clone(), json!({"value": budget.value, "declared": budget.declared})))
+        .collect();
     Value::Object(limits)
 }
 
@@ -149,9 +205,9 @@ mod tests {
             "imports": [{"path": "x.md", "with": {"a": "${{ secrets['QUOTED'] }}", "b": "${{ secrets[\"DOUBLE\"] }}"}}]
         });
         let front = front.as_object().unwrap();
-        assert_eq!(engine(front), json!({"id": "claude", "model": "sonnet", "declared": true}));
+        assert_eq!(engine(front).data(), json!({"id": "claude", "model": "sonnet", "declared": true}));
         assert_eq!(
-            limits(front),
+            limits_data(&limits(front)),
             json!({
                 "timeoutMinutes": {"value": 30, "declared": true},
                 "maxAiCredits": {"value": 2000, "declared": true},
@@ -163,6 +219,6 @@ mod tests {
         let mut found = BTreeSet::new();
         secrets(&Value::Object(front.clone()), &mut found);
         assert_eq!(found.into_iter().collect::<Vec<_>>(), ["DOUBLE", "OTHER", "QUOTED", "X_TOKEN"]);
-        assert_eq!(engine(&Map::new())["id"], "copilot");
+        assert_eq!(engine(&Map::new()), Engine::default());
     }
 }

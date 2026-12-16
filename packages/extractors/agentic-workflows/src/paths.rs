@@ -19,6 +19,7 @@ pub fn clean(path: &str) -> String {
     parts.join("/")
 }
 
+/// `path` under `base`, [`clean`]ed.
 pub fn join(base: &str, path: &str) -> String {
     clean(&format!("{base}/{path}"))
 }

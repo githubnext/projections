@@ -15,6 +15,7 @@ pub fn release() -> &'static str {
     TABLE["release"].as_str().unwrap_or_default()
 }
 
+/// The gh-aw release, commit and schema URL the extractor knows, as the extraction's `ghAw` metadata.
 pub fn source() -> Value {
     json!({"release": TABLE["release"], "commit": TABLE["commit"], "schema": TABLE["schema"]})
 }

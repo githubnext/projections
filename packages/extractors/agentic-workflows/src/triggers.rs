@@ -2,6 +2,7 @@
 //! gh-aw adds under `on` that decide who may start it and when it skips.
 
 use serde_json::{Map, Value, json};
+use std::collections::BTreeMap;
 
 /// Keys under `on` that configure activation rather than name a trigger.
 const ACTIVATION: &[&str] = &[
@@ -52,24 +53,48 @@ const FILTERS: &[&str] = &[
     "draft",
 ];
 
+/// One thing that starts a workflow: an event under `on`, or the string form as written.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Trigger {
+    /// The event (`pull_request`, `schedule`, `slash_command`), or `on` as written (`daily`, `push to main`).
+    pub event: String,
+    /// What narrows it, in words (`types: opened, labeled`, `repo-ask`, `0 9 * * 1`), when anything does.
+    pub detail: Option<String>,
+    /// Its settings that restrict which runs it starts (`types`, `branches`, `paths-ignore`, …), each as strings.
+    pub filters: BTreeMap<String, Vec<String>>,
+}
+
+impl Trigger {
+    /// The trigger as extraction data: `{event, detail?, filters?}`.
+    pub fn data(&self) -> Value {
+        let mut trigger = json!({"event": self.event});
+        if let Some(detail) = &self.detail {
+            trigger["detail"] = json!(detail);
+        }
+        if !self.filters.is_empty() {
+            trigger["filters"] = json!(self.filters);
+        }
+        trigger
+    }
+}
+
 /// One trigger: the event, what narrows it in words (`opened, labeled`,
 /// `/repo-ask`, `daily`), when anything does, and its restricting settings
 /// as `filters` (each a list of strings), when it has any.
-fn trigger(event: &str, value: Option<&Value>) -> Value {
-    let mut trigger = json!({"event": event});
-    if let Some(detail) = value.and_then(|value| detail(event, value)).filter(|detail| !detail.is_empty()) {
-        trigger["detail"] = json!(detail);
-    }
-    if let Some(Value::Object(settings)) = value {
-        let filters: Map<String, Value> = FILTERS
+fn trigger(event: &str, value: Option<&Value>) -> Trigger {
+    let detail = value.and_then(|value| detail(event, value)).filter(|detail| !detail.is_empty());
+    let filters = match value {
+        Some(Value::Object(settings)) => FILTERS
             .iter()
-            .filter_map(|key| Some(((*key).to_owned(), json!(listed(settings.get(*key)?)))))
-            .collect();
-        if !filters.is_empty() {
-            trigger["filters"] = Value::Object(filters);
-        }
+            .filter_map(|key| Some(((*key).to_owned(), listed(settings.get(*key)?))))
+            .collect(),
+        _ => BTreeMap::new(),
+    };
+    Trigger {
+        event: event.to_owned(),
+        detail,
+        filters,
     }
-    trigger
 }
 
 /// A filter's values as strings: a list as written, or a single value.
@@ -116,7 +141,7 @@ fn detail(event: &str, value: &Value) -> Option<String> {
 /// The triggers, sorted by event: one per event under `on`, or the string
 /// form as written (`daily`, `push to main`), which gh-aw expands when it
 /// compiles.
-pub fn triggers(on: Option<&Value>) -> Vec<Value> {
+pub fn triggers(on: Option<&Value>) -> Vec<Trigger> {
     match on {
         Some(Value::String(text)) => vec![trigger(text, None)],
         Some(Value::Object(events)) => events
@@ -128,9 +153,27 @@ pub fn triggers(on: Option<&Value>) -> Vec<Value> {
     }
 }
 
+/// Who may start a workflow and when it skips: the activation settings gh-aw adds under `on`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Activation {
+    /// The roles that may trigger it, sorted: those it names, else gh-aw's default ([`DEFAULT_ROLES`]).
+    pub roles: Vec<String>,
+    /// Whether it names its roles.
+    pub roles_declared: bool,
+    /// Every activation setting under `on` (`roles`, `reaction`, `skip-bots`, `stop-after`, …), as written.
+    pub settings: Map<String, Value>,
+}
+
+impl Activation {
+    /// The activation as extraction data: `{roles, rolesDeclared, settings}`.
+    pub fn data(&self) -> Value {
+        json!({"roles": self.roles, "rolesDeclared": self.roles_declared, "settings": self.settings})
+    }
+}
+
 /// Activation settings under `on`, as written, with `roles` always present
 /// (gh-aw's default when absent) and `rolesDeclared` saying which.
-pub fn activation(on: Option<&Value>) -> Value {
+pub fn activation(on: Option<&Value>) -> Activation {
     let settings: Map<String, Value> = match on {
         Some(Value::Object(events)) => events
             .iter()
@@ -149,7 +192,11 @@ pub fn activation(on: Option<&Value>) -> Value {
         .unwrap_or_else(|| DEFAULT_ROLES.iter().map(|role| (*role).to_owned()).collect());
     roles.sort();
     roles.dedup();
-    json!({"roles": roles, "rolesDeclared": declared.is_some(), "settings": settings})
+    Activation {
+        roles,
+        roles_declared: declared.is_some(),
+        settings,
+    }
 }
 
 #[cfg(test)]
@@ -168,7 +215,7 @@ mod tests {
             "roles": "all"
         });
         assert_eq!(
-            triggers(Some(&on)),
+            json!(triggers(Some(&on)).iter().map(Trigger::data).collect::<Vec<_>>()),
             json!([
                 {"event": "pull_request", "detail": "types: opened, labeled", "filters": {"types": ["opened", "labeled"]}},
                 {
@@ -180,14 +227,11 @@ mod tests {
                 {"event": "slash_command", "detail": "repo-ask"},
                 {"event": "workflow_dispatch"}
             ])
-            .as_array()
-            .unwrap()
-            .clone()
         );
-        let activation = activation(Some(&on));
+        let activation = activation(Some(&on)).data();
         assert_eq!(activation["roles"], json!(["all"]));
         assert_eq!(activation["settings"]["reaction"], "eyes");
-        assert_eq!(triggers(Some(&json!("daily"))), vec![json!({"event": "daily"})]);
-        assert_eq!(super::activation(None)["roles"], json!(["admin", "maintainer", "write"]));
+        assert_eq!(triggers(Some(&json!("daily")))[0].data(), json!({"event": "daily"}));
+        assert_eq!(super::activation(None).roles, ["admin", "maintainer", "write"]);
     }
 }

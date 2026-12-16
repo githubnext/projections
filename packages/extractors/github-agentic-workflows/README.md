@@ -77,14 +77,15 @@ gh-aw reached general availability recently and its front matter schema has been
 changing. The extractor is built to keep working across that churn rather than
 fail on it, and to say so:
 
-- **A pinned schema.** [`vendor/gh-aw/fields.json`](vendor/gh-aw/fields.json) is
-  the fields gh-aw's published front matter schema
+- **A pinned schema.**
+  [`agentic-workflows/vendor/gh-aw/fields.json`](../agentic-workflows/vendor/gh-aw/fields.json)
+  is the fields gh-aw's published front matter schema
   (`pkg/parser/schemas/main_workflow_schema.json`) declares at each object the
   extractor reads, at the release
-  [`vendor/gh-aw/vendor.json`](vendor/gh-aw/vendor.json) records (v1.3.0,
-  `789cc9c2`), with each safe output's default `max` as the schema documents it,
-  so a handler that sets none compares with one that does. Every extraction
-  records the release in `metadata.ghAw`.
+  [`agentic-workflows/vendor/gh-aw/vendor.json`](../agentic-workflows/vendor/gh-aw/vendor.json)
+  records (v1.3.0, `789cc9c2`), with each safe output's default `max` as the
+  schema documents it, so a handler that sets none compares with one that does.
+  Every extraction records the release in `metadata.ghAw`.
 - **Unknown fields are facts, not failures.** A field the pinned schema doesn't
   declare (a newer gh-aw's, or a typo gh-aw would reject), in the workflow or in
   any file it imports, is listed in the workflow's `data.unrecognized` with a
@@ -104,14 +105,17 @@ fail on it, and to say so:
 
 To move to a new gh-aw release:
 
-1. Change `release` and `commit` in [`scripts/schema.mjs`](scripts/schema.mjs)
-   and run `node scripts/schema.mjs` (or `--source <gh-aw checkout>` at that
-   tag); `--check` compares the committed table with the release's.
+1. Change `release` and `commit` in
+   [`agentic-workflows/scripts/schema.mjs`](../agentic-workflows/scripts/schema.mjs)
+   and run `node ../agentic-workflows/scripts/schema.mjs` (or
+   `--source <gh-aw checkout>` at that tag); `--check` compares the committed
+   table with the release's.
 2. Review gh-aw's new codemods (`pkg/cli/codemod_*.go`) and add the field
-   renames to `RENAMES` in [`src/fields.rs`](src/fields.rs).
+   renames to `RENAMES` in
+   [`agentic-workflows/src/fields.rs`](../agentic-workflows/src/fields.rs).
 3. If gh-aw changed how it hashes sources (`pkg/parser/frontmatter_hash.go`),
-   update [`src/hash.rs`](src/hash.rs), then run the corpus test below against
-   that release's checkout.
+   update [`agentic-workflows/src/hash.rs`](../agentic-workflows/src/hash.rs),
+   then run the corpus test below against that release's checkout.
 4. Build gh-aw at the tag and regenerate the fixtures:
    `go build -ldflags "-X main.version=<tag> -X main.isRelease=true" -o /tmp/gh-aw ./cmd/gh-aw`
    in a gh-aw checkout, then `node scripts/fixtures.mjs --gh-aw /tmp/gh-aw`, and
@@ -123,7 +127,8 @@ To move to a new gh-aw release:
 gh-aw writes the hashes of the source it compiled into the first line of each
 lock file (`# gh-aw-metadata: {"frontmatter_hash": …, "body_hash": …}`) and
 checks them when the workflow runs. The extractor recomputes both from the
-revision exactly as gh-aw v1.3.0 does ([`src/hash.rs`](src/hash.rs) follows
+revision exactly as gh-aw v1.3.0 does
+([`agentic-workflows/src/hash.rs`](../agentic-workflows/src/hash.rs) follows
 `pkg/parser/frontmatter_hash.go`): the front matter text, its imports' front
 matter and the template expressions the body and its imports use, then the body
 and its imports' bodies. `data.lock.status` is:

@@ -9,21 +9,31 @@ use std::collections::{BTreeMap, BTreeSet};
 /// `tools` keys that configure the others rather than enable a tool.
 const SETTINGS: &[&str] = &["timeout", "startup-timeout"];
 
-/// The capabilities gathered so far, and which import added each one the workflow itself doesn't declare.
-#[derive(Default)]
+/// What a workflow's agent can reach, from the workflow and everything it imports, and which import added each item
+/// the workflow itself doesn't declare.
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Capabilities {
-    tools: BTreeSet<String>,
-    toolsets: BTreeSet<String>,
+    /// The tools it enables (`github`, `bash`, `edit`, `web-fetch`, …), by name.
+    pub tools: BTreeSet<String>,
+    /// The GitHub tool's toolsets (`default`, `issues`, `actions`, …).
+    pub toolsets: BTreeSet<String>,
     /// `tools.github.allowed-repos`; `None` when nothing declares a guard policy.
-    repos: Option<BTreeSet<String>>,
+    pub repos: Option<BTreeSet<String>>,
     /// Allowed bash commands, `*` for any; `None` when bash isn't enabled.
-    bash: Option<BTreeSet<String>>,
-    mcp: BTreeSet<String>,
-    allowed: BTreeSet<String>,
-    blocked: BTreeSet<String>,
-    network_declared: bool,
-    github: Map<String, Value>,
-    sources: BTreeMap<String, BTreeSet<String>>,
+    pub bash: Option<BTreeSet<String>>,
+    /// The MCP servers it adds, by name.
+    pub mcp: BTreeSet<String>,
+    /// The network allowlist: domains and gh-aw's ecosystem names (`defaults`, `node`, `python`).
+    pub allowed: BTreeSet<String>,
+    /// The domains `network.blocked` blocks.
+    pub blocked: BTreeSet<String>,
+    /// Whether the workflow itself declares `network`; without it, it gets gh-aw's `defaults` ([`Capabilities::finish`]).
+    pub network_declared: bool,
+    /// The GitHub tool's settings (`readOnly`, `lockdown`, `minIntegrity`, `mode`, `allowed`), the first declared of
+    /// each.
+    pub github: Map<String, Value>,
+    /// The imports that added each item the workflow doesn't declare, by `<section>:<item>` (`network:*.sentry.io`).
+    pub sources: BTreeMap<String, BTreeSet<String>>,
 }
 
 fn strings(value: &Value) -> Vec<String> {
@@ -163,13 +173,19 @@ impl Capabilities {
         }
     }
 
-    /// The capabilities as extraction data, every list sorted. Without a
-    /// `network` of its own, a workflow gets gh-aw's `defaults`.
-    pub fn finish(mut self) -> Map<String, Value> {
+    /// The capabilities once every front matter is added: without a `network` of its own, a workflow gets gh-aw's
+    /// `defaults`.
+    pub fn finish(mut self) -> Self {
         if !self.network_declared && !self.allowed.contains("defaults") {
             self.allowed.insert("defaults".to_owned());
         }
-        let sources: Map<String, Value> = self.sources.into_iter().map(|(key, imports)| (key, json!(imports))).collect();
+        self
+    }
+
+    /// The capabilities as extraction data (`tools`, `github`, `bash`, `mcpServers`, `network` and `sources`), every
+    /// list sorted.
+    pub fn data(&self) -> Map<String, Value> {
+        let sources: Map<String, Value> = self.sources.iter().map(|(key, imports)| (key.clone(), json!(imports))).collect();
         let mut data = Map::new();
         data.insert("tools".into(), json!(self.tools));
         data.insert(

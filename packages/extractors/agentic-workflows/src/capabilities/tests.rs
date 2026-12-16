@@ -18,7 +18,7 @@ fn merges_imports_and_records_where_their_capabilities_come_from() {
         &object(json!({"network": {"allowed": ["*.sentry.io", "node"]}, "tools": {"bash": true}, "mcp-servers": {"docs": {}}})),
         Some("shared/otlp.md"),
     );
-    let data = capabilities.finish();
+    let data = capabilities.finish().data();
     assert_eq!(data["tools"], json!(["bash", "edit", "github"]));
     assert_eq!(
         data["github"],
@@ -36,7 +36,7 @@ fn merges_imports_and_records_where_their_capabilities_come_from() {
 fn defaults_apply_when_nothing_is_declared() {
     let mut capabilities = Capabilities::default();
     capabilities.add(&object(json!({"tools": {"github": null}})), None);
-    let data = capabilities.finish();
+    let data = capabilities.finish().data();
     assert_eq!(data["github"]["toolsets"], json!(["default"]));
     assert_eq!(data["network"], json!({"allowed": ["defaults"], "blocked": [], "declared": false}));
     assert_eq!(data["bash"], Value::Null);

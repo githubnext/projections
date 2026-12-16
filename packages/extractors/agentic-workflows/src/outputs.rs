@@ -3,6 +3,7 @@
 //! outputs are only staged (previewed).
 
 use serde_json::{Map, Value, json};
+use std::collections::BTreeMap;
 
 /// `safe-outputs` keys that configure every handler rather than enable one.
 const GLOBAL: &[&str] = &[
@@ -93,34 +94,100 @@ const LIMITS: &[(&str, &str)] = &[
     ("workflows", "workflows"),
 ];
 
-/// One handler: `{kind, max?, maxDeclared?, …}`, each of [`LIMITS`] it sets under its extraction name, with gh-aw's
-/// default `max` (and `maxDeclared: false`) when it sets none.
-fn handler(kind: &str, value: &Value) -> Value {
-    let mut handler = Map::new();
-    handler.insert("kind".into(), json!(kind));
+/// One safe output handler a workflow enables: what it may write, with the settings that widen or narrow it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Handler {
+    /// The handler's type, its key under `safe-outputs` (`create-issue`, `add-comment`, `dispatch-workflow`).
+    pub kind: String,
+    /// Each of its limits it sets (`max`, `target-repo`, `allowed-labels`, …), under its extraction name (`max`,
+    /// `targetRepo`, `allowedLabels`), with gh-aw's default `max` when it sets none.
+    pub limits: Map<String, Value>,
+    /// Whether its `max` is gh-aw's default, as it sets none.
+    pub max_defaulted: bool,
+}
+
+impl Handler {
+    /// The handler as extraction data: `{kind, max?, maxDeclared?, …}`, `maxDeclared` being `false` for gh-aw's default
+    /// `max`.
+    pub fn data(&self) -> Value {
+        let mut handler = self.limits.clone();
+        handler.insert("kind".into(), json!(self.kind));
+        if self.max_defaulted {
+            handler.insert("maxDeclared".into(), json!(false));
+        }
+        Value::Object(handler)
+    }
+
+    /// The workflows it starts, by name as written: a `dispatch-workflow` or `call-workflow` handler's `workflows`.
+    pub fn workflows(&self) -> Vec<String> {
+        match self.limits.get("workflows") {
+            Some(Value::String(name)) => vec![name.clone()],
+            Some(Value::Array(names)) => names.iter().filter_map(Value::as_str).map(str::to_owned).collect(),
+            _ => vec![],
+        }
+    }
+}
+
+/// One handler of `kind` set to `value`, each of [`LIMITS`] it sets under its extraction name, with gh-aw's default
+/// `max` when it sets none.
+fn handler(kind: &str, value: &Value) -> Handler {
+    let mut limits = Map::new();
     if let Some(settings) = value.as_object() {
         for (key, name) in LIMITS {
             if let Some(setting) = settings.get(*key).filter(|setting| !setting.is_null()) {
-                handler.insert((*name).into(), setting.clone());
+                limits.insert((*name).into(), setting.clone());
             }
         }
     }
-    if !handler.contains_key("max")
+    let mut max_defaulted = false;
+    if !limits.contains_key("max")
         && let Some(default) = crate::fields::default_max(kind)
     {
-        handler.insert("max".into(), default.clone());
-        handler.insert("maxDeclared".into(), json!(false));
+        limits.insert("max".into(), default.clone());
+        max_defaulted = true;
     }
-    Value::Object(handler)
+    Handler {
+        kind: kind.to_owned(),
+        limits,
+        max_defaulted,
+    }
 }
 
-/// The workflow's safe outputs: `{handlers, jobs, staged, allowedDomains}`,
-/// handlers sorted by kind; one set to `false` is off. Imports add handlers
-/// the workflow doesn't define (gh-aw allows each type once).
-pub fn outputs(front: &Map<String, Value>, imports: &[(String, Map<String, Value>)]) -> Value {
-    let mut handlers: Map<String, Value> = Map::new();
+/// What a workflow may write through gh-aw's safe outputs.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SafeOutputs {
+    /// Each handler it enables, sorted by kind; one set to `false` is off, and imports add handlers the workflow
+    /// doesn't define (gh-aw allows each type once).
+    pub handlers: Vec<Handler>,
+    /// The custom safe-output jobs, by name, of the workflow and what it imports, sorted.
+    pub jobs: Vec<String>,
+    /// Whether outputs are only staged (previewed), not written.
+    pub staged: bool,
+    /// `safe-outputs.allowed-domains`, as written (`null` when unset).
+    pub allowed_domains: Value,
+    /// The import that added each handler the workflow itself doesn't define, by kind.
+    pub sources: BTreeMap<String, String>,
+}
+
+impl SafeOutputs {
+    /// The safe outputs as extraction data: `{handlers, jobs, staged, allowedDomains, sources}`.
+    pub fn data(&self) -> Value {
+        let sources: Map<String, Value> = self.sources.iter().map(|(kind, via)| (kind.clone(), json!([via]))).collect();
+        json!({
+            "handlers": self.handlers.iter().map(Handler::data).collect::<Vec<_>>(),
+            "jobs": self.jobs,
+            "staged": self.staged,
+            "allowedDomains": self.allowed_domains,
+            "sources": sources,
+        })
+    }
+}
+
+/// The workflow's safe outputs, from its front matter and those of the files it imports (`(path, front matter)`).
+pub fn outputs(front: &Map<String, Value>, imports: &[(String, Map<String, Value>)]) -> SafeOutputs {
+    let mut handlers: BTreeMap<String, Handler> = BTreeMap::new();
     let mut jobs: Vec<String> = Vec::new();
-    let mut sources = Map::new();
+    let mut sources = BTreeMap::new();
     let declared = std::iter::once((None, front)).chain(imports.iter().map(|(path, front)| (Some(path.as_str()), front)));
     for (via, front) in declared {
         let Some(outputs) = front.get("safe-outputs").and_then(Value::as_object) else {
@@ -132,7 +199,7 @@ pub fn outputs(front: &Map<String, Value>, imports: &[(String, Map<String, Value
             }
             handlers.insert(kind.clone(), handler(kind, value));
             if let Some(via) = via {
-                sources.insert(kind.clone(), json!([via]));
+                sources.insert(kind.clone(), via.to_owned());
             }
         }
         if let Some(custom) = outputs.get("jobs").and_then(Value::as_object) {
@@ -143,13 +210,13 @@ pub fn outputs(front: &Map<String, Value>, imports: &[(String, Map<String, Value
     jobs.dedup();
     let settings = front.get("safe-outputs").and_then(Value::as_object);
     let setting = |key: &str| settings.and_then(|settings| settings.get(key)).cloned().unwrap_or(Value::Null);
-    json!({
-        "handlers": handlers.into_iter().map(|(_, handler)| handler).collect::<Vec<_>>(),
-        "jobs": jobs,
-        "staged": setting("staged") == Value::Bool(true),
-        "allowedDomains": setting("allowed-domains"),
-        "sources": sources,
-    })
+    SafeOutputs {
+        handlers: handlers.into_values().collect(),
+        jobs,
+        staged: setting("staged") == Value::Bool(true),
+        allowed_domains: setting("allowed-domains"),
+        sources,
+    }
 }
 
 #[cfg(test)]
@@ -169,7 +236,8 @@ mod tests {
         let outputs = outputs(
             front.as_object().unwrap(),
             &[("shared/a.md".into(), imported.as_object().unwrap().clone())],
-        );
+        )
+        .data();
         assert_eq!(
             outputs["handlers"],
             json!([

@@ -1543,6 +1543,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-agentic-workflows"
+version = "0.7.0-rc.4"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "regex",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-aspire"
 version = "0.7.0-rc.4"
 dependencies = [
@@ -1833,8 +1844,8 @@ version = "0.7.0-rc.4"
 dependencies = [
  "anyhow",
  "projections-engine",
+ "projections-extractor-agentic-workflows",
  "projections-extractor-sdk",
- "regex",
  "serde_json",
  "tempfile",
 ]

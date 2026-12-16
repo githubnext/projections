@@ -9,6 +9,7 @@ use anyhow::{Result, bail};
 pub struct Document {
     /// The text between the delimiters, as written (CRLF already LF).
     pub front: String,
+    /// The markdown after the front matter: the prompt.
     pub body: String,
     /// Whether the file opens with a `---` line.
     pub has_front: bool,

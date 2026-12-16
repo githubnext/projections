@@ -1,7 +1,7 @@
 //! Whether a workflow's compiled lock file is current: gh-aw writes the
 //! hashes of the source it compiled into the lock file's first line
 //! (`# gh-aw-metadata: {…}`, `pkg/workflow/compiler_yaml_header.go`), and the
-//! extractor recomputes them from the revision ([`crate::hash`]).
+//! extractor recomputes them from the revision ([`crate::hashes`]).
 
 use crate::document::Document;
 use crate::fields;
@@ -59,34 +59,98 @@ fn version(text: &str) -> Option<(u64, u64, u64)> {
     Some((parts.next()?.ok()?, parts.next()?.ok()?, parts.next()?.ok()?))
 }
 
-/// A finding: `{kind, message}`, the message prose with inline code.
+/// A finding about a workflow: `{kind, message}`, the message prose with inline code.
 pub fn finding(kind: &str, message: String) -> Value {
     json!({"kind": kind, "message": message})
 }
 
-/// The workflow's lock: `{path, status, compiler?, body?, reason?}` and its
-/// findings. `status` is `current`, `stale` (the front matter or what it
-/// imports changed since compiling, so the compiled workflow isn't what the
-/// source says), `missing` or `unverified` (no recorded hash, or gh-aw
-/// couldn't hash the source either). `body` is `changed` when only the
-/// prompt changed: gh-aw reads it when the workflow runs, so that is stale
-/// only with `on.stale-check: full`.
-pub fn lock(path: &str, document: &Document, inlined: bool, full_check: bool, read: Read) -> (Value, Vec<Value>) {
-    let lock = lock_path(path);
-    let name = lock.rsplit('/').next().unwrap_or(&lock).to_owned();
-    let Some(content) = read(&lock) else {
+/// Whether a workflow's compiled lock file is current.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LockStatus {
+    /// Compiled from the source as it is now (the prompt aside, without `on.stale-check: full`).
+    Current,
+    /// The front matter or what it imports changed since compiling (or, with `on.stale-check: full`, the prompt), so
+    /// the compiled workflow isn't what the source says.
+    Stale,
+    /// There is no lock file.
+    Missing,
+    /// Whether it is current can't be told: its header records no hash, or gh-aw couldn't hash the source either.
+    Unverified,
+}
+
+impl LockStatus {
+    /// Its name in the extraction: `current`, `stale`, `missing` or `unverified`.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            LockStatus::Current => "current",
+            LockStatus::Stale => "stale",
+            LockStatus::Missing => "missing",
+            LockStatus::Unverified => "unverified",
+        }
+    }
+}
+
+/// A workflow's lock: its compiled `.lock.yml`, whether it is current, and the findings about it.
+#[derive(Debug, Clone)]
+pub struct Lock {
+    /// The lock file's path, beside the workflow ([`lock_path`]).
+    pub path: String,
+    pub status: LockStatus,
+    /// The gh-aw release that compiled it, as its header records it.
+    pub compiler: Option<String>,
+    /// Whether only the prompt changed since compiling: gh-aw reads it when the workflow runs, so that is stale only
+    /// with `on.stale-check: full`.
+    pub body_changed: bool,
+    /// Why it is [`LockStatus::Unverified`].
+    pub reason: Option<String>,
+    /// Its findings ([`finding`]): missing, stale or unverified, or compiled by a newer gh-aw than the one known.
+    pub findings: Vec<Value>,
+}
+
+impl Lock {
+    /// The lock as extraction data: `{path, status, compiler?, body?, reason?}`, `body` being `changed` when only the
+    /// prompt changed.
+    pub fn data(&self) -> Value {
+        let mut data = json!({"path": self.path, "status": self.status.as_str()});
+        if let Some(compiler) = &self.compiler {
+            data["compiler"] = json!(compiler);
+        }
+        if self.body_changed {
+            data["body"] = json!("changed");
+        }
+        if let Some(reason) = &self.reason {
+            data["reason"] = json!(reason);
+        }
+        data
+    }
+}
+
+/// The lock of the workflow at `path`, read with `read`: whether the source hashes its header records are the ones
+/// [`crate::hashes`] computes for `document` now (with `inlined` imports), the prompt counting only with `full_check`.
+pub fn lock(path: &str, document: &Document, inlined: bool, full_check: bool, read: Read) -> Lock {
+    let file = lock_path(path);
+    let name = file.rsplit('/').next().unwrap_or(&file).to_owned();
+    let mut lock = Lock {
+        path: file,
+        status: LockStatus::Missing,
+        compiler: None,
+        body_changed: false,
+        reason: None,
+        findings: vec![],
+    };
+    let Some(content) = read(&lock.path) else {
         let message = format!("`{name}` is missing: compile the workflow with `gh aw compile`.");
-        return (json!({"path": lock, "status": "missing"}), vec![finding("lock-missing", message)]);
+        lock.findings.push(finding("lock-missing", message));
+        return lock;
     };
     let header = header(&content);
-    let mut data = json!({"path": lock});
-    let mut findings = Vec::new();
+    lock.status = LockStatus::Unverified;
     if let Some(compiler) = &header.compiler {
-        data["compiler"] = json!(compiler);
+        lock.compiler = Some(compiler.clone());
         if let (Some(compiled), Some(known)) = (version(compiler), version(fields::release()))
             && compiled > known
         {
-            findings.push(finding(
+            lock.findings.push(finding(
                 "newer-compiler",
                 format!(
                     "Compiled by gh-aw `{compiler}`, newer than `{}`, the release whose front matter this extractor knows: fields it doesn't know are listed as unrecognized.",
@@ -96,45 +160,39 @@ pub fn lock(path: &str, document: &Document, inlined: bool, full_check: bool, re
         }
     }
     let Some(recorded) = header.frontmatter else {
-        data["status"] = json!("unverified");
-        data["reason"] = json!("its header records no front matter hash");
-        findings.push(finding(
+        lock.reason = Some("its header records no front matter hash".to_owned());
+        lock.findings.push(finding(
             "lock-unverified",
             format!("Whether `{name}` is current can't be told: it records no source hash."),
         ));
-        return (data, findings);
+        return lock;
     };
     match hashes(path, document, inlined, read) {
         Err(reason) => {
-            data["status"] = json!("unverified");
-            data["reason"] = json!(reason);
-            findings.push(finding(
+            lock.findings.push(finding(
                 "lock-unverified",
                 format!("Whether `{name}` is current can't be told: {reason}."),
             ));
+            lock.reason = Some(reason);
         }
         Ok(computed) => {
-            let body_changed = header.body.as_ref().is_some_and(|body| *body != computed.body);
-            if body_changed {
-                data["body"] = json!("changed");
-            }
-            if recorded != computed.frontmatter || (body_changed && full_check) {
-                data["status"] = json!("stale");
+            lock.body_changed = header.body.as_ref().is_some_and(|body| *body != computed.body);
+            lock.status = LockStatus::Current;
+            if recorded != computed.frontmatter || (lock.body_changed && full_check) {
+                lock.status = LockStatus::Stale;
                 let what = if recorded != computed.frontmatter {
                     "its front matter or imports changed"
                 } else {
                     "its prompt changed"
                 };
-                findings.push(finding(
+                lock.findings.push(finding(
                     "lock-stale",
                     format!("`{name}` is stale: {what} since it was compiled; run `gh aw compile`."),
                 ));
-            } else {
-                data["status"] = json!("current");
             }
         }
     }
-    (data, findings)
+    lock
 }
 
 #[cfg(test)]

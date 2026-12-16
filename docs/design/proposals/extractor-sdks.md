@@ -40,7 +40,8 @@ module) under one generated contract and one conformance suite. Phase 1 is the
 .NET SDK (`net10.0`), with `dotnet-di`, `efcore-schema` and
 `dotnet-public-api`'s libraries in C#. Java (`spring-di`) is next. After that,
 demand decides (issues, discussions, contributors, trials), defaulting to the
-tier order: Ruby and Elixir (route DSLs), then Python and PHP. Go libraries for
+tier order: Ruby and Elixir (route DSLs, starting with the evaluator boundary
+[their phase](#then-by-demand) designs), then Python and PHP. Go libraries for
 configuration come only on demand. Tier 1 and 2 conventions ship alongside the
 .NET phase, built-in by built-in.
 
@@ -427,13 +428,17 @@ removed.
 
 **Tiers.** The families group into tiers an SDK passes whole: **core**
 (`protocol`, `round-trip`, `contract`, `failures`, `files`, `canonical`),
-**paths and processes**, **generated values**, **tokens**, and **decomposition**
-(`composition`, `preservation`). An SDK declares the tiers it implements in
-`.sdks/<language>.yaml`, and the runner runs those tiers' families whole, with
-core always required; a tier it doesn't declare is a gap in the concept table,
-not a list of failing cases. An SDK ships when it passes core. A built-in's
-library may live in an SDK only once that SDK passes decomposition, and paths
-and processes if the library runs tools.
+**paths and processes**, **generated values**, **tokens**, **decomposition**
+(`composition`, `preservation`) and **redaction** (`redaction`). Redaction is
+required, not optional: once #1179's `Redaction` utility ships in an SDK, as its
+migration orders them (Rust, then TypeScript, Go and Python), that SDK declares
+the tier and must pass it, and every new SDK passes it from its first release;
+until then the tier is a declared gap. An SDK declares the tiers it implements
+in `.sdks/<language>.yaml`, and the runner runs those tiers' families whole,
+with core always required; a tier it doesn't declare is a gap in the concept
+table, not a list of failing cases. An SDK ships when it passes core. A
+built-in's library may live in an SDK only once that SDK passes decomposition,
+and paths and processes if the library runs tools.
 
 **Messages are shared.** The Rust SDK's protocol errors move to the shared
 messages too, so it runs the `protocol` family whole. An SDK's own errors beyond
@@ -1156,7 +1161,10 @@ Deliverables:
   when it runs, as their users' code expects. A shared preservation harness in
   the Rust SDK's `testing` feature and in Go.
 - The gate's language adapters (Go, Rust, TypeScript), with the same output, and
-  `.sdks/` with three files.
+  `.sdks/` with four files: Rust, Go, TypeScript, and Python, whose entry names
+  the runner's module (`packages/cli/python/projections`), its driver and its
+  tiers (core and tokens) without publishing a package, so the conformance
+  runner finds it.
 - #1179's phase 1 follow-up for the other SDKs (every error a failure report),
   landing with its `failures` cases.
 
@@ -1249,8 +1257,17 @@ discussions, contributors, trials), defaulting to where tier 3 is needed (see
    Java library as `dotnet-services` does, and is removed in that release.
    `jpa-schema` keeps its Rust core; its conventions are tiers 1 and 2. Release
    assets until Maven Central is approved.
-2. **Ruby and Elixir**: libraries over upstream facts from the Rust cores of
-   `rails-routes` and `phoenix-routes`, for route DSLs that generate routes.
+2. **Ruby and Elixir**: libraries for route DSLs that generate routes. These
+   need more than one-way upstream facts. A team's routing helper is a `Method`
+   (`rails-routing`) or a `Macro` (`phoenix-routing`) that runs inside the Rust
+   evaluator and calls its scope and expansion utilities, so a Ruby or Elixir
+   pass can't do the same over a facts document after the fact. The phase starts
+   by designing that boundary: a staged contract in which the evaluator reports
+   each call it can't resolve with its scope, the library answers with the
+   routes and scopes it expands to, and the evaluator evaluates them in place.
+   Until that contract exists, tiers 1 and 2 (fixed and argument-dependent
+   macros, which run in the evaluator) cover these built-ins, and a data-driven
+   DSL stays a Rust pass on the existing `Method` and `Macro` extension points.
 3. **Python and PHP**. Python: the runner's module becomes the published package
    from the same source, for the rare `django-migrations` operation and custom
    extractors; `python-api` moves to it, and is removed in that release. PHP:

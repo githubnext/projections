@@ -58,11 +58,19 @@ Maven Central from the first release, since neither has a workable URL
 dependency and GitHub Packages needs a token to read. Our builds never consume
 our own packages from a registry ([packaging](#packaging-and-distribution)).
 
-**Meanwhile.** The Rust libraries already shipped in 0.7.0 for `dotnet-di`
-(`dotnet-services`) and `spring-di` (`spring-beans`) stay supported.
-`efcore-schema`'s Rust library
+**Rust libraries that move.** A Rust library for a code ecosystem whose library
+moves to a native SDK stays only until its replacement ships, and is removed in
+that same release with a migration note: `dotnet-services` (`dotnet-di`) in the
+.NET release, `spring-beans` (`spring-di`) in the Java one, `python-api`
+(`python-public-api`) in the Python one. No long-term support and no parallel
+maintenance: they first ship in 0.7.0, so nobody depends on them yet, we're at
+0.x, and keeping both would double the work. Until then they are marked
+provisional. `efcore-schema`'s Rust library
 ([#1185](https://github.com/githubnext/projections/pull/1185)) and
 `dotnet-public-api`'s decomposition are held until this is decided.
+Configuration-format and lockfile readers keep their Rust cores, which are their
+home under this proposal
+([libraries already shipped](#libraries-already-shipped-in-rust)).
 
 **Option B**, a transform over a built-in's finished extraction in any language,
 ships as a complement in phase 0. It sees only the output, so it can relabel and
@@ -70,10 +78,9 @@ annotate, not change what a built-in finds
 ([option B](#option-b-post-processing-in-any-language)).
 
 **For the owner to decide**: the [open questions](#open-questions), chiefly the
-facts seam for .NET, which library the built-ins run after phase 1, how long the
-retained Rust libraries stay, package names and namespaces, the .NET floor,
-registry approval, upstream facts as a contract, CEL as tier 2, and the order
-after .NET.
+facts seam for .NET, whether the held decompositions wait for phase 1, package
+names and namespaces, the .NET floor, registry approval, upstream facts as a
+contract, CEL as tier 2, and the order after .NET.
 
 ## The problem
 
@@ -591,8 +598,8 @@ extraction with the SDK's entry point.
   built-ins already are (`go-support` and `sdk-go/cmd/<id>`). The runtime crate
   is declared under `runtime`, as now.
 - **Where a library lives**: the facts seam rule above.
-- **Retained libraries**: a built-in may keep a library in a second language,
-  supported but not its reference (see below).
+- **Replaced libraries**: when a built-in's library moves to its ecosystem's
+  SDK, the Rust library it replaces is removed in the same release (see below).
 
 ### The SDK registry
 
@@ -629,24 +636,47 @@ that the test exists.
 
 ### Libraries already shipped in Rust
 
-`dotnet-services` (`dotnet-di`'s library) and `spring-beans` (`spring-di`'s)
-shipped in 0.7.0. `efcore-schema`'s Rust library,
-[#1185](https://github.com/githubnext/projections/pull/1185), and
-`dotnet-public-api`'s decomposition are held until this proposal is decided, so
-that neither ships a Rust library that phase 1 would retire. `spring-beans`
-stays the Java family's library until the Java SDK exists. The shipped ones stay
-supported:
+Three Rust libraries for code ecosystems shipped in 0.7.0 and move under the
+facts seam rule: `dotnet-services` (`dotnet-di`'s library, facts from the C#
+helper), `spring-beans` (`spring-di`'s, facts from the Java helper) and
+`python-api` (`python-public-api`'s, facts from the Python helper). `efcore`
+([#1185](https://github.com/githubnext/projections/pull/1185)) and
+`django-models` ([#1174](https://github.com/githubnext/projections/pull/1174))
+would join them if they shipped first.
 
-- `.built-ins` lists them under a new `retained` key of the built-in, each with
-  its own composition and conformance test, which the gate keeps checking.
-- They read the same facts schema as the C# library, so a shared **parity
-  fixture** (facts in, extraction out) holds both to the same output: the Rust
-  library's tests and the C# library's both run it.
-- They are maintained, not extended. A new fact reaches both, since it is in the
-  schema. A new pass or utility lands in the reference library only. Their
-  READMEs say so and point to the C# package.
-- Removing one is a breaking change for its users, so it waits at least for a
-  major release and needs the owner's decision.
+**Each stays only until its native replacement ships, and is removed in that
+same release.** There is no long-term support and no parallel maintenance:
+
+- They first ship stable in 0.7.0, so there are no real dependents yet.
+- Projections is at 0.x, where a release may change an extension's API.
+- Keeping both would double the maintenance of every fact and pass, and split
+  where teams look for the library.
+
+Until then:
+
+- Each is **provisional**: its README and crate documentation say it may move to
+  its ecosystem's SDK, so a team that builds on it knows its pass will be
+  ported.
+- `efcore-schema`'s Rust library (#1185) and `dotnet-public-api`'s decomposition
+  are **held**, so neither ships a Rust library that phase 1 would remove.
+- New built-ins for .NET, Java, Ruby and Elixir that need code conventions start
+  with an issue, as
+  [#1217](https://github.com/githubnext/projections/pull/1217)'s interim
+  guidance says.
+
+The release that removes one says so as a behavior change, with a migration
+note: the native package that replaces it, its pass and composition names beside
+the Rust ones, and its README's Extending example ported, giving the same
+extraction. The built-in's own extraction doesn't change.
+
+**Configuration-format and lockfile readers keep their Rust cores**:
+`kubernetes`, `terraform-*`, `github-actions`, `openapi`, `arm`, `tetragon`,
+`aspire` and the `*-dependencies` libraries. So do the Rust readers of source
+that other languages reach through upstream facts (`jpa`, `rails-routing`,
+`active-record`, `phoenix-routing`, `ecto`, `prisma`, `go-orm`, `django`,
+`swift-api`). That is their home under this proposal, not a stopgap.
+
+After phase 1, `dotnet-di`'s registry entry names only the C# library:
 
 ```yaml
 decomposed:
@@ -658,10 +688,6 @@ decomposed:
     runtime: [packages/extractors/dotnet-support]
     composition: DotnetServices.Defaults
     conformance: packages/extractors/sdk-dotnet/test/DotnetServices.Tests/ExtendTests.cs
-    retained:
-      - library: [packages/extractors/dotnet-services]
-        composition: defaults
-        conformance: packages/extractors/dotnet-services/tests/extend.rs
 pending: []
 ```
 
@@ -1111,7 +1137,7 @@ Deliverables:
   `tools check --only dotnet` (`dotnet format --verify-no-changes`, warnings as
   errors), a CI job with the pinned SDK restoring through the proxy.
 - Facts schemas for `dotnet-services`, `efcore` and the public API, generated
-  into the helper's writer, the C# libraries and the retained Rust libraries.
+  into the helper's writer and the C# libraries.
 - The C# libraries: `GitHubNext.Projections.Extractors.DotnetServices`,
   `.EfCore` and `.PublicApi`, each with typed facts, named passes, `Defaults`,
   `Main` (the build, the prebuilt helper in its own process, and failure
@@ -1120,8 +1146,9 @@ Deliverables:
 - The built-ins switch: each entry is its Rust crate plus a C# `Program.cs`
   composing `Defaults`, shipped prebuilt with the CLI beside the helper.
   `dotnet-public-api` leaves `pending`.
-- `dotnet-services`, and `efcore` if it has shipped, under `retained`, with
-  their parity fixtures.
+- `dotnet-services` removed in the same release, with its migration note and its
+  Extending example ported to C#. `efcore-schema` and `dotnet-public-api` become
+  composable for the first time, in C#.
 - The gate's C# adapter and `.sdks/dotnet.yaml`.
 - `publish-nuget.yml` with trusted publishing; the `.nupkg` files attached to
   the release; the release proof building an extension from those assets
@@ -1134,7 +1161,7 @@ Checks:
 - The .NET SDK passes every tier of the suite.
 - The opt-in native .NET suite gives byte-identical extractions for every
   fixture of the three built-ins, before and after.
-- The parity fixtures pass in Rust and C#.
+- The ported Extending example gives the extraction the Rust one gave.
 - The size the CLI ships grows only by the prebuilt entries, measured and
   reported against the helper's 110 KB.
 - An example extension in `examples/extractors/` builds from the release's
@@ -1169,15 +1196,16 @@ publishing and documentation. The order follows where tier 3 is needed (see
 [every built-in by tier](#what-it-says-about-the-order)) and demand from teams:
 
 1. **Java**: `spring-di`'s helper is already Java, so `spring-beans` moves to a
-   Java library as `dotnet-services` does. `jpa-schema` keeps its Rust core; its
-   conventions are tiers 1 and 2. Maven Central from the first release.
+   Java library as `dotnet-services` does, and is removed in that release.
+   `jpa-schema` keeps its Rust core; its conventions are tiers 1 and 2. Maven
+   Central from the first release.
 2. **Ruby and Elixir**: libraries over upstream facts from the Rust cores of
    `rails-routes` and `phoenix-routes`, for route DSLs that generate routes.
 3. **PHP**, for `laravel-routes` once it lands, and **Python**: the runner's
    module becomes the published package from the same source, for the rare
-   `django-migrations` operation and custom extractors. Python comes later than
-   the first ordering had it, because its built-ins' conventions are tiers 1
-   and 2.
+   `django-migrations` operation and custom extractors. `python-api` moves to
+   it, and is removed in that release. Python comes later than the first
+   ordering had it, because its built-ins' conventions are tiers 1 and 2.
 4. **Go for configuration**: Kubernetes, Terraform and Tetragon libraries over
    upstream facts, in `sdk-go`, only when a team needs a join that tiers 1 and 2
    can't express.
@@ -1200,6 +1228,9 @@ publishing and documentation. The order follows where tier 3 is needed (see
   in any language call over JSON-RPC. It's chatty, adds a process lifecycle to
   every extension, and puts the facts behind calls rather than in a document a
   test can hold.
+- **Keep shipped Rust libraries beside the native ones**, maintained but not
+  extended. It would double the work on every fact and pass for libraries nobody
+  depends on yet, at 0.x.
 - **Hooks inside the helpers**: rejected by #1185 and the decomposition design,
   and kept rejected here; the facts seam is the alternative.
 - **Off-the-shelf generators**: see
@@ -1211,32 +1242,31 @@ publishing and documentation. The order follows where tier 3 is needed (see
 1. **The facts seam for .NET.** Passes over facts in a separate process, as
    proposed, or passes over live Roslyn and EF Core objects in the helper's
    process, which sees more but compiles against the application's packages?
-2. **The reference library after phase 1.** The built-ins run the C# libraries,
-   as proposed, or stay on the Rust ones with C# beside them?
-3. **Retained Rust libraries.** Maintained but not extended, as proposed; kept
-   at parity forever; or deprecated at 1.0?
-4. **Names and namespaces.** NuGet's `GitHubNext.Projections` ID prefix
+2. **The held decompositions.** `efcore-schema` (#1185) and `dotnet-public-api`
+   stay non-composable until phase 1, as proposed, or does #1185 merge now as
+   provisional, removed with `dotnet-services`?
+3. **Names and namespaces.** NuGet's `GitHubNext.Projections` ID prefix
    reservation; Maven's namespace (`com.githubnext`, verified by DNS, or
    `io.github.githubnext`, verified by the organization); the PyPI, RubyGems and
    Hex names.
-5. **The .NET floor.** The helper targets .NET 8, whose support ended in
+4. **The .NET floor.** The helper targets .NET 8, whose support ended in
    November 2026. Keep `net8.0` for reach, or move the SDK to `net10.0`?
-6. **Registry approval.** npm publishing awaits security approval. NuGet and
+5. **Registry approval.** npm publishing awaits security approval. NuGet and
    Maven need the same approval, and accounts owned by whom?
-7. **Option B.** Ship the transform helper in phase 0 as a complement, as
+6. **Option B.** Ship the transform helper in phase 0 as a complement, as
    recommended, or hold it?
-8. **Upstream facts as a contract.** Each Rust core that offers facts publishes
+7. **Upstream facts as a contract.** Each Rust core that offers facts publishes
    a versioned facts schema, so every change to its facts becomes a contract
    change. Which cores should, and when?
-9. **Configuration tiers.** Is CEL the right tier 2, and should
+8. **Configuration tiers.** Is CEL the right tier 2, and should
    `inputs.conventions` be one shape across the configuration built-ins, with
    per-format parts such as `workloads`?
-10. **SwiftPM and Composer.** A root `Package.swift` in githubnext/projections,
-    which every Swift consumer clones whole, or a split mirror repository, as
-    Packagist needs anyway?
-11. **Typed Rust.** Generate a typed `schema` module into the Rust SDK, as
+9. **SwiftPM and Composer.** A root `Package.swift` in githubnext/projections,
+   which every Swift consumer clones whole, or a split mirror repository, as
+   Packagist needs anyway?
+10. **Typed Rust.** Generate a typed `schema` module into the Rust SDK, as
     proposed, or keep it `Value`-based?
-12. **The order after .NET.** The tier analysis puts Ruby and Elixir before
+11. **The order after .NET.** The tier analysis puts Ruby and Elixir before
     Python, against the first ordering (Java, Python, then the rest). Which
     signal decides it beyond that: issues, discussions, or the owner's call per
     ecosystem?

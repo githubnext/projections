@@ -17,14 +17,14 @@ use projections_extractor_sdk::Context;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The directory holding `file`, `""` for the project's own.
-pub(crate) fn parent(file: &str) -> &str {
+pub fn parent(file: &str) -> &str {
     file.rsplit_once('/').map_or("", |(directory, _)| directory)
 }
 
 /// The latest of several OpenRewrite runs' table directories, when they're
 /// siblings named after when each run started (`yyyy-MM-dd_HH-mm-ss-SSS`, as
 /// Maven and Gradle name them), so the greatest name is the newest run's.
-pub(crate) fn newest_run<'a>(directories: &BTreeSet<&'a str>) -> Option<&'a str> {
+pub fn newest_run<'a>(directories: &BTreeSet<&'a str>) -> Option<&'a str> {
     let siblings = parent(directories.first()?);
     directories
         .iter()
@@ -85,7 +85,7 @@ fn coverage(cx: &Context, files: &[&String], options: &Options, strict: bool) ->
 /// that covers the whole build, or, when they really are separate runs of the
 /// whole build (whose newest no longer finds anything in a module), to clean
 /// them.
-pub(crate) fn one_run_per_build(cx: &Context, found: &[&String], newest: &str, options: &Options) -> Result<()> {
+pub fn one_run_per_build(cx: &Context, found: &[&String], newest: &str, options: &Options) -> Result<()> {
     let mut by_run: BTreeMap<&str, Vec<&String>> = BTreeMap::new();
     for file in found {
         by_run.entry(parent(file)).or_default().push(file);

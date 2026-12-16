@@ -7,6 +7,7 @@ use projections_extractor_sdk::{exported_path, key, project_path, relationship};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
+/// What a source file's uses are drawn to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Detail {
     /// Sources use packages; the types and members each uses are the relationship's data.
@@ -15,7 +16,10 @@ pub enum Detail {
     Type,
 }
 
+/// How the tables are drawn: the definition's inputs, and where its project and the tables' source paths are.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Options {
+    /// `inputs.detail`.
     pub detail: Detail,
     /// Package prefixes to keep; empty keeps every package.
     pub packages: Vec<String>,
@@ -28,22 +32,50 @@ pub struct Options {
     pub root: String,
 }
 
+/// The graph the passes draw: entities and relationships by ID, and what they couldn't place.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Graph {
-    pub entities: Vec<Value>,
-    pub relationships: Vec<Value>,
-    /// Rows left out: their type is unresolved (no package), or their project matches no module.
+    pub entities: BTreeMap<String, Value>,
+    pub relationships: BTreeMap<String, Value>,
+    /// Types left out because they are unresolved (no package), by [`uses`].
     pub unattributed: BTreeSet<String>,
+    /// Build projects drawn outside the modules because they match no module directory, by [`dependencies`].
     pub unplaced: BTreeSet<String>,
+    /// Every source row's build module, before any filter, by [`uses`]: where [`dependencies`] places build projects.
+    pub modules: BTreeSet<String>,
+}
+
+impl Graph {
+    /// The module entity for `directory` (`.` for the root), added if it isn't drawn yet; its ID.
+    pub fn module(&mut self, directory: &str) -> String {
+        let id = key(&["module", directory]);
+        self.entities
+            .entry(id.clone())
+            .or_insert_with(|| json!({"id": id, "kind": "module", "label": directory}));
+        id
+    }
+
+    /// Adds `edge`, a relationship, unless one with its ID is drawn; a relationship without an ID is left out.
+    pub fn relate(&mut self, edge: Value) {
+        if let Some(id) = edge["id"].as_str() {
+            self.relationships.insert(id.to_owned(), edge);
+        }
+    }
+}
+
+/// The ID of the entity of `source`, a project-relative source file.
+pub fn source_id(source: &str) -> String {
+    key(&["source", source])
 }
 
 /// A type's binary name without type arguments or array brackets.
-fn type_name(raw: &str) -> &str {
+pub fn type_name(raw: &str) -> &str {
     let name = raw.split('<').next().unwrap_or_default().trim();
     name.trim_end_matches("[]")
 }
 
 /// The package of a fully qualified binary name (`a.b.C$D` is in `a.b`), or `None` when it has none.
-fn package_of(name: &str) -> Option<&str> {
+pub fn package_of(name: &str) -> Option<&str> {
     let outer = name.split('$').next().unwrap_or_default();
     outer
         .rsplit_once('.')
@@ -52,7 +84,7 @@ fn package_of(name: &str) -> Option<&str> {
 }
 
 /// A type's name within its package, nested types joined with `.`.
-fn simple_name(name: &str) -> String {
+pub fn simple_name(name: &str) -> String {
     let package = package_of(name).map_or(0, |package| package.len() + 1);
     name[package..].replace('$', ".")
 }
@@ -72,14 +104,14 @@ fn relative_to(project: &str, path: &str) -> String {
 /// `Path.toString()`, so a table exported on Windows separates with `\`; it's
 /// read from `options.root`, then made relative to the project. `None` for a
 /// path that leaves the repository, or names the project itself.
-pub(crate) fn project_source(options: &Options, recorded: &str) -> Option<String> {
+pub fn project_source(options: &Options, recorded: &str) -> Option<String> {
     let source = project_path(&options.root, &exported_path(recorded)).ok()?;
     let source = relative_to(&options.project, &source);
     (!source.is_empty()).then_some(source)
 }
 
 /// The build module a source file belongs to: the directory before its `src/`, `.` for the root.
-pub(crate) fn module_of(source: &str) -> &str {
+pub fn module_of(source: &str) -> &str {
     if source.starts_with("src/") {
         return ".";
     }
@@ -89,7 +121,8 @@ pub(crate) fn module_of(source: &str) -> &str {
     }
 }
 
-fn source_set(source: &str) -> &'static str {
+/// The source set of a source file: `test` under a test source directory (`src/test/`, …), else `main`.
+pub fn source_set(source: &str) -> &'static str {
     let path = format!("/{source}");
     if ["/src/test/", "/src/testFixtures/", "/src/integrationTest/", "/src/it/"]
         .iter()
@@ -101,7 +134,8 @@ fn source_set(source: &str) -> &'static str {
     }
 }
 
-fn kept(package: &str, prefixes: &[String]) -> bool {
+/// Whether `package` is one of `prefixes` or inside one; every package is, when there are none.
+pub fn kept(package: &str, prefixes: &[String]) -> bool {
     prefixes.is_empty()
         || prefixes
             .iter()
@@ -121,15 +155,19 @@ fn one_or_many(data: &mut Map<String, Value>, one: &str, many: &str, values: &BT
     }
 }
 
+/// The graph `tables` describe, as [`uses`] and then [`dependencies`] draw it.
 pub fn build(tables: &[Read], options: &Options) -> Graph {
-    let mut entities: BTreeMap<String, Value> = BTreeMap::new();
-    let mut relationships: BTreeMap<String, Value> = BTreeMap::new();
-    let mut unattributed = BTreeSet::new();
+    let mut graph = Graph::default();
+    uses(&mut graph, tables, options);
+    dependencies(&mut graph, tables, options);
+    graph
+}
 
+/// Draws each source file's uses that `TypeUses` and `MethodCalls` rows report: the source inside its build module,
+/// using the packages (or types, inside their packages) it names, with the types and members it uses.
+pub fn uses(graph: &mut Graph, tables: &[Read], options: &Options) {
     // Each source file's uses: the types it names, with the members it calls on each.
     let mut uses: BTreeMap<String, BTreeMap<String, BTreeSet<String>>> = BTreeMap::new();
-    // Every source row's module, before any filter: where build projects may be placed.
-    let mut modules: BTreeSet<String> = BTreeSet::new();
     for read in tables {
         for row in &read.rows {
             let (source, type_name, member) = match read.table {
@@ -141,12 +179,12 @@ pub fn build(tables: &[Read], options: &Options) -> Graph {
                 continue;
             };
             let source = source.as_str();
-            modules.insert(module_of(source).to_owned());
+            graph.modules.insert(module_of(source).to_owned());
             if type_name.is_empty() {
                 continue;
             }
             let Some(package) = package_of(type_name) else {
-                unattributed.insert(type_name.to_owned());
+                graph.unattributed.insert(type_name.to_owned());
                 continue;
             };
             if !kept(package, &options.packages) {
@@ -159,30 +197,18 @@ pub fn build(tables: &[Read], options: &Options) -> Graph {
         }
     }
 
-    let module = |entities: &mut BTreeMap<String, Value>, directory: &str| {
-        let id = key(&["module", directory]);
-        entities
-            .entry(id.clone())
-            .or_insert_with(|| json!({"id": id, "kind": "module", "label": directory}));
-        id
-    };
-    let contains = |relationships: &mut BTreeMap<String, Value>, from: &str, to: &str| {
-        let edge = relationship("contains", from, to);
-        relationships.insert(edge["id"].as_str().unwrap().to_owned(), edge);
-    };
-
     for (source, types) in &uses {
-        let module_id = module(&mut entities, module_of(source));
-        let source_id = key(&["source", source]);
+        let module_id = graph.module(module_of(source));
+        let source_id = source_id(source);
         let set = source_set(source);
         let label = crate::basename(source);
         let label = label.rsplit_once('.').map_or(label, |(stem, _)| stem);
-        entities.insert(
+        graph.entities.insert(
             source_id.clone(),
             json!({"id": source_id, "kind": if set == "test" { "test-source" } else { "source" }, "label": label,
                    "data": {"sourceSet": set}, "evidence": [{"kind": "file", "source": source}]}),
         );
-        contains(&mut relationships, &module_id, &source_id);
+        graph.relate(relationship("contains", &module_id, &source_id));
 
         // Per used package (or type): the types used and the members called.
         let mut targets: BTreeMap<String, (BTreeSet<String>, BTreeSet<String>)> = BTreeMap::new();
@@ -190,17 +216,19 @@ pub fn build(tables: &[Read], options: &Options) -> Graph {
             let package = package_of(name).unwrap_or_default();
             let simple = simple_name(name);
             let package_id = key(&["package", package]);
-            entities
+            graph
+                .entities
                 .entry(package_id.clone())
                 .or_insert_with(|| json!({"id": package_id, "kind": "package", "label": package}));
             let target = match options.detail {
                 Detail::Package => package_id,
                 Detail::Type => {
                     let type_id = key(&["type", name]);
-                    entities
+                    graph
+                        .entities
                         .entry(type_id.clone())
                         .or_insert_with(|| json!({"id": type_id, "kind": "type", "label": simple, "data": {"qualifiedName": name}}));
-                    contains(&mut relationships, &package_id, &type_id);
+                    graph.relate(relationship("contains", &package_id, &type_id));
                     type_id
                 }
             };
@@ -225,18 +253,22 @@ pub fn build(tables: &[Read], options: &Options) -> Graph {
             if !data.is_empty() {
                 edge["data"] = Value::Object(data);
             }
-            relationships.insert(edge["id"].as_str().unwrap().to_owned(), edge);
+            graph.relate(edge);
         }
     }
+}
 
-    // Dependencies, per build project.
+/// Draws each build project's dependencies that `DependenciesInUse` rows report: the project inside the module
+/// `options.projects` maps it to (else the one module directory named after it), depending on each artifact, with the
+/// versions and scopes it resolves.
+pub fn dependencies(graph: &mut Graph, tables: &[Read], options: &Options) {
     let dependency_rows: Vec<&Vec<String>> = tables
         .iter()
         .filter(|read| read.table == Table::DependenciesInUse)
         .flat_map(|read| &read.rows)
         .collect();
     let project_names: BTreeSet<&str> = dependency_rows.iter().map(|row| row[0].as_str()).collect();
-    let mut unplaced = BTreeSet::new();
+    let modules = graph.modules.clone();
     let place = |name: &str| -> Option<String> {
         if let Some(directory) = options.projects.get(name) {
             return Some(directory.trim_start_matches("./").trim_end_matches('/').to_owned())
@@ -272,20 +304,22 @@ pub fn build(tables: &[Read], options: &Options) -> Graph {
     }
     for ((project, group, artifact), (project_versions, scopes)) in dependencies {
         let project_id = key(&["project", project]);
-        if !entities.contains_key(&project_id) {
-            entities.insert(project_id.clone(), json!({"id": project_id, "kind": "project", "label": project}));
+        if !graph.entities.contains_key(&project_id) {
+            graph
+                .entities
+                .insert(project_id.clone(), json!({"id": project_id, "kind": "project", "label": project}));
             match place(project) {
                 Some(directory) => {
-                    let module_id = module(&mut entities, &directory);
-                    contains(&mut relationships, &module_id, &project_id);
+                    let module_id = graph.module(&directory);
+                    graph.relate(relationship("contains", &module_id, &project_id));
                 }
                 None => {
-                    unplaced.insert(project.to_owned());
+                    graph.unplaced.insert(project.to_owned());
                 }
             }
         }
         let artifact_id = key(&["artifact", &group, &artifact]);
-        entities.entry(artifact_id.clone()).or_insert_with(|| {
+        graph.entities.entry(artifact_id.clone()).or_insert_with(|| {
             let mut data = Map::new();
             if let Some(versions) = versions.get(&(group.clone(), artifact.clone())) {
                 one_or_many(&mut data, "version", "versions", versions);
@@ -297,14 +331,7 @@ pub fn build(tables: &[Read], options: &Options) -> Graph {
         one_or_many(&mut data, "version", "versions", &project_versions);
         one_or_many(&mut data, "scope", "scopes", &scopes);
         edge["data"] = Value::Object(data);
-        relationships.insert(edge["id"].as_str().unwrap().to_owned(), edge);
-    }
-
-    Graph {
-        entities: entities.into_values().collect(),
-        relationships: relationships.into_values().collect(),
-        unattributed,
-        unplaced,
+        graph.relate(edge);
     }
 }
 
@@ -364,7 +391,7 @@ mod tests {
         let contains = |from: &str, to: &str| {
             graph
                 .relationships
-                .iter()
+                .values()
                 .any(|r| r["kind"] == "contains" && r["from"] == from && r["to"] == to)
         };
         assert!(contains("module:app", "project:app"));
@@ -397,7 +424,7 @@ mod tests {
         let placed = |graph: &Graph| {
             graph
                 .relationships
-                .iter()
+                .values()
                 .filter(|r| r["kind"] == "contains" && r["to"] == "project:core")
                 .map(|r| r["from"].as_str().unwrap().to_owned())
                 .collect::<Vec<_>>()
@@ -429,14 +456,14 @@ mod tests {
             root: String::new(),
         };
         let graph = build(&tables, &options);
-        let entity = |id: &str| graph.entities.iter().find(|e| e["id"] == id).unwrap_or_else(|| panic!("no {id}"));
+        let entity = |id: &str| graph.entities.values().find(|e| e["id"] == id).unwrap_or_else(|| panic!("no {id}"));
         let source = entity("source:core%2Fsrc%2Ftest%2Fjava%2Fa%2FClockTest.java");
         assert_eq!(source["kind"], "test-source");
         assert_eq!(source["label"], "ClockTest");
-        assert!(graph.entities.iter().any(|e| e["id"] == "module:core"));
+        assert!(graph.entities.values().any(|e| e["id"] == "module:core"));
         let artifact = entity("artifact:org.example:bom-managed");
         assert_eq!(artifact["data"], json!({}));
-        let edge = graph.relationships.iter().find(|r| r["kind"] == "depends-on").unwrap();
+        let edge = graph.relationships.values().find(|r| r["kind"] == "depends-on").unwrap();
         assert_eq!(edge["data"], json!({"scope": "test"}));
     }
 }

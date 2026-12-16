@@ -1973,10 +1973,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-openrewrite"
+version = "0.7.0-rc.4"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-openrewrite-data-tables"
 version = "0.7.0-rc.4"
 dependencies = [
  "anyhow",
+ "projections-extractor-openrewrite",
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",

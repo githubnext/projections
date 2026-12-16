@@ -1,13 +1,15 @@
 # Proposal: an extractor SDK for every ecosystem
 
-Status: **proposed**. Nothing here is implemented. This proposal designs the
+Status: **proposed; the owner's decisions are recorded** (see
+[decided](#decided)). Nothing here is implemented. This proposal designs the
 infrastructure for publishing an extractor SDK per language, in order: the one
 contract they share, what is generated from it and what is written by hand, one
 conformance suite, packaging per ecosystem, the changes to the decomposition
 rule and its gate, conventions in three tiers (declarative inputs, CEL hooks and
 code) with every built-in classified by the tiers it needs, what this means for
-built-ins that read configuration rather than a programming language, a
-language-neutral post-processing alternative, and the order of work.
+built-ins that read configuration rather than a programming language, and the
+order of work. A language-neutral post-processing alternative is described and
+deferred.
 
 ## Decision summary
 
@@ -18,45 +20,53 @@ typed facts and draws nothing; the library reads the facts, in its own process,
 and composes passes over them ([the facts seam](#the-facts-seam)). A built-in
 whose core reads files without the ecosystem's toolchain (configuration formats,
 dependency lockfiles, the Ruby, Elixir and JPA readers) keeps its core in Rust;
-other SDKs reach its facts as upstream facts. TypeScript and Go built-ins keep
-their libraries in their own SDKs, as now.
+other SDKs reach its facts as upstream facts, on demand. TypeScript and Go
+built-ins keep their libraries in their own SDKs, as now. After phase 1 the .NET
+built-ins run the C# libraries; there are no in-process hooks.
 
 **Most conventions need no code.** Conventions come in
 [three tiers](#conventions-in-three-tiers): declarative `inputs.conventions`,
 CEL hooks for computed cases (the interpreter comparators and rules already
-use), and code as the deep fallback. Tiers 1 and 2 need no `--trust` and no SDK
-in the team's language, and each builds a pass the code library also exports. Of
-46 built-ins, 37 need only tiers 1 and 2, two need none, and seven need code
-regularly: the four dependency injection built-ins, `go-request-flows`,
-`rails-routes` and `phoenix-routes`
+use), and code as the deep fallback. There is one `inputs.conventions` shape,
+with shared sections and per-format ones. Tiers 1 and 2 need no `--trust` and no
+SDK in the team's language, and each builds a pass the code library also
+exports. Of 46 built-ins, 37 need only tiers 1 and 2, two need none, and seven
+need code regularly: the four dependency injection built-ins,
+`go-request-flows`, `rails-routes` and `phoenix-routes`
 ([every built-in by tier](#every-built-in-by-tier)).
 
 **SDK order.** Phase 0 puts the three SDKs we have (and the runner's Python
 module) under one generated contract and one conformance suite. Phase 1 is the
-.NET SDK, with `dotnet-di`, `efcore-schema` and `dotnet-public-api`'s libraries
-in C#. Then Java (`spring-di`), then Ruby and Elixir (route DSLs), then PHP and
-Python; Go libraries for configuration only on demand. Tier 1 and 2 conventions
-ship alongside phase 1, built-in by built-in.
+.NET SDK (`net10.0`), with `dotnet-di`, `efcore-schema` and
+`dotnet-public-api`'s libraries in C#. Java (`spring-di`) is next. After that,
+demand decides (issues, discussions, contributors, trials), defaulting to the
+tier order: Ruby and Elixir (route DSLs), then Python and PHP. Go libraries for
+configuration come only on demand. Tier 1 and 2 conventions ship alongside the
+.NET phase, built-in by built-in.
 
 **Generated from one source** (the published JSON Schemas, plus a new `sdk.ts`
 contract for what isn't a schema), by our own generator in `tools/sdkgen/`:
 protocol types, domain data types, constants and limits, the diagnostics
 envelope's codes, token weights, shared messages, facts schemas and the concept
-table. Each runtime and every ecosystem library stays hand-written. quicktype,
-measured on our schemas, drops the `if`/`then` refinements and fails for Python
-and Java ([why our own](#our-generator-or-an-off-the-shelf-one)).
+table. The Rust SDK gains a typed `schema` module, adopted incrementally by new
+or touched built-ins. Each runtime and every ecosystem library stays
+hand-written. quicktype, measured on our schemas, drops the `if`/`then`
+refinements and fails for Python and Java
+([why our own](#our-generator-or-an-off-the-shelf-one)).
 
 **One conformance suite**: shared fixtures and expected outputs in
 `packages/schemas/fixtures/sdk/`, one runner, a small driver per SDK, gaps
 declared in one file, seeded from `sdk-go`'s `conformance_test.go` and
 `drift_test.go` ([the suite](#one-conformance-suite)).
 
-**Packaging**: every package at the CLI's version, in lockstep. Git tags or
-release assets first where an ecosystem resolves them (npm, Go, Cargo, PyPI,
-RubyGems, Hex, Composer, SwiftPM with a root `Package.swift`); nuget.org and
-Maven Central from the first release, since neither has a workable URL
-dependency and GitHub Packages needs a token to read. Our builds never consume
-our own packages from a registry ([packaging](#packaging-and-distribution)).
+**Packaging**: every package at the CLI's version, in lockstep, named
+`GitHubNext.Projections.*` (NuGet), `com.githubnext.projections:<artifact>`
+(Maven), `githubnext-projections` (PyPI, RubyGems) and `githubnext_projections`
+(Hex). Registry ownership and approval are deferred, so every SDK ships through
+release assets and Git tags until then, npm included. Swift and PHP ship from
+mirror repositories (`githubnext/projections-swift`, `-php`), synced by the
+Release workflow, built only when each SDK starts. Our builds never consume our
+own packages from a registry ([packaging](#packaging-and-distribution)).
 
 **Rust libraries that move.** A Rust library for a code ecosystem whose library
 moves to a native SDK stays only until its replacement ships, and is removed in
@@ -67,20 +77,18 @@ maintenance: they first ship in 0.7.0, so nobody depends on them yet, we're at
 0.x, and keeping both would double the work. Until then they are marked
 provisional. `efcore-schema`'s Rust library
 ([#1185](https://github.com/githubnext/projections/pull/1185)) and
-`dotnet-public-api`'s decomposition are held until this is decided.
-Configuration-format and lockfile readers keep their Rust cores, which are their
-home under this proposal
+`dotnet-public-api`'s decomposition are held until phase 1, with no provisional
+merge. Configuration-format and lockfile readers keep their Rust cores, which
+are their home under this proposal
 ([libraries already shipped](#libraries-already-shipped-in-rust)).
 
 **Option B**, a transform over a built-in's finished extraction in any language,
-ships as a complement in phase 0. It sees only the output, so it can relabel and
-annotate, not change what a built-in finds
-([option B](#option-b-post-processing-in-any-language)).
+is **held**, to avoid too many ways to do the same thing. It is revisited only
+on a demonstrated gap ([option B](#option-b-post-processing-in-any-language)).
 
-**For the owner to decide**: the [open questions](#open-questions), chiefly the
-facts seam for .NET, whether the held decompositions wait for phase 1, package
-names and namespaces, the .NET floor, registry approval, upstream facts as a
-contract, CEL as tier 2, and the order after .NET.
+**Decided**: every open question, recorded in [decided](#decided). One
+consequence is left for the owner: the `net10.0` SDK means the .NET built-ins'
+C# entries need a .NET 10 runtime ([open questions](#open-questions)).
 
 ## The problem
 
@@ -456,30 +464,35 @@ still read (see [lenient decoding](#the-rule)).
 
 ### Per ecosystem
 
-Each ecosystem starts with what works without a registry account, then moves to
-its registry. NuGet and Maven have no workable dependency-by-URL path, so they
-go to their registries from their first release.
+Registry ownership and approval are deferred: the owner is settling them, and
+not this week. Until then every SDK ships through release assets and Git tags,
+npm included, and each `publish-<registry>.yml` stays inert. NuGet and Maven
+have no workable dependency-by-URL path, so their interim channel is a release
+asset that a team adds as a local source: clumsier for CI caches and teams, and
+the reason they move to their registries first once approval comes.
 
-| Ecosystem | Package                                                                    | First channel                                                                                                                                                | Registry                                                                                                                            |
-| --------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| npm       | `@githubnext/projections-sdk` (today)                                      | the release asset tarball, by URL (today)                                                                                                                    | npmjs.com: `publish-npm.yml` exists and awaits security approval                                                                    |
-| Go        | `github.com/githubnext/projections/packages/extractors/sdk-go` (today)     | the subdirectory tag (today)                                                                                                                                 | proxy.golang.org, automatically; `tag-go-module.yml` records each version in the checksum database                                  |
-| Cargo     | `projections-extractor-sdk` and the library crates (today)                 | `git` and `tag` (today)                                                                                                                                      | crates.io, with trusted publishing, once wanted: every dependency must be published first, the Engine and token crates included     |
-| PyPI      | a distribution such as `githubnext-projections`, imported as `projections` | the runner's module on `PYTHONPATH` (today), plus a wheel attached to the release and `git+https://…@v<version>#subdirectory=packages/extractors/sdk-python` | PyPI, with trusted publishing                                                                                                       |
-| RubyGems  | a gem such as `githubnext-projections`                                     | Bundler's `git:` with `tag:` and `glob: "packages/extractors/sdk-ruby/*.gemspec"`                                                                            | rubygems.org, with trusted publishing                                                                                               |
-| Hex       | a package such as `projections`                                            | Mix's `git:` with `tag:` and `sparse: "packages/extractors/sdk-elixir"`                                                                                      | hex.pm, with an API key in a release environment                                                                                    |
-| Composer  | `githubnext/projections-sdk`                                               | a `package` repository whose `dist` is a zip attached to the release                                                                                         | Packagist reads `composer.json` at a repository's root only: a read-only mirror repository, split from the subdirectory per release |
-| SwiftPM   | a library product `Projections`                                            | a root `Package.swift` in githubnext/projections, so `.package(url:, from: "0.7.0")` resolves its tags; it clones the whole repository                       | none: SwiftPM resolves Git; the Swift Package Index only indexes                                                                    |
-| NuGet     | `GitHubNext.Projections.Extractor` and one package per library             | none workable: a `.nupkg` downloaded into a local folder source works for a trial, not for CI caches or a team                                               | **nuget.org from the first release**, with trusted publishing (OIDC); the `.nupkg` is attached to the release too                   |
-| Maven     | `<namespace>:projections-extractor` and one artifact per library           | none workable                                                                                                                                                | **Maven Central from the first release**: a verified namespace, GPG-signed artifacts, sources and javadoc jars, a Portal token      |
+| Ecosystem | Package                                                                                                            | First channel                                                                                                                                                     | Registry                                                                                                                                                                 |
+| --------- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| npm       | `@githubnext/projections-sdk` (today)                                                                              | the release asset tarball, by URL (today)                                                                                                                         | npmjs.com: `publish-npm.yml` exists and awaits security approval                                                                                                         |
+| Go        | `github.com/githubnext/projections/packages/extractors/sdk-go` (today)                                             | the subdirectory tag (today)                                                                                                                                      | proxy.golang.org, automatically; `tag-go-module.yml` records each version in the checksum database                                                                       |
+| Cargo     | `projections-extractor-sdk` and the library crates (today)                                                         | `git` and `tag` (today)                                                                                                                                           | crates.io, with trusted publishing, once wanted: every dependency must be published first, the Engine and token crates included                                          |
+| PyPI      | `githubnext-projections`, imported as `projections`                                                                | the runner's module on `PYTHONPATH` (today), plus a wheel attached to the release and `git+https://…@v<version>#subdirectory=packages/extractors/sdk-python`      | PyPI, with trusted publishing                                                                                                                                            |
+| RubyGems  | `githubnext-projections`                                                                                           | Bundler's `git:` with `tag:` and `glob: "packages/extractors/sdk-ruby/*.gemspec"`                                                                                 | rubygems.org, with trusted publishing                                                                                                                                    |
+| Hex       | `githubnext_projections`                                                                                           | Mix's `git:` with `tag:` and `sparse: "packages/extractors/sdk-elixir"`                                                                                           | hex.pm, with an API key in a release environment                                                                                                                         |
+| Composer  | `githubnext/projections-php`                                                                                       | the mirror repository `githubnext/projections-php`, synced from the subdirectory by the Release workflow, by its tags                                             | Packagist, which reads `composer.json` at a repository's root, from the mirror                                                                                           |
+| SwiftPM   | a library product `Projections`                                                                                    | the mirror repository `githubnext/projections-swift`, synced by the Release workflow, with `Package.swift` at its root; `.package(url:, from:)` resolves its tags | none: SwiftPM resolves Git; the Swift Package Index only indexes                                                                                                         |
+| NuGet     | `GitHubNext.Projections.Extractor` and one package per library, under the reserved `GitHubNext.Projections` prefix | the `.nupkg` files attached to the release, added as a local folder source                                                                                        | nuget.org once approved, first, with trusted publishing (OIDC)                                                                                                           |
+| Maven     | `com.githubnext.projections:extractor` and one artifact per library                                                | the artifacts attached to the release, as a file repository                                                                                                       | Maven Central once approved, first: the `com.githubnext` namespace verified by DNS TXT on githubnext.com, GPG-signed artifacts, sources and javadoc jars, a Portal token |
 
 GitHub Packages isn't a channel: it needs authentication even to read public
 packages, so a team couldn't add a dependency without a token.
 
 Each registry gets a `publish-<registry>.yml`, dispatched by the release at its
 tag after approval and inert until configured, as `publish-npm.yml` is, so its
-trusted publishing policy names one workflow. Every package is also attached to
-the GitHub release with a `.sha256`, so the release's attestation covers it.
+trusted publishing policy names one workflow. The mirror repositories are
+created only when the Swift or PHP SDK starts; until then nothing syncs. Every
+package is also attached to the GitHub release with a `.sha256`, so the
+release's attestation covers it.
 
 ### Consumption in our own builds
 
@@ -538,8 +551,10 @@ without the ecosystem's toolchain (`jpa`, `rails-routing`, `ecto`, `prisma`)
 keeps that core in Rust, and other SDKs reach its facts as **upstream facts**: a
 definition names the built-in under `extractor.upstream` as it does today, asks
 for its facts rather than its extraction, and the runner runs the same core,
-under the same trust and scope, and passes the facts in the request. This
-extends [upstream extractions](../extractor-composition.md) and keeps
+under the same trust and scope, and passes the facts in the request. Upstream
+facts are on demand: a core publishes a facts schema only when a library in
+another SDK needs it, since each schema is a contract to keep. This extends
+[upstream extractions](../extractor-composition.md) and keeps
 [the invariant](../../../CONTRIBUTING.md#invariants): the facts are of the
 commit being projected. Porting a large Rust parser into every language is
 rejected; see [alternatives](#alternatives-considered).
@@ -580,7 +595,7 @@ the built assembly directly, with the repository's own .NET:
 {
   "id": "services",
   "extractor": {
-    "command": ["dotnet", "tools/Larkspur.Projections/bin/Release/net8.0/Larkspur.Projections.dll"],
+    "command": ["dotnet", "tools/Larkspur.Projections/bin/Release/net10.0/Larkspur.Projections.dll"],
     "sources": ["tools/Larkspur.Projections"]
   },
   "renderer": "dependency-injection",
@@ -747,11 +762,14 @@ the hand-written pass it builds give the same extraction. Conventions and hooks
 are part of the definition, so its digest covers them, and the rules
 interpreter's identity joins the cache key, as it does for comparator files.
 
-A convention vocabulary is shared where built-ins share a model. Tetragon's
-`WorkloadKind` and Kubernetes' workloads are the same convention (a kind and
-where its pod template is), so both built-ins read the same `workloads` schema;
-the database schema built-ins share `naming`, and the public API built-ins share
-`exclude` and `mark`.
+There is one `inputs.conventions` shape across built-ins: shared sections
+(`fields`, `groups`, `references`, `exclude`, `mark`) mean the same everywhere,
+and per-format sections (`workloads`, `naming`, `macros`) belong to the
+built-ins whose model has them. A convention vocabulary is shared where
+built-ins share a model. Tetragon's `WorkloadKind` and Kubernetes' workloads are
+the same convention (a kind and where its pod template is), so both built-ins
+read the same `workloads` schema; the database schema built-ins share `naming`,
+and the public API built-ins share `exclude` and `mark`.
 
 ## Built-ins that read configuration
 
@@ -887,7 +905,8 @@ extraction. For configuration that's enough to relabel, group and add data the
 built-in already copied, but not to make a `Rollout` a workload: the built-in
 never looked inside it, so its references to ConfigMaps and Secrets were never
 drawn and aren't in the output. Tiers 1 and 2 do that without code, so option B
-matters less for configuration than for languages.
+matters less for configuration than for languages, which is part of why it is
+held.
 
 ## Every built-in by tier
 
@@ -1044,9 +1063,14 @@ What that means for the SDKs:
 
 ## Option B: post-processing in any language
 
-The owner is still weighing an alternative, or a complement, to per-language
-libraries: a transform that runs over a built-in's finished extraction, in any
-language, typed by our schemas.
+Status: **held.** The owner wants to avoid too many ways to do the same thing,
+so it isn't in any phase, and it's revisited only on a demonstrated gap: a
+convention tiers 1 and 2 can't express, for a team whose language has no SDK.
+The design is kept here for that day.
+
+An alternative, or a complement, to per-language libraries: a transform that
+runs over a built-in's finished extraction, in any language, typed by our
+schemas.
 
 ### How it works
 
@@ -1057,7 +1081,7 @@ Most of it exists. A custom extractor can already name built-ins under
 - **A transform helper in every SDK**: `Transform(upstream, func)` reads the
   named upstream extraction as the generated domain type, calls the team's
   function and writes the result. It needs only the SDK's core tier and the
-  generated types, so it arrives in every SDK with phase 0.
+  generated types, so it could arrive in any SDK after phase 0.
 - **A preservation check for transforms**, the `preservation` family run against
   the upstream extraction: every item keeps its ID; changes are limited to what
   the transform declares (labels, data fields, added items in its own
@@ -1094,12 +1118,11 @@ transform("schema", mark_pci)
 - **Trust.** It is a custom extractor, so it needs `--trust`, which tiers 1 and
   2 of [conventions](#conventions-in-three-tiers) don't.
 
-### Recommendation
+### If it is revisited
 
-Ship it as a complement in phase 0, since it costs a helper and a check on top
-of the generated types, and document it for annotation-style conventions. Keep
-per-language libraries for conventions that change what a built-in finds, which
-is what decomposition exists for.
+It would be a complement for annotation-style conventions, costing a helper and
+a check on top of the generated types. Per-language libraries stay the way to
+change what a built-in finds, which is what decomposition exists for.
 
 ## Order of work
 
@@ -1119,8 +1142,9 @@ Deliverables:
   TypeScript, registered in `generated.ts` (`needs: []`, `fix: true`), replacing
   `token-weights.mjs`. Go's protocol types become generated, keeping their
   names; their methods stay hand-written in other files. The Rust SDK gains a
-  generated, typed `schema` module beside its `Value` API, without breaking it.
-  The concept table in the extractor contract is generated.
+  generated, typed `schema` module beside its `Value` API, without breaking it,
+  adopted incrementally: new or touched built-ins use it, with no migration of
+  the rest at once. The concept table in the extractor contract is generated.
 - The conformance suite: the families, `gaps.json`, the driver protocol, drivers
   for Rust, Go, TypeScript and Python, and `tools test sdk-conformance` in CI.
   `drift_test.go` is replaced by the `round-trip` and `contract` families;
@@ -1135,7 +1159,6 @@ Deliverables:
   `.sdks/` with three files.
 - #1179's phase 1 follow-up for the other SDKs (every error a failure report),
   landing with its `failures` cases.
-- Option B's transform helper and preservation check.
 
 Checks:
 
@@ -1155,8 +1178,9 @@ Deliverables:
 
 - `packages/extractors/sdk-dotnet/`: `GitHubNext.Projections.Extractor` (core,
   paths and processes, generated values, tokens, decomposition) and
-  `GitHubNext.Projections.Extractor.Testing`, targeting the helper's floor, with
-  the BCL alone; its C# emitter in `tools/sdkgen`; its conformance driver.
+  `GitHubNext.Projections.Extractor.Testing`, targeting `net10.0`, with the BCL
+  alone (the helper keeps whatever target it needs to load older applications);
+  its C# emitter in `tools/sdkgen`; its conformance driver.
 - `tools` support: a .NET unit in the package map, `tools test`,
   `tools check --only dotnet` (`dotnet format --verify-no-changes`, warnings as
   errors), a CI job with the pinned SDK restoring through the proxy.
@@ -1174,9 +1198,9 @@ Deliverables:
   Extending example ported to C#. `efcore-schema` and `dotnet-public-api` become
   composable for the first time, in C#.
 - The gate's C# adapter and `.sdks/dotnet.yaml`.
-- `publish-nuget.yml` with trusted publishing; the `.nupkg` files attached to
-  the release; the release proof building an extension from those assets
-  offline.
+- The `.nupkg` files attached to the release, and the release proof building an
+  extension from those assets offline; `publish-nuget.yml` with trusted
+  publishing, inert until registry approval.
 - A C# column in the concept table, a "Write an extractor in C#" guide and a
   `projections init` C# starter, beside the Go, Node, Python and Swift ones.
 
@@ -1191,18 +1215,19 @@ Checks:
 - An example extension in `examples/extractors/` builds from the release's
   `.nupkg` with no network.
 
-### Conventions, beside phase 1
+### Conventions, beside the .NET phase
 
 Tiers 1 and 2 need no SDK, and
 [37 of 46 built-ins](#what-it-says-about-the-order) need nothing more, so they
-ship alongside phase 1, a built-in at a time, in its own library:
+ship alongside the .NET phase, a built-in at a time, in its own library:
 
 - the rules interpreter callable from extractors, with an `extractor` CEL
   environment per built-in (`object`, `namespace` and helpers such as `objectId`
   for Kubernetes);
-- per built-in, its `inputs.conventions` schema, published with the schemas, and
-  the passes its conventions build, each with an equivalence test against the
-  hand-written pass;
+- the one `inputs.conventions` shape, its shared sections and, per built-in, its
+  per-format sections, published with the schemas, and the passes its
+  conventions build, each with an equivalence test against the hand-written
+  pass;
 - shared vocabularies first: Kubernetes and Tetragon `workloads`, database
   `naming`, public API `exclude` and `mark`;
 - each built-in's README gains a "Conventions" section before `## Extending`, so
@@ -1216,25 +1241,26 @@ requires `--trust`.
 
 Each later SDK repeats phase 1's list: the core and driver, `tools` support, a
 CI job, facts schemas, its libraries, the gate adapter, `.sdks/<language>.yaml`,
-publishing and documentation. The order follows where tier 3 is needed (see
-[every built-in by tier](#what-it-says-about-the-order)) and demand from teams:
+publishing and documentation. Java is next. After it, demand decides (issues,
+discussions, contributors, trials), defaulting to where tier 3 is needed (see
+[every built-in by tier](#what-it-says-about-the-order)):
 
 1. **Java**: `spring-di`'s helper is already Java, so `spring-beans` moves to a
    Java library as `dotnet-services` does, and is removed in that release.
-   `jpa-schema` keeps its Rust core; its conventions are tiers 1 and 2. Maven
-   Central from the first release.
+   `jpa-schema` keeps its Rust core; its conventions are tiers 1 and 2. Release
+   assets until Maven Central is approved.
 2. **Ruby and Elixir**: libraries over upstream facts from the Rust cores of
    `rails-routes` and `phoenix-routes`, for route DSLs that generate routes.
-3. **PHP**, for `laravel-routes` once it lands, and **Python**: the runner's
-   module becomes the published package from the same source, for the rare
-   `django-migrations` operation and custom extractors. `python-api` moves to
-   it, and is removed in that release. Python comes later than the first
-   ordering had it, because its built-ins' conventions are tiers 1 and 2.
+3. **Python and PHP**. Python: the runner's module becomes the published package
+   from the same source, for the rare `django-migrations` operation and custom
+   extractors; `python-api` moves to it, and is removed in that release. PHP:
+   for `laravel-routes` once it lands, from its mirror repository.
 4. **Go for configuration**: Kubernetes, Terraform and Tetragon libraries over
    upstream facts, in `sdk-go`, only when a team needs a join that tiers 1 and 2
    can't express.
 5. **Swift**: its built-ins' conventions are tier 1; an SDK only for custom
-   extractors, whose `projections init` starter speaks the protocol today.
+   extractors, whose `projections init` starter speaks the protocol today, from
+   its mirror repository.
 
 ## Alternatives considered
 
@@ -1261,36 +1287,50 @@ publishing and documentation. The order follows where tier 3 is needed (see
   [our generator or an off-the-shelf one](#our-generator-or-an-off-the-shelf-one).
 - **GitHub Packages for NuGet and Maven**: it needs authentication to read.
 
+## Decided
+
+The owner's decisions on the first revision's open questions:
+
+1. **The facts seam for .NET: passes over typed facts in a separate process.**
+   No in-process hooks over live Roslyn or EF Core objects.
+2. **The built-ins run the C# libraries after phase 1.**
+3. **Shipped Rust libraries** for code ecosystems are removed in the release
+   that ships their native replacement
+   ([libraries already shipped](#libraries-already-shipped-in-rust)).
+4. **The held decompositions** (`efcore-schema`,
+   [#1185](https://github.com/githubnext/projections/pull/1185), and
+   `dotnet-public-api`) stay held until phase 1, with no provisional merge.
+5. **Names.** NuGet: reserve the `GitHubNext.Projections` prefix. Maven:
+   `com.githubnext`, verified by DNS TXT on githubnext.com, so artifacts are
+   `com.githubnext.projections:<artifact>`. PyPI and RubyGems:
+   `githubnext-projections`. Hex: `githubnext_projections`.
+6. **The .NET floor.** The SDK targets `net10.0`. The helper keeps whatever
+   target it needs to load older applications.
+7. **Registry ownership and approval: deferred.** SDKs ship through release
+   assets and Git tags until then, and npm waits too.
+8. **Option B: held**, to avoid too many ways to do the same thing. It is out of
+   phase 0 and revisited only on a demonstrated gap.
+9. **Upstream facts: on demand.** A core publishes a facts schema only when a
+   library in another SDK needs it.
+10. **Configuration tiers.** CEL is tier 2, and there is one
+    `inputs.conventions` shape with per-format sections.
+11. **SwiftPM and Composer: mirror repositories**,
+    `githubnext/projections-swift` and `githubnext/projections-php`, synced by
+    the Release workflow, built only when each SDK starts.
+12. **Typed Rust.** Generate the typed `schema` module and adopt it
+    incrementally: new or touched built-ins use it; no migration all at once.
+13. **The order after .NET.** Java is next. After it, demand decides (issues,
+    discussions, contributors, trials), defaulting to the tier order: Ruby and
+    Elixir, then Python and PHP. Tiers 1 and 2 ship alongside the .NET phase.
+
 ## Open questions
 
-1. **The facts seam for .NET.** Passes over facts in a separate process, as
-   proposed, or passes over live Roslyn and EF Core objects in the helper's
-   process, which sees more but compiles against the application's packages?
-2. **The held decompositions.** `efcore-schema` (#1185) and `dotnet-public-api`
-   stay non-composable until phase 1, as proposed, or does #1185 merge now as
-   provisional, removed with `dotnet-services`?
-3. **Names and namespaces.** NuGet's `GitHubNext.Projections` ID prefix
-   reservation; Maven's namespace (`com.githubnext`, verified by DNS, or
-   `io.github.githubnext`, verified by the organization); the PyPI, RubyGems and
-   Hex names.
-4. **The .NET floor.** The helper targets .NET 8, whose support ended in
-   November 2026. Keep `net8.0` for reach, or move the SDK to `net10.0`?
-5. **Registry approval.** npm publishing awaits security approval. NuGet and
-   Maven need the same approval, and accounts owned by whom?
-6. **Option B.** Ship the transform helper in phase 0 as a complement, as
-   recommended, or hold it?
-7. **Upstream facts as a contract.** Each Rust core that offers facts publishes
-   a versioned facts schema, so every change to its facts becomes a contract
-   change. Which cores should, and when?
-8. **Configuration tiers.** Is CEL the right tier 2, and should
-   `inputs.conventions` be one shape across the configuration built-ins, with
-   per-format parts such as `workloads`?
-9. **SwiftPM and Composer.** A root `Package.swift` in githubnext/projections,
-   which every Swift consumer clones whole, or a split mirror repository, as
-   Packagist needs anyway?
-10. **Typed Rust.** Generate a typed `schema` module into the Rust SDK, as
-    proposed, or keep it `Value`-based?
-11. **The order after .NET.** The tier analysis puts Ruby and Elixir before
-    Python, against the first ordering (Java, Python, then the rest). Which
-    signal decides it beyond that: issues, discussions, or the owner's call per
-    ecosystem?
+1. **A .NET 10 runtime for the .NET built-ins.** With the SDK on `net10.0`, the
+   C# entries of `dotnet-di`, `efcore-schema` and `dotnet-public-api` compose a
+   `net10.0` library, so they need a .NET 10 runtime on the machine, while the
+   helper today needs only .NET SDK 8.0.100 or newer. A repository that has only
+   .NET 8 or 9 installed would lose these built-ins. Either the three built-ins
+   require a .NET 10 runtime from phase 1 (a requirement change their READMEs
+   and the changelog say), or the SDK also targets `net8.0` for the built-ins'
+   prebuilt entries while extension authors build on `net10.0`. The first is
+   simpler; the second keeps today's reach.

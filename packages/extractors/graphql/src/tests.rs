@@ -1,0 +1,233 @@
+use super::*;
+use serde_json::json;
+
+fn source(file: &str, text: &str) -> Source {
+    Source {
+        file: file.to_owned(),
+        text: text.to_owned(),
+    }
+}
+
+/// The extraction of `sources` by the built-in: its entities by ID, and its notes.
+fn entities(sources: &[Source]) -> (Map<String, Value>, Vec<String>) {
+    let (extraction, notes) = extract(sources, defaults()).unwrap();
+    let entities = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entity| (entity["id"].as_str().unwrap().to_owned(), entity.clone()))
+        .collect();
+    (entities, notes)
+}
+
+#[test]
+fn strings_read_their_escapes_and_block_strings_lose_their_indentation() {
+    let tokens = lex("\"a\\\"b\\u00e9\\u{1F600}\\uD83D\\uDE00\" \"\"\"\n    First\n      second \\\"\"\"\n\n  \"\"\"").unwrap();
+    assert_eq!(tokens[0].token, Token::String("a\"bé😀😀".into()));
+    assert_eq!(tokens[1].token, Token::String("First\n  second \"\"\"".into()));
+    assert_eq!(tokens[1].line, 1);
+}
+
+#[test]
+fn comments_commas_and_line_endings_are_ignored_and_lines_counted() {
+    let tokens = lex("# a comment\r\ntype A {\r  b: Int, c: [Float!]! # trailing\n}").unwrap();
+    assert_eq!(
+        tokens[0],
+        Lexed {
+            token: Token::Name("type".into()),
+            line: 2
+        }
+    );
+    assert_eq!(tokens.last().unwrap().line, 4);
+    assert!(
+        lex("type A { b: Int } ~")
+            .unwrap_err()
+            .to_string()
+            .contains("line 1: unexpected character '~'")
+    );
+}
+
+#[test]
+fn every_kind_of_definition_reads_as_sdl_writes_it() {
+    let sdl = r#"
+        "The root."
+        schema @link(url: "https://example.com/v1") { query: Root mutation: Changes }
+        """
+        A user.
+        """
+        type User implements & Node & Entity @key(fields: "id") {
+          id: ID!
+          "Their posts."
+          posts(first: Int = 10, order: [Order!] = [NEWEST], where: Filter = {draft: false}): [Post!]!
+          name: String @deprecated(reason: "Use fullName.")
+          email(format: Format @deprecated): String @deprecated
+        }
+        interface Node { id: ID! }
+        interface Entity implements Node { id: ID! }
+        union Result = | User | Post
+        enum Order { NEWEST OLDEST @deprecated(reason: "Unused.") }
+        input Filter { draft: Boolean! = false author: ID! tags: [String] }
+        scalar Date @specifiedBy(url: "https://example.com/date")
+        directive @auth(requires: Role = ADMIN) repeatable on OBJECT | FIELD_DEFINITION
+    "#;
+    let (entities, notes) = entities(&[source("schema.graphql", sdl)]);
+    assert!(notes.is_empty(), "{notes:?}");
+    let signature = |id: &str| entities[id]["data"]["signature"].as_str().unwrap().to_owned();
+    assert_eq!(signature("schema"), "schema { query: Root, mutation: Changes }");
+    assert_eq!(signature("type:User"), "type User implements Node & Entity");
+    assert_eq!(
+        signature("type:User.posts"),
+        "posts(first: Int = 10, order: [Order!] = [NEWEST], where: Filter = {draft: false}): [Post!]!"
+    );
+    assert_eq!(signature("type:Entity"), "interface Entity implements Node");
+    assert_eq!(signature("type:Result"), "union Result = User | Post");
+    assert_eq!(signature("type:Order.OLDEST"), "OLDEST");
+    assert_eq!(signature("type:Filter.draft"), "draft: Boolean! = false");
+    assert_eq!(signature("type:Date"), "scalar Date");
+    assert_eq!(
+        signature("directive:auth"),
+        "@auth(requires: Role = ADMIN) repeatable on OBJECT | FIELD_DEFINITION"
+    );
+    assert_eq!(entities["directive:auth"]["label"], "@auth");
+    assert_eq!(entities["type:User"]["data"]["description"], "A user.");
+    assert_eq!(entities["type:User.posts"]["data"]["description"], "Their posts.");
+    assert_eq!(entities["type:User"]["kind"], "object");
+    assert_eq!(entities["type:Filter.draft"]["kind"], "field");
+    assert_eq!(entities["type:Order.NEWEST"]["kind"], "value");
+    assert_eq!(entities["type:User.posts"]["evidence"][0]["location"]["line"], 10);
+
+    // Directives are attributes; `@deprecated` reads as its reason, the specification's when it names none.
+    assert_eq!(
+        entities["type:User"]["data"]["attributes"],
+        json!([{"name": "@key", "value": "fields: \"id\""}])
+    );
+    assert_eq!(
+        entities["type:User.email"]["data"]["attributes"],
+        json!([
+            {"name": "deprecated", "value": "No longer supported"},
+            {"name": "format deprecated", "value": "No longer supported"},
+        ])
+    );
+
+    // The contract facts the compatibility rules read.
+    assert_eq!(
+        entities["type:User.posts"]["data"]["contract"],
+        json!({
+            "declaration": "field", "term": "field", "visibility": "public", "type": {"text": "[Post!]!"},
+            "signatures": [{"parameters": [
+                {"name": "first", "type": {"text": "Int"}, "optional": true, "variadic": false, "passing": "value", "default": "10"},
+                {"name": "order", "type": {"text": "[Order!]"}, "optional": true, "variadic": false, "passing": "value", "default": "[NEWEST]"},
+                {"name": "where", "type": {"text": "Filter"}, "optional": true, "variadic": false, "passing": "value", "default": "{draft: false}"},
+            ], "returns": {"text": "[Post!]!"}}],
+        })
+    );
+    // Directives are only attributes, which the compatibility rules read there, so a change to one shows once.
+    assert_eq!(
+        entities["type:User.name"]["data"]["attributes"],
+        json!([{"name": "deprecated", "value": "Use fullName."}])
+    );
+    assert!(entities["type:User.name"]["data"]["contract"].get("native").is_none());
+    assert_eq!(
+        entities["type:Filter.author"]["data"]["contract"],
+        json!({"declaration": "field", "term": "input-field", "visibility": "public", "type": {"text": "ID!"}})
+    );
+    assert_eq!(
+        entities["type:Filter.draft"]["data"]["contract"],
+        json!({"declaration": "field", "term": "input-field", "visibility": "public", "type": {"text": "Boolean!"},
+            "optional": true, "native": {"default": "false"}})
+    );
+    assert_eq!(
+        entities["type:Result"]["data"]["contract"]["type"],
+        json!({"text": "User | Post", "union": [{"text": "User"}, {"text": "Post"}]})
+    );
+    assert_eq!(
+        entities["type:User"]["data"]["contract"]["supertypes"],
+        json!([{"relation": "implements", "type": "Node"}, {"relation": "implements", "type": "Entity"}])
+    );
+    assert_eq!(
+        entities["directive:auth"]["data"]["contract"]["native"],
+        json!({"repeatable": true, "locations": ["OBJECT", "FIELD_DEFINITION"]})
+    );
+    assert_eq!(
+        entities["schema"]["data"]["contract"]["native"]["roots"],
+        json!({"query": "Root", "mutation": "Changes"})
+    );
+}
+
+#[test]
+fn files_make_one_schema_and_extensions_fold_into_what_they_extend() {
+    let (entities, notes) = entities(&[
+        source(
+            "a/users.graphql",
+            "type Query { me: User }\ntype User { id: ID! }\nenum Role { ADMIN }",
+        ),
+        source(
+            "b/posts.graphql",
+            "extend type Query { posts: [Post] }\nextend type User implements Node @key(fields: \"id\") { posts: [Post] }\n\
+             type Post { id: ID! }\nextend enum Role { EDITOR }\nextend type Subscription { posted: Post }",
+        ),
+    ]);
+    assert!(notes.is_empty(), "{notes:?}");
+    assert_eq!(entities["type:User"]["data"]["signature"], "type User implements Node");
+    assert_eq!(entities["type:User.posts"]["evidence"][0]["source"], "b/posts.graphql");
+    assert!(entities.contains_key("type:Query.posts") && entities.contains_key("type:Role.EDITOR"));
+    // A type that is only extended is read from its extensions; the roots are the types named for them.
+    assert!(entities.contains_key("type:Subscription.posted"));
+    assert_eq!(
+        entities["schema"]["data"]["signature"],
+        "schema { query: Query, subscription: Subscription }"
+    );
+}
+
+#[test]
+fn what_doesnt_fold_is_noted_and_operations_are_skipped() {
+    let (entities, notes) = entities(&[
+        source(
+            "schema.graphql",
+            "type User { id: ID! }\nextend interface User { name: String }\nextend type User { id: ID }",
+        ),
+        source("again.graphql", "type User { other: Int }"),
+        source(
+            "queries.graphql",
+            "query Me($where: Filter = {a: {b: 1}}) @cached(ttl: 5) { me { ...Who } }\nfragment Who on User { id }\n{ me { id } }",
+        ),
+    ]);
+    assert_eq!(
+        notes,
+        [
+            "`User` is defined more than once (schema.graphql:1 and again.graphql:1); the first is read",
+            "`extend interface User` at schema.graphql:2 extends a type of another kind (object), so it is left out",
+            "`User.id` is declared again at schema.graphql:3; the first is read",
+            "Skipped 1 file without schema definitions (only operations or fragments): queries.graphql",
+        ]
+    );
+    assert!(!entities.contains_key("type:User.other") && !entities.contains_key("type:User.name"));
+    assert!(!entities.contains_key("schema"));
+}
+
+#[test]
+fn a_syntax_error_names_its_file_and_line() {
+    let error = extract(&[source("schema.graphql", "type User {\n  id: ID!\n  name String\n}")], defaults())
+        .unwrap_err()
+        .to_string();
+    assert_eq!(error, "schema.graphql: line 3: expected `:`, found `String`");
+}
+
+#[test]
+fn a_schema_is_declared_by_any_type_system_definition() {
+    assert!(declares_schema("a.graphql", "\u{feff}scalar Date"));
+    assert!(declares_schema("a.graphql", "extend schema @link(url: \"x\")"));
+    assert!(!declares_schema("a.graphql", "query { me { id } }"));
+    assert!(!declares_schema("a.graphql", "type {"));
+}
+
+#[test]
+fn the_extraction_declares_its_files_and_ecosystem() {
+    let (extraction, _) = extract(&[source("schema.graphqls", "type Query { ok: Boolean }")], defaults()).unwrap();
+    assert_eq!(extraction["metadata"]["files"], json!(["schema.graphqls"]));
+    assert_eq!(extraction["metadata"]["ecosystem"], "graphql");
+    assert_eq!(
+        extraction["relationships"][0],
+        projections_extractor_sdk::relationship("contains", "type:Query", "type:Query.ok")
+    );
+}

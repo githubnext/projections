@@ -761,6 +761,12 @@ fn every_built_in_extracts_a_missing_declared_input_as_empty_and_names_it() {
             vec!["api/openapi.yaml"],
         ),
         (
+            "graphql-schema",
+            json!({"paths":["api/schema/*.graphql"]}),
+            false,
+            vec!["api/schema/*.graphql"],
+        ),
+        (
             "kubernetes-resources",
             json!({"paths":["deploy/*.yaml"]}),
             false,

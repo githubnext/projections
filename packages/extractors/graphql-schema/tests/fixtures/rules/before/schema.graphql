@@ -1,0 +1,38 @@
+schema { query: Query mutation: Mutation }
+
+directive @cost(weight: Int!) repeatable on FIELD_DEFINITION | OBJECT
+directive @legacy on FIELD_DEFINITION
+
+interface Node { id: ID! }
+interface Timestamped { createdAt: String! }
+
+type Query {
+  feed(first: Int!, tag: String, sort: String): [Post]
+  post(id: ID!): Post @cost(weight: 1)
+  oldest: Post @legacy
+}
+
+type Mutation { publish(input: PostInput!): Post }
+
+type Post implements Node & Timestamped {
+  id: ID!
+  title: String!
+  body: String
+  author: Author
+  createdAt: String!
+}
+
+type Author { id: ID! name: String }
+
+union Attachment = Image | Video
+type Image { url: String! }
+type Video { url: String! }
+
+enum Visibility { PUBLIC PRIVATE INTERNAL }
+
+input PostInput {
+  title: String!
+  body: String!
+  visibility: Visibility = PUBLIC
+  tags: [String!]
+}

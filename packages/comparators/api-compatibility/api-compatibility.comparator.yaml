@@ -9,7 +9,8 @@ description: >-
   packages/comparators/api-compatibility: classifies every changed api/v0 declaration as breaking,
   additive, compatible or unknown, with a reason and the rule that decided it, by each
   ecosystem's official rules (.NET ApiCompat, TypeScript assignability, the Cargo SemVer
-  reference, Go apidiff) over the contract facts the extractors read from the compiler.
+  reference, Go apidiff, graphql-js findBreakingChanges) over the contract facts the extractors
+  read from the compiler or the schema.
   Each entity change gets the classification as its summary; metadata.compatibility
   records them with counts and notices.
 checks:
@@ -25,9 +26,9 @@ checks:
     message: |-
       template('`api-compatibility` compares `api/v0` extractions, not {schema} ones', {'schema': prose.code(before.schema)})
   - assert: |-
-      !has(options.ecosystem) || options.ecosystem == null || options.ecosystem in ['dotnet', 'typescript', 'rust', 'go']
+      !has(options.ecosystem) || options.ecosystem == null || options.ecosystem in ['dotnet', 'typescript', 'rust', 'go', 'graphql']
     message: |-
-      '`options.ecosystem` must be one of `dotnet`, `typescript`, `rust`, `go`, not '
+      '`options.ecosystem` must be one of `dotnet`, `typescript`, `rust`, `go`, `graphql`, not '
       + prose.code(options.ecosystem)
 variables:
   - name: requested
@@ -45,7 +46,7 @@ variables:
       }, declared(after))
   - name: ecosystem
     expression: |-
-      variables.named in ['dotnet', 'typescript', 'rust', 'go'] ? variables.named : null
+      variables.named in ['dotnet', 'typescript', 'rust', 'go', 'graphql'] ? variables.named : null
   - name: notices
     expression: |-
       cond({
@@ -353,6 +354,14 @@ functions:
             'added': {'level': 'additive', 'rule': 'item-new', 'text': '{member} was added'},
             'new': {'level': 'additive', 'rule': 'item-new', 'text': '{member} was added'},
           },
+          'graphql': {
+            'required-input-field': {'level': 'breaking', 'rule': 'REQUIRED_INPUT_FIELD_ADDED',
+              'text': 'Required input field {member} was added to {owner}; requests without it fail'},
+            'input-field': {'level': 'additive', 'rule': 'OPTIONAL_INPUT_FIELD_ADDED',
+              'text': 'Optional input field {member} was added to {owner}'},
+            'enum-value': {'level': 'additive', 'rule': 'VALUE_ADDED_TO_ENUM',
+              'text': "{member} was added to enum {owner}; clients that handle every value may meet one they don't know"},
+          },
           'go': {
             'implement': {'level': 'breaking', 'rule': 'interface-method-added',
               'text': 'Method {member} was added to interface {owner}; types implementing {owner} elsewhere no longer do'},
@@ -365,6 +374,7 @@ functions:
           'typescript': {'level': 'breaking', 'rule': 'declaration', 'text': 'Changed from a {old} to a {new}'},
           'rust': {'level': 'breaking', 'rule': 'item-kind', 'text': 'Changed from a {old} to a {new}'},
           'go': {'level': 'breaking', 'rule': 'kind', 'text': 'Changed from a {old} to a {new}', 'withoutFacts': true},
+          'graphql': {'level': 'breaking', 'rule': 'TYPE_CHANGED_KIND', 'text': 'Changed from {old} to {new}'},
         },
         'supertypes': {
           'dotnet': [
@@ -385,6 +395,12 @@ functions:
           'go': [
             {'relation': 'implements', 'lost': true, 'level': 'breaking', 'rule': 'implements', 'text': 'No longer implements {type}'},
             {'relation': 'implements', 'lost': false, 'level': 'additive', 'rule': 'implements', 'text': 'Now implements {type}'},
+          ],
+          'graphql': [
+            {'relation': 'implements', 'lost': true, 'level': 'breaking', 'rule': 'IMPLEMENTED_INTERFACE_REMOVED',
+              'text': 'No longer implements {type}; fragments on it no longer match'},
+            {'relation': 'implements', 'lost': false, 'level': 'additive', 'rule': 'IMPLEMENTED_INTERFACE_ADDED',
+              'text': 'Now implements {type}'},
           ],
         },
         'visibility': {
@@ -579,7 +595,7 @@ functions:
       A declaration that became another kind of declaration (its `term` changed; callers check):
       code using it as the old kind fails. Go counts a declaration that lost or gained its contract
       facts too.
-    params: [{name: ecosystem, values: [dotnet, typescript, rust, go]}, 'before', 'after']
+    params: [{name: ecosystem, values: [dotnet, typescript, rust, go, graphql]}, 'before', 'after']
     variables:
       - name: row
         expression: policy('kind')[ecosystem]
@@ -592,7 +608,7 @@ functions:
     description: >-
       Findings for an added declaration: when it was added to a container, the ecosystem's
       policy for what that obliges.
-    params: [{name: ecosystem, values: [dotnet, typescript, rust, go]}, 'after']
+    params: [{name: ecosystem, values: [dotnet, typescript, rust, go, graphql]}, 'after']
     variables:
       - name: parent
         expression: parentOf(after)
@@ -609,7 +625,7 @@ functions:
     description: >-
       A declaration added to a container: the policy row for the situation the ecosystem names
       (`new` when the container is new too), or the shared finding.
-    params: [{name: ecosystem, values: [dotnet, typescript, rust, go]}, 'after', 'parent', 'existing']
+    params: [{name: ecosystem, values: [dotnet, typescript, rust, go, graphql]}, 'after', 'parent', 'existing']
     variables:
       - name: situation
         expression: |-
@@ -618,6 +634,7 @@ functions:
             'typescript': typescriptAdded(after, parent),
             'rust': rustAdded(after, existing),
             'go': goAdded(after, existing),
+            'graphql': graphqlAdded(after),
           }[ecosystem]
       - name: rows
         expression: policy('added')[ecosystem]
@@ -627,7 +644,7 @@ functions:
         : sharedAdded(after)
   supertypeChanges:
     description: "The supertypes a declaration lost or gained, in the order and words of its ecosystem's policy."
-    params: [{name: ecosystem, values: [dotnet, typescript, rust, go]}, 'before', 'after']
+    params: [{name: ecosystem, values: [dotnet, typescript, rust, go, graphql]}, 'before', 'after']
     body: |-
       policy('supertypes')[ecosystem].map(row, missing(
           supertypes(row.lost ? before : after, row.relation), supertypes(row.lost ? after : before, row.relation))
@@ -753,17 +770,19 @@ functions:
     body: |-
       cond({
         ecosystem == 'rust': rustRemoved(before),
+        ecosystem == 'graphql': [graphqlRemoved(before)],
         ecosystem == 'dotnet' && dotnetNowGenerated(before) != null:
           dotnetReplaced(before, dotnetNowGenerated(before), 'The compiler now generates it instead of the record writing it by hand'),
       }, [breaks(ecosystem, sharedRemoved(before))])
   changed:
-    params: [{name: ecosystem, values: [dotnet, typescript, rust, go]}, 'before', 'after']
+    params: [{name: ecosystem, values: [dotnet, typescript, rust, go, graphql]}, 'before', 'after']
     body: |-
       match(ecosystem, {
         'dotnet': dotnetChanged(before, after),
         'typescript': typescriptChanged(before, after),
         'rust': rustChanged(before, after),
         'go': goChanged(before, after),
+        'graphql': graphqlChanged(before, after),
       }, [])
   presentation:
     description: |-
@@ -777,13 +796,14 @@ functions:
       : ecosystem == 'dotnet' ? compatible('annotations', 'Only nullable annotations or formatting changed')
       : compatible('presentation', 'Only the presentation of the signature changed')
   rulesName:
-    params: [{name: ecosystem, values: [dotnet, typescript, rust, go]}]
+    params: [{name: ecosystem, values: [dotnet, typescript, rust, go, graphql]}]
     body: |-
       match(ecosystem, {
         'dotnet': 'ApiCompat (default mode), reproduced',
         'typescript': "TypeScript assignability over the checker's types",
         'rust': 'Cargo SemVer reference, reproduced',
         'go': 'apidiff, reproduced',
+        'graphql': 'graphql-js findBreakingChanges, reproduced',
       }, 'Shared rules')
   declared:
     params: ['extraction']
@@ -1203,6 +1223,276 @@ functions:
       })
       + toggles('go', before, after, ['sealed'])
       + supertypeChanges('go', before, after)
+  # GraphQL: graphql-js's findBreakingChanges and findDangerousChanges, reproduced. Its breaking
+  # changes are breaking and its dangerous ones additive or unknown, each under graphql-js's
+  # change type as its rule; the rules graphql-js has no change type for have names of our own.
+  graphqlAdded:
+    description: >-
+      What adding a member to an existing type obliges: a required input field, every request
+      that writes the input; an enum value, clients that handle every value.
+    params: ['after']
+    body: |-
+      cond({
+        term(after) == 'input-field' && !is(after, 'optional'): 'required-input-field',
+        term(after) == 'input-field': 'input-field',
+        term(after) == 'enum-value': 'enum-value',
+      }, 'added')
+  graphqlRemoved:
+    description: >-
+      A removal, under graphql-js's change type for what was removed, naming the type a member
+      was removed from and saying when it was deprecated first.
+    params: ['before']
+    variables:
+      - name: parent
+        expression: parentOf(before)
+      - name: reason
+        expression: |-
+          variables.parent != null && counterpart(variables.parent) != null
+            ? fill('{label} was removed from {owner}', {'label': labelCode(before), 'owner': labelCode(variables.parent)})
+            : sharedRemoved(before).reason
+    body: |-
+      breaking(graphqlRemovedRule(before), graphqlDeprecation(before) == null ? variables.reason
+        : variables.reason + ', after it was deprecated')
+  graphqlRemovedRule:
+    params: ['d']
+    body: |-
+      match(orElse(term(d), ''), {
+        'field': 'FIELD_REMOVED',
+        'input-field': 'FIELD_REMOVED',
+        'enum-value': 'VALUE_REMOVED_FROM_ENUM',
+        'directive': 'DIRECTIVE_REMOVED',
+        'schema': 'removed',
+      }, 'TYPE_REMOVED')
+  graphqlNamed:
+    description: "The named type at a GraphQL type's core: `Post` of `[Post!]!`."
+    params: [{name: text, type: string}]
+    returns: string
+    body: "text.replace('[', '').replace(']', '').replace('!', '')"
+  graphqlLevels:
+    description: >-
+      Whether each level of a GraphQL type is non-null, its named type first, then each list
+      around it, innermost first: `[Post!]` is `[true, false]`.
+    params: [{name: text, type: string}]
+    body: "text.replace('[', '').substring(size(graphqlNamed(text))).split(']').map(part, part == '!')"
+  graphqlSafe:
+    description: >-
+      Whether a GraphQL type can change from `old` to `new` without breaking clients: the same
+      named type in as many lists, where values flow out (`output`: a field's type) only ever made
+      non-null, and where they flow in (an argument's or an input field's) only ever made nullable.
+    params: [{name: old, type: string}, {name: new, type: string}, {name: output, type: bool}]
+    variables:
+      - name: was
+        expression: graphqlLevels(old)
+      - name: now
+        expression: graphqlLevels(new)
+    body: |-
+      graphqlNamed(old) == graphqlNamed(new) && size(variables.was) == size(variables.now)
+      && lists.enumerate(variables.was).all(level,
+        (output && (!level[1] || variables.now[level[0]])) || (!output && (level[1] || !variables.now[level[0]])))
+  graphqlType:
+    description: >-
+      A field's type that changed: one where values flow out (`output`) may only narrow, one where
+      they flow in may only widen.
+    params: ['old', 'new', {name: output, type: bool}]
+    variables:
+      - name: fields
+        expression: "{'old': codeOr(old), 'new': codeOr(new)}"
+      - name: safe
+        expression: changedText(old, new) && graphqlSafe(old, new, output)
+    body: |-
+      collect({
+        variables.safe && output: compatible('FIELD_CHANGED_KIND', fill('Its type narrowed from {old} to {new}', variables.fields)),
+        variables.safe && !output: compatible('FIELD_CHANGED_KIND', fill('Its type widened from {old} to {new}', variables.fields)),
+        changedText(old, new) && !variables.safe:
+          breaking('FIELD_CHANGED_KIND', fill('Its type changed from {old} to {new}', variables.fields)),
+      })
+  graphqlArguments:
+    description: "A field's or directive's arguments: its signature's parameters, or none."
+    params: ['d']
+    body: 'parameters(d) == null ? [] : parameters(d)'
+  graphqlArgumentChanges:
+    description: >-
+      The arguments a field or directive lost, gained (a required one breaks every request
+      without it) or changed, under the rules `rules` names for a removed, a required and an
+      optional argument.
+    params: ['before', 'after', 'rules']
+    variables:
+      - name: olds
+        expression: graphqlArguments(before)
+      - name: news
+        expression: graphqlArguments(after)
+      - name: oldNames
+        expression: variables.olds.map(p, p.name)
+      - name: newNames
+        expression: variables.news.map(p, p.name)
+    body: |-
+      variables.olds.filter(p, !(p.name in variables.newNames)).map(p, breaking(rules.removed,
+        fill('Argument {name} was removed; requests that give it fail', {'name': prose.code(p.name)})))
+      + variables.news.filter(p, !(p.name in variables.oldNames)).map(p, p.optional
+        ? additive(rules.optional, fill('Optional argument {name} was added', {'name': prose.code(p.name)}))
+        : breaking(rules.required, fill('Required argument {name} was added; requests without it fail', {'name': prose.code(p.name)})))
+      + variables.olds.filter(p, p.name in variables.newNames)
+        .map(p, graphqlArgument(p, variables.news.filter(n, n.name == p.name)[0])).flatten()
+  graphqlArgument:
+    description: 'An argument both revisions have: its type may only widen, and a changed default changes what requests that leave it out get.'
+    params: ['old', 'new']
+    variables:
+      - name: fields
+        expression: |-
+          {'name': prose.code(old.name), 'old': codeOr(old.type.text), 'new': codeOr(new.type.text),
+           'was': codeOr(old.?default.orValue(null)), 'now': codeOr(new.?default.orValue(null))}
+      - name: changed
+        expression: old.type.text != new.type.text
+      - name: safe
+        expression: graphqlSafe(old.type.text, new.type.text, false)
+    body: |-
+      collect({
+        variables.changed && variables.safe:
+          compatible('ARG_CHANGED_KIND', fill("Argument {name}'s type widened from {old} to {new}", variables.fields)),
+        variables.changed && !variables.safe:
+          breaking('ARG_CHANGED_KIND', fill("Argument {name}'s type changed from {old} to {new}", variables.fields)),
+        old.?default.orValue(null) != new.?default.orValue(null): unknown('ARG_DEFAULT_VALUE_CHANGE',
+          fill("Argument {name}'s default changed from {was} to {now}; requests that leave it out get the new one", variables.fields)),
+      })
+  graphqlInputDefault:
+    description: "An input field's default changed: what requests that leave it out get."
+    params: ['before', 'after']
+    body: |-
+      collect({
+        nativeText(before, 'default') != nativeText(after, 'default'): unknown('input-field-default-changed',
+          fill('Its default changed from {was} to {now}; requests that leave it out get the new one',
+            {'was': codeOr(nativeText(before, 'default')), 'now': codeOr(nativeText(after, 'default'))})),
+      })
+  graphqlMembers:
+    description: "A union's member types."
+    params: ['d']
+    body: "fact(d, 'type') == null ? [] : facts(d).type.?union.orValue([]).map(c, c.text)"
+  graphqlUnion:
+    params: ['before', 'after']
+    body: |-
+      missing(graphqlMembers(before), graphqlMembers(after)).map(t, breaking('TYPE_REMOVED_FROM_UNION',
+        fill('{type} was removed from the union; fragments on it no longer match', {'type': prose.code(t)})))
+      + missing(graphqlMembers(after), graphqlMembers(before)).map(t, additive('TYPE_ADDED_TO_UNION',
+        fill("Now includes {type}; clients that handle every member may meet one they don't know", {'type': prose.code(t)})))
+  graphqlLocations:
+    params: ['d']
+    variables:
+      - name: value
+        expression: nativeFact(d, 'locations')
+    body: 'type(variables.value) == list ? variables.value : []'
+  graphqlDirective:
+    description: 'A directive definition that stopped being repeatable or lost locations breaks the places that apply it so.'
+    params: ['before', 'after']
+    body: |-
+      collect({
+        holds(before, 'repeatable') && !holds(after, 'repeatable'): breaking('DIRECTIVE_REPEATABLE_REMOVED',
+          'Is no longer repeatable; places that apply it more than once fail'),
+        !holds(before, 'repeatable') && holds(after, 'repeatable'): additive('directive-repeatable-added', 'Became repeatable'),
+      })
+      + missing(graphqlLocations(before), graphqlLocations(after)).map(l, breaking('DIRECTIVE_LOCATION_REMOVED',
+        fill('Can no longer be used on {location}', {'location': prose.code(l)})))
+      + missing(graphqlLocations(after), graphqlLocations(before)).map(l, additive('directive-location-added',
+        fill('Can now be used on {location}', {'location': prose.code(l)})))
+  graphqlRoots:
+    description: "The schema's root operation types: one removed or changed breaks every operation of its kind."
+    params: ['before', 'after']
+    variables:
+      - name: was
+        expression: "type(nativeFact(before, 'roots')) == map ? nativeFact(before, 'roots') : {}"
+      - name: now
+        expression: "type(nativeFact(after, 'roots')) == map ? nativeFact(after, 'roots') : {}"
+    body: |-
+      ids.sort(maps.keys(variables.was)).map(operation, !(operation in variables.now)
+        ? [breaking('root-removed', fill('Its {operation} root type, {old}, was removed; every {operation} fails',
+          {'operation': operation, 'old': prose.code(variables.was[operation])}))]
+        : collect({
+          variables.was[operation] != variables.now[operation]: breaking('root-changed',
+            fill('Its {operation} root type changed from {old} to {new}', {'operation': operation,
+              'old': prose.code(variables.was[operation]), 'new': prose.code(variables.now[operation])})),
+        })).flatten()
+      + ids.sort(maps.keys(variables.now)).filter(operation, !(operation in variables.was)).map(operation,
+        additive('root-added', fill('Now has a {operation} root type, {new}',
+          {'operation': operation, 'new': prose.code(variables.now[operation])})))
+  graphqlAttributes:
+    description: >-
+      The directives applied to a declaration, as its attributes (`data.attributes`): `deprecated`
+      with its reason, an argument's named by it (`first deprecated`), any other by its name.
+    params: ['d']
+    body: 'd.item.data.?attributes.orValue([])'
+  graphqlDeprecation:
+    description: 'The reason a declaration is deprecated for, or null.'
+    params: ['d']
+    body: "graphqlAttributes(d).filter(a, a.name == 'deprecated').map(a, a.value)[?0].orValue(null)"
+  graphqlDeprecatedArguments:
+    description: 'The arguments a field or directive deprecates: its attributes named `<argument> deprecated`.'
+    params: ['d']
+    body: |-
+      graphqlAttributes(d).filter(a, a.name.endsWith(' deprecated'))
+        .map(a, a.name.substring(0, size(a.name) - size(' deprecated')))
+  graphqlDirectives:
+    description: 'The directives applied to a declaration or its arguments other than `@deprecated`, as SDL writes them.'
+    params: ['d']
+    body: |-
+      graphqlAttributes(d).filter(a, a.name != 'deprecated' && !a.name.endsWith(' deprecated'))
+        .map(a, a.value == '' ? a.name : a.name + '(' + a.value + ')')
+  graphqlDirectivesText:
+    description: 'Applied directives as code spans, or none.'
+    params: ['items']
+    body: "size(items) == 0 ? 'none' : codes(items)"
+  graphqlAnnotations:
+    description: >-
+      Deprecating a declaration or an argument, or no longer deprecating it, breaks no client;
+      applied directives are the server's to interpret, so the rules can't tell what a change to
+      them does.
+    params: ['before', 'after']
+    variables:
+      - name: was
+        expression: graphqlDeprecation(before)
+      - name: now
+        expression: graphqlDeprecation(after)
+    body: |-
+      collect({
+        variables.was == null && variables.now != null: compatible('deprecated', 'Was deprecated'),
+        variables.was != null && variables.now == null: compatible('deprecated', 'Is no longer deprecated'),
+        variables.was != null && variables.now != null && variables.was != variables.now:
+          compatible('deprecated', 'Its deprecation reason changed'),
+        graphqlDirectives(before) != graphqlDirectives(after): unknown('directives', fill(
+          "Its directives changed from {old} to {new}; the rules don't know what they mean",
+          {'old': graphqlDirectivesText(graphqlDirectives(before)), 'new': graphqlDirectivesText(graphqlDirectives(after))})),
+      })
+      + missing(graphqlDeprecatedArguments(after), graphqlDeprecatedArguments(before)).map(name,
+        compatible('deprecated', fill('Argument {name} was deprecated', {'name': prose.code(name)})))
+      + missing(graphqlDeprecatedArguments(before), graphqlDeprecatedArguments(after)).map(name,
+        compatible('deprecated', fill('Argument {name} is no longer deprecated', {'name': prose.code(name)})))
+  graphqlSameKind:
+    params: ['before', 'after', {name: term, type: string}]
+    body: |-
+      match(term, {
+        'object': supertypeChanges('graphql', before, after),
+        'interface': supertypeChanges('graphql', before, after),
+        'union': graphqlUnion(before, after),
+        'field': graphqlType(typeText(before), typeText(after), true) + graphqlArgumentChanges(before, after,
+          {'removed': 'ARG_REMOVED', 'required': 'REQUIRED_ARG_ADDED', 'optional': 'OPTIONAL_ARG_ADDED'}),
+        'input-field': graphqlType(typeText(before), typeText(after), false) + graphqlInputDefault(before, after),
+        'directive': graphqlArgumentChanges(before, after, {'removed': 'DIRECTIVE_ARG_REMOVED',
+          'required': 'REQUIRED_DIRECTIVE_ARG_ADDED', 'optional': 'optional-directive-arg-added'})
+          + graphqlDirective(before, after),
+        'schema': graphqlRoots(before, after),
+      }, [])
+  graphqlChanged:
+    description: >-
+      A modified declaration's findings: a change of kind, or what its kind's rules find, and its
+      annotations; when nothing else changed but its description, that.
+    params: ['before', 'after']
+    variables:
+      - name: found
+        expression: |-
+          term(before) != term(after) ? kindChanged('graphql', before, after)
+          : graphqlSameKind(before, after, orElse(term(after), '')) + graphqlAnnotations(before, after)
+    body: |-
+      size(variables.found) == 0
+        && before.item.data.?description.orValue(null) != after.item.data.?description.orValue(null)
+        ? [compatible('description', 'Only its description changed')] : variables.found
   # Rust: the Cargo SemVer reference, reproduced.
   rustAdded:
     description: >-

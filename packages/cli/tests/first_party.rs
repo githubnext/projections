@@ -136,6 +136,7 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
     copy(&fixtures("go-orm-schema").join("forge/v2"), &root.join("go-orm"));
     copy(&fixtures("sql-schema").join("billing/v2"), &root.join("sql"));
     copy(&fixtures("openapi-spec").join("petstore/after"), &root.join("openapi"));
+    copy(&fixtures("graphql-schema").join("storefront/after"), &root.join("graphql"));
     copy(&fixtures("scip-file-references").join("scip-typescript"), &root.join("scip"));
     copy(&fixtures("tetragon-policies").join("library/repo/policies"), &root.join("tetragon"));
     copy(
@@ -212,6 +213,7 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ("go-orm-schema", json!({"paths": ["go-orm"]})),
         ("sql-schema", json!({"migrations": "sql/db/migrations"})),
         ("openapi-spec", json!({"document": "openapi/openapi.yaml"})),
+        ("graphql-schema", json!({"paths": ["graphql/schema/*.graphql"]})),
         ("renderer-scenarios", json!({"include": ["scenarios/**/scenarios.json"]})),
         (
             "tetragon-policies",

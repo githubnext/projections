@@ -76,6 +76,67 @@ cases:
         - id: api:Payments:M:Payments.Client.Pay(System.Decimal,System.String)
           summary: 'Breaking (source): Parameter `currency` was renamed to `currencyCode`, breaking named arguments.'
 
+  - name: GraphQL changes follow graphql-js
+    before: ../../renderers/api/fixtures/graphql-before.json
+    after: ../../renderers/api/fixtures/graphql-after.json
+    expect:
+      metadata:
+        compatibility:
+          ecosystem: graphql
+          rules: graphql-js findBreakingChanges, reproduced
+          counts: {breaking: 4, additive: 14, compatible: 3, unknown: 0}
+          notices: []
+      changes:
+        - id: type:Product.category
+          summary: 'Breaking: `category` was removed from `Product`.'
+        - id: type:Query.search
+          summary: 'Breaking: Required argument `limit` was added; requests without it fail.'
+        - id: type:CheckoutInput.paymentMethodId
+          summary: 'Breaking: Required input field `paymentMethodId` was added to `CheckoutInput`; requests without it fail.'
+        - id: type:Customer.name
+          summary: 'Compatible: Its type narrowed from `String` to `String!`.'
+        - id: type:Product.price
+          summary: 'Compatible: Was deprecated.'
+        - id: type:OrderStatus.CANCELLED
+          summary: >-
+            Additive: `CANCELLED` was added to enum `OrderStatus`; clients that handle every value may meet
+            one they don't know.
+    snapshot: snapshots/graphql.json
+
+  - name: GraphQL rules
+    # A change of every kind graphql-js's findBreakingChanges and findDangerousChanges
+    # classify, and the directives, deprecations and defaults they don't.
+    before: fixtures/graphql-rules-before.json
+    after: fixtures/graphql-rules-after.json
+    expect:
+      metadata:
+        compatibility:
+          counts: {breaking: 11, additive: 2, compatible: 3, unknown: 3}
+      changes:
+        - id: schema
+          summary: 'Breaking: Its mutation root type changed from `Mutation` to `Changes`.'
+        - id: type:Author
+          summary: 'Breaking: Changed from `object` to `interface`.'
+        - id: type:Post
+          summary: 'Breaking: No longer implements `Timestamped`; fragments on it no longer match.'
+        - id: type:Post.title
+          summary: 'Breaking: Its type changed from `String!` to `String`.'
+        - id: type:Query.feed
+          summary: "Breaking: Argument `tag`'s type changed from `String` to `[String!]`."
+        - id: type:PostInput.tags
+          summary: 'Compatible: Its type widened from `[String!]` to `[String]`.'
+        - id: type:PostInput.visibility
+          summary: >-
+            Unknown: Its default changed from `PUBLIC` to `PRIVATE`; requests that leave it out get the new
+            one.
+        - id: type:Query.post
+          summary: >-
+            Unknown: Its directives changed from `@cost(weight: 1)` to `@cost(weight: 2)`; the rules don't
+            know what they mean.
+        - id: type:Visibility.INTERNAL
+          summary: 'Breaking: `INTERNAL` was removed from `Visibility`.'
+    snapshot: snapshots/graphql-rules.json
+
   - name: without an ecosystem, only the shared rules apply
     before: ../../renderers/api/fixtures/http-client-v1.json
     after: ../../renderers/api/fixtures/http-client-v2.json

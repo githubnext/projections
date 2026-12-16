@@ -1,0 +1,37 @@
+schema { query: Query mutation: Changes }
+
+directive @cost(weight: Int!, max: Int) on FIELD_DEFINITION
+
+interface Node { id: ID! }
+interface Timestamped { createdAt: String! }
+
+type Query {
+  feed(first: Int, tag: [String!], sort: String @deprecated(reason: "Unused.")): [Post!]
+  post(id: ID!): Post @cost(weight: 2)
+  oldest: Post @deprecated(reason: "Sort the feed instead.")
+}
+
+type Changes { publish(input: PostInput!): Post }
+
+type Post implements Node {
+  id: ID!
+  title: String
+  body: String
+  author: Author!
+  createdAt: String!
+}
+
+interface Author { id: ID! name: String }
+
+union Attachment = Image
+type Image { url: String! }
+type Video { url: String! }
+
+enum Visibility { PUBLIC PRIVATE }
+
+input PostInput {
+  title: String!
+  body: String
+  visibility: Visibility = PRIVATE
+  tags: [String]
+}

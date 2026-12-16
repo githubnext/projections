@@ -1,0 +1,43 @@
+type Product implements Node {
+  id: ID!
+  name: String!
+  "The price, in cents."
+  price: Int! @deprecated(reason: "Use `cost`, which has a currency.")
+  cost: Money!
+  description: String
+  categories: [Category!]!
+  inStock: Boolean!
+}
+
+type Money {
+  amount: Int!
+  currency: String!
+}
+
+type ProductConnection {
+  edges: [ProductEdge!]!
+  pageInfo: PageInfo!
+}
+
+type ProductEdge {
+  cursor: String!
+  node: Product!
+}
+
+type PageInfo {
+  hasNextPage: Boolean!
+  endCursor: String
+}
+
+type Category implements Node {
+  id: ID!
+  name: String!
+  products(first: Int = 20, after: String): ProductConnection!
+}
+
+type Brand implements Node {
+  id: ID!
+  name: String!
+}
+
+union SearchResult = Product | Category | Brand

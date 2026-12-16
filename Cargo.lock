@@ -1543,6 +1543,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-agentic-workflows"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "regex",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-arm"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-aspire"
 version = "0.7.0"
 dependencies = [
@@ -1571,12 +1592,14 @@ dependencies = [
  "anyhow",
  "projections-comparator-default",
  "projections-engine",
+ "projections-extractor-arm",
  "projections-extractor-sdk",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
-name = "projections-extractor-bundler-dependencies"
+name = "projections-extractor-bundler"
 version = "0.7.0"
 dependencies = [
  "anyhow",
@@ -1586,7 +1609,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-bundler-dependencies"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-bundler",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-cargo-dependencies"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-cargo-packages",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-cargo-packages"
 version = "0.7.0"
 dependencies = [
  "anyhow",
@@ -1621,12 +1666,16 @@ dependencies = [
  "projections-extractor-go-public-api",
  "projections-extractor-go-request-flows",
  "projections-extractor-jpa-schema",
+ "projections-extractor-laravel-routes",
+ "projections-extractor-laravel-schema",
  "projections-extractor-mix-dependencies",
  "projections-extractor-nestjs-di",
  "projections-extractor-nuget-dependencies",
  "projections-extractor-openapi-spec",
  "projections-extractor-openrewrite-data-tables",
  "projections-extractor-phoenix-routes",
+ "projections-extractor-php-public-api",
+ "projections-extractor-php-support",
  "projections-extractor-prisma-schema",
  "projections-extractor-python-dependencies",
  "projections-extractor-python-public-api",
@@ -1651,14 +1700,26 @@ dependencies = [
 ]
 
 [[package]]
-name = "projections-extractor-code-statistics"
+name = "projections-extractor-code-counts"
 version = "0.7.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
  "regex",
  "serde_json",
+ "tempfile",
  "tokei",
+]
+
+[[package]]
+name = "projections-extractor-code-statistics"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-code-counts",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -1666,9 +1727,31 @@ name = "projections-extractor-command-output"
 version = "0.7.0"
 dependencies = [
  "anyhow",
+ "projections-extractor-command-results",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-command-results"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
  "projections-extractor-sdk",
  "regex",
  "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-composer"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -1676,6 +1759,7 @@ name = "projections-extractor-composer-dependencies"
 version = "0.7.0"
 dependencies = [
  "anyhow",
+ "projections-extractor-composer",
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",
@@ -1833,14 +1917,25 @@ version = "0.7.0"
 dependencies = [
  "anyhow",
  "projections-engine",
+ "projections-extractor-agentic-workflows",
  "projections-extractor-sdk",
- "regex",
  "serde_json",
  "tempfile",
 ]
 
 [[package]]
 name = "projections-extractor-go-dependencies"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-go-modules",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-go-modules"
 version = "0.7.0"
 dependencies = [
  "anyhow",
@@ -1921,10 +2016,67 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-laravel-database"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-php-support",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-laravel-routes"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-engine",
+ "projections-extractor-laravel-routing",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-laravel-routing"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-php-support",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-laravel-schema"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-engine",
+ "projections-extractor-laravel-database",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-mix"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-mix-dependencies"
 version = "0.7.0"
 dependencies = [
  "anyhow",
+ "projections-extractor-mix",
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",
@@ -1941,13 +2093,38 @@ dependencies = [
 ]
 
 [[package]]
-name = "projections-extractor-nuget-dependencies"
+name = "projections-extractor-node-workspace"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "regex",
+ "serde_json",
+ "tempfile",
+ "toml",
+]
+
+[[package]]
+name = "projections-extractor-nuget"
 version = "0.7.0"
 dependencies = [
  "anyhow",
  "projections-extractor-dotnet-support",
  "projections-extractor-sdk",
  "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-nuget-dependencies"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-dotnet-support",
+ "projections-extractor-nuget",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -1973,12 +2150,24 @@ dependencies = [
 ]
 
 [[package]]
-name = "projections-extractor-openrewrite-data-tables"
+name = "projections-extractor-openrewrite"
 version = "0.7.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
  "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-openrewrite-data-tables"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-openrewrite",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2001,6 +2190,35 @@ dependencies = [
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-php-api"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-php-public-api"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-php-api",
+ "projections-extractor-sdk",
+ "serde_json",
+]
+
+[[package]]
+name = "projections-extractor-php-support"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-ruby-support",
+ "serde_json",
 ]
 
 [[package]]
@@ -2042,8 +2260,19 @@ version = "0.7.0"
 dependencies = [
  "anyhow",
  "projections-comparator-default",
+ "projections-extractor-python-packages",
  "projections-extractor-sdk",
  "serde_json",
+]
+
+[[package]]
+name = "projections-extractor-python-packages"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
  "toml",
 ]
 
@@ -2099,9 +2328,21 @@ version = "0.7.0"
 dependencies = [
  "anyhow",
  "projections-engine",
+ "projections-extractor-scenario-catalog",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-repository-layout"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
  "projections-extractor-sdk",
  "regex",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2109,8 +2350,10 @@ name = "projections-extractor-repository-map"
 version = "0.7.0"
 dependencies = [
  "anyhow",
+ "projections-extractor-repository-layout",
  "projections-extractor-sdk",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2122,7 +2365,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "projections-extractor-rust-public-api"
+name = "projections-extractor-rust-api"
 version = "0.7.0"
 dependencies = [
  "anyhow",
@@ -2131,7 +2374,29 @@ dependencies = [
 ]
 
 [[package]]
-name = "projections-extractor-scip-file-references"
+name = "projections-extractor-rust-public-api"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-rust-api",
+ "projections-extractor-sdk",
+ "serde_json",
+]
+
+[[package]]
+name = "projections-extractor-scenario-catalog"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-engine",
+ "projections-extractor-sdk",
+ "regex",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-scip"
 version = "0.7.0"
 dependencies = [
  "anyhow",
@@ -2139,6 +2404,20 @@ dependencies = [
  "protobuf",
  "scip",
  "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-scip-file-references"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-scip",
+ "projections-extractor-sdk",
+ "protobuf",
+ "scip",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2188,6 +2467,18 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-swift-package-dependencies"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "projections-extractor-swift-packages",
+ "projections-extractor-swift-support",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-swift-packages"
 version = "0.7.0"
 dependencies = [
  "anyhow",
@@ -2265,14 +2556,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-tetragon"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "regex",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-tetragon-policies"
 version = "0.7.0"
 dependencies = [
  "anyhow",
  "projections-engine",
  "projections-extractor-sdk",
- "regex",
+ "projections-extractor-tetragon",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2302,14 +2605,24 @@ version = "0.7.0"
 dependencies = [
  "anyhow",
  "projections-comparator-default",
+ "projections-extractor-node-workspace",
  "projections-extractor-sdk",
- "regex",
  "serde_json",
- "toml",
 ]
 
 [[package]]
 name = "projections-extractor-xcode-modules"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "projections-extractor-xcode-project",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-xcode-project"
 version = "0.7.0"
 dependencies = [
  "anyhow",

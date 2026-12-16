@@ -83,10 +83,14 @@ if (mode === 'start') {
   // time to start from.
   console.log(`Browser diagnostics never started (no ${path('started')}): the job failed before its suites ran.`)
 } else {
-  try {
-    process.kill(Number(readFileSync(path('sampler.pid'), 'utf8')))
-  } catch {
-    // It has stopped already.
+  // Only a real pid: 0 or a negative one would signal this process's group (a pid file cut short by a full disk).
+  const sampler = existsSync(path('sampler.pid')) ? Number.parseInt(readFileSync(path('sampler.pid'), 'utf8'), 10) : Number.NaN
+  if (Number.isInteger(sampler) && sampler > 0) {
+    try {
+      process.kill(sampler)
+    } catch {
+      // It has stopped already.
+    }
   }
   // Both logs from when the job's diagnostics started, so nothing from before the job reads as its own.
   const since = `--since=@${readFileSync(path('started'), 'utf8').trim()}`

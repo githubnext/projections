@@ -136,9 +136,9 @@ variables its restore needs:
 }
 ```
 
-It restores with the repository's NuGet configuration, so it requires `--trust`,
-as the built-in does; with `inputs.assetsPaths` it imports assets instead and
-doesn't.
+It runs a command, so it requires `--trust` whatever its inputs: every custom
+extractor does. That differs from the built-in, which requires trust only to
+restore and imports `inputs.assetsPaths` without it.
 
 [`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
 test: it composes these conventions on top of the default over the built-in's

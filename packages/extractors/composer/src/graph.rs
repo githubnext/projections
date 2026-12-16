@@ -21,14 +21,19 @@ const REPLACES: &str = "replaces";
 /// A project's requirement fields, and the relationship each draws.
 const FIELDS: [(&str, &str); 2] = [(REQUIRE, RUNTIME), (REQUIRE_DEV, DEVELOPMENT)];
 
-/// The graph's entities, relationships and the requirements that resolved to nothing a lockfile locks, as
-/// `[from ID, name]`.
-pub(crate) struct Graph {
+/// The graph's entities and relationships, what each is drawn from, and the requirements that resolved to nothing a
+/// lockfile locks.
+pub struct Graph {
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
+    /// The requirements that resolved to nothing a lockfile locks, as `[from ID, name]`.
     pub unresolved: Vec<Value>,
     /// Names several projects share, each with their directories.
     pub shared_names: Vec<(String, Vec<String>)>,
+    /// Each project's entity ID, with its index into the projects.
+    pub projects: BTreeMap<String, usize>,
+    /// Each locked package's entity ID, with its lock's index and its index in that lock's packages.
+    pub packages: BTreeMap<String, (usize, usize)>,
 }
 
 /// Relationships and entities, as they are drawn.
@@ -40,6 +45,8 @@ struct Drawing<'a> {
     entities: BTreeMap<String, Value>,
     relationships: BTreeMap<String, Value>,
     unresolved: BTreeSet<(String, String)>,
+    /// Each locked package drawn, by entity ID.
+    locked: BTreeMap<String, (usize, usize)>,
 }
 
 impl<'a> Drawing<'a> {
@@ -197,6 +204,7 @@ impl<'a> Drawing<'a> {
                 let evidence = lock.lockfile.evidence(package.line);
                 let entity = json!({"id": id, "kind": "package", "label": package.name, "data": locked_data(package), "confidence": "authoritative", "evidence": [evidence.clone()]});
                 self.entities.insert(id.clone(), entity);
+                self.locked.insert(id.clone(), (lock_index, index));
                 for requirement in package.require.iter().filter(|requirement| !is_platform(&requirement.name)) {
                     let from = (id.as_str(), Target::Locked(lock_index, index));
                     self.require(RUNTIME, from, (Some(lock_index), Locking::Resolved), requirement, &evidence);
@@ -251,7 +259,9 @@ fn shared_names(projects: &[Manifest]) -> Vec<(String, Vec<String>)> {
         .collect()
 }
 
-pub(crate) fn graph<'a>(projects: &'a [Manifest], locks: &'a [Lock]) -> Graph {
+/// The repository's dependency graph: each project in `projects` (sorted by directory) and what it requires, resolved
+/// with `locks`, and every package each lockfile locks with what it requires in turn.
+pub fn graph<'a>(projects: &'a [Manifest], locks: &'a [Lock]) -> Graph {
     let resolver = Resolver::new(projects, locks);
     let governing = governing(projects, locks);
     let mut drawing = Drawing {
@@ -262,6 +272,7 @@ pub(crate) fn graph<'a>(projects: &'a [Manifest], locks: &'a [Lock]) -> Graph {
         entities: BTreeMap::new(),
         relationships: BTreeMap::new(),
         unresolved: BTreeSet::new(),
+        locked: BTreeMap::new(),
     };
     let reached = drawing.projects(&governing);
     drawing.locked();
@@ -271,5 +282,7 @@ pub(crate) fn graph<'a>(projects: &'a [Manifest], locks: &'a [Lock]) -> Graph {
         relationships: drawing.relationships.into_values().collect(),
         unresolved: drawing.unresolved.into_iter().map(|(from, name)| json!([from, name])).collect(),
         shared_names: shared_names(projects),
+        projects: drawing.project_ids.into_iter().enumerate().map(|(index, id)| (id, index)).collect(),
+        packages: drawing.locked,
     }
 }

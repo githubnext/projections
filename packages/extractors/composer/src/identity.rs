@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 
 /// A project's ID: its directory (`project:.`, `project:packages%2Fbilling`), which, unlike its name, every manifest
 /// has and no other shares.
-pub(crate) fn project(directory: &str) -> String {
+pub fn project(directory: &str) -> String {
     key(&["project", shown(directory)])
 }
 

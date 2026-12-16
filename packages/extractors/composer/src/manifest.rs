@@ -7,24 +7,25 @@ use projections_extractor_sdk::{KeyLines, json_pointer, parse_json, without_bom}
 use serde_json::{Map, Value, json};
 
 /// The fields of a requirement map: runtime requirements and development ones.
-pub(crate) const REQUIRE: &str = "require";
-pub(crate) const REQUIRE_DEV: &str = "require-dev";
+pub const REQUIRE: &str = "require";
+pub const REQUIRE_DEV: &str = "require-dev";
 
 /// A repository's `type` that names a local directory (or a glob of them), whose packages Composer installs from it.
 const PATH_REPOSITORY: &str = "path";
 
 /// One package a manifest or a locked package names, with the constraint it gives (`^11.0`, `self.version`, `*`).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Requirement {
+pub struct Requirement {
     /// Lowercased, as Composer compares package names.
     pub name: String,
     /// The name as written, the key evidence cites.
     pub written: String,
+    /// The constraint as written; `*` when it isn't a string.
     pub constraint: String,
 }
 
 /// A `composer.json`.
-pub(crate) struct Manifest {
+pub struct Manifest {
     /// The file, as the extractor's context names it.
     pub path: String,
     /// Its directory relative to the extractor's root; empty for the root.
@@ -35,6 +36,7 @@ pub(crate) struct Manifest {
     pub kind: Option<String>,
     /// `version`, when the manifest writes one (most leave it to their VCS tags).
     pub version: Option<String>,
+    /// `require`, `require-dev`, `replace` and `provide`, each in name order.
     pub require: Vec<Requirement>,
     pub require_dev: Vec<Requirement>,
     pub replace: Vec<Requirement>,
@@ -43,12 +45,14 @@ pub(crate) struct Manifest {
     pub path_repositories: Vec<String>,
     /// `config.vendor-dir`, where Composer installs its packages when not `vendor`.
     pub vendor_dir: Option<String>,
+    /// The whole manifest, for what a team records in it beyond Composer's fields (`extra`, say).
+    pub json: Value,
     lines: KeyLines,
 }
 
 impl Manifest {
     /// Reads `source`, the manifest at `path` in `directory`. A byte order mark is ignored, as Composer ignores it.
-    pub(crate) fn parse(path: &str, directory: &str, source: &str) -> Result<Self> {
+    pub fn parse(path: &str, directory: &str, source: &str) -> Result<Self> {
         let source = without_bom(source);
         let value = parse_json(source).with_context(|| format!("{path} is not JSON"))?;
         let Value::Object(fields) = &value else {
@@ -67,12 +71,13 @@ impl Manifest {
             path_repositories: path_repositories(fields.get("repositories")),
             vendor_dir: value["config"]["vendor-dir"].as_str().map(str::to_owned),
             lines: KeyLines::json(source),
+            json: value.clone(),
         })
     }
 
     /// The manifest as evidence, at the line of the key `keys` lead to (`["require", "laravel/framework"]`, a
     /// requirement's name as written) when it writes one.
-    pub(crate) fn evidence(&self, keys: &[&str]) -> Value {
+    pub fn evidence(&self, keys: &[&str]) -> Value {
         let mut evidence = json!({"kind": "manifest", "source": self.path});
         if let Some(line) = self.lines.line(&json_pointer(keys)) {
             evidence["location"] = json!({"line": line});
@@ -83,7 +88,7 @@ impl Manifest {
 
 /// A requirement map's entries (`{"php": "^8.2", "symfony/console": "^7.0"}`), names lowercased, in name order. A
 /// value that isn't a string constraint is read as no constraint (`*`), as nothing else is valid there.
-pub(crate) fn requirements(value: Option<&Value>) -> Vec<Requirement> {
+pub fn requirements(value: Option<&Value>) -> Vec<Requirement> {
     let mut found: Vec<Requirement> = value
         .and_then(Value::as_object)
         .into_iter()
@@ -121,7 +126,7 @@ fn path_repositories(value: Option<&Value>) -> Vec<String> {
 /// (`php`, `php-64bit`, `php-ipv6`, `php-zts`, `php-debug`), HHVM, an extension (`ext-*`), a system library PHP links
 /// (`lib-*`), or Composer's own APIs (`composer`, `composer-plugin-api`, `composer-runtime-api`). Composer checks these
 /// against the running PHP; they are never locked, so they are the project's toolchain requirements, not packages.
-pub(crate) fn is_platform(name: &str) -> bool {
+pub fn is_platform(name: &str) -> bool {
     const PHP_BUILDS: [&str; 5] = ["php", "php-64bit", "php-ipv6", "php-zts", "php-debug"];
     const COMPOSER: [&str; 4] = ["hhvm", "composer", "composer-plugin-api", "composer-runtime-api"];
     const PREFIXES: [&str; 2] = ["ext-", "lib-"];
@@ -133,7 +138,7 @@ pub(crate) fn is_platform(name: &str) -> bool {
 }
 
 /// The platform requirement that names PHP itself, which a project's card shows on its own (`php`).
-pub(crate) const PHP: &str = "php";
+pub const PHP: &str = "php";
 
 #[cfg(test)]
 mod tests {

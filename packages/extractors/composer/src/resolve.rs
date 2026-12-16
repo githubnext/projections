@@ -8,7 +8,7 @@ use crate::paths::{glob_matches, is_glob, join};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// A project's lockfile, and where each package it locks is installed from.
-pub(crate) struct Lock {
+pub struct Lock {
     /// The project whose lockfile it is.
     pub project: usize,
     /// That project's directory.
@@ -21,7 +21,8 @@ pub(crate) struct Lock {
 }
 
 impl Lock {
-    pub(crate) fn new(project: usize, lockfile: Lockfile, projects: &[Manifest]) -> Self {
+    /// `lockfile`, the lockfile of `projects[project]`, with the project each package a path repository installs is.
+    pub fn new(project: usize, lockfile: Lockfile, projects: &[Manifest]) -> Self {
         let directory = &projects[project].directory;
         let local = lockfile
             .packages

@@ -1,7 +1,7 @@
 //! Which `composer.json` files are projects, and where a path repository's directories are.
 
 /// The file Composer reads a package's manifest from.
-pub(crate) const MANIFEST: &str = "composer.json";
+pub const MANIFEST: &str = "composer.json";
 
 /// Directories whose manifests aren't the repository's projects: installed dependencies (Composer's default
 /// `vendor-dir`, and npm's) and test fixtures, which hold manifests of packages a test builds (Symfony's
@@ -10,7 +10,7 @@ const IGNORED: [&str; 6] = ["vendor", "node_modules", "fixtures", "Fixtures", "_
 
 /// Whether `path` (relative to the extractor's root) is inside a directory whose manifests aren't projects
 /// ([`IGNORED`]).
-pub(crate) fn ignored(path: &str) -> bool {
+pub fn ignored(path: &str) -> bool {
     let mut segments: Vec<&str> = path.split('/').collect();
     segments.pop();
     segments.iter().any(|segment| IGNORED.contains(segment))

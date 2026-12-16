@@ -7,7 +7,7 @@ use projections_extractor_sdk::{KeyLines, json_pointer, parse_json, without_bom}
 use serde_json::{Value, json};
 
 /// The lockfile Composer writes beside a `composer.json`.
-pub(crate) const LOCKFILE: &str = "composer.lock";
+pub const LOCKFILE: &str = "composer.lock";
 
 /// The lockfile's lists of packages, and whether each holds development-only ones.
 const SECTIONS: [(&str, bool); 2] = [("packages", false), ("packages-dev", true)];
@@ -16,10 +16,12 @@ const SECTIONS: [(&str, bool); 2] = [("packages", false), ("packages-dev", true)
 const PATH_DIST: &str = "path";
 
 /// One locked package.
-pub(crate) struct Locked {
+pub struct Locked {
     /// Lowercased, as Composer compares package names.
     pub name: String,
+    /// Its locked version (`3.8.1`, `dev-main`).
     pub version: String,
+    /// Its `require`, `replace` and `provide`, each in name order.
     pub require: Vec<Requirement>,
     pub replace: Vec<Requirement>,
     pub provide: Vec<Requirement>,
@@ -36,7 +38,7 @@ pub(crate) struct Locked {
 }
 
 /// A `composer.lock`.
-pub(crate) struct Lockfile {
+pub struct Lockfile {
     /// The file, as the extractor's context names it.
     pub path: String,
     /// Every locked package, `packages` first, in the lockfile's order.
@@ -44,7 +46,8 @@ pub(crate) struct Lockfile {
 }
 
 impl Lockfile {
-    pub(crate) fn parse(path: &str, source: &str) -> Result<Self> {
+    /// Reads `source`, the lockfile at `path`. An entry without a name or a version fails.
+    pub fn parse(path: &str, source: &str) -> Result<Self> {
         let source = without_bom(source);
         let value = parse_json(source).with_context(|| format!("{path} is not JSON"))?;
         if !value.is_object() {
@@ -87,7 +90,7 @@ impl Lockfile {
     }
 
     /// The lockfile as evidence, at `line` when known.
-    pub(crate) fn evidence(&self, line: Option<usize>) -> Value {
+    pub fn evidence(&self, line: Option<usize>) -> Value {
         let mut evidence = json!({"kind": "lockfile", "source": self.path});
         if let Some(line) = line {
             evidence["location"] = json!({"line": line});

@@ -41,6 +41,12 @@ pub fn graph(projects: &[Project], locked: Option<&[Locked]>, lock_path: &str) -
 
     let mut entities: BTreeMap<String, Value> = BTreeMap::new();
     let mut packages: BTreeMap<String, usize> = BTreeMap::new();
+    // Each lock entry's index in the whole lockfile, which `locked` leaves the stale entries out of.
+    let positions: BTreeMap<&str, usize> = lockfile
+        .iter()
+        .enumerate()
+        .map(|(index, entry)| (entry.name.as_str(), index))
+        .collect();
     let mut relationships: BTreeMap<String, Value> = BTreeMap::new();
     let mut unresolved = vec![];
     let mut limitations = vec![];
@@ -183,8 +189,8 @@ pub fn graph(projects: &[Project], locked: Option<&[Locked]>, lock_path: &str) -
             entity["data"]["unreferenced"] = json!(true);
         }
         let id = entity["id"].as_str().unwrap_or_default().to_owned();
-        if let Some(position) = lockfile.iter().position(|entry| entry.name == package.name) {
-            packages.insert(id.clone(), position);
+        if let Some(position) = positions.get(package.name.as_str()) {
+            packages.insert(id.clone(), *position);
         }
         entities.insert(id, entity);
     }

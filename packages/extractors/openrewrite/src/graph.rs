@@ -55,10 +55,11 @@ impl Graph {
         id
     }
 
-    /// Adds `edge`, a relationship, unless one with its ID is drawn; a relationship without an ID is left out.
+    /// Adds `edge`, a relationship, unless one with its ID is drawn, so drawing it again never drops what a pass added to
+    /// it; a relationship without an ID is left out.
     pub fn relate(&mut self, edge: Value) {
         if let Some(id) = edge["id"].as_str() {
-            self.relationships.insert(id.to_owned(), edge);
+            self.relationships.entry(id.to_owned()).or_insert(edge);
         }
     }
 }
@@ -338,6 +339,16 @@ pub fn dependencies(graph: &mut Graph, tables: &[Read], options: &Options) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn relating_an_edge_again_keeps_what_a_pass_added() {
+        let mut graph = Graph::default();
+        graph.relate(relationship("contains", "module:a", "source:b"));
+        let id = graph.relationships.keys().next().unwrap().clone();
+        graph.relationships.get_mut(&id).unwrap()["data"] = json!({"owner": "team"});
+        graph.relate(relationship("contains", "module:a", "source:b"));
+        assert_eq!(graph.relationships[&id]["data"], json!({"owner": "team"}));
+    }
 
     #[test]
     fn names_packages_modules_and_source_sets() {

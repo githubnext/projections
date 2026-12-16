@@ -51,7 +51,7 @@ pub enum Look {
     /// Projections' own.
     #[default]
     Projections,
-    /// GitHub's (Primer's colors and fonts), as a pull request artifact's page shows the view.
+    /// GitHub's colors and fonts, as a pull request artifact's page shows the view.
     Github,
 }
 

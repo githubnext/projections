@@ -12,7 +12,7 @@ pub const STILL_SCALE: f64 = 2.0;
 pub const STILL_WIDTH: u32 = 1066;
 pub const STILL_HEIGHT: u32 = 712;
 
-/// GitHub's canvas, light and dark (Primer's `bgColor-default`), the page's first paint before its stylesheet loads.
+/// GitHub's canvas, light and dark (its `bgColor-default`), the page's first paint before its stylesheet loads.
 const CANVAS_LIGHT: &str = "#ffffff";
 const CANVAS_DARK: &str = "#0d1117";
 /// Where the view's stage starts, before the page has measured it: under the toolbar and one line of notices, so the

@@ -156,6 +156,30 @@ test("selecting an item or a relationship in an exported page opens the view's d
   await expect(card.getByRole('button', {name: /^From: /u})).toBeVisible()
 })
 
+/** GitHub's policy for an `embedded_html` artifact's preview frame, as measured from its response. */
+const previewPolicy =
+  "object-src 'none'; style-src 'unsafe-inline'; default-src 'none'; base-uri 'none'; child-src 'none'; media-src 'none'; form-action 'none'; frame-src 'none'; img-src data: blob:; manifest-src 'none'; worker-src 'none'; connect-src 'none'; font-src data:; script-src 'unsafe-inline'; sandbox allow-scripts"
+
+test("a pull request artifact page starts its viewer when GitHub's preview inserts it as HTML, where its scripts don't run", async ({
+  page: tab,
+}) => {
+  const html = readFileSync(artifact, 'utf8')
+  // As the preview does: the page's HTML set as the body's, once the frame has loaded, then a DOMContentLoaded of its own.
+  const preview = `<!doctype html><html><head><meta charset="utf-8"></head><body><script>
+    addEventListener('load', () => {
+      document.body.innerHTML = ${JSON.stringify(html).replaceAll('<', '\\u003c')}
+      document.dispatchEvent(new Event('DOMContentLoaded'))
+    })
+  </script></body></html>`
+  await tab.route('http://preview.test/', route =>
+    route.fulfill({contentType: 'text/html; charset=utf-8', headers: {'content-security-policy': previewPolicy}, body: preview}),
+  )
+  await tab.goto('http://preview.test/')
+  const frames = tab.locator('iframe.ph-frame')
+  await expect(frames.first()).toHaveAttribute('srcdoc', /.+/u, {timeout: 30_000})
+  await expect(frames.first().contentFrame().locator('[data-entity-id^="package:"]').first()).toBeVisible({timeout: 30_000})
+})
+
 test("a pull request artifact page presents the comparison from disk in GitHub's policy, its details docked beside the view", async ({
   page: tab,
 }) => {

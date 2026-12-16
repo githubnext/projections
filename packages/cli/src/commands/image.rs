@@ -290,6 +290,9 @@ pub(super) async fn draw_with(
     renderer_bundle: Option<PathBuf>,
     cancel: Arc<AtomicBool>,
 ) -> Result<Drawn> {
+    if !png.draws() {
+        return Ok(Drawn::Complete);
+    }
     let override_revision = definition_revision;
     // The page shows the document as given, whichever side the image draws; the closures own what they read.
     let exported = document.clone();
@@ -502,17 +505,23 @@ fn check_drawing(png: &Png, comparison: bool) -> Result<()> {
 /// Fails before any extraction when `--png` can't be written or drawn.
 /// `comparison` is unknown for a saved document until it is read.
 pub(super) fn ready_to_draw(png: &Png, comparison: Option<bool>) -> Result<()> {
-    if let Some(path) = &png.html {
+    let pages = [("--html", &png.html), ("--pr-artifact", &png.pr_artifact)];
+    for (flag, path) in pages {
+        let Some(path) = path else { continue };
         ensure!(
             std::fs::symlink_metadata(path).is_err(),
-            "{} already exists; --html never overwrites files",
+            "{} already exists; {flag} never overwrites files",
             path.display()
         );
         ensure!(
             png.images().iter().all(|(_, image)| image != path) && ![&png.frames, &png.apng].contains(&&Some(path.clone())),
-            "--html and the image need different paths"
+            "{flag} and the image need different paths"
         );
     }
+    ensure!(
+        png.html.is_none() || png.html != png.pr_artifact,
+        "--html and --pr-artifact need different paths"
+    );
     let images: Vec<PathBuf> = png
         .images()
         .into_iter()

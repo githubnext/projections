@@ -1577,7 +1577,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-bundler"
-version = "0.7.0-rc.4"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",

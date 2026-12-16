@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 /// Sources of packages that are part of the workspace or the checkout rather than installed from elsewhere.
 const LOCAL: [&str; 4] = ["editable", "virtual", "directory", "path"];
 
-pub(crate) fn parse(path: &str, text: &str) -> Result<Lockfile> {
+pub fn parse(path: &str, text: &str) -> Result<Lockfile> {
     let document = toml(text, path)?;
     ensure!(
         document["version"] == 1,

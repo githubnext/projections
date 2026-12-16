@@ -3,7 +3,7 @@
 use std::cmp::Ordering;
 
 /// The release line versions are told apart by: the major version, or `0.<minor>` before 1.0.
-pub(crate) fn compatible_line(version: &str) -> String {
+pub fn compatible_line(version: &str) -> String {
     let release = version.split(['+', '!']).next_back().unwrap_or(version);
     let parts: Vec<&str> = release
         .split('.')
@@ -70,7 +70,7 @@ fn version_key(version: &str) -> Option<Key> {
 }
 
 /// Two versions in PEP 440 order; versions that aren't PEP 440, and ties, by text.
-pub(crate) fn compare_versions(a: &str, b: &str) -> Ordering {
+pub fn compare_versions(a: &str, b: &str) -> Ordering {
     match (version_key(a), version_key(b)) {
         (Some(left), Some(right)) => left.cmp(&right),
         _ => Ordering::Equal,

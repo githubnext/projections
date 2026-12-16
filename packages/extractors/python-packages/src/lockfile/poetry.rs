@@ -10,7 +10,7 @@ use anyhow::{Context as _, Result, ensure};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-pub(crate) fn parse(path: &str, text: &str) -> Result<Lockfile> {
+pub fn parse(path: &str, text: &str) -> Result<Lockfile> {
     let document = toml(text, path)?;
     let version = &document["metadata"]["lock-version"];
     ensure!(

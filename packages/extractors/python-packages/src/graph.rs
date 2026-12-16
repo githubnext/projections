@@ -10,8 +10,8 @@ use std::collections::{BTreeMap, BTreeSet};
 mod identity;
 
 /// A project: the root, or a uv workspace member.
-#[derive(Default)]
-pub(crate) struct Project {
+#[derive(Clone, Debug, Default)]
+pub struct Project {
     /// The normalized name; `None` for a project without one (requirements files alone, or a virtual workspace root).
     pub name: Option<String>,
     /// The name as written.
@@ -20,6 +20,7 @@ pub(crate) struct Project {
     pub directory: String,
     /// Its `pyproject.toml`'s repository path.
     pub manifest: Option<String>,
+    /// Its `version`.
     pub version: Option<String>,
     /// `requires-python` (or Poetry's `python` constraint).
     pub requires_python: Option<String>,
@@ -27,6 +28,7 @@ pub(crate) struct Project {
     pub build_backend: Option<String>,
     /// `[build-system] requires`, sorted.
     pub build_requires: Option<Vec<String>>,
+    /// What it declares: its manifest's dependencies, or what the lockfile records it declaring.
     pub declarations: Vec<Declaration>,
 }
 
@@ -36,10 +38,16 @@ enum Target {
     Package(usize),
 }
 
-pub(crate) struct Graph {
+/// What [`graph`] draws.
+pub struct Graph {
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
+    /// The dependencies no locked package resolves, each its relationship's ID parts.
     pub unresolved: Vec<Value>,
+    /// Each project's entity ID, with its index into the projects.
+    pub projects: BTreeMap<String, usize>,
+    /// Each locked package's entity ID, with its index into the lockfile's packages.
+    pub packages: BTreeMap<String, usize>,
 }
 
 struct Builder<'a> {
@@ -126,7 +134,7 @@ impl Builder<'_> {
 }
 
 /// The graph of `projects` and what `lockfile` resolved for them.
-pub(crate) fn build(projects: &[Project], lockfile: Option<&Lockfile>) -> Result<Graph> {
+pub fn graph(projects: &[Project], lockfile: Option<&Lockfile>) -> Result<Graph> {
     let (project_ids, owners) = project_identities(projects)?;
     let packages: &[Locked] = lockfile.map_or(&[], |l| &l.packages);
     let named: BTreeMap<&str, usize> = projects
@@ -300,6 +308,8 @@ pub(crate) fn build(projects: &[Project], lockfile: Option<&Lockfile>) -> Result
         entities: entities.into_values().collect(),
         relationships: relationships.into_values().collect(),
         unresolved,
+        projects: project_ids.iter().enumerate().map(|(index, id)| (id.clone(), index)).collect(),
+        packages: reached.keys().map(|index| (package_ids[index].clone(), *index)).collect(),
     })
 }
 

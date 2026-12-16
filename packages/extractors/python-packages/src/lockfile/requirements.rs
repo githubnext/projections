@@ -28,7 +28,7 @@ struct Pin {
 /// Reads `files` (repository paths) and the files they include with `-r`, each
 /// once, in order. `read` returns a file's text, or `None` when the revision
 /// doesn't have it.
-pub(crate) fn parse(files: &[String], read: &dyn Fn(&str) -> Result<Option<String>>) -> Result<Lockfile> {
+pub fn parse(files: &[String], read: &dyn Fn(&str) -> Result<Option<String>>) -> Result<Lockfile> {
     let mut lockfile = Lockfile {
         path: files.first().cloned().unwrap_or_default(),
         ..Lockfile::default()

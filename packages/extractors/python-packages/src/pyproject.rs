@@ -9,9 +9,10 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// A parsed `pyproject.toml`.
-pub(crate) struct Manifest {
+pub struct Manifest {
     /// Its repository path.
     pub path: String,
+    /// The whole document, for what a team records beyond the standard tables (`[tool.<team>]`, say).
     pub document: Value,
 }
 
@@ -299,7 +300,7 @@ fn poetry_extras(poetry: &Value) -> BTreeMap<String, Vec<String>> {
 /// `markers`, `optional`, or a `path`, `git` or `url` source) or an array of
 /// tables for several environments, whose constraints are joined with `||` and
 /// markers with `or`. Also whether it is optional, installed only for an extra.
-pub(crate) fn poetry_dependency(name: &str, value: &Value) -> (Dependency, bool) {
+pub fn poetry_dependency(name: &str, value: &Value) -> (Dependency, bool) {
     let entries: Vec<&Value> = match value {
         Value::Array(entries) => entries.iter().collect(),
         other => vec![other],

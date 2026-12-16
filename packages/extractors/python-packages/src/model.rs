@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 /// One dependency as a manifest or lockfile records it.
 #[derive(Clone, Debug, Default)]
-pub(crate) struct Dependency {
+pub struct Dependency {
     /// The normalized package name.
     pub name: String,
     /// The exact version, when the lockfile names which of several locked copies it means (uv).
@@ -24,11 +24,12 @@ pub(crate) struct Dependency {
 
 /// One locked (or, for requirements files, pinned) package.
 #[derive(Debug, Default)]
-pub(crate) struct Locked {
+pub struct Locked {
     /// The normalized name.
     pub name: String,
     /// The name as the lockfile writes it.
     pub label: String,
+    /// Its locked version; empty when the lockfile records none.
     pub version: String,
     /// Where it comes from: a registry URL, `git+…`, or a local path.
     pub source: Option<String>,
@@ -39,30 +40,37 @@ pub(crate) struct Locked {
 }
 
 /// `dependencies`, an extra's `optionalDependencies`, or a dependency group's `devDependencies`.
-pub(crate) const DEPENDENCIES: &str = "dependencies";
-pub(crate) const OPTIONAL: &str = "optionalDependencies";
-pub(crate) const DEV: &str = "devDependencies";
+pub const DEPENDENCIES: &str = "dependencies";
+/// An extra's dependencies.
+pub const OPTIONAL: &str = "optionalDependencies";
+/// A dependency group's dependencies.
+pub const DEV: &str = "devDependencies";
 
 /// A dependency a project declares.
 #[derive(Clone, Debug)]
-pub(crate) struct Declaration {
+pub struct Declaration {
+    /// [`DEPENDENCIES`], [`OPTIONAL`] or [`DEV`].
     pub kind: &'static str,
     /// The extra (`optionalDependencies`) or dependency group (`devDependencies`) declaring it.
     pub group: Option<String>,
     /// The requirements file declaring it.
     pub file: Option<String>,
+    /// What it depends on.
     pub dependency: Dependency,
     /// The pinned package a requirements file names, as an index into the lockfile's packages.
     pub pinned: Option<usize>,
+    /// Where it is declared, as extraction evidence.
     pub evidence: Value,
 }
 
 /// A lockfile, or the requirements files standing in for one.
 #[derive(Default)]
-pub(crate) struct Lockfile {
+pub struct Lockfile {
     /// The lockfile's path, or the first requirements file's.
     pub path: String,
+    /// The lockfile's format version, as it records it.
     pub version: Option<Value>,
+    /// Every locked (or pinned) package.
     pub packages: Vec<Locked>,
     /// What the lockfile records each project it locks declaring (uv), by normalized project name.
     pub projects: BTreeMap<String, Vec<Declaration>>,

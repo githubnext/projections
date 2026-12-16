@@ -2042,8 +2042,19 @@ version = "0.7.0-rc.4"
 dependencies = [
  "anyhow",
  "projections-comparator-default",
+ "projections-extractor-python-packages",
  "projections-extractor-sdk",
  "serde_json",
+]
+
+[[package]]
+name = "projections-extractor-python-packages"
+version = "0.7.0-rc.4"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
  "toml",
 ]
 

@@ -20,7 +20,7 @@ pub struct Enforce {
     /// The projections whose rules to enforce [default: every one the revision defines with a rules file]
     #[arg(short = 'p', long = "projection", value_name = "ID")]
     pub projections: Vec<String>,
-    /// Judge this extractor output (what the extractor writes to stdout) for the one projection instead of extracting; with it, no exception is found stale or loose
+    /// Judge this saved extraction (as show --output writes it, unedited), as the revision it records, or extractor output (what the extractor writes to stdout), with which no exception is found stale or loose, for the one projection instead of extracting. Any other file is an input error (exit status 2)
     #[arg(long, value_name = "FILE", conflicts_with = "revision")]
     pub from: Option<PathBuf>,
     /// Fail on an inconclusive rule, rather than warn
@@ -95,6 +95,12 @@ pub async fn enforce(directory: &Path, args: Enforce) -> Result<()> {
         args.from.is_none() || projections.len() == 1,
         "--from judges one projection's extraction: select it with -p"
     );
+    // A file it can't use fails the command as an input error before anything is judged, never as a projection's
+    // failed enforcement.
+    let supplied = match (&args.from, projections.first()) {
+        (Some(file), Some((id, _))) => Some(runner.extraction_input(file, Some(id), runtime::Accepted::JUDGED)?),
+        _ => None,
+    };
     let options = runtime::Verify {
         strict: args.strict,
         recording: args.record,
@@ -106,8 +112,8 @@ pub async fn enforce(directory: &Path, args: Enforce) -> Result<()> {
     for (id, source) in &projections {
         let verified = (|| -> Result<(Value, String)> {
             let source = source.as_ref().map_err(|error| anyhow::anyhow!("{error:#}"))?;
-            let document = match &args.from {
-                Some(file) => runner.supplied(id, file)?,
+            let document = match &supplied {
+                Some(document) => document.clone(),
                 None => runner.show(id, reference, None)?,
             };
             let (mut verification, text) = if args.record {
@@ -119,7 +125,11 @@ pub async fn enforce(directory: &Path, args: Enforce) -> Result<()> {
             } else {
                 (runtime::verify(id, source, &document, options)?, source.text.clone())
             };
-            runner.locate(&document, &mut verification)?;
+            match runner.locate(&document, &mut verification) {
+                // A saved extraction's commit may not be in this clone: its violations are then left unlocated.
+                Err(_) if supplied.is_some() => {}
+                located => located?,
+            }
             Ok((verification, text))
         })();
         match verified {

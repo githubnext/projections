@@ -15,7 +15,7 @@ const FLAG_CHECKS: &str = "com.example.table.FeatureFlagChecks";
 /// the built-in ignores. Each flag a drawn source checks is drawn, and the source checks it.
 fn flags() -> Pass {
     Pass::new("feature-flags", |database| {
-        for path in &database.ignored {
+        for path in &database.beside {
             let text = database.cx.read_source(path)?;
             if !comments(&text).0.iter().any(|comment| comment == &format!("@name {FLAG_CHECKS}")) {
                 continue;
@@ -66,8 +66,8 @@ fn copy(from: &Path, to: &Path) {
     }
 }
 
-/// The extraction `passes` make of the fixture's head, with the team's table beside OpenRewrite's.
-fn extraction(passes: Passes) -> Value {
+/// The extraction `passes` make of the fixture's head with `inputs`, with the team's table beside OpenRewrite's.
+fn extraction(passes: Passes, inputs: &Value) -> Value {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../openrewrite-data-tables/tests/fixtures/junit5-migration/after");
     let scratch = tempfile::tempdir().unwrap();
     let root = scratch.path().canonicalize().unwrap();
@@ -77,51 +77,57 @@ fn extraction(passes: Passes) -> Value {
         format!("# @name {FLAG_CHECKS}\nsourceFile,flag\n{CACHE},forecast-cache-v2\n{CACHE},forecast-cache-v2\nunknown/src/main/java/A.java,retired\n"),
     )
     .unwrap();
-    let definition = json!({"id": "openrewrite", "extractor": "openrewrite-data-tables", "inputs": {"tables": "rewrite"}});
+    let definition = json!({"id": "openrewrite", "extractor": "openrewrite-data-tables", "inputs": inputs});
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
     testing::extract(&cx, |cx| extract(cx, passes)).unwrap()
 }
 
 #[test]
 fn a_teams_own_data_table_composes_on_the_default() {
-    let built_in = extraction(defaults());
-    let extended = extraction(compose());
+    // Declared tables, and the tables found without inputs.tables, as CI exports them.
+    for (inputs, ignored) in [
+        (json!({"tables": "rewrite"}), json!([format!("rewrite/{FLAG_CHECKS}.csv")])),
+        (json!({}), json!([])),
+    ] {
+        let built_in = extraction(defaults(), &inputs);
+        let extended = extraction(compose(), &inputs);
 
-    // The built-in ignores the team's table.
-    assert_eq!(built_in["metadata"]["ignoredFiles"], json!([format!("rewrite/{FLAG_CHECKS}.csv")]));
-    let flags = |extraction: &Value| {
-        extraction["entities"]
+        // The built-in doesn't read the team's table.
+        assert_eq!(built_in["metadata"]["ignoredFiles"], ignored, "{inputs}");
+        let flags = |extraction: &Value| {
+            extraction["entities"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|entity| entity["kind"] == "feature-flag")
+                .map(|entity| entity["label"].clone())
+                .collect::<Vec<_>>()
+        };
+        assert!(flags(&built_in).is_empty());
+
+        // Only the flag a drawn source checks is drawn, once.
+        assert_eq!(flags(&extended), [json!("forecast-cache-v2")], "{inputs}");
+        let checks: Vec<(Value, Value)> = extended["relationships"]
             .as_array()
             .unwrap()
             .iter()
-            .filter(|entity| entity["kind"] == "feature-flag")
-            .map(|entity| entity["label"].clone())
-            .collect::<Vec<_>>()
-    };
-    assert!(flags(&built_in).is_empty());
+            .filter(|edge| edge["kind"] == "checks")
+            .map(|edge| (edge["from"].clone(), edge["to"].clone()))
+            .collect();
+        assert_eq!(checks, [(json!(source_id(CACHE)), json!("flag:forecast-cache-v2"))]);
 
-    // Only the flag a drawn source checks is drawn, once.
-    assert_eq!(flags(&extended), [json!("forecast-cache-v2")]);
-    let checks: Vec<(Value, Value)> = extended["relationships"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|edge| edge["kind"] == "checks")
-        .map(|edge| (edge["from"].clone(), edge["to"].clone()))
-        .collect();
-    assert_eq!(checks, [(json!(source_id(CACHE)), json!("flag:forecast-cache-v2"))]);
-
-    // Everything else is as the built-in draws it: the same entities, relationships and metadata.
-    let mut restored = extended.clone();
-    restored["entities"]
-        .as_array_mut()
-        .unwrap()
-        .retain(|entity| entity["kind"] != "feature-flag");
-    restored["relationships"]
-        .as_array_mut()
-        .unwrap()
-        .retain(|edge| edge["kind"] != "checks");
-    assert_eq!(restored, built_in);
+        // Everything else is as the built-in draws it: the same entities, relationships and metadata.
+        let mut restored = extended.clone();
+        restored["entities"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|entity| entity["kind"] != "feature-flag");
+        restored["relationships"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|edge| edge["kind"] != "checks");
+        assert_eq!(restored, built_in);
+    }
 }
 
 #[test]

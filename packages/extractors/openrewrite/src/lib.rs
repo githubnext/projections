@@ -10,7 +10,7 @@
 //! [`dependencies`] draw them into a [`Graph`].
 //!
 //! The built-in is [`defaults`], a composition of named passes over a [`Database`]: [`PASS_TABLES`] finds and reads
-//! the tables, keeping the CSV files it doesn't know in [`Database::ignored`], [`PASS_USES`] draws each source file's
+//! the tables, keeping the other CSV files beside them in [`Database::beside`], [`PASS_USES`] draws each source file's
 //! uses and [`PASS_DEPENDENCIES`] each build project's dependencies. A team's conventions are passes of its own: one
 //! after [`PASS_USES`] can read the data table its own recipe exports and draw what it says about each source file.
 //! [`main`] runs a composition as an extractor.
@@ -196,7 +196,20 @@ pub fn source_root(cx: &Context, inputs: &Value) -> Result<String> {
         .map_err(|error| anyhow::anyhow!("inputs.root must stay within the repository: {error}"))
 }
 
-/// What passes share: the revision they read and the drawing options, the tables read and the files ignored, and the
+/// The CSV files in the directories of `paths` (the tables' files) that aren't among them, with `ignored`, sorted.
+fn beside(files: &[String], paths: &[String], ignored: &[String]) -> Vec<String> {
+    let directories: BTreeSet<&str> = paths.iter().map(|path| parent(path)).collect();
+    let mut beside: BTreeSet<String> = ignored.iter().cloned().collect();
+    beside.extend(
+        files
+            .iter()
+            .filter(|file| table_file(file) && directories.contains(parent(file)) && !paths.contains(file))
+            .cloned(),
+    );
+    beside.into_iter().collect()
+}
+
+/// What passes share: the revision they read and the drawing options, the tables read and the other CSV files, and the
 /// graph they draw.
 pub struct Database<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
@@ -208,8 +221,12 @@ pub struct Database<'c> {
     pub present: bool,
     /// The data tables the built-in knows, read, by [`PASS_TABLES`].
     pub tables: Vec<Read>,
-    /// The other CSV files among the tables' files, by [`PASS_TABLES`]: another recipe's data tables, say.
+    /// The CSV files among the declared tables' files that aren't tables the built-in knows, by [`PASS_TABLES`]: the
+    /// extraction's `metadata.ignoredFiles`.
     pub ignored: Vec<String>,
+    /// Every other CSV file in the directories the tables were read from, by [`PASS_TABLES`], whether `inputs.tables`
+    /// declares them or the latest run's were found: another recipe's data tables, say, exported beside them.
+    pub beside: Vec<String>,
     /// The graph, by [`PASS_USES`] and [`PASS_DEPENDENCIES`].
     pub graph: Graph,
     /// More metadata of the extraction, beside its tables, missing tables, ignored files and what couldn't be placed.
@@ -231,6 +248,7 @@ impl<'c> Database<'c> {
             present: true,
             tables: vec![],
             ignored: vec![],
+            beside: vec![],
             graph: Graph::default(),
             metadata: Map::new(),
         })
@@ -250,6 +268,7 @@ impl<'c> Database<'c> {
                 None => self.ignored.push(path.clone()),
             }
         }
+        self.beside = beside(cx.files()?, &paths, &self.ignored);
         if self.tables.is_empty() {
             bail!(
                 "None of {} is an OpenRewrite data table this extractor reads. It reads {}, identified by the `# @name` line OpenRewrite writes above the header, else by the file name",

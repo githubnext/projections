@@ -63,24 +63,24 @@ its own (`flag:`), so it never collides with the built-in's.
 
 A `Pass` is a named step over the `Database` passes share: the extractor's
 context (`cx`), the drawing `options`, whether the tables are `present`, the
-`tables` read and the CSV files `ignored`, the `graph`, and more `metadata`.
-`defaults()` is, in order:
+`tables` read, the CSV files `ignored` and every other CSV file `beside` them,
+the `graph`, and more `metadata`. `defaults()` is, in order:
 
-| Pass           | What it does                                                                                        |
-| -------------- | --------------------------------------------------------------------------------------------------- |
-| `tables`       | Finds the tables and reads the ones the built-in knows; the other CSV files are `ignored`.          |
-| `uses`         | Draws each source file's uses of packages (or types), inside its build module.                      |
-| `dependencies` | Draws each build project's dependencies, inside the module `inputs.projects` or its name places it. |
+| Pass           | What it does                                                                                          |
+| -------------- | ----------------------------------------------------------------------------------------------------- |
+| `tables`       | Finds the tables and reads the ones the built-in knows; the other CSV files beside them are `beside`. |
+| `uses`         | Draws each source file's uses of packages (or types), inside its build module.                        |
+| `dependencies` | Draws each build project's dependencies, inside the module `inputs.projects` or its name places it.   |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
 composition that names a pass it doesn't have fails, naming the passes it has.
-Change `options` before `uses`; read the `ignored` tables, or annotate the
+Change `options` before `uses`; read the tables `beside` them, or annotate the
 source files and packages, after `uses`.
 
 ## Extending
 
 A team's own recipe exports a data table of its own: which feature flags each
-source file checks. This pass reads it from the files the built-in ignores and
+source file checks. This pass reads it from the CSV files beside the tables and
 draws each flag a drawn source file checks:
 
 ```rust
@@ -91,7 +91,7 @@ use serde_json::json;
 /// The team's `FindFeatureFlags` recipe exports which flags each source file checks.
 fn flags() -> Pass {
     Pass::new("feature-flags", |database| {
-        for path in &database.ignored {
+        for path in &database.beside {
             let text = database.cx.read_source(path)?;
             if !comments(&text).0.iter().any(|comment| comment == "@name com.example.table.FeatureFlagChecks") {
                 continue;

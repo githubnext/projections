@@ -35,8 +35,8 @@ ignores, are passes it adds in a small custom extractor; see
 
 A team's own recipes export data tables of their own beside OpenRewrite's: one
 that finds the feature flags each source file checks, say. The built-in ignores
-them and lists them in `metadata.ignoredFiles`. A pass after `uses` reads them
-with the library's CSV reader and draws what they say about the source files the
+them. A pass after `uses` reads them, from the CSV files beside the tables, with
+the library's CSV reader and draws what they say about the source files the
 built-in drew. The extension is a custom extractor: a small Rust program that
 runs the library's `main` with the default composition and your passes. It draws
 every module, source, package and artifact the built-in draws, under the same
@@ -50,7 +50,7 @@ use serde_json::json;
 fn main() -> std::process::ExitCode {
     // The team's `FindFeatureFlags` recipe exports which flags each source file checks.
     let flags = Pass::new("feature-flags", |database| {
-        for path in &database.ignored {
+        for path in &database.beside {
             let text = database.cx.read_source(path)?;
             if !comments(&text).0.iter().any(|comment| comment == "@name com.example.table.FeatureFlagChecks") {
                 continue;

@@ -39,6 +39,28 @@ struct Reader<'a> {
     tables: Vec<Table>,
     /// Whether the file names a token estimator, which `tokens()` needs.
     tokens: bool,
+    /// Every CEL expression read, where it is and what it can see, for editors.
+    #[cfg(feature = "editing")]
+    sites: Vec<Site>,
+}
+
+#[cfg(feature = "editing")]
+/// One CEL expression of a rules file, for an editor: its JSON pointer, its text and the variables it can see.
+#[derive(Debug, Clone)]
+pub struct Site {
+    pub path: String,
+    pub source: String,
+    pub variables: Vec<&'static str>,
+}
+
+#[cfg(feature = "editing")]
+/// A rules file's expressions, for an editor, read however much of the file is wrong: each expression, the file's
+/// table names (`tables.<name>.row`) and whether it names a token estimator (`tokens()`).
+#[derive(Debug, Clone, Default)]
+pub struct Sites {
+    pub sites: Vec<Site>,
+    pub tables: Vec<String>,
+    pub tokens: bool,
 }
 
 /// A number that is a positive whole number, however YAML wrote it (`1`, `1.0`, `1e0`).
@@ -47,9 +69,8 @@ fn whole(number: &serde_json::Number) -> Option<u64> {
     (float >= 1.0 && float.fract() == 0.0).then_some(float as u64)
 }
 
-/// Reads and checks a rules file.
-pub fn read(document: &Document) -> Result<RulesFile, Failure> {
-    let mut reader = Reader {
+fn reader(document: &Document) -> Reader<'_> {
+    Reader {
         source: Source { document },
         env: environment(),
         errors: Vec::new(),
@@ -57,9 +78,28 @@ pub fn read(document: &Document) -> Result<RulesFile, Failure> {
         relationship_names: BTreeSet::new(),
         tables: Vec::new(),
         tokens: false,
-    };
+        #[cfg(feature = "editing")]
+        sites: Vec::new(),
+    }
+}
+
+/// Reads and checks a rules file.
+pub fn read(document: &Document) -> Result<RulesFile, Failure> {
+    let mut reader = reader(document);
     let file = reader.file(&document.value);
     if reader.errors.is_empty() { Ok(file) } else { Err(reader.errors) }
+}
+
+/// Reads a rules file for an editor: its expressions, whatever else is wrong with it.
+#[cfg(feature = "editing")]
+pub fn sites(document: &Document) -> Sites {
+    let mut reader = reader(document);
+    let file = reader.file(&document.value);
+    Sites {
+        sites: reader.sites,
+        tables: file.tables.iter().map(|table| table.name.clone()).collect(),
+        tokens: reader.tokens,
+    }
 }
 
 impl Reader<'_> {

@@ -79,10 +79,16 @@ fn main() -> std::process::ExitCode {
     "command": ["cargo", "run", "--quiet", "--manifest-path", "tools/openrewrite/Cargo.toml"],
     "sources": ["tools/openrewrite"]
   },
-  "inputs": { "tables": "target/rewrite/datatables" },
-  "renderer": "architecture"
+  "renderer": "architecture",
+  "execution": { "buildOutputs": ["target/rewrite/datatables/**/*.csv"] }
 }
 ```
+
+With `inputs.tables` unset, as here, it reads the newest run Maven's
+`rewrite:dryRun` exported to `target/rewrite/datatables/<timestamp>/`, and the
+team's tables beside OpenRewrite's there; `execution.buildOutputs` puts those
+build outputs in the revision's files (see
+[the user guide](../../../docs/builtins/extractors/openrewrite-data-tables.md)).
 
 The [`openrewrite` README](../openrewrite/README.md) describes the core (the CSV
 reader, the tables, and the graph's rules), the passes and what each leaves in

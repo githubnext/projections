@@ -91,7 +91,7 @@ pub fn simple_name(name: &str) -> String {
 
 /// The repository-relative `path` relative to the repository-relative directory
 /// `project`: `..` segments for a path outside it.
-fn relative_to(project: &str, path: &str) -> String {
+pub(crate) fn relative_to(project: &str, path: &str) -> String {
     let project: Vec<&str> = project.split('/').filter(|part| !part.is_empty()).collect();
     let path: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
     let common = project.iter().zip(&path).take_while(|(a, b)| a == b).count();

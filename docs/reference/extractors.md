@@ -40,6 +40,7 @@ timeout that applies.
 | [`terraform-infrastructure`](#terraform-infrastructure) | `architecture/v0` | `infrastructure` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`terraform-modules`](#terraform-modules) | `architecture/v0` | `infrastructure` | No (`none`) |
 | [`azure-what-if`](#azure-what-if) | `architecture/v0` | `infrastructure` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
+| [`kubernetes-resources`](#kubernetes-resources) | `architecture/v0` | `infrastructure` | No (`none`) |
 | [`aspire-app-model`](#aspire-app-model) | `architecture/v0` | `architecture` | No (`none`) |
 | [`github-actions-jobs`](#github-actions-jobs) | `dag/v0` | `github-actions` | No (`none`) |
 | [`github-agentic-workflows`](#github-agentic-workflows) | `architecture/v0` | `agentic-workflows` | No (`none`) |
@@ -60,6 +61,8 @@ timeout that applies.
 | [`rails-routes`](#rails-routes) | `api/v0` | `api` | No (`none`) |
 | [`ecto-schema`](#ecto-schema) | `database/v0` | `database` | No (`none`) |
 | [`phoenix-routes`](#phoenix-routes) | `api/v0` | `api` | No (`none`) |
+| [`laravel-schema`](#laravel-schema) | `database/v0` | `database` | No (`none`) |
+| [`laravel-routes`](#laravel-routes) | `api/v0` | `api` | No (`none`) |
 | [`go-orm-schema`](#go-orm-schema) | `database/v0` | `database` | No (`none`) |
 | [`openapi-spec`](#openapi-spec) | `api/v0` | `api` | No (`none`) |
 | [`renderer-scenarios`](#renderer-scenarios) | `graph/v0` | `gallery` | No (`none`) |
@@ -771,6 +774,33 @@ A definition to start from:
 }
 ```
 
+## `kubernetes-resources`
+
+**Kubernetes resources.** The objects a repository's Kubernetes manifests declare, by namespace, and the references between them (Ingresses, Services, workloads, configuration, autoscalers and role bindings), read from plain or committed rendered YAML. See [its page](../builtins/extractors/kubernetes-resources.md).
+
+- Schema: `architecture/v0`
+- Default renderer: `infrastructure`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `exclude` | Array of globs to skip. |
+| `namespace` | Namespace of the objects that name none; custom resources are left without one. |
+| `paths` | Array of globs selecting the manifests to read; default every .yaml and .yml file. Files without Kubernetes objects, and Helm charts' templates, are skipped. |
+| `renderedManifestsPath` | A committed file of rendered manifests (helm template or kustomize build output) to read instead of paths. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "kubernetes-resources",
+  "id": "kubernetes-resources",
+  "renderer": "infrastructure",
+  "title": "Kubernetes resources"
+}
+```
+
 ## `aspire-app-model`
 
 **Aspire app model.** The resources an Aspire AppHost declares (projects, containers, executables, databases, caches, brokers and parameters) with their references and waits, read from its C# source. See [its page](../builtins/extractors/aspire-app-model.md).
@@ -1386,6 +1416,56 @@ A definition to start from:
   "id": "phoenix-routes",
   "renderer": "api",
   "title": "Phoenix routes"
+}
+```
+
+## `laravel-schema`
+
+**Laravel schema.** The tables a Laravel application's migrations build: columns, keys, indexes and foreign keys. See [its page](../builtins/extractors/laravel-schema.md).
+
+- Schema: `database/v0`
+- Default renderer: `database`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `application` | The Laravel application's directory; otherwise every application whose composer.json requires laravel/framework. |
+| `dump` | The schema dump to start from; default the application's database/schema/<connection>-schema.sql. |
+| `paths` | More migration directories, as a service provider's loadMigrationsFrom adds them. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "laravel-schema",
+  "id": "laravel-schema",
+  "renderer": "database",
+  "title": "Laravel schema"
+}
+```
+
+## `laravel-routes`
+
+**Laravel routes.** A Laravel application's routes: each route's verbs, path, controller action, name and middleware. See [its page](../builtins/extractors/laravel-routes.md).
+
+- Schema: `api/v0`
+- Default renderer: `api`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `application` | The Laravel application's directory; otherwise every application whose composer.json requires laravel/framework. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "laravel-routes",
+  "id": "laravel-routes",
+  "renderer": "api",
+  "title": "Laravel routes"
 }
 ```
 

@@ -7,6 +7,9 @@
 import {loadRendererCatalog, mountInspector, relayRendererFrames, rendererDocumentHtml, type InspectorAssets} from '../mount.js'
 import {InspectorRequestError, type InspectorTransport} from '../transport.js'
 import {addBundledFonts} from '../fonts.js'
+import {githubThemeTokens, setRendererDocuments} from '@githubnext/projections-host'
+import {createJsEngine, type JsModuleFactory} from '@githubnext/projections-engine/browser'
+import {bundledTheme} from '../viewer/theme.js'
 import {readExport, unpackExport, type ExportData} from './data.js'
 import {httpNotFound} from '../constants.js'
 
@@ -32,6 +35,45 @@ export function exportTransport(data: ExportData): InspectorTransport {
   }
 }
 
+const isFactory = (value: unknown): value is JsModuleFactory => typeof value === 'function'
+
+/**
+ * A JavaScript engine module's factory (`artifacts/*.factory.js`, a function expression) from its source: run as a
+ * script element carrying the page's `nonce`, as a page whose policy forbids `eval` may still do.
+ */
+function scriptFactory(source: string, nonce: string): JsModuleFactory {
+  const key = '__projectionsFactory'
+  const script = document.createElement('script')
+  if (nonce) script.nonce = nonce
+  script.textContent = `globalThis.${key}=${source}`
+  document.head.append(script)
+  script.remove()
+  const factory: unknown = Reflect.get(globalThis, key)
+  Reflect.deleteProperty(globalThis, key)
+  if (!isFactory(factory)) throw new TypeError('The exported page could not start its engine')
+  return factory
+}
+
+/** The engine the page holds: its Worker and Wasm modules, or its JavaScript build, run in the document. */
+function exportEngine(engine: ExportData['engine'], nonce: string): InspectorAssets['engine'] {
+  if ('script' in engine) {
+    return {
+      inDocument: () =>
+        Promise.resolve(
+          createJsEngine({
+            engine: scriptFactory(engine.script, nonce),
+            comparator: scriptFactory(engine.comparatorScript, nonce),
+            comparatorDigest: engine.comparatorDigest,
+          }),
+        ),
+    }
+  }
+  return {workerUrl: moduleUrl(engine.worker), wasm: {module: engine.wasm}, comparator: {module: engine.comparator}}
+}
+
+/** The URL a built-in renderer's frame is given where its document opens as `srcdoc`, never loaded. */
+const srcdocRenderer = (name: string) => `${origin}/renderers/${name}/index.html`
+
 /** The Inspector's assets, from the file. */
 export function exportAssets(data: ExportData, nonce: string): InspectorAssets {
   const documents = new Map(Object.entries(data.renderers.documents))
@@ -43,11 +85,7 @@ export function exportAssets(data: ExportData, nonce: string): InspectorAssets {
     return Promise.resolve(new Response('Not part of an exported page', {status: httpNotFound}))
   }
   return {
-    engine: {
-      workerUrl: moduleUrl(data.engine.worker),
-      wasm: {module: data.engine.wasm},
-      comparator: {module: data.engine.comparator},
-    },
+    engine: exportEngine(data.engine, nonce),
     // Custom comparators don't run here: the document's comparison is presented as it was computed.
     comparator: {workerUrl: moduleUrl('throw new Error("An exported page runs no comparator")'), rulesInterpreterUrl: 'data:,'},
     async renderers() {
@@ -56,10 +94,27 @@ export function exportAssets(data: ExportData, nonce: string): InspectorAssets {
         const source = documents.get(entry.name)
         if (source === undefined) return []
         const html = rendererDocumentHtml(source, nonce)
-        return [{...entry, url: URL.createObjectURL(new Blob([html], {type: 'text/html'})), document: () => Promise.resolve(html)}]
+        const url = data.frames === 'srcdoc' ? srcdocRenderer(entry.name) : URL.createObjectURL(new Blob([html], {type: 'text/html'}))
+        return [{...entry, url, document: () => Promise.resolve(html)}]
       })
     },
   }
+}
+
+/** Renderer frames open their documents as `srcdoc` from the start, by the URL each was given (`srcdocRenderer`). */
+function srcdocFrames(data: ExportData, nonce: string): void {
+  const documents = new Map(
+    Object.entries(data.renderers.documents).map(([name, source]) => [srcdocRenderer(name), rendererDocumentHtml(source, nonce)]),
+  )
+  setRendererDocuments(
+    url => {
+      const html = documents.get(`${url.origin}${url.pathname}`)
+      return html === undefined
+        ? Promise.reject(new Error(`${url.pathname} is not part of the exported page`))
+        : Promise.resolve({srcdoc: html})
+    },
+    {first: true},
+  )
 }
 
 /** Mounts the exported view into `element`, from the data the CLI wrote into the page. */
@@ -68,7 +123,15 @@ export function mountExport(element: HTMLElement, data: ExportData, nonce: strin
     const url = URL.createObjectURL(new Blob([rendererDocumentHtml(data.custom, nonce)], {type: 'text/html'}))
     relayRendererFrames(customRenderers, () => Promise.resolve(url))
   }
-  mountInspector(element, {transport: exportTransport(data), assets: exportAssets(data, nonce), chrome: 'none'})
+  if (data.frames === 'srcdoc') srcdocFrames(data, nonce)
+  const host = data.theme === 'github' ? {theme: bundledTheme(document, githubThemeTokens)} : undefined
+  mountInspector(element, {
+    transport: exportTransport(data),
+    assets: exportAssets(data, nonce),
+    chrome: 'none',
+    ...(data.details === 'panel' ? {detailsPanel: true} : {}),
+    ...(host ? {host} : {}),
+  })
 }
 
 const root = typeof document === 'undefined' ? null : document.getElementById('root')

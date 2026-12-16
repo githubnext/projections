@@ -143,6 +143,7 @@ const commands = {
   publish: {file: 'publish/action.yml', rules: ['git', 'checkout', 'merge-base', 'extract']},
   compare: {file: 'compare/action.yml', rules: ['git', 'checkout', 'merge-base', 'extract']},
   comment: {file: 'comment/action.yml', rules: ['git', 'checkout', 'merge-base', 'extract']},
+  artifact: {file: 'artifact/action.yml', rules: ['git', 'checkout', 'merge-base', 'extract']},
   plan: {file: '.github/actions/pull-request-plan/action.yml', rules: ['git', 'checkout', 'merge-base', 'extract', 'writes']},
 }
 

@@ -2854,3 +2854,40 @@ fn definition_file(path: std::path::PathBuf) -> std::path::PathBuf {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     path
 }
+
+/// `--pr-artifact` is refused before anything is extracted or written: beside `--all`, which writes no page, and at a
+/// path another output (the image or `--html`) also writes, or that already exists.
+#[test]
+fn a_pr_artifact_path_is_checked_before_anything_is_written() {
+    let (repo, base, head) = repository();
+    let range = format!("{base}..{head}");
+    let output = tempfile::tempdir().unwrap();
+    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
+    let refused = |args: &[&str], words: &str| {
+        let result = cli(repo.path(), Path::new("no-browser"), args);
+        assert!(!result.status.success(), "{args:?}");
+        let stderr = String::from_utf8_lossy(&result.stderr);
+        assert!(stderr.contains(words), "{args:?}: {stderr}");
+    };
+    refused(&["show", &head, "--all", "--pr-artifact", &file("all.html")], "cannot be used with");
+    refused(
+        &["compare", &range, "--all", "--pr-artifact", &file("all.html")],
+        "cannot be used with",
+    );
+    let page = file("page.html");
+    refused(
+        &["show", &head, "-p", "files", "--png", &page, "--pr-artifact", &page],
+        "--pr-artifact and the image need different paths",
+    );
+    refused(
+        &["show", &head, "-p", "files", "--html", &page, "--pr-artifact", &page],
+        "--html and --pr-artifact need different paths",
+    );
+    assert!(fs::read_dir(output.path()).unwrap().next().is_none(), "nothing was written");
+    fs::write(&page, "kept").unwrap();
+    refused(
+        &["show", &head, "-p", "files", "--pr-artifact", &page],
+        "--pr-artifact never overwrites files",
+    );
+    assert_eq!(fs::read_to_string(&page).unwrap(), "kept");
+}

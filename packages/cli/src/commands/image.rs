@@ -17,6 +17,8 @@ use crate::{
     snapshot,
 };
 
+mod pages;
+
 #[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum Theme {
     Light,
@@ -106,7 +108,7 @@ impl Png {
 
     /// Whether it writes anything with the document's renderer: an image, frames, an animation or a page.
     pub fn draws(&self) -> bool {
-        self.png.is_some() || self.plays() || self.html.is_some()
+        self.png.is_some() || self.plays() || self.html.is_some() || self.pr_artifact.is_some()
     }
 
     /// Whether it records the playback of a comparison: as frames, an animated PNG or both.
@@ -140,6 +142,11 @@ pub struct Png {
     /// Also write it to a new self-contained HTML FILE that presents it with its real renderer, interactively, from file:// with no server or network. The image options don't apply to it
     #[arg(long, value_name = "FILE")]
     pub html: Option<PathBuf>,
+    /// Also write a self-contained HTML FILE to publish as a GitHub pull request artifact (embedded_html): the --html
+    /// page in GitHub's look, its engine in JavaScript, with the --png image (both themes with --theme light,dark) and
+    /// the text summary shown first and wherever its scripts can't run. It leaves custom renderers out
+    #[arg(long, value_name = "FILE", conflicts_with = "playback")]
+    pub pr_artifact: Option<PathBuf>,
     /// Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, to a new animated PNG FILE that loops forever and shows each frame for its duration; a hold is one frame. Browsers and GitHub play it; a viewer without animated PNG support shows its first frame
     #[arg(long, value_name = "FILE", conflicts_with_all = ["progress", "side"])]
     pub apng: Option<PathBuf>,
@@ -285,21 +292,38 @@ pub(super) async fn draw_with(
     renderer_bundle: Option<PathBuf>,
     cancel: Arc<AtomicBool>,
 ) -> Result<Drawn> {
-    let override_revision = definition_revision;
-    if let Some(path) = &png.html {
-        export_html(
-            path,
-            html_export::Request {
-                document: document.clone(),
-                repo: runner.repo.clone(),
-                trust: runner.trust,
-                definition: source,
-                definition_revision: override_revision.clone(),
-                renderer_bundle: renderer_bundle.clone(),
-            },
-        )?;
+    if !png.draws() {
+        return Ok(Drawn::Complete);
     }
+    let override_revision = definition_revision;
+    // The page shows the document as given, whichever side the image draws; the closures own what they read.
+    let exported = document.clone();
+    let export = {
+        let (document, revision, bundle) = (document.clone(), override_revision.clone(), renderer_bundle.clone());
+        let (repo, trust) = (runner.repo.clone(), runner.trust);
+        move |target: html_export::Target| html_export::Request {
+            document: document.clone(),
+            repo: repo.clone(),
+            trust,
+            definition: source,
+            definition_revision: revision.clone(),
+            renderer_bundle: bundle.clone(),
+            target,
+        }
+    };
+    if let Some(path) = &png.html {
+        export_html(path, export(html_export::Target::File))?;
+    }
+    let pr_artifact = |pictures: Vec<(&'static str, Vec<u8>)>| -> Result<()> {
+        png.pr_artifact.as_ref().map_or(Ok(()), |path| {
+            export_html(
+                path,
+                export(html_export::Target::PrArtifact(html_export::PrArtifact::of(&exported, pictures))),
+            )
+        })
+    };
     if png.png.is_none() && !png.plays() {
+        pr_artifact(Vec::new())?;
         return Ok(Drawn::Complete);
     }
     let timeout = png.timeout.map_or_else(|| snapshot::paint_timeout(&document), Duration::from_secs);
@@ -378,6 +402,13 @@ pub(super) async fn draw_with(
         }
         drawn = drawn.and(save(path, &image.png, image.incomplete.is_none())?);
     }
+    pr_artifact(
+        images
+            .iter()
+            .zip(&rendered)
+            .map(|((theme, _), image)| (theme.name(), image.png.clone()))
+            .collect(),
+    )?;
     Ok(drawn)
 }
 
@@ -476,17 +507,7 @@ fn check_drawing(png: &Png, comparison: bool) -> Result<()> {
 /// Fails before any extraction when `--png` can't be written or drawn.
 /// `comparison` is unknown for a saved document until it is read.
 pub(super) fn ready_to_draw(png: &Png, comparison: Option<bool>) -> Result<()> {
-    if let Some(path) = &png.html {
-        ensure!(
-            std::fs::symlink_metadata(path).is_err(),
-            "{} already exists; --html never overwrites files",
-            path.display()
-        );
-        ensure!(
-            png.images().iter().all(|(_, image)| image != path) && ![&png.frames, &png.apng].contains(&&Some(path.clone())),
-            "--html and the image need different paths"
-        );
-    }
+    pages::ready(png)?;
     let images: Vec<PathBuf> = png
         .images()
         .into_iter()

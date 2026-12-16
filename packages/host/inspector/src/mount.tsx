@@ -1,6 +1,7 @@
 import type {ReactNode} from 'react'
 import {createRoot} from 'react-dom/client'
 import {createWorkerEngine, type WorkerEngine, type WorkerEngineOptions} from '@githubnext/projections-engine/worker'
+import type {ProjectionEngine} from '@githubnext/projections-schemas'
 import {loadArtifact} from '@githubnext/projections-engine/artifacts'
 import {createRulesRuntime} from '@githubnext/projections-comparator-runtime/browser'
 import {
@@ -65,7 +66,11 @@ export {
  * (`webAssets`); a host whose document can't start Workers from its resource URLs supplies Blob URLs and bytes.
  */
 export interface InspectorAssets {
-  engine: Pick<WorkerEngineOptions, 'workerUrl' | 'wasm' | 'comparator'>
+  /**
+   * The engine's Worker and modules, or, for a page that may start neither Workers nor WebAssembly (a pull request
+   * artifact's preview), an engine created in the document (`createJsEngine`).
+   */
+  engine: Pick<WorkerEngineOptions, 'workerUrl' | 'wasm' | 'comparator'> | {inDocument: () => Promise<ProjectionEngine>}
   comparator: {workerUrl: URL | string; rulesInterpreterUrl: URL | string}
   /**
    * The built-in renderer bundles: a list, or a `RendererCatalogResult` (`rendererCatalog(...).load()`), whose
@@ -273,7 +278,8 @@ export function mountInspector(element: HTMLElement, options: MountInspectorOpti
     )
     try {
       workerEngine?.dispose()
-      workerEngine = await createWorkerEngine(assets.engine)
+      workerEngine =
+        'inDocument' in assets.engine ? {...(await assets.engine.inDocument()), dispose: noop} : await createWorkerEngine(assets.engine)
       if (disposed) {
         workerEngine.dispose()
         return

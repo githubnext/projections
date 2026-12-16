@@ -118,11 +118,17 @@ impl Reader<'_> {
         }
     }
 
-    pub(super) fn expression(&mut self, value: &Value, path: &str, variables: &[&str]) -> Option<Expression> {
+    pub(super) fn expression(&mut self, value: &Value, path: &str, variables: &[&'static str]) -> Option<Expression> {
         let Some(source) = value.as_str() else {
             self.error(path, "Expected a CEL expression");
             return None;
         };
+        #[cfg(feature = "editing")]
+        self.sites.push(super::Site {
+            path: path.to_owned(),
+            source: source.to_owned(),
+            variables: variables.to_vec(),
+        });
         let program = match self.env.compile(source) {
             Ok(program) => program,
             Err(error) => {

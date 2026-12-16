@@ -12,6 +12,7 @@ const cli = process.env.PROJECTIONS_CLI ?? 'projections'
 const fixtures = resolve(import.meta.dirname, '../../renderers/graph/fixtures')
 let root: string
 let page: string
+let artifact: string
 let stderr: string
 
 test.beforeAll(() => {
@@ -32,6 +33,7 @@ test.beforeAll(() => {
   git('init', '-q', '--initial-branch=main')
   git('commit', '-q', '--allow-empty', '-m', 'Start')
   page = join(root, 'change.html')
+  artifact = join(root, 'change.artifact.html')
   const compared = spawnSync(
     cli,
     [
@@ -45,6 +47,8 @@ test.beforeAll(() => {
       '--json',
       '--html',
       page,
+      '--pr-artifact',
+      artifact,
     ],
     {cwd: repository, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024},
   )
@@ -115,6 +119,8 @@ test("selecting an item or a relationship in an exported page opens the view's d
   await tab.goto(pathToFileURL(page).href)
   const frame = tab.locator('iframe.ph-frame').first().contentFrame()
   const card = tab.locator('[data-detail-card]')
+  // The card is the selection's one details surface: nothing else details it beside the view.
+  const surfaces = tab.locator('[data-detail-card], [data-detail-panel], aside[aria-label="Details"]')
 
   // An item: the card is about it, with no docked Details panel to take its place.
   const item = frame.locator('[data-entity-id^="package:"][role="button"]').first()
@@ -124,6 +130,7 @@ test("selecting an item or a relationship in an exported page opens the view's d
   await item.click()
   await expect(card).toHaveAttribute('data-detail-card', itemId ?? '')
   await expect(card.getByRole('heading', {level: 3})).toBeVisible()
+  await expect(surfaces).toHaveCount(1)
   await card.getByRole('button', {name: 'Close details'}).click()
   await expect(card).toHaveCount(0)
 
@@ -147,4 +154,68 @@ test("selecting an item or a relationship in an exported page opens the view's d
   await graph.click({position: {x: target.x, y: target.y}})
   await expect(card).toHaveAttribute('data-detail-card', target.id)
   await expect(card.getByRole('button', {name: /^From: /u})).toBeVisible()
+})
+
+/** GitHub's policy for an `embedded_html` artifact's preview frame, as measured from its response. */
+const previewPolicy =
+  "object-src 'none'; style-src 'unsafe-inline'; default-src 'none'; base-uri 'none'; child-src 'none'; media-src 'none'; form-action 'none'; frame-src 'none'; img-src data: blob:; manifest-src 'none'; worker-src 'none'; connect-src 'none'; font-src data:; script-src 'unsafe-inline'; sandbox allow-scripts"
+
+test("a pull request artifact page starts its viewer when GitHub's preview inserts it as HTML, where its scripts don't run", async ({
+  page: tab,
+}) => {
+  const html = readFileSync(artifact, 'utf8')
+  // As the preview does: the page's HTML set as the body's, once the frame has loaded, then a DOMContentLoaded of its own.
+  const preview = `<!doctype html><html><head><meta charset="utf-8"></head><body><script>
+    addEventListener('load', () => {
+      document.body.innerHTML = ${JSON.stringify(html).replaceAll('<', '\\u003c')}
+      document.dispatchEvent(new Event('DOMContentLoaded'))
+    })
+  </script></body></html>`
+  await tab.route('http://preview.test/', route =>
+    route.fulfill({contentType: 'text/html; charset=utf-8', headers: {'content-security-policy': previewPolicy}, body: preview}),
+  )
+  await tab.goto('http://preview.test/')
+  const frames = tab.locator('iframe.ph-frame')
+  await expect(frames.first()).toHaveAttribute('srcdoc', /.+/u, {timeout: 30_000})
+  await expect(frames.first().contentFrame().locator('[data-entity-id^="package:"]').first()).toBeVisible({timeout: 30_000})
+})
+
+test("a pull request artifact page presents the comparison from disk in GitHub's policy, its details docked beside the view", async ({
+  page: tab,
+}) => {
+  const errors: string[] = []
+  tab.on('pageerror', error => errors.push(error.message))
+  await tab.goto(pathToFileURL(artifact).href)
+  // Its renderer frame is a srcdoc document, which GitHub's frame-src 'none' allows, and keeps its sandbox.
+  const frames = tab.locator('iframe.ph-frame')
+  await expect(frames.first()).toHaveAttribute('sandbox', 'allow-scripts', {timeout: 30_000})
+  await expect(frames.first()).toHaveAttribute('srcdoc', /.+/u)
+  const renderer = frames.first().contentFrame()
+  await expect(renderer.locator('[data-entity-id^="package:"]').first()).toBeVisible({timeout: 30_000})
+  await tab.getByRole('radiogroup', {name: 'Scope'}).getByRole('radio', {name: /^All/u}).click()
+  const panel = tab.locator('[data-detail-panel]')
+  const surfaces = tab.locator('[data-detail-card], [data-detail-panel], aside[aria-label="Details"]')
+
+  // A modified item: one details surface, the docked panel, its header level with the toolbar; only what changed.
+  await renderer.locator('[data-entity-id="package:express"][role="button"]').first().click()
+  await expect(panel).toHaveAttribute('data-detail-panel', 'package:express')
+  await expect(surfaces).toHaveCount(1)
+  await expect(panel.locator('[data-change="modified"]').first()).toBeVisible()
+  await expect(panel.getByRole('heading', {name: 'Changed'})).toBeVisible()
+  await expect(panel.getByRole('heading', {name: 'Properties'})).toHaveCount(0)
+  const toolbar = await tab.locator('.ph-toolbar').first().boundingBox()
+  const header = await panel.locator('header').boundingBox()
+  expect(header && header.y + header.height).toBe(toolbar && toolbar.y + toolbar.height)
+
+  // An unchanged one says so once, then shows its properties.
+  await renderer.locator('[data-entity-id="workspace:@shop/web"][role="button"]').first().click()
+  await expect(panel).toHaveAttribute('data-detail-panel', 'workspace:@shop/web')
+  await expect(panel.getByText('No changes in this comparison.')).toBeVisible()
+  await expect(panel.getByRole('heading', {name: 'Properties'})).toBeVisible()
+  await expect(surfaces).toHaveCount(1)
+
+  // Closing it clears the selection, and the view takes the room back.
+  await panel.getByRole('button', {name: 'Close details'}).click()
+  await expect(surfaces).toHaveCount(0)
+  expect(errors).toEqual([])
 })

@@ -1,0 +1,5 @@
+---
+section: highlights
+---
+
+- **Projections in the pull request's Artifacts tab** ([#1181](https://github.com/githubnext/projections/issues/1181)). The compare command's `pr-artifacts: true` writes a `--pr-artifact` page for each projection a pull request changes into the comparison, and the new artifact command (`githubnext/projections/artifact@v0`, which needs only `pull-requests: write`) publishes them, consuming the comparison as the comment command does. Each artifact is named `projections.<id>` (a configurable prefix), tied to the compared head commit, updated as the pull request changes, and removed once its projection stops changing; it only removes its own, after a complete comparison of the pull request's current head, never on a failed, partial or superseded run. The comment command's `pr-artifacts` input takes the artifact command's output and links each one. The pull request workflow takes it all as `pr-artifacts: true`. The image comment stays the default: readers see the Artifacts tab once they turn on GitHub's Pull Request Artifacts feature preview.

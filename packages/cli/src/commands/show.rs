@@ -41,7 +41,7 @@ pub struct Show {
     #[arg(short = 'p', long = "projection", value_name = "ID", conflicts_with = "all")]
     pub projection: Option<String>,
     /// Show every projection the revision defines, keeping each one's failure
-    #[arg(long, conflicts_with_all = ["definition_revision", "image", "html"])]
+    #[arg(long, conflicts_with_all = ["definition_revision", "image", "html", "pr_artifact"])]
     pub all: bool,
     /// Apply the definition and component code from this revision, so extractions of several revisions compare
     #[arg(long, value_name = "REVISION")]
@@ -77,7 +77,7 @@ pub struct Compare {
     #[arg(short = 'p', long = "projection", value_name = "ID", conflicts_with = "all")]
     pub projection: Option<String>,
     /// Compare every projection either revision defines, keeping each one's failure
-    #[arg(long, conflicts_with_all = ["image", "html"])]
+    #[arg(long, conflicts_with_all = ["image", "html", "pr_artifact"])]
     pub all: bool,
     /// Which revision's projection definition and component code to apply to both revisions [default: base, or the working tree's when neither revision defines the projection]
     #[arg(long, value_enum)]

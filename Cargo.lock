@@ -1554,6 +1554,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-arm"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-aspire"
 version = "0.7.0"
 dependencies = [
@@ -1582,8 +1592,10 @@ dependencies = [
  "anyhow",
  "projections-comparator-default",
  "projections-engine",
+ "projections-extractor-arm",
  "projections-extractor-sdk",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -1654,6 +1666,9 @@ dependencies = [
  "projections-extractor-go-public-api",
  "projections-extractor-go-request-flows",
  "projections-extractor-jpa-schema",
+ "projections-extractor-kubernetes-resources",
+ "projections-extractor-laravel-routes",
+ "projections-extractor-laravel-schema",
  "projections-extractor-mix-dependencies",
  "projections-extractor-nestjs-di",
  "projections-extractor-nuget-dependencies",
@@ -1661,6 +1676,7 @@ dependencies = [
  "projections-extractor-openrewrite-data-tables",
  "projections-extractor-phoenix-routes",
  "projections-extractor-php-public-api",
+ "projections-extractor-php-support",
  "projections-extractor-prisma-schema",
  "projections-extractor-python-dependencies",
  "projections-extractor-python-public-api",
@@ -2001,6 +2017,75 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-kubernetes"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "regex",
+ "serde_json",
+]
+
+[[package]]
+name = "projections-extractor-kubernetes-resources"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-comparator-default",
+ "projections-engine",
+ "projections-extractor-kubernetes",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-laravel-database"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-php-support",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-laravel-routes"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-engine",
+ "projections-extractor-laravel-routing",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-laravel-routing"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-php-support",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-laravel-schema"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-engine",
+ "projections-extractor-laravel-database",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-mix"
 version = "0.7.0"
 dependencies = [
@@ -2029,6 +2114,18 @@ dependencies = [
  "projections-extractor-sdk",
  "projections-extractor-typescript-support",
  "serde_json",
+]
+
+[[package]]
+name = "projections-extractor-node-workspace"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "regex",
+ "serde_json",
+ "tempfile",
+ "toml",
 ]
 
 [[package]]
@@ -2140,6 +2237,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-php-support"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-ruby-support",
+ "serde_json",
+]
+
+[[package]]
 name = "projections-extractor-prisma"
 version = "0.7.0"
 dependencies = [
@@ -2246,9 +2352,10 @@ version = "0.7.0"
 dependencies = [
  "anyhow",
  "projections-engine",
+ "projections-extractor-scenario-catalog",
  "projections-extractor-sdk",
- "regex",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2298,6 +2405,18 @@ dependencies = [
  "projections-extractor-rust-api",
  "projections-extractor-sdk",
  "serde_json",
+]
+
+[[package]]
+name = "projections-extractor-scenario-catalog"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-engine",
+ "projections-extractor-sdk",
+ "regex",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2510,10 +2629,9 @@ version = "0.7.0"
 dependencies = [
  "anyhow",
  "projections-comparator-default",
+ "projections-extractor-node-workspace",
  "projections-extractor-sdk",
- "regex",
  "serde_json",
- "toml",
 ]
 
 [[package]]

@@ -44,12 +44,16 @@ runs:
         cache-dependency-path: ${{ inputs.workspace }}/package-lock.json
     # When WebKit's web process dies mid-test, Playwright says only "Target page, context or browser has been closed".
     # The runner knows why (the kernel's OOM killer, a crash, WebKit terminating it), so a failed job prints what its
-    # kernel and WebKit's own log say and the memory at its lowest (tools/cli/src/lib/ci-browser-deaths.ts).
+    # kernel and WebKit's own log say and the memory at its lowest (tools/cli/src/lib/ci-browser-deaths.ts). WebKit
+    # writes its release log to journald only for the channels WEBKIT_DEBUG names: Process says when and why one of its
+    # processes ended.
     - if: runner.os == 'Linux'
       name: Start browser diagnostics
       shell: bash
       working-directory: ${{ inputs.workspace }}
-      run: node tools/scripts/browser-diagnostics.mjs start "$RUNNER_TEMP/browser-diagnostics"
+      run: |
+        echo WEBKIT_DEBUG=Process >> "$GITHUB_ENV"
+        node tools/scripts/browser-diagnostics.mjs start "$RUNNER_TEMP/browser-diagnostics"
     - id: run
       shell: bash
       working-directory: ${{ inputs.workspace }}

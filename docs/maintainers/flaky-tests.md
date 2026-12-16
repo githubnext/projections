@@ -20,7 +20,7 @@ failed Linux browser job says what ended it, in its "What ended browser
 processes" step: the kernel's log (the OOM killer, a segmentation fault, a
 trap), WebKit's own release log (a process that crashed, or one WebKit
 terminated) and the runner's memory at its lowest. The job's failure artifact
-keeps those logs under `browser-diagnostics/`.
+keeps those logs under `_temp/browser-diagnostics/`.
 
 ## Reproducing them
 

@@ -99,3 +99,17 @@ fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
         "{error:#}"
     );
 }
+
+#[test]
+fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+    let error = collect(
+        defaults()
+            .before("workspace", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before("resolve", [layers()]),
+    )
+    .unwrap_err();
+    assert!(
+        format!("{error:#}").contains("a pass before `resolve`, which it doesn't have"),
+        "{error:#}"
+    );
+}

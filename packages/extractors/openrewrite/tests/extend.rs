@@ -177,3 +177,19 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
         "{error}"
     );
 }
+
+#[test]
+fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+    let scratch = tempfile::tempdir().unwrap();
+    let definition = json!({"id": "openrewrite", "extractor": "openrewrite-data-tables", "inputs": {"tables": "rewrite"}});
+    let cx = testing::context(scratch.path(), definition).with_files(vec![]);
+    let error = extract(
+        &cx,
+        defaults()
+            .before("tables", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .after("graph", [flags()]),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("a pass after `graph`, which it doesn't have"), "{error}");
+}

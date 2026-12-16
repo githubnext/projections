@@ -42,6 +42,18 @@ fn a_composition_that_names_a_pass_it_lacks_fails_naming_those_it_has() {
     );
 }
 
+#[test]
+fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+    let passes = defaults()
+        .before("registrations", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+        .after("conventions", [Pass::new("mine", |_| Ok(()))]);
+    let error = build(Facts::default(), json!({}), &passes).unwrap_err();
+    assert!(
+        format!("{error:#}").contains("a pass after `conventions`, which it doesn't have"),
+        "{error:#}"
+    );
+}
+
 /// The facts of a `Greeter` that a constructor asks an `IClock` of, each registered by its type.
 fn greeter() -> Facts {
     let parameter = Parameter {

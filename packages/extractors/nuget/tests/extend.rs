@@ -135,3 +135,21 @@ fn a_composition_that_names_a_missing_pass_fails_naming_the_passes_it_has() {
     assert!(error.contains("`packages`"), "{error}");
     assert!(error.contains("assets, graph, limitations"), "{error}");
 }
+
+#[test]
+fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+    let root = tempfile::tempdir().unwrap();
+    let definition = json!({"id": "nuget", "extractor": "nuget-dependencies", "inputs": {"assetsPaths": ["obj/project.assets.json"]}});
+    let cx = testing::context(root.path(), definition).with_files(vec![]);
+    let error = testing::extract(&cx, |cx| {
+        extract(
+            cx,
+            defaults()
+                .before("assets", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+                .after("packages", [shipped()]),
+        )
+    })
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("a pass after `packages`, which it doesn't have"), "{error}");
+}

@@ -38,16 +38,20 @@ impl Passes {
         self.0.iter().position(|pass| pass.name == name)
     }
 
-    /// A pass that fails the composition: it was to put a pass `place` (before, after, …) one named `name` it lacks.
+    /// A pass that fails the composition before any other runs: it was to put a pass `place` (before, after, …) one
+    /// named `name` it lacks, so no other pass's failure comes first.
     fn missing(mut self, place: &str, name: &str) -> Self {
         let names: Vec<String> = self.0.iter().map(|pass| pass.name.clone()).collect();
         let (place, name) = (place.to_owned(), name.to_owned());
-        self.0.push(Pass::new(&format!("missing {name}"), move |_| {
-            bail!(
-                "the composition was to run a pass {place} `{name}`, which it doesn't have; its passes are {}",
-                names.join(", ")
-            )
-        }));
+        self.0.insert(
+            0,
+            Pass::new(&format!("missing {name}"), move |_| {
+                bail!(
+                    "the composition was to run a pass {place} `{name}`, which it doesn't have; its passes are {}",
+                    names.join(", ")
+                )
+            }),
+        );
         self
     }
 

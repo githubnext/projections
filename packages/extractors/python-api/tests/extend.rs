@@ -148,3 +148,20 @@ fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
         "{error:#}"
     );
 }
+
+#[test]
+fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+    let root = project();
+    let root = projections_extractor_sdk::canonical(root.path()).unwrap();
+    let error = collect(
+        &root,
+        defaults()
+            .before("packages", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .after("imports", [internal()]),
+    )
+    .unwrap_err();
+    assert!(
+        format!("{error:#}").contains("a pass after `imports`, which it doesn't have"),
+        "{error:#}"
+    );
+}

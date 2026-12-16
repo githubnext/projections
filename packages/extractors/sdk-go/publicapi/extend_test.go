@@ -5,6 +5,7 @@ package publicapi_test
 // example README.md's "Extending" section shows.
 
 import (
+	"errors"
 	"go/types"
 	"path/filepath"
 	"reflect"
@@ -120,6 +121,19 @@ func TestACompositionNamingAPassItLacksFails(t *testing.T) {
 	passes := publicapi.Default(publicapi.Options{}).Before("routes", publicapi.Pass{Name: "mine", Run: func(*publicapi.API) error { return nil }})
 	_, err = publicapi.Run(analysis, filepath.Join("testdata", "ledger"), publicapi.Options{}, passes)
 	if err == nil || !strings.Contains(err.Error(), `a pass before "routes"`) || !strings.Contains(err.Error(), "packages, declarations, methods, fields") {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestAMissingPassFailsBeforeAnEarlierPassThatFails(t *testing.T) {
+	analysis, err := publicapi.Analyze(filepath.Join("testdata", "ledger"), []string{"./..."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fails := publicapi.Pass{Name: "fails", Run: func(*publicapi.API) error { return errors.New("an earlier pass failed") }}
+	passes := publicapi.Default(publicapi.Options{}).Before(publicapi.PassPackages, fails).After("nope")
+	_, err = publicapi.Run(analysis, filepath.Join("testdata", "ledger"), publicapi.Options{}, passes)
+	if err == nil || !strings.Contains(err.Error(), `a pass after "nope", which it doesn't have`) {
 		t.Errorf("got %v", err)
 	}
 }

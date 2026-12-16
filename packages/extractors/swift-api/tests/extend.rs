@@ -115,6 +115,22 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
     );
 }
 
+#[test]
+fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+    let root = tempfile::tempdir().unwrap();
+    let definition = json!({"id": "api", "extractor": "swift-public-api", "inputs": {}});
+    let cx = testing::context(root.path(), definition).with_files(vec![]);
+    let error = extract(
+        &cx,
+        defaults()
+            .before("graphs", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .after("symbols", [underscored()]),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("a pass after `symbols`, which it doesn't have"), "{error}");
+}
+
 /// The extraction of `graphs` (file name and graph) with `passes`.
 fn extraction_of(graphs: &[(&str, Value)], passes: Passes) -> Value {
     let root = tempfile::tempdir().unwrap();

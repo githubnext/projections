@@ -102,3 +102,19 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
         "{error}"
     );
 }
+
+#[test]
+fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+    let root = tempfile::tempdir().unwrap();
+    let definition = json!({"id": "infrastructure", "extractor": "terraform-infrastructure", "inputs": {"planJsonPath": "plan.json"}});
+    let cx = testing::context(root.path(), definition).with_files(vec![]);
+    let error = extract(
+        &cx,
+        defaults()
+            .before("plan", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .after("resources", [owners()]),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("a pass after `resources`, which it doesn't have"), "{error}");
+}

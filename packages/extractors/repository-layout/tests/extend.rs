@@ -146,6 +146,18 @@ fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
 }
 
 #[test]
+fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+    let error = collect(
+        defaults()
+            .before("options", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before("owners", [without_generated()]),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("a pass before `owners`, which it doesn't have"), "{error}");
+}
+
+#[test]
 fn a_pass_can_check_the_entity_limit_before_any_file_is_read() {
     let root = tempfile::tempdir().unwrap();
     fs::write(root.path().join("a.txt"), "a\n").unwrap();

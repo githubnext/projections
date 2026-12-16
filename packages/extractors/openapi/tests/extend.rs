@@ -148,6 +148,20 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
 }
 
 #[test]
+fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+    let error = extract_with(
+        "openapi.json",
+        &document(),
+        defaults(&[])
+            .before("extensions", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before("paths", [conventions()]),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("a pass before `paths`, which it doesn't have"), "{error}");
+}
+
+#[test]
 fn an_extension_writes_its_own_declarations_as_the_built_in_does() {
     // Each audience a declaration names is a declaration of its own, listing the schemas it may use.
     let audiences = Pass::new("audiences", |api| {

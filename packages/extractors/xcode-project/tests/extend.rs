@@ -152,3 +152,15 @@ fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
         "{error}"
     );
 }
+
+#[test]
+fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+    let error = collect(
+        defaults()
+            .before("projects", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .after("schemes", [ours()]),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("a pass after `schemes`, which it doesn't have"), "{error}");
+}

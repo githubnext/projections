@@ -228,6 +228,20 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
 }
 
 #[test]
+fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+    let error = compose(
+        model(),
+        Options::default(),
+        &defaults()
+            .before("select", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .after("beans", [contexts()]),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("a pass after `beans`, which it doesn't have"), "{error}");
+}
+
+#[test]
 fn a_pass_may_reorder_and_remove_beans() {
     let reordered = defaults().before(
         PASS_SELECT,

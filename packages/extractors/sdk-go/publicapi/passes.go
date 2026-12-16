@@ -56,7 +56,7 @@ func (p Passes) index(name string) int {
 func (p Passes) Before(name string, add ...Pass) Passes {
 	at := p.index(name)
 	if at < 0 {
-		return append(slices.Clone(p), p.missing("before", name))
+		return slices.Concat(Passes{p.missing("before", name)}, p)
 	}
 	return slices.Concat(p[:at], add, p[at:])
 }
@@ -65,7 +65,7 @@ func (p Passes) Before(name string, add ...Pass) Passes {
 func (p Passes) After(name string, add ...Pass) Passes {
 	at := p.index(name)
 	if at < 0 {
-		return append(slices.Clone(p), p.missing("after", name))
+		return slices.Concat(Passes{p.missing("after", name)}, p)
 	}
 	return slices.Concat(p[:at+1], add, p[at+1:])
 }
@@ -74,7 +74,7 @@ func (p Passes) After(name string, add ...Pass) Passes {
 func (p Passes) Replace(name string, with Pass) Passes {
 	at := p.index(name)
 	if at < 0 {
-		return append(slices.Clone(p), p.missing("in place of", name))
+		return slices.Concat(Passes{p.missing("in place of", name)}, p)
 	}
 	out := slices.Clone(p)
 	out[at] = with
@@ -85,13 +85,13 @@ func (p Passes) Replace(name string, with Pass) Passes {
 func (p Passes) Without(name string) Passes {
 	at := p.index(name)
 	if at < 0 {
-		return append(slices.Clone(p), p.missing("without", name))
+		return slices.Concat(Passes{p.missing("without", name)}, p)
 	}
 	return slices.Concat(p[:at], p[at+1:])
 }
 
-// missing is a pass that fails the composition: it was to put a pass where (before, after, …) one named name it
-// doesn't have.
+// missing is a pass that fails the composition before any other runs: it was to put a pass where (before, after, …)
+// one named name it doesn't have, so no other pass's failure comes first.
 func (p Passes) missing(where, name string) Pass {
 	var names []string
 	for _, pass := range p {

@@ -125,3 +125,19 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
         "{error}"
     );
 }
+
+#[test]
+fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+    let root = tempfile::tempdir().unwrap();
+    let definition = json!({"id": "azure", "extractor": "azure-what-if", "inputs": {"whatIfJsonPath": "what-if.json"}});
+    let cx = testing::context(root.path(), definition).with_files(vec![]);
+    let error = extract(
+        &cx,
+        defaults()
+            .before("what-if", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .after("graph", [vaults()]),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("a pass after `graph`, which it doesn't have"), "{error}");
+}

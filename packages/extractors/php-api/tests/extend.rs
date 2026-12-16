@@ -139,6 +139,20 @@ fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
     );
 }
 
+#[test]
+fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+    let error = collect(
+        defaults()
+            .before("manifest", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .after("lex", [stable_only()]),
+    )
+    .unwrap_err();
+    assert!(
+        format!("{error:#}").contains("a pass after `lex`, which it doesn't have"),
+        "{error:#}"
+    );
+}
+
 /// A doc comment keeps every tag's name, so a team's own tags (`@experimental`) are a convention's to read.
 #[test]
 fn a_doc_comment_keeps_every_tags_name() {

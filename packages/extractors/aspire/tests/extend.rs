@@ -101,6 +101,20 @@ fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
     );
 }
 
+#[test]
+fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+    let error = collect(
+        defaults()
+            .before("hosts", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before("parse", [integrations()]),
+    )
+    .unwrap_err();
+    assert!(
+        format!("{error:#}").contains("a pass before `parse`, which it doesn't have"),
+        "{error:#}"
+    );
+}
+
 const REDEFINED: &str = r#"var builder = DistributedApplication.CreateBuilder(args);
 
 var token = builder.AddParameter("token", "secret-value", secret: true);

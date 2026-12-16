@@ -1,6 +1,7 @@
 package requestflows_test
 
 import (
+	"errors"
 	"fmt"
 	"go/types"
 	"path/filepath"
@@ -33,6 +34,9 @@ func TestACompositionFailsSayingWhatToFix(t *testing.T) {
 	}{
 		{"a missing pass", defaults.Before("rech", requestflows.Pass{Name: "x", Run: func(*requestflows.Flow) error { return nil }}),
 			`was to run a pass before "rech", which it doesn't have; its passes are flag-checks, flags, routes, reach`},
+		{"a missing pass after one that fails", defaults.Before(requestflows.PassFlagChecks, requestflows.Pass{Name: "fails", Run: func(*requestflows.Flow) error {
+			return errors.New("an earlier pass failed")
+		}}).After("nope"), `was to run a pass after "nope", which it doesn't have`},
 		{"a panic", defaults.After(requestflows.PassRoutes, requestflows.Pass{Name: "broken", Run: func(*requestflows.Flow) error {
 			var entries []*requestflows.Entry
 			_ = entries[1]

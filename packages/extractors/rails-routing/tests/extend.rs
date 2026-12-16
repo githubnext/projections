@@ -98,6 +98,21 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
 }
 
 #[test]
+fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+    let root = tempfile::tempdir().unwrap();
+    let cx = testing::trusted(root.path(), json!({"id": "routes", "extractor": "rails-routes", "inputs": {}}));
+    let error = extract(
+        &cx,
+        defaults()
+            .before("files", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .after("routes", [helpers()]),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("a pass after `routes`, which it doesn't have"), "{error}");
+}
+
+#[test]
 fn an_expansion_over_several_lines_is_at_the_helpers_line() {
     let expansion = Pass::new("helpers", |routing| {
         routing.dsl.define(

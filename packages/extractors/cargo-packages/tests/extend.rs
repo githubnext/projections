@@ -143,3 +143,18 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
     assert!(error.contains("a pass after `packages`, which it doesn't have"), "{error}");
     assert!(error.contains("metadata, graph"), "{error}");
 }
+
+#[test]
+fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+    let error = format!(
+        "{:#}",
+        extraction(
+            defaults()
+                .before("metadata", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+                .without(PASS_PACKAGES)
+                .after(PASS_PACKAGES, [house()])
+        )
+        .unwrap_err()
+    );
+    assert!(error.contains("a pass after `packages`, which it doesn't have"), "{error}");
+}

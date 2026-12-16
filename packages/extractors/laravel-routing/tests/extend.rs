@@ -176,6 +176,22 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
 }
 
 #[test]
+fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+    let root = tempfile::tempdir().unwrap();
+    let definition = json!({"id": "routes", "extractor": "laravel-routes", "inputs": {}});
+    let cx = testing::context(root.path(), definition).with_files(vec![]);
+    let error = extract(
+        &cx,
+        defaults()
+            .before("applications", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .after("routes", [macros()]),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("a pass after `routes`, which it doesn't have"), "{error}");
+}
+
+#[test]
 fn a_route_reads_as_its_signature() {
     let built_in = entities(defaults(), WEB);
     let home = &built_in["route:/ GET|HEAD"];

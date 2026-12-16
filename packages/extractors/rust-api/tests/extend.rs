@@ -105,3 +105,17 @@ fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
         "{error:#}"
     );
 }
+
+#[test]
+fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+    let error = collect(
+        defaults()
+            .before("rustdoc", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .after("items", [stable_only()]),
+    )
+    .unwrap_err();
+    assert!(
+        format!("{error:#}").contains("a pass after `items`, which it doesn't have"),
+        "{error:#}"
+    );
+}

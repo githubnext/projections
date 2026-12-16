@@ -148,3 +148,15 @@ fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
         "{error}"
     );
 }
+
+#[test]
+fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+    let error = collect(
+        defaults()
+            .before("options", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .after("generated", [generated_code()]),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("a pass after `generated`, which it doesn't have"), "{error}");
+}

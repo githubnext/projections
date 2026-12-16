@@ -38,8 +38,8 @@ interface ScopedIssue {
 }
 
 /** Whether a known issue applies on the platform the checks run on. */
-const applies = (issue: string | ScopedIssue) =>
-  typeof issue === 'string' || issue.platforms === undefined || issue.platforms.includes(process.platform)
+const applies = (issue: string | ScopedIssue | undefined) =>
+  typeof issue === 'string' || (issue?.platforms?.includes(process.platform) ?? issue !== undefined)
 
 /** How much of a text a neutral-endpoints failure quotes, in characters: `quotedText` in the testing package. */
 const quotedText = 60

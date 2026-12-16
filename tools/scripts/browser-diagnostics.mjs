@@ -78,23 +78,22 @@ if (mode === 'start') {
   const record = () => appendFileSync(path('memory.jsonl'), `${JSON.stringify(sample())}\n`)
   record()
   setInterval(record, memorySampleIntervalMs)
+} else if (!existsSync(path('started'))) {
+  // A step before the suites failed, so diagnostics never started: no suite ran a browser, and the journal has no
+  // time to start from.
+  console.log(`Browser diagnostics never started (no ${path('started')}): the job failed before its suites ran.`)
 } else {
-  if (existsSync(path('sampler.pid'))) {
-    try {
-      process.kill(Number(readFileSync(path('sampler.pid'), 'utf8')))
-    } catch {
-      // It has stopped already.
-    }
+  try {
+    process.kill(Number(readFileSync(path('sampler.pid'), 'utf8')))
+  } catch {
+    // It has stopped already.
   }
   // Both logs from when the job's diagnostics started, so nothing from before the job reads as its own.
-  const started = existsSync(path('started')) ? readFileSync(path('started'), 'utf8').trim() : ''
-  const since = started ? [`--since=@${started}`] : []
-  const kernel = output('sudo', ['-n', 'journalctl', '--no-pager', '-o', 'short-precise', '-k', ...since], "the kernel's log")
-  const journal = output('sudo', ['-n', 'journalctl', '--no-pager', '-o', 'short-precise', ...since], "WebKit's log")
+  const since = `--since=@${readFileSync(path('started'), 'utf8').trim()}`
+  const kernel = output('sudo', ['-n', 'journalctl', '--no-pager', '-o', 'short-precise', '-k', since], "the kernel's log")
+  const journal = output('sudo', ['-n', 'journalctl', '--no-pager', '-o', 'short-precise', since], "WebKit's log")
   const webkit = journal.text.split('\n').filter(fromWebKit).join('\n')
   const memory = existsSync(path('memory.jsonl')) ? readFileSync(path('memory.jsonl'), 'utf8') : ''
-  writeFileSync(path('kernel.log'), kernel.text)
-  writeFileSync(path('journal.log'), webkit)
   const unread = [kernel.unread, journal.unread].filter(Boolean)
   const {died, lines} = browserDiagnosis({kernel: kernel.text, journal: webkit, memory, unread})
   console.log('::group::What ended browser processes during this job (tools/scripts/browser-diagnostics.mjs)')
@@ -103,5 +102,12 @@ if (mode === 'start') {
   if (died) {
     const [heading, first] = lines.slice(unread.length)
     console.log(`::warning title=A browser process died during this job::${heading} ${first?.trim() ?? ''}`)
+  }
+  // After the report, which a full disk (a failure this action expects) mustn't keep from the log.
+  try {
+    writeFileSync(path('kernel.log'), kernel.text)
+    writeFileSync(path('journal.log'), webkit)
+  } catch (error) {
+    console.log(`The logs couldn't be saved for the artifact: ${error instanceof Error ? error.message : String(error)}`)
   }
 }

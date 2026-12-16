@@ -131,12 +131,28 @@ function rise(share: number, rooms: readonly number[]): number {
   return Math.max(0, Math.min(1, (share * room - growingBendRoom) / (room - growingBendRoom)))
 }
 
+const noRuns: ReadonlySet<number> = new Set()
+
+/** The stage a morph is at when `mix` is at either end of its move, else undefined. */
+function endpointShape(morph: LinkMorph, mix: number): LinkShape | undefined {
+  if (mix <= 0) return morph.from
+  return mix >= 1 ? morph.to : undefined
+}
+
 /**
  * A morph's waypoints and tracks `mix` of the way from one stage to the next, between the frame's own `start` and
  * `end` (its ports, where its cards are now), and which of its S's grow out of an end (they bend only once they have
  * room, so they need no turn room of their own).
  */
 export function morphAt(morph: LinkMorph, mix: number, start: SchemaPoint, end: SchemaPoint) {
+  // At either end of the move, exactly that stage's own drawing: no crossing collapsed onto an end.
+  const settled = endpointShape(morph, mix)
+  if (settled) return {route: settled.route, tracks: settled.tracks, growing: noRuns}
+  return blendAt(morph, mix, start, end)
+}
+
+/** The morph's padded drawing at `mix`: one point pair for every slot, a crossing a stage lacks collapsed onto its end. */
+function blendAt(morph: LinkMorph, mix: number, start: SchemaPoint, end: SchemaPoint) {
   const {from, to, slots} = morph
   const axis = axisOf(from.sides)
   const anchor = {head: start, tail: finishOf(end, axis)}
@@ -205,8 +221,8 @@ const overlaps = (a: SchemaBox, b: SchemaBox) => a.x < b.x + b.width && b.x < a.
 /**
  * Whether every frame of a morph keeps the link out of every card both stages lay out (a card only one stage has is
  * hidden while the cards move), its ports where the cards are. Frames are checked evenly through the move, closely
- * enough that no route point or card edge travels more than `morphStep` between two checks, so a long move can't
- * carry a crossing past a card unseen; only cards the route's hull reaches are sampled against.
+ * enough that no route point or card edge travels more than half the smallest card's smaller side (and never less
+ * than `morphStep`) between two checks, so a long move can't carry a crossing past a card unseen; only cards the route's hull reaches are sampled against.
  */
 export function morphStaysClear(morph: LinkMorph, layouts: readonly [SchemaLayout, SchemaLayout], self: boolean): boolean {
   const [a, b] = layouts
@@ -221,15 +237,23 @@ export function morphStaysClear(morph: LinkMorph, layouts: readonly [SchemaLayou
     const {route, tracks} = morphAt(morph, mix, start, end)
     return {points: [start, ...drawnRoute(route, mode, self, start, end), end], tracks}
   }
-  // Every point moves monotonically between its two stages (a lerp, or a growing crossing's clamped rise), so its
-  // whole path is no longer than the distance between its two ends along both axes.
-  const [first, last] = [pointsAt(0).points, pointsAt(1).points]
+  // Every point of the padded drawing moves monotonically between its two stages (a lerp, or a growing crossing's
+  // clamped rise), so its whole path is no longer than the distance between its two ends along both axes.
+  const paddedAt = (mix: number) => {
+    const start = lerpPoint(morph.from.start, morph.to.start, mix),
+      end = lerpPoint(morph.from.end, morph.to.end, mix)
+    return [start, ...drawnRoute(blendAt(morph, mix, start, end).route, mode, self, start, end), end]
+  }
+  const [first, last] = [paddedAt(0), paddedAt(1)]
   const routeTravel = Math.max(0, ...first.map((point, index) => travelOf(point, last[index] ?? point)))
   const cardTravel = Math.max(
     0,
     ...shared.map(([box, other]) => travelOf(box, other) + Math.abs(other.width - box.width) + Math.abs(other.height - box.height)),
   )
-  const samples = Math.max(morphSamples, Math.ceil((routeTravel + cardTravel) / morphStep))
+  // No card can slip between two checks that move it, relative to the route, by under half its smaller side.
+  const smallest = Math.min(Infinity, ...shared.flatMap(([box, other]) => [box.width, box.height, other.width, other.height]))
+  const step = Math.max(morphStep, Number.isFinite(smallest) ? smallest / 2 : morphStep)
+  const samples = Math.max(morphSamples, Math.ceil((routeTravel + cardTravel) / step))
   for (let sample = 1; sample < samples; sample++) {
     const mix = sample / samples
     const {points, tracks} = pointsAt(mix)

@@ -645,7 +645,7 @@ test('a link both revisions draw stays drawn through every frame, each way: pres
       }
     }
   }
-  assert.deepEqual(issues.slice(0, 10), [])
+  assert.equal(issues.length, 0, `${issues.length} problems, first:\n${issues.slice(0, 20).join('\n')}`)
 })
 
 test('a morph that would carry a link through a card on a long move is refused, however far it travels between frames', async () => {

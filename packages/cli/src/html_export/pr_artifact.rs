@@ -35,7 +35,7 @@ impl PrArtifact {
 const PR_ARTIFACT_POLICY: &str = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
 
 /// Where a pull request artifact's reader learns more about Projections.
-const HOMEPAGE: &str = "https://projections.githubnext.com";
+const HOMEPAGE: &str = "https://github.com/githubnext/projections";
 
 /// Starts the page's scripts where GitHub's preview inserted them as `innerHTML`, where they never run: an image's
 /// `onload` handler does, and replaces each `data-projections-boot` script with a copy, which runs. Where the scripts
@@ -163,7 +163,7 @@ mod tests {
             comment.contains("(projection deps), comparing commit aaaaaaaaaaaa with commit bbbbbbbbbbbb."),
             "{comment}"
         );
-        assert!(comment.contains("no network requests") && comment.ends_with("More: https://projections.githubnext.com\n-->"));
+        assert!(comment.contains("no network requests") && comment.ends_with("More: https://github.com/githubnext/projections\n-->"));
         // A title can't end the comment early.
         assert_eq!(comment.matches("-->").count(), 1, "{comment}");
         let html = html(&document, &artifact, "{}", "", "run()", ".viewer{}");

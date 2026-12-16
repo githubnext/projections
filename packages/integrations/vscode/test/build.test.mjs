@@ -138,7 +138,13 @@ test('the manifest contributes the bundled schemas for definitions and comparato
 
 test("the mark and the part icons are glyphs of the packaged icon font, and the Definition tree's rows use the parts'", async () => {
   const icons = manifest.contributes.icons
-  assert.deepEqual(Object.keys(icons), ['projections-mark', 'projections-extractor', 'projections-comparator', 'projections-renderer'])
+  assert.deepEqual(Object.keys(icons), [
+    'projections-mark',
+    'projections-extractor',
+    'projections-comparator',
+    'projections-renderer',
+    'projections-rules',
+  ])
   assert.equal(icons['projections-mark'].default.fontCharacter, '\\E000')
   // VS Code rejects every icon an extension contributes if one ID isn't two segments or more (`component-iconname`).
   for (const id of Object.keys(icons)) assert.match(id, /^[a-z0-9]+(-[a-z0-9]+)+$/u)

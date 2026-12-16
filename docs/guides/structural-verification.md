@@ -134,7 +134,7 @@ is at its rule in the rules file.
 ```text
 ✗ workspace-dependencies (.github/projections/workspace-dependencies/rules.yaml): fail
   ✗ ui-never-reaches-db [required] violation: 1 unexcepted, 0 excepted of 2 selected
-      ✗ `ui` reaches `db` through `ui` → `api` → `db`: `ui` never reaches `data` (ui-never-reaches-db).
+      ✗ `ui` reaches `db` through `ui` → `api` → `db` (ui-never-reaches-db). The UI never depends on the database layer, directly or not.
         at packages/ui/package.json
 ```
 
@@ -181,6 +181,14 @@ says so ("1 exception to update") and the panel says what to change. Editing the
 rules file enforces it again on the extractions shown. A rules file that can't
 be enforced never keeps the extraction from showing: a notice says why (in
 `projections view`, that it couldn't be; `projections enforce` says why).
+
+In VS Code, the extension's projection tabs and Inspector panel show the same in
+VS Code's controls, and the Testing view runs the rule tests, one item per case
+with a gutter button, and each projection's **Rules** check. A Rules check, or
+**Projections: Enforce Structural Rules**, puts what the rules find in Problems:
+a required rule's violation as an error and an advisory rule's as a warning, at
+the code its evidence cites or else at the rule (see
+[Structural rules](../../packages/integrations/vscode/README.md#structural-rules)).
 
 ## Record existing debt
 
@@ -272,7 +280,7 @@ It is written from what's on disk, like the rest of enforcement:
 {
   "ruleId": "workspace-dependencies/ui-never-reaches-db",
   "level": "error",
-  "message": {"text": "`ui` reaches `db` through `ui` → `api` → `db`: `ui` never reaches `data` (ui-never-reaches-db)."},
+  "message": {"text": "`ui` reaches `db` through `ui` → `api` → `db` (ui-never-reaches-db). The UI never depends on the database layer, directly or not."},
   "locations": [{"physicalLocation": {"artifactLocation": {"uri": "packages/ui/package.json", "uriBaseId": "%SRCROOT%"}}}],
   "partialFingerprints": {"primaryLocationLineHash": "db88a92e0aa1c32eef27d436071d38ab"}
 }

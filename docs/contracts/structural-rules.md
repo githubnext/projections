@@ -225,7 +225,18 @@ Every violation carries a message naming its rule, such as:
 
 A generated message names each entity by its label, as people know it, and by
 its ID only where another entity of the extraction has the same label (or it has
-none). Keys and exceptions always use IDs.
+none). A relationship's message says it with its kind's verb, as people say it,
+then the rule's description as the explanation:
+
+> `@demo/web` depends on `@demo/billing` directly (web-skips-billing). The web
+> app reaches billing only through the API.
+
+The built-in extractors' kinds have verbs (`dependencies` and `depends-on`
+"depend on", `devDependencies` "depend on … in development", `imports`, `calls`
+and so on); a kind without one is named (`` is related to `b` by `wires` ``). A
+transitive `never` violation says the path:
+`` `ui` reaches `db` through `ui` → `api` → `db` (ui-never-reaches-db). `` and
+the description. Keys and exceptions always use IDs.
 
 ## Exceptions
 

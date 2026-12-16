@@ -43,7 +43,7 @@ fn end(analysis: Option<&Analysis>, source: &str, line: usize, column: usize) ->
     column + word.max(1)
 }
 
-fn item(
+pub(crate) fn item(
     severity: &str,
     code: &str,
     path: &str,
@@ -62,6 +62,24 @@ fn item(
         "endLine": line,
         "endColumn": end(analysis, source, line, column),
     })
+}
+
+/// The position of a JSON pointer in a YAML file, or of the nearest enclosing value that has one; the file's start
+/// when it isn't YAML.
+pub(crate) fn pointer_position(source: &str, pointer: &str) -> (usize, usize) {
+    let Ok(document) = projections_comparator_rules::yaml::parse(source) else {
+        return (1, 1);
+    };
+    let mut path = pointer;
+    loop {
+        if let Some(position) = document.positions.get(path) {
+            return (position.line, position.column);
+        }
+        match path.rsplit_once('/') {
+            Some((parent, _)) => path = parent,
+            None => return (1, 1),
+        }
+    }
 }
 
 /// A diagnostic's position: written in its message, or else that of its

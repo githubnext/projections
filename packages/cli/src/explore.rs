@@ -30,6 +30,7 @@ mod go_orm;
 mod hints;
 mod ids;
 mod jpa;
+mod kubernetes;
 mod laravel;
 mod lockfiles;
 mod named;

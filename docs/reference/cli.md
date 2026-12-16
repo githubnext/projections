@@ -313,6 +313,7 @@ projections show [OPTIONS] [REVISION]
 | `--output <FILE>` | Write the JSON document to a new FILE instead of printing it. |
 | `--png <FILE>` | Also draw it with its real renderer in a headless browser, to a new PNG FILE. |
 | `--html <FILE>` | Also write it to a new self-contained HTML FILE that presents it with its real renderer, interactively, from file:// with no server or network. The image options don't apply to it. |
+| `--pr-artifact <FILE>` | Also write a self-contained HTML FILE to publish as a GitHub pull request artifact (embedded_html): the --html page in GitHub's look, its engine in JavaScript, presenting the comparison as saved (it holds no comparator). It draws its own still of the view, light and dark, shown where the view will draw while it starts and, with the text summary, wherever its scripts can't run. It leaves custom renderers out. |
 | `--apng <FILE>` | Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, to a new animated PNG FILE that loops forever and shows each frame for its duration; a hold is one frame. Browsers and GitHub play it; a viewer without animated PNG support shows its first frame. |
 | `--frames <DIR>` | Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, as PNG frames in the new directory DIR with frames.json, which lists each frame's file, progress, direction and duration; a hold is one frame. --apng writes the same playback as one animated PNG. |
 | `--fps <FPS>` | Frames a second that --apng and --frames sample playback at. Default: `12`. |
@@ -332,7 +333,7 @@ projections show [OPTIONS] [REVISION]
 | `--side <SIDE>` | Comparisons: draw one side alone, with the renderer of the definition that explained the comparison. One of `before`, `after`. |
 | `--browser <PATH>` | Chrome, Chromium or Edge executable. Default: PROJECTIONS_BROWSER, else found on PATH or in its usual install location. |
 | `--browser-no-sandbox` | Run the browser without its sandbox, which Chrome needs to start as root (in a container, say). Custom renderers from the repository then run without the browser's process isolation. Default: off, unless PROJECTIONS_BROWSER_NO_SANDBOX is 1. |
-| `--timeout <SECONDS>` | Seconds the renderer may take to finish painting; a PNG out of time is still saved, showing what it had drawn by then, and the command warns that it does and fails. Default: 60, and more for large extractions. |
+| `--timeout <SECONDS>` | Seconds the renderer may take to finish painting; a PNG out of time is still saved, showing what it had drawn by then, and the command warns that it does and fails; a --pr-artifact page leaves its stills out, with a warning. Default: 60, and more for large extractions. |
 | `--trust` | Run repository code: the projection's extractor, on every selected revision, and its custom renderer. Review it first. |
 | `--container-image <IMAGE>` | Run extractors in this locally prepared container image@sha256; never pulled. |
 | `--container-engine <CONTAINER_ENGINE>` | One of `docker`, `podman`. |
@@ -574,6 +575,7 @@ projections compare [OPTIONS] <BASE>[..<HEAD>]
 | `--output <FILE>` | Write the JSON document to a new FILE instead of printing it. |
 | `--png <FILE>` | Also draw it with its real renderer in a headless browser, to a new PNG FILE. |
 | `--html <FILE>` | Also write it to a new self-contained HTML FILE that presents it with its real renderer, interactively, from file:// with no server or network. The image options don't apply to it. |
+| `--pr-artifact <FILE>` | Also write a self-contained HTML FILE to publish as a GitHub pull request artifact (embedded_html): the --html page in GitHub's look, its engine in JavaScript, presenting the comparison as saved (it holds no comparator). It draws its own still of the view, light and dark, shown where the view will draw while it starts and, with the text summary, wherever its scripts can't run. It leaves custom renderers out. |
 | `--apng <FILE>` | Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, to a new animated PNG FILE that loops forever and shows each frame for its duration; a hold is one frame. Browsers and GitHub play it; a viewer without animated PNG support shows its first frame. |
 | `--frames <DIR>` | Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, as PNG frames in the new directory DIR with frames.json, which lists each frame's file, progress, direction and duration; a hold is one frame. --apng writes the same playback as one animated PNG. |
 | `--fps <FPS>` | Frames a second that --apng and --frames sample playback at. Default: `12`. |
@@ -593,7 +595,7 @@ projections compare [OPTIONS] <BASE>[..<HEAD>]
 | `--side <SIDE>` | Comparisons: draw one side alone, with the renderer of the definition that explained the comparison. One of `before`, `after`. |
 | `--browser <PATH>` | Chrome, Chromium or Edge executable. Default: PROJECTIONS_BROWSER, else found on PATH or in its usual install location. |
 | `--browser-no-sandbox` | Run the browser without its sandbox, which Chrome needs to start as root (in a container, say). Custom renderers from the repository then run without the browser's process isolation. Default: off, unless PROJECTIONS_BROWSER_NO_SANDBOX is 1. |
-| `--timeout <SECONDS>` | Seconds the renderer may take to finish painting; a PNG out of time is still saved, showing what it had drawn by then, and the command warns that it does and fails. Default: 60, and more for large extractions. |
+| `--timeout <SECONDS>` | Seconds the renderer may take to finish painting; a PNG out of time is still saved, showing what it had drawn by then, and the command warns that it does and fails; a --pr-artifact page leaves its stills out, with a warning. Default: 60, and more for large extractions. |
 | `--trust` | Run repository code: the projection's extractor, on every selected revision, and its custom renderer. Review it first. |
 | `--container-image <IMAGE>` | Run extractors in this locally prepared container image@sha256; never pulled. |
 | `--container-engine <CONTAINER_ENGINE>` | One of `docker`, `podman`. |

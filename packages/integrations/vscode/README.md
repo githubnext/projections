@@ -198,6 +198,9 @@ neither the CLI, a backend nor trust:
 These providers answer only inside expressions, so the YAML extension's schema
 validation, hovers and completions (below) work around them.
 
+A projection's structural rules files get the same service (see
+[Structural rules](#structural-rules)).
+
 ## Testing
 
 The **Testing** view has one controller, **Projections**: an item per projection
@@ -292,9 +295,27 @@ on the working tree and shows what they find the way the Inspector does:
   Problems' icon: Required (error), Advisory (warning) or Excepted (muted, with
   its reason). When the rules couldn't be enforced (rules that don't load, say),
   the view's notice says why.
+- **Editing**: `rules.yaml` and `rules.test.yaml` in a projection's folder, and
+  any `*.rules.yaml` and `*.rules.test.yaml` (and `.yml`), get the same language
+  service as [comparator files](#comparator-files), from the same
+  `rules-editor.wasm`, reading the file as the interpreter does. Highlighting
+  marks the CEL in exactly the values that are expressions (a selector's
+  `where`, a rule's `expression` and `message`), with the inputs each sees
+  (`item`, `from`, `to`, `path`, `violation`), `entity`, `tokens`, the `math`,
+  `lists`, `strings`, `optional` and `prose` libraries and the file's `tables`.
+  Diagnostics are what loading the file reports, under the source
+  `projections rules`, at their line and column. A tests file is checked against
+  its rules file as it is in the editor, unsaved edits included, so a case
+  naming a rule the file lacks is marked where it names it. Hovers give an
+  input's type and meaning and a function's signature, documentation and cost;
+  completions offer what an expression can see, an entity's or relationship's
+  fields after `item.`, the file's tables after `tables.` and `row` after a
+  table.
 - **The Definition view**: a projection with rules has a **Rules** row (the
   `projections-rules` icon, three arcs ringing the extraction's dot), which
   opens `rules.yaml`, with `rules.test.yaml` under it.
+
+![A projection's rules.yaml in Dark Modern: its CEL highlighted, with the hover of item, the entity a rule judges](../../../docs/design/images/rules-structural-dark.png)
 
 ![The Testing view with a projection's Rules check and rule tests after a run, Dark Modern](../../../docs/design/images/desktop-surfaces/rules-testing-dark.png)
 

@@ -8,7 +8,6 @@ use crate::hover::variable_markdown;
 use crate::resolve::type_at;
 use crate::tokens::{Kind, locals};
 use crate::{Analysis, Cel};
-use projections_comparator_rules::check::NAMESPACES;
 use projections_comparator_rules::types::{self, Ty};
 
 /// Whether a member function applies to a value of `ty`.
@@ -74,7 +73,18 @@ pub(super) fn after_dot(items: &mut Items, analysis: &Analysis, cel: &Cel, prefi
                 items.add(key, "property", "comparator option", "", None);
             }
         }
-        Some(namespace) if NAMESPACES.contains(&namespace) && !shadowed(namespace) => {
+        Some("tables") if analysis.structural.is_some() && !shadowed("tables") => {
+            for table in analysis.structural.iter().flat_map(|structural| &structural.tables) {
+                items.add(
+                    table,
+                    "property",
+                    "table",
+                    "One of the file's tables: `.row(entity)` is an entity's row, an optional value.",
+                    None,
+                );
+            }
+        }
+        Some(namespace) if analysis.namespaces().contains(&namespace) && !shadowed(namespace) => {
             for function in docs::library_in(Some(namespace)) {
                 let label = &function.name[namespace.len() + 1..];
                 items.library(function, label);
@@ -84,6 +94,15 @@ pub(super) fn after_dot(items: &mut Items, analysis: &Analysis, cel: &Cel, prefi
                     items.doc(doc, label, "function");
                 }
             }
+        }
+        // `tables.<name>.`: the table's row of an entity.
+        _ if analysis.structural.is_some() && operand >= 2 && kind(operand - 1) == Some(Kind::Dot) && text(operand - 2) == "tables" => {
+            items.call(
+                "row",
+                "method",
+                "row(entity: Entity) -> optional<map<string, dyn>>",
+                "The entity's row of the table, matched on its key, as an optional value.",
+            );
         }
         _ => members(items, &type_at(analysis, prefix, operand)),
     }

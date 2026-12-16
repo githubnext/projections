@@ -113,6 +113,38 @@ export function comparatorKind(path: string): 'rules' | 'tests' | undefined {
   return match[1] ? 'tests' : 'rules'
 }
 
+/** A named structural rules file or its tests, anywhere: `X.rules.yaml`, `X.rules.test.yaml`. */
+const namedRules = /\.rules(\.test)?\.ya?ml$/u
+/** A bare `rules.yaml` or its tests in a projection's folder (`.github/projections/<id>/rules.test.yaml`). */
+const folderRules = /(?:^|\/)(?:\.github\/projections|\.projections)\/[^/]+\/rules(\.test)?\.ya?ml$/u
+
+/**
+ * Whether a `/`-separated path is a projection's structural rules file (`structural`) or its rule tests
+ * (`structural-tests`), as the editor takes them: any `X.rules.yaml`, and a bare `rules.yaml` only in a projection's
+ * folder, as `structuralRulesGlobs` match (and the rules schemas' `yamlValidation`).
+ */
+export function structuralRulesKind(path: string): 'structural' | 'structural-tests' | undefined {
+  const match = namedRules.exec(path) ?? folderRules.exec(path)
+  if (!match) return undefined
+  return match[1] ? 'structural-tests' : 'structural'
+}
+
+/** The rules file a rule tests file is checked against: `rules.yaml` for `rules.test.yaml`, both extensions. */
+export function rulesPathsForTests(tests: string): string[] {
+  const stem = tests.replace(/rules\.test\.ya?ml$/u, 'rules')
+  const written = /\.(ya?ml)$/u.exec(tests)?.[1] ?? 'yaml'
+  return [`${stem}.${written}`, `${stem}.${written === 'yaml' ? 'yml' : 'yaml'}`]
+}
+
+/** The suffixes of structural rules files and their tests. */
+const structuralRulesNames = ['rules.yaml', 'rules.yml', 'rules.test.yaml', 'rules.test.yml']
+
+/** Globs for structural rules files and their tests, as `comparatorGlobs` for comparator files. */
+export const structuralRulesGlobs = [
+  ...structuralRulesNames.map(name => `**/*.${name}`),
+  ...definitionDirectories.flatMap(directory => structuralRulesNames.map(name => `**/${directory}/*/${name}`)),
+]
+
 /** The suffixes of comparator files and their tests. */
 const comparatorNames = ['comparator.yaml', 'comparator.yml', 'comparator.test.yaml', 'comparator.test.yml']
 

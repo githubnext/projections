@@ -24,7 +24,7 @@ impl Reader<'_> {
         let relational = matches!(name, "never" | "only")
             || matches!(&fields.get("select"), Some(Value::Object(select)) if name == "must" && SELECTION_KEYS.iter().any(|key| select.contains_key(*key)));
         // A `never` rule's message also reads `path`: the entities from `from` to `to`, in order.
-        let message_variables: &[&str] = match (name, relational) {
+        let message_variables: &[&'static str] = match (name, relational) {
             ("never", _) => &["violation", "from", "to", "path"],
             (_, true) => &["violation", "from", "to"],
             (_, false) => &["violation", "item"],

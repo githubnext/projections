@@ -24,6 +24,8 @@ pub use evaluate::{Completeness, MAX_VIOLATIONS};
 pub use except::Options;
 pub use model::Recorded;
 pub use read::FORMAT;
+#[cfg(feature = "editing")]
+pub use read::{Site, Sites};
 pub use suite::FORMAT as TESTS_FORMAT;
 
 use crate::yaml;
@@ -46,6 +48,12 @@ pub fn is_rules_file(path: &str) -> bool {
 /// A structural rules file, read and checked.
 pub struct Rules {
     file: model::RulesFile,
+}
+
+/// A rules file's CEL expressions for an editor (`Sites`), however much of the file is wrong; none when it isn't YAML.
+#[cfg(feature = "editing")]
+pub fn sites(text: &str) -> Option<Sites> {
+    yaml::parse(text).ok().map(|document| read::sites(&document))
 }
 
 impl Rules {

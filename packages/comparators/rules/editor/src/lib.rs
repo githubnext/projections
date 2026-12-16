@@ -4,8 +4,11 @@
 //! `projections_rules_editor` the VS Code extension calls; it is a separate
 //! module from the interpreter, `rules.wasm`, so viewers never download it.
 //!
-//! A request is JSON, `{"op", "source", "kind"?, "line"?, "column"?}`, where
-//! `kind` is `rules` (the default) or `tests` (a `*.comparator.test.yaml`), and
+//! A request is JSON, `{"op", "source", "kind"?, "rules"?, "line"?, "column"?}`, where
+//! `kind` is `rules` (the default), `tests` (a `*.comparator.test.yaml`),
+//! `structural` (a projection's structural rules, `rules.yaml`) or
+//! `structural-tests` (their `rules.test.yaml`, checked against the rules file
+//! whose text `rules` gives), and
 //! positions are 1-based lines and 1-based columns in Unicode scalar values,
 //! as the YAML reader counts them:
 //!
@@ -27,6 +30,7 @@ pub mod docs;
 mod hover;
 pub mod map;
 mod resolve;
+mod structural;
 mod tokens;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
@@ -81,6 +85,8 @@ pub(crate) struct Analysis {
     pub types: Vec<(Vec<char>, Vec<Option<Place>>)>,
     /// The `options` keys the file reads.
     pub options: BTreeSet<String>,
+    /// A structural rules file's own language (`structural::Structural`); none for a comparator file.
+    pub structural: Option<structural::Structural>,
 }
 
 impl Analysis {
@@ -92,6 +98,7 @@ impl Analysis {
                 cels: Vec::new(),
                 types: Vec::new(),
                 options: BTreeSet::new(),
+                structural: None,
             };
         };
         let source_lines = lines(source);
@@ -136,7 +143,36 @@ impl Analysis {
             types,
             options,
             document: Some(document),
+            structural: None,
         }
+    }
+
+    /// The library namespaces an expression may call into: the comparator language's, or a structural rules file's.
+    pub fn namespaces(&self) -> &'static [&'static str] {
+        if self.structural.is_some() {
+            &structural::NAMESPACES
+        } else {
+            &check::NAMESPACES
+        }
+    }
+
+    /// Whether an expression may call this library function.
+    pub fn allows(&self, function: &str) -> bool {
+        self.structural.is_none()
+            || function
+                .split('.')
+                .next()
+                .is_some_and(|namespace| self.namespaces().contains(&namespace))
+    }
+
+    /// What an input of the file's expressions is.
+    pub fn input_doc(&self, name: &str) -> &'static str {
+        let inputs = if self.structural.is_some() {
+            structural::INPUTS
+        } else {
+            docs::INPUTS
+        };
+        inputs.iter().find(|(input, _)| *input == name).map_or("", |(_, doc)| *doc)
     }
 
     /// The CEL value at a source position, and the character offset in it.
@@ -151,8 +187,11 @@ impl Analysis {
         self.scopes.get(path).cloned().unwrap_or_else(check::inputs)
     }
 
-    /// The file's own function, by name, from its YAML.
+    /// The file's own function, by name, from its YAML; in a structural rules file, its functions (`entity`, `tokens`).
     pub fn function(&self, name: &str) -> Option<&Value> {
+        if let Some(structural) = &self.structural {
+            return structural.functions.get(name);
+        }
         self.document
             .as_ref()?
             .value
@@ -163,6 +202,9 @@ impl Analysis {
 
     /// The names of the file's functions.
     pub fn functions(&self) -> Vec<String> {
+        if let Some(structural) = &self.structural {
+            return structural.functions.keys().cloned().collect();
+        }
         self.document
             .as_ref()
             .and_then(|document| document.value["functions"].as_object())
@@ -257,10 +299,21 @@ pub fn call(input: &[u8]) -> Vec<u8> {
 
 fn respond(request: &Value) -> Result<Value, String> {
     let source = request["source"].as_str().ok_or("Expected `source`, the file's text")?;
-    let tests = match request.get("kind").and_then(Value::as_str) {
-        None | Some("rules") => false,
-        Some("tests") => true,
-        Some(_) => return Err("`kind` must be rules or tests".to_owned()),
+    let (tests, structural) = match request.get("kind").and_then(Value::as_str) {
+        None | Some("rules") => (false, false),
+        Some("tests") => (true, false),
+        Some("structural") => (false, true),
+        Some("structural-tests") => (true, true),
+        Some(_) => return Err("`kind` must be rules, tests, structural or structural-tests".to_owned()),
+    };
+    // A structural rules file's tests are checked against its rules, which a request may give.
+    let rules = request.get("rules").and_then(Value::as_str);
+    let analysis = || {
+        if structural {
+            Analysis::structural(source)
+        } else {
+            Analysis::new(source)
+        }
     };
     let position = || -> Result<(usize, usize), String> {
         let read = |key: &str| {
@@ -276,15 +329,19 @@ fn respond(request: &Value) -> Result<Value, String> {
         Some("tokens") => Ok(json!({"tokens": if tests {
             Vec::new()
         } else {
-            tokens::tokens(&Analysis::new(source))
+            tokens::tokens(&analysis())
         }})),
-        Some("diagnostics") => Ok(json!({"diagnostics": diagnostics::diagnostics(source, tests)})),
+        Some("diagnostics") => Ok(json!({"diagnostics": if structural {
+            structural::diagnostics(source, tests, rules)
+        } else {
+            diagnostics::diagnostics(source, tests)
+        }})),
         Some("hover") => {
             let (line, column) = position()?;
             Ok(json!({"hover": if tests {
                 Value::Null
             } else {
-                hover::hover(&Analysis::new(source), line, column)
+                hover::hover(&analysis(), line, column)
             }}))
         }
         Some("complete") => {
@@ -292,7 +349,7 @@ fn respond(request: &Value) -> Result<Value, String> {
             Ok(if tests {
                 json!({"items": [], "range": null})
             } else {
-                complete::complete(&Analysis::new(source), line, column)
+                complete::complete(&analysis(), line, column)
             })
         }
         _ => Err("`op` must be tokens, diagnostics, hover or complete".to_owned()),

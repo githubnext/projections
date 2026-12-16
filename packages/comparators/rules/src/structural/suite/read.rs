@@ -18,7 +18,8 @@ pub(super) struct Case {
     pub(super) path: String,
 }
 
-pub(super) fn read(document: &Document, file: &RulesFile) -> Result<Vec<Case>, Failure> {
+/// Reads a rule tests file. Without its rules file (`file`), everything is checked but the rules the cases name.
+pub(super) fn read(document: &Document, file: Option<&RulesFile>) -> Result<Vec<Case>, Failure> {
     let source = Source { document };
     let mut errors: Vec<Diagnostic> = Vec::new();
     let mut error = |path: &str, message: &str| errors.extend(source.invalid(path, message));
@@ -40,7 +41,7 @@ pub(super) fn read(document: &Document, file: &RulesFile) -> Result<Vec<Case>, F
     if fields.get("version").and_then(Value::as_f64) != Some(0.0) {
         error("/version", "Expected version 0");
     }
-    let known = |id: &str| file.rules.iter().any(|rule| rule.id == id);
+    let known = |id: &str| file.is_none_or(|file| file.rules.iter().any(|rule| rule.id == id));
     let mut cases = Vec::new();
     let Some(Value::Array(entries)) = fields.get("cases") else {
         error("/cases", "Expected a list of cases");
@@ -133,10 +134,10 @@ pub(super) fn read(document: &Document, file: &RulesFile) -> Result<Vec<Case>, F
             }
             _ => error(&format!("{path}/expect"), "Expected a mapping of rule ids to results"),
         }
-        for id in rules
-            .clone()
-            .unwrap_or_else(|| file.rules.iter().map(|rule| rule.id.clone()).collect())
-        {
+        for id in rules.clone().unwrap_or_else(|| {
+            file.map(|file| file.rules.iter().map(|rule| rule.id.clone()).collect())
+                .unwrap_or_default()
+        }) {
             if !expect.contains_key(&id) {
                 error(&format!("{path}/expect"), &format!("Give rule `{id}`'s expected outcome"));
             }

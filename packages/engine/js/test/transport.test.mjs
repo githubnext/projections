@@ -94,14 +94,14 @@ test('browser entries and package root never import native APIs', async () => {
 
 test('public entrypoints and Wasm exports use the primary Engine names', async () => {
   const shared = ['EngineError', 'EngineTransportError', 'limits']
-  for (const [entry, factory] of [
-    ['index', undefined],
-    ['native', 'createNativeEngine'],
-    ['browser', 'createWasmEngine'],
-    ['worker', 'createWorkerEngine'],
+  for (const [entry, factories] of [
+    ['index', []],
+    ['native', ['createNativeEngine']],
+    ['browser', ['createJsEngine', 'createWasmEngine']],
+    ['worker', ['createWorkerEngine']],
   ]) {
     const exports = await import(`../dist/${entry}.js`)
-    assert.deepEqual(Object.keys(exports).toSorted(), [...shared, ...(factory ? [factory] : [])].toSorted())
+    assert.deepEqual(Object.keys(exports).toSorted(), [...shared, ...factories].toSorted())
   }
   const bytes = await readFile(new URL('../artifacts/engine.wasm', import.meta.url))
   const module = await WebAssembly.compile(bytes)

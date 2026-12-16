@@ -2,7 +2,7 @@ use super::classify::{Role, TYPE_NAMES, binds_variable};
 use super::lex::Kind;
 use crate::Cel;
 use crate::docs;
-use projections_comparator_rules::check::{NAMESPACES, Scope};
+use projections_comparator_rules::check::Scope;
 use projections_comparator_rules::library;
 use projections_comparator_rules::macros::MACROS;
 use std::collections::HashSet;
@@ -15,6 +15,8 @@ pub(super) struct Classifier<'a> {
     pub(super) authors: HashSet<String>,
     pub(super) locals: HashSet<String>,
     pub(super) declarations: HashSet<usize>,
+    /// The library namespaces the file's expressions call into.
+    pub(super) namespaces: &'static [&'static str],
 }
 
 impl Classifier<'_> {
@@ -59,7 +61,7 @@ impl Classifier<'_> {
     /// `x.name(…)`: a namespaced library or CEL function, a CEL macro, or a
     /// method.
     fn member_call(&self, name: String, root: Option<&str>) -> Role {
-        let namespace = root.filter(|root| NAMESPACES.contains(root) && !self.shadowed(root));
+        let namespace = root.filter(|root| self.namespaces.contains(root) && !self.shadowed(root));
         match namespace {
             Some(space) => function(format!("{space}.{name}")),
             None if binds_variable(&name) => Role::CelMacro(name),
@@ -104,7 +106,7 @@ impl Classifier<'_> {
             Role::Param(name)
         } else if self.scope.names().contains_key(&name) {
             Role::Input(name)
-        } else if NAMESPACES.contains(&name.as_str()) && dotted {
+        } else if self.namespaces.contains(&name.as_str()) && dotted {
             Role::Namespace(name)
         } else if TYPE_NAMES.contains(&name.as_str()) {
             Role::TypeName(name)

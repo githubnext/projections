@@ -121,7 +121,26 @@ export interface ArtifactRules {
   signal?: AbortSignal
 }
 
-async function verifyComparison(value: ComparisonDocument, engine: ProjectionEngine, rules?: ArtifactRules): Promise<ComparisonDocument> {
+/**
+ * How `loadArtifact` checks a default comparator's comparison: `rerun` (the default) runs the comparator again and
+ * requires the same result; `saved` checks its changes against both extractions, as for another build's comparator, so
+ * the comparator isn't needed. A page whose comparison its maker verified (a pull request artifact `projections compare`
+ * wrote) takes `saved`.
+ */
+export type ArtifactComparisons = 'rerun' | 'saved'
+
+/** How each `ArtifactComparisons` checks a default comparator's comparison. */
+const defaultChecks: Record<ArtifactComparisons, typeof rerunDefault> = {
+  rerun: rerunDefault,
+  saved: (value, engine, sides) => asSaved(value, engine, sides),
+}
+
+async function verifyComparison(
+  value: ComparisonDocument,
+  engine: ProjectionEngine,
+  rules: ArtifactRules | undefined,
+  comparisons: ArtifactComparisons,
+): Promise<ComparisonDocument> {
   // One definition, with one version of its component code, explains both revisions (the engine decides).
   const {pairing} = await engine.pair(value.before, value.after)
   if (pairing === 'projection') {
@@ -156,7 +175,7 @@ async function verifyComparison(value: ComparisonDocument, engine: ProjectionEng
       `The comparison names ${value.comparator.id}, but its definition uses the default comparator`,
     )
   }
-  return rerunDefault(value, engine, [before, after], comparator)
+  return defaultChecks[comparisons](value, engine, [before, after], comparator)
 }
 
 /**
@@ -279,7 +298,11 @@ async function rerunDefault(
  */
 export async function loadArtifact(
   json: string,
-  {engine, rules}: {engine: ProjectionEngine; rules?: ArtifactRules | undefined},
+  {
+    engine,
+    rules,
+    comparisons = 'rerun',
+  }: {engine: ProjectionEngine; rules?: ArtifactRules | undefined; comparisons?: ArtifactComparisons | undefined},
 ): Promise<ArtifactDocument> {
   if (typeof json !== 'string') {
     throw new ArtifactError('ARTIFACT_INPUT', '', 'Artifact input must be raw JSON text')
@@ -297,7 +320,7 @@ export async function loadArtifact(
     throw new ArtifactError('ARTIFACT_FORMAT', '/format', 'Unsupported artifact format')
   }
   assertSchema(value, validateComparisonDocument)
-  return attributed(await verifyComparison(value, engine, rules), engine)
+  return attributed(await verifyComparison(value, engine, rules, comparisons), engine)
 }
 
 /**

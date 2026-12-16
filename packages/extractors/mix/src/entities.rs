@@ -1,7 +1,7 @@
 //! The entities of locked packages and projects, and where a path dependency points.
 
 use crate::Project;
-use crate::mix::Locked;
+use crate::read::Locked;
 use projections_extractor_sdk::key;
 use serde_json::{Value, json};
 
@@ -45,7 +45,7 @@ pub(crate) fn project_entity(project: &Project) -> Value {
 }
 
 /// The directory relative to the root that a path dependency of the project in `directory` names, when it's inside.
-pub(crate) fn local(directory: &str, path: &str) -> Option<String> {
+pub fn local(directory: &str, path: &str) -> Option<String> {
     if path.starts_with('/') {
         return None;
     }

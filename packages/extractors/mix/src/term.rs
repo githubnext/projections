@@ -6,19 +6,25 @@
 use anyhow::{Result, bail};
 
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) enum Term {
+pub enum Term {
+    /// A map (`%{"jason" => …}`), its keys and values in order.
     Map(Vec<(Term, Term)>),
+    /// A tuple (`{:jason, "~> 1.4"}`).
     Tuple(Vec<Term>),
     /// A list; a keyword item (`only: :test`) is a two-element tuple of an atom and its value, as in Elixir.
     List(Vec<Term>),
+    /// An atom, without its colon (`test` for `:test`).
     Atom(String),
+    /// A string's contents.
     String(String),
+    /// A number, as written.
     Number(String),
     /// Code that isn't a literal, as written.
     Expression(String),
 }
 
 impl Term {
+    /// The atom it is, without its colon.
     pub fn atom(&self) -> Option<&str> {
         match self {
             Term::Atom(atom) => Some(atom),
@@ -26,6 +32,7 @@ impl Term {
         }
     }
 
+    /// The string it is.
     pub fn string(&self) -> Option<&str> {
         match self {
             Term::String(string) => Some(string),

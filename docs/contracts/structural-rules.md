@@ -393,7 +393,10 @@ witnesses nothing. `projections check -p <id>` runs a projection's rule tests.
   file and enforces its rules; `--json` prints a `projections.enforce` document
   (`cli/enforce/v0.json`) holding a verification document per projection. It
   exits 0 when every projection passes or only warns, and 1 when any fails;
-  `--strict` makes an inconclusive rule fail.
+  `--strict` makes an inconclusive rule fail. `--from FILE` judges a saved
+  extraction (as `show --output` writes it) or extractor output instead of
+  extracting, and exits 2, judging nothing, for a file that is neither or is
+  another projection's ([errors](../runner/commands.md#errors)).
 - `projections enforce --record` rewrites the working tree's rules files from a
   canonical, fully covered evaluation, keeping comments and order: it removes
   stale entries, moves renamed ones, lowers loose budgets and writes

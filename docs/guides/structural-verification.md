@@ -151,6 +151,16 @@ terminal the marks and results are coloured. `NO_COLOR` turns colour off, and
 The exit status is 0 when every projection passes or only warns, and 1 when any
 fails. `--strict` fails on an inconclusive rule too.
 
+`--from FILE` judges a saved extraction instead of extracting: what
+`projections show -p ID --output FILE` wrote, unedited, whose digest and
+projection `enforce` checks and which it judges as the revision it records, by
+that revision's rules (fetch a commit the clone lacks), or extractor output,
+which the working tree's definition of the projection makes a document. A file
+it can't judge (anything else, a saved extraction changed after it was saved, or
+another projection's) is an input error, not a failed rule: it exits 2 with a
+`projections.error` document (`INVALID_INPUT`) that names what `--from` takes,
+and judges nothing.
+
 ## See it in the viewer
 
 When the Inspector or `projections view` shows one revision of a projection that
@@ -324,5 +334,6 @@ extraction partial, which makes a rule with no observed counterexample
 
 Extraction can still run code (a DI container, a build), so a verdict holds for
 the inputs the definition declares. Exceptions are judged against those
-canonical inputs: an extraction made any other way, such as one supplied with
-`--from`, enforces what it observes but never finds an exception stale.
+canonical inputs: an extraction made any other way, such as extractor output
+supplied with `--from`, enforces what it observes but never finds an exception
+stale.

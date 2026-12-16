@@ -102,8 +102,11 @@ fn without_drafts() -> Pass {
 fn owners() -> Pass {
     Pass::new("owners", |catalog| {
         for document in &mut catalog.documents {
-            let directory = document.path.rsplit_once('/').map_or("", |(directory, _)| directory);
-            let file = format!("{directory}/OWNERS");
+            // Beside the document: in its directory, or the project's root for one there.
+            let file = match document.path.rsplit_once('/') {
+                Some((directory, _)) => format!("{directory}/OWNERS"),
+                None => "OWNERS".to_owned(),
+            };
             if !catalog.cx.exists(&file)? {
                 continue;
             }

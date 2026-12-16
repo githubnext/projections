@@ -2,13 +2,27 @@
 //! package's own, and the locked packages nothing declared reaches.
 
 use crate::entities::{local, locked_entity, project_entity};
-use crate::mix::{Dependency, Locked};
+use crate::read::{Dependency, Locked};
 use crate::{Project, ROOT};
-use projections_extractor_sdk::{extraction, key};
-use serde_json::{Value, json};
+use projections_extractor_sdk::key;
+use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-pub(crate) fn build(mut projects: Vec<Project>, locked: Option<&[Locked]>, lock_path: &str) -> Value {
+/// What [`graph`] draws.
+#[derive(Debug, Default)]
+pub struct Graph {
+    pub entities: Vec<Value>,
+    pub relationships: Vec<Value>,
+    pub metadata: Map<String, Value>,
+    /// Each locked package's entity ID, with its index into the lockfile's packages.
+    pub packages: BTreeMap<String, usize>,
+}
+
+/// The dependency graph of `projects` (the root first) with what the lockfile at `lock_path` locks (`locked`, none
+/// without one): each project's declared dependencies, each locked package's own, and the locked packages nothing
+/// declared reaches.
+pub fn graph(projects: &[Project], locked: Option<&[Locked]>, lock_path: &str) -> Graph {
+    let mut projects = projects.to_vec();
     let lockfile = locked.unwrap_or_default();
     // A path or umbrella dependency is the project's own code, which Mix never locks: a lock entry of its name is
     // stale (left from before it became local), and the declaration wins.
@@ -26,6 +40,7 @@ pub(crate) fn build(mut projects: Vec<Project>, locked: Option<&[Locked]>, lock_
     let lock_evidence = |line: usize| json!([{"kind": "lockfile", "source": lock_path, "location": {"line": line}}]);
 
     let mut entities: BTreeMap<String, Value> = BTreeMap::new();
+    let mut packages: BTreeMap<String, usize> = BTreeMap::new();
     let mut relationships: BTreeMap<String, Value> = BTreeMap::new();
     let mut unresolved = vec![];
     let mut limitations = vec![];
@@ -167,7 +182,11 @@ pub(crate) fn build(mut projects: Vec<Project>, locked: Option<&[Locked]>, lock_
         if !reached.contains(&index) {
             entity["data"]["unreferenced"] = json!(true);
         }
-        entities.insert(entity["id"].as_str().unwrap_or_default().to_owned(), entity);
+        let id = entity["id"].as_str().unwrap_or_default().to_owned();
+        if let Some(position) = lockfile.iter().position(|entry| entry.name == package.name) {
+            packages.insert(id.clone(), position);
+        }
+        entities.insert(id, entity);
     }
     // An umbrella's root that declares nothing of its own is only where its applications live.
     let root_used = relationships.values().any(|r| r["from"] == ROOT || r["to"] == ROOT);
@@ -218,12 +237,12 @@ pub(crate) fn build(mut projects: Vec<Project>, locked: Option<&[Locked]>, lock_
     if !lockfile.is_empty() {
         metadata["lockfile"] = json!(lock_path);
     }
-    extraction(
-        "graph/v0",
-        entities.into_values().collect(),
-        relationships.into_values().collect(),
-        Some(metadata),
-    )
+    Graph {
+        entities: entities.into_values().collect(),
+        relationships: relationships.into_values().collect(),
+        metadata: crate::object(metadata),
+        packages,
+    }
 }
 
 /// Without a readable deps list, the root depends on what no locked package does: those, at least, Mix only locks

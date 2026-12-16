@@ -1921,10 +1921,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-mix"
+version = "0.7.0-rc.4"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-mix-dependencies"
 version = "0.7.0-rc.4"
 dependencies = [
  "anyhow",
+ "projections-extractor-mix",
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",

@@ -97,10 +97,18 @@ fn every_kind_of_locked_package() {
 fn stale_and_unreferenced_entries() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
-    write(root, "mix.exs", &manifest("app", "[{:bcrypt_elixir, \"~> 3.0\"}, {:shared, path: \"../shared\"}]"));
+    write(
+        root,
+        "mix.exs",
+        &manifest("app", "[{:bcrypt_elixir, \"~> 3.0\"}, {:shared, path: \"../shared\"}]"),
+    );
     write(root, "mix.lock", LOCKFILE);
     check("path-outside", root, json!({}));
-    write(root, "mix.exs", &manifest("app", "[{:bcrypt_elixir, \"~> 3.0\"}, {:stale, path: \"vendor/stale\"}]"));
+    write(
+        root,
+        "mix.exs",
+        &manifest("app", "[{:bcrypt_elixir, \"~> 3.0\"}, {:stale, path: \"vendor/stale\"}]"),
+    );
     write(root, "vendor/stale/mix.exs", &manifest("stale", "[]"));
     check("path-wins", root, json!({}));
     let lock_only = tempfile::tempdir().unwrap();
@@ -129,8 +137,16 @@ fn umbrellas() {
         "defmodule Services.MixProject do\n  def project do\n    [apps_path: \"apps/\", version: \"1.0.0\", deps: deps()]\n  end\n\n  defp deps, do: [{:credo, \"~> 1.7\", only: [:dev], runtime: false}]\nend\n",
     );
     write(root, "services/mix.lock", LOCKFILE);
-    write(root, "services/apps/core/mix.exs", &manifest("core", "[{:bcrypt_elixir, \"~> 3.0\"}]"));
-    write(root, "services/apps/web/mix.exs", &manifest("web", "[{:core, in_umbrella: true}, {:icons, github: \"acme/icons\"}]"));
+    write(
+        root,
+        "services/apps/core/mix.exs",
+        &manifest("core", "[{:bcrypt_elixir, \"~> 3.0\"}]"),
+    );
+    write(
+        root,
+        "services/apps/web/mix.exs",
+        &manifest("web", "[{:core, in_umbrella: true}, {:icons, github: \"acme/icons\"}]"),
+    );
     write(root, "services/apps/jobs/mix.exs", &manifest("jobs", "extra() ++ []"));
     write(root, "services/apps/nested/deeper/mix.exs", &manifest("deeper", "[]"));
     write(root, "services/apps/unnamed/mix.exs", "defmodule Unnamed do\nend\n");

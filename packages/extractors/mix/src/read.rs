@@ -7,9 +7,12 @@ use anyhow::{Context as _, Result, bail};
 
 /// One dependency a locked package or a project declares.
 #[derive(Clone, Debug, Default)]
-pub(crate) struct Dependency {
+pub struct Dependency {
+    /// The application it names.
     pub name: String,
+    /// Its version requirement (`~> 1.4`), when a string.
     pub requirement: Option<String>,
+    /// `optional: true`.
     pub optional: bool,
     /// The environments it is limited to (`only: [:dev, :test]`).
     pub only: Vec<String>,
@@ -21,8 +24,9 @@ pub(crate) struct Dependency {
     pub dynamic: bool,
 }
 
+/// One entry of `mix.lock`.
 #[derive(Debug)]
-pub(crate) struct Locked {
+pub struct Locked {
     /// The application name the lockfile keys it by.
     pub name: String,
     /// `hex`, `git`, or another SCM a Mix plugin adds.
@@ -34,10 +38,13 @@ pub(crate) struct Locked {
     pub source: Option<String>,
     /// The commit a Git dependency is locked at, and how it was asked for (`branch`, `tag`, `ref`).
     pub revision: Option<String>,
+    /// A Git dependency's `branch`, `tag` or `ref`, as asked for.
     pub git: Vec<(String, String)>,
     /// The build tools that compile it (`mix`, `rebar3`, `make`).
     pub managers: Vec<String>,
+    /// The dependencies Hex records for it.
     pub dependencies: Vec<Dependency>,
+    /// Its line in the lockfile, 1-based.
     pub line: usize,
 }
 
@@ -55,7 +62,7 @@ fn truthy(term: Option<&Term>) -> bool {
 
 /// A dependency tuple: `{:name, requirement, options}`, `{:name, requirement}` or `{:name, options}`. Its name is
 /// enough: a requirement or options written as code (`@phoenix_version`, `opts()`) are left out and marked `dynamic`.
-pub(crate) fn dependency(term: &Term) -> Option<Dependency> {
+pub fn dependency(term: &Term) -> Option<Dependency> {
     let Term::Tuple(items) = term else {
         return None;
     };
@@ -86,7 +93,9 @@ pub(crate) fn dependency(term: &Term) -> Option<Dependency> {
     })
 }
 
-pub(crate) fn lockfile(text: &str) -> Result<Vec<Locked>> {
+/// Reads `mix.lock`'s text: each locked package, in the lockfile's order. Anything but a map of SCM tuples fails, with
+/// its line.
+pub fn lockfile(text: &str) -> Result<Vec<Locked>> {
     let Term::Map(entries) = parse(text)? else {
         bail!("expected a map of locked dependencies");
     };
@@ -165,11 +174,17 @@ pub(crate) fn lockfile(text: &str) -> Result<Vec<Locked>> {
 /// What `mix.exs` declares: the application, an umbrella's `apps_path`, and its
 /// dependencies when they are a literal list (`None` when they can't be read).
 #[derive(Debug, Default)]
-pub(crate) struct Manifest {
+pub struct Manifest {
+    /// `app`, without its colon.
     pub app: Option<String>,
+    /// `version`, when a string.
     pub version: Option<String>,
+    /// An umbrella's `apps_path`.
     pub apps_path: Option<String>,
+    /// The dependencies `deps` declares; `None` when they are built by code that reading can't follow.
     pub dependencies: Option<Vec<Dependency>>,
+    /// The keyword list `project/0` returns, for what a team records there beyond Mix's own keys.
+    pub project: Option<Term>,
 }
 
 /// `at`, past whitespace and `#` comments.
@@ -226,7 +241,8 @@ fn definition(text: &str, name: &str) -> Option<usize> {
     })
 }
 
-pub(crate) fn manifest(text: &str) -> Manifest {
+/// Reads a `mix.exs` as data, without running it: what its `project/0` returns, when that is a literal keyword list.
+pub fn manifest(text: &str) -> Manifest {
     let mut manifest = Manifest::default();
     let Some(project) = definition(text, "project").and_then(|at| list_after(text, at)) else {
         return manifest;
@@ -234,6 +250,7 @@ pub(crate) fn manifest(text: &str) -> Manifest {
     manifest.app = project.get("app").and_then(Term::atom).map(str::to_owned);
     manifest.version = project.get("version").and_then(Term::string).map(str::to_owned);
     manifest.apps_path = project.get("apps_path").and_then(Term::string).map(str::to_owned);
+    manifest.project = Some(project.clone());
     let list = match project.get("deps") {
         Some(list @ Term::List(_)) => Some(list.clone()),
         // `deps: deps()` (or `deps`): the literal list that function returns. Anything else, `base() ++ extra()` say,

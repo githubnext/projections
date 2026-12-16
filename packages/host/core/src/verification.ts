@@ -331,10 +331,11 @@ export function verificationToggle(filter: SummaryFilter | null | undefined, vio
 
 /**
  * What a verification's figure shows, for a summary bar's sizing key (`useSummaryFit`): the bar measures again
- * whenever it changes, whether the toggle appears, presses or the status reads differently.
+ * whenever it changes, whether the toggle appears, presses or the status reads differently. `toggle` is read only
+ * with a verification, as a bar without one needn't know its items.
  */
-export function verificationFigureKey(view: VerificationView | undefined, toggle: {pressed: boolean; filterable: boolean}): string {
+export function verificationFigureKey(view: VerificationView | undefined, toggle: () => {pressed: boolean; filterable: boolean}): string {
   if (!view) return ''
-  const {pressed, filterable} = toggle
+  const {pressed, filterable} = toggle()
   return [filterable ? violationsText(view.violations) : verificationStatus(view), filterable, pressed, verificationPasses(view)].join('/')
 }

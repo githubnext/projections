@@ -199,7 +199,7 @@ export function SummaryBar({
   // What the Changes scope leaves out, at the bar's end beside Show all.
   const hiddenShort = p.comparing && p.scope === 'changes' ? scopeHiddenShort(p.scopeHidden) : undefined
   // What the structural rules' figure shows, so the bar measures again when it changes.
-  const rules = verificationFigureKey(p.verification, verificationToggle(p.summaryFilter, p.violatingRows.length))
+  const rules = verificationFigureKey(p.verification, () => verificationToggle(p.summaryFilter, p.violatingRows.length))
   const shown = useSummaryFit(
     bar,
     figures.length,

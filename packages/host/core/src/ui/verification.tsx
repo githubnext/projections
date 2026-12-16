@@ -232,7 +232,7 @@ const figureShown = (p: ProjectionController) => verificationToggle(p.summaryFil
 
 /** What the verification's figure shows, for the summary bar's sizing key (`useSummaryFit`). */
 export function verificationFitKey(p: ProjectionController): string {
-  return verificationFigureKey(p.verification, figureShown(p))
+  return verificationFigureKey(p.verification, () => figureShown(p))
 }
 
 /**

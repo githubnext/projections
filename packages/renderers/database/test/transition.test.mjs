@@ -648,6 +648,31 @@ test('a link both revisions draw stays drawn through every frame, each way: pres
   assert.deepEqual(issues.slice(0, 10), [])
 })
 
+test('a morph that would carry a link through a card on a long move is refused, however far it travels between frames', async () => {
+  const {linkMorph, morphStaysClear} = await import('../node_modules/.cache/test/link-morph.js')
+  // A link crossing one rank, whose crossing slides 3200px down: past a card in that rank about 1/64 of the way through.
+  const shape = y => ({
+    mode: 'columns',
+    sides: ['left', 'right'],
+    route: [
+      {x: 666, y},
+      {x: 366, y},
+    ],
+    tracks: [0, 0],
+    ports: {from: 0, to: 0},
+    start: {x: 732, y},
+    end: {x: 300, y},
+    signature: `columns:left/right:666,366:${y}`,
+  })
+  const layout = card => ({tables: new Map([['table:in-the-way', card]])})
+  const morph = linkMorph(shape(54), shape(3254))
+  assert.ok(morph)
+  const crossed = {x: 400, y: 74, width: 200, height: 71}
+  assert.equal(morphStaysClear(morph, [layout(crossed), layout(crossed)], false), false)
+  const aside = {x: 400, y: 4000, width: 200, height: 71}
+  assert.equal(morphStaysClear(morph, [layout(aside), layout(aside)], false), true)
+})
+
 test("diff mode's union draws every link as a revision does: legal ports, drafted S's on tracks, nothing crossed", async () => {
   const {readFile} = await import('node:fs/promises')
   const {linkRoute} = await import('../node_modules/.cache/test/link-geometry.js')

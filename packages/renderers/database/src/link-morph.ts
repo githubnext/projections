@@ -15,7 +15,7 @@ import type {FrameLink} from './frame.js'
 import {linkRoute} from './link-geometry.js'
 import type {LinkShape} from './links.js'
 import type {SchemaBox, SchemaLayout, SchemaLayoutMode, SchemaPoint} from './schema.js'
-import {growingBendRoom, morphClearance, morphSamples, selfLoop} from './constants.js'
+import {growingBendRoom, morphClearance, morphSamples, morphStep, selfLoop} from './constants.js'
 
 /** One rank a link crosses: where it enters the rank and where it leaves it, in the order it travels. */
 type Crossing = readonly [SchemaPoint, SchemaPoint]
@@ -188,9 +188,25 @@ const inside = (point: SchemaPoint, box: SchemaBox) =>
   point.y > box.y + morphClearance &&
   point.y < box.y + box.height - morphClearance
 
+/** How far apart two points are along both axes together: at least as far as the straight distance. */
+const travelOf = (a: SchemaPoint, b: SchemaPoint) => Math.abs(b.x - a.x) + Math.abs(b.y - a.y)
+
+/** The box around a spline's points and handles, which holds the whole curve. */
+function hullOf(spline: readonly SchemaPoint[]): SchemaBox {
+  const xs = spline.map(point => point.x),
+    ys = spline.map(point => point.y)
+  const [x, y] = [Math.min(...xs), Math.min(...ys)]
+  return {x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y}
+}
+
+/** Whether two boxes share any interior: a card a route's hull doesn't reach can't hold any of it. */
+const overlaps = (a: SchemaBox, b: SchemaBox) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+
 /**
- * Whether every frame of a morph, sampled evenly through its move, keeps the link out of every card both stages lay
- * out (a card only one stage has is hidden while the cards move), its ports where the cards are.
+ * Whether every frame of a morph keeps the link out of every card both stages lay out (a card only one stage has is
+ * hidden while the cards move), its ports where the cards are. Frames are checked evenly through the move, closely
+ * enough that no route point or card edge travels more than `morphStep` between two checks, so a long move can't
+ * carry a crossing past a card unseen; only cards the route's hull reaches are sampled against.
  */
 export function morphStaysClear(morph: LinkMorph, layouts: readonly [SchemaLayout, SchemaLayout], self: boolean): boolean {
   const [a, b] = layouts
@@ -199,19 +215,28 @@ export function morphStaysClear(morph: LinkMorph, layouts: readonly [SchemaLayou
     return other ? [[box, other] as const] : []
   })
   const {mode, sides} = morph.from
-  for (let sample = 1; sample < morphSamples; sample++) {
-    const mix = sample / morphSamples
+  const pointsAt = (mix: number) => {
     const start = lerpPoint(morph.from.start, morph.to.start, mix),
       end = lerpPoint(morph.from.end, morph.to.end, mix)
     const {route, tracks} = morphAt(morph, mix, start, end)
-    const spline = linkRoute({
-      points: [start, ...drawnRoute(route, mode, self, start, end), end],
-      sides,
-      tracks,
-      shape: mode === 'stack' || self ? 'orthogonal' : 'curved',
-    })
-    const boxes = shared.map(([box, other]) => lerpBox(box, other, mix))
-    if (sampleSpline(spline).some(point => boxes.some(box => inside(point, box)))) return false
+    return {points: [start, ...drawnRoute(route, mode, self, start, end), end], tracks}
+  }
+  // Every point moves monotonically between its two stages (a lerp, or a growing crossing's clamped rise), so its
+  // whole path is no longer than the distance between its two ends along both axes.
+  const [first, last] = [pointsAt(0).points, pointsAt(1).points]
+  const routeTravel = Math.max(0, ...first.map((point, index) => travelOf(point, last[index] ?? point)))
+  const cardTravel = Math.max(
+    0,
+    ...shared.map(([box, other]) => travelOf(box, other) + Math.abs(other.width - box.width) + Math.abs(other.height - box.height)),
+  )
+  const samples = Math.max(morphSamples, Math.ceil((routeTravel + cardTravel) / morphStep))
+  for (let sample = 1; sample < samples; sample++) {
+    const mix = sample / samples
+    const {points, tracks} = pointsAt(mix)
+    const spline = linkRoute({points, sides, tracks, shape: mode === 'stack' || self ? 'orthogonal' : 'curved'})
+    const hull = hullOf(spline)
+    const near = shared.map(([box, other]) => lerpBox(box, other, mix)).filter(box => overlaps(box, hull))
+    if (near.length && sampleSpline(spline).some(point => near.some(box => inside(point, box)))) return false
   }
   return true
 }

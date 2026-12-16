@@ -48,6 +48,11 @@ fn compose() -> Passes {
 
 /// The extraction `passes` make of the team's commands, run by a stand-in for its CLI.
 fn collect(passes: Passes) -> anyhow::Result<Value> {
+    collect_with(passes, true)
+}
+
+/// The extraction `passes` make of the team's commands, by a stand-in for its CLI, or with the CLI missing.
+fn collect_with(passes: Passes, installed: bool) -> anyhow::Result<Value> {
     let root = tempfile::tempdir().unwrap();
     let commands = json!([
         {"id": "version", "label": "shop --version", "command": ["shop", "--version"]},
@@ -55,7 +60,8 @@ fn collect(passes: Passes) -> anyhow::Result<Value> {
         {"id": "help", "label": "shop help", "command": ["shop", "help"], "presentation": "prose"},
     ]);
     let definition = json!({"id": "output", "extractor": "command-output", "inputs": {"commands": commands}});
-    let cx = testing::trusted(root.path(), definition).with_tools(|call| {
+    let cx = testing::trusted(root.path(), definition).with_tools(move |call| {
+        anyhow::ensure!(installed, "shop isn't installed");
         Ok(Output {
             stdout: printed(call.argv).to_owned(),
             stderr: String::new(),
@@ -106,9 +112,17 @@ fn a_teams_conventions_compose_on_the_built_in() {
 
 #[test]
 fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
-    let error = collect(defaults().after("stamps", [line_count()])).unwrap_err().to_string();
-    assert!(
-        error.contains("a pass after `stamps`") && error.contains("commands, run, entities"),
-        "{error}"
-    );
+    // Before any pass runs: with the CLI missing, running the commands would fail first.
+    for installed in [true, false] {
+        let error = collect_with(defaults().after("stamps", [line_count()]), installed)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("a pass after `stamps`") && error.contains("commands, run, entities"),
+            "{error}"
+        );
+    }
+    // Without a missing pass, the missing CLI is the failure.
+    let error = collect_with(defaults(), false).unwrap_err().to_string();
+    assert!(!error.contains("a pass after"), "{error}");
 }

@@ -2018,7 +2018,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-kubernetes"
-version = "0.7.0"
+version = "0.8.0-rc.1"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2028,7 +2028,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-kubernetes-resources"
-version = "0.7.0"
+version = "0.8.0-rc.1"
 dependencies = [
  "anyhow",
  "projections-comparator-default",

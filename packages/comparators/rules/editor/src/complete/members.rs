@@ -85,18 +85,26 @@ pub(super) fn after_dot(items: &mut Items, analysis: &Analysis, cel: &Cel, prefi
             }
         }
         Some(namespace) if analysis.namespaces().contains(&namespace) && !shadowed(namespace) => {
-            for function in docs::library_in(Some(namespace)) {
+            // Only what the file's checker accepts: a structural expression has no comparator library.
+            for function in docs::library_in(Some(namespace)).filter(|function| analysis.allows(function.name)) {
                 let label = &function.name[namespace.len() + 1..];
                 items.library(function, label);
             }
-            for doc in BUILTINS {
+            for doc in BUILTINS.iter().filter(|doc| analysis.allows(doc.name)) {
                 if let Some(label) = doc.name.strip_prefix(&format!("{namespace}.")) {
                     items.doc(doc, label, "function");
                 }
             }
         }
         // `tables.<name>.`: the table's row of an entity.
-        _ if analysis.structural.is_some() && operand >= 2 && kind(operand - 1) == Some(Kind::Dot) && text(operand - 2) == "tables" => {
+        // Only a bare, unshadowed `tables`: not a property (`x.tables.`) nor a local or parameter of that name.
+        _ if analysis.structural.is_some()
+            && operand >= 2
+            && kind(operand - 1) == Some(Kind::Dot)
+            && text(operand - 2) == "tables"
+            && !shadowed("tables")
+            && (operand < 3 || kind(operand - 3) != Some(Kind::Dot)) =>
+        {
             items.call(
                 "row",
                 "method",

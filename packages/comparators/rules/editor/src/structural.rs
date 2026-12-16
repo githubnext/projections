@@ -125,14 +125,13 @@ fn located(message: &str) -> Option<(usize, usize, &str)> {
 }
 
 /// What loading a structural rules file reports, or, with the rules file's text, a rule tests file: at its line and
-/// column, as the comparator file's diagnostics are. A tests file is checked against its rules, so without them (or
-/// when they don't load) only its YAML is.
+/// column, as the comparator file's diagnostics are. A tests file is read, never run (running it is the test runner's,
+/// not typing's), against its rules; without them, or when they don't load, everything but the rules its cases name.
 pub fn diagnostics(source: &str, tests: bool, rules: Option<&str>) -> Vec<Value> {
     let failure = if tests {
-        match (yaml::parse(source), rules.map(Rules::from_yaml)) {
-            (Err(failure), _) => failure,
-            (Ok(_), Some(Ok(rules))) => rules.test(source).err().unwrap_or_default(),
-            (Ok(_), _) => Vec::new(),
+        match rules.map(Rules::from_yaml) {
+            Some(Ok(rules)) => rules.check_tests(source).err().unwrap_or_default(),
+            _ => structural::check_tests(source).err().unwrap_or_default(),
         }
     } else {
         Rules::from_yaml(source).err().unwrap_or_default()

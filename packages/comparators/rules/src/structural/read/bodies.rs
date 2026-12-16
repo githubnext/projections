@@ -104,17 +104,20 @@ impl Reader<'_> {
                 }
             }
             "must" => {
-                let select = required(self, "select")?;
-                let select = if relational {
-                    MustSelect::Relationships(self.selection(&select, &at("select"))?)
-                } else {
-                    MustSelect::Entities(self.entity_ref(&select, &at("select"))?)
-                };
+                // The selector and the expression are each read whatever the other's problems, so an editor sees the
+                // expression while the selector is being written.
+                let select = required(self, "select").and_then(|select| {
+                    if relational {
+                        self.selection(&select, &at("select")).map(MustSelect::Relationships)
+                    } else {
+                        self.entity_ref(&select, &at("select")).map(MustSelect::Entities)
+                    }
+                });
                 let variables = if relational { RELATIONSHIP } else { ITEM };
-                let expression = required(self, "expression")?;
-                let expression = self.expression(&expression, &at("expression"), variables);
+                let expression =
+                    required(self, "expression").and_then(|expression| self.expression(&expression, &at("expression"), variables));
                 Body::Must {
-                    select,
+                    select: select?,
                     expression: expression?,
                 }
             }

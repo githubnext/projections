@@ -156,13 +156,9 @@ impl Analysis {
         }
     }
 
-    /// Whether an expression may call this library function.
+    /// Whether an expression may call this library function: in a structural rules file, only what its checker accepts.
     pub fn allows(&self, function: &str) -> bool {
-        self.structural.is_none()
-            || function
-                .split('.')
-                .next()
-                .is_some_and(|namespace| self.namespaces().contains(&namespace))
+        self.structural.is_none() || projections_comparator_rules::structural::callable(function)
     }
 
     /// What an input of the file's expressions is.

@@ -296,21 +296,22 @@ on the working tree and shows what they find the way the Inspector does:
   its reason). When the rules couldn't be enforced (rules that don't load, say),
   the view's notice says why.
 - **Editing**: `rules.yaml` and `rules.test.yaml` in a projection's folder, and
-  any `*.rules.yaml` and `*.rules.test.yaml` (and `.yml`), get the same language
-  service as [comparator files](#comparator-files), from the same
-  `rules-editor.wasm`, reading the file as the interpreter does. Highlighting
-  marks the CEL in exactly the values that are expressions (a selector's
-  `where`, a rule's `expression` and `message`), with the inputs each sees
-  (`item`, `from`, `to`, `path`, `violation`), `entity`, `tokens`, the `math`,
-  `lists`, `strings`, `optional` and `prose` libraries and the file's `tables`.
-  Diagnostics are what loading the file reports, under the source
-  `projections rules`, at their line and column. A tests file is checked against
-  its rules file as it is in the editor, unsaved edits included, so a case
-  naming a rule the file lacks is marked where it names it. Hovers give an
-  input's type and meaning and a function's signature, documentation and cost;
-  completions offer what an expression can see, an entity's or relationship's
-  fields after `item.`, the file's tables after `tables.` and `row` after a
-  table.
+  any `*.rules.yaml` and `*.rules.test.yaml` (and `.yml`, on which the extension
+  also activates), get the same language service as
+  [comparator files](#comparator-files), from the same `rules-editor.wasm`,
+  reading the file as the interpreter does. Highlighting marks the CEL in
+  exactly the values that are expressions (a selector's `where`, a rule's
+  `expression` and `message`), with the inputs each sees (`item`, `from`, `to`,
+  `path`, `violation`), `entity`, `tokens`, the `math`, `lists`, `strings`,
+  `optional` and `prose` libraries and the file's `tables`. Diagnostics are what
+  loading the file reports, under the source `projections rules`, at their line
+  and column. A tests file is read, never run, against its rules file as it is
+  in the editor, unsaved edits included, or on disk, rechecked as it changes
+  there, so a case naming a rule the file lacks is marked where it names it.
+  Hovers give an input's type and meaning and a function's signature,
+  documentation and cost; completions offer what an expression can see, an
+  entity's or relationship's fields after `item.`, the file's tables after
+  `tables.` and `row` after a table.
 - **The Definition view**: a projection with rules has a **Rules** row (the
   `projections-rules` icon, three arcs ringing the extraction's dot), which
   opens `rules.yaml`, with `rules.test.yaml` under it.

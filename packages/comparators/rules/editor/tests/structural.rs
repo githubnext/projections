@@ -101,6 +101,12 @@ fn a_structural_rules_files_cel_is_highlighted_with_the_variables_each_expressio
         assert_eq!(kind(28, "from"), "parameter");
         // Prose and keys are the YAML grammar's.
         assert!(!found.iter().any(|(line, ..)| *line == 25), "{found:#?}");
+        // A rule whose selector is wrong while it's written still has its expression highlighted.
+        let unfinished = tokens(&RULES.replace("select: {kind: package}\n      expression", "select: not-yet\n      expression"));
+        assert!(
+            unfinished.iter().any(|(line, text, _)| *line == 20 && text == "tables"),
+            "{unfinished:#?}"
+        );
     });
 }
 
@@ -131,9 +137,15 @@ fn diagnostics_are_what_loading_reports_and_tests_are_checked_against_their_rule
                 .any(|item| item["line"] == 7 && item["message"].as_str().unwrap().contains("missing")),
             "{found:#?}"
         );
-        // Without its rules, only its YAML is checked.
+        // Without its rules, everything but the rules its cases name is checked.
         assert_eq!(diagnostics(tests, "structural-tests", None), Vec::<Value>::new());
         assert_eq!(diagnostics("cases: [", "structural-tests", None).len(), 1);
+        let shapeless = diagnostics(
+            "format: projections.rule-tests\nversion: 0\ncases: nope\n",
+            "structural-tests",
+            None,
+        );
+        assert_eq!(shapeless[0]["line"], 3, "{shapeless:#?}");
     });
 }
 
@@ -165,6 +177,13 @@ fn hovers_and_completions_know_the_variables_functions_and_tables() {
         for unexpected in ["before", "graph", "json", "match"] {
             assert!(!bare.contains(&unexpected.to_owned()), "{unexpected}: {bare:?}");
         }
+        // A namespace offers only what the checker accepts: CEL's `lists.range`, never the comparator's `lists.zip`.
+        let source = RULES.replace("prose.code(item.id) + ' has no owner'", "lists.");
+        assert_eq!(labels(&source, at(&source, 21, "lists.", 6)), ["range"]);
+        // `tables` shadowed by a comprehension variable is a value, not the namespace.
+        let source = RULES.replace("prose.code(item.id) + ' has no owner'", "[item].map(tables, tables.label.)");
+        let shadowed = labels(&source, at(&source, 21, "label.", 6));
+        assert!(!shadowed.contains(&"row".to_owned()), "{shadowed:?}");
         // After `tables.`, the file's tables; after `item.`, an entity's fields.
         let source = RULES.replace("prose.code(item.id) + ' has no owner'", "tables.");
         assert_eq!(labels(&source, at(&source, 21, "tables.", 7)), ["owners"]);

@@ -69,9 +69,14 @@ fn differs_when_omitted(rule: &Rule, written: &Evaluation, omitted: &Evaluation,
     ))
 }
 
+/// Checks a rule tests file without running it: its format, and with its rules file (`file`), the rules its cases name.
+pub fn check(file: Option<&RulesFile>, document: &Document) -> Result<(), Failure> {
+    read(document, file).map(|_| ())
+}
+
 /// Runs a rules file's tests: a `projections.rule-test-report`.
 pub fn run(file: &RulesFile, document: &Document, only: Option<&[usize]>) -> Result<Value, Failure> {
-    let cases = read(document, file)?;
+    let cases = read(document, Some(file))?;
     let mut fires: BTreeMap<&str, bool> = file.rules.iter().map(|rule| (rule.id.as_str(), false)).collect();
     let mut witnessed = fires.clone();
     let mut reports = Vec::new();

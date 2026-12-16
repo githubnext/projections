@@ -114,15 +114,25 @@ export function registerRulesLanguage(context: vscode.ExtensionContext, output: 
       }),
     )
   }
-  const schedule = (document: vscode.TextDocument) => {
+  const scheduleCheck = (document: vscode.TextDocument) => {
     if (kindOf(document)) debouncer.schedule(document.uri.toString(), () => void check(document))
-    // A rules file's edits change what its open tests are checked against.
-    if (kindOf(document) === 'structural') {
-      for (const tests of vscode.workspace.textDocuments) {
-        const paths = kindOf(tests) === 'structural-tests' ? rulesPathsForTests(tests.uri.path) : []
-        if (paths.includes(document.uri.path)) schedule(tests)
-      }
+  }
+  /** Rechecks the open rule tests a rules file at `path` is beside, as it changes. */
+  const dependents = (path: string) => {
+    for (const tests of vscode.workspace.textDocuments) {
+      const paths = kindOf(tests) === 'structural-tests' ? rulesPathsForTests(tests.uri.path) : []
+      if (paths.includes(path)) scheduleCheck(tests)
     }
+  }
+  const schedule = (document: vscode.TextDocument) => {
+    scheduleCheck(document)
+    // A rules file's edits change what its open tests are checked against.
+    if (kindOf(document) === 'structural') dependents(document.uri.path)
+  }
+  // So do its changes on disk, made, say, by another tool or a checkout, while only the tests are open.
+  const rulesFiles = vscode.workspace.createFileSystemWatcher('**/*rules.{yaml,yml}')
+  const onDisk = (uri: vscode.Uri) => {
+    if (rulesKind(uri.path) === 'structural') dependents(uri.path)
   }
 
   const tokens: vscode.DocumentSemanticTokensProvider = {
@@ -173,6 +183,10 @@ export function registerRulesLanguage(context: vscode.ExtensionContext, output: 
 
   for (const document of vscode.workspace.textDocuments) void check(document)
   return vscode.Disposable.from(
+    rulesFiles,
+    rulesFiles.onDidCreate(onDisk),
+    rulesFiles.onDidChange(onDisk),
+    rulesFiles.onDidDelete(onDisk),
     diagnostics,
     {dispose: () => debouncer.dispose()},
     {dispose: () => service.dispose()},

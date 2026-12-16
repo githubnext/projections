@@ -191,7 +191,7 @@ export function comparisonComment(
       '',
       resultLines[projection.status]?.(projection) ?? '',
       ...picture(projection, published ? images : undefined),
-      ...(prArtifacts?.[projection.id]
+      ...(prArtifacts && Object.hasOwn(prArtifacts, projection.id)
         ? ['', `[Open in the Artifacts tab](${prArtifacts[projection.id]}) to explore it interactively.`]
         : []),
     ]

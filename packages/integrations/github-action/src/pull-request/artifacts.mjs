@@ -16,9 +16,9 @@ const artifactName = /^[A-Za-z0-9][\w .-]{0,229}[A-Za-z0-9]$/u
  *
  * - Each projection with a page (`prArtifact`) is published as `<prefix>.<id>`.
  * - An artifact is removed only when it is ours, `creator`'s with a `<prefix>.` name, and the index lists its projection
- *   as one that no longer affects the pull request. A projection that still affects it but has no page this time (its
- *   page failed, or it wasn't drawn) keeps its artifact: a failed or partial comparison is never taken for one that
- *   found nothing. Nor is a name the index doesn't list, which may be another configuration's whose prefix starts
+ *   as compared and unchanged. Any other projection keeps its artifact: one that still affects the pull request but has
+ *   no page this time (its page failed, or it wasn't drawn), and one that wasn't compared (it failed, or either side
+ *   wasn't extracted). A failed or partial comparison is never taken for one that found nothing. Nor is a name the index doesn't list, which may be another configuration's whose prefix starts
  *   with this one. Every other artifact, a person's or another workflow's, is never touched.
  * @param {any} index The compare command's index (checkIndex).
  * @param {{name: string, number: number, creator?: {login?: string}}[]} existing The pull request's artifacts.
@@ -41,7 +41,7 @@ export function artifactPlan(index, existing, {prefix, creator}) {
     if (artifact.creator?.login !== creator || !artifact.name.startsWith(`${prefix}.`)) return []
     const id = artifact.name.slice(prefix.length + 1)
     const projection = listed.get(id)
-    if (!projection || projection.notable) return []
+    if (projection?.status !== 'unchanged') return []
     return [{id, name: artifact.name, number: artifact.number}]
   })
   return {publish, prune, skipped}
@@ -64,7 +64,7 @@ export function prArtifactLinks(text, {server, repository, number}) {
   const value = JSON.parse(text)
   if (!Array.isArray(value)) throw new TypeError("pr-artifacts isn't the artifact command's artifacts output: a JSON array")
   const base = `${server}/${repository}/pull/${number}/artifacts/`
-  const links = {}
+  const links = Object.create(null)
   for (const item of value) {
     if (!projectionId.test(item?.id ?? '') || !Number.isSafeInteger(item.number) || item.number < 1) continue
     if (item.url !== `${base}${item.number}`) continue

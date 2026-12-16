@@ -26,9 +26,16 @@ test('the artifact command publishes each page and removes only its own artifact
     {id: 'services', status: 'changed', notable: true},
     {id: 'stable', status: 'unchanged', notable: false},
     {id: 'gone', status: 'removed', notable: true, prArtifact: page('gone')},
+    // Not compared this time, so not known to be unchanged: their artifacts stay too.
+    {id: 'broken', status: 'failed', notable: false},
+    {id: 'skipped', status: 'not-produced', notable: false},
+    {id: 'baseless', status: 'unavailable', notable: false},
   ])
   const existing = [
     artifact('projections.teams', 1),
+    artifact('projections.broken', 8),
+    artifact('projections.skipped', 9),
+    artifact('projections.baseless', 10),
     artifact('projections.services', 2),
     artifact('projections.stable', 3),
     // A person's, another workflow's and another configuration's, never touched.
@@ -67,10 +74,15 @@ test('the comment links each published artifact, and only links into its own pul
     ]),
     {server: 'https://github.com', repository, number: 4},
   )
-  assert.deepEqual(links, {teams: `${base}7`})
+  assert.deepEqual({...links}, {teams: `${base}7`})
   const body = comparisonComment(index, {prArtifacts: links})
   assert.match(body, new RegExp(`\\[Open in the Artifacts tab\\]\\(${base}7\\)`, 'u'))
   assert.equal(body.match(/Artifacts tab/gu).length, 1)
+  // A projection named like an object's own property has no link without an artifact.
+  const named = comparison([{id: 'constructor', status: 'changed', notable: true, counts: {added: 1, removed: 0, modified: 0}}])
+  const none = prArtifactLinks('[]', {server: 'https://github.com', repository, number: 4})
+  assert.doesNotMatch(comparisonComment(named, {prArtifacts: none}), /Artifacts tab/u)
+  assert.doesNotMatch(comparisonComment(named, {prArtifacts: {}}), /Artifacts tab/u)
   // Anything but the artifact command's output is the workflow's mistake, said so rather than taken for no artifacts.
   assert.throws(() => prArtifactLinks('not json', {server: 'https://github.com', repository, number: 4}), SyntaxError)
   assert.throws(() => prArtifactLinks('{}', {server: 'https://github.com', repository, number: 4}), TypeError)

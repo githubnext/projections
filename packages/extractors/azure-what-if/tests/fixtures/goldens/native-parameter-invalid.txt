@@ -1,1 +1,1 @@
-Cannot access extractor input @secrets.json: No such file or directory (os error 2)
+inputs.parameters entries are repository-relative .json/.bicepparam files or name=value pairs

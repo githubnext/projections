@@ -189,7 +189,7 @@ fn native_mode_is_pinned() {
         "native-parameter-invalid",
         &host,
         &root,
-        json!({"templateFile": "head/main.bicep", "resourceGroup": "rg", "parameters": ["@secrets.json"]}),
+        json!({"templateFile": "head/main.bicep", "resourceGroup": "rg", "parameters": ["@secrets"]}),
     );
     pin("native-template-unset", &host, &root, json!({}));
 }

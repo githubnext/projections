@@ -41,48 +41,6 @@ pub struct Enforce {
     pub execution: Execution,
 }
 
-/// The overall enforcement of several: `fail`, then `warn`, else `pass`.
-fn overall<'a>(levels: impl IntoIterator<Item = &'a str>) -> &'static str {
-    let mut overall = "pass";
-    for level in levels {
-        match level {
-            "fail" => return "fail",
-            "warn" => overall = "warn",
-            _ => {}
-        }
-    }
-    overall
-}
-
-/// The rules each selected projection has, or why they can't be read: a
-/// projection whose rules file can't be read fails on its own, and the others
-/// are still enforced.
-fn selected(runner: &runtime::Runner, reference: &str, ids: Vec<String>) -> Result<Vec<(String, Result<runtime::RulesSource>)>> {
-    let read = |id: &str| match runner.rules_source(reference, id) {
-        Ok(source) => Ok(source.map(Ok)),
-        Err(error) if runtime::UnreadableRules::path(&error).is_some() => Ok(Some(Err(error))),
-        Err(error) => Err(error),
-    };
-    if ids.is_empty() {
-        let mut found = Vec::new();
-        for definition in runner.discover(reference)? {
-            let id = definition["id"].as_str().context("Missing ID")?.to_owned();
-            if let Some(source) = read(&id)? {
-                found.push((id, source));
-            }
-        }
-        return Ok(found);
-    }
-    ids.into_iter()
-        .map(|id| {
-            let source = read(&id)?.with_context(|| {
-                format!("Projection {id} has no rules: write them in .github/projections/{id}/rules.yaml, beside its definition")
-            })?;
-            Ok((id, source))
-        })
-        .collect()
-}
-
 pub async fn enforce(directory: &Path, args: Enforce) -> Result<()> {
     let runner = args.execution.runner(directory)?;
     install_cancellation(&runner)?;
@@ -90,7 +48,7 @@ pub async fn enforce(directory: &Path, args: Enforce) -> Result<()> {
     for id in &args.projections {
         runner.require_definition_file_valid(id)?;
     }
-    let projections = selected(&runner, reference, args.projections)?;
+    let projections = runner.rules_selected(reference, args.projections)?;
     ensure!(
         args.from.is_none() || projections.len() == 1,
         "--from judges one projection's extraction: select it with -p"
@@ -142,7 +100,7 @@ pub async fn enforce(directory: &Path, args: Enforce) -> Result<()> {
     if let Some(path) = &args.sarif {
         write_sarif(path, &sarif_projections(&documents, &enforced))?;
     }
-    let enforcement = overall(documents.iter().map(|document| document["enforcement"].as_str().unwrap_or("fail")));
+    let enforcement = verification::overall(documents.iter().map(|document| document["enforcement"].as_str().unwrap_or("fail")));
     let report = json!({"format": "projections.enforce", "version": 0, "enforcement": enforcement, "projections": documents});
     let text = || {
         let mut text = verification::painted_enforce(&report, Paint::stdout());

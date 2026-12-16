@@ -722,6 +722,15 @@ fn the_module_entry_points_answer_in_json() {
     let input = json!({"protocolVersion": 0, "rules": WORKSPACES, "tests": TESTS});
     let output: Value = serde_json::from_slice(&test(input.to_string().as_bytes())).unwrap();
     assert_eq!(output["report"]["format"], "projections.rule-test-report");
+    // A file that doesn't load is named, so a host reports its diagnostics in it.
+    let rules_invalid = json!({"protocolVersion": 0, "rules": "format: nope\n", "tests": TESTS});
+    let output: Value = serde_json::from_slice(&test(rules_invalid.to_string().as_bytes())).unwrap();
+    assert_eq!(output["file"], "rules");
+    assert!(output["diagnostics"].as_array().is_some_and(|list| !list.is_empty()));
+    let tests_invalid = json!({"protocolVersion": 0, "rules": WORKSPACES, "tests": "format: nope\n"});
+    let output: Value = serde_json::from_slice(&test(tests_invalid.to_string().as_bytes())).unwrap();
+    assert_eq!(output["file"], "tests");
+    assert!(output["diagnostics"].as_array().is_some_and(|list| !list.is_empty()));
 }
 
 const RENAMED: &str = r#"

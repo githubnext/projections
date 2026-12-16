@@ -77,6 +77,8 @@ pub fn run(file: &RulesFile, document: &Document) -> Result<Value, Failure> {
     let mut reports = Vec::new();
     for case in cases {
         let mut failures: Vec<String> = Vec::new();
+        // What each rule the case expects something of found, so a host can show it beside what was expected.
+        let mut found = serde_json::Map::new();
         if let Err(failure) = Extraction::from_json(&case.extraction, &format!("{}/extraction", case.path)) {
             failures.extend(failure.iter().map(|diagnostic| format!("The extraction is invalid: {diagnostic}")));
             reports.push(json!({"name": case.name, "ok": false, "failures": failures}));
@@ -103,6 +105,11 @@ pub fn run(file: &RulesFile, document: &Document) -> Result<Value, Failure> {
             }
             let Some(expected) = case.expect.get(&rule.id) else { continue };
             let outcome = evaluation.outcome.name();
+            let keys: Vec<Value> = evaluation.violations.iter().map(|violation| violation.keys.clone()).collect();
+            found.insert(
+                rule.id.clone(),
+                json!({"outcome": outcome, "selected": evaluation.selected, "violations": keys}),
+            );
             if expected["outcome"] != outcome {
                 let why = match (&evaluation.error, evaluation.violations.first()) {
                     (Some(error), _) => format!(": {error}"),
@@ -141,7 +148,7 @@ pub fn run(file: &RulesFile, document: &Document) -> Result<Value, Failure> {
                 }
             }
         }
-        reports.push(json!({"name": case.name, "ok": failures.is_empty(), "failures": failures}));
+        reports.push(json!({"name": case.name, "ok": failures.is_empty(), "failures": failures, "found": found}));
     }
     let rules: Vec<Value> = file
         .rules

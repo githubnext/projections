@@ -37,6 +37,37 @@ pub(super) async fn run_comparator_tests(state: &Arc<ServiceState>, request: Req
     Ok(json_response(StatusCode::OK, results))
 }
 
+/// `POST /api/rule-tests/run`: rule tests run sandboxed and write nothing, so they need no trust.
+pub(super) async fn run_rule_tests(state: &Arc<ServiceState>, request: Request) -> Result<Response, HttpError> {
+    if state.document.is_some() {
+        return Err(HttpError::new(
+            StatusCode::FORBIDDEN,
+            "Offline review has no repository, so no rule tests",
+        ));
+    }
+    let body = request_body(request).await?;
+    let input =
+        crate::rules_api::RunRequest::parse(&body).map_err(|error| HttpError::new(StatusCode::BAD_REQUEST, format!("{error:#}")))?;
+    let results = blocking_runner(state, move |runner| crate::rules_api::run(&runner, &input)).await?;
+    Ok(json_response(StatusCode::OK, results))
+}
+
+/// `POST /api/enforce`: extracts the working tree as trust allows (a repository extractor runs only with `--trust`)
+/// and enforces the rules on it.
+pub(super) async fn enforce(state: &Arc<ServiceState>, request: Request) -> Result<Response, HttpError> {
+    if state.document.is_some() {
+        return Err(HttpError::new(
+            StatusCode::FORBIDDEN,
+            "Offline review has no repository, so nothing to enforce rules on",
+        ));
+    }
+    let body = request_body(request).await?;
+    let input =
+        crate::rules_api::EnforceRequest::parse(&body).map_err(|error| HttpError::new(StatusCode::BAD_REQUEST, format!("{error:#}")))?;
+    let results = blocking_runner(state, move |runner| crate::rules_api::enforce(&runner, &input)).await?;
+    Ok(json_response(StatusCode::OK, results))
+}
+
 pub(super) async fn save_definition(state: &Arc<ServiceState>, request: Request) -> Result<Response, HttpError> {
     if state.document.is_some() {
         return Err(HttpError::new(

@@ -172,6 +172,14 @@ rules file enforces it again on the extractions shown. A rules file that can't
 be enforced never keeps the extraction from showing: a notice says why (in
 `projections view`, that it couldn't be; `projections enforce` says why).
 
+In VS Code, the extension's projection tabs and Inspector panel show the same in
+VS Code's controls, and the Testing view runs the rule tests, one item per case
+with a gutter button, and each projection's **Rules** check. A Rules check, or
+**Projections: Enforce Structural Rules**, puts what the rules find in Problems:
+a required rule's violation as an error and an advisory rule's as a warning, at
+the code its evidence cites or else at the rule (see
+[Structural rules](../../packages/integrations/vscode/README.md#structural-rules)).
+
 ## Record existing debt
 
 A rule adopted on an existing codebase usually starts with violations. Rather

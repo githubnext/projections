@@ -1,5 +1,5 @@
-// GitHub's look for pages GitHub itself shows, such as a pull request's Artifacts tab: Primer's public design tokens
-// (@primer/primitives, MIT) as a theme seed, the app theme (app-theme.ts) derives the rest from, and Primer's corner radii.
+// GitHub's look for pages GitHub itself shows, such as a pull request's Artifacts tab: GitHub's own colours as a theme
+// seed, the app theme (app-theme.ts) derives the rest from, and GitHub's corner radii.
 
 import type {ColorMode, ThemeTokenName} from '@githubnext/projections-renderer-sdk/protocol'
 import {githubRadii} from './constants.js'
@@ -10,7 +10,7 @@ const sans =
 const mono = 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace'
 
 /**
- * Primer's light and dark default themes (@primer/primitives 11): `bgColor-default`, `fgColor-default`,
+ * GitHub's light and dark default themes, by their design-token names: `bgColor-default`, `fgColor-default`,
  * `fgColor-muted`, `borderColor-default`, `fgColor-accent` and `borderColor-accent-emphasis` (the focus outline), and its
  * sans-serif and monospace stacks without Mona Sans, which a page without GitHub's fonts doesn't have.
  */
@@ -37,7 +37,7 @@ export const githubThemeSeed: ThemeSeed = {
   },
 }
 
-/** Renderer theme token overrides for GitHub's look in `colorMode`: the seed's, and Primer's corner radii. */
+/** Renderer theme token overrides for GitHub's look in `colorMode`: the seed's, and GitHub's corner radii. */
 export function githubThemeTokens(colorMode: ColorMode): Partial<Record<ThemeTokenName, string>> {
   return {...themeSeedTokens(githubThemeSeed, colorMode), ...githubRadii}
 }

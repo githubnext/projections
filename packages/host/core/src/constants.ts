@@ -299,7 +299,7 @@ export const themeSeedMaxLength = 4096
 
 // github-theme.ts
 
-/** Primer's corner radii as renderer radius tokens: `borderRadius-small`, `-medium` and `-large`. */
+/** GitHub's corner radii as renderer radius tokens: `borderRadius-small`, `-medium` and `-large`. */
 export const githubRadii = {'radius-sm': '3px', radius: '6px', 'radius-lg': '12px'} as const
 
 // app-theme.ts

@@ -241,23 +241,30 @@ impl<'c> Layout<'c> {
     }
 
     /// [`PASS_LINES`]: when `inputs.lines` asks, counts each file's lines ([`line_count`]), but a symlink's, which isn't
-    /// followed. The files stop at the first whose lines can't be read ([`Layout::stopped`]).
+    /// followed. The files stop at the first whose lines can't be read ([`Layout::stopped`]). Reading stops at the
+    /// file that takes the map past the entity limit, where [`PASS_TREE`] fails: that file is read, so an error reading
+    /// it still comes first, and none after it is. A pass that leaves files out belongs before this one.
     pub fn count_lines(&mut self) -> Result<()> {
         if !self.options.lines {
             return Ok(());
         }
+        let mut drawn = BTreeSet::from([ROOT.to_owned()]);
+        let mut entities = 1;
         for index in 0..self.files.len() {
             let file = &mut self.files[index];
-            if file.symlink {
-                continue;
-            }
-            match self.cx.read_bytes(&file.path, MAX_LINE_BYTES) {
-                Ok(bytes) => file.lines = line_count(&bytes),
-                Err(error) => {
-                    self.files.truncate(index);
-                    self.stopped = Some(error);
-                    break;
+            entities += new_directories(parent(&file.path), &mut drawn) + 1;
+            if !file.symlink {
+                match self.cx.read_bytes(&file.path, MAX_LINE_BYTES) {
+                    Ok(bytes) => file.lines = line_count(&bytes),
+                    Err(error) => {
+                        self.files.truncate(index);
+                        self.stopped = Some(error);
+                        break;
+                    }
                 }
+            }
+            if entities > self.options.limit {
+                break;
             }
         }
         Ok(())
@@ -298,6 +305,17 @@ impl<'c> Layout<'c> {
         extraction["presence"] = json!("present");
         extraction
     }
+}
+
+/// How many directories drawing `directory` adds, as [`add_directory`] draws them, marking them in `directories`: it
+/// and its parents that aren't drawn yet.
+fn new_directories(directory: &str, directories: &mut BTreeSet<String>) -> usize {
+    if directories.contains(directory) {
+        return 0;
+    }
+    let added = new_directories(parent(directory), directories);
+    directories.insert(directory.to_owned());
+    added + 1
 }
 
 /// Draws `directory` inside its parent, and its parents before it, unless it's drawn already.

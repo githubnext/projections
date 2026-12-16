@@ -2,7 +2,7 @@
 //! built-in's default composition, through the public library alone, without changing the built-in. Its passes are the
 //! example the README's "Extending" section shows.
 
-use projections_extractor_repository_layout::{PASS_FILES, PASS_TREE, Pass, Passes, defaults, extract};
+use projections_extractor_repository_layout::{PASS_FILES, PASS_LINES, PASS_TREE, Pass, Passes, defaults, extract};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
@@ -161,4 +161,31 @@ fn a_pass_can_check_the_entity_limit_before_any_file_is_read() {
     assert!(collect(3).is_ok());
     let error = collect(2).unwrap_err();
     assert!(error.contains("more than 2 files and folders"), "{error}");
+}
+
+#[test]
+fn lines_are_read_only_up_to_the_file_that_passes_the_entity_limit() {
+    let root = tempfile::tempdir().unwrap();
+    for name in ["a.txt", "b.txt", "c.txt", "d.txt"] {
+        fs::write(root.path().join(name), "line\n").unwrap();
+    }
+    // A probe after `lines` records which files were read, before `tree` fails at the limit.
+    let read = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen = read.clone();
+    let probe = Pass::new("probe", move |layout| {
+        let read: Vec<String> = layout
+            .files
+            .iter()
+            .filter(|file| file.lines.is_some())
+            .map(|file| file.path.clone())
+            .collect();
+        *seen.lock().unwrap() = read;
+        Ok(())
+    });
+    let definition = json!({"id": "map", "extractor": "repository-map", "inputs": {"lines": true}, "execution": {"maxEntities": 3}});
+    let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
+    let error = testing::extract(&cx, |cx| extract(cx, defaults().after(PASS_LINES, [probe]))).unwrap_err();
+    assert!(error.to_string().contains("more than 3 files and folders"), "{error}");
+    // The root and a.txt and b.txt are within the limit; c.txt passes it and is read; d.txt never is.
+    assert_eq!(*read.lock().unwrap(), ["a.txt", "b.txt", "c.txt"]);
 }

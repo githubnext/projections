@@ -619,9 +619,10 @@ test('a link both revisions draw stays drawn through every frame, each way: pres
         for (let index = 0; index <= 100; index++) {
           const frame = transition(index / 100)
           const cards = new Map(frame.tables.map(item => [item.change.id, item]))
+          const drawnLinks = new Map(frame.links.map(item => [item.key, item]))
           for (const key of unchanged) {
             const label = `${name} ${available} ${direction} ${key} at ${index}%`
-            const link = frame.links.find(item => item.key === key)
+            const link = drawnLinks.get(key)
             if (!link || link.opacity < drawn) {
               issues.push(`${label}: opacity ${(link?.opacity ?? 0).toFixed(2)}`)
               continue

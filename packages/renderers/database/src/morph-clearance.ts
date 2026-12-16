@@ -20,16 +20,19 @@ function hullOf(spline: readonly SchemaPoint[]): SchemaBox {
   return {x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y}
 }
 
-/** Whether two boxes share any interior: a card a route's hull doesn't reach can't hold any of it. */
-const overlaps = (a: SchemaBox, b: SchemaBox) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+/**
+ * Whether two boxes meet, touching included: a card a route's hull doesn't reach can't hold any of it, and one it only
+ * touches is still sampled against, so rounding never culls a card that should be checked.
+ */
+const overlaps = (a: SchemaBox, b: SchemaBox) =>
+  a.x <= b.x + b.width && b.x <= a.x + a.width && a.y <= b.y + b.height && b.y <= a.y + a.height
 
-/** A box grown by `margin` on every side. */
-const grown = (box: SchemaBox, margin: number): SchemaBox => ({
-  x: box.x - margin,
-  y: box.y - margin,
-  width: box.width + 2 * margin,
-  height: box.height + 2 * margin,
-})
+/** A box grown by `margin` on every side (shrunk, when it is negative, never past its middle). */
+function grown(box: SchemaBox, margin: number): SchemaBox {
+  const width = Math.max(0, box.width + 2 * margin),
+    height = Math.max(0, box.height + 2 * margin)
+  return {x: box.x + (box.width - width) / 2, y: box.y + (box.height - height) / 2, width, height}
+}
 
 /**
  * Whether every frame of a morph keeps the link out of every card both stages lay out (a card only one stage has is

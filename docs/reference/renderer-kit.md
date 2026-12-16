@@ -3517,7 +3517,7 @@ What `edgeLabels` reads from a drawn relationship.
 ### `labelLinesSpan`
 
 ```ts
-labelLinesSpan(lines: Array<string>, method: string | undefined, textScale?: number): number
+labelLinesSpan(lines: Array<string>, method: string | undefined): number
 ```
 
 How far a graph card's label's last baseline stands under its first: `cardTextMetrics.labelLine` for each line past
@@ -4019,7 +4019,7 @@ narrower, so its pill is drawn whatever width its graph's cards share.
 ### `methodLineExtra`
 
 ```ts
-methodLineExtra(line: number, textScale?: number): number
+methodLineExtra(line: number): number
 ```
 
 How much further than `line` apart a line that leads with a request method's pill stands from the line beside it,

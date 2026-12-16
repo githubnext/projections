@@ -81,6 +81,7 @@ export async function finishedJob(runner: Runner, path: string, body: unknown, s
       if (polled.status !== statusOk) throw new Error(readable(polled.status, polled.body))
       job = decodeRunnerResponse('job', polled.body)
     } catch (error) {
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the signal can abort during the await
       if (signal.aborted) return cancel()
       throw error
     }

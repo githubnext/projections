@@ -54,6 +54,37 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
     );
 }
 
+#[test]
+fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+    let composition = || {
+        defaults()
+            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .without("missing nope")
+            .before("also-nope", vec![])
+    };
+    let checked = format!("{:#}", composition().check().unwrap_err());
+    let error = format!("{:#}", build(Facts::default(), json!({}), &composition()).unwrap_err());
+    for error in [checked, error] {
+        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(!error.contains("missing nope"), "{error}");
+    }
+}
+
+#[test]
+fn a_missing_pass_fails_before_the_facts_load() {
+    // The snapshot is the crate's manifest, which isn't JSON: loading it fails, but the composition's failure comes first.
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let definition = json!({"id": "services", "extractor": "dotnet-services", "inputs": {"snapshot": "Cargo.toml"}});
+    let cx = || projections_extractor_sdk::testing::context(root, definition.clone());
+    let loaded = format!("{:#}", collect(&cx(), defaults()).unwrap_err());
+    assert!(!loaded.contains("which it doesn't have"), "{loaded}");
+    let error = format!(
+        "{:#}",
+        collect(&cx(), defaults().after("conventions", [Pass::new("mine", |_| Ok(()))])).unwrap_err()
+    );
+    assert!(error.contains("a pass after `conventions`, which it doesn't have"), "{error}");
+}
+
 /// The facts of a `Greeter` that a constructor asks an `IClock` of, each registered by its type.
 fn greeter() -> Facts {
     let parameter = Parameter {

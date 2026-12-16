@@ -18,6 +18,8 @@ type Run = dyn Fn(&mut Api) -> Result<()>;
 pub struct Pass {
     pub name: String,
     run: Box<Run>,
+    /// What's wrong with the composition, for the pass that reports it, which no name finds.
+    failure: Option<String>,
 }
 
 impl Pass {
@@ -26,6 +28,7 @@ impl Pass {
         Pass {
             name: name.to_owned(),
             run: Box::new(run),
+            failure: None,
         }
     }
 
@@ -41,24 +44,40 @@ pub struct Passes(pub Vec<Pass>);
 
 impl Passes {
     fn index(&self, name: &str) -> Option<usize> {
-        self.0.iter().position(|pass| pass.name == name)
+        self.0.iter().position(|pass| pass.failure.is_none() && pass.name == name)
     }
 
     /// A pass that fails the composition before any other runs: it was to put a pass `place` (before, after, …) one
     /// named `name` it lacks, so no other pass's failure comes first.
+    /// The first such failure stands: a later one doesn't replace it.
     fn missing(mut self, place: &str, name: &str) -> Self {
-        let names: Vec<String> = self.0.iter().map(|pass| pass.name.clone()).collect();
-        let (place, name) = (place.to_owned(), name.to_owned());
+        if self.0.iter().any(|pass| pass.failure.is_some()) {
+            return self;
+        }
+        let names: Vec<&str> = self.0.iter().map(|pass| pass.name.as_str()).collect();
+        let failure = format!(
+            "the composition was to run a pass {place} `{name}`, which it doesn't have; its passes are {}",
+            names.join(", ")
+        );
+        let message = failure.clone();
+        let pass = Pass::new(&format!("missing {name}"), move |_| bail!("{message}"));
         self.0.insert(
             0,
-            Pass::new(&format!("missing {name}"), move |_| {
-                bail!(
-                    "the composition was to run a pass {place} `{name}`, which it doesn't have; its passes are {}",
-                    names.join(", ")
-                )
-            }),
+            Pass {
+                failure: Some(failure),
+                ..pass
+            },
         );
         self
+    }
+
+    /// Fails, saying what's wrong, when the composition names a pass it doesn't have: an extraction checks it before it
+    /// reads anything, so no other failure comes first.
+    pub fn check(&self) -> Result<()> {
+        match self.0.iter().find_map(|pass| pass.failure.as_deref()) {
+            Some(failure) => bail!("{failure}"),
+            None => Ok(()),
+        }
     }
 
     /// These passes with `add` inserted before the one named `name`. Without one, the composition fails when it runs,

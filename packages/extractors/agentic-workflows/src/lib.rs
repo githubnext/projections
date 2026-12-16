@@ -267,6 +267,7 @@ pub fn workflow_files(cx: &Context, inputs: &Value) -> Result<Vec<String>> {
 
 /// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
 pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
+    passes.check()?;
     let mut workflows = Workflows::new(cx);
     for pass in &passes.0 {
         pass.run(&mut workflows)?;

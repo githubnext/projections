@@ -242,6 +242,22 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
 }
 
 #[test]
+fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+    let composition = || {
+        defaults()
+            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .without("missing nope")
+            .before("also-nope", vec![])
+    };
+    let checked = format!("{:#}", composition().check().unwrap_err());
+    let error = compose(model(), Options::default(), &composition()).unwrap_err().to_string();
+    for error in [checked, error] {
+        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(!error.contains("missing nope"), "{error}");
+    }
+}
+
+#[test]
 fn a_pass_may_reorder_and_remove_beans() {
     let reordered = defaults().before(
         PASS_SELECT,
@@ -307,4 +323,17 @@ fn native_conventions_read_the_applications_own_annotations() {
         "relationships",
         "implementation:refundPolicy:dependsOn:constructor:com.example.orders.house.FxRates",
     );
+}
+
+#[test]
+fn a_missing_pass_fails_before_the_build_runs() {
+    // A Gradle project without a wrapper: a test context's tools are missing, so the build fails without Java.
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../spring-di/tests/fixtures/unreachable");
+    let project = project.canonicalize().unwrap();
+    let definition = json!({"id": "beans", "extractor": "spring-di", "inputs": {}});
+    let cx = || testing::trusted(&project, definition.clone());
+    let built = format!("{:#}", extract(&cx(), defaults()).unwrap_err());
+    assert!(built.contains("The project's Gradle build failed"), "{built}");
+    let error = format!("{:#}", extract(&cx(), defaults().after("beans", [contexts()])).unwrap_err());
+    assert!(error.contains("a pass after `beans`, which it doesn't have"), "{error}");
 }

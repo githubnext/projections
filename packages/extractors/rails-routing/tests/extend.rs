@@ -113,6 +113,24 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
 }
 
 #[test]
+fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+    let composition = || {
+        defaults()
+            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .without("missing nope")
+            .before("also-nope", vec![])
+    };
+    let checked = format!("{:#}", composition().check().unwrap_err());
+    let root = tempfile::tempdir().unwrap();
+    let cx = testing::trusted(root.path(), json!({"id": "routes", "extractor": "rails-routes", "inputs": {}}));
+    let error = extract(&cx, composition()).unwrap_err().to_string();
+    for error in [checked, error] {
+        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(!error.contains("missing nope"), "{error}");
+    }
+}
+
+#[test]
 fn an_expansion_over_several_lines_is_at_the_helpers_line() {
     let expansion = Pass::new("helpers", |routing| {
         routing.dsl.define(

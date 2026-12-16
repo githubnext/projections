@@ -158,6 +158,22 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
 }
 
 #[test]
+fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+    let composition = || {
+        defaults()
+            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .without("missing nope")
+            .before("also-nope", vec![])
+    };
+    let checked = format!("{:#}", composition().check().unwrap_err());
+    let error = collect(composition()).unwrap_err().to_string();
+    for error in [checked, error] {
+        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(!error.contains("missing nope"), "{error}");
+    }
+}
+
+#[test]
 fn a_pass_can_check_the_entity_limit_before_any_file_is_read() {
     let root = tempfile::tempdir().unwrap();
     fs::write(root.path().join("a.txt"), "a\n").unwrap();

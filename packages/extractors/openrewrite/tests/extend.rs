@@ -193,3 +193,35 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
     .to_string();
     assert!(error.contains("a pass after `graph`, which it doesn't have"), "{error}");
 }
+
+#[test]
+fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+    let composition = || {
+        defaults()
+            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .without("missing nope")
+            .before("also-nope", vec![])
+    };
+    let checked = format!("{:#}", composition().check().unwrap_err());
+    let scratch = tempfile::tempdir().unwrap();
+    let definition = json!({"id": "openrewrite", "extractor": "openrewrite-data-tables", "inputs": {"tables": "rewrite"}});
+    let cx = testing::context(scratch.path(), definition).with_files(vec![]);
+    let error = extract(&cx, composition()).unwrap_err().to_string();
+    for error in [checked, error] {
+        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(!error.contains("missing nope"), "{error}");
+    }
+}
+
+#[test]
+fn a_missing_pass_fails_before_the_inputs_are_read() {
+    let scratch = tempfile::tempdir().unwrap();
+    let definition =
+        json!({"id": "openrewrite", "extractor": "openrewrite-data-tables", "inputs": {"tables": "rewrite", "detail": "nope"}});
+    let cx = || testing::context(scratch.path(), definition.clone()).with_files(vec![]);
+    // `inputs.detail` isn't one it knows, but the composition's failure comes first.
+    let read = format!("{:#}", extract(&cx(), defaults()).unwrap_err());
+    assert!(read.contains("inputs.detail"), "{read}");
+    let error = format!("{:#}", extract(&cx(), defaults().after("graph", [flags()])).unwrap_err());
+    assert!(error.contains("a pass after `graph`, which it doesn't have"), "{error}");
+}

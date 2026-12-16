@@ -30,6 +30,7 @@ import {
   savedDocumentPath,
 } from './lib.mjs'
 import {comparatorJudge} from './comparators.mjs'
+import {writePrArtifact} from './pr-artifact-page.mjs'
 
 const environment = process.env
 const output = (name, value) => {
@@ -46,6 +47,9 @@ const out = path.join(temporary, 'projections-pull-request')
 // With html, each drawn projection's interactive viewer, apart from the comparison so its artifact stays as it is.
 const htmlOut = path.join(temporary, 'projections-pull-request-html')
 const exportsHtml = environment.INPUT_HTML === 'true'
+// With pr-artifacts, each drawn projection's page for the pull request's Artifacts tab, in the comparison itself, for the
+// artifact command to publish.
+const exportsPrArtifacts = environment.INPUT_PR_ARTIFACTS === 'true'
 // The most each image's width is; empty, they hug their content.
 const maxWidth = maxWidthInput(environment.INPUT_MAX_WIDTH)
 rmSync(out, {recursive: true, force: true})
@@ -195,6 +199,19 @@ async function exportHtml(id, document) {
   return {path: name, sha256: sha256(readFileSync(path.join(htmlOut, name)))}
 }
 
+/** Writes `document`'s page for the pull request's Artifacts tab (`writePrArtifact`), its images light and dark drawn again. */
+function exportPrArtifact(id, document) {
+  return writePrArtifact(out, id, {
+    temporary,
+    draw: async (pictures, page) =>
+      (await drawThemes(pictures, id, drawing => show(document, [...drawing, '--pr-artifact', page]), {maxWidth})).map(
+        run => run.result,
+      )[0],
+    describe: failure,
+    warn: message => console.log(annotation('warning', `Projection ${id}`, message)),
+  })
+}
+
 /**
  * The CLI's account of a comparison from its count of changes on (`3 changes in 1 step: …` and each step), without
  * the lines before it, which name the projection, the commits and the definition the comment already shows.
@@ -268,6 +285,7 @@ for (const id of ids) {
       const viewer = await exportHtml(id, drawing)
       if (viewer) projection.html = viewer
     }
+    if (exportsPrArtifacts) Object.assign(projection, await exportPrArtifact(id, drawing))
   } else if (drawing) projection.notes = [`Not drawn: at most ${maxDrawn} projections are.`]
   projections.push(projection)
 }

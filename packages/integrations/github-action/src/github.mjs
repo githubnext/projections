@@ -1,7 +1,7 @@
 // A minimal client for the GitHub REST API, for the Action's scripts: JSON requests that throw with the response's
 // status, and bounded downloads that never send the token past a redirect. No dependencies; Node 20 or later.
 
-/** The REST API version every request asks for. */
+/** The REST API version requests ask for unless a client names another (`version`). */
 const apiVersion = '2022-11-28'
 /** The most redirects a download follows (artifact downloads redirect once, to blob storage). */
 const maxRedirects = 3
@@ -19,16 +19,17 @@ export class GitHubError extends Error {
 
 /**
  * A client for one repository's API (`GITHUB_API_URL` and `GITHUB_REPOSITORY`) with `token`. Routes are relative to
- * the repository (`/pulls/1`); a full URL is requested as it is.
- * @param {{api?: string, repository: string, token?: string}} options
+ * the repository (`/pulls/1`); a full URL is requested as it is. `version` is the REST API version it asks for, for
+ * endpoints only a newer one has (pull request artifacts).
+ * @param {{api?: string, repository: string, token?: string, version?: string}} options
  */
-export function gitHub({api = 'https://api.github.com', repository, token}) {
+export function gitHub({api = 'https://api.github.com', repository, token, version = apiVersion}) {
   if (!/^[\w.-]+\/[\w.-]+$/u.test(repository ?? '')) throw new Error(`Not a repository: ${repository}`)
   const base = `${api.replace(/\/+$/u, '')}/repos/${repository}`
   const headers = {
     ...(token ? {authorization: `Bearer ${token}`} : {}),
     accept: 'application/vnd.github+json',
-    'x-github-api-version': apiVersion,
+    'x-github-api-version': version,
     'content-type': 'application/json',
   }
   const url = route => (/^https?:/u.test(route) ? route : `${base}${route}`)

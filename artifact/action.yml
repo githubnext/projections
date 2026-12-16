@@ -1,0 +1,64 @@
+name: Projections artifact
+description: >-
+  Publish each projection the compare command's comparison changes as a pull request artifact, in the pull request's
+  Artifacts tab: its pr-artifacts page (compare with pr-artifacts), named <prefix>.<id> and tied to the compared head,
+  updated on each run, and removed once the pull request no longer changes that projection. Skips a run the pull
+  request has moved on from. Needs pull-requests: write, and nothing else.
+author: GitHub Next
+branding:
+  icon: layers
+  color: purple
+inputs:
+  comparison:
+    description: >-
+      Directory of the comparison: the compare command's directory output, in the same job. Empty downloads
+      artifact-name from this workflow run instead.
+    default: ''
+  artifact-name:
+    description: The comparison artifact to download when comparison is empty (the compare command's comparison-artifact-name)
+    default: projections-comparison
+  prefix:
+    description: >-
+      What each artifact's name starts with, before .<projection id>. Give each Projections workflow that publishes to
+      the same pull requests its own: it only updates and removes artifacts with its prefix.
+    default: projections
+  creator:
+    description: >-
+      The account token publishes as, whose artifacts it may update and remove: github-actions[bot] for the workflow's
+      own token
+    default: github-actions[bot]
+  token:
+    description: >-
+      Token that publishes; it needs pull-requests write, and actions read unless the compared pull request run
+      triggered this one, to read that run
+    default: ${{ github.token }}
+outputs:
+  artifacts:
+    description: >-
+      A JSON array of the artifacts published, [{id, name, number, url}], for the comment command's pr-artifacts input
+    value: ${{ steps.publish.outputs.artifacts }}
+runs:
+  using: composite
+  steps:
+    # A run the compare command skipped uploaded no comparison: nothing is published then. The directory starts empty,
+    # so an earlier download in the same job is never published in its place.
+    - id: clear
+      if: inputs.comparison == ''
+      shell: bash
+      run: rm -rf "$RUNNER_TEMP/projections-artifact"
+    - id: download
+      if: inputs.comparison == ''
+      continue-on-error: true
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ runner.temp }}/projections-artifact
+    - id: publish
+      if: inputs.comparison != '' || steps.download.outcome == 'success'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        PROJECTIONS_COMPARISON: ${{ inputs.comparison || format('{0}/projections-artifact', runner.temp) }}
+        PROJECTIONS_PREFIX: ${{ inputs.prefix }}
+        PROJECTIONS_CREATOR: ${{ inputs.creator }}
+      run: node "$GITHUB_ACTION_PATH/../packages/integrations/github-action/src/pull-request/publish-artifacts.mjs"

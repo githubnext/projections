@@ -192,12 +192,17 @@ impl Runner {
     }
 }
 
-/// Fails unless the saved document is of projection `id`, when one is named.
+/// Fails unless the saved document is of projection `id`, when one is named: an extraction's own projection, or a
+/// comparison's, which its validation already holds the same on both sides.
 fn same_projection(document: &Value, id: Option<&str>) -> Result<()> {
     let Some(id) = id else {
         return Ok(());
     };
-    let saved = document["projection"]["id"].as_str().context("it names no projection")?;
+    let projection = match document["format"].as_str() {
+        Some("projections.comparison") => &document["before"]["projection"],
+        _ => &document["projection"],
+    };
+    let saved = projection["id"].as_str().context("it names no projection")?;
     if saved == id {
         return Ok(());
     }

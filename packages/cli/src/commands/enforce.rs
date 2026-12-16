@@ -20,7 +20,7 @@ pub struct Enforce {
     /// The projections whose rules to enforce [default: every one the revision defines with a rules file]
     #[arg(short = 'p', long = "projection", value_name = "ID")]
     pub projections: Vec<String>,
-    /// Judge this saved extraction (as show --output writes it, unedited), as the revision it records, or extractor output (what the extractor writes to stdout), with which no exception is found stale or loose, for the one projection instead of extracting. Any other file is an input error (exit status 2)
+    /// Judge this saved extraction (as show --output writes it, unedited), as the revision it records with its rules, or extractor output (what the extractor writes to stdout), with which no exception is found stale or loose, for the one projection instead of extracting. Any other file is an input error (exit status 2)
     #[arg(long, value_name = "FILE", conflicts_with = "revision")]
     pub from: Option<PathBuf>,
     /// Fail on an inconclusive rule, rather than warn
@@ -90,7 +90,7 @@ pub async fn enforce(directory: &Path, args: Enforce) -> Result<()> {
     for id in &args.projections {
         runner.require_definition_file_valid(id)?;
     }
-    let projections = selected(&runner, reference, args.projections)?;
+    let mut projections = selected(&runner, reference, args.projections)?;
     ensure!(
         args.from.is_none() || projections.len() == 1,
         "--from judges one projection's extraction: select it with -p"
@@ -101,6 +101,13 @@ pub async fn enforce(directory: &Path, args: Enforce) -> Result<()> {
         (Some(file), Some((id, _))) => Some(runner.extraction_input(file, Some(id), runtime::Accepted::JUDGED)?),
         _ => None,
     };
+    // A saved extraction is judged by the rules of the commit it records, as enforcing that commit would judge it.
+    if let Some(commit) = supplied.as_ref().and_then(saved_commit) {
+        let id = projections.remove(0).0;
+        projections = selected(&runner, commit, vec![id]).with_context(|| {
+            format!("Read the rules of commit {commit}, which the saved extraction records: fetch it, or judge the extraction field on its own as extractor output")
+        })?;
+    }
     let options = runtime::Verify {
         strict: args.strict,
         recording: args.record,
@@ -125,11 +132,7 @@ pub async fn enforce(directory: &Path, args: Enforce) -> Result<()> {
             } else {
                 (runtime::verify(id, source, &document, options)?, source.text.clone())
             };
-            match runner.locate(&document, &mut verification) {
-                // A saved extraction's commit may not be in this clone: its violations are then left unlocated.
-                Err(_) if supplied.is_some() => {}
-                located => located?,
-            }
+            runner.locate(&document, &mut verification)?;
             Ok((verification, text))
         })();
         match verified {
@@ -175,6 +178,15 @@ pub async fn enforce(directory: &Path, args: Enforce) -> Result<()> {
     reported(enforcement != "fail", || {
         "structural verification failed: a required rule has an unexcepted violation, a rule errs, or an exception is stale or loose".into()
     })
+}
+
+/// The commit a saved extraction (made by running its extractor, not supplied as extractor output) records.
+fn saved_commit(document: &Value) -> Option<&str> {
+    let revision = &document["provenance"]["revision"];
+    if !runtime::canonical_inputs(document) || revision["kind"] != "commit" {
+        return None;
+    }
+    revision["commit"].as_str()
 }
 
 /// Rewrites one rules file in the working tree from its extraction.

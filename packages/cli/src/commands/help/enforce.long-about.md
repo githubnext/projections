@@ -21,8 +21,9 @@ document per projection, or for an input error a projections.error document
 
 --from FILE judges a saved extraction instead of extracting: a
 projections.extraction document, as projections show --output writes it, whose
-digest and projection it checks and which it judges as the revision it records;
-or extractor output, which the working tree's definition makes a document.
+digest and projection it checks and which it judges as the revision it records,
+by that revision's rules; or extractor output, which the working tree's
+definition makes a document.
 
 Each violation is located in the code: the first file of the revision its items'
 evidence cites, with the line when the extraction records one, else its rule in

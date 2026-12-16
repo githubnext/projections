@@ -660,6 +660,38 @@ fn from_takes_a_saved_extraction_or_extractor_output_and_any_other_file_is_an_in
     assert_eq!(report["enforcement"], "fail");
     assert_eq!(report["projections"][0]["extraction"]["canonicalInputs"], false);
 
+    // The saved extraction is judged by its commit's rules, not the working tree's; extractor output by the working
+    // tree's.
+    let forbidding_api = RULES.replace("to: {name: db}", "to: {name: api}");
+    fs::write(root.join(".github/projections/deps.rules.yaml"), &forbidding_api).unwrap();
+    let (status, report, stderr) = enforce_from(root, "saved.json");
+    assert_eq!(status, Some(0), "{report:#}{stderr}");
+    fs::write(root.join("raw.json"), extraction(&[("ui", "api")]).to_string()).unwrap();
+    assert_eq!(enforce_from(root, "raw.json").0, Some(1));
+    fs::write(root.join(".github/projections/deps.rules.yaml"), RULES).unwrap();
+    // A commit this clone doesn't have has no rules to read, and says so.
+    let mut elsewhere = saved.clone();
+    for field in ["commit", "ref"] {
+        elsewhere["provenance"]["revision"][field] = json!("0".repeat(40));
+    }
+    fs::write(root.join("elsewhere.json"), elsewhere.to_string()).unwrap();
+    let output = cli(root, &["enforce", "-p", "deps", "--from", "elsewhere.json"]);
+    assert_eq!(output.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("Read the rules of commit 0000000000"), "{stderr}");
+
+    // show takes a saved comparison of the projection -p names, and no other's.
+    let output = cli(
+        root,
+        &["compare", "HEAD~1..HEAD", "-p", "deps", "--trust", "--output", "compared.json"],
+    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(cli(root, &["show", "-p", "deps", "--from", "compared.json"]).status.success());
+    assert_eq!(
+        cli(root, &["show", "-p", "other", "--from", "compared.json"]).status.code(),
+        Some(2)
+    );
+
     // Every file enforce can't judge is an input error: status 2 and a projections.error document, never an
     // enforcement that fails; its message names what --from takes.
     let mut edited = saved.clone();

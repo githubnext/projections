@@ -165,7 +165,7 @@ projections enforce [OPTIONS] [REVISION]
 |---|---|
 | `<REVISION>` | Revision to extract and judge: a commit, branch, tag or working-tree. Default: working-tree. |
 | `-p, --projection <ID>` | The projections whose rules to enforce. Default: every one the revision defines with a rules file. Repeatable. |
-| `--from <FILE>` | Judge this saved extraction (as show --output writes it, unedited), as the revision it records, or extractor output (what the extractor writes to stdout), with which no exception is found stale or loose, for the one projection instead of extracting. Any other file is an input error (exit status 2). |
+| `--from <FILE>` | Judge this saved extraction (as show --output writes it, unedited), as the revision it records with its rules, or extractor output (what the extractor writes to stdout), with which no exception is found stale or loose, for the one projection instead of extracting. Any other file is an input error (exit status 2). |
 | `--strict` | Fail on an inconclusive rule, rather than warn. |
 | `--record` | Rewrite the working tree's rules files from this evaluation: remove stale exceptions, move renamed ones with their reasons, lower loose budgets and record the extractor's identity version. |
 | `--add` | With --record, also add an exact exception, with an empty reason to write, for each violation no entry matches. |

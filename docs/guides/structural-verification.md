@@ -153,12 +153,13 @@ fails. `--strict` fails on an inconclusive rule too.
 
 `--from FILE` judges a saved extraction instead of extracting: what
 `projections show -p ID --output FILE` wrote, unedited, whose digest and
-projection `enforce` checks and which it judges as the revision it records, or
-extractor output, which the working tree's definition of the projection makes a
-document. A file it can't judge (anything else, a saved extraction changed after
-it was saved, or another projection's) is an input error, not a failed rule: it
-exits 2 with a `projections.error` document (`INVALID_INPUT`) that names what
-`--from` takes, and judges nothing.
+projection `enforce` checks and which it judges as the revision it records, by
+that revision's rules (fetch a commit the clone lacks), or extractor output,
+which the working tree's definition of the projection makes a document. A file
+it can't judge (anything else, a saved extraction changed after it was saved, or
+another projection's) is an input error, not a failed rule: it exits 2 with a
+`projections.error` document (`INVALID_INPUT`) that names what `--from` takes,
+and judges nothing.
 
 ## See it in the viewer
 

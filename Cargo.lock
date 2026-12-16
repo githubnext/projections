@@ -1791,7 +1791,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-django-models"
-version = "0.7.0-rc.3"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",

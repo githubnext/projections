@@ -135,7 +135,8 @@ impl Png {
 #[command(
     next_help_heading = "Image",
     group(clap::ArgGroup::new("image").args(["png", "frames", "apng"]).multiple(true)),
-    group(clap::ArgGroup::new("playback").args(["frames", "apng"]).multiple(true))
+    group(clap::ArgGroup::new("playback").args(["frames", "apng"]).multiple(true)),
+    group(clap::ArgGroup::new("drawing").args(["png", "frames", "apng", "pr_artifact"]).multiple(true))
 )]
 pub struct Png {
     /// Also draw it with its real renderer in a headless browser, to a new PNG FILE
@@ -212,16 +213,17 @@ pub struct Png {
     #[arg(long, value_enum, requires = "image", conflicts_with_all = ["mode", "progress"])]
     pub side: Option<Side>,
     /// Chrome, Chromium or Edge executable. Default: PROJECTIONS_BROWSER, else found on PATH or in its usual install location
-    #[arg(long, value_name = "PATH", requires = "image")]
+    #[arg(long, value_name = "PATH", requires = "drawing")]
     pub browser: Option<PathBuf>,
     /// Run the browser without its sandbox, which Chrome needs to start as root (in a container, say). Custom renderers
     /// from the repository then run without the browser's process isolation. Default: off, unless
     /// PROJECTIONS_BROWSER_NO_SANDBOX is 1
-    #[arg(long, requires = "image")]
+    #[arg(long, requires = "drawing")]
     pub browser_no_sandbox: bool,
     /// Seconds the renderer may take to finish painting; a PNG out of time is still saved, showing what it had drawn by
-    /// then, and the command warns that it does and fails [default: 60, and more for large extractions]
-    #[arg(long, value_name = "SECONDS", requires = "image")]
+    /// then, and the command warns that it does and fails; a --pr-artifact page leaves its stills out, with a warning
+    /// [default: 60, and more for large extractions]
+    #[arg(long, value_name = "SECONDS", requires = "drawing")]
     pub timeout: Option<u64>,
 }
 

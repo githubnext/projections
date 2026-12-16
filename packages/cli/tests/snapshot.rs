@@ -2893,6 +2893,21 @@ fn a_pr_artifact_path_is_checked_before_anything_is_written() {
         &["show", &head, "-p", "files", "--pr-artifact", &page],
         "--pr-artifact never overwrites files",
     );
+    // The stills' browser options apply to it alone.
+    refused(
+        &[
+            "show",
+            &head,
+            "-p",
+            "files",
+            "--pr-artifact",
+            &page,
+            "--timeout",
+            "5",
+            "--browser-no-sandbox",
+        ],
+        "--pr-artifact never overwrites files",
+    );
     assert_eq!(fs::read_to_string(&page).unwrap(), "kept");
 }
 

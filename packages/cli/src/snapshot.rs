@@ -55,7 +55,7 @@ pub use drawn::{Drawn, measure_with};
 pub use page::{PageRequest, page};
 pub use recording::{PlaybackFrame, Recording, record};
 
-pub use settings::{Focus, FocusOn, Frame, MAX_PIXELS, Mode, Theme, matte, validate_settings};
+pub use settings::{Focus, FocusOn, Frame, Look, MAX_PIXELS, Mode, Theme, matte, validate_settings};
 pub use size::{Extent, Size};
 pub use themes::render_themes;
 pub use width::{NARROWEST, READABLE};
@@ -85,6 +85,8 @@ pub struct Request {
     /// Where the renderers open their view.
     pub focus: Focus,
     pub theme: Theme,
+    /// Whose look it is drawn in.
+    pub look: Look,
     pub frame: Frame,
     /// A card frame's corners in this colour (see `matte`) instead of transparent.
     pub matte: Option<String>,
@@ -245,6 +247,9 @@ async fn prepare(request: Request) -> Result<Prepared> {
         query("theme", request.theme.name()),
         query("frame", request.frame.name())
     );
+    if request.look == Look::Github {
+        parameters += "&look=github";
+    }
     if let Some(matte) = &request.matte {
         parameters += &query("matte", matte);
     }

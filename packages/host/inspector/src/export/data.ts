@@ -15,10 +15,11 @@ export interface ExportFile {
   document: Packed
   /**
    * The engine's Worker as one module's source, and its Wasm modules; or, for a page that may run neither (`script`),
-   * the engine's and the default comparator's JavaScript builds (`artifacts/*.factory.js`) and the digest of the
-   * comparator's Wasm module, which names it.
+   * the engine's JavaScript build (`artifacts/engine.factory.js`) and the digest of the default comparator's Wasm
+   * module, which names the comparator its comparison was made with: such a page presents its comparison as saved and
+   * computes none, so it holds no comparator.
    */
-  engine: {worker: Packed; wasm: Packed; comparator: Packed} | {script: Packed; comparatorScript: Packed; comparatorDigest: string}
+  engine: {worker: Packed; wasm: Packed; comparator: Packed} | {script: Packed; comparatorDigest: string}
   /** The built-in renderers the page offers: their catalog (`renderers/index.json`) and each one's document, by name. */
   renderers: {catalog: unknown; documents: Record<string, Packed>}
   /** The document's custom renderer's document, when it draws with one the CLI could serve. */
@@ -41,9 +42,7 @@ export type ExportTheme = (typeof exportThemes)[number]
 /** The page's data, inflated. */
 export interface ExportData {
   document: ExtractionDocument | ComparisonDocument
-  engine:
-    | {worker: string; wasm: Uint8Array<ArrayBuffer>; comparator: Uint8Array<ArrayBuffer>}
-    | {script: string; comparatorScript: string; comparatorDigest: string}
+  engine: {worker: string; wasm: Uint8Array<ArrayBuffer>; comparator: Uint8Array<ArrayBuffer>} | {script: string; comparatorDigest: string}
   renderers: {catalog: unknown; documents: Record<string, string>}
   custom?: string
   theme?: ExportTheme
@@ -55,7 +54,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const strings = (record: unknown) => isRecord(record) && Object.values(record).every(item => typeof item === 'string')
 
 const workerEngine = ['worker', 'wasm', 'comparator']
-const scriptEngine = ['script', 'comparatorScript', 'comparatorDigest']
+const scriptEngine = ['script', 'comparatorDigest']
 
 /** Whether `value` is one of the engines a page holds: its Worker and modules, or its JavaScript build. */
 const isEngine = (value: unknown) =>
@@ -117,11 +116,7 @@ export async function unpackExport(file: ExportFile): Promise<ExportData> {
   const held = file.engine
   const engine: Promise<ExportData['engine']> =
     'script' in held
-      ? Promise.all([text(held.script), text(held.comparatorScript)]).then(([script, comparatorScript]) => ({
-          script,
-          comparatorScript,
-          comparatorDigest: held.comparatorDigest,
-        }))
+      ? text(held.script).then(script => ({script, comparatorDigest: held.comparatorDigest}))
       : Promise.all([text(held.worker), inflate(held.wasm), inflate(held.comparator)]).then(([worker, wasm, comparator]) => ({
           worker,
           wasm,

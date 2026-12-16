@@ -12,6 +12,7 @@ import {createJsEngine, type JsModuleFactory} from '@githubnext/projections-engi
 import {bundledTheme} from '../viewer/theme.js'
 import {readExport, unpackExport, type ExportData} from './data.js'
 import {httpNotFound} from '../constants.js'
+import {holdStill} from './still.js'
 
 /** The origin the page's transport names. It is never fetched: `.invalid` never resolves, and nothing here fetches. */
 const origin = 'https://projections.invalid'
@@ -62,7 +63,6 @@ function exportEngine(engine: ExportData['engine'], nonce: string): InspectorAss
         Promise.resolve(
           createJsEngine({
             engine: scriptFactory(engine.script, nonce),
-            comparator: scriptFactory(engine.comparatorScript, nonce),
             comparatorDigest: engine.comparatorDigest,
           }),
         ),
@@ -129,6 +129,8 @@ export function mountExport(element: HTMLElement, data: ExportData, nonce: strin
     transport: exportTransport(data),
     assets: exportAssets(data, nonce),
     chrome: 'none',
+    // A page with the engine's JavaScript build holds no comparator: its comparison is checked as saved.
+    ...('script' in data.engine ? {comparisons: 'saved' as const} : {}),
     ...(data.details === 'panel' ? {detailsPanel: true} : {}),
     ...(host ? {host} : {}),
   })
@@ -137,6 +139,7 @@ export function mountExport(element: HTMLElement, data: ExportData, nonce: strin
 const root = typeof document === 'undefined' ? null : document.getElementById('root')
 if (root) {
   addBundledFonts(document)
+  holdStill(root)
   // A module script has no `currentScript`; the page's scripts all carry its nonce.
   const nonce = document.querySelector<HTMLScriptElement>('script[nonce]')?.nonce ?? ''
   Promise.resolve()

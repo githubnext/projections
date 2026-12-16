@@ -149,6 +149,7 @@ impl Checker<'_> {
                 progress: None,
                 focus: snapshot::Focus::default(),
                 theme: snapshot::Theme::Light,
+                look: snapshot::Look::Projections,
                 frame: snapshot::Frame::Card,
                 matte: None,
                 // 1280 px wide, as tall as the content up to 800 px.

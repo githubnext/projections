@@ -192,6 +192,9 @@ test("a pull request artifact page presents the comparison from disk in GitHub's
   await expect(frames.first()).toHaveAttribute('srcdoc', /.+/u)
   const renderer = frames.first().contentFrame()
   await expect(renderer.locator('[data-entity-id^="package:"]').first()).toBeVisible({timeout: 30_000})
+  // The still held over the stage while the view started has faded into the drawing, and the fallback is gone.
+  await expect(tab.locator('.projections-placeholder')).toHaveCount(0)
+  await expect(tab.locator('.projections-still')).toHaveCount(0)
   await tab.getByRole('radiogroup', {name: 'Scope'}).getByRole('radio', {name: /^All/u}).click()
   const panel = tab.locator('[data-detail-panel]')
   const surfaces = tab.locator('[data-detail-card], [data-detail-panel], aside[aria-label="Details"]')
@@ -218,4 +221,17 @@ test("a pull request artifact page presents the comparison from disk in GitHub's
   await panel.getByRole('button', {name: 'Close details'}).click()
   await expect(surfaces).toHaveCount(0)
   expect(errors).toEqual([])
+})
+
+test('a pull request artifact page whose scripts never run shows its still and its change list, after a moment', async ({browser}) => {
+  const context = await browser.newContext({javaScriptEnabled: false})
+  const tab = await context.newPage()
+  await tab.goto(pathToFileURL(artifact).href)
+  const fallback = tab.locator('.projections-still')
+  // Not at once: a page whose scripts run never shows it.
+  await expect(fallback).toBeHidden()
+  await expect(fallback).toBeVisible({timeout: 5000})
+  await expect(fallback.locator('img')).toHaveAttribute('width', /^\d+$/u)
+  await expect(fallback.locator('pre')).toContainText('change')
+  await context.close()
 })

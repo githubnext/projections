@@ -5,6 +5,32 @@ use serde_json::Value;
 use super::{html_text, license_comment, title};
 use crate::{artifact, render};
 
+/// Device pixels per CSS pixel of the stills the page shows (`PrArtifact::pictures`), sharp on high-density displays.
+pub const STILL_SCALE: f64 = 2.0;
+/// The stills' size, CSS px: the stage of the page's view in the Artifacts tab's preview frame (1066 by 817, less the
+/// toolbar and a line of notices), so they are drawn as the view will draw them there, at the same fit.
+pub const STILL_WIDTH: u32 = 1066;
+pub const STILL_HEIGHT: u32 = 712;
+
+/// GitHub's canvas, light and dark (Primer's `bgColor-default`), the page's first paint before its stylesheet loads.
+const CANVAS_LIGHT: &str = "#ffffff";
+const CANVAS_DARK: &str = "#0d1117";
+/// Where the view's stage starts, before the page has measured it: under the toolbar and one line of notices, so the
+/// still waits where the drawing will be and doesn't move when the view arrives.
+const STAGE_TOP: &str = "80px";
+/// How long the fallback (the stills and the summary) waits to show, in case the page's scripts never run.
+const FALLBACK_DELAY: &str = "2s";
+/// The still's fade into the drawing and its move to the stage, as the Inspector's `stillFadeMs` times them.
+const FADE: &str = "180ms ease-out";
+const MOVE: &str = "160ms ease-out";
+
+/// A PNG's signature, where its first chunk's type is, and where that header chunk keeps the width and the height.
+const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
+const PNG_CHUNK_TYPE: std::ops::Range<usize> = 12..16;
+const PNG_WIDTH_AT: usize = 16;
+const PNG_HEIGHT_AT: usize = 20;
+const PNG_SIZE_END: usize = 24;
+
 /// What a pull request artifact shows besides the viewer.
 ///
 /// GitHub's preview runs the page's HTML in a frame that allows inline scripts but no WebAssembly, Workers, network
@@ -95,17 +121,29 @@ pub(super) fn html(document: &Value, artifact: &PrArtifact, data: &str, notices:
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<style>
+:root, html, body {{ color-scheme: light dark !important; background: {CANVAS_LIGHT} !important; color: #1f2328; }}
+@media (prefers-color-scheme: dark) {{ :root, html, body {{ background: {CANVAS_DARK} !important; color: #f0f6fc; }} }}
+html, body {{ margin: 0; min-height: 100%; }}
+.projections-still {{ display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 16px; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; animation: projections-reveal 0s {FALLBACK_DELAY} both; }}
+@keyframes projections-reveal {{ from {{ visibility: hidden; }} }}
+.projections-still picture {{ order: -1; }}
+.projections-still img {{ display: block; max-width: 100%; height: auto; }}
+.projections-still pre {{ margin: 0; white-space: pre-wrap; font: 12px/1.5 ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }}
+.projections-placeholder {{ position: fixed; inset: {STAGE_TOP} 0 0 0; z-index: 2147483000; display: flex; align-items: center; justify-content: center; overflow: hidden; background: inherit; pointer-events: none; transition: opacity {FADE}, left {MOVE}, top {MOVE}, width {MOVE}, height {MOVE}; }}
+.projections-placeholder[data-placed] {{ right: auto; bottom: auto; }}
+.projections-placeholder[data-leaving] {{ opacity: 0; }}
+.projections-placeholder picture {{ display: contents; }}
+.projections-placeholder img {{ display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: scale-down; }}
+@media (prefers-color-scheme: dark) {{ .projections-placeholder {{ background: {CANVAS_DARK}; }} }}
+@media (prefers-color-scheme: light) {{ .projections-placeholder {{ background: {CANVAS_LIGHT}; }} }}
+@media (prefers-reduced-motion: reduce) {{ .projections-placeholder {{ transition: none; }} }}
+</style>
 <meta http-equiv="Content-Security-Policy" content="{PR_ARTIFACT_POLICY}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="Projections {version}">
 <title>{title}</title>
-<style>
-html, body {{ margin: 0; min-height: 100%; }}
-.projections-still {{ display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 16px; color-scheme: light dark; color: CanvasText; background: Canvas; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }}
-.projections-still picture {{ order: -1; }}
-.projections-still img {{ display: block; max-width: 100%; height: auto; }}
-.projections-still pre {{ margin: 0; white-space: pre-wrap; font: 12px/1.5 ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }}
-</style>
 </head>
 <body>
 <div id="root"><figure class="projections-still"><pre>{summary}</pre>{picture}</figure></div>
@@ -139,10 +177,28 @@ fn picture(pictures: &[(&'static str, Vec<u8>)]) -> String {
         .find(|(theme, _)| *theme == "dark")
         .map(|(_, png)| format!(r#"<source media="(prefers-color-scheme: dark)" srcset="{}">"#, source(png)))
         .unwrap_or_default();
+    // Its CSS size, the renderer's own scale, so it sits where the view will draw it.
+    let size = png_size(light)
+        .map(|[width, height]| format!(r#" width="{}" height="{}""#, css_px(width), css_px(height)))
+        .unwrap_or_default();
     format!(
-        r#"<picture>{dark}<img alt="The comparison, drawn by its renderer" src="{}"></picture>"#,
+        r#"<picture>{dark}<img alt="The comparison, drawn by its renderer"{size} src="{}"></picture>"#,
         source(light)
     )
+}
+
+/// A PNG's width and height in device pixels, from its header, if it is one.
+fn png_size(png: &[u8]) -> Option<[u32; 2]> {
+    let header = png.get(..PNG_SIZE_END)?;
+    (header.starts_with(PNG_SIGNATURE) && &header[PNG_CHUNK_TYPE] == b"IHDR").then(|| {
+        let at = |offset: usize| u32::from_be_bytes([header[offset], header[offset + 1], header[offset + 2], header[offset + 3]]);
+        [at(PNG_WIDTH_AT), at(PNG_HEIGHT_AT)]
+    })
+}
+
+/// Device pixels as CSS pixels, at the stills' scale.
+fn css_px(device: u32) -> u32 {
+    (f64::from(device) / STILL_SCALE).round() as u32
 }
 
 #[cfg(test)]
@@ -173,5 +229,17 @@ mod tests {
         for after in ["<picture>", ".viewer{}", "<script"] {
             assert!(summary < html.find(after).unwrap(), "{after}");
         }
+    }
+
+    #[test]
+    fn a_still_shows_at_its_css_size_from_its_png_header() {
+        let mut png = PNG_SIGNATURE.to_vec();
+        png.extend_from_slice(&[0, 0, 0, 13]);
+        png.extend_from_slice(b"IHDR");
+        png.extend_from_slice(&2132_u32.to_be_bytes());
+        png.extend_from_slice(&1424_u32.to_be_bytes());
+        assert_eq!(png_size(&png), Some([2132, 1424]));
+        assert!(picture(&[("light", png)]).contains(r#" width="1066" height="712""#));
+        assert_eq!(png_size(b"not a png at all, though long enough"), None);
     }
 }

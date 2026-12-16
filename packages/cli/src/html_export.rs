@@ -19,7 +19,7 @@ use sha2::{Digest, Sha256};
 
 mod pr_artifact;
 
-pub use pr_artifact::PrArtifact;
+pub use pr_artifact::{PrArtifact, STILL_HEIGHT, STILL_SCALE, STILL_WIDTH};
 
 use crate::{
     artifact, assets,
@@ -328,7 +328,6 @@ pub fn export(request: &Request) -> Result<Exported> {
     let engine = match artifact {
         Some(_) => json!({
             "script": packed(&asset("engine/engine.factory.js")?)?,
-            "comparatorScript": packed(&asset("engine/default-comparator.factory.js")?)?,
             "comparatorDigest": format!("sha256:{}", hex(&Sha256::digest(asset("engine/default-comparator.wasm")?))),
         }),
         None => json!({

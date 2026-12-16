@@ -2,7 +2,7 @@ import type {ReactNode} from 'react'
 import {createRoot} from 'react-dom/client'
 import {createWorkerEngine, type WorkerEngine, type WorkerEngineOptions} from '@githubnext/projections-engine/worker'
 import type {ProjectionEngine} from '@githubnext/projections-schemas'
-import {loadArtifact} from '@githubnext/projections-engine/artifacts'
+import {loadArtifact, type ArtifactComparisons} from '@githubnext/projections-engine/artifacts'
 import {createRulesRuntime} from '@githubnext/projections-comparator-runtime/browser'
 import {
   LoadingStatus,
@@ -146,6 +146,11 @@ export interface MountInspectorOptions {
   banner?: InspectorAppProps['banner']
   /** The viewer's pane beside the projection (see `InspectorAppProps.aside`): its pinned projections pane. */
   aside?: InspectorAppProps['aside']
+  /**
+   * How a saved comparison is checked as it loads (`loadArtifact`'s `comparisons`): `saved`, against its extractions
+   * only, for a page whose comparison its maker verified and which holds no comparator; omitted, rerun.
+   */
+  comparisons?: ArtifactComparisons
   /** Detail the selection in a docked panel (see `InspectorAppProps.detailsPanel`). */
   detailsPanel?: boolean
   /** What a one-revision view shows, at its toolbar's start (see `InspectorAppProps.toolbarStart`), such as the viewer's. */
@@ -285,7 +290,7 @@ export function mountInspector(element: HTMLElement, options: MountInspectorOpti
         return
       }
       const engine = workerEngine
-      const decode = (json: string) => loadArtifact(json, {engine})
+      const decode = (json: string) => loadArtifact(json, {engine, ...(options.comparisons ? {comparisons: options.comparisons} : {})})
       // A failure to load is kept apart from an empty catalog, so the views can say why no renderer presents.
       const renderers = loadCatalog(assets)
       const builtins = renderers.then(catalogRenderers)

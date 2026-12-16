@@ -17,7 +17,11 @@ export type JsModuleFactory = (env: {setTempRet0: (high: number) => void}) => Re
 /** The JavaScript engine's modules, and the digest of the default comparator's WebAssembly module, which names it. */
 export interface JsEngineOptions {
   engine: JsModuleFactory
-  comparator: JsModuleFactory
+  /**
+   * The default comparator's module. A page that presents comparisons as saved (`loadArtifact`'s `comparisons:
+   * 'saved'`) and computes none may leave it out: comparing then fails.
+   */
+  comparator?: JsModuleFactory | undefined
   /** `sha256:` digest of the comparator's WebAssembly bytes, as `createWasmEngine` computes it. */
   comparatorDigest: string
 }
@@ -119,9 +123,10 @@ function jsComparator(factory: JsModuleFactory, digest: string): DefaultComparat
  */
 export function createJsEngine(options: JsEngineOptions): ProjectionEngine {
   const invoke = jsTransport(options.engine)
-  const comparator = jsComparator(options.comparator, options.comparatorDigest)
+  const {comparator: module} = options
+  const comparator = module ? Promise.resolve(jsComparator(module, options.comparatorDigest)) : undefined
   return engine(
     request => Promise.resolve(decodeResponse(invoke(encode(request)))),
-    () => Promise.resolve(comparator),
+    () => comparator ?? Promise.reject(new EngineTransportError('This page holds no comparator: it presents comparisons as saved')),
   )
 }

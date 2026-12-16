@@ -17,3 +17,4 @@ tokei = { version = "=15.0.0", default-features = false }
 
 [dev-dependencies]
 projections-extractor-sdk = { path = "../sdk", features = ["testing"] }
+tempfile = "3"

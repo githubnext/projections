@@ -156,6 +156,9 @@ test("selecting an item or a relationship in an exported page opens the view's d
   await expect(card.getByRole('button', {name: /^From: /u})).toBeVisible()
 })
 
+/** How long a pull request artifact page's loading indicators wait while it holds a still (INDICATOR_DELAY). */
+const indicatorDelayMs = 600
+
 /** GitHub's policy for an `embedded_html` artifact's preview frame, as measured from its response. */
 const previewPolicy =
   "object-src 'none'; style-src 'unsafe-inline'; default-src 'none'; base-uri 'none'; child-src 'none'; media-src 'none'; form-action 'none'; frame-src 'none'; img-src data: blob:; manifest-src 'none'; worker-src 'none'; connect-src 'none'; font-src data:; script-src 'unsafe-inline'; sandbox allow-scripts"
@@ -184,7 +187,7 @@ test("a pull request artifact page's still shows only on the stage's box, where 
   page: tab,
 }) => {
   // Each frame while the still shows: its box and the stage's, as the view lays out and the notices above it arrive.
-  await tab.addInitScript(() => {
+  await tab.addInitScript(delayMs => {
     const seen: string[] = []
     Reflect.set(globalThis, 'stillFrames', seen)
     const box = (element: Element | null) => {
@@ -193,19 +196,37 @@ test("a pull request artifact page's still shows only on the stage's box, where 
     }
     const sample = () => {
       const layer = document.querySelector('.projections-placeholder')
-      if (layer && getComputedStyle(layer).visibility === 'visible')
+      if (layer && getComputedStyle(layer).visibility === 'visible') {
         seen.push(`${box(layer)} ${box(document.querySelector('.ph-workspace'))}`)
-      // While a still is coming or held, the view's own loading indicators wait rather than flash before it.
-      const loading = [...document.querySelectorAll('.ph-loading')].find(element => getComputedStyle(element).visibility === 'visible')
-      if (layer && loading) seen.push(`loading ${loading.textContent}`)
+      }
+      // While a still is coming or held, the view's own loading indicators wait (INDICATOR_DELAY) rather than flash before
+      // it; one under the placed still, in the stage, isn't seen at all.
+      const placed = layer && getComputedStyle(layer).visibility === 'visible' ? layer.getBoundingClientRect() : undefined
+      const covered = (element: Element) => {
+        const rect = element.getBoundingClientRect()
+        return (
+          placed !== undefined &&
+          rect.left >= placed.left &&
+          rect.top >= placed.top &&
+          rect.right <= placed.right &&
+          rect.bottom <= placed.bottom
+        )
+      }
+      const shown = [...document.querySelectorAll('.ph-loading')].find(
+        element => getComputedStyle(element).visibility === 'visible' && !covered(element),
+      )
+      if (layer && shown && performance.now() < delayMs) seen.push(`loading ${shown.textContent}`)
       if (seen.length < 2000) requestAnimationFrame(sample)
     }
     requestAnimationFrame(sample)
-  })
+  }, indicatorDelayMs)
   await tab.goto(pathToFileURL(artifact).href)
   await expect(tab.locator('iframe.ph-frame').first()).toHaveAttribute('srcdoc', /.+/u, {timeout: 30_000})
   await expect(tab.locator('.projections-placeholder')).toHaveCount(0, {timeout: 30_000})
-  const frames = await tab.evaluate(() => Reflect.get(globalThis, 'stillFrames') as string[])
+  const frames = await tab.evaluate(() => {
+    const seen: unknown = Reflect.get(globalThis, 'stillFrames')
+    return Array.isArray(seen) ? seen.filter((frame): frame is string => typeof frame === 'string') : []
+  })
   expect(frames.length).toBeGreaterThan(0)
   for (const frame of frames) {
     const [still, stage] = frame.split(' ')

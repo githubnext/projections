@@ -9,19 +9,8 @@ pub use projections_extractor_sdk::{Program, Trust};
 mod phrases;
 pub use phrases::{FIELD_PHRASES, FieldPhrase, field_phrases};
 
-/// Each built-in extractor's candidacy rules, by extractor: what it accepts and how it selects its inputs, for callers
-/// that propose definitions without running it (`projections explore`). They are the extractor's own rules, exposed by
-/// its crate, so a caller calls them rather than restating them and can't drift from the extractor.
-pub mod candidacy {
-    /// Which interpreter `python-public-api` runs, never one inside the repository, so a caller asks the same one.
-    pub use projections_extractor_python_public_api::interpreter as python_interpreter;
-    /// How `python-public-api` finds the packages a project publishes from its `pyproject.toml`.
-    pub use projections_extractor_python_public_api::layout as python_public_api;
-    /// The Python a project requires, which `python-public-api`'s interpreter must be at least to parse it.
-    pub use projections_extractor_python_public_api::requires as python_requires;
-    /// How `typescript-public-api` reads a package's public API from `package.json`.
-    pub use projections_extractor_typescript_public_api::manifest as typescript_public_api;
-}
+/// Each built-in extractor's candidacy rules, by extractor (see the module).
+pub mod candidacy;
 
 type Collect = fn(&Context) -> Result<Value>;
 
@@ -118,6 +107,7 @@ registry!(
     projections_extractor_go_request_flows => GO_PUBLIC_API_TIMEOUT_MS,
     projections_extractor_swift_public_api => 300_000,
     projections_extractor_python_public_api => STATIC_TIMEOUT_MS,
+    projections_extractor_php_public_api => STATIC_TIMEOUT_MS,
     projections_extractor_cargo_dependencies => 180_000,
     projections_extractor_swift_package_dependencies => 180_000,
     projections_extractor_xcode_modules => STATIC_TIMEOUT_MS,
@@ -542,11 +532,6 @@ pub fn declares_jpa_entity(path: &str, source: &str) -> bool {
 pub fn django_app_labels(files: &[String], read: impl Fn(&str) -> Option<String>) -> Vec<String> {
     projections_extractor_django_migrations::app_labels(files, read)
 }
-
-/// The directories (`""` or ending in `/`) of the Laravel applications among `files`: each whose composer.json requires
-/// laravel/framework and that has `artisan`, route files or migrations, outside vendored, test and fixture directories,
-/// as `laravel-schema` and `laravel-routes` find them. Explore proposes those extractors only for files in one.
-pub use projections_extractor_php_support::laravel::applications as laravel_applications;
 
 /// Whether `jpa-schema` discovers `path` when its inputs don't select sources, so explore needn't read it otherwise.
 pub fn jpa_discovers(path: &str) -> bool {

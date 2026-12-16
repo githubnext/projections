@@ -24,7 +24,8 @@ pub(super) fn sources<'a>(
         return matched;
     }
     let project = crate::project::directory(root);
-    let applications = projections_extractor_catalog::laravel_applications(files, &|file| super::files::read(&project.join(file)));
+    let applications =
+        projections_extractor_catalog::candidacy::laravel_applications(files, &|file| super::files::read(&project.join(file)));
     matched
         .into_iter()
         .filter(|(_, file)| {

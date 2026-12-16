@@ -185,6 +185,7 @@ const FAMILIES: &[&[Policy]] = &[
     super::nestjs::POLICIES,
     super::nuget::POLICIES,
     super::openapi::POLICIES,
+    super::php_api::POLICIES,
     super::prisma::POLICIES,
     super::python::POLICIES,
     super::python_api::POLICIES,

@@ -71,6 +71,14 @@ fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
 }
 
 #[test]
+fn running_a_composition_reports_its_missing_pass_before_a_pass_an_extension_put_first() {
+    let mut passes = defaults().after("conventions", [Pass::new("mine", |_| Ok(()))]);
+    passes.0.insert(0, Pass::new("first", |_| anyhow::bail!("an earlier pass failed")));
+    let error = format!("{:#}", passes.run(&mut Collection::new(Facts::default(), json!({}))).unwrap_err());
+    assert!(error.contains("a pass after `conventions`, which it doesn't have"), "{error}");
+}
+
+#[test]
 fn a_missing_pass_fails_before_the_facts_load() {
     // The snapshot is the crate's manifest, which isn't JSON: loading it fails, but the composition's failure comes first.
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));

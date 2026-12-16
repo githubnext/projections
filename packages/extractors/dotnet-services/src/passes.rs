@@ -122,7 +122,9 @@ impl Passes {
     }
 
     /// Runs each pass over `collection`, in order, stopping at the first that fails.
+    /// A composition that names a pass it doesn't have fails first, wherever an extension put its own passes.
     pub fn run(&self, collection: &mut Collection) -> Result<()> {
+        self.check()?;
         for pass in &self.0 {
             pass.run(collection)?;
         }

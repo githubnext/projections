@@ -96,6 +96,35 @@ func TestTheFirstMissingPassIsReportedAndCannotBeLeftOut(t *testing.T) {
 	}
 }
 
+func TestACompositionThatChangesItsOptionsDoesntChangeWhatLoads(t *testing.T) {
+	root, err := filepath.Abs(filepath.Join("testdata", "tools"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := json.Marshal(map[string]any{"protocolVersion": 0,
+		"projection":   map[string]any{"id": "flows", "definition": map[string]any{"id": "flows", "inputs": map[string]any{}}},
+		"repository":   map[string]any{"mode": "materialized", "root": root, "revision": map[string]any{"kind": "working-tree"}},
+		"capabilities": map[string]any{"trusted": true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, err := extractor.ReadRequest(strings.NewReader(string(text)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	compose := func(options requestflows.Options) requestflows.Passes {
+		options.Patterns[0] = "./missing/..."
+		return requestflows.Default(options)
+	}
+	extraction, err := requestflows.Extract(request, compose)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if extraction.Presence != extractor.Present || len(extraction.Entities) == 0 {
+		t.Errorf("%s: %d entities", extraction.Presence, len(extraction.Entities))
+	}
+}
+
 func TestExtractChecksTheCompositionBeforeTheModuleLoads(t *testing.T) {
 	root := t.TempDir()
 	for name, text := range map[string]string{"go.mod": "module example.com/broken\n\ngo 1.21\n", "broken.go": "package broken\n\nfunc {\n"} {

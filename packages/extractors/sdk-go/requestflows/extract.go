@@ -115,7 +115,7 @@ func Extract(request *extractor.Request, compose func(Options) Passes, visitors 
 		return extractor.Extraction{}, err
 	}
 	// The composition is checked before the module loads, so its own failure comes first.
-	passes := compose(options)
+	passes := compose(options.own())
 	if err := passes.Check(); err != nil {
 		return extractor.Extraction{}, err
 	}

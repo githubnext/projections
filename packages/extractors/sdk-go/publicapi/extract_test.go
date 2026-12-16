@@ -51,6 +51,20 @@ func TestAPatternsDirectoryIsCheckedCleaned(t *testing.T) {
 	}
 }
 
+func TestACompositionThatChangesItsOptionsDoesntChangeWhatLoads(t *testing.T) {
+	compose := func(options publicapi.Options) publicapi.Passes {
+		options.Patterns[0] = "./api/..."
+		return publicapi.Default(options)
+	}
+	extraction, err := publicapi.Extract(request(t, map[string]any{"patterns": []string{"./exp/..."}}), compose)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if extraction.Presence != extractor.Present || !strings.Contains(entityIDs(extraction), "go:example.com/ledger/exp/rebalance.Rebalance") {
+		t.Errorf("%s %s", extraction.Presence, entityIDs(extraction))
+	}
+}
+
 func TestExtractChecksTheCompositionBeforeTheModuleLoads(t *testing.T) {
 	root := t.TempDir()
 	for name, text := range map[string]string{"go.mod": "module example.com/broken\n\ngo 1.21\n", "broken.go": "package broken\n\nfunc {\n"} {

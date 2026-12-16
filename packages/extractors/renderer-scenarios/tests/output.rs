@@ -78,19 +78,30 @@ fn changes_by_id(before: &Value, after: &Value) -> Value {
 }
 
 /// The failure as it's reported, the same on every platform: the checkout's directory as `<root>`, with `/`
-/// separators after it, and an operating system's error as its kind.
+/// separators after it, and an operating system's error as its kind. On Windows the canonical root is an extended
+/// path (`\\?\C:\...`), which a message may print without its `\\?\` prefix, so both forms are the root.
 fn failure(error: &anyhow::Error, root: &Path) -> String {
-    let root = root.display().to_string();
+    let canonical = root.display().to_string();
+    let plain = canonical.strip_prefix(EXTENDED_PATH).unwrap_or(&canonical).to_owned();
     let causes: Vec<String> = error
         .chain()
         .map(|cause| match cause.downcast_ref::<std::io::Error>() {
             Some(io) => format!("{:?}", io.kind()),
-            None if cause.to_string().contains(&root) => cause.to_string().replace(&root, "<root>").replace('\\', "/"),
-            None => cause.to_string(),
+            None => {
+                let text = cause.to_string();
+                let rooted = text.contains(&canonical) || text.contains(&plain);
+                match rooted {
+                    true => text.replace(&canonical, "<root>").replace(&plain, "<root>").replace('\\', "/"),
+                    false => text,
+                }
+            }
         })
         .collect();
     format!("{}\n", causes.join(": "))
 }
+
+/// The prefix of a Windows extended-length path, which canonical paths there carry.
+const EXTENDED_PATH: &str = r"\\?\";
 
 /// The context a runner gives it for `root`'s project `project` (`""` for the root) with `inputs`, its comparisons
 /// computed by [`compare`].

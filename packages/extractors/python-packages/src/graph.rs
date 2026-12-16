@@ -20,6 +20,8 @@ pub struct Project {
     pub directory: String,
     /// Its `pyproject.toml`'s repository path.
     pub manifest: Option<String>,
+    /// Its whole `pyproject.toml`, for what a team records beyond the standard tables (`[tool.<team>]`, say).
+    pub document: Option<Value>,
     /// Its `version`.
     pub version: Option<String>,
     /// `requires-python` (or Poetry's `python` constraint).

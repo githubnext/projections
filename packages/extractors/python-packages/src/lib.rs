@@ -422,6 +422,7 @@ pub fn project(manifest: &Manifest, directory: &str) -> Result<Project> {
         label: manifest.name().map(str::to_owned),
         directory: directory.to_owned(),
         manifest: Some(manifest.path.clone()),
+        document: Some(manifest.document.clone()),
         version: manifest.version().map(str::to_owned),
         requires_python: manifest.requires_python()?,
         build_backend: manifest.build_backend()?,

@@ -42,6 +42,14 @@ runs:
         node-version-file: ${{ inputs.workspace }}/.node-version
         cache: npm
         cache-dependency-path: ${{ inputs.workspace }}/package-lock.json
+    # When WebKit's web process dies mid-test, Playwright says only "Target page, context or browser has been closed".
+    # The runner knows why (the kernel's OOM killer, a crash, WebKit terminating it), so a failed job prints what its
+    # kernel and WebKit's own log say and the memory at its lowest (tools/cli/src/lib/ci-browser-deaths.ts).
+    - if: runner.os == 'Linux'
+      name: Start browser diagnostics
+      shell: bash
+      working-directory: ${{ inputs.workspace }}
+      run: node tools/scripts/browser-diagnostics.mjs start "$RUNNER_TEMP/browser-diagnostics"
     - id: run
       shell: bash
       working-directory: ${{ inputs.workspace }}
@@ -69,6 +77,11 @@ runs:
         else
           npm run test:browser --workspace "$SUITE" -- ${PROJECT:+"--project=$PROJECT"} ${SHARD:+"--shard=$SHARD"} ${GREP_INVERT:+"--grep-invert=$GREP_INVERT" --pass-with-no-tests}
         fi
+    - if: failure() && runner.os == 'Linux'
+      name: What ended browser processes
+      shell: bash
+      working-directory: ${{ inputs.workspace }}
+      run: node tools/scripts/browser-diagnostics.mjs report "$RUNNER_TEMP/browser-diagnostics"
     - if: failure()
       uses: actions/upload-artifact@v7.0.2
       with:
@@ -81,5 +94,6 @@ runs:
           ${{ inputs.workspace }}/packages/host/inspector/test-results/
           ${{ inputs.workspace }}/packages/renderers/harness/test-results/
           ${{ inputs.workspace }}/packages/cli/test-results/
+          ${{ runner.temp }}/browser-diagnostics/
         if-no-files-found: warn
         retention-days: 7

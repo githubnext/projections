@@ -1,0 +1,100 @@
+#!/usr/bin/env node
+// Records what ends browser processes during a Linux CI browser job, and says so when the job fails
+// (tools/cli/src/lib/ci-browser-deaths.ts says why). The browser action runs it around the suites:
+//
+//   node tools/scripts/browser-diagnostics.mjs start <directory>    before: notes the time and samples memory
+//   node tools/scripts/browser-diagnostics.mjs report <directory>   after a failure: the kernel's and WebKit's logs
+//
+// `report` writes kernel.log, journal.log (WebKit's processes) and memory.jsonl to the directory, which the failure
+// artifact keeps, prints what they say, and always exits 0: it explains a failure, it never makes one.
+import {execFileSync, spawn} from 'node:child_process'
+import {appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {browserDiagnosis, fromWebKit} from '../cli/src/lib/ci-browser-deaths.ts'
+import {bytesPerKibibyte, memorySampleIntervalMs, memorySampleProcesses, millisecondsPerSecond} from '../cli/src/constants.ts'
+
+const [mode, directory] = process.argv.slice(2)
+if (!['start', 'sample', 'report'].includes(mode) || !directory) {
+  console.error('Usage: node tools/scripts/browser-diagnostics.mjs start|report <directory>')
+  process.exit(2)
+}
+const path = name => join(directory, name)
+
+/** A `/proc` file's `Key: value` lines. */
+function fields(text) {
+  const map = new Map()
+  for (const line of text.split('\n')) {
+    const at = line.indexOf(':')
+    if (at > 0) map.set(line.slice(0, at), line.slice(at + 1).trim())
+  }
+  return map
+}
+const megabytes = kibibytes => Math.round(Number.parseInt(kibibytes, 10) / bytesPerKibibyte)
+
+/** The runner's memory now and its largest processes, by resident memory. */
+function sample() {
+  const memory = fields(readFileSync('/proc/meminfo', 'utf8'))
+  const processes = []
+  for (const entry of readdirSync('/proc')) {
+    if (!/^\d+$/u.test(entry)) continue
+    try {
+      const status = fields(readFileSync(`/proc/${entry}/status`, 'utf8'))
+      const rss = status.get('VmRSS')
+      if (rss) processes.push({pid: Number(entry), name: status.get('Name') ?? '?', rssMb: megabytes(rss)})
+    } catch {
+      // The process ended while it was being read.
+    }
+  }
+  processes.sort((a, b) => b.rssMb - a.rssMb)
+  return {
+    at: new Date().toISOString(),
+    availableMb: megabytes(memory.get('MemAvailable') ?? '0'),
+    totalMb: megabytes(memory.get('MemTotal') ?? '0'),
+    largest: processes.slice(0, memorySampleProcesses),
+  }
+}
+
+/** A command's output, or what stopped it: the report goes on without that log. */
+function output(command, args) {
+  try {
+    return execFileSync(command, args, {encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe']})
+  } catch (error) {
+    return `(${command} ${args.join(' ')} failed: ${error instanceof Error ? error.message : String(error)})\n`
+  }
+}
+
+if (mode === 'start') {
+  mkdirSync(directory, {recursive: true})
+  writeFileSync(path('started'), `${Math.floor(Date.now() / millisecondsPerSecond)}\n`)
+  const sampler = spawn(process.execPath, [fileURLToPath(import.meta.url), 'sample', directory], {detached: true, stdio: 'ignore'})
+  writeFileSync(path('sampler.pid'), `${sampler.pid}\n`)
+  sampler.unref()
+  console.log(`Sampling memory every ${memorySampleIntervalMs / millisecondsPerSecond} s into ${path('memory.jsonl')}`)
+} else if (mode === 'sample') {
+  const record = () => appendFileSync(path('memory.jsonl'), `${JSON.stringify(sample())}\n`)
+  record()
+  setInterval(record, memorySampleIntervalMs)
+} else {
+  if (existsSync(path('sampler.pid'))) {
+    try {
+      process.kill(Number(readFileSync(path('sampler.pid'), 'utf8')))
+    } catch {
+      // It has stopped already.
+    }
+  }
+  const started = existsSync(path('started')) ? readFileSync(path('started'), 'utf8').trim() : ''
+  const kernel = output('sudo', ['-n', 'dmesg', '-T'])
+  const journal = output('sudo', ['-n', 'journalctl', '--no-pager', '-o', 'short-precise', ...(started ? [`--since=@${started}`] : [])])
+    .split('\n')
+    .filter(fromWebKit)
+    .join('\n')
+  const memory = existsSync(path('memory.jsonl')) ? readFileSync(path('memory.jsonl'), 'utf8') : ''
+  writeFileSync(path('kernel.log'), kernel)
+  writeFileSync(path('journal.log'), journal)
+  const {died, lines} = browserDiagnosis({kernel, journal, memory})
+  console.log('::group::What ended browser processes during this job (tools/scripts/browser-diagnostics.mjs)')
+  for (const line of lines) console.log(line)
+  console.log('::endgroup::')
+  if (died) console.log(`::warning title=A browser process died during this job::${lines[0]} ${lines[1]?.trim() ?? ''}`)
+}

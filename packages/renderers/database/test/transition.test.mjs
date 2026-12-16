@@ -592,6 +592,62 @@ test('every link in every frame is drafted from its tables where they are: legal
   }
 })
 
+test('a link both revisions draw stays drawn through every frame, each way: present, attached at both ends, drafted and clear of the cards, while cards move and its route changes', async () => {
+  const {readdir, readFile} = await import('node:fs/promises')
+  const {linkRoute} = await import('../node_modules/.cache/test/link-geometry.js')
+  const {diagonalStraights, largestKink} = await import('../../kit/test/quality.mjs')
+  const {sampleSpline} = await import('@githubnext/projections-renderer-kit')
+  const directory = new URL('../fixtures/', import.meta.url)
+  const load = async name => JSON.parse(await readFile(new URL(`${name}.json`, directory), 'utf8'))
+  const names = (await readdir(directory)).filter(file => file.endsWith('-before.json')).map(file => file.slice(0, -'-before.json'.length))
+  // Fully drawn: a link that never changes never dims, let alone vanishes, mid-move.
+  const drawn = 0.99
+  const inside = (point, box) =>
+    point.x > box.x + 1 && point.x < box.x + box.width - 1 && point.y > box.y + 1 && point.y < box.y + box.height - 1
+  const issues = []
+  for (const name of names) {
+    const [a, b] = await Promise.all([load(`${name}-before`), load(`${name}-after`)])
+    for (const available of [1100, 360]) {
+      for (const [from, to, direction] of [
+        [a, b, 'forward'],
+        [b, a, 'reverse'],
+      ]) {
+        const {transition} = await transitionOf(from, to, {available})
+        const unchanged = transition(1)
+          .links.filter(link => link.status === 'unchanged')
+          .map(link => link.key)
+        for (let index = 0; index <= 100; index++) {
+          const frame = transition(index / 100)
+          const cards = new Map(frame.tables.map(item => [item.change.id, item]))
+          for (const key of unchanged) {
+            const label = `${name} ${available} ${direction} ${key} at ${index}%`
+            const link = frame.links.find(item => item.key === key)
+            if (!link || link.opacity < drawn) {
+              issues.push(`${label}: opacity ${(link?.opacity ?? 0).toFixed(2)}`)
+              continue
+            }
+            for (const [point, id, side] of [
+              [link.points[0], link.dependent, link.sides[0]],
+              [link.points.at(-1), link.principal, link.sides[1]],
+            ]) {
+              const card = cards.get(id)
+              const x = card && (side === 'left' ? card.box.x : card.box.x + card.box.width)
+              if (!card || Math.abs(point.x - x) > 0.01 || point.y <= card.box.y || point.y >= card.box.y + card.box.height) {
+                issues.push(`${label}: detached from ${id}'s ${side} side`)
+              }
+            }
+            const route = linkRoute(link)
+            if (largestKink(route) >= 0.5 || diagonalStraights(route).length) issues.push(`${label}: not drafted`)
+            const crossed = frame.tables.find(card => card.opacity >= 0.05 && sampleSpline(route).some(point => inside(point, card.box)))
+            if (crossed) issues.push(`${label}: passes through ${crossed.change.id}`)
+          }
+        }
+      }
+    }
+  }
+  assert.deepEqual(issues.slice(0, 10), [])
+})
+
 test("diff mode's union draws every link as a revision does: legal ports, drafted S's on tracks, nothing crossed", async () => {
   const {readFile} = await import('node:fs/promises')
   const {linkRoute} = await import('../node_modules/.cache/test/link-geometry.js')

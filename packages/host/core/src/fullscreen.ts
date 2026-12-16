@@ -69,14 +69,15 @@ export function useFullscreen(targetRef: RefObject<HTMLElement | null>, {fallbac
 }
 
 /**
- * Whether a view in `doc` may offer full screen: not in a frame whose embedder turned the Fullscreen API off (its
- * Permissions Policy denies `fullscreen`, as a pull request artifact's preview does), where the fallback could only
- * fill the frame the view already fills. A top-level page without the API (iPhone) still gets the fallback overlay.
+ * Whether a view in `doc` may offer full screen: in a frame, only where the Fullscreen API works there. Where its
+ * embedder turned the API off (its Permissions Policy denies `fullscreen`, as a pull request artifact's preview does) or
+ * the browser has none (iPhone), the fallback could only fill the frame the view already fills. A top-level page
+ * without the API (iPhone) still gets the fallback overlay.
  */
 export function fullscreenAllowed(doc: Document): boolean {
   const view = doc.defaultView
   const framed = view !== null && view !== view.top
-  return !(framed && (doc as {fullscreenEnabled?: boolean}).fullscreenEnabled === false)
+  return !framed || (doc as {fullscreenEnabled?: boolean}).fullscreenEnabled === true
 }
 
 /** Which fullscreen is on: the browser's own, else the fallback that fills the window; none when neither is. */

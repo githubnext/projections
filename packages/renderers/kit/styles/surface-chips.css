@@ -15,8 +15,11 @@
   /* How strongly a chip's fill takes the surface's hue: on a neutral surface, and on a change's fill. */
   --pk-chip-neutral: 9%;
   --pk-chip-change: 16%;
-  /* A struck chip (a removed item's, its text muted): lighter, so its muted text keeps 4.5:1 on any surface. */
-  --pk-chip-struck: 8%;
+  /*
+   * A struck chip (a removed item's, its text muted): lighter, so its muted text keeps 4.5:1 on any surface, the
+   * darkest a removed card's band (4.56:1 in light).
+   */
+  --pk-chip-struck: 5%;
   /* A chip's hairline: the text color at this strength, on every surface. */
   --pk-chip-edge: color-mix(in srgb, var(--text) 16%, transparent);
   --pk-chip-hue: var(--text);

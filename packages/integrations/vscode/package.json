@@ -1,7 +1,7 @@
 {
   "name": "projections-vscode",
   "displayName": "Projections",
-  "version": "0.7.0-rc.3",
+  "version": "0.8.0-rc.1",
   "private": true,
   "license": "MIT",
   "description": "See the systems in your codebase, and how a change reshapes them: the Projections Inspector, Explore, Adopt and Add to CI in VS Code, backed by the projections CLI",
@@ -44,6 +44,10 @@
     "workspaceContains:**/*.comparator.yml",
     "workspaceContains:**/.github/projections/*/comparator.{yaml,yml}",
     "workspaceContains:**/.projections/*/comparator.{yaml,yml}",
+    "workspaceContains:**/*.rules.yaml",
+    "workspaceContains:**/*.rules.yml",
+    "workspaceContains:**/*.rules.test.yaml",
+    "workspaceContains:**/*.rules.test.yml",
     "workspaceContains:.github/projections/*/projection.json",
     "workspaceContains:.projections/*/projection.json",
     "workspaceContains:.github/projections/*.json",
@@ -146,6 +150,12 @@
         "title": "Refresh",
         "category": "Projections",
         "icon": "$(refresh)"
+      },
+      {
+        "command": "projections.enforceRules",
+        "title": "Enforce Structural Rules",
+        "category": "Projections",
+        "icon": "$(projections-rules)"
       },
       {
         "command": "projections.adoptCandidate",
@@ -368,6 +378,13 @@
         "default": {
           "fontPath": "./media/icons/projections-icons.woff",
           "fontCharacter": "\\E003"
+        }
+      },
+      "projections-rules": {
+        "description": "A projection's structural rules: three arcs ringing the extraction's dot.",
+        "default": {
+          "fontPath": "./media/icons/projections-icons.woff",
+          "fontCharacter": "\\E004"
         }
       }
     },
@@ -1621,14 +1638,15 @@
     "test:vscode": "node test/smoke/run.mjs",
     "screenshots": "node scripts/screenshots/screenshots.mjs",
     "screenshots:rules": "node scripts/screenshots/rules-screenshots.mjs",
+    "screenshots:structural-rules": "node scripts/screenshots/structural-rules-screenshots.mjs",
     "screenshots:jobs": "node scripts/screenshots/jobs-screenshots.mjs",
     "screenshots:new-projection": "node scripts/screenshots/new-projection-screenshots.mjs"
   },
   "dependencies": {
-    "@githubnext/projections-host-vscode": "0.7.0-rc.3",
-    "@githubnext/projections-inspector": "0.7.0-rc.3",
-    "@githubnext/projections-machine": "0.7.0-rc.3",
-    "@githubnext/projections-schemas": "0.7.0-rc.3"
+    "@githubnext/projections-host-vscode": "0.8.0-rc.1",
+    "@githubnext/projections-inspector": "0.8.0-rc.1",
+    "@githubnext/projections-machine": "0.8.0-rc.1",
+    "@githubnext/projections-schemas": "0.8.0-rc.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.55.0",

@@ -1,19 +1,25 @@
-// The rules language service for comparator files (comparator.yaml, *.comparator.yaml), without VS Code: a worker
+// The rules language service for comparator files (comparator.yaml, *.comparator.yaml) and structural rules files
+// (rules.yaml, *.rules.yaml), and their tests, without VS Code: a worker
 // running rules-editor.wasm's `projections_rules_editor` (see rules-worker.ts), the semantic token legend and encoding,
 // and the conversion between the interpreter's positions (1-based lines and code-point columns) and VS Code's (0-based
 // lines, UTF-16 characters).
 import {Worker} from 'node:worker_threads'
 import type {WorkerRequest, WorkerResponse} from './rules-worker.js'
-import {comparatorGlobs, comparatorKind} from './definition-layout.ts'
+import {comparatorGlobs, comparatorKind, structuralRulesGlobs, structuralRulesKind} from './definition-layout.ts'
 import {rulesDeadlineMs} from './constants.ts'
 
-/** A rules file, or a rules test file. */
-export type RulesKind = 'rules' | 'tests'
+/**
+ * Which language a file is in, as the language service names it: a comparator file (`rules`) or its tests (`tests`),
+ * a projection's structural rules (`structural`) or their tests (`structural-tests`).
+ */
+export type RulesKind = 'rules' | 'tests' | 'structural' | 'structural-tests'
 
 export interface EditorRequest {
   op: 'tokens' | 'diagnostics' | 'hover' | 'complete'
   source: string
   kind: RulesKind
+  /** For `structural-tests`, the text of the rules file the tests are checked against. */
+  rules?: string
   line?: number
   column?: number
 }
@@ -60,13 +66,16 @@ export interface RulesCompletions {
   range: {line: number; column: number; endColumn: number} | null
 }
 
-/** Which files the service is for: comparator files (`rules`, as the interpreter reads them) and their tests. */
+/** Which files the service is for: comparator files and structural rules files, and their tests. */
 export function rulesKind(path: string): RulesKind | undefined {
-  return comparatorKind(path)
+  return comparatorKind(path) ?? structuralRulesKind(path)
 }
 
-/** The glob patterns of those files: a bare `comparator.yaml` (or its tests) only in a projection's folder. */
-export const rulesPatterns = comparatorGlobs
+/**
+ * The glob patterns of those files: a bare `comparator.yaml` or `rules.yaml` (or its tests) only in a projection's
+ * folder.
+ */
+export const rulesPatterns = [...comparatorGlobs, ...structuralRulesGlobs]
 
 /** The semantic token legend: LSP's standard types and modifiers, so every theme colours them. */
 export const tokenTypes = [
@@ -227,8 +236,11 @@ export class RulesService {
     return this.request({op: 'tokens', source, kind}).then(value => (value as {tokens: RulesToken[]}).tokens)
   }
 
-  diagnostics(source: string, kind: RulesKind): Promise<RulesDiagnostic[]> {
-    return this.request({op: 'diagnostics', source, kind}).then(value => (value as {diagnostics: RulesDiagnostic[]}).diagnostics)
+  /** Diagnostics; `rules` is the text a `structural-tests` file is checked against, when there is one. */
+  diagnostics(source: string, kind: RulesKind, rules?: string): Promise<RulesDiagnostic[]> {
+    return this.request({op: 'diagnostics', source, kind, ...(rules === undefined ? {} : {rules})}).then(
+      value => (value as {diagnostics: RulesDiagnostic[]}).diagnostics,
+    )
   }
 
   hover(source: string, kind: RulesKind, line: number, column: number): Promise<RulesHover | null> {

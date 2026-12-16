@@ -1,8 +1,9 @@
 //! A gem's `*.gemspec`, read statically: the literal calls a `Gem::Specification.new` block makes, with no Ruby.
 //! What a gem library declares when it tracks no lockfile: the contract its users install against.
 
-use projections_extractor_sdk::{Context, extraction, key, parent};
-use serde_json::{Value, json};
+use crate::{Graph, ROOT, object};
+use projections_extractor_sdk::{Context, key, parent};
+use serde_json::json;
 
 /// The relationship kind of a development dependency, which the `dependencies` renderer names as one.
 const DEVELOPMENT: &str = "devDependencies";
@@ -11,7 +12,8 @@ const RUNTIME: &str = "depends-on";
 
 /// A requirement a gemspec declares: a dependency, or the Ruby version.
 #[derive(Debug, PartialEq)]
-pub(crate) struct Declared {
+pub struct Declared {
+    /// The gem it names.
     pub name: String,
     /// Its requirements, joined with `, ` as Bundler writes them (`>= 1.0, < 2`); none when it declares none.
     pub requirement: Option<String>,
@@ -22,13 +24,14 @@ pub(crate) struct Declared {
 
 /// What a gemspec declares, as far as its literal calls say.
 #[derive(Debug, Default)]
-pub(crate) struct Gemspec {
+pub struct Gemspec {
     /// `name`, when a string literal.
     pub name: Option<String>,
     /// `version`, when a string literal (most gems name a constant: `Sidekiq::VERSION`).
     pub version: Option<String>,
     /// `required_ruby_version`, when literal (`">= 3.2.0"`, `[">= 3.2", "< 4"]`, `Gem::Requirement.new(…)`).
     pub ruby: Option<String>,
+    /// The dependencies its literal calls declare, in order.
     pub dependencies: Vec<Declared>,
     /// Calls whose arguments aren't literals, `(line, text)`: what reading the source can't say.
     pub unresolved: Vec<(usize, String)>,
@@ -47,7 +50,9 @@ const ATTRIBUTES: [&str; 3] = ["name", "version", "required_ruby_version"];
 /// The delimiters `%q` and `%Q` strings may use, by their opening character.
 const PERCENT_DELIMITERS: [(char, char); 4] = [('(', ')'), ('[', ']'), ('{', '}'), ('<', '>')];
 
-pub(crate) fn parse(source: &str) -> Gemspec {
+/// Reads a gemspec's literal calls, without Ruby. A call it can't read is listed in [`Gemspec::unresolved`], never an
+/// error.
+pub fn parse(source: &str) -> Gemspec {
     let mut gemspec = Gemspec::default();
     let lines: Vec<&str> = source.lines().collect();
     let mut index = 0;
@@ -231,7 +236,7 @@ fn string(text: &str) -> Option<(String, &str)> {
 
 /// The one `*.gemspec` beside the lockfile `path`: none when there is none, and an error naming them when there are
 /// several, for `inputs.gemspec` to choose.
-pub(crate) fn beside(cx: &Context, path: &str) -> anyhow::Result<Option<String>> {
+pub fn beside(cx: &Context, path: &str) -> anyhow::Result<Option<String>> {
     let directory = parent(path);
     let found: Vec<&String> = cx
         .files()?
@@ -252,7 +257,7 @@ pub(crate) fn beside(cx: &Context, path: &str) -> anyhow::Result<Option<String>>
 /// A gemspec's declarations as the dependency graph: the gemspec is the project (with `required_ruby_version` as its
 /// `ruby`), with an edge carrying its requirement to each gem it declares (`devDependencies` for a development one).
 /// Gems have no versions and no dependencies of their own: nothing resolves them.
-pub(crate) fn graph(gemspec: &Gemspec, path: &str) -> Value {
+pub fn graph(gemspec: &Gemspec, path: &str) -> Graph {
     let evidence = |line: usize| json!([{"kind": "gemspec", "source": path, "location": {"line": line}}]);
     let mut root = json!({"path": parent(path), "gemspec": path});
     if let Some(name) = &gemspec.name {
@@ -266,7 +271,7 @@ pub(crate) fn graph(gemspec: &Gemspec, path: &str) -> Value {
     }
     let label = path.rsplit('/').next().unwrap_or(path);
     let mut entities = vec![json!({
-        "id": crate::ROOT, "kind": "project", "label": label, "data": root, "confidence": "authoritative",
+        "id": ROOT, "kind": "project", "label": label, "data": root, "confidence": "authoritative",
         "evidence": [{"kind": "gemspec", "source": path}]
     })];
     let mut relationships = std::collections::BTreeMap::new();
@@ -276,8 +281,8 @@ pub(crate) fn graph(gemspec: &Gemspec, path: &str) -> Value {
             entities.push(json!({"id": id, "kind": "package", "label": declared.name, "data": {}, "confidence": "authoritative", "evidence": evidence(declared.line)}));
         }
         let kind = if declared.development { DEVELOPMENT } else { RUNTIME };
-        let relationship_id = key(&[kind, crate::ROOT, &id]);
-        let mut relationship = json!({"id": relationship_id, "kind": kind, "from": crate::ROOT, "to": id, "data": {}, "confidence": "authoritative", "evidence": evidence(declared.line)});
+        let relationship_id = key(&[kind, ROOT, &id]);
+        let mut relationship = json!({"id": relationship_id, "kind": kind, "from": ROOT, "to": id, "data": {}, "confidence": "authoritative", "evidence": evidence(declared.line)});
         if let Some(requirement) = &declared.requirement {
             relationship["label"] = json!(requirement);
             relationship["data"]["version"] = json!(requirement);
@@ -294,12 +299,12 @@ pub(crate) fn graph(gemspec: &Gemspec, path: &str) -> Value {
         "No lockfile is tracked, so this is the gemspec's declarations: each gem with the requirement it declares, no version and no dependencies of its own.",
         "The gemspec, Ruby code, is read without running it: only literal add_dependency, add_runtime_dependency and add_development_dependency calls and name, version and required_ruby_version assignments; a call with a computed argument is listed in metadata.unresolved.",
     ];
-    extraction(
-        "graph/v0",
+    Graph {
         entities,
-        relationships.into_values().collect(),
-        Some(json!({"gemspec": path, "unresolved": unresolved, "limitations": limitations})),
-    )
+        relationships: relationships.into_values().collect(),
+        metadata: object(json!({"gemspec": path, "unresolved": unresolved, "limitations": limitations})),
+        gems: Default::default(),
+    }
 }
 
 #[cfg(test)]

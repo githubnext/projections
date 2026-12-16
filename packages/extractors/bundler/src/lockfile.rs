@@ -6,7 +6,7 @@ use anyhow::{Result, bail};
 use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum SourceKind {
+pub enum SourceKind {
     /// A gem server (`GEM`), rubygems.org or a private one.
     Gem,
     /// A Git repository (`GIT`).
@@ -18,7 +18,8 @@ pub(crate) enum SourceKind {
 }
 
 #[derive(Debug)]
-pub(crate) struct Source {
+pub struct Source {
+    /// Its section: `GEM`, `GIT`, `PATH` or `PLUGIN SOURCE`.
     pub kind: SourceKind,
     /// Its `remote:` lines: a gem server's URL, a repository's or a directory.
     pub remotes: Vec<String>,
@@ -28,32 +29,43 @@ pub(crate) struct Source {
 
 /// One gem a dependency names, with the requirement it names it with (`~> 7.1, >= 7.1.3`).
 #[derive(Clone, Debug)]
-pub(crate) struct Requirement {
+pub struct Requirement {
+    /// The gem it names.
     pub name: String,
+    /// What it requires of the gem's version, as written; none when it names none.
     pub constraint: Option<String>,
+    /// Its line in the lockfile, 1-based.
     pub line: usize,
 }
 
 /// One locked gem: one line under a source's `specs:`. A gem locked for several
 /// platforms has one spec per platform (`nokogiri (1.16.5-x86_64-linux)`).
 #[derive(Debug)]
-pub(crate) struct Spec {
+pub struct Spec {
+    /// The gem's name.
     pub name: String,
+    /// Its locked version, without the platform.
     pub version: String,
     /// The platform after the version, if any; `None` is the `ruby` platform.
     pub platform: Option<String>,
     /// Index into [`Lockfile::sources`].
     pub source: usize,
+    /// The gems it depends on, as the lines under it name them.
     pub dependencies: Vec<Requirement>,
+    /// Its line in the lockfile, 1-based.
     pub line: usize,
 }
 
+/// A whole lockfile, in the order Bundler writes it.
 #[derive(Debug, Default)]
-pub(crate) struct Lockfile {
+pub struct Lockfile {
+    /// Its sources, in order; a [`Spec`] names its own by index.
     pub sources: Vec<Source>,
+    /// Every locked gem of every source, in order.
     pub specs: Vec<Spec>,
     /// `DEPENDENCIES`: what the Gemfile declares.
     pub dependencies: Vec<Requirement>,
+    /// `PLATFORMS`.
     pub platforms: Vec<String>,
     /// `RUBY VERSION`, without the leading `ruby `.
     pub ruby: Option<String>,
@@ -88,7 +100,9 @@ fn name_and_parenthesized(text: &str) -> Result<(String, Option<String>)> {
     }
 }
 
-pub(crate) fn parse(text: &str) -> Result<Lockfile> {
+/// Reads a lockfile's text, as `Bundler::LockfileParser` does. An unresolved merge conflict, a gem without a version or
+/// a line outside any section fails, with its line.
+pub fn parse(text: &str) -> Result<Lockfile> {
     let mut lockfile = Lockfile::default();
     let mut section = Section::None;
     let mut in_specs = false;

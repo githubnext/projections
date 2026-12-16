@@ -1576,10 +1576,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-bundler"
+version = "0.7.0-rc.4"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-bundler-dependencies"
 version = "0.7.0-rc.4"
 dependencies = [
  "anyhow",
+ "projections-extractor-bundler",
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",

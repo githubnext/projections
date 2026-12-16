@@ -15,11 +15,12 @@ every attempt's jobs. Each job's log names its failed tests: Playwright's
 `1) [project] › file:line › title` lines and cargo-nextest's `FAIL [` lines.
 
 A test that fails with "Target page, context or browser has been closed" in the
-middle of a request lost its browser process: the test didn't close it. A failed
-Linux browser job says what ended it, in its "What ended browser processes"
-step: the kernel's log (the OOM killer, a segmentation fault, a trap), WebKit's
-own release log (a process that crashed, or one WebKit terminated) and the
-runner's memory at its lowest. The job's failure artifact keeps those logs under
+middle of a request, with nothing in the test closing it, lost its browser
+process. A failed Linux browser job says what ended it, in its "What ended
+browser processes" step: the kernel's log since the job started (the OOM killer,
+a segmentation fault, a trap), WebKit's own release log (a process that crashed,
+one WebKit terminated, or one that stopped responding first) and the runner's
+memory at its lowest. The job's failure artifact keeps those logs under
 `_temp/browser-diagnostics/`.
 
 ## Reproducing them

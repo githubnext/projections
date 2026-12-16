@@ -5,7 +5,7 @@
 //   node tools/scripts/browser-diagnostics.mjs start <directory>    before: notes the time and samples memory
 //   node tools/scripts/browser-diagnostics.mjs report <directory>   after a failure: the kernel's and WebKit's logs
 //
-// `report` writes kernel.log, journal.log (WebKit's processes) and memory.jsonl to the directory, which the failure
+// `report` writes kernel.log, journal.log (WebKit's processes), both from journald since `start`, and memory.jsonl to the directory, which the failure
 // artifact keeps, prints what they say, and always exits 0: it explains a failure, it never makes one.
 import {execFileSync, spawn} from 'node:child_process'
 import {appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs'
@@ -55,12 +55,15 @@ function sample() {
   }
 }
 
-/** A command's output, or what stopped it: the report goes on without that log. */
-function output(command, args) {
+/** A command's output, or, when it fails, what stopped it: the report goes on without that log, and says so. */
+function output(command, args, what) {
   try {
-    return execFileSync(command, args, {encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe']})
+    return {text: execFileSync(command, args, {encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe']})}
   } catch (error) {
-    return `(${command} ${args.join(' ')} failed: ${error instanceof Error ? error.message : String(error)})\n`
+    return {
+      text: '',
+      unread: `Couldn't read ${what} (${command} ${args.join(' ')}): ${error instanceof Error ? error.message.split('\n', 1)[0] : String(error)}`,
+    }
   }
 }
 
@@ -83,18 +86,22 @@ if (mode === 'start') {
       // It has stopped already.
     }
   }
+  // Both logs from when the job's diagnostics started, so nothing from before the job reads as its own.
   const started = existsSync(path('started')) ? readFileSync(path('started'), 'utf8').trim() : ''
-  const kernel = output('sudo', ['-n', 'dmesg', '-T'])
-  const journal = output('sudo', ['-n', 'journalctl', '--no-pager', '-o', 'short-precise', ...(started ? [`--since=@${started}`] : [])])
-    .split('\n')
-    .filter(fromWebKit)
-    .join('\n')
+  const since = started ? [`--since=@${started}`] : []
+  const kernel = output('sudo', ['-n', 'journalctl', '--no-pager', '-o', 'short-precise', '-k', ...since], "the kernel's log")
+  const journal = output('sudo', ['-n', 'journalctl', '--no-pager', '-o', 'short-precise', ...since], "WebKit's log")
+  const webkit = journal.text.split('\n').filter(fromWebKit).join('\n')
   const memory = existsSync(path('memory.jsonl')) ? readFileSync(path('memory.jsonl'), 'utf8') : ''
-  writeFileSync(path('kernel.log'), kernel)
-  writeFileSync(path('journal.log'), journal)
-  const {died, lines} = browserDiagnosis({kernel, journal, memory})
+  writeFileSync(path('kernel.log'), kernel.text)
+  writeFileSync(path('journal.log'), webkit)
+  const unread = [kernel.unread, journal.unread].filter(Boolean)
+  const {died, lines} = browserDiagnosis({kernel: kernel.text, journal: webkit, memory, unread})
   console.log('::group::What ended browser processes during this job (tools/scripts/browser-diagnostics.mjs)')
   for (const line of lines) console.log(line)
   console.log('::endgroup::')
-  if (died) console.log(`::warning title=A browser process died during this job::${lines[0]} ${lines[1]?.trim() ?? ''}`)
+  if (died) {
+    const [heading, first] = lines.slice(unread.length)
+    console.log(`::warning title=A browser process died during this job::${heading} ${first?.trim() ?? ''}`)
+  }
 }

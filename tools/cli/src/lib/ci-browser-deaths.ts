@@ -34,12 +34,15 @@ const kernelDeath = /invoked oom-killer|Out of memory: Killed process|oom-kill:|
  * unresponsive). The UI process (MiniBrowser) logs them for its web, network and GPU processes.
  */
 const webkitTermination =
-  /processDidTerminate|requestTermination: reason=|ProcessExited: reason=|didClose: \(web process|Terminating WebProcess|didBecomeUnresponsive|Unable to shrink memory footprint/u
+  /processDidTerminate|requestTermination: reason=|ProcessExited: reason=|didClose: \(web process|Terminating WebProcess|Unable to shrink memory footprint/u
+
+/** What WebKit's line says when a process stopped answering it: not a death (it may answer again), but what comes before one. */
+const webkitUnresponsive = 'BecomeUnresponsive'
 
 /** WebKit's processes, as journald names them: the Playwright build's UI process and the WPE port's children. */
 const webkitProcess = /\b(?:MiniBrowser|WPEWebProcess|WPENetworkProce(?:ss)?|WPEGPUProcess|WebKitWebProcess)\[\d+\]/u
 
-/** The kernel lines of `log` (`dmesg -T`) that say a process died or was killed. */
+/** The kernel lines of `log` (`journalctl -k` or `dmesg -T`) that say a process died or was killed. */
 export function kernelDeaths(log: string): string[] {
   return log.split(/\r?\n/u).filter(line => kernelDeath.test(line))
 }
@@ -52,6 +55,11 @@ export function fromWebKit(line: string): boolean {
 /** The lines of WebKit's journal (`journalctl -o short-precise`) that say one of its processes ended. */
 export function webkitTerminations(journal: string): string[] {
   return journal.split(/\r?\n/u).filter(line => fromWebKit(line) && webkitTermination.test(line))
+}
+
+/** The lines of WebKit's journal that say one of its processes stopped responding. */
+export function webkitUnresponsiveness(journal: string): string[] {
+  return journal.split(/\r?\n/u).filter(line => fromWebKit(line) && line.includes(webkitUnresponsive))
 }
 
 /** The samples a memory log holds (one JSON object a line), skipping any line cut short when the sampler stopped. */
@@ -77,11 +85,13 @@ export function lowestMemory(samples: readonly MemorySample[]): MemorySample | u
   return lowest
 }
 
-/** What the runner saw: its kernel log, WebKit's journal and its memory samples. */
+/** What the runner saw: its kernel log, WebKit's journal and its memory samples, and the logs it couldn't read. */
 export interface RunnerLogs {
   kernel: string
   journal: string
   memory: string
+  /** Why a log couldn't be read, one line each: an empty log is then no evidence that nothing died. */
+  unread?: readonly string[]
 }
 
 /** What a failed browser job prints: whether any process died, and the lines that say so. */
@@ -107,10 +117,12 @@ function memoryLine(lowest: MemorySample | undefined): string {
 export function browserDiagnosis(logs: RunnerLogs, shown = browserDeathLinesShown): BrowserDiagnosis {
   const kernel = kernelDeaths(logs.kernel)
   const webkit = webkitTerminations(logs.journal)
-  const lines: string[] = []
+  const unresponsive = webkitUnresponsiveness(logs.journal)
+  const lines: string[] = [...(logs.unread ?? [])]
   const processes = (found: readonly string[]) => (found.length === 1 ? 'a process' : 'processes')
   if (kernel.length) lines.push(`The kernel killed or stopped ${processes(kernel)}:`, ...listed(kernel, shown))
   if (webkit.length) lines.push(`WebKit says ${processes(webkit)} ended:`, ...listed(webkit, shown))
+  if (unresponsive.length) lines.push(`WebKit says ${processes(unresponsive)} stopped responding:`, ...listed(unresponsive, shown))
   if (!kernel.length && !webkit.length) lines.push('Neither the kernel nor WebKit reports a process that died during this job.')
   lines.push(memoryLine(lowestMemory(memorySamples(logs.memory))))
   return {died: kernel.length > 0 || webkit.length > 0, lines}

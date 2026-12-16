@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {browserDiagnosis, kernelDeaths, lowestMemory, memorySamples, webkitTerminations} from '../src/lib/ci-browser-deaths.ts'
+import {
+  browserDiagnosis,
+  kernelDeaths,
+  lowestMemory,
+  memorySamples,
+  webkitTerminations,
+  webkitUnresponsiveness,
+} from '../src/lib/ci-browser-deaths.ts'
 
 // As `dmesg -T` prints them on a hosted Ubuntu runner, with a line that says nothing died.
 const oom =
@@ -21,6 +28,8 @@ const pageTerminated =
   'Dec 16 00:33:34.123500 runnervm MiniBrowser[23887]: 0x7b - [pageProxyID=4681, webPageID=4682, PID=92568] WebPageProxy::processDidTerminate: (pid 92568), reason=Crash'
 const loaded =
   'Dec 16 00:33:30.000001 runnervm MiniBrowser[23887]: 0x7b - [pageProxyID=4681, webPageID=4682, PID=92568] WebPageProxy::didCommitLoadForFrame: frameID=1, isMainFrame=0'
+const unresponsive =
+  'Dec 16 00:32:22.000001 runnervm MiniBrowser[23887]: 0x7b - [pageProxyID=4681, webPageID=4682, PID=92568] WebPageProxy::processDidBecomeUnresponsive:'
 const elsewhere = 'Dec 16 00:33:31.000001 runnervm node[1234]: requestTermination: reason=Crash'
 
 const sample = (at: string, availableMb: number) =>
@@ -30,8 +39,10 @@ test('kernelDeaths keeps the OOM killer, segmentation faults and traps, and noth
   assert.deepEqual(kernelDeaths([balloon, oom, oomSummary, segfault, trap].join('\n')), [oom, oomSummary, segfault, trap])
 })
 
-test("webkitTerminations keeps WebKit's own lines that say a process ended", () => {
-  assert.deepEqual(webkitTerminations([loaded, terminated, elsewhere, pageTerminated].join('\n')), [terminated, pageTerminated])
+test("webkitTerminations keeps WebKit's own lines that say a process ended, and not one that stopped responding", () => {
+  const journal = [loaded, unresponsive, terminated, elsewhere, pageTerminated].join('\n')
+  assert.deepEqual(webkitTerminations(journal), [terminated, pageTerminated])
+  assert.deepEqual(webkitUnresponsiveness(journal), [unresponsive])
 })
 
 test('the lowest memory sample is found, past a line the sampler was stopped writing', () => {
@@ -50,6 +61,22 @@ test('browserDiagnosis says what killed the web process, and the memory at its l
     `  ${terminated}`,
     'Memory: at its lowest, 412 of 15983 MB available (00:33:30); largest processes then: WPEWebProcess 2861 MB.',
   ])
+})
+
+test('a process that stopped responding is context, not a death, and a log that could not be read is said first', () => {
+  assert.deepEqual(
+    browserDiagnosis({kernel: '', journal: unresponsive, memory: '', unread: ["Couldn't read the kernel's log (…): denied"]}),
+    {
+      died: false,
+      lines: [
+        "Couldn't read the kernel's log (…): denied",
+        'WebKit says a process stopped responding:',
+        `  ${unresponsive}`,
+        'Neither the kernel nor WebKit reports a process that died during this job.',
+        'Memory: no samples.',
+      ],
+    },
+  )
 })
 
 test('browserDiagnosis says when nothing died, and lists only so many lines of each kind', () => {

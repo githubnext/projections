@@ -10,11 +10,10 @@ use crate::{Database, Pass};
 use anyhow::{Result, anyhow};
 use projections_extractor_conventions::constants::{COLUMNS, NAMING, TABLES};
 use projections_extractor_conventions::naming::{self, Rule, Targets};
-use projections_extractor_conventions::{DEFAULT_BUDGET, Environment, Meter, Unread, pointer, root};
-use std::sync::Arc;
+use projections_extractor_conventions::{Environment, Unread, pointer, root};
 
-pub use projections_extractor_conventions::Problems;
 pub use projections_extractor_conventions::naming::Case;
+pub use projections_extractor_conventions::{DEFAULT_BUDGET, Meter, Problems};
 
 /// The extractor whose conventions these are, which messages name.
 const EXTRACTOR: &str = crate::EXTRACTOR;
@@ -56,7 +55,7 @@ pub fn check(inputs: &serde_json::Value) -> Result<(), Problems> {
 /// The pass the `naming.tables` convention builds: every table the ORM names is named by `rule`, given the model's Go
 /// type name and the ORM's name for it. A table its `TableName()` names keeps its name.
 pub fn tables(rule: Rule) -> Pass {
-    Pass::new(PASS_TABLES, move |database| apply(&rule, database, &Meter::new(DEFAULT_BUDGET)))
+    Pass::new(PASS_TABLES, move |database| apply(&rule, database))
 }
 
 /// The pass of a tier 1 table naming convention: the ORM's name, in `case` if one is given, between `prefix` and
@@ -79,14 +78,15 @@ pub fn table_hook(source: &str) -> Result<Pass, Problems> {
 pub(crate) fn run(database: &mut Database) -> Result<()> {
     let rule = read(&database.cx.definition()["inputs"]).map_err(|problems| anyhow!("{problems}"))?;
     match rule {
-        Some(rule) => apply(&rule, database, &Meter::new(DEFAULT_BUDGET)),
+        Some(rule) => apply(&rule, database),
         None => Ok(()),
     }
 }
 
-fn apply(rule: &Rule, database: &mut Database, meter: &Arc<Meter>) -> Result<()> {
+fn apply(rule: &Rule, database: &mut Database) -> Result<()> {
+    let meter = database.budget.clone();
     for model in database.models.iter_mut().filter(|model| !model.named) {
-        model.table = rule.apply(&model.key.1, &model.table, meter).map_err(|problems| {
+        model.table = rule.apply(&model.key.1, &model.table, &meter).map_err(|problems| {
             anyhow!(
                 "{problems} (on the table of `{}`, {}:{})",
                 model.go_type(),

@@ -59,8 +59,8 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 A `Pass` is a named step over the `Database` passes share: the extractor's
 context (`cx`), the Go `sources` read and the `registering` ones, the `modules`,
 whether to `infer` foreign keys, the `models` and the `unresolved` references,
-and the `entities`, `relationships` and more `metadata`. `defaults()` is, in
-order:
+the `entities`, `relationships` and more `metadata`, and the `budget` its
+conventions' hooks share. `defaults()` is, in order:
 
 | Pass          | What it does                                                                                  |
 | ------------- | --------------------------------------------------------------------------------------------- |

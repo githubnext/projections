@@ -251,11 +251,12 @@ pub fn extraction(models: &[Model], infer: bool) -> (Vec<Value>, Vec<Value>) {
         }
     }
     if infer {
-        let mut by_name: BTreeMap<&str, &Table> = tables.iter().map(|table| (table.model.table.as_str(), table)).collect();
-        // A table a pass renamed is still found by the name it was given; of two given one name, the later, as by
-        // their current names.
+        // A `<name>_id` column is written against the names the code gives tables, so it names the table given that
+        // name, before one a pass renamed to it: with a `shop_` prefix, `shop_user_id` is still `ShopUser`'s, not
+        // `User`'s, now `shop_users`. Of two given one name, the later.
+        let mut by_name: BTreeMap<&str, &Table> = tables.iter().map(|table| (table.model.given.as_str(), table)).collect();
         for table in tables.iter().rev() {
-            by_name.entry(table.model.given.as_str()).or_insert(table);
+            by_name.entry(table.model.table.as_str()).or_insert(table);
         }
         for table in &tables {
             for item in table.model.columns.iter().filter(|column| !column.primary_key) {

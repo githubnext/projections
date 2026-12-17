@@ -115,6 +115,8 @@ pub struct Database<'c> {
     pub relationships: Vec<Value>,
     /// More metadata of the extraction, beside its framework, sources, unresolved references and limitations.
     pub metadata: Map<String, Value>,
+    /// The cost budget the extraction's convention hooks share, whether the definition's or passes of the library's.
+    pub budget: std::sync::Arc<conventions::Meter>,
 }
 
 impl<'c> Database<'c> {
@@ -131,6 +133,7 @@ impl<'c> Database<'c> {
             entities: vec![],
             relationships: vec![],
             metadata: Map::new(),
+            budget: conventions::Meter::new(conventions::DEFAULT_BUDGET),
         }
     }
 

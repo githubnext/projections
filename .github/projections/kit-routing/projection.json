@@ -23,7 +23,7 @@
     "network": false,
     "determinism": "environmental",
     "buildOutputs": [
-      "packages/cli/dist/projections",
+      "packages/cli/dist/projections*",
       "packages/renderers/graph/dist/renderer.json",
       "packages/renderers/testing/dist/playwright/index.js"
     ]

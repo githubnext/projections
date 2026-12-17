@@ -18,6 +18,8 @@ type Query {
   top(limit: Int!): [Post]
   recent(limit: Int): [Post]
   mixed(b: Int @bar, a: Int @foo): [Post]
+  tagged("What to find." q: String): [Post] @tag(n: 1) @deprecated(reason: "Older.") @tag(n: 2)
+  marked: [Post] @tag(n: 1) @tag(n: 2)
   steps(x: Int @step(n: 1) @step(n: 2) @other): [Post]
   stream(a: Int, b: Int): [Post] @trace(level: 1) @trace(level: 2) @audit
 }

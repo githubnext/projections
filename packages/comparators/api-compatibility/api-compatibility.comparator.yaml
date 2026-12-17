@@ -1465,14 +1465,21 @@ functions:
     description: >-
       The order a declaration and each of its arguments apply directives in, where one is applied
       more than once (`data.directives`, `data.arguments.<name>.directives`), each list after the
-      argument's name.
+      argument's name: only the arguments that have such a list, and without `@deprecated`, whose
+      reason the deprecation rules read, so a description or a reason alone never reads as a
+      change of order.
     params: ['d']
     variables:
       - name: arguments
         expression: 'd.item.data.?arguments.orValue({})'
     body: |-
-      [d.item.data.?directives.orValue([])] + ids.sort(maps.keys(variables.arguments))
-        .map(name, [name] + variables.arguments[name].?directives.orValue([]))
+      [graphqlApplications(d.item.data.?directives.orValue([]))] + ids.sort(maps.keys(variables.arguments))
+        .filter(name, has(variables.arguments[name].directives))
+        .map(name, [name] + graphqlApplications(variables.arguments[name].directives))
+  graphqlApplications:
+    description: 'Directive applications as SDL writes them, without `@deprecated`.'
+    params: ['items']
+    body: "items.filter(text, text != '@deprecated' && !text.startsWith('@deprecated('))"
   graphqlDirectivesText:
     description: 'Applied directives as code spans, or none.'
     params: ['items']

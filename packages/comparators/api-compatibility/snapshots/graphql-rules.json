@@ -659,6 +659,29 @@
     },
     {
       "after": [
+        "type:Query.marked"
+      ],
+      "before": [
+        "type:Query.marked"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AQuery:type%3AQuery.marked",
+          "type:Query"
+        ],
+        "before": [
+          "contains:type%3AQuery:type%3AQuery.marked",
+          "type:Query"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Query.marked",
+      "status": "modified",
+      "summary": "Compatible: Is no longer deprecated."
+    },
+    {
+      "after": [
         "type:Query.mixed"
       ],
       "before": [
@@ -817,6 +840,29 @@
       "id": "type:Query.stream",
       "status": "modified",
       "summary": "Unknown: Its directives are applied in another order; the rules don't know what that means."
+    },
+    {
+      "after": [
+        "type:Query.tagged"
+      ],
+      "before": [
+        "type:Query.tagged"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AQuery:type%3AQuery.tagged",
+          "type:Query"
+        ],
+        "before": [
+          "contains:type%3AQuery:type%3AQuery.tagged",
+          "type:Query"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Query.tagged",
+      "status": "modified",
+      "summary": "Compatible: Its deprecation reason changed."
     },
     {
       "after": [
@@ -1449,6 +1495,17 @@
           "level": "breaking",
           "reason": "`legacyFeed` was removed from `Query`, after it was deprecated"
         },
+        "type:Query.marked": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Is no longer deprecated",
+              "rule": "deprecated"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Is no longer deprecated"
+        },
         "type:Query.mixed": {
           "findings": [
             {
@@ -1536,6 +1593,17 @@
           "level": "unknown",
           "reason": "Its directives are applied in another order; the rules don't know what that means"
         },
+        "type:Query.tagged": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Its deprecation reason changed",
+              "rule": "deprecated"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Its deprecation reason changed"
+        },
         "type:Query.top": {
           "findings": [
             {
@@ -1584,7 +1652,7 @@
       "counts": {
         "additive": 7,
         "breaking": 21,
-        "compatible": 10,
+        "compatible": 12,
         "unknown": 9
       },
       "ecosystem": "graphql",
@@ -1648,6 +1716,7 @@
         "type:PostInput.visibility",
         "type:Query.byIds",
         "type:Query.feed",
+        "type:Query.marked",
         "type:Query.mixed",
         "type:Query.oldest",
         "type:Query.post",
@@ -1655,6 +1724,7 @@
         "type:Query.search",
         "type:Query.steps",
         "type:Query.stream",
+        "type:Query.tagged",
         "type:Query.top",
         "type:Timestamped"
       ],

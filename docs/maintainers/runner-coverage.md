@@ -105,11 +105,13 @@ run on Linux and macOS.
 Linux, `ubuntu-latest, checks` (static checks, types, lint and the
 self-projection), `ubuntu-latest, Node` (the Node suites, installed proofs, the
 Action end to end and generated documentation) and `ubuntu-latest, Rust` (the
-Rust, native tool and Docker suites); on macOS, `macos-latest, Rust` and
-`macos-latest, Node` (everything else). `windows-integration` runs as two
-parallel jobs too: `browser` (the browser suites and the Action) and `VS Code`.
-This table describes what pushes to `main` and the nightly run cover; pull
-requests run only the jobs their changes reach
+Rust, native tool and Docker suites); on macOS, `macos-latest, Rust 1/2` and
+`macos-latest, Rust 2/2` (the Rust suites in two nextest slices) and
+`macos-latest, Node` (everything else). `windows` runs the Rust suites in two
+nextest slices too. `windows-integration` runs as two parallel jobs too:
+`browser` (the browser suites and the Action) and `VS Code`. This table
+describes what pushes to `main` and the nightly run cover; pull requests run
+only the jobs their changes reach
 ([what CI runs](../../CONTRIBUTING.md#what-ci-runs)). Browser suites run in full
 and sharded on Linux. On Windows, we run the full CLI browser suite (which
 exercises the CLI server and process handling) plus one renderer suite as a

@@ -125,7 +125,8 @@ jobs:
       matrix:
         # The entries the rules choose: public-product's matrix in .github/ci-rules.json. Each names its runner (os)
         # and the parts of the check it runs (.github/actions/check): on Linux the checks, the Node suites (and the
-        # generated reference docs) and the Rust suites as three parallel jobs; on macOS, the Rust suites and the rest.
+        # generated reference docs) and the Rust suites as three parallel jobs; on macOS, the Rust suites in two nextest
+        # slices (its three cores are busy throughout: 47 minutes of tests in one job) and the rest.
         include: ${{ fromJson(needs.changes.outputs.public-product) }}
     runs-on: ${{ matrix.os }}
     steps:
@@ -137,6 +138,8 @@ jobs:
           native: ${{ runner.os == 'Linux' && contains(matrix.part, 'rust') }}
           reference-docs: ${{ runner.os == 'Linux' && contains(matrix.part, 'node') }}
           part: ${{ matrix.part }}
+          # Set on the macOS Rust entries alone: each runs one nextest slice (.github/ci-rules.json).
+          nextest-partition: ${{ matrix.partition }}
       # The GitHub Action itself, with the CLI the check built: a pull request in a small repository.
       - if: contains(matrix.part, 'node')
         uses: $/.github/actions/action-e2e
@@ -322,11 +325,19 @@ jobs:
         shell: bash
         run: dist plan && node tools/scripts/release-notes.mjs check
   # Native Windows: Job Object supervision, no-follow artifact I/O and the Rust suites
-  # that don't run POSIX shell scripts (those are ignored on Windows with their reason).
+  # that don't run POSIX shell scripts (those are ignored on Windows with their reason). The suites run in two jobs,
+  # each one nextest slice (https://nexte.st/docs/ci-features/partitioning/), and the doctests run with the first: the
+  # suites alone took 28 minutes after a 24-minute build. Each entry names its own `m/n`; the slices must be exactly
+  # 1..n of one n, which ci-plan.test.ts checks.
   windows:
     needs: changes
     if: needs.changes.outputs.windows == 'true'
+    name: windows (${{ matrix.slice }})
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        slice: ['1/2', '2/2']
     runs-on: windows-2025
     steps:
       - shell: bash
@@ -341,14 +352,18 @@ jobs:
         with:
           tool: cargo-nextest@0.9.152
       - shell: bash
+        env:
+          SLICE: ${{ matrix.slice }}
         run: |
           # Which Python launchers this runner has: the Python suites run python3 through the CLI's resolution
           # (packages/cli/src/python.rs), which finds python or py -3 where python3 is missing.
           for launcher in python3 python py; do echo "$launcher: $(command -v "$launcher" || echo none)"; done
-          # Each test in its own process, in parallel across the test binaries (.config/nextest.toml), then the doctests,
-          # which nextest doesn't run.
-          cargo nextest run --locked --workspace --no-fail-fast
-          cargo test --locked --workspace --doc
+          # Each test in its own process, in parallel across the test binaries (.config/nextest.toml), this job's slice
+          # of them; then, with the first slice, the doctests, which nextest doesn't run.
+          cargo nextest run --locked --workspace --no-fail-fast --partition "slice:$SLICE"
+          if [[ "$SLICE" == 1/* ]]; then
+            cargo test --locked --workspace --doc
+          fi
   # Native Windows, Node: every workspace's Node suites, the CLI's own (its Rust suites run in `windows`), the installed
   # CLI proof, and the checks whose result can depend on the platform (paths, file names, line endings, processes). The
   # checks that read only text (format, lint, types, considered, generated docs) give the same result everywhere and run

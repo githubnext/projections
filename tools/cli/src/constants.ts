@@ -219,7 +219,9 @@ export const ciPrices = {
     'public-product (ubuntu-latest, checks)': 16.4,
     'public-product (ubuntu-latest, Node)': 11.1,
     'public-product (ubuntu-latest, Rust)': 15,
-    'public-product (macos-latest, Rust)': 17.9,
+    // Split into two nextest slices on 2026-12-17: each builds, then runs half the suites (estimated, not yet measured).
+    'public-product (macos-latest, Rust 1/2)': 11.5,
+    'public-product (macos-latest, Rust 2/2)': 9.5,
     'public-product (macos-latest, Node)': 22.4,
     verus: 2,
     windows: 21.1,

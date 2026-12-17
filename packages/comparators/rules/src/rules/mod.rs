@@ -65,6 +65,14 @@ pub struct Reading {
 /// One CEL expression outside a rules file, such as an extractor's hook, compiled as a rules file's are: parsed, its
 /// macros expanded and its calls instrumented for cost. Its problems name `path`, where it is written.
 pub fn expression(source: &str, path: &str, env: &Env) -> Result<Expression, Failure> {
+    // A macro's expansion copies its subject per case, so nested ones grow exponentially: bound it before expanding.
+    if let Ok(parsed) = env.parser().parse(source) {
+        let size = expanded_size(&parsed);
+        if size > MAX_EXPANDED_NODES {
+            let message = format!("This expression expands to more than {MAX_EXPANDED_NODES} nodes; simplify its nested `match`es");
+            return Err(vec![projections_engine::Diagnostic::new("invalid-rules", path, &message)]);
+        }
+    }
     let document = Document {
         value: serde_json::Value::String(source.to_owned()),
         ..Default::default()
@@ -88,6 +96,31 @@ pub fn expression(source: &str, path: &str, env: &Env) -> Result<Expression, Fai
         Some(expression) if reader.errors.is_empty() => Ok(expression),
         _ => Err(reader.errors),
     }
+}
+
+/// The most nodes a single expression outside a rules file may expand to.
+pub const MAX_EXPANDED_NODES: u64 = 100_000;
+
+/// How many nodes `expr` has once its macros are expanded: a `match` copies its subject into a test per case.
+fn expanded_size(expr: &cel::common::ast::IdedExpr) -> u64 {
+    use cel::common::ast::Expr;
+    if let Expr::Call(call) = &expr.expr
+        && call.target.is_none()
+        && call.func_name == "match"
+        && call.args.len() == 3
+    {
+        let cases = match &call.args[1].expr {
+            Expr::Map(map) => map.entries.len() as u64,
+            _ => 0,
+        };
+        let subject = expanded_size(&call.args[0]);
+        let rest = expanded_size(&call.args[1]).saturating_add(expanded_size(&call.args[2]));
+        return cases
+            .saturating_mul(subject.saturating_add(2))
+            .saturating_add(rest)
+            .saturating_add(1);
+    }
+    crate::children::children(expr).fold(1, |total: u64, child| total.saturating_add(expanded_size(child)))
 }
 
 impl Rules {

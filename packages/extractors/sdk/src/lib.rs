@@ -6,7 +6,7 @@ pub mod apart;
 mod context;
 pub mod database;
 /// CEL hooks: single expressions over one item, the second tier of a built-in's conventions
-/// (docs/contracts/conventions.md), on the rules interpreter that runs comparator files, linked natively. They read only
+/// (docs/design/proposals/extractor-sdks.md), on the rules interpreter that runs comparator files, linked natively. They read only
 /// the values they are given, so they need no trust. With the `hooks` feature.
 #[cfg(feature = "hooks")]
 pub use projections_comparator_rules::hooks;

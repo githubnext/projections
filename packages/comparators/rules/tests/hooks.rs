@@ -100,6 +100,10 @@ fn a_hook_that_names_what_it_cant_see_fails_to_load_naming_it() {
             .any(|message| message.starts_with("For column: ") && message.contains("`nmae`")),
         "{both:?}"
     );
+    // A problem repeated in one kind is still that kind's alone.
+    let repeated = problems("field.nmae + field.nmae", &Ty::Dyn);
+    assert!(repeated.iter().any(|message| message.starts_with("For column: ")), "{repeated:?}");
+    assert!(repeated.iter().any(|message| message.starts_with("For table: ")), "{repeated:?}");
     // A problem every kind has is said once, without naming them.
     let everywhere = problems("model.owner", &Ty::Dyn);
     assert_eq!(everywhere.len(), 1, "{everywhere:?}");
@@ -122,6 +126,11 @@ fn a_hook_of_the_wrong_type_fails_to_load() {
     assert!(problems("model.docs.size() + 'x'", &Ty::Dyn)[0].contains("No overload for `+`"));
     assert!(problems("bytes(model.name)", &Ty::Dyn)[0].contains("JSON form"));
     assert!(problems("optional.of(model.name)", &Ty::Dyn)[0].contains("JSON form"));
+    // At any depth, and a map's keys must be strings.
+    assert!(problems("[bytes(model.name)]", &Ty::Dyn)[0].contains("its bytes have none"));
+    assert!(problems("{'x': optional.of(model.name)}", &Ty::Dyn)[0].contains("JSON form"));
+    assert!(problems("{1: 'x'}", &Ty::Dyn)[0].contains("its int keys have none"));
+    assert_eq!(problems("{'x': [model.name], 'y': {'z': 1}}", &Ty::Dyn), Vec::<String>::new());
 }
 
 #[test]
@@ -133,6 +142,7 @@ fn a_hook_that_fails_when_it_runs_names_itself() {
         .unwrap_err();
     assert_eq!(failure[0].code, EVALUATION);
     assert!(failure[0].message.contains("int(model.name)"), "{}", failure[0].message);
+    assert!(!failure[0].message.contains("cost budget"), "{}", failure[0].message);
 }
 
 #[test]
@@ -149,7 +159,11 @@ fn every_hook_runs_under_its_cost_budget() {
     let meter = Meter::new(10_000);
     let failure = hook.evaluate(&[("model", &model)], &meter).unwrap_err();
     assert_eq!(failure[0].code, EVALUATION);
-    assert!(failure[0].message.contains("cost budget"), "{}", failure[0].message);
+    assert!(
+        failure[0].message.starts_with("The hook exceeded its cost budget"),
+        "{}",
+        failure[0].message
+    );
     // A meter is shared across an extraction's hooks: past its budget, every hook fails.
     let cheap = Environment::new().compile("model.name", "/hook", &scopes()[..1], &Ty::Dyn).unwrap();
     assert!(cheap.evaluate(&[("model", &model)], &meter).is_err());
@@ -217,4 +231,52 @@ fn a_hook_can_reach_nothing_beyond_its_values() {
             function.name
         );
     }
+}
+
+#[test]
+fn a_helper_cant_be_named_for_a_macro() {
+    for name in ["collect", "match", "cond", "template"] {
+        let declared = std::panic::catch_unwind(|| Environment::new().helper(name, vec![Ty::String], Ty::String, |_| Ok(Value::Null)));
+        assert!(declared.is_err(), "{name}");
+    }
+}
+
+/// A hook runs natively, without the sandbox's memory cap, so what it can build is bounded before it is built.
+#[test]
+fn a_hook_cant_outgrow_its_bounds() {
+    // Nested `match`es copy their subject per case, growing exponentially: the hook fails to load.
+    let mut source = "model.name".to_owned();
+    for _ in 0..12 {
+        source = format!("match({source}, {{'a': 'x', 'b': 'y', 'c': 'z', 'd': 'w'}}, 'v')");
+    }
+    let found = problems(&source, &Ty::Dyn);
+    assert!(found.iter().any(|message| message.contains("expands to more than")), "{found:?}");
+    // One large value named many times: converting the result is charged, and fails the budget, not the process.
+    let large = json!({"name": "x".repeat(10_000), "dbName": "", "docs": [], "tags": {}});
+    let many = format!("[{}]", vec!["model"; 500].join(", "));
+    let hook = Environment::new().compile(&many, "/hook", &scopes()[..1], &Ty::Dyn).unwrap();
+    let failure = hook.evaluate(&[("model", &large)], &Meter::new(1_000_000)).unwrap_err();
+    assert!(
+        failure[0].message.starts_with("The hook exceeded its cost budget"),
+        "{}",
+        failure[0].message
+    );
+    assert!(hook.evaluate(&[("model", &large)], &Meter::new(DEFAULT_BUDGET)).is_ok());
+}
+
+/// The module's hook entry point, natively: the input `tests/module.rs` holds the sandbox to.
+#[test]
+fn the_hook_entry_point_binds_its_variables() {
+    use projections_comparator_rules::hook;
+    let output = |input: Value| -> Value { serde_json::from_slice(&hook(input.to_string().as_bytes())).unwrap() };
+    assert_eq!(output(json!({"source": "x + 1", "variables": {"x": 41}})), json!({"value": 42}));
+    assert_eq!(output(json!({"source": "'constant'"})), json!({"value": "constant"}));
+    assert!(output(json!({"source": "x"}))["error"].as_str().unwrap().contains("`x`"));
+    assert!(
+        output(json!({"source": "1", "variables": [1]}))["error"]
+            .as_str()
+            .unwrap()
+            .contains("/variables")
+    );
+    assert!(output(json!({"variables": {}}))["error"].as_str().unwrap().contains("/source"));
 }

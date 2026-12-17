@@ -1,5 +1,5 @@
 //! Hooks: CEL expressions an extractor evaluates over one item at a time, the second tier of a built-in's
-//! conventions (`docs/contracts/conventions.md`). A hook is checked against the declared types of what it can see when
+//! conventions (`docs/design/proposals/extractor-sdks.md`). A hook is checked against the declared types of what it can see when
 //! the definition that holds it loads, and evaluated under the same deterministic cost meter as rules files.
 //!
 //! Extractors link this crate natively: the same interpreter, standard library, checker and cost meter as rules files
@@ -74,8 +74,11 @@ impl Environment {
         run: impl Fn(&[Value]) -> Result<Value, String> + Send + Sync + 'static,
     ) -> Self {
         assert!(
-            !crate::check::known(name) && crate::library::function(name).is_none() && !name.contains('.'),
-            "a hook helper's name is an identifier no CEL or library function has: `{name}`"
+            !crate::check::known(name)
+                && crate::library::function(name).is_none()
+                && !crate::macros::MACROS.contains(&name)
+                && !name.contains('.'),
+            "a hook helper's name is an identifier no CEL function, library function or macro has: `{name}`"
         );
         let helpers = Arc::get_mut(&mut self.helpers).expect("helpers are declared before any hook is compiled");
         helpers.push(Helper {
@@ -115,6 +118,7 @@ impl Environment {
             }
             for diagnostic in diagnostics {
                 match found.iter_mut().find(|(message, _)| *message == diagnostic.message) {
+                    Some((_, kinds)) if kinds.contains(kind) => {}
                     Some((_, kinds)) => kinds.push(kind),
                     None => found.push((diagnostic.message, vec![kind])),
                 }
@@ -158,14 +162,52 @@ fn comparison_only(expr: &IdedExpr, out: &mut Vec<String>) {
 
 /// What's wrong with a hook whose result is `ty` where `returns` (or null) is expected, if anything certainly is.
 fn result_problem(ty: &Ty, returns: &Ty) -> Option<String> {
-    let jsonless = |ty: &Ty| matches!(ty, Ty::Bytes | Ty::Type | Ty::Optional(_));
-    if jsonless(ty) {
-        return Some(format!("A hook returns a value with a JSON form, not {ty}"));
+    if let Some(part) = jsonless(ty) {
+        let whole = ty.to_string();
+        return Some(if part == whole {
+            format!("A hook returns a value with a JSON form, not {whole}")
+        } else {
+            format!("A hook returns a value with a JSON form, not {whole}: its {part} have none")
+        });
     }
     if *returns != Ty::Dyn && !crate::types::assignable(ty, returns) {
         return Some(format!("This hook returns {ty}, not {returns} or null"));
     }
     None
+}
+
+/// The part of a value of type `ty` that certainly has no JSON form: bytes, a type, an optional, or a map key that
+/// isn't a string, at any depth.
+fn jsonless(ty: &Ty) -> Option<String> {
+    match ty {
+        Ty::Bytes | Ty::Type | Ty::Optional(_) => Some(ty.to_string()),
+        Ty::List(item) => jsonless(item),
+        Ty::Map(key, _) if !matches!(**key, Ty::String | Ty::Dyn | Ty::Never) => Some(format!("{key} keys")),
+        Ty::Map(_, value) => jsonless(value),
+        Ty::Record(fields) => fields.values().find_map(jsonless),
+        _ => None,
+    }
+}
+
+/// Charges `meter` one unit per value in `value` and per byte of its strings, stopping as soon as it is past its
+/// budget: whether converting it fits.
+fn within(value: &Cel, meter: &Meter) -> bool {
+    let mut pending = vec![value];
+    let mut units: u64 = 0;
+    let remaining = meter.remaining();
+    while let Some(value) = pending.pop() {
+        units = units.saturating_add(1);
+        match value {
+            Cel::String(text) => units = units.saturating_add(text.len() as u64),
+            Cel::List(items) => pending.extend(items.iter()),
+            Cel::Map(map) => pending.extend(map.map.values()),
+            _ => {}
+        }
+        if units > remaining {
+            return false;
+        }
+    }
+    meter.charge(units).is_ok()
 }
 
 fn retag(failure: Failure, code: &str) -> Failure {
@@ -221,7 +263,14 @@ impl Hook {
         match run(&root, &self.expression) {
             Err(_) if meter.exceeded() => Err(fail_with("The hook exceeded its cost budget")),
             Err(failure) => Err(retag(failure, EVALUATION)),
-            Ok(value) => to_json(&value).map_err(|message| fail_with(&message)),
+            Ok(value) => {
+                // Building the result copies nothing, but converting it does: an expression can name one large value
+                // many times. Charge its size first, so a large result fails its budget rather than the process.
+                if !within(&value, meter) {
+                    return Err(fail_with("The hook exceeded its cost budget"));
+                }
+                to_json(&value).map_err(|message| fail_with(&message))
+            }
         }
     }
 }

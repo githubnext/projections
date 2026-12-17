@@ -1153,7 +1153,7 @@ test('a snapshot hiding several kinds counts them once, as items, and no wrapped
     })
     expect(rows.filter(row => row.startsRow).length).toBeGreaterThan(1)
     // A separator goes between two figures on a row, and only there.
-    for (const row of rows) expect(row, row.text ?? '').toMatchObject({separated: !row.startsRow})
+    for (const row of rows) expect(row, row.text).toMatchObject({separated: !row.startsRow})
   } finally {
     await several.close()
   }

@@ -356,7 +356,7 @@ export const narrowToolbar = 480
 /** In a second row, the slider spans at least this share of the row; a row that can't keep it holds less. */
 export const playbackRowShare = 0.8
 
-// ui/summary-rows.ts
+// ui/summary-rows.tsx
 
 /**
  * How far, CSS px, a summary figure may reach above the bottom of the figure before it and still start a row below it:

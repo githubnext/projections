@@ -26,7 +26,7 @@ import {Popover, PopoverAnchor, PopoverContent, PopoverTrigger} from './componen
 import {scopeHiddenShort, scopeHiddenText} from '../scope.js'
 import {cn} from './lib/utils.js'
 import {figureButton, figureButtonBase, figureStill, figureStillLabel, fixedFigure} from './summary-button.js'
-import {useSummaryRowStarts} from './summary-rows.js'
+import {RowBreak, useSummaryRowStarts} from './summary-rows.js'
 import {VerificationFigure, verificationFitKey} from './verification.js'
 
 const deltaTone: Record<SummaryDelta, string> = {
@@ -37,12 +37,6 @@ const deltaTone: Record<SummaryDelta, string> = {
 
 /** Between two figures: a small muted dot, drawn by components.css (`.ph-summary-separator`), not part of either. */
 const Separator = () => <span aria-hidden="true" className="ph-summary-separator" />
-
-/**
- * Before a figure that starts a row of a wrapping bar (`useSummaryRowStarts`): an empty row of its own, so the figure
- * stays at its row's start without the separator it drops there.
- */
-const RowBreak = () => <li aria-hidden="true" data-summary-break="" className="pj:h-0 pj:basis-full" />
 
 /**
  * A figure's row in the "…" popover: a full-width row of its grid, highlighted as a whole on hover, its total in the

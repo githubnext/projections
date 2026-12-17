@@ -9,6 +9,12 @@ interface Measured {
   starts: ReadonlySet<number>
 }
 
+/**
+ * Before a figure that starts a row of a wrapping bar (`useSummaryRowStarts`): an empty row of its own, so the figure
+ * stays at its row's start without the separator it drops there.
+ */
+export const RowBreak = () => <li aria-hidden="true" data-summary-break="" className="pj:h-0 pj:basis-full" />
+
 /** No figure starts a row but the first. */
 const none: ReadonlySet<number> = new Set()
 
@@ -47,6 +53,7 @@ export function useSummaryRowStarts(
   useLayoutEffect(() => {
     const element = list.current
     if (!active || current || !element) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the figures' own layout is the input, read before paint
     setMeasured({key, layout, starts: measureRowStarts(element)})
   }, [active, current, key, layout, list])
   useLayoutEffect(() => {

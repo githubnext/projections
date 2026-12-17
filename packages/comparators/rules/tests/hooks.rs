@@ -278,6 +278,8 @@ fn a_helper_returns_the_type_it_declares() {
     }
     for (returns, value, found) in [
         (Ty::Int, json!("1"), "a string"),
+        (Ty::Int, json!(1.5), "a double"),
+        (Ty::String, json!(true), "a bool"),
         (Ty::Double, json!(1), "an int"),
         (Ty::String, Value::Null, "null"),
         (Ty::UInt, json!(1), "an int"),

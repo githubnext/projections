@@ -869,6 +869,30 @@ test("columns that share a width are as wide as each other, centred columns cent
     expect(files.filter(cell => cell.id !== null).every(cell => cell.background !== 'none')).toBe(true)
     expect(version.filter(cell => cell.id !== null).every(cell => cell.background === 'none')).toBe(true)
   }
+  // A centred first column with the status in its heading centres its content in the cell, the icon at the end.
+  await target.evaluate(shown => globalThis.showTable(shown), {
+    diff: false,
+    progress: 1,
+    emphasis: 1,
+    headingStatus: true,
+    centerFirst: true,
+  } satisfies TableMode)
+  const offsets = await target.locator('.pk-table-row[data-entity-id] > .pk-table-first').evaluateAll(cells =>
+    cells.map(cell => {
+      const box = cell.getBoundingClientRect()
+      const padding = Number.parseFloat(getComputedStyle(cell).paddingLeft)
+      const text = cell.querySelector('.pk-table-text, .pk-change-pill')?.getBoundingClientRect()
+      const glyph = cell.querySelector('.pk-table-glyph')?.getBoundingClientRect()
+      return {
+        offCentre: text ? text.left + text.width / 2 - (box.left + box.width / 2) : Number.NaN,
+        glyphAtEnd: glyph ? box.right - padding - glyph.right : Number.NaN,
+      }
+    }),
+  )
+  for (const {offCentre, glyphAtEnd} of offsets) {
+    expect(Math.abs(offCentre)).toBeLessThan(1)
+    expect(Math.abs(glyphAtEnd)).toBeLessThan(0.5)
+  }
   // The tint is one band down the column, whatever each row's own surface: in every row neutral at rest (unchanged,
   // striped or not, or neutral around its changed cells) the tinted cell is painted darker than the plain one beside it
   // (the light theme's band is darker than its rows), never lighter on one row and darker on the next. A row in a

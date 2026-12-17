@@ -7,6 +7,7 @@ import {useScopeKept} from './shell/scope.js'
 import {tableSortOf, tableSortValue} from '../table-controls.js'
 import {Row} from './data-table-row.js'
 import {dividerMark} from './data-table-cell.js'
+import {reachesFrameEnd, tableTracks} from './data-table-tracks.js'
 import {absentAt, groupPresence, rowPresence} from './data-table-presence.js'
 import {Fold, useFoldState} from './fold.js'
 import {useSelectable} from './shell/frame.js'
@@ -152,6 +153,8 @@ export {drawnBeyondScope} from './data-table-scope.js'
 /** How a `DataTable` column aligns its cells and heading (`DataTableColumn.align`). */
 export type TableAlign = 'start' | 'center' | 'end'
 
+export {tableTracks, wrapsTable} from './data-table-tracks.js'
+
 /** Where a `DataTable` says each row's change in a comparison (`statusPlacement`). */
 export type TableStatusPlacement = 'column' | 'heading'
 
@@ -202,71 +205,6 @@ const entryKeys: Record<TableEntry<unknown>['type'], (key: string) => string> = 
 
 /** The table's columns as assistive technology counts them: its own, and the Change column when it has one. */
 const columnCount = (columns: readonly unknown[], statusColumn: boolean) => columns.length + Number(statusColumn)
-
-/**
- * The widest a fitted column grows before its cells wrap between their words (`--pk-table-fit-max`, table.css): a long
- * cell (a list of a dozen middleware) takes more lines rather than pushing the columns after it, the Change column
- * among them, out of the frame.
- */
-const longestCell = 'var(--pk-table-fit-max)'
-
-/** The least width a column whose content wraps keeps (`--pk-table-wrap-min`, table.css), however narrow the frame. */
-const wrapMinimum = 'var(--pk-table-wrap-min)'
-
-/** Whether a table has a column whose content wraps within it (`DataTableColumn.wrap`), which takes the spare width. */
-export const wrapsTable = <T,>(columns: readonly DataTableColumn<T>[]) => columns.some(column => column.wrap === true)
-
-/** Whether a table has columns that share one width (`width: 'equal'`), which take the spare width between them. */
-const equalsTable = <T,>(columns: readonly DataTableColumn<T>[]) => columns.some(column => column.width === 'equal')
-
-/** A column's track: its `width`, or `wrap` for a column whose content wraps. */
-type TrackWidth = 'fill' | 'fit' | 'equal' | 'wrap'
-
-/**
- * How wide a column is: `wrap` for one whose content wraps; `equal` for one that shares its width; else `fill` for the
- * first column, `fit` for the others, unless it says, but only `fit` beside a column that wraps or columns that share
- * a width, which take the spare width themselves.
- */
-function widthOf<T>(column: DataTableColumn<T>, index: number, spareTaken: boolean): TrackWidth {
-  if (column.wrap === true) return 'wrap'
-  if (column.width === 'equal') return 'equal'
-  if (spareTaken) return 'fit'
-  return column.width ?? (index === 0 ? 'fill' : 'fit')
-}
-
-/**
- * The grid track of each width: fill the spare width; fit the content, up to `longestCell`; wrap in the spare width;
- * or share it equally. Flexible tracks (`fr`) all take one size where the table is as wide as its content, the widest
- * one's content over its share (CSS grid's flex fraction), and divide the width to spare evenly where it is wider; so
- * `equal` columns are each as wide as the widest of them, and stay as wide as each other.
- */
-const tracks: Record<TrackWidth, string> = {
-  fill: 'minmax(max-content, 1fr)',
-  fit: `fit-content(${longestCell})`,
-  wrap: `minmax(${wrapMinimum}, 1fr)`,
-  equal: 'minmax(min-content, 1fr)',
-}
-
-/** Whether the spare width is an empty track of its own (`tableTracks`): every column fits its content. */
-const sparesTrack = (widths: readonly TrackWidth[]) => widths.every(width => width === 'fit')
-
-/**
- * The table's grid tracks: a track per column, then, in a comparison, the Change column's. The table always fills its
- * frame, so its rows, their lines and the frame's edges end at the frame's right edge: a `fill` or `wrap` column takes
- * the width to spare, and when every column fits, an empty track takes it, before the Change column,
- * which stays at the right edge (table.css).
- */
-export function tableTracks<T>(columns: readonly DataTableColumn<T>[], comparing: boolean): string {
-  const widths = columnWidths(columns)
-  const spare = sparesTrack(widths) ? ['minmax(0, 1fr)'] : []
-  return [...widths.map(width => tracks[width]), ...spare, ...(comparing ? ['max-content'] : [])].join(' ')
-}
-
-/** Each column's track width (`widthOf`). */
-function columnWidths<T>(columns: readonly DataTableColumn<T>[]): TrackWidth[] {
-  const spareTaken = wrapsTable(columns) || equalsTable(columns)
-  return columns.map((column, index) => widthOf(column, index, spareTaken))
-}
 
 /**
  * The rows a striped table draws on the stripe's surface: every other item row in the order drawn, the second first,
@@ -352,7 +290,7 @@ export function DataTable<T>({
   const headingStatus = comparing && statusPlacement === 'heading'
   const template = tableTracks(columns, statusColumn)
   // The last column reaches the frame's right edge when no Change column or spare track follows it.
-  const framed = !statusColumn && !sparesTrack(columnWidths(columns))
+  const framed = reachesFrameEnd(columns, statusColumn)
   const sorted = sort && columns.some(column => column.id === sort.column && isSortable(column)) ? sort : null
   return (
     <div className="pk-table-frame">

@@ -62,6 +62,8 @@ export interface TableMode {
   headingStatus?: boolean
   /** The first column aligns its cells to their end (`align: 'end'`), as a numeric one does by default. */
   endFirst?: boolean
+  /** The first column centres its cells (`align: 'center'`). */
+  centerFirst?: boolean
   /** The table on the stage on its own, as a renderer of one table draws it, not in a `Group`. */
   bare?: boolean
   /** Nine columns whose headings are longer than their values, wider together than the frame. */
@@ -401,7 +403,8 @@ globalThis.showTable = mode => {
     label: 'Packages',
     columns: columnsOf(mode)
       .map(column => (fit ? {...column, width: 'fit' as const} : column))
-      .map((column, index) => (mode.endFirst && index === 0 ? {...column, align: 'end' as const} : column)),
+      .map((column, index) => (mode.endFirst && index === 0 ? {...column, align: 'end' as const} : column))
+      .map((column, index) => (mode.centerFirst && index === 0 ? {...column, align: 'center' as const} : column)),
     rows: extraction
       ? rowsOf(mode)
           .filter(row => row.after)

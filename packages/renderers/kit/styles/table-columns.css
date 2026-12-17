@@ -73,3 +73,25 @@
 .pk .pk-table[data-frozen] > .pk-table-row > .pk-table-cell:first-child:has(+ [data-divider]) {
   box-shadow: inset var(--stroke) 0 0 var(--pk-table-edge);
 }
+
+/*
+ * A centred heading with the row's status at its end (`statusPlacement: 'heading'`): its content is centred in the
+ * cell, not in the room the icon leaves, so it lines up with a centred heading's column. Room as wide as the icon and
+ * its gap is kept at the start, and the content takes the free space either side of it.
+ */
+.pk .pk-table {
+  --pk-table-glyph-room: calc(round(nearest, 1em, 2px) + var(--projections-space-2));
+}
+.pk .pk-table-first[data-status='heading'][data-align='center'] > .pk-table-select {
+  padding-inline-start: var(--pk-table-glyph-room);
+}
+.pk .pk-table-first[data-status='heading'][data-align='center']:not(:has(> .pk-table-select)) {
+  padding-inline-start: calc(var(--projections-space-3) + var(--pk-table-glyph-room));
+}
+.pk .pk-table-first[data-status='heading'][data-align='center'] > .pk-table-select > :first-child,
+.pk .pk-table-first[data-status='heading'][data-align='center'] > :first-child:not(.pk-table-select) {
+  margin-inline: auto;
+}
+.pk .pk-table-first[data-status='heading'][data-align='center'] .pk-table-glyph {
+  margin-inline-start: 0;
+}

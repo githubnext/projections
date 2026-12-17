@@ -161,7 +161,7 @@ test('changes come first with the status in the heading too, as with the Change 
   assert.deepEqual(order({statusPlacement: 'heading'}), order({}))
 })
 
-test("columns that share a width take the spare width between them; a column's alignment, surface and divider mark its cells", () => {
+test("columns that share a width take the spare width between them; a column's alignment, tint and divider mark its cells", () => {
   const layout = [
     {...columns[0]},
     {...columns[1], width: 'equal', align: 'center', divider: true},

@@ -152,9 +152,13 @@ input is in the
 - **Pull requests that change nothing.** A pull request that changes no
   projection gets no artifacts.
 
-The artifact command only removes an artifact after a complete comparison of the
-pull request's current head. A failed, partial or superseded run, or one still
-waiting for its base branch's run, leaves the artifacts as they are.
+The artifact command decides each projection on its own. It removes a
+projection's artifact only when the comparison of the pull request's current
+head compared that projection and found it unchanged. A projection that couldn't
+be compared (its comparison failed, or either side wasn't extracted), or that
+still changes but got no page this time, keeps its artifact, even when the same
+run updates or removes others. A run the pull request has moved on from, or one
+still waiting for its base branch's run, publishes and removes nothing.
 
 ## Security
 

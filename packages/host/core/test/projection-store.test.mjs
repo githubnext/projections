@@ -55,6 +55,15 @@ test('the controller is a settled snapshot: the same object until something chan
   store.stop()
 })
 
+test('the controller reports the medium the view is drawn for, interactive unless the host says static', () => {
+  const interactive = started()
+  assert.equal(interactive.snapshot().medium, 'interactive')
+  interactive.store.stop()
+  const drawn = started({medium: 'static'})
+  assert.equal(drawn.snapshot().medium, 'static')
+  drawn.store.stop()
+})
+
 test('renderer reports reach the controller through the stage binding', () => {
   const statuses = []
   const {snapshot} = started({onRendererStatusChange: status => statuses.push(status)})

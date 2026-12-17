@@ -1,6 +1,6 @@
 // The contexts a kit renderer's components reach the shell through: the paint gate, frame fill and sizing, and content aspect.
 import {createContext, use, useEffect, useLayoutEffect} from 'react'
-import type {RendererEnvironment} from '@githubnext/projections-renderer-sdk/protocol'
+import type {RendererEnvironment, RendererMedium} from '@githubnext/projections-renderer-sdk/protocol'
 import {contentHeightCap, type CoverRect} from '../../fit.js'
 
 const noop = () => undefined
@@ -82,6 +82,16 @@ export function useHeldPane(): 'before' | 'after' | undefined {
  */
 export function useSelectable(): boolean {
   return use(Selectable)
+}
+
+export const Medium = createContext<RendererMedium>('interactive')
+
+/**
+ * The medium the frame is drawn for (`RendererEnvironment.medium`): `static` in a static image or recording, where
+ * nothing can be clicked, zoomed or scrolled; else `interactive`. Read it, never guess it.
+ */
+export function useMedium(): RendererMedium {
+  return use(Medium)
 }
 
 export const DiffEmphasis = createContext<number | undefined>(undefined)

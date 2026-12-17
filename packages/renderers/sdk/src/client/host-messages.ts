@@ -111,6 +111,7 @@ export function dispatch(handlers: RendererHandlers, message: HostMessage) {
         ...(message.pane === undefined ? {} : {pane: message.pane}),
         ...(message.sizing === undefined ? {} : {sizing: message.sizing}),
         ...(message.selectable === undefined ? {} : {selectable: message.selectable}),
+        ...(message.medium === undefined ? {} : {medium: message.medium}),
       })
       break
     case 'hover':

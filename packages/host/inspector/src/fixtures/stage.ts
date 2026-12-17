@@ -20,6 +20,7 @@ import type {
 import {recordEvent} from './stage-events.js'
 import {StageProbe} from './stage-probe.js'
 import type {LayoutStore} from './layout-store.js'
+import {stallWatch} from './frame-stall.js'
 import {blank, frameEnvironment, presentation, sizeContainer, stageHighlighting, type PresentedEnvironment} from './stage-presentation.js'
 
 /**
@@ -333,30 +334,47 @@ export class Stage {
    * before then (it waits only so long, as a host may never resize it) painted for the old height, with its view placed
    * for that. A measurement of that paint would be wrong, and two of them taken at different heights would differ
    * (cards that seem to move with change status), so this never gives up and measures anyway: it fails after
-   * `arrivalLimitMs` instead. When the height arrives late, the renderer's paint at it is waited for too.
+   * `arrivalLimitMs` instead. When the height arrives late, the renderer's paint at it is waited for too. A frame laid
+   * out at a height its document doesn't have for a while is shown again: Chrome can stop delivering its frame's size to
+   * it for good (see `stallWatch`).
    */
   private async arrived(): Promise<void> {
     const frame = this.frame
     if (!frame || this.current.status !== 'ready') return
     const target = () => (this.filling ? frame.iframe.clientHeight : this.current.height)
     const deadline = performance.now() + arrivalLimitMs
+    const stall = stallWatch(frame.iframe)
+    let late: boolean
+    try {
+      late = await this.arrival(target, deadline, stall.measured)
+    } finally {
+      stall.stop()
+    }
+    if (!late) return
+    // The renderer lays out again at its new height and acknowledges that paint, if it held one for it.
+    await this.nextPaint(1000)
+  }
+
+  /**
+   * Polls the renderer's document until it is as tall as `target`, telling `measured` its height each time; whether it
+   * was late. Fails after `deadline`.
+   */
+  private async arrival(target: () => number | undefined, deadline: number, measured: (inner: number) => void): Promise<boolean> {
     let late = false
     for (;;) {
       const height = target()
-      if (height === undefined) return
+      if (height === undefined) return false
       const {height: inner} = await this.probe.measure<{width: number; height: number}>('viewport')
-      if (Math.abs(inner - height) <= 1) break
+      if (Math.abs(inner - height) <= 1) return late
       if (performance.now() > deadline) {
         throw new Error(
           `The renderer's frame is ${inner}px tall ${arrivalLimitMs / 1000} s after it was given ${height}px; nothing is measured at the height before. ${await this.arrivalReport()}`,
         )
       }
       late = true
+      measured(inner)
       await new Promise(resolve => setTimeout(resolve, 50))
     }
-    if (!late) return
-    // The renderer lays out again at its new height and acknowledges that paint, if it held one for it.
-    await this.nextPaint(1000)
   }
 
   /**

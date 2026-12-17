@@ -28,6 +28,8 @@ export {defaultComparisonMode, defaultComparisonModes, orderComparisonModes}
 
 /** Whether a mode presents both revisions in two frames (side by side or swipe). */
 export const twoPaneMode = (mode: ComparisonMode) => mode === 'side-by-side' || mode === 'swipe'
+/** Whether a mode layers its two panes over one area (swipe) rather than placing them apart. */
+export const layeredMode = (mode: ComparisonMode) => mode === 'swipe'
 
 /**
  * The before pane the stage keeps, hidden, while one frame shows, so side by side and swipe show again at once: it

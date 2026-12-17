@@ -7,6 +7,10 @@ import {code, header, outDir, root, sentence, table, to} from './shared.mjs'
 /** The Action's commands besides the project command at the root, each in a directory of its own. */
 const commands = ['publish', 'compare', 'comment', 'artifact']
 
+/** A setup page for a command, linked after its description. */
+const guides = {artifact: ['Pull request artifacts', 'docs/setup/pull-request-artifacts.md']}
+const guide = command => (guides[command] ? ` See [${guides[command][0]}](${to(guides[command][1])}).` : '')
+
 const example = (uses, inputs) =>
   `\`\`\`yaml
 - uses: ${uses}
@@ -57,7 +61,7 @@ ${others
     ([command, other]) => `
 ## ${command}
 
-${sentence(other.description)}
+${sentence(other.description)}${guide(command)}
 
 ${example(`githubnext/projections/${command}@v0`, Object.entries(other.inputs))}
 

@@ -1,0 +1,3670 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "varchar(160)",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": 160,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:authors",
+        "tablespace": null,
+        "type": "CharField",
+        "unique": true
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Author"
+        }
+      ],
+      "id": "column:table%3Aauthors/email_address",
+      "kind": "column",
+      "label": "email_address"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": true,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "integer",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": true,
+        "scale": null,
+        "table": "table:authors",
+        "tablespace": null,
+        "type": "BigAutoField",
+        "unique": true
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Author"
+        }
+      ],
+      "id": "column:table%3Aauthors/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "varchar(80)",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": 80,
+        "nullable": true,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:authors",
+        "tablespace": null,
+        "type": "CharField",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Author"
+        }
+      ],
+      "id": "column:table%3Aauthors/nickname",
+      "kind": "column",
+      "label": "nickname"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "bigint",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:club_sponsors",
+        "tablespace": null,
+        "type": "ForeignKey",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Club_sponsors"
+        }
+      ],
+      "id": "column:table%3Aclub_sponsors/author_id",
+      "kind": "column",
+      "label": "author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "bigint",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:club_sponsors",
+        "tablespace": null,
+        "type": "ForeignKey",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Club_sponsors"
+        }
+      ],
+      "id": "column:table%3Aclub_sponsors/club_id",
+      "kind": "column",
+      "label": "club_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": true,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "integer",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": true,
+        "scale": null,
+        "table": "table:club_sponsors",
+        "tablespace": null,
+        "type": "BigAutoField",
+        "unique": true
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Club_sponsors"
+        }
+      ],
+      "id": "column:table%3Aclub_sponsors/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "decimal",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": 12,
+        "primaryKey": false,
+        "scale": 2,
+        "table": "table:entries",
+        "tablespace": null,
+        "type": "DecimalField",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Entry"
+        }
+      ],
+      "id": "column:table%3Aentries/amount",
+      "kind": "column",
+      "label": "amount"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "bigint",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:entries",
+        "tablespace": null,
+        "type": "ForeignKey",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Entry"
+        }
+      ],
+      "id": "column:table%3Aentries/ledger_id",
+      "kind": "column",
+      "label": "ledger_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "integer",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:entries",
+        "tablespace": null,
+        "type": "IntegerField",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Entry"
+        }
+      ],
+      "id": "column:table%3Aentries/line",
+      "kind": "column",
+      "label": "line"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "varchar(32)",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": 32,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": true,
+        "scale": null,
+        "table": "table:external_records",
+        "tablespace": null,
+        "type": "CharField",
+        "unique": true
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.ExternalRecord"
+        }
+      ],
+      "id": "column:table%3Aexternal_records/code",
+      "kind": "column",
+      "label": "code"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "bool",
+        "dbDefault": null,
+        "default": false,
+        "generated": null,
+        "hasDefault": true,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:ledgers",
+        "tablespace": "cold",
+        "type": "BooleanField",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Ledger"
+        }
+      ],
+      "id": "column:table%3Aledgers/archived",
+      "kind": "column",
+      "label": "archived"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "decimal",
+        "dbDefault": 0,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": 12,
+        "primaryKey": false,
+        "scale": 2,
+        "table": "table:ledgers",
+        "tablespace": null,
+        "type": "DecimalField",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Ledger"
+        }
+      ],
+      "id": "column:table%3Aledgers/balance",
+      "kind": "column",
+      "label": "balance"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": "The ledger's code",
+        "databaseType": "varchar(16)",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": 16,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:ledgers",
+        "tablespace": null,
+        "type": "CharField",
+        "unique": true
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Ledger"
+        }
+      ],
+      "id": "column:table%3Aledgers/code",
+      "kind": "column",
+      "label": "code"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "decimal",
+        "dbDefault": null,
+        "default": null,
+        "generated": {
+          "args": [
+            {
+              "args": [
+                "balance"
+              ],
+              "expression": "django.db.models.F",
+              "kwargs": {}
+            },
+            "*",
+            {
+              "args": [
+                2
+              ],
+              "expression": "django.db.models.Value",
+              "kwargs": {}
+            }
+          ],
+          "expression": "django.db.models.expressions.CombinedExpression",
+          "kwargs": {}
+        },
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": true,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:ledgers",
+        "tablespace": null,
+        "type": "DecimalField",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Ledger"
+        }
+      ],
+      "id": "column:table%3Aledgers/doubled",
+      "kind": "column",
+      "label": "doubled"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": true,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "integer",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": true,
+        "scale": null,
+        "table": "table:ledgers",
+        "tablespace": null,
+        "type": "BigAutoField",
+        "unique": true
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Ledger"
+        }
+      ],
+      "id": "column:table%3Aledgers/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": "NOCASE",
+        "comment": null,
+        "databaseType": "text",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:ledgers",
+        "tablespace": null,
+        "type": "TextField",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Ledger"
+        }
+      ],
+      "id": "column:table%3Aledgers/note",
+      "kind": "column",
+      "label": "note"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": true,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "datetime",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:ledgers",
+        "tablespace": null,
+        "type": "DateTimeField",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Ledger"
+        }
+      ],
+      "id": "column:table%3Aledgers/opened",
+      "kind": "column",
+      "label": "opened"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "bigint",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:ledgers",
+        "tablespace": null,
+        "type": "OneToOneField",
+        "unique": true
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Ledger"
+        }
+      ],
+      "id": "column:table%3Aledgers/owner_id",
+      "kind": "column",
+      "label": "owner_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "bigint",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": true,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:ledgers",
+        "tablespace": null,
+        "type": "ForeignKey",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Ledger"
+        }
+      ],
+      "id": "column:table%3Aledgers/parent_id",
+      "kind": "column",
+      "label": "parent_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "varchar(32)",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": true,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:ledgers",
+        "tablespace": null,
+        "type": "ForeignKey",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Ledger"
+        }
+      ],
+      "id": "column:table%3Aledgers/record_id",
+      "kind": "column",
+      "label": "record_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": true,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "datetime",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:ledgers",
+        "tablespace": null,
+        "type": "DateTimeField",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Ledger"
+        }
+      ],
+      "id": "column:table%3Aledgers/touched",
+      "kind": "column",
+      "label": "touched"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "bigint",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:memberships",
+        "tablespace": null,
+        "type": "ForeignKey",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Membership"
+        }
+      ],
+      "id": "column:table%3Amemberships/author_id",
+      "kind": "column",
+      "label": "author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": true,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "integer",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": true,
+        "scale": null,
+        "table": "table:memberships",
+        "tablespace": null,
+        "type": "BigAutoField",
+        "unique": true
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Membership"
+        }
+      ],
+      "id": "column:table%3Amemberships/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "date",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": true,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:memberships",
+        "tablespace": null,
+        "type": "DateField",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Membership"
+        }
+      ],
+      "id": "column:table%3Amemberships/since",
+      "kind": "column",
+      "label": "since"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "bigint",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:memberships",
+        "tablespace": null,
+        "type": "ForeignKey",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Membership"
+        }
+      ],
+      "id": "column:table%3Amemberships/tag_id",
+      "kind": "column",
+      "label": "tag_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "bigint",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:posts",
+        "tablespace": null,
+        "type": "ForeignKey",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Post"
+        }
+      ],
+      "id": "column:table%3Aposts/author_id",
+      "kind": "column",
+      "label": "author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": true,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "integer",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": true,
+        "scale": null,
+        "table": "table:posts",
+        "tablespace": null,
+        "type": "BigAutoField",
+        "unique": true
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Post"
+        }
+      ],
+      "id": "column:table%3Aposts/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "integer",
+        "dbDefault": null,
+        "default": 0,
+        "generated": null,
+        "hasDefault": true,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:posts",
+        "tablespace": null,
+        "type": "IntegerField",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Post"
+        }
+      ],
+      "id": "column:table%3Aposts/rating",
+      "kind": "column",
+      "label": "rating"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "varchar(200)",
+        "dbDefault": null,
+        "default": {
+          "callable": "schemaapp.defaults.default_title"
+        },
+        "generated": null,
+        "hasDefault": true,
+        "maxLength": 200,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:posts",
+        "tablespace": null,
+        "type": "CharField",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Post"
+        }
+      ],
+      "id": "column:table%3Aposts/title",
+      "kind": "column",
+      "label": "title"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": true,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "integer",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": true,
+        "scale": null,
+        "table": "table:posts_tags",
+        "tablespace": null,
+        "type": "BigAutoField",
+        "unique": true
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Post_tags"
+        }
+      ],
+      "id": "column:table%3Aposts_tags/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "bigint",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:posts_tags",
+        "tablespace": null,
+        "type": "ForeignKey",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Post_tags"
+        }
+      ],
+      "id": "column:table%3Aposts_tags/post_id",
+      "kind": "column",
+      "label": "post_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "bigint",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:posts_tags",
+        "tablespace": null,
+        "type": "ForeignKey",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Post_tags"
+        }
+      ],
+      "id": "column:table%3Aposts_tags/tag_id",
+      "kind": "column",
+      "label": "tag_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": true,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "integer",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": true,
+        "scale": null,
+        "table": "table:schemaapp_club",
+        "tablespace": null,
+        "type": "BigAutoField",
+        "unique": true
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Club"
+        }
+      ],
+      "id": "column:table%3Aschemaapp_club/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "varchar(40)",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": 40,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:schemaapp_club",
+        "tablespace": null,
+        "type": "CharField",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Club"
+        }
+      ],
+      "id": "column:table%3Aschemaapp_club/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": true,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "integer",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": true,
+        "scale": null,
+        "table": "table:tags",
+        "tablespace": null,
+        "type": "BigAutoField",
+        "unique": true
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Tag"
+        }
+      ],
+      "id": "column:table%3Atags/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "varchar(64)",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": 64,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:tags",
+        "tablespace": null,
+        "type": "CharField",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Tag"
+        }
+      ],
+      "id": "column:table%3Atags/label",
+      "kind": "column",
+      "label": "label"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "nickname"
+        ],
+        "databaseName": null,
+        "table": "table:authors",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Author"
+        }
+      ],
+      "id": "constraint:table%3Aauthors/index/%5B%22nickname%22%5D",
+      "kind": "constraint",
+      "label": "index (nickname)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "nickname",
+          "email_address"
+        ],
+        "databaseName": "authors_search",
+        "definition": {
+          "args": [],
+          "class": "django.db.models.indexes.Index",
+          "options": {}
+        },
+        "orders": [
+          "desc",
+          "asc"
+        ],
+        "table": "table:authors",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Author"
+        }
+      ],
+      "id": "constraint:table%3Aauthors/index/authors_search",
+      "kind": "constraint",
+      "label": "authors_search"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:authors",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Author"
+        }
+      ],
+      "id": "constraint:table%3Aauthors/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "email_address"
+        ],
+        "databaseName": null,
+        "table": "table:authors",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Author"
+        }
+      ],
+      "id": "constraint:table%3Aauthors/unique/%5B%22email_address%22%5D",
+      "kind": "constraint",
+      "label": "unique (email_address)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "author_id"
+        ],
+        "databaseConstraint": true,
+        "databaseName": null,
+        "onDelete": {
+          "callable": "django.db.models.deletion.CASCADE"
+        },
+        "references": [
+          "id"
+        ],
+        "table": "table:club_sponsors",
+        "target": "table:authors",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Club_sponsors"
+        }
+      ],
+      "id": "constraint:table%3Aclub_sponsors/foreign-key/%5B%22author_id%22%5D",
+      "kind": "constraint",
+      "label": "foreign-key (author_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "club_id"
+        ],
+        "databaseConstraint": true,
+        "databaseName": null,
+        "onDelete": {
+          "callable": "django.db.models.deletion.CASCADE"
+        },
+        "references": [
+          "id"
+        ],
+        "table": "table:club_sponsors",
+        "target": "table:schemaapp_club",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Club_sponsors"
+        }
+      ],
+      "id": "constraint:table%3Aclub_sponsors/foreign-key/%5B%22club_id%22%5D",
+      "kind": "constraint",
+      "label": "foreign-key (club_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "author_id"
+        ],
+        "databaseName": null,
+        "table": "table:club_sponsors",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Club_sponsors"
+        }
+      ],
+      "id": "constraint:table%3Aclub_sponsors/index/%5B%22author_id%22%5D",
+      "kind": "constraint",
+      "label": "index (author_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "club_id"
+        ],
+        "databaseName": null,
+        "table": "table:club_sponsors",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Club_sponsors"
+        }
+      ],
+      "id": "constraint:table%3Aclub_sponsors/index/%5B%22club_id%22%5D",
+      "kind": "constraint",
+      "label": "index (club_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:club_sponsors",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Club_sponsors"
+        }
+      ],
+      "id": "constraint:table%3Aclub_sponsors/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "club_id",
+          "author_id"
+        ],
+        "databaseName": null,
+        "table": "table:club_sponsors",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Club_sponsors"
+        }
+      ],
+      "id": "constraint:table%3Aclub_sponsors/unique/%5B%22club_id%22%2C%22author_id%22%5D",
+      "kind": "constraint",
+      "label": "unique (club_id, author_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "ledger_id"
+        ],
+        "databaseConstraint": true,
+        "databaseName": null,
+        "onDelete": {
+          "callable": "django.db.models.deletion.CASCADE"
+        },
+        "references": [
+          "id"
+        ],
+        "table": "table:entries",
+        "target": "table:ledgers",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Entry"
+        }
+      ],
+      "id": "constraint:table%3Aentries/foreign-key/%5B%22ledger_id%22%5D",
+      "kind": "constraint",
+      "label": "foreign-key (ledger_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "ledger_id"
+        ],
+        "databaseName": null,
+        "table": "table:entries",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Entry"
+        }
+      ],
+      "id": "constraint:table%3Aentries/index/%5B%22ledger_id%22%5D",
+      "kind": "constraint",
+      "label": "index (ledger_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "ledger_id",
+          "line"
+        ],
+        "databaseName": null,
+        "table": "table:entries",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Entry"
+        }
+      ],
+      "id": "constraint:table%3Aentries/primary-key/%5B%22ledger_id%22%2C%22line%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (ledger_id, line)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "code"
+        ],
+        "databaseName": null,
+        "table": "table:external_records",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.ExternalRecord"
+        }
+      ],
+      "id": "constraint:table%3Aexternal_records/primary-key/%5B%22code%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (code)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [],
+        "databaseName": "ledgers_positive_balance",
+        "definition": {
+          "args": [],
+          "class": "django.db.models.constraints.CheckConstraint",
+          "options": {
+            "condition": {
+              "args": [
+                [
+                  "balance__gte",
+                  0
+                ]
+              ],
+              "expression": "django.db.models.Q",
+              "kwargs": {}
+            }
+          }
+        },
+        "table": "table:ledgers",
+        "type": "check"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Ledger"
+        }
+      ],
+      "id": "constraint:table%3Aledgers/check/ledgers_positive_balance",
+      "kind": "constraint",
+      "label": "ledgers_positive_balance"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "owner_id"
+        ],
+        "databaseConstraint": true,
+        "databaseName": null,
+        "onDelete": {
+          "callable": "django.db.models.deletion.PROTECT"
+        },
+        "references": [
+          "id"
+        ],
+        "table": "table:ledgers",
+        "target": "table:authors",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Ledger"
+        }
+      ],
+      "id": "constraint:table%3Aledgers/foreign-key/%5B%22owner_id%22%5D",
+      "kind": "constraint",
+      "label": "foreign-key (owner_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "record_id"
+        ],
+        "databaseConstraint": true,
+        "databaseName": null,
+        "onDelete": {
+          "callable": "django.db.models.deletion.DO_NOTHING"
+        },
+        "references": [
+          "code"
+        ],
+        "table": "table:ledgers",
+        "target": "table:external_records",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Ledger"
+        }
+      ],
+      "id": "constraint:table%3Aledgers/foreign-key/%5B%22record_id%22%5D",
+      "kind": "constraint",
+      "label": "foreign-key (record_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "archived"
+        ],
+        "databaseName": null,
+        "table": "table:ledgers",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Ledger"
+        }
+      ],
+      "id": "constraint:table%3Aledgers/index/%5B%22archived%22%5D",
+      "kind": "constraint",
+      "label": "index (archived)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "parent_id"
+        ],
+        "databaseName": null,
+        "table": "table:ledgers",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Ledger"
+        }
+      ],
+      "id": "constraint:table%3Aledgers/index/%5B%22parent_id%22%5D",
+      "kind": "constraint",
+      "label": "index (parent_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "record_id"
+        ],
+        "databaseName": null,
+        "table": "table:ledgers",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Ledger"
+        }
+      ],
+      "id": "constraint:table%3Aledgers/index/%5B%22record_id%22%5D",
+      "kind": "constraint",
+      "label": "index (record_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [],
+        "databaseName": "ledgers_code_lower",
+        "definition": {
+          "args": [
+            {
+              "args": [
+                "code"
+              ],
+              "expression": "django.db.models.functions.text.Lower",
+              "kwargs": {}
+            }
+          ],
+          "class": "django.db.models.indexes.Index",
+          "options": {}
+        },
+        "orders": [],
+        "table": "table:ledgers",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Ledger"
+        }
+      ],
+      "id": "constraint:table%3Aledgers/index/ledgers_code_lower",
+      "kind": "constraint",
+      "label": "ledgers_code_lower"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "opened",
+          "code"
+        ],
+        "databaseName": "ledgers_recent",
+        "definition": {
+          "args": [],
+          "class": "django.db.models.indexes.Index",
+          "options": {
+            "condition": {
+              "args": [
+                [
+                  "archived",
+                  false
+                ]
+              ],
+              "expression": "django.db.models.Q",
+              "kwargs": {}
+            }
+          }
+        },
+        "orders": [
+          "desc",
+          "asc"
+        ],
+        "table": "table:ledgers",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Ledger"
+        }
+      ],
+      "id": "constraint:table%3Aledgers/index/ledgers_recent",
+      "kind": "constraint",
+      "label": "ledgers_recent"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:ledgers",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Ledger"
+        }
+      ],
+      "id": "constraint:table%3Aledgers/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "parent_id"
+        ],
+        "databaseConstraint": false,
+        "databaseName": null,
+        "onDelete": {
+          "callable": "django.db.models.deletion.SET_NULL"
+        },
+        "references": [
+          "id"
+        ],
+        "table": "table:ledgers",
+        "target": "table:ledgers",
+        "type": "relation"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Ledger"
+        }
+      ],
+      "id": "constraint:table%3Aledgers/relation/%5B%22parent_id%22%5D",
+      "kind": "constraint",
+      "label": "relation (parent_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "code"
+        ],
+        "databaseName": null,
+        "table": "table:ledgers",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Ledger"
+        }
+      ],
+      "id": "constraint:table%3Aledgers/unique/%5B%22code%22%5D",
+      "kind": "constraint",
+      "label": "unique (code)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "owner_id",
+          "code"
+        ],
+        "databaseName": null,
+        "table": "table:ledgers",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Ledger"
+        }
+      ],
+      "id": "constraint:table%3Aledgers/unique/%5B%22owner_id%22%2C%22code%22%5D",
+      "kind": "constraint",
+      "label": "unique (owner_id, code)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "owner_id"
+        ],
+        "databaseName": null,
+        "table": "table:ledgers",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Ledger"
+        }
+      ],
+      "id": "constraint:table%3Aledgers/unique/%5B%22owner_id%22%5D",
+      "kind": "constraint",
+      "label": "unique (owner_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "record_id"
+        ],
+        "databaseName": "ledgers_live_record",
+        "definition": {
+          "args": [],
+          "class": "django.db.models.constraints.UniqueConstraint",
+          "options": {
+            "condition": {
+              "args": [
+                [
+                  "archived",
+                  false
+                ]
+              ],
+              "expression": "django.db.models.Q",
+              "kwargs": {}
+            }
+          }
+        },
+        "table": "table:ledgers",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Ledger"
+        }
+      ],
+      "id": "constraint:table%3Aledgers/unique/ledgers_live_record",
+      "kind": "constraint",
+      "label": "ledgers_live_record"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "author_id"
+        ],
+        "databaseConstraint": true,
+        "databaseName": null,
+        "onDelete": {
+          "callable": "django.db.models.deletion.CASCADE"
+        },
+        "references": [
+          "id"
+        ],
+        "table": "table:memberships",
+        "target": "table:authors",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Membership"
+        }
+      ],
+      "id": "constraint:table%3Amemberships/foreign-key/%5B%22author_id%22%5D",
+      "kind": "constraint",
+      "label": "foreign-key (author_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "tag_id"
+        ],
+        "databaseConstraint": true,
+        "databaseName": null,
+        "onDelete": {
+          "callable": "django.db.models.deletion.CASCADE"
+        },
+        "references": [
+          "id"
+        ],
+        "table": "table:memberships",
+        "target": "table:tags",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Membership"
+        }
+      ],
+      "id": "constraint:table%3Amemberships/foreign-key/%5B%22tag_id%22%5D",
+      "kind": "constraint",
+      "label": "foreign-key (tag_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "author_id"
+        ],
+        "databaseName": null,
+        "table": "table:memberships",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Membership"
+        }
+      ],
+      "id": "constraint:table%3Amemberships/index/%5B%22author_id%22%5D",
+      "kind": "constraint",
+      "label": "index (author_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "tag_id"
+        ],
+        "databaseName": null,
+        "table": "table:memberships",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Membership"
+        }
+      ],
+      "id": "constraint:table%3Amemberships/index/%5B%22tag_id%22%5D",
+      "kind": "constraint",
+      "label": "index (tag_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:memberships",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Membership"
+        }
+      ],
+      "id": "constraint:table%3Amemberships/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [],
+        "databaseName": "posts_positive_rating",
+        "definition": {
+          "args": [],
+          "class": "django.db.models.constraints.CheckConstraint",
+          "options": {
+            "condition": {
+              "args": [
+                [
+                  "rating__gte",
+                  0
+                ]
+              ],
+              "expression": "django.db.models.Q",
+              "kwargs": {}
+            }
+          }
+        },
+        "table": "table:posts",
+        "type": "check"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Post"
+        }
+      ],
+      "id": "constraint:table%3Aposts/check/posts_positive_rating",
+      "kind": "constraint",
+      "label": "posts_positive_rating"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "author_id"
+        ],
+        "databaseConstraint": true,
+        "databaseName": null,
+        "onDelete": {
+          "callable": "django.db.models.deletion.CASCADE"
+        },
+        "references": [
+          "id"
+        ],
+        "table": "table:posts",
+        "target": "table:authors",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Post"
+        }
+      ],
+      "id": "constraint:table%3Aposts/foreign-key/%5B%22author_id%22%5D",
+      "kind": "constraint",
+      "label": "foreign-key (author_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "author_id"
+        ],
+        "databaseName": null,
+        "table": "table:posts",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Post"
+        }
+      ],
+      "id": "constraint:table%3Aposts/index/%5B%22author_id%22%5D",
+      "kind": "constraint",
+      "label": "index (author_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:posts",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Post"
+        }
+      ],
+      "id": "constraint:table%3Aposts/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "author_id",
+          "title"
+        ],
+        "databaseName": "posts_author_title",
+        "definition": {
+          "args": [],
+          "class": "django.db.models.constraints.UniqueConstraint",
+          "options": {}
+        },
+        "table": "table:posts",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Post"
+        }
+      ],
+      "id": "constraint:table%3Aposts/unique/posts_author_title",
+      "kind": "constraint",
+      "label": "posts_author_title"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "post_id"
+        ],
+        "databaseConstraint": true,
+        "databaseName": null,
+        "onDelete": {
+          "callable": "django.db.models.deletion.CASCADE"
+        },
+        "references": [
+          "id"
+        ],
+        "table": "table:posts_tags",
+        "target": "table:posts",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Post_tags"
+        }
+      ],
+      "id": "constraint:table%3Aposts_tags/foreign-key/%5B%22post_id%22%5D",
+      "kind": "constraint",
+      "label": "foreign-key (post_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "tag_id"
+        ],
+        "databaseConstraint": true,
+        "databaseName": null,
+        "onDelete": {
+          "callable": "django.db.models.deletion.CASCADE"
+        },
+        "references": [
+          "id"
+        ],
+        "table": "table:posts_tags",
+        "target": "table:tags",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Post_tags"
+        }
+      ],
+      "id": "constraint:table%3Aposts_tags/foreign-key/%5B%22tag_id%22%5D",
+      "kind": "constraint",
+      "label": "foreign-key (tag_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "post_id"
+        ],
+        "databaseName": null,
+        "table": "table:posts_tags",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Post_tags"
+        }
+      ],
+      "id": "constraint:table%3Aposts_tags/index/%5B%22post_id%22%5D",
+      "kind": "constraint",
+      "label": "index (post_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "tag_id"
+        ],
+        "databaseName": null,
+        "table": "table:posts_tags",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Post_tags"
+        }
+      ],
+      "id": "constraint:table%3Aposts_tags/index/%5B%22tag_id%22%5D",
+      "kind": "constraint",
+      "label": "index (tag_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:posts_tags",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Post_tags"
+        }
+      ],
+      "id": "constraint:table%3Aposts_tags/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "post_id",
+          "tag_id"
+        ],
+        "databaseName": null,
+        "table": "table:posts_tags",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Post_tags"
+        }
+      ],
+      "id": "constraint:table%3Aposts_tags/unique/%5B%22post_id%22%2C%22tag_id%22%5D",
+      "kind": "constraint",
+      "label": "unique (post_id, tag_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:schemaapp_club",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Club"
+        }
+      ],
+      "id": "constraint:table%3Aschemaapp_club/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:tags",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Tag"
+        }
+      ],
+      "id": "constraint:table%3Atags/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "comment": null,
+        "managed": true,
+        "tablespace": null
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Author"
+        }
+      ],
+      "id": "table:authors",
+      "kind": "table",
+      "label": "authors"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": true,
+        "comment": null,
+        "managed": true,
+        "tablespace": null
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Club_sponsors"
+        }
+      ],
+      "id": "table:club_sponsors",
+      "kind": "table",
+      "label": "club_sponsors"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "comment": null,
+        "managed": true,
+        "tablespace": null
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Entry"
+        }
+      ],
+      "id": "table:entries",
+      "kind": "table",
+      "label": "entries"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "comment": null,
+        "managed": false,
+        "tablespace": null
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.ExternalRecord"
+        }
+      ],
+      "id": "table:external_records",
+      "kind": "table",
+      "label": "external_records"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "comment": "Each author's ledger",
+        "managed": true,
+        "tablespace": null
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Ledger"
+        }
+      ],
+      "id": "table:ledgers",
+      "kind": "table",
+      "label": "ledgers"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "comment": null,
+        "managed": true,
+        "tablespace": null
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Membership"
+        }
+      ],
+      "id": "table:memberships",
+      "kind": "table",
+      "label": "memberships"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "comment": null,
+        "managed": true,
+        "tablespace": null
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Post"
+        }
+      ],
+      "id": "table:posts",
+      "kind": "table",
+      "label": "posts"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": true,
+        "comment": null,
+        "managed": true,
+        "tablespace": null
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Post_tags"
+        }
+      ],
+      "id": "table:posts_tags",
+      "kind": "table",
+      "label": "posts_tags"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "comment": null,
+        "managed": true,
+        "tablespace": null
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Club"
+        }
+      ],
+      "id": "table:schemaapp_club",
+      "kind": "table",
+      "label": "schemaapp_club"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "comment": null,
+        "managed": true,
+        "tablespace": null
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "schemaapp.Tag"
+        }
+      ],
+      "id": "table:tags",
+      "kind": "table",
+      "label": "tags"
+    }
+  ],
+  "metadata": {
+    "authority": "django.setup / apps.get_models / Model._meta",
+    "backend": "django.db.backends.sqlite3",
+    "framework": "django",
+    "frameworkVersion": "<django>",
+    "limitations": [
+      "Desired initialized model registry, not live database state or migration history; no SQL is executed.",
+      "ORM connection/cursor access is blocked, including startup hooks. Trusted repository code can still perform arbitrary non-ORM side effects.",
+      "Abstract/proxy/swapped models have no separate table; unmanaged and auto-created many-to-many tables are included.",
+      "Database types are backend field metadata; routers, backend feature support, generated SQL names, and migration-only objects are not inferred.",
+      "onDelete describes Django ORM behavior, not a database ON DELETE action. Defaults are serialized, never evaluated.",
+      "Constraint expressions use Django deconstruction, retaining framework field references; values with no stable serialization are recorded as null, never as a memory-address repr."
+    ],
+    "pythonVersion": "<python>",
+    "settings": "settings"
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aauthors/index/%5B%22nickname%22%5D",
+      "id": "constrains:constraint%3Atable%253Aauthors%2Findex%2F%255B%2522nickname%2522%255D/column%3Atable%253Aauthors%2Fnickname/",
+      "kind": "constrains",
+      "to": "column:table%3Aauthors/nickname"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aauthors/index/authors_search",
+      "id": "constrains:constraint%3Atable%253Aauthors%2Findex%2Fauthors_search/column%3Atable%253Aauthors%2Femail_address/",
+      "kind": "constrains",
+      "to": "column:table%3Aauthors/email_address"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aauthors/index/authors_search",
+      "id": "constrains:constraint%3Atable%253Aauthors%2Findex%2Fauthors_search/column%3Atable%253Aauthors%2Fnickname/",
+      "kind": "constrains",
+      "to": "column:table%3Aauthors/nickname"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aauthors/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aauthors%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Aauthors%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Aauthors/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aauthors/unique/%5B%22email_address%22%5D",
+      "id": "constrains:constraint%3Atable%253Aauthors%2Funique%2F%255B%2522email_address%2522%255D/column%3Atable%253Aauthors%2Femail_address/",
+      "kind": "constrains",
+      "to": "column:table%3Aauthors/email_address"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aclub_sponsors/foreign-key/%5B%22author_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aclub_sponsors%2Fforeign-key%2F%255B%2522author_id%2522%255D/column%3Atable%253Aclub_sponsors%2Fauthor_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aclub_sponsors/author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aclub_sponsors/foreign-key/%5B%22club_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aclub_sponsors%2Fforeign-key%2F%255B%2522club_id%2522%255D/column%3Atable%253Aclub_sponsors%2Fclub_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aclub_sponsors/club_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aclub_sponsors/index/%5B%22author_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aclub_sponsors%2Findex%2F%255B%2522author_id%2522%255D/column%3Atable%253Aclub_sponsors%2Fauthor_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aclub_sponsors/author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aclub_sponsors/index/%5B%22club_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aclub_sponsors%2Findex%2F%255B%2522club_id%2522%255D/column%3Atable%253Aclub_sponsors%2Fclub_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aclub_sponsors/club_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aclub_sponsors/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aclub_sponsors%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Aclub_sponsors%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Aclub_sponsors/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aclub_sponsors/unique/%5B%22club_id%22%2C%22author_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aclub_sponsors%2Funique%2F%255B%2522club_id%2522%252C%2522author_id%2522%255D/column%3Atable%253Aclub_sponsors%2Fauthor_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aclub_sponsors/author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aclub_sponsors/unique/%5B%22club_id%22%2C%22author_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aclub_sponsors%2Funique%2F%255B%2522club_id%2522%252C%2522author_id%2522%255D/column%3Atable%253Aclub_sponsors%2Fclub_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aclub_sponsors/club_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aentries/foreign-key/%5B%22ledger_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aentries%2Fforeign-key%2F%255B%2522ledger_id%2522%255D/column%3Atable%253Aentries%2Fledger_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aentries/ledger_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aentries/index/%5B%22ledger_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aentries%2Findex%2F%255B%2522ledger_id%2522%255D/column%3Atable%253Aentries%2Fledger_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aentries/ledger_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aentries/primary-key/%5B%22ledger_id%22%2C%22line%22%5D",
+      "id": "constrains:constraint%3Atable%253Aentries%2Fprimary-key%2F%255B%2522ledger_id%2522%252C%2522line%2522%255D/column%3Atable%253Aentries%2Fledger_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aentries/ledger_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aentries/primary-key/%5B%22ledger_id%22%2C%22line%22%5D",
+      "id": "constrains:constraint%3Atable%253Aentries%2Fprimary-key%2F%255B%2522ledger_id%2522%252C%2522line%2522%255D/column%3Atable%253Aentries%2Fline/",
+      "kind": "constrains",
+      "to": "column:table%3Aentries/line"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aexternal_records/primary-key/%5B%22code%22%5D",
+      "id": "constrains:constraint%3Atable%253Aexternal_records%2Fprimary-key%2F%255B%2522code%2522%255D/column%3Atable%253Aexternal_records%2Fcode/",
+      "kind": "constrains",
+      "to": "column:table%3Aexternal_records/code"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aledgers/foreign-key/%5B%22owner_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aledgers%2Fforeign-key%2F%255B%2522owner_id%2522%255D/column%3Atable%253Aledgers%2Fowner_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aledgers/owner_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aledgers/foreign-key/%5B%22record_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aledgers%2Fforeign-key%2F%255B%2522record_id%2522%255D/column%3Atable%253Aledgers%2Frecord_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aledgers/record_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aledgers/index/%5B%22archived%22%5D",
+      "id": "constrains:constraint%3Atable%253Aledgers%2Findex%2F%255B%2522archived%2522%255D/column%3Atable%253Aledgers%2Farchived/",
+      "kind": "constrains",
+      "to": "column:table%3Aledgers/archived"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aledgers/index/%5B%22parent_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aledgers%2Findex%2F%255B%2522parent_id%2522%255D/column%3Atable%253Aledgers%2Fparent_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aledgers/parent_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aledgers/index/%5B%22record_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aledgers%2Findex%2F%255B%2522record_id%2522%255D/column%3Atable%253Aledgers%2Frecord_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aledgers/record_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aledgers/index/ledgers_recent",
+      "id": "constrains:constraint%3Atable%253Aledgers%2Findex%2Fledgers_recent/column%3Atable%253Aledgers%2Fcode/",
+      "kind": "constrains",
+      "to": "column:table%3Aledgers/code"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aledgers/index/ledgers_recent",
+      "id": "constrains:constraint%3Atable%253Aledgers%2Findex%2Fledgers_recent/column%3Atable%253Aledgers%2Fopened/",
+      "kind": "constrains",
+      "to": "column:table%3Aledgers/opened"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aledgers/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aledgers%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Aledgers%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Aledgers/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aledgers/relation/%5B%22parent_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aledgers%2Frelation%2F%255B%2522parent_id%2522%255D/column%3Atable%253Aledgers%2Fparent_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aledgers/parent_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aledgers/unique/%5B%22code%22%5D",
+      "id": "constrains:constraint%3Atable%253Aledgers%2Funique%2F%255B%2522code%2522%255D/column%3Atable%253Aledgers%2Fcode/",
+      "kind": "constrains",
+      "to": "column:table%3Aledgers/code"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aledgers/unique/%5B%22owner_id%22%2C%22code%22%5D",
+      "id": "constrains:constraint%3Atable%253Aledgers%2Funique%2F%255B%2522owner_id%2522%252C%2522code%2522%255D/column%3Atable%253Aledgers%2Fcode/",
+      "kind": "constrains",
+      "to": "column:table%3Aledgers/code"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aledgers/unique/%5B%22owner_id%22%2C%22code%22%5D",
+      "id": "constrains:constraint%3Atable%253Aledgers%2Funique%2F%255B%2522owner_id%2522%252C%2522code%2522%255D/column%3Atable%253Aledgers%2Fowner_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aledgers/owner_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aledgers/unique/%5B%22owner_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aledgers%2Funique%2F%255B%2522owner_id%2522%255D/column%3Atable%253Aledgers%2Fowner_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aledgers/owner_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aledgers/unique/ledgers_live_record",
+      "id": "constrains:constraint%3Atable%253Aledgers%2Funique%2Fledgers_live_record/column%3Atable%253Aledgers%2Frecord_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aledgers/record_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Amemberships/foreign-key/%5B%22author_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Amemberships%2Fforeign-key%2F%255B%2522author_id%2522%255D/column%3Atable%253Amemberships%2Fauthor_id/",
+      "kind": "constrains",
+      "to": "column:table%3Amemberships/author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Amemberships/foreign-key/%5B%22tag_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Amemberships%2Fforeign-key%2F%255B%2522tag_id%2522%255D/column%3Atable%253Amemberships%2Ftag_id/",
+      "kind": "constrains",
+      "to": "column:table%3Amemberships/tag_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Amemberships/index/%5B%22author_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Amemberships%2Findex%2F%255B%2522author_id%2522%255D/column%3Atable%253Amemberships%2Fauthor_id/",
+      "kind": "constrains",
+      "to": "column:table%3Amemberships/author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Amemberships/index/%5B%22tag_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Amemberships%2Findex%2F%255B%2522tag_id%2522%255D/column%3Atable%253Amemberships%2Ftag_id/",
+      "kind": "constrains",
+      "to": "column:table%3Amemberships/tag_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Amemberships/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Amemberships%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Amemberships%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Amemberships/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aposts/foreign-key/%5B%22author_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aposts%2Fforeign-key%2F%255B%2522author_id%2522%255D/column%3Atable%253Aposts%2Fauthor_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aposts/author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aposts/index/%5B%22author_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aposts%2Findex%2F%255B%2522author_id%2522%255D/column%3Atable%253Aposts%2Fauthor_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aposts/author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aposts/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aposts%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Aposts%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Aposts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aposts/unique/posts_author_title",
+      "id": "constrains:constraint%3Atable%253Aposts%2Funique%2Fposts_author_title/column%3Atable%253Aposts%2Fauthor_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aposts/author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aposts/unique/posts_author_title",
+      "id": "constrains:constraint%3Atable%253Aposts%2Funique%2Fposts_author_title/column%3Atable%253Aposts%2Ftitle/",
+      "kind": "constrains",
+      "to": "column:table%3Aposts/title"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aposts_tags/foreign-key/%5B%22post_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aposts_tags%2Fforeign-key%2F%255B%2522post_id%2522%255D/column%3Atable%253Aposts_tags%2Fpost_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aposts_tags/post_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aposts_tags/foreign-key/%5B%22tag_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aposts_tags%2Fforeign-key%2F%255B%2522tag_id%2522%255D/column%3Atable%253Aposts_tags%2Ftag_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aposts_tags/tag_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aposts_tags/index/%5B%22post_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aposts_tags%2Findex%2F%255B%2522post_id%2522%255D/column%3Atable%253Aposts_tags%2Fpost_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aposts_tags/post_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aposts_tags/index/%5B%22tag_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aposts_tags%2Findex%2F%255B%2522tag_id%2522%255D/column%3Atable%253Aposts_tags%2Ftag_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aposts_tags/tag_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aposts_tags/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aposts_tags%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Aposts_tags%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Aposts_tags/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aposts_tags/unique/%5B%22post_id%22%2C%22tag_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aposts_tags%2Funique%2F%255B%2522post_id%2522%252C%2522tag_id%2522%255D/column%3Atable%253Aposts_tags%2Fpost_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aposts_tags/post_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aposts_tags/unique/%5B%22post_id%22%2C%22tag_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aposts_tags%2Funique%2F%255B%2522post_id%2522%252C%2522tag_id%2522%255D/column%3Atable%253Aposts_tags%2Ftag_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aposts_tags/tag_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aschemaapp_club/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aschemaapp_club%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Aschemaapp_club%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Aschemaapp_club/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Atags/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Atags%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Atags%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Atags/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:authors",
+      "id": "contains:table%3Aauthors/column%3Atable%253Aauthors%2Femail_address/",
+      "kind": "contains",
+      "to": "column:table%3Aauthors/email_address"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:authors",
+      "id": "contains:table%3Aauthors/column%3Atable%253Aauthors%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Aauthors/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:authors",
+      "id": "contains:table%3Aauthors/column%3Atable%253Aauthors%2Fnickname/",
+      "kind": "contains",
+      "to": "column:table%3Aauthors/nickname"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:authors",
+      "id": "contains:table%3Aauthors/constraint%3Atable%253Aauthors%2Findex%2F%255B%2522nickname%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aauthors/index/%5B%22nickname%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:authors",
+      "id": "contains:table%3Aauthors/constraint%3Atable%253Aauthors%2Findex%2Fauthors_search/",
+      "kind": "contains",
+      "to": "constraint:table%3Aauthors/index/authors_search"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:authors",
+      "id": "contains:table%3Aauthors/constraint%3Atable%253Aauthors%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aauthors/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:authors",
+      "id": "contains:table%3Aauthors/constraint%3Atable%253Aauthors%2Funique%2F%255B%2522email_address%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aauthors/unique/%5B%22email_address%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:club_sponsors",
+      "id": "contains:table%3Aclub_sponsors/column%3Atable%253Aclub_sponsors%2Fauthor_id/",
+      "kind": "contains",
+      "to": "column:table%3Aclub_sponsors/author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:club_sponsors",
+      "id": "contains:table%3Aclub_sponsors/column%3Atable%253Aclub_sponsors%2Fclub_id/",
+      "kind": "contains",
+      "to": "column:table%3Aclub_sponsors/club_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:club_sponsors",
+      "id": "contains:table%3Aclub_sponsors/column%3Atable%253Aclub_sponsors%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Aclub_sponsors/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:club_sponsors",
+      "id": "contains:table%3Aclub_sponsors/constraint%3Atable%253Aclub_sponsors%2Fforeign-key%2F%255B%2522author_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aclub_sponsors/foreign-key/%5B%22author_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:club_sponsors",
+      "id": "contains:table%3Aclub_sponsors/constraint%3Atable%253Aclub_sponsors%2Fforeign-key%2F%255B%2522club_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aclub_sponsors/foreign-key/%5B%22club_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:club_sponsors",
+      "id": "contains:table%3Aclub_sponsors/constraint%3Atable%253Aclub_sponsors%2Findex%2F%255B%2522author_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aclub_sponsors/index/%5B%22author_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:club_sponsors",
+      "id": "contains:table%3Aclub_sponsors/constraint%3Atable%253Aclub_sponsors%2Findex%2F%255B%2522club_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aclub_sponsors/index/%5B%22club_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:club_sponsors",
+      "id": "contains:table%3Aclub_sponsors/constraint%3Atable%253Aclub_sponsors%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aclub_sponsors/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:club_sponsors",
+      "id": "contains:table%3Aclub_sponsors/constraint%3Atable%253Aclub_sponsors%2Funique%2F%255B%2522club_id%2522%252C%2522author_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aclub_sponsors/unique/%5B%22club_id%22%2C%22author_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:entries",
+      "id": "contains:table%3Aentries/column%3Atable%253Aentries%2Famount/",
+      "kind": "contains",
+      "to": "column:table%3Aentries/amount"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:entries",
+      "id": "contains:table%3Aentries/column%3Atable%253Aentries%2Fledger_id/",
+      "kind": "contains",
+      "to": "column:table%3Aentries/ledger_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:entries",
+      "id": "contains:table%3Aentries/column%3Atable%253Aentries%2Fline/",
+      "kind": "contains",
+      "to": "column:table%3Aentries/line"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:entries",
+      "id": "contains:table%3Aentries/constraint%3Atable%253Aentries%2Fforeign-key%2F%255B%2522ledger_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aentries/foreign-key/%5B%22ledger_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:entries",
+      "id": "contains:table%3Aentries/constraint%3Atable%253Aentries%2Findex%2F%255B%2522ledger_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aentries/index/%5B%22ledger_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:entries",
+      "id": "contains:table%3Aentries/constraint%3Atable%253Aentries%2Fprimary-key%2F%255B%2522ledger_id%2522%252C%2522line%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aentries/primary-key/%5B%22ledger_id%22%2C%22line%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:external_records",
+      "id": "contains:table%3Aexternal_records/column%3Atable%253Aexternal_records%2Fcode/",
+      "kind": "contains",
+      "to": "column:table%3Aexternal_records/code"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:external_records",
+      "id": "contains:table%3Aexternal_records/constraint%3Atable%253Aexternal_records%2Fprimary-key%2F%255B%2522code%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aexternal_records/primary-key/%5B%22code%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledgers",
+      "id": "contains:table%3Aledgers/column%3Atable%253Aledgers%2Farchived/",
+      "kind": "contains",
+      "to": "column:table%3Aledgers/archived"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledgers",
+      "id": "contains:table%3Aledgers/column%3Atable%253Aledgers%2Fbalance/",
+      "kind": "contains",
+      "to": "column:table%3Aledgers/balance"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledgers",
+      "id": "contains:table%3Aledgers/column%3Atable%253Aledgers%2Fcode/",
+      "kind": "contains",
+      "to": "column:table%3Aledgers/code"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledgers",
+      "id": "contains:table%3Aledgers/column%3Atable%253Aledgers%2Fdoubled/",
+      "kind": "contains",
+      "to": "column:table%3Aledgers/doubled"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledgers",
+      "id": "contains:table%3Aledgers/column%3Atable%253Aledgers%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Aledgers/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledgers",
+      "id": "contains:table%3Aledgers/column%3Atable%253Aledgers%2Fnote/",
+      "kind": "contains",
+      "to": "column:table%3Aledgers/note"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledgers",
+      "id": "contains:table%3Aledgers/column%3Atable%253Aledgers%2Fopened/",
+      "kind": "contains",
+      "to": "column:table%3Aledgers/opened"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledgers",
+      "id": "contains:table%3Aledgers/column%3Atable%253Aledgers%2Fowner_id/",
+      "kind": "contains",
+      "to": "column:table%3Aledgers/owner_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledgers",
+      "id": "contains:table%3Aledgers/column%3Atable%253Aledgers%2Fparent_id/",
+      "kind": "contains",
+      "to": "column:table%3Aledgers/parent_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledgers",
+      "id": "contains:table%3Aledgers/column%3Atable%253Aledgers%2Frecord_id/",
+      "kind": "contains",
+      "to": "column:table%3Aledgers/record_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledgers",
+      "id": "contains:table%3Aledgers/column%3Atable%253Aledgers%2Ftouched/",
+      "kind": "contains",
+      "to": "column:table%3Aledgers/touched"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledgers",
+      "id": "contains:table%3Aledgers/constraint%3Atable%253Aledgers%2Fcheck%2Fledgers_positive_balance/",
+      "kind": "contains",
+      "to": "constraint:table%3Aledgers/check/ledgers_positive_balance"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledgers",
+      "id": "contains:table%3Aledgers/constraint%3Atable%253Aledgers%2Fforeign-key%2F%255B%2522owner_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aledgers/foreign-key/%5B%22owner_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledgers",
+      "id": "contains:table%3Aledgers/constraint%3Atable%253Aledgers%2Fforeign-key%2F%255B%2522record_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aledgers/foreign-key/%5B%22record_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledgers",
+      "id": "contains:table%3Aledgers/constraint%3Atable%253Aledgers%2Findex%2F%255B%2522archived%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aledgers/index/%5B%22archived%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledgers",
+      "id": "contains:table%3Aledgers/constraint%3Atable%253Aledgers%2Findex%2F%255B%2522parent_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aledgers/index/%5B%22parent_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledgers",
+      "id": "contains:table%3Aledgers/constraint%3Atable%253Aledgers%2Findex%2F%255B%2522record_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aledgers/index/%5B%22record_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledgers",
+      "id": "contains:table%3Aledgers/constraint%3Atable%253Aledgers%2Findex%2Fledgers_code_lower/",
+      "kind": "contains",
+      "to": "constraint:table%3Aledgers/index/ledgers_code_lower"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledgers",
+      "id": "contains:table%3Aledgers/constraint%3Atable%253Aledgers%2Findex%2Fledgers_recent/",
+      "kind": "contains",
+      "to": "constraint:table%3Aledgers/index/ledgers_recent"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledgers",
+      "id": "contains:table%3Aledgers/constraint%3Atable%253Aledgers%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aledgers/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledgers",
+      "id": "contains:table%3Aledgers/constraint%3Atable%253Aledgers%2Frelation%2F%255B%2522parent_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aledgers/relation/%5B%22parent_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledgers",
+      "id": "contains:table%3Aledgers/constraint%3Atable%253Aledgers%2Funique%2F%255B%2522code%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aledgers/unique/%5B%22code%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledgers",
+      "id": "contains:table%3Aledgers/constraint%3Atable%253Aledgers%2Funique%2F%255B%2522owner_id%2522%252C%2522code%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aledgers/unique/%5B%22owner_id%22%2C%22code%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledgers",
+      "id": "contains:table%3Aledgers/constraint%3Atable%253Aledgers%2Funique%2F%255B%2522owner_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aledgers/unique/%5B%22owner_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledgers",
+      "id": "contains:table%3Aledgers/constraint%3Atable%253Aledgers%2Funique%2Fledgers_live_record/",
+      "kind": "contains",
+      "to": "constraint:table%3Aledgers/unique/ledgers_live_record"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:memberships",
+      "id": "contains:table%3Amemberships/column%3Atable%253Amemberships%2Fauthor_id/",
+      "kind": "contains",
+      "to": "column:table%3Amemberships/author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:memberships",
+      "id": "contains:table%3Amemberships/column%3Atable%253Amemberships%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Amemberships/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:memberships",
+      "id": "contains:table%3Amemberships/column%3Atable%253Amemberships%2Fsince/",
+      "kind": "contains",
+      "to": "column:table%3Amemberships/since"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:memberships",
+      "id": "contains:table%3Amemberships/column%3Atable%253Amemberships%2Ftag_id/",
+      "kind": "contains",
+      "to": "column:table%3Amemberships/tag_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:memberships",
+      "id": "contains:table%3Amemberships/constraint%3Atable%253Amemberships%2Fforeign-key%2F%255B%2522author_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Amemberships/foreign-key/%5B%22author_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:memberships",
+      "id": "contains:table%3Amemberships/constraint%3Atable%253Amemberships%2Fforeign-key%2F%255B%2522tag_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Amemberships/foreign-key/%5B%22tag_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:memberships",
+      "id": "contains:table%3Amemberships/constraint%3Atable%253Amemberships%2Findex%2F%255B%2522author_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Amemberships/index/%5B%22author_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:memberships",
+      "id": "contains:table%3Amemberships/constraint%3Atable%253Amemberships%2Findex%2F%255B%2522tag_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Amemberships/index/%5B%22tag_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:memberships",
+      "id": "contains:table%3Amemberships/constraint%3Atable%253Amemberships%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Amemberships/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:posts",
+      "id": "contains:table%3Aposts/column%3Atable%253Aposts%2Fauthor_id/",
+      "kind": "contains",
+      "to": "column:table%3Aposts/author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:posts",
+      "id": "contains:table%3Aposts/column%3Atable%253Aposts%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Aposts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:posts",
+      "id": "contains:table%3Aposts/column%3Atable%253Aposts%2Frating/",
+      "kind": "contains",
+      "to": "column:table%3Aposts/rating"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:posts",
+      "id": "contains:table%3Aposts/column%3Atable%253Aposts%2Ftitle/",
+      "kind": "contains",
+      "to": "column:table%3Aposts/title"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:posts",
+      "id": "contains:table%3Aposts/constraint%3Atable%253Aposts%2Fcheck%2Fposts_positive_rating/",
+      "kind": "contains",
+      "to": "constraint:table%3Aposts/check/posts_positive_rating"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:posts",
+      "id": "contains:table%3Aposts/constraint%3Atable%253Aposts%2Fforeign-key%2F%255B%2522author_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aposts/foreign-key/%5B%22author_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:posts",
+      "id": "contains:table%3Aposts/constraint%3Atable%253Aposts%2Findex%2F%255B%2522author_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aposts/index/%5B%22author_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:posts",
+      "id": "contains:table%3Aposts/constraint%3Atable%253Aposts%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aposts/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:posts",
+      "id": "contains:table%3Aposts/constraint%3Atable%253Aposts%2Funique%2Fposts_author_title/",
+      "kind": "contains",
+      "to": "constraint:table%3Aposts/unique/posts_author_title"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:posts_tags",
+      "id": "contains:table%3Aposts_tags/column%3Atable%253Aposts_tags%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Aposts_tags/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:posts_tags",
+      "id": "contains:table%3Aposts_tags/column%3Atable%253Aposts_tags%2Fpost_id/",
+      "kind": "contains",
+      "to": "column:table%3Aposts_tags/post_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:posts_tags",
+      "id": "contains:table%3Aposts_tags/column%3Atable%253Aposts_tags%2Ftag_id/",
+      "kind": "contains",
+      "to": "column:table%3Aposts_tags/tag_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:posts_tags",
+      "id": "contains:table%3Aposts_tags/constraint%3Atable%253Aposts_tags%2Fforeign-key%2F%255B%2522post_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aposts_tags/foreign-key/%5B%22post_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:posts_tags",
+      "id": "contains:table%3Aposts_tags/constraint%3Atable%253Aposts_tags%2Fforeign-key%2F%255B%2522tag_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aposts_tags/foreign-key/%5B%22tag_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:posts_tags",
+      "id": "contains:table%3Aposts_tags/constraint%3Atable%253Aposts_tags%2Findex%2F%255B%2522post_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aposts_tags/index/%5B%22post_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:posts_tags",
+      "id": "contains:table%3Aposts_tags/constraint%3Atable%253Aposts_tags%2Findex%2F%255B%2522tag_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aposts_tags/index/%5B%22tag_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:posts_tags",
+      "id": "contains:table%3Aposts_tags/constraint%3Atable%253Aposts_tags%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aposts_tags/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:posts_tags",
+      "id": "contains:table%3Aposts_tags/constraint%3Atable%253Aposts_tags%2Funique%2F%255B%2522post_id%2522%252C%2522tag_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aposts_tags/unique/%5B%22post_id%22%2C%22tag_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:schemaapp_club",
+      "id": "contains:table%3Aschemaapp_club/column%3Atable%253Aschemaapp_club%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Aschemaapp_club/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:schemaapp_club",
+      "id": "contains:table%3Aschemaapp_club/column%3Atable%253Aschemaapp_club%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3Aschemaapp_club/name"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:schemaapp_club",
+      "id": "contains:table%3Aschemaapp_club/constraint%3Atable%253Aschemaapp_club%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aschemaapp_club/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:tags",
+      "id": "contains:table%3Atags/column%3Atable%253Atags%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Atags/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:tags",
+      "id": "contains:table%3Atags/column%3Atable%253Atags%2Flabel/",
+      "kind": "contains",
+      "to": "column:table%3Atags/label"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:tags",
+      "id": "contains:table%3Atags/constraint%3Atable%253Atags%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Atags/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "column:table%3Aclub_sponsors/author_id",
+      "id": "foreign-key:column%3Atable%253Aclub_sponsors%2Fauthor_id/column%3Atable%253Aauthors%2Fid/constraint%3Atable%253Aclub_sponsors%2Fforeign-key%2F%255B%2522author_id%2522%255D",
+      "kind": "foreign-key",
+      "to": "column:table%3Aauthors/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "column:table%3Aclub_sponsors/club_id",
+      "id": "foreign-key:column%3Atable%253Aclub_sponsors%2Fclub_id/column%3Atable%253Aschemaapp_club%2Fid/constraint%3Atable%253Aclub_sponsors%2Fforeign-key%2F%255B%2522club_id%2522%255D",
+      "kind": "foreign-key",
+      "to": "column:table%3Aschemaapp_club/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "column:table%3Aentries/ledger_id",
+      "id": "foreign-key:column%3Atable%253Aentries%2Fledger_id/column%3Atable%253Aledgers%2Fid/constraint%3Atable%253Aentries%2Fforeign-key%2F%255B%2522ledger_id%2522%255D",
+      "kind": "foreign-key",
+      "to": "column:table%3Aledgers/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "column:table%3Aledgers/owner_id",
+      "id": "foreign-key:column%3Atable%253Aledgers%2Fowner_id/column%3Atable%253Aauthors%2Fid/constraint%3Atable%253Aledgers%2Fforeign-key%2F%255B%2522owner_id%2522%255D",
+      "kind": "foreign-key",
+      "to": "column:table%3Aauthors/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "column:table%3Aledgers/record_id",
+      "id": "foreign-key:column%3Atable%253Aledgers%2Frecord_id/column%3Atable%253Aexternal_records%2Fcode/constraint%3Atable%253Aledgers%2Fforeign-key%2F%255B%2522record_id%2522%255D",
+      "kind": "foreign-key",
+      "to": "column:table%3Aexternal_records/code"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "column:table%3Amemberships/author_id",
+      "id": "foreign-key:column%3Atable%253Amemberships%2Fauthor_id/column%3Atable%253Aauthors%2Fid/constraint%3Atable%253Amemberships%2Fforeign-key%2F%255B%2522author_id%2522%255D",
+      "kind": "foreign-key",
+      "to": "column:table%3Aauthors/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "column:table%3Amemberships/tag_id",
+      "id": "foreign-key:column%3Atable%253Amemberships%2Ftag_id/column%3Atable%253Atags%2Fid/constraint%3Atable%253Amemberships%2Fforeign-key%2F%255B%2522tag_id%2522%255D",
+      "kind": "foreign-key",
+      "to": "column:table%3Atags/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "column:table%3Aposts/author_id",
+      "id": "foreign-key:column%3Atable%253Aposts%2Fauthor_id/column%3Atable%253Aauthors%2Fid/constraint%3Atable%253Aposts%2Fforeign-key%2F%255B%2522author_id%2522%255D",
+      "kind": "foreign-key",
+      "to": "column:table%3Aauthors/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "column:table%3Aposts_tags/post_id",
+      "id": "foreign-key:column%3Atable%253Aposts_tags%2Fpost_id/column%3Atable%253Aposts%2Fid/constraint%3Atable%253Aposts_tags%2Fforeign-key%2F%255B%2522post_id%2522%255D",
+      "kind": "foreign-key",
+      "to": "column:table%3Aposts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "column:table%3Aposts_tags/tag_id",
+      "id": "foreign-key:column%3Atable%253Aposts_tags%2Ftag_id/column%3Atable%253Atags%2Fid/constraint%3Atable%253Aposts_tags%2Fforeign-key%2F%255B%2522tag_id%2522%255D",
+      "kind": "foreign-key",
+      "to": "column:table%3Atags/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aclub_sponsors/foreign-key/%5B%22author_id%22%5D",
+      "id": "references:constraint%3Atable%253Aclub_sponsors%2Fforeign-key%2F%255B%2522author_id%2522%255D/table%3Aauthors/",
+      "kind": "references",
+      "to": "table:authors"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aclub_sponsors/foreign-key/%5B%22club_id%22%5D",
+      "id": "references:constraint%3Atable%253Aclub_sponsors%2Fforeign-key%2F%255B%2522club_id%2522%255D/table%3Aschemaapp_club/",
+      "kind": "references",
+      "to": "table:schemaapp_club"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aentries/foreign-key/%5B%22ledger_id%22%5D",
+      "id": "references:constraint%3Atable%253Aentries%2Fforeign-key%2F%255B%2522ledger_id%2522%255D/table%3Aledgers/",
+      "kind": "references",
+      "to": "table:ledgers"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aledgers/foreign-key/%5B%22owner_id%22%5D",
+      "id": "references:constraint%3Atable%253Aledgers%2Fforeign-key%2F%255B%2522owner_id%2522%255D/table%3Aauthors/",
+      "kind": "references",
+      "to": "table:authors"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aledgers/foreign-key/%5B%22record_id%22%5D",
+      "id": "references:constraint%3Atable%253Aledgers%2Fforeign-key%2F%255B%2522record_id%2522%255D/table%3Aexternal_records/",
+      "kind": "references",
+      "to": "table:external_records"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aledgers/relation/%5B%22parent_id%22%5D",
+      "id": "references:constraint%3Atable%253Aledgers%2Frelation%2F%255B%2522parent_id%2522%255D/table%3Aledgers/",
+      "kind": "references",
+      "to": "table:ledgers"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Amemberships/foreign-key/%5B%22author_id%22%5D",
+      "id": "references:constraint%3Atable%253Amemberships%2Fforeign-key%2F%255B%2522author_id%2522%255D/table%3Aauthors/",
+      "kind": "references",
+      "to": "table:authors"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Amemberships/foreign-key/%5B%22tag_id%22%5D",
+      "id": "references:constraint%3Atable%253Amemberships%2Fforeign-key%2F%255B%2522tag_id%2522%255D/table%3Atags/",
+      "kind": "references",
+      "to": "table:tags"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aposts/foreign-key/%5B%22author_id%22%5D",
+      "id": "references:constraint%3Atable%253Aposts%2Fforeign-key%2F%255B%2522author_id%2522%255D/table%3Aauthors/",
+      "kind": "references",
+      "to": "table:authors"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aposts_tags/foreign-key/%5B%22post_id%22%5D",
+      "id": "references:constraint%3Atable%253Aposts_tags%2Fforeign-key%2F%255B%2522post_id%2522%255D/table%3Aposts/",
+      "kind": "references",
+      "to": "table:posts"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aposts_tags/foreign-key/%5B%22tag_id%22%5D",
+      "id": "references:constraint%3Atable%253Aposts_tags%2Fforeign-key%2F%255B%2522tag_id%2522%255D/table%3Atags/",
+      "kind": "references",
+      "to": "table:tags"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "column:table%3Aledgers/parent_id",
+      "id": "relation:column%3Atable%253Aledgers%2Fparent_id/column%3Atable%253Aledgers%2Fid/constraint%3Atable%253Aledgers%2Frelation%2F%255B%2522parent_id%2522%255D",
+      "kind": "relation",
+      "to": "column:table%3Aledgers/id"
+    }
+  ],
+  "schema": "database/v0"
+}

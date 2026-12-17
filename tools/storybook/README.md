@@ -32,7 +32,7 @@ files reload live.
 | Default UI / Comparison explorer, Projection view | The prebuilt views in every comparison mode and view, one extraction, a custom comparator file, renderer controls, annotations with the detail card and its consumer slot, an unavailable renderer, notices and the phone viewport |
 | Default UI / Renderers | Every renderer bundle on its scenarios; the `scenario` control offers the package's others |
 | Default UI / Building blocks, Components | `TableView`, `TextView`, `DetailCard` (in the custom toolbar composition), `ComparisonModeControl`, `RendererControls`, and the scoped shadcn components |
-| Default UI / Icons, VS Code UI / Icons | Every SDK icon by meaning, badges then the others, drawn by the renderer kit at 14 to 64px, in a card's status and the summary bar, in the host's real themes; **In the renderers** shows them beside the renderers' own words |
+| Default UI / Icons, VS Code UI / Icons | Every SDK icon by meaning, badges then the others, drawn by the renderer kit at 14 to 64px, in a card's status and the summary bar, in the host's real themes; **Variants** draws every SDK-drawn icon filled, outline and bare; **In the renderers** shows them beside the renderers' own words |
 | Renderer kit / … | The renderer kit's components as a renderer frame draws them, in the default theme light and dark: in the diff and in each held pane of side by side (`src/kit-panels.tsx`); the kit's stylesheet is in the page only while one is shown |
 | Core / Projection stage | `useProjection` and `ProjectionStage` with a host's own plain controls |
 | Core / Custom host | A whole custom UI on the core alone, with plain elements and no UI package: the view model (`useViewChoice`, `viewControls`, `scopeChoice`), playback (`playButton`, the Space shortcut), roving choice, a table of `visibleRows` and the summary's filter toggles |
@@ -61,9 +61,11 @@ stories open at the phone size.
   reads the renderers' own word tables (`stories/icon-uses.ts`); add a
   renderer's there when it draws icons with words of its own.
   `browser/icons.spec.ts` checks every icon draws from its token, a badge as its
-  disc with the glyph cut out. The kit's stylesheet is in the page only while an
-  icon story is shown (`src/icon-styles.tsx`); the suite checks a story shown
-  after one renders as before.
+  disc with the glyph cut out (bare in the summary bar), and that the Variants
+  story draws every icon in `variantIconNames` in each of `iconVariants`. The
+  kit's stylesheet is in the page only while an icon story is shown
+  (`src/icon-styles.tsx`); the suite checks a story shown after one renders as
+  before.
 - `browser/smoke.spec.ts` renders every story in Chromium (light, dark and a
   phone) and WebKit and fails on any console error, page error, comparison
   failure or renderer failure.

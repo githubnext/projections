@@ -14,6 +14,7 @@ export {
   stepHoldShare,
   stepHolds,
   stepProgress,
+  takesTime,
   timelineSlots,
 } from '@githubnext/projections-renderer-sdk/presentation'
 export type {ScheduledStep} from '@githubnext/projections-renderer-sdk/presentation'

@@ -1,4 +1,4 @@
-import type {ColorMode} from '@githubnext/projections-renderer-sdk/protocol'
+import type {ColorMode, RendererMedium} from '@githubnext/projections-renderer-sdk/protocol'
 import {hostTheme, systemColorMode} from '../theme.js'
 import type {Memos} from './memo.js'
 import type {ProjectionOptions} from './types.js'
@@ -7,6 +7,11 @@ const noop = () => undefined
 
 export function locale(): string {
   return typeof navigator === 'undefined' ? 'en' : navigator.language || 'en'
+}
+
+/** The medium the view is drawn for (`ProjectionOptions.medium`): interactive unless the host says static. */
+export function mediumOf(options: ProjectionOptions): RendererMedium {
+  return options.medium ?? 'interactive'
 }
 
 /** The person's preferences the host follows: a dark color scheme, and reduced motion. */

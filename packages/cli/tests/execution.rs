@@ -521,6 +521,121 @@ fn a_verified_ci_artifact_supplies_a_commit_without_running_anything() {
 }
 
 #[test]
+fn artifact_batches_distinguish_absent_projections_from_unverified_ones() {
+    use projections_cli::runtime::DefinitionSource;
+    let repository = Repository::new("");
+    let before = git(repository.path(), &["rev-parse", "HEAD"]);
+    fs::write(repository.path().join("file.txt"), "second").unwrap();
+    let after = commit(repository.path());
+    let probe = repository.runner().show("probe", &before, None).unwrap();
+    let files = repository.runner().show("files", &after, None).unwrap();
+    let base = tempfile::tempdir().unwrap();
+    let head = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let runner = || Runner::new(outside.path().into(), false).with_artifacts(vec![base.path().into(), head.path().into()], false);
+    artifact_of(base.path(), &[("probe", &probe)], 1);
+    artifact_of(head.path(), &[("files", &files)], 1);
+    let batch = runner().compare_all(&before, &after, &[], DefinitionSource::Base).unwrap();
+    assert_eq!(batch["results"][0]["status"], "head-only", "{batch}");
+    let batch = runner().compare_all(&before, &after, &[], DefinitionSource::Head).unwrap();
+    assert_eq!(batch["results"][1]["status"], "base-only", "{batch}");
+
+    // The first document belongs to the base; the second is from the wrong commit.
+    artifact_of(base.path(), &[("probe", &probe), ("files", &files)], 2);
+    let file = base.path().join("projections.artifact.json");
+    let mut manifest: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    manifest["comparators"] = json!([]);
+    fs::write(file, serde_json::to_vec(&manifest).unwrap()).unwrap();
+    let batch = runner().compare_all(&before, &after, &[], DefinitionSource::Base).unwrap();
+    assert_eq!(batch["results"][0]["status"], "error", "{batch}");
+    let batch = runner().compare_all(&before, &after, &[], DefinitionSource::Head).unwrap();
+    assert_eq!(batch["results"][1]["status"], "base-only", "{batch}");
+}
+
+#[test]
+fn ci_artifact_comparators_come_from_the_definition_commit_or_its_verified_copy() {
+    let repository = Repository::new("");
+    let path = "teams.comparator.yaml";
+    let rules = b"format: projections.comparator\nversion: 0\ndescription: Compare teams.\n";
+    let definition = repository.path().join(".projections/probe.json");
+    let mut value: Value = serde_json::from_slice(&fs::read(&definition).unwrap()).unwrap();
+    value["comparator"] = json!(path);
+    fs::write(definition, serde_json::to_vec(&value).unwrap()).unwrap();
+    fs::write(repository.path().join(path), rules).unwrap();
+    let before = commit(repository.path());
+    fs::write(repository.path().join("file.txt"), "second").unwrap();
+    let after = commit(repository.path());
+    let pack = |revision: &str, original: &[u8], copy: &[u8]| {
+        let directory = tempfile::tempdir().unwrap();
+        let batch = repository.runner().show_all(revision, &["probe".into()]).unwrap();
+        let result = &batch["results"][0];
+        assert_eq!(
+            result["comparator"],
+            json!({"path":path,"rules":projections_cli::artifact::base64(original)}),
+            "{batch}"
+        );
+        artifact_of(directory.path(), &[("probe", &result["extraction"])], 2);
+        let file = directory.path().join("projections.artifact.json");
+        let mut manifest: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+        let digest = projections_cli::artifact::byte_sha256(copy);
+        manifest["comparators"] = json!([{"path":path,"sha256":digest,"bytes":copy.len()}]);
+        manifest["projections"][0]["comparator"] = json!(path);
+        fs::write(file, serde_json::to_vec(&manifest).unwrap()).unwrap();
+        fs::create_dir(directory.path().join("comparators")).unwrap();
+        fs::write(directory.path().join(format!("comparators/{digest}.yaml")), copy).unwrap();
+        directory
+    };
+    let base = pack(&before, rules, rules);
+    let head = pack(&after, rules, rules);
+    let imports = vec![base.path().to_owned(), head.path().to_owned()];
+    let expected = repository
+        .runner()
+        .with_artifacts(imports.clone(), false)
+        .compare("probe", &before, &after)
+        .unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let offline = || {
+        Runner::new(outside.path().into(), false)
+            .with_artifacts(imports.clone(), false)
+            .compare("probe", &before, &after)
+    };
+    let saved = offline().unwrap();
+    assert_eq!(saved["comparator"], expected["comparator"]);
+    assert_eq!(saved["before"]["provenance"]["execution"]["source"], "ci");
+    let edited = b"format: projections.comparator\nversion: 0\ndescription: Changed rules.\n";
+    fs::write(repository.path().join(path), edited).unwrap();
+    let revision = commit(repository.path());
+    let changed = pack(&revision, edited, edited);
+    let imported = Runner::new(outside.path().into(), false).with_artifacts(vec![base.path().into(), changed.path().into()], false);
+    let judged = imported.compare("probe", &before, &revision).unwrap();
+    assert_eq!(judged["comparator"], expected["comparator"]);
+    assert!(judged["notices"].to_string().contains("changes the comparator"));
+    let other = pack(&before, rules, b"other");
+    let mismatch = repository
+        .runner()
+        .with_artifacts(vec![other.path().into(), head.path().into()], false)
+        .compare("probe", &before, &after)
+        .unwrap_err();
+    assert!(format!("{mismatch:#}").contains("disagrees"), "{mismatch:#}");
+    let copy = base
+        .path()
+        .join(format!("comparators/{}.yaml", projections_cli::artifact::byte_sha256(rules)));
+    fs::write(&copy, b"tampered").unwrap();
+    assert!(format!("{:#}", offline().unwrap_err()).contains("doesn't match"));
+    fs::remove_file(copy).unwrap();
+    assert!(offline().is_err());
+    #[cfg(unix)]
+    {
+        fs::remove_file(repository.path().join(path)).unwrap();
+        std::os::unix::fs::symlink("file.txt", repository.path().join(path)).unwrap();
+        let linked = commit(repository.path());
+        let batch = repository.runner().show_all(&linked, &["probe".into()]).unwrap();
+        assert_eq!(batch["results"][0]["status"], "error", "{batch}");
+        assert!(batch["results"][0].get("comparator").is_none());
+    }
+}
+
+#[test]
 fn ci_artifacts_of_every_version_the_contract_reads_are_reused_and_others_are_refused() {
     let repository = Repository::new("");
     let first = git(repository.path(), &["rev-parse", "HEAD"]);
@@ -543,7 +658,7 @@ fn ci_artifacts_of_every_version_the_contract_reads_are_reused_and_others_are_re
 
     // A version this CLI doesn't read is refused, never guessed at.
     let future = tempfile::tempdir().unwrap();
-    artifact_of(future.path(), &[("probe", &extracted)], 2);
+    artifact_of(future.path(), &[("probe", &extracted)], 3);
     let error = format!("{:#}", show(future.path()).unwrap_err());
     assert!(
         error.contains("not a projections.artifact manifest of a version this CLI reads"),

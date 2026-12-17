@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
@@ -84,4 +85,11 @@ func ReadOptions(request *extractor.Request) (Options, error) {
 
 func flagChecksError() error {
 	return fmt.Errorf("inputs.flagChecks must be a list of function names, such as [\"internal/flags.(*Flags).Enabled\"]")
+}
+
+// own is options with slices of their own, for a composition to change without changing what the extraction loads.
+func (o Options) own() Options {
+	o.Patterns = slices.Clone(o.Patterns)
+	o.FlagChecks = slices.Clone(o.FlagChecks)
+	return o
 }

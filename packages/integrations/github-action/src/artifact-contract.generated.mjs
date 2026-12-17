@@ -7,8 +7,8 @@
 export const artifactContract = {
   manifest: 'projections.artifact.json',
   projectionId: '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$',
-  version: 1,
-  versions: [0, 1],
+  version: 2,
+  versions: [0, 1, 2],
   layouts: {
     0: {
       extraction: {prefix: 'projections/', suffix: '.json'},
@@ -18,17 +18,22 @@ export const artifactContract = {
       extraction: {prefix: 'projections/', suffix: '.json'},
       verification: {prefix: 'verifications/', suffix: '.json'},
     },
+    2: {
+      extraction: {prefix: 'projections/', suffix: '.json'},
+      verification: {prefix: 'verifications/', suffix: '.json'},
+    },
   },
+  comparator: {prefix: 'comparators/', suffix: '.yaml', maxBytes: 1048576, maxPathLength: 1024, since: 2},
   profiles: {
     writer: {
       projections: 60,
-      files: 121,
+      files: 181,
       manifestBytes: 1048576,
       documentBytes: {extraction: 335544320, verification: 33554432},
     },
     cliImport: {
       projections: 60,
-      files: 121,
+      files: 181,
       manifestBytes: 1048576,
       documentBytes: {extraction: 335544320, verification: 33554432},
     },

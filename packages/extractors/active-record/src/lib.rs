@@ -425,6 +425,7 @@ pub fn extract_sources(files: &[(String, String)], inflections: &Inflections) ->
 /// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`]. With
 /// `inputs.snapshot`, it is the pre-exported schema, read without parsing.
 pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
+    passes.check()?;
     let definition = cx.definition();
     if definition["inputs"].get("snapshot").is_some() {
         return pre_exported_schema(cx, definition);

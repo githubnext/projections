@@ -1,0 +1,865 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "varchar(40)",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": 40,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:audit",
+        "tablespace": null,
+        "type": "CharField",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "ledger.AuditEntry"
+        }
+      ],
+      "id": "column:table%3Aaudit/action",
+      "kind": "column",
+      "label": "action"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": true,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "integer",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": true,
+        "scale": null,
+        "table": "table:audit",
+        "tablespace": null,
+        "type": "BigAutoField",
+        "unique": true
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "ledger.AuditEntry"
+        }
+      ],
+      "id": "column:table%3Aaudit/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "bigint",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": true,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:audit",
+        "tablespace": null,
+        "type": "ForeignKey",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "ledger.AuditEntry"
+        }
+      ],
+      "id": "column:table%3Aaudit/invoice_id",
+      "kind": "column",
+      "label": "invoice_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "datetime",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": true,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:ledger_accounts",
+        "tablespace": null,
+        "type": "DateTimeField",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "ledger.Account"
+        }
+      ],
+      "id": "column:table%3Aledger_accounts/deleted_at",
+      "kind": "column",
+      "label": "deleted_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": true,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "integer",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": true,
+        "scale": null,
+        "table": "table:ledger_accounts",
+        "tablespace": null,
+        "type": "BigAutoField",
+        "unique": true
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "ledger.Account"
+        }
+      ],
+      "id": "column:table%3Aledger_accounts/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "varchar(120)",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": 120,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:ledger_accounts",
+        "tablespace": null,
+        "type": "CharField",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "ledger.Account"
+        }
+      ],
+      "id": "column:table%3Aledger_accounts/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "text",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:ledger_accounts",
+        "tablespace": null,
+        "type": "TextField",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "ledger.Account"
+        }
+      ],
+      "id": "column:table%3Aledger_accounts/tax_id",
+      "kind": "column",
+      "label": "tax_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "bigint",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:ledger_invoice",
+        "tablespace": null,
+        "type": "ForeignKey",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "ledger.Invoice"
+        }
+      ],
+      "id": "column:table%3Aledger_invoice/account_id",
+      "kind": "column",
+      "label": "account_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "datetime",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": true,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:ledger_invoice",
+        "tablespace": null,
+        "type": "DateTimeField",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "ledger.Invoice"
+        }
+      ],
+      "id": "column:table%3Aledger_invoice/deleted_at",
+      "kind": "column",
+      "label": "deleted_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": true,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "integer",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": true,
+        "scale": null,
+        "table": "table:ledger_invoice",
+        "tablespace": null,
+        "type": "BigAutoField",
+        "unique": true
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "ledger.Invoice"
+        }
+      ],
+      "id": "column:table%3Aledger_invoice/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "text",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:ledger_invoice",
+        "tablespace": null,
+        "type": "TextField",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "ledger.Invoice"
+        }
+      ],
+      "id": "column:table%3Aledger_invoice/memo",
+      "kind": "column",
+      "label": "memo"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "decimal",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": 12,
+        "primaryKey": false,
+        "scale": 2,
+        "table": "table:ledger_invoice",
+        "tablespace": null,
+        "type": "DecimalField",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "ledger.Invoice"
+        }
+      ],
+      "id": "column:table%3Aledger_invoice/total",
+      "kind": "column",
+      "label": "total"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "invoice_id"
+        ],
+        "databaseConstraint": true,
+        "databaseName": null,
+        "onDelete": {
+          "callable": "django.db.models.deletion.SET_NULL"
+        },
+        "references": [
+          "id"
+        ],
+        "table": "table:audit",
+        "target": "table:ledger_invoice",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "ledger.AuditEntry"
+        }
+      ],
+      "id": "constraint:table%3Aaudit/foreign-key/%5B%22invoice_id%22%5D",
+      "kind": "constraint",
+      "label": "foreign-key (invoice_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "invoice_id"
+        ],
+        "databaseName": null,
+        "table": "table:audit",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "ledger.AuditEntry"
+        }
+      ],
+      "id": "constraint:table%3Aaudit/index/%5B%22invoice_id%22%5D",
+      "kind": "constraint",
+      "label": "index (invoice_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:audit",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "ledger.AuditEntry"
+        }
+      ],
+      "id": "constraint:table%3Aaudit/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:ledger_accounts",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "ledger.Account"
+        }
+      ],
+      "id": "constraint:table%3Aledger_accounts/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "account_id"
+        ],
+        "databaseConstraint": true,
+        "databaseName": null,
+        "onDelete": {
+          "callable": "django.db.models.deletion.PROTECT"
+        },
+        "references": [
+          "id"
+        ],
+        "table": "table:ledger_invoice",
+        "target": "table:ledger_accounts",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "ledger.Invoice"
+        }
+      ],
+      "id": "constraint:table%3Aledger_invoice/foreign-key/%5B%22account_id%22%5D",
+      "kind": "constraint",
+      "label": "foreign-key (account_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "account_id"
+        ],
+        "databaseName": null,
+        "table": "table:ledger_invoice",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "ledger.Invoice"
+        }
+      ],
+      "id": "constraint:table%3Aledger_invoice/index/%5B%22account_id%22%5D",
+      "kind": "constraint",
+      "label": "index (account_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:ledger_invoice",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "ledger.Invoice"
+        }
+      ],
+      "id": "constraint:table%3Aledger_invoice/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "comment": null,
+        "managed": true,
+        "tablespace": null
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "ledger.AuditEntry"
+        }
+      ],
+      "id": "table:audit",
+      "kind": "table",
+      "label": "audit"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "comment": null,
+        "managed": true,
+        "tablespace": null
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "ledger.Account"
+        }
+      ],
+      "id": "table:ledger_accounts",
+      "kind": "table",
+      "label": "ledger_accounts"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "comment": null,
+        "managed": true,
+        "tablespace": null
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "ledger.Invoice"
+        }
+      ],
+      "id": "table:ledger_invoice",
+      "kind": "table",
+      "label": "ledger_invoice"
+    }
+  ],
+  "metadata": {
+    "authority": "django.setup / apps.get_models / Model._meta",
+    "backend": "django.db.backends.sqlite3",
+    "framework": "django",
+    "frameworkVersion": "<django>",
+    "limitations": [
+      "Desired initialized model registry, not live database state or migration history; no SQL is executed.",
+      "ORM connection/cursor access is blocked, including startup hooks. Trusted repository code can still perform arbitrary non-ORM side effects.",
+      "Abstract/proxy/swapped models have no separate table; unmanaged and auto-created many-to-many tables are included.",
+      "Database types are backend field metadata; routers, backend feature support, generated SQL names, and migration-only objects are not inferred.",
+      "onDelete describes Django ORM behavior, not a database ON DELETE action. Defaults are serialized, never evaluated.",
+      "Constraint expressions use Django deconstruction, retaining framework field references; values with no stable serialization are recorded as null, never as a memory-address repr."
+    ],
+    "pythonVersion": "<python>",
+    "settings": "settings"
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aaudit/foreign-key/%5B%22invoice_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aaudit%2Fforeign-key%2F%255B%2522invoice_id%2522%255D/column%3Atable%253Aaudit%2Finvoice_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aaudit/invoice_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aaudit/index/%5B%22invoice_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aaudit%2Findex%2F%255B%2522invoice_id%2522%255D/column%3Atable%253Aaudit%2Finvoice_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aaudit/invoice_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aaudit/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aaudit%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Aaudit%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Aaudit/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aledger_accounts/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aledger_accounts%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Aledger_accounts%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Aledger_accounts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aledger_invoice/foreign-key/%5B%22account_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aledger_invoice%2Fforeign-key%2F%255B%2522account_id%2522%255D/column%3Atable%253Aledger_invoice%2Faccount_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aledger_invoice/account_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aledger_invoice/index/%5B%22account_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aledger_invoice%2Findex%2F%255B%2522account_id%2522%255D/column%3Atable%253Aledger_invoice%2Faccount_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aledger_invoice/account_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aledger_invoice/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aledger_invoice%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Aledger_invoice%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Aledger_invoice/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:audit",
+      "id": "contains:table%3Aaudit/column%3Atable%253Aaudit%2Faction/",
+      "kind": "contains",
+      "to": "column:table%3Aaudit/action"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:audit",
+      "id": "contains:table%3Aaudit/column%3Atable%253Aaudit%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Aaudit/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:audit",
+      "id": "contains:table%3Aaudit/column%3Atable%253Aaudit%2Finvoice_id/",
+      "kind": "contains",
+      "to": "column:table%3Aaudit/invoice_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:audit",
+      "id": "contains:table%3Aaudit/constraint%3Atable%253Aaudit%2Fforeign-key%2F%255B%2522invoice_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aaudit/foreign-key/%5B%22invoice_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:audit",
+      "id": "contains:table%3Aaudit/constraint%3Atable%253Aaudit%2Findex%2F%255B%2522invoice_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aaudit/index/%5B%22invoice_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:audit",
+      "id": "contains:table%3Aaudit/constraint%3Atable%253Aaudit%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aaudit/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledger_accounts",
+      "id": "contains:table%3Aledger_accounts/column%3Atable%253Aledger_accounts%2Fdeleted_at/",
+      "kind": "contains",
+      "to": "column:table%3Aledger_accounts/deleted_at"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledger_accounts",
+      "id": "contains:table%3Aledger_accounts/column%3Atable%253Aledger_accounts%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Aledger_accounts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledger_accounts",
+      "id": "contains:table%3Aledger_accounts/column%3Atable%253Aledger_accounts%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3Aledger_accounts/name"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledger_accounts",
+      "id": "contains:table%3Aledger_accounts/column%3Atable%253Aledger_accounts%2Ftax_id/",
+      "kind": "contains",
+      "to": "column:table%3Aledger_accounts/tax_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledger_accounts",
+      "id": "contains:table%3Aledger_accounts/constraint%3Atable%253Aledger_accounts%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aledger_accounts/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledger_invoice",
+      "id": "contains:table%3Aledger_invoice/column%3Atable%253Aledger_invoice%2Faccount_id/",
+      "kind": "contains",
+      "to": "column:table%3Aledger_invoice/account_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledger_invoice",
+      "id": "contains:table%3Aledger_invoice/column%3Atable%253Aledger_invoice%2Fdeleted_at/",
+      "kind": "contains",
+      "to": "column:table%3Aledger_invoice/deleted_at"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledger_invoice",
+      "id": "contains:table%3Aledger_invoice/column%3Atable%253Aledger_invoice%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Aledger_invoice/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledger_invoice",
+      "id": "contains:table%3Aledger_invoice/column%3Atable%253Aledger_invoice%2Fmemo/",
+      "kind": "contains",
+      "to": "column:table%3Aledger_invoice/memo"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledger_invoice",
+      "id": "contains:table%3Aledger_invoice/column%3Atable%253Aledger_invoice%2Ftotal/",
+      "kind": "contains",
+      "to": "column:table%3Aledger_invoice/total"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledger_invoice",
+      "id": "contains:table%3Aledger_invoice/constraint%3Atable%253Aledger_invoice%2Fforeign-key%2F%255B%2522account_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aledger_invoice/foreign-key/%5B%22account_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledger_invoice",
+      "id": "contains:table%3Aledger_invoice/constraint%3Atable%253Aledger_invoice%2Findex%2F%255B%2522account_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aledger_invoice/index/%5B%22account_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:ledger_invoice",
+      "id": "contains:table%3Aledger_invoice/constraint%3Atable%253Aledger_invoice%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aledger_invoice/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "column:table%3Aaudit/invoice_id",
+      "id": "foreign-key:column%3Atable%253Aaudit%2Finvoice_id/column%3Atable%253Aledger_invoice%2Fid/constraint%3Atable%253Aaudit%2Fforeign-key%2F%255B%2522invoice_id%2522%255D",
+      "kind": "foreign-key",
+      "to": "column:table%3Aledger_invoice/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "column:table%3Aledger_invoice/account_id",
+      "id": "foreign-key:column%3Atable%253Aledger_invoice%2Faccount_id/column%3Atable%253Aledger_accounts%2Fid/constraint%3Atable%253Aledger_invoice%2Fforeign-key%2F%255B%2522account_id%2522%255D",
+      "kind": "foreign-key",
+      "to": "column:table%3Aledger_accounts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aaudit/foreign-key/%5B%22invoice_id%22%5D",
+      "id": "references:constraint%3Atable%253Aaudit%2Fforeign-key%2F%255B%2522invoice_id%2522%255D/table%3Aledger_invoice/",
+      "kind": "references",
+      "to": "table:ledger_invoice"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aledger_invoice/foreign-key/%5B%22account_id%22%5D",
+      "id": "references:constraint%3Atable%253Aledger_invoice%2Fforeign-key%2F%255B%2522account_id%2522%255D/table%3Aledger_accounts/",
+      "kind": "references",
+      "to": "table:ledger_accounts"
+    }
+  ],
+  "schema": "database/v0"
+}

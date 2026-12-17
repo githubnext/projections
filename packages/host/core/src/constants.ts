@@ -1,6 +1,8 @@
 // Host-wide constants: named sizes, thresholds, limits and timings (docs/maintainers/linting.md#rules-of-our-own), grouped
 // by the module that uses them.
 
+import type {IconVariant} from '@githubnext/projections-renderer-sdk/protocol'
+
 /**
  * How far, CSS px, the size a renderer reports its frame was painted at may be from the size the host laid the frame
  * out at and still be that size: the host lays frames out in fractions of a pixel, and a document's viewport is whole.
@@ -359,6 +361,12 @@ export const glassFill = 70
 
 // ui/view/stage-foot.tsx
 
+/**
+ * The variant every summary bar (the default UI's and the VS Code UI's) draws a fact's icon in (the SDK's
+ * `iconVariants`): bare, the glyph alone, so a fact reads at the weight of the counts and words beside it, while a
+ * card's status keeps its filled badge. An icon without variants is its glyph whatever this asks for.
+ */
+export const summaryFactIconVariant: IconVariant | undefined = 'bare'
 /** The foot's height with only the summary's row, CSS px: the bar's 28px (no rule above it) and the foot's edge above and below. */
 export const summaryFootHeight = 30
 

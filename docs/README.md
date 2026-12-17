@@ -117,7 +117,8 @@ single renderer and comparator can work for all of them:
   Worker responsiveness, and maximum-case qualifications, and
   [the Engine's verification](../packages/engine/VERIFICATION.md) to see what
   Verus proves.
-- Maintainer guides cover [releasing](maintainers/releasing.md),
+- Maintainer guides cover [merging](maintainers/merging.md),
+  [releasing](maintainers/releasing.md),
   [npm publishing](maintainers/npm-publishing.md),
   [schema publishing](maintainers/schema-publishing.md),
   [runner coverage](maintainers/runner-coverage.md),

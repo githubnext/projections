@@ -194,9 +194,14 @@ fn jsonless(ty: &Ty) -> Option<String> {
 /// anything copies them. It stops as soon as they are past the budget, and charges what it counted then too, so every
 /// later charge on the meter fails as well: whether copying them fits.
 fn within<'v>(values: impl IntoIterator<Item = &'v Cel>, meter: &Meter) -> bool {
+    let units = size(values, meter.remaining());
+    meter.charge(units).is_ok()
+}
+
+/// What copying `values` costs, counted until it is past `limit`: their size, or more than `limit`.
+fn size<'v>(values: impl IntoIterator<Item = &'v Cel>, limit: u64) -> u64 {
     let mut pending: Vec<&Cel> = values.into_iter().collect();
     let mut units: u64 = 0;
-    let remaining = meter.remaining();
     while let Some(value) = pending.pop() {
         units = units.saturating_add(1);
         match value {
@@ -212,11 +217,11 @@ fn within<'v>(values: impl IntoIterator<Item = &'v Cel>, meter: &Meter) -> bool 
             }
             _ => {}
         }
-        if units > remaining {
+        if units > limit {
             break;
         }
     }
-    meter.charge(units).is_ok()
+    units
 }
 
 /// What a function a hook calls costs before it runs: copying its arguments, which the library's functions and the
@@ -302,5 +307,21 @@ impl Hook {
                 to_json(&value).map_err(|message| fail_with(&message))
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::size;
+    use cel::Value as Cel;
+    use std::sync::Arc;
+
+    #[test]
+    fn sizing_a_value_stops_past_its_limit() {
+        let item = Cel::String(Arc::new("x".repeat(9)));
+        let list = Cel::List(Arc::new(vec![item; 100]));
+        assert_eq!(size([&list], u64::MAX), 1 + 100 * 10);
+        // Past the limit after the first item, so it counts no further.
+        assert_eq!(size([&list], 5), 11);
     }
 }

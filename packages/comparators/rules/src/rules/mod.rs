@@ -67,8 +67,7 @@ pub struct Reading {
 pub fn expression(source: &str, path: &str, env: &Env) -> Result<Expression, Failure> {
     // A macro's expansion copies its subject per case, so nested ones grow exponentially: bound it before expanding.
     if let Ok(parsed) = env.parser().parse(source) {
-        let size = expanded_size(&parsed);
-        if size > MAX_EXPANDED_NODES {
+        if too_large(expanded_size(&parsed)) {
             let message =
                 format!("This expression expands to more than {MAX_EXPANDED_NODES} nodes; simplify its nested `match`es or `template`s");
             return Err(vec![projections_engine::Diagnostic::new("invalid-rules", path, &message)]);
@@ -101,6 +100,11 @@ pub fn expression(source: &str, path: &str, env: &Env) -> Result<Expression, Fai
 
 /// The most nodes a single expression outside a rules file may expand to.
 pub const MAX_EXPANDED_NODES: u64 = 100_000;
+
+/// Whether an expression of `size` nodes is past [`MAX_EXPANDED_NODES`].
+fn too_large(size: u64) -> bool {
+    size > MAX_EXPANDED_NODES
+}
 
 /// How many nodes `expr` has once its macros are expanded, at most: a `match` copies its subject into a test per case,
 /// and a `template` its fields' values into each placeholder.
@@ -200,5 +204,16 @@ impl Rules {
         rules.chains = reader.chains;
         rules.coverage = reader.coverage.take().map(crate::coverage::Builder::finish);
         (rules, reader)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MAX_EXPANDED_NODES, too_large};
+
+    #[test]
+    fn the_expansion_bound_admits_exactly_its_maximum() {
+        assert!(!too_large(MAX_EXPANDED_NODES));
+        assert!(too_large(MAX_EXPANDED_NODES + 1));
     }
 }

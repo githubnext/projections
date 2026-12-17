@@ -312,3 +312,12 @@ fn the_hook_entry_point_binds_its_variables() {
     );
     assert!(output(json!({"variables": {}}))["error"].as_str().unwrap().contains("/source"));
 }
+
+#[test]
+fn a_hook_reports_its_source_and_a_malformed_macro() {
+    let hook = Environment::new().compile("model.name", "/hook", &scopes()[..1], &Ty::Dyn).unwrap();
+    assert_eq!(hook.source(), "model.name");
+    // A macro the expander rejects (a key written twice) fails to load, though the expression parses.
+    let found = problems("match(model.name, {'a': 1, 'a': 2}, 0)", &Ty::Dyn);
+    assert!(found.iter().any(|message| message.contains("appears twice")), "{found:?}");
+}

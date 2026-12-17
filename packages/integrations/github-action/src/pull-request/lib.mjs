@@ -230,6 +230,15 @@ export {snapshotName as imageName} from '../lib.mjs'
 /** A changed projection's animated image, with apng, in the artifact and on the snapshots branch. */
 export {animationName} from '../lib.mjs'
 
+/**
+ * Whether `files` (a projection's images, or its animations with apng) are absent, or a list whose every entry names a
+ * theme, its file at `name` and a SHA-256.
+ */
+export function listsImages(id, files, name) {
+  const valid = file => themes.includes(file?.theme) && file.path === name(id, file.theme) && /^[0-9a-f]{64}$/u.test(file.sha256 ?? '')
+  return files === undefined || (Array.isArray(files) && files.every(valid))
+}
+
 /** Adds the notes and warnings the CLI printed drawing `id` to `notes`, once each, warning of its warnings. */
 export function keepNotes(id, stderr, notes) {
   for (const note of snapshotNotes(stderr)) {

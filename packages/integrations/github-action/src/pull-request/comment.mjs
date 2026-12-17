@@ -4,7 +4,7 @@ import {commentLimit, commitSha, htmlText, markdownCode, markdownText, projectio
 import {invalidBaseField} from './base-state.mjs'
 import {invalidPrArtifact} from './artifacts.mjs'
 import {picture} from './picture.mjs'
-import {animationName, htmlName, imageName, maxChangeText, maxNoteText, maxNotes, themes} from './lib.mjs'
+import {animationName, htmlName, imageName, listsImages, maxChangeText, maxNoteText, maxNotes} from './lib.mjs'
 
 /** Starts the sticky comment, so a later run finds and updates it. */
 export const comparisonMarker = '<!-- projections:pull-request-comparison -->'
@@ -24,15 +24,6 @@ const statuses = new Set([
   'error',
   'custom-comparator',
 ])
-
-/**
- * Whether `files` (a projection's images, or its animations with apng) are absent, or a list whose every entry names a
- * theme, its file at `name` and a SHA-256.
- */
-function listsImages(id, files, name) {
-  const valid = file => themes.includes(file?.theme) && file.path === name(id, file.theme) && /^[0-9a-f]{64}$/u.test(file.sha256 ?? '')
-  return files === undefined || (Array.isArray(files) && files.every(valid))
-}
 
 /**
  * Checks an index the compare command wrote before the comment command trusts any of it, throwing on anything

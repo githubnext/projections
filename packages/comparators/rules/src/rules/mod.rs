@@ -174,7 +174,7 @@ fn expansion(expr: &cel::common::ast::IdedExpr) -> Expansion {
     let Expr::Call(call) = &expr.expr else {
         return plain();
     };
-    let entries = |at: usize| match call.args.get(at).map(|arg| &arg.expr) {
+    let entries = |at: usize| match call.args.get(at).map(|arg| &written(arg).expr) {
         Some(Expr::Map(map)) => map.entries.len() as u64,
         _ => 0,
     };
@@ -204,13 +204,31 @@ fn expansion(expr: &cel::common::ast::IdedExpr) -> Expansion {
     }
 }
 
+/// What a macro's argument is once the macros inside it expand, which happens first: a `cond` or `match` of no cases
+/// is its default, so `cond({}, {…})` gives the macro around it a map to expand, and `cond({}, '…')` a template text.
+fn written(expr: &cel::common::ast::IdedExpr) -> &cel::common::ast::IdedExpr {
+    use cel::common::ast::Expr;
+    let Expr::Call(call) = &expr.expr else {
+        return expr;
+    };
+    let (cases, default) = match (call.func_name.as_str(), call.args.as_slice()) {
+        _ if call.target.is_some() => return expr,
+        ("cond", [cases, default]) | ("match", [_, cases, default]) => (cases, default),
+        _ => return expr,
+    };
+    match &written(cases).expr {
+        Expr::Map(map) if map.entries.is_empty() => written(default),
+        _ => expr,
+    }
+}
+
 /// What expanding a `template` call builds: its arguments, each expanded (and held) once, and a copy of a field's
 /// value for each placeholder, its map of fields discarded.
 fn template(call: &cel::common::ast::CallExpr) -> Expansion {
     use cel::common::ast::{EntryExpr, Expr, LiteralValue};
     let mut parts = Vec::new();
     // Without a map, a placeholder is the parameter or `variables.<name>` it names: two nodes at most.
-    let mut largest = if matches!(call.args.get(1).map(|arg| &arg.expr), Some(Expr::Map(_))) {
+    let mut largest = if matches!(call.args.get(1).map(|arg| &written(arg).expr), Some(Expr::Map(_))) {
         0
     } else {
         2
@@ -227,10 +245,20 @@ fn template(call: &cel::common::ast::CallExpr) -> Expansion {
                     }
                 }
             }
-            _ => parts.push(expansion(arg)),
+            _ => {
+                // A map a macro leaves here is expanded where it's written; each value is still copied per placeholder.
+                if let Expr::Map(map) = &written(arg).expr {
+                    for entry in &map.entries {
+                        if let EntryExpr::MapEntry(entry) = &entry.expr {
+                            largest = largest.max(expansion(&entry.value).nodes);
+                        }
+                    }
+                }
+                parts.push(expansion(arg));
+            }
         }
     }
-    let copies = match call.args.first().map(|arg| &arg.expr) {
+    let copies = match call.args.first().map(|arg| &written(arg).expr) {
         Some(Expr::Literal(LiteralValue::String(text))) => placeholders(text.inner()),
         _ => 0,
     };
@@ -329,6 +357,66 @@ mod tests {
         assert_eq!(size("template('{a}{b}')"), 2 * 2 + 3);
         assert_eq!(depth("1"), 1);
         assert_eq!(depth("[[1]]"), 3);
+    }
+
+    #[test]
+    fn a_map_or_text_another_macro_leaves_is_sized_as_if_written_there() {
+        let expanded = |source: &str| super::expansion(&super::environment().parser().parse(source).unwrap());
+        let cases = (0..300).map(|key| format!("{key}: {key}")).collect::<Vec<_>>().join(", ");
+        let text = "{a}".repeat(200);
+        let value = format!("[{}]", vec!["0"; 1000].join(", "));
+        // A `cond` or `match` of no cases is its default, however it's nested.
+        let leave = |inner: &str| {
+            [
+                format!("cond({{}}, {inner})"),
+                format!("match(1, {{}}, {inner})"),
+                format!("cond(cond({{}}, {{}}), {inner})"),
+            ]
+        };
+        for wrapped in leave(&format!("{{{cases}}}")) {
+            for outer in [
+                format!("match(1, {wrapped}, 0)"),
+                format!("cond({wrapped}, 0)"),
+                format!("collect({wrapped})"),
+            ] {
+                assert!(expanded(&outer).depth > MAX_EXPANDED_DEPTH, "{outer}");
+            }
+        }
+        for wrapped in leave(&format!("'{text}'")) {
+            let outer = format!("template({wrapped}, {{'a': {value}}})");
+            assert!(too_large(expanded(&outer).peak), "{outer}");
+        }
+        for wrapped in leave(&format!("{{'a': {value}}}")) {
+            let outer = format!("template('{text}', {wrapped})");
+            assert!(too_large(expanded(&outer).peak), "{outer}");
+        }
+        // A `cond` with cases is a conditional, not the map or text it may give, and a method `cond` is no macro.
+        let kept = format!("match(1, cond({{true: {{}}}}, {{{cases}}}), 0)");
+        assert!(!too_deep(expanded(&kept).depth), "{kept}");
+        let kept = format!("match(1, x.cond({{}}, {{{cases}}}), 0)");
+        assert!(!too_deep(expanded(&kept).depth), "{kept}");
+        let kept = format!("template(cond({{true: 'x'}}, '{text}'), {{'a': {value}}})");
+        assert!(!too_large(expanded(&kept).peak), "{kept}");
+    }
+
+    #[test]
+    fn an_expression_whose_macros_hide_their_cases_in_others_is_refused() {
+        let env = super::environment();
+        let cases = (0..300).map(|key| format!("{key}: {key}")).collect::<Vec<_>>().join(", ");
+        let deep = super::expression(&format!("match('x', cond({{}}, {{{cases}}}), 0)"), "hook", &env)
+            .err()
+            .unwrap();
+        assert!(
+            deep[0].message.contains("levels once its macros are expanded"),
+            "{}",
+            deep[0].message
+        );
+        let text = "{a}".repeat(200);
+        let value = format!("[{}]", vec!["0"; 1000].join(", "));
+        let large = super::expression(&format!("template(cond({{}}, '{text}'), {{'a': {value}}})"), "hook", &env)
+            .err()
+            .unwrap();
+        assert!(large[0].message.contains("expands to more than"), "{}", large[0].message);
     }
 
     #[test]

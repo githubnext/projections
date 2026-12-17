@@ -418,8 +418,11 @@ pub fn location_key(projection: &str, places: &[&Path]) -> String {
     digest(&json!([projection, places]))
 }
 
-/// What identifies the directory at `path` beyond its path: its device and inode on Unix and its creation time,
-/// where the file system records one.
+/// What identifies the directory at `path` beyond its path, together with its creation time where the file system
+/// records one: its device and inode on Unix, and its volume serial number and file index (the NTFS file ID) on
+/// Windows. Creation time alone isn't enough on Windows: NTFS "tunnels" it, giving a file or directory made under a
+/// name that was renamed or deleted in the same directory moments before (about 15 seconds) the old one's creation
+/// time, so a workspace removed and made again would otherwise get the old one's key. Elsewhere, creation time only.
 fn incarnation(path: &Path) -> Value {
     let Ok(metadata) = fs::metadata(path) else { return Value::Null };
     let created = metadata
@@ -432,8 +435,36 @@ fn incarnation(path: &Path) -> Value {
         use std::os::unix::fs::MetadataExt;
         json!({"device": metadata.dev(), "inode": metadata.ino(), "created": created})
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        let (volume, index) = file_id(path).unzip();
+        json!({"volume": volume, "index": index, "created": created})
+    }
+    #[cfg(not(any(unix, windows)))]
     json!({"created": created})
+}
+
+/// The volume serial number and file index of what `path` names, the Windows analogue of device and inode. Std's
+/// `MetadataExt::volume_serial_number` and `file_index` are unstable, so they're read from a handle.
+#[cfg(windows)]
+fn file_id(path: &Path) -> Option<(u32, u64)> {
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::{BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS, GetFileInformationByHandle};
+
+    // No access rights are needed to read a file's information, and backup semantics let a directory be opened.
+    let file = fs::OpenOptions::new()
+        .access_mode(0)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+        .open(path)
+        .ok()?;
+    let mut information: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+    // SAFETY: the handle is open for the call and `information` is a valid, writable BY_HANDLE_FILE_INFORMATION.
+    if unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut information) } == 0 {
+        return None;
+    }
+    let index = (u64::from(information.nFileIndexHigh) << 32) | u64::from(information.nFileIndexLow);
+    Some((information.dwVolumeSerialNumber, index))
 }
 
 /// The first [`KEY_DIGITS`] hexadecimal digits of the SHA-256 of `value`'s JSON.

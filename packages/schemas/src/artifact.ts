@@ -5,10 +5,12 @@
 // dependency-free scripts and the CLI. No TypeBox import, so readers load it without the schema builder.
 import {
   artifactDocumentsPerProjection,
+  maxArtifactComparatorBytes,
   maxArtifactExtractionBytes,
   maxArtifactManifestBytes,
   maxArtifactProjections,
   maxArtifactVerificationBytes,
+  maxPathLength,
 } from './constants.js'
 
 /** The manifest's path at an artifact's root. */
@@ -47,14 +49,18 @@ export const artifactLayouts = {
     extraction: {prefix: 'projections/', suffix: '.json'},
     verification: {prefix: 'verifications/', suffix: '.json'},
   },
+  2: {
+    extraction: {prefix: 'projections/', suffix: '.json'},
+    verification: {prefix: 'verifications/', suffix: '.json'},
+  },
 } as const satisfies Record<number, Record<ArtifactRole, ArtifactLocation>>
 
 /** A manifest `version` a reader accepts: one of `artifactVersions`. */
 export type ArtifactVersion = keyof typeof artifactLayouts
 /** The manifest versions readers accept, oldest first. */
-export const artifactVersions = [0, 1] as const satisfies readonly ArtifactVersion[]
+export const artifactVersions = [0, 1, 2] as const satisfies readonly ArtifactVersion[]
 /** The manifest version, and so the layout, that writers write. */
-export const artifactVersion = 1 satisfies ArtifactVersion
+export const artifactVersion = 2 satisfies ArtifactVersion
 
 /** The path of projection `id`'s `role` document in an artifact of manifest `version` (default: the one writers write). */
 export function artifactPath(id: string, role: ArtifactRole, version: ArtifactVersion = artifactVersion): string {
@@ -123,5 +129,6 @@ export const artifactContract = {
   version: artifactVersion,
   versions: artifactVersions,
   layouts: artifactLayouts,
+  comparator: {prefix: 'comparators/', suffix: '.yaml', maxBytes: maxArtifactComparatorBytes, maxPathLength, since: 2},
   profiles: artifactProfiles,
 }

@@ -5,6 +5,7 @@ import type {Entity} from '@githubnext/projections-schemas'
 import type {TransitionNode} from '../../graph-transition.js'
 import {
   cardTextMetrics,
+  cardWidthRange,
   cardTextWidth,
   contextLength,
   cutText,
@@ -18,6 +19,7 @@ import {
   methodLabelLines,
   methodLineExtra,
   methodRoom,
+  labelRoom as roomOnCard,
   type KindLineText,
 } from '../../card-text.js'
 import {cardIconRoom, hasIcon} from '../../card-icons.js'
@@ -129,12 +131,13 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
     ((fileNode ? textRight : labelRight) - textLeft - besideLabel) / cardTextWidth('x', prose ? 'label' : 'mono', textScale),
   )
   const lineLimit = fileNode ? 1 : props.labelLines
-  // A route's label is laid out with its method's pill in place of its method (`methodLabelLines`), where it fits.
+  // A route's label is laid out with its method's pill in place of its method (`methodLabelLines`), where it fits, and
+  // breaks by the card label wrap rule, as a diff card's label breaks (see `cardLabelWrapRoom`).
+  const widest = roomOnCard(cardWidthRange.max, prose, textScale)
   const methodOf = (side: Entity) => (fileNode ? undefined : props.method?.(side))
-  const own = methodLabelLines(entity.label, methodOf(entity), labelRoom, lineLimit, textScale)
-  const sides = [node.before, node.after].map(side =>
-    side ? methodLabelLines(side.label, methodOf(side), labelRoom, lineLimit, textScale) : own,
-  )
+  const linesOf = (side: Entity) => methodLabelLines(side.label, methodOf(side), labelRoom, lineLimit, textScale, widest)
+  const own = linesOf(entity)
+  const sides = [node.before, node.after].map(side => (side ? linesOf(side) : own))
   const shown = own.lines
   const method = own.method
   const labels = sides.map(side => side.lines)

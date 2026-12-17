@@ -139,6 +139,36 @@ fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
     );
 }
 
+#[test]
+fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+    let error = collect(
+        defaults()
+            .before("manifest", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .after("lex", [stable_only()]),
+    )
+    .unwrap_err();
+    assert!(
+        format!("{error:#}").contains("a pass after `lex`, which it doesn't have"),
+        "{error:#}"
+    );
+}
+
+#[test]
+fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+    let composition = || {
+        defaults()
+            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .without("missing nope")
+            .before("also-nope", vec![])
+    };
+    let checked = format!("{:#}", composition().check().unwrap_err());
+    let error = format!("{:#}", collect(composition()).unwrap_err());
+    for error in [checked, error] {
+        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(!error.contains("missing nope"), "{error}");
+    }
+}
+
 /// A doc comment keeps every tag's name, so a team's own tags (`@experimental`) are a convention's to read.
 #[test]
 fn a_doc_comment_keeps_every_tags_name() {

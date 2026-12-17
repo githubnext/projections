@@ -7,6 +7,7 @@ export {
   type RendererExtraction,
   type RendererProps,
   type MountOptions,
+  type StepSlotsOf,
   type ViewOptions,
 } from './react/shell/props.js'
 export {mountRenderer, useControlActions} from './react/shell/mount.js'
@@ -25,6 +26,7 @@ export {
   usePaintGate,
   usePaintHold,
   useSelectable,
+  useMedium,
   HeldPane,
   useHeldPane,
   Comparing,

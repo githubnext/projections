@@ -86,7 +86,7 @@ function documentFile(side, entry) {
   return file
 }
 
-const judge = comparatorJudge(plan, inputs)
+const judge = comparatorJudge(plan, inputs, headManifest)
 
 /**
  * A saved document (`{document}`), or why it couldn't be read (`{problem}`): it isn't JSON, which the CLI then

@@ -177,21 +177,23 @@ file, so the viewer shows it too, and it always stays in the bar rather than the
 
 Renderer facts appear right after kind counts—either domain findings
 (`2 breaking changes`, `1 newly enforced`, `3 to replace`) or non-kind measures
-(`39,882 lines of code`). Each renders its theme icon (`iconMaskStyle`, putting
-badges like `breaking`, `upgraded`, or planned actions on their disc just like
-the renderer), count, and noun, staying muted unless given a tone. Facts with
-`ids` act as filter toggles (`summaryFilterable`); comparison deltas appear in
-change colors (`39,882 lines of code +2,056`) without acting as filters, and
-`description` serves as both tooltip and accessible description. Renderers never
-draw their own summary row—this bar serves as the summary everywhere, and the
-text view opens with the matching `Summary: …` sentence (`figuresSentence`, via
-`TextView`'s `summary` prop). Figures that don't fit the foot's available width
-collapse from the end into a "…" button (`useSummaryFit`, `fitSummary`), whose
-popover opens above the foot with each figure on its own full-width row and
-aligned change counts. Text across the summary bar and toolbar labels centers
-optically by cap height (`text-box: trim-both cap alphabetic`, falling back to a
-one-cap line box where `text-box` is unsupported) with inline padding derived
-from cap height so capitals sit evenly spaced inside pills and bars.
+(`39,882 lines of code`). Each renders its theme icon (`iconMaskStyle`, drawing
+the SDK's own glyphs like `breaking`, `upgraded`, or planned actions bare, at
+the weight of the words and outline icons beside them, while a card's status
+keeps its filled badge), count, and noun, staying muted unless given a tone.
+Facts with `ids` act as filter toggles (`summaryFilterable`); comparison deltas
+appear in change colors (`39,882 lines of code +2,056`) without acting as
+filters, and `description` serves as both tooltip and accessible description.
+Renderers never draw their own summary row—this bar serves as the summary
+everywhere, and the text view opens with the matching `Summary: …` sentence
+(`figuresSentence`, via `TextView`'s `summary` prop). Figures that don't fit the
+foot's available width collapse from the end into a "…" button (`useSummaryFit`,
+`fitSummary`), whose popover opens above the foot with each figure on its own
+full-width row and aligned change counts. Text across the summary bar and
+toolbar labels centers optically by cap height
+(`text-box: trim-both cap alphabetic`, falling back to a one-cap line box where
+`text-box` is unsupported) with inline padding derived from cap height so
+capitals sit evenly spaced inside pills and bars.
 
 **Volatile variation.** When unchanged items varied within tolerance, the far
 end of the summary bar shows a neutral, muted toggle such as "3 varied within

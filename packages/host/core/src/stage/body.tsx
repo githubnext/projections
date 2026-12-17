@@ -1,5 +1,5 @@
 import {useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode} from 'react'
-import {connectorBetween, connectorPath, twoPaneMode, type Connector, type Side} from '../modes.js'
+import {connectorBetween, connectorPath, layeredMode, twoPaneMode, type Connector, type Side} from '../modes.js'
 import {RendererPane, type PaneState} from '../pane.js'
 import type {ProjectionController} from '../projection.js'
 import {paneArrangement, paneGeometry, shapedArrangement, useSize, type PaneArrangement} from './arrangement.js'
@@ -134,6 +134,7 @@ export function StageBody({
     // only observed from the next run, which a size or status change brings.
     `${mode}-${stacked}-${chips}-${utilityShown}-${Boolean(foot)}-${layout}-${width}-${height}-${projection.panes.before.status}-${projection.panes.after.status}`,
     projection.reducedMotion,
+    layeredMode(mode),
   )
   // A held pane of side by side or swipe says so, so the renderer leaves out narration of the transition. The covers
   // are measured before the frames first load, so a renderer opens with them; `covers` keeps its identity until they

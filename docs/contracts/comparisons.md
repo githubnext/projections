@@ -256,10 +256,11 @@ only updates snapshots and never alters expectations.
 digest hashes the canonical comparator file, embedding tests inside it would
 change the comparator's identity every time you edited a test—invalidating saved
 comparisons and making the comparator look modified in pull requests on hosted
-views. Hosts also fetch only the comparator file at a revision (up to 1 MiB) and
-shouldn't need to fetch tests or fixtures, and tests reference relative files
-that don't belong in pure comparator data. Test files are never included in a
-definition's digest and are never read by hosts.
+views. Hosts read only the comparator file (up to 1 MiB) from that revision's CI
+artifact, or from the repository for legacy artifacts, and shouldn't need to
+fetch tests or fixtures, and tests reference relative files that don't belong in
+pure comparator data. Test files are never included in a definition's digest and
+are never read by hosts.
 
 `projections check` runs the sibling test file beside each projection's
 comparator file once per projection (supplying that projection's options to
@@ -437,8 +438,8 @@ pointing to the working tree or `HEAD`.
 Because comparators are deterministic, viewers rerun the comparator rather than
 trusting a saved comparison's claims. The default comparator is always built in.
 For a custom comparator, the viewer loads the comparator file named by the
-definition from a trusted source (hosted views fetch it from the repository at
-the merge base and head), checks that its digest matches the comparison's
-comparator digest, and confirms that rerunning it reproduces the comparison. Any
-saved comparison whose comparator digest doesn't match the available default
-module, or whose comparator file cannot be retrieved and verified, is rejected.
+definition from a verified source (the base push artifact by default for a pull
+request), checks that its digest matches the comparison's comparator digest, and
+confirms that rerunning it reproduces the comparison. Any saved comparison whose
+comparator digest doesn't match the available default module, or whose
+comparator file cannot be retrieved and verified, is rejected.

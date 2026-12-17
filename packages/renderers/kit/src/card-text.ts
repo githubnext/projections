@@ -155,6 +155,7 @@ export function methodLeast(label: string, method: string | undefined, textScale
  * method its first line leads with as a pill: where the label is cut on its first line (a card of one label line), only
  * the path after the room is cut. On a line with too little room for the pill and some of its path
  * (`svgMethodMetrics.pathLeast`), the label is laid out as text, its method too, and no method is drawn as a pill.
+ * Given `widest` (a line of the widest card), it breaks by the card label wrap rule, as a diff card's label does.
  */
 export function methodLabelLines(
   label: string,
@@ -162,13 +163,16 @@ export function methodLabelLines(
   room: number,
   max: number = titleLines,
   textScale = 1,
+  widest?: number,
 ): {lines: string[]; method: string | undefined} {
+  // Where it breaks: the card label wrap rule (`cardLabelWrapRoom`) on lines of the widest card, given `widest`.
+  const wrap = (text: string) => (widest === undefined ? room : cardLabelWrapRoom(text, widest, room, max))
   const pilled = labelMethod(label, method)
   if (pilled === undefined || room - methodRoom(pilled, textScale) < svgMethodMetrics.pathLeast) {
-    return {lines: cardLabelLines(label, room, max), method: undefined}
+    return {lines: cardLabelLines(label, wrap(label), max), method: undefined}
   }
   const measured = methodLabel(label, pilled, textScale)
-  const lines = cardLabelLines(measured, room, max)
+  const lines = cardLabelLines(measured, wrap(measured), max)
   const lead = pilled.padEnd(methodRoom(pilled, textScale))
   if (lines[0]?.startsWith(lead)) return {lines, method: pilled}
   return {lines: [lead + cutKeepingEnd(measured.slice(lead.length), room - lead.length)], method: pilled}
@@ -268,14 +272,18 @@ export function cardLabelWidth(label: string, style: 'mono' | 'label', room: num
 /**
  * The card label wrap rule: the characters a line of a label holds on a card whose label lines hold `fits` (both
  * counted in the label's own style), when it may wrap onto `lines` lines on lines of `room` characters (a line of the
- * widest card). Where it wraps onto a narrower balanced block (`wrappedLabelRoom`, the block `cardLabelWidth` sizes
- * the card for), it breaks at that block's width, so where an unchanged card's label breaks depends on the label
- * alone, never on the width its graph's cards share. Otherwise (one line, a label that fits, or a word longer than a
- * line, which no narrower block holds) it uses all the card holds, `fits`.
+ * widest card, see `cardWidthRange`). A label that fits the card's line stays on one line. A longer one breaks at the
+ * balanced block it wraps onto (`wrappedLabelRoom`, the block `cardLabelWidth` sizes the card for) on the widest line
+ * a card reaches: `room`, or this card's own `fits` where the graph's shared width is wider still (a header metric
+ * on another card widens them all), so it takes no more lines than its card needs. Where it breaks then depends only on
+ * the label and the card's width, which is the same at every progress, in every mode that draws the card that wide.
+ * Otherwise (one line, or a word longer than a line, which no narrower block holds) it uses all the card holds, `fits`.
  */
 export function cardLabelWrapRoom(label: string, room: number, fits: number, lines: number = titleLines): number {
-  const block = wrappedLabelRoom(label, room, lines)
-  return lines > 1 && block < room ? Math.min(fits, block) : fits
+  if (lines <= 1 || label.length <= fits) return fits
+  const reach = Math.max(room, fits)
+  const block = wrappedLabelRoom(label, reach, lines)
+  return block < reach ? Math.min(fits, block) : fits
 }
 
 /**

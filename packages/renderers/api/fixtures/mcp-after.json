@@ -156,6 +156,14 @@
         "contract": {
           "declaration": "function",
           "native": {
+            "inputResidue": {
+              "properties": {
+                "body": "{}",
+                "tags": "{}",
+                "title": "{}"
+              },
+              "schema": "{}"
+            },
             "inputShape": "{\"properties\":{\"body\":{\"type\":\"string\"},\"tags\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"title\":{\"type\":\"string\"}},\"required\":[\"title\",\"body\"],\"type\":\"object\"}"
           },
           "signatures": [
@@ -262,6 +270,12 @@
           ],
           "declaration": "function",
           "native": {
+            "inputResidue": {
+              "properties": {
+                "id": "{}"
+              },
+              "schema": "{}"
+            },
             "inputShape": "{\"properties\":{\"id\":{\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"}"
           },
           "signatures": [
@@ -329,6 +343,13 @@
           ],
           "declaration": "function",
           "native": {
+            "inputResidue": {
+              "properties": {
+                "format": "{}",
+                "id": "{}"
+              },
+              "schema": "{}"
+            },
             "inputShape": "{\"properties\":{\"format\":{\"enum\":[\"markdown\",\"text\"]},\"id\":{\"type\":\"string\"}},\"required\":[\"id\",\"format\"],\"type\":\"object\"}"
           },
           "signatures": [
@@ -423,6 +444,14 @@
           ],
           "declaration": "function",
           "native": {
+            "inputResidue": {
+              "properties": {
+                "limit": "{}",
+                "query": "{}",
+                "tag": "{}"
+              },
+              "schema": "{}"
+            },
             "inputShape": "{\"properties\":{\"limit\":{\"default\":10,\"maximum\":50,\"minimum\":1,\"type\":\"integer\"},\"query\":{\"type\":\"string\"},\"tag\":{\"type\":\"string\"}},\"required\":[\"query\"],\"type\":\"object\"}"
           },
           "signatures": [

@@ -56,7 +56,8 @@ export const mcpSections: Record<McpKind, McpSection> = {
 
 const isMcpKind = (kind: string): kind is McpKind => (mcpKinds as readonly string[]).includes(kind)
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** Whether an extraction is an MCP server's: its metadata says so. */
 function declaresMcp(extraction: {metadata?: unknown}): boolean {
@@ -79,7 +80,7 @@ export const mcpKindNamed = (kind: string): McpKind | undefined => (isMcpKind(ki
 /** The kind of section a declaration is in, or none for a declaration an MCP server doesn't list. */
 export const mcpKindOf = (entity: Entity | undefined): McpKind | undefined => (entity ? mcpKindNamed(entity.kind) : undefined)
 
-const text = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
+export const text = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
 
 /** A declaration's estimated tokens, when its extraction records them. */
 export function tokensOf(entity: Entity | undefined): number | undefined {
@@ -113,6 +114,10 @@ export interface McpParameter {
   name: string
   type: string
   optional: boolean
+  /** Its default as JSON, if it has one. */
+  default?: string | undefined
+  /** Its constraints, each `keyword: value` (`maximum: 50`). */
+  constraints: string[]
 }
 
 /** A declaration's parameters, from its contract's first signature. */
@@ -123,12 +128,19 @@ export function parametersOf(entity: Entity | undefined): McpParameter[] {
   return signature.parameters.flatMap(parameter => {
     if (!isRecord(parameter) || typeof parameter.name !== 'string') return []
     const type = isRecord(parameter.type) ? (text(parameter.type.text) ?? 'any') : 'any'
-    return [{name: parameter.name, type, optional: parameter.optional === true}]
+    const constraints = Array.isArray(parameter.attributes)
+      ? parameter.attributes.filter((item): item is string => typeof item === 'string')
+      : []
+    return [{name: parameter.name, type, optional: parameter.optional === true, default: text(parameter.default), constraints}]
   })
 }
 
-/** A parameter as the view writes it: `limit?: integer`. */
-export const parameterText = (parameter: McpParameter): string => `${parameter.name}${parameter.optional ? '?' : ''}: ${parameter.type}`
+/** A parameter as the view writes it, with its default and constraints: `limit?: integer = 10 (minimum: 1, maximum: 50)`. */
+export function parameterText(parameter: McpParameter): string {
+  const declared = `${parameter.name}${parameter.optional ? '?' : ''}: ${parameter.type}`
+  const defaulted = parameter.default === undefined ? declared : `${declared} = ${parameter.default}`
+  return parameter.constraints.length ? `${defaulted} (${parameter.constraints.join(', ')})` : defaulted
+}
 
 /** One item of a list that may have changed: its text now (or, removed, its last), its text before, and its change. */
 export interface ChangedItem {
@@ -158,59 +170,11 @@ export function parameterChanges(before: Entity | undefined, after: Entity | und
   return [...kept, ...removed]
 }
 
-/** A field a declaration's definition has besides its name, parameters, description and tokens, which the view says. */
-interface Field {
-  name: string
-  read: (entity: Entity) => string | undefined
-}
-
-const attributesOf = (entity: Entity): string[] => {
-  const contract = entity.data?.contract
-  return isRecord(contract) && Array.isArray(contract.attributes)
-    ? contract.attributes.filter((item): item is string => typeof item === 'string')
-    : []
-}
-
-const returnsOf = (entity: Entity): string | undefined => {
-  const contract = entity.data?.contract
-  const signature = isRecord(contract) && Array.isArray(contract.signatures) ? contract.signatures[0] : undefined
-  return isRecord(signature) && isRecord(signature.returns) ? text(signature.returns.text) : undefined
-}
-
-/** What a tool returns, when it declares structured output: content blocks are what every tool returns. */
-const outputOf = (entity: Entity): string | undefined => {
-  const returns = returnsOf(entity)
-  return entity.kind === 'tool' && returns !== 'content' ? returns : undefined
-}
-
-const code = (value: string | undefined): string | undefined => (value === undefined ? undefined : `\`${value}\``)
-
-/** The fields a definition change states beside its parameters and description, each a line of prose. */
-const fields: Field[] = [
-  {name: 'Title', read: entity => code(text(entity.data?.title))},
-  {name: 'Name', read: entity => (entity.kind === 'resource' || entity.kind === 'resource-template' ? code(entity.label) : undefined)},
-  {name: 'Output', read: entity => code(outputOf(entity))},
-  {
-    name: 'Annotations',
-    read: entity => {
-      const attributes = attributesOf(entity)
-      return attributes.length ? attributes.map(attribute => `\`${attribute}\``).join(', ') : undefined
-    },
-  },
-]
-
-/** The words for a field that a revision doesn't have. */
-const none = 'none'
-
 /**
- * Each field a change moved, as a line of prose (`Title: \`Note index\``) with what it said before: the fields the
- * view has no column for, so a modified declaration states every change it made.
+ * The parameter changes one held pane shows: only the parameters its own revision has (`side`), each with its change,
+ * so Before never lists an input added later and After never one removed.
  */
-export function fieldChanges(before: Entity, after: Entity): ChangedItem[] {
-  return fields.flatMap(field => {
-    const was = field.read(before)
-    const now = field.read(after)
-    if (was === now) return []
-    return [{key: field.name, label: `${field.name}: ${now ?? none}`, was: `${field.name}: ${was ?? none}`, change: 'modified' as const}]
-  })
+export function paneParameterChanges(before: Entity | undefined, after: Entity | undefined, side: 'before' | 'after'): ChangedItem[] {
+  const absent = side === 'before' ? 'added' : 'removed'
+  return parameterChanges(before, after).filter(item => item.change !== absent)
 }

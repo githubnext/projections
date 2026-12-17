@@ -313,6 +313,83 @@ pub fn shape(schema: &Value) -> Value {
     Value::Object(shaped)
 }
 
+/// The keywords a type's text says (`type_text`), and an object's `required`, which its parameters' optionality says.
+const TYPED_KEYWORDS: [&str; 4] = ["type", "enum", "const", "required"];
+
+/// What a shaped schema says beyond its types: `schema` without [`TYPED_KEYWORDS`] at every depth, and without what
+/// that leaves empty (a property, an item or an alternative that said only its type). What remains (a nested
+/// constraint, `additionalProperties`, a `pattern` inside an array) is what no type text shows.
+pub fn residue(schema: &Value) -> Value {
+    let Some(object) = schema.as_object() else {
+        return schema.clone();
+    };
+    let mut kept = Map::new();
+    for (keyword, value) in object {
+        if TYPED_KEYWORDS.contains(&keyword.as_str()) {
+            continue;
+        }
+        let value = if SCHEMA_MAPS.contains(&keyword.as_str()) {
+            match value.as_object() {
+                Some(map) => Value::Object(
+                    map.iter()
+                        .map(|(name, schema)| (name.clone(), residue(schema)))
+                        .filter(|(_, rest)| !is_empty(rest))
+                        .collect(),
+                ),
+                None => value.clone(),
+            }
+        } else if SCHEMAS.contains(&keyword.as_str()) {
+            residue(value)
+        } else if SCHEMA_LISTS.contains(&keyword.as_str()) {
+            match value.as_array() {
+                Some(list) => Value::Array(list.iter().map(residue).filter(|rest| !is_empty(rest)).collect()),
+                None => value.clone(),
+            }
+        } else {
+            value.clone()
+        };
+        if !is_empty(&value) {
+            kept.insert(keyword.clone(), value);
+        }
+    }
+    Value::Object(kept)
+}
+
+fn is_empty(value: &Value) -> bool {
+    match value {
+        Value::Object(map) => map.is_empty(),
+        Value::Array(list) => list.is_empty(),
+        _ => false,
+    }
+}
+
+/// What a tool's input schema says that its parameters don't, as canonical JSON: `schema`, the schema's own residue
+/// without its properties, and `properties`, each property's residue without the default and constraints its parameter
+/// records. A comparison reads a property's only where both revisions have it, since a property added or removed is
+/// its parameter's change.
+pub fn input_residue(schema: &Value) -> Value {
+    let shaped = shape(schema);
+    let mut own = shaped.clone();
+    let properties = own.as_object_mut().and_then(|object| object.remove("properties"));
+    let properties: Map<String, Value> = properties
+        .as_ref()
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+        .map(|(name, property)| {
+            let mut property = property.clone();
+            if let Some(object) = property.as_object_mut() {
+                object.remove("default");
+                for keyword in CONSTRAINT_KEYWORDS {
+                    object.remove(keyword);
+                }
+            }
+            (name.clone(), json!(stable(&residue(&property))))
+        })
+        .collect();
+    json!({"schema": stable(&residue(&own)), "properties": properties})
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -359,6 +436,21 @@ mod tests {
                     "optional": false, "variadic": false, "passing": "value"}),
             ]
         );
+    }
+
+    #[test]
+    fn a_residue_is_what_no_type_or_parameter_says() {
+        let schema = json!({"type": "object", "required": ["q"], "additionalProperties": false, "properties": {
+            "q": {"type": "string", "maxLength": 80},
+            "tags": {"type": "array", "items": {"type": "string", "pattern": "^[a-z]+$"}},
+            "page": {"type": "integer", "default": 1},
+        }});
+        assert_eq!(
+            input_residue(&schema),
+            json!({"schema": "{\"additionalProperties\":false}", "properties": {
+                "page": "{}", "q": "{}", "tags": "{\"items\":{\"pattern\":\"^[a-z]+$\"}}"}})
+        );
+        assert_eq!(residue(&json!({"anyOf": [{"type": "string"}, {"type": "null"}]})), json!({}));
     }
 
     #[test]

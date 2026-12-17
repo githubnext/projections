@@ -22,11 +22,11 @@ import {CompatibilityNotices} from './compatibility-view.js'
 import {
   descriptionOf,
   estimatorOf,
-  fieldChanges,
   mcpKindOf,
   mcpKinds,
   mcpSections,
   mimeTypeOf,
+  paneParameterChanges,
   parameterChanges,
   parametersOf,
   parameterText,
@@ -36,6 +36,7 @@ import {
   type ChangedItem,
   type McpSection,
 } from './mcp.js'
+import {detailChanges, fieldChanges} from './mcp-fields.js'
 
 type Props = RendererProps<typeof accepts>
 type Side = 'before' | 'after'
@@ -74,7 +75,11 @@ function Parameters({items, label}: {items: ChangedItem[]; label: string}) {
 function Description({item, comparing}: {item: Item; comparing: boolean}): ReactNode {
   const {row} = item
   if (!comparing || !row.before || !row.after || !modifiedInPlace(row)) return descriptionOf(item.entity)
-  const items = [...descriptionChange(row.before, row.after), ...fieldChanges(row.before, row.after)]
+  const items = [
+    ...descriptionChange(row.before, row.after),
+    ...fieldChanges(row.before, row.after),
+    ...detailChanges(row.before, row.after),
+  ]
   if (!items.length) return null
   return <ValueList label="Definition" layout="lines" items={items} />
 }
@@ -111,8 +116,21 @@ function Classification({compatibility, id}: {compatibility: Compatibility; id: 
   )
 }
 
+/**
+ * A changed declaration's parameters: in the diff, both revisions' with each change; in a held pane (`side`), only its
+ * own revision's, with their changes.
+ */
+function changedParameters(row: EntityChange<Entity>, side: Side | undefined): ChangedItem[] {
+  return side ? paneParameterChanges(row.before, row.after, side) : parameterChanges(row.before, row.after)
+}
+
 /** A section's columns: the declaration, its parameters or address, its description, its estimated tokens and, in a classified diff, its compatibility. */
-function columnsOf(section: McpSection, comparing: boolean, compatibility: Compatibility | undefined): DataTableColumn<Item>[] {
+function columnsOf(
+  section: McpSection,
+  comparing: boolean,
+  side: Side | undefined,
+  compatibility: Compatibility | undefined,
+): DataTableColumn<Item>[] {
   const columns: DataTableColumn<Item>[] = [{id: 'name', label: section.heading, value: item => item.entity.label, font: 'code'}]
   if (section.parameters) {
     const label = section.parameters
@@ -124,7 +142,7 @@ function columnsOf(section: McpSection, comparing: boolean, compatibility: Compa
       render: item => {
         const items =
           comparing && modifiedInPlace(item.row)
-            ? parameterChanges(item.row.before, item.row.after)
+            ? changedParameters(item.row, side)
             : parametersOf(item.entity).map(parameter => ({key: parameter.name, label: parameterText(parameter)}))
         return <Parameters items={items} label={label} />
       },
@@ -214,7 +232,7 @@ function Section({
   // The rows keep their own order, breaking first in a classified diff, so the headings don't sort.
   const {sort: _sort, onSortChange: _onSortChange, ...table} = useTableProps(props, `mcp-${section.kind}`)
   const classified = props.diff ? compatibility : undefined
-  const columns = useMemo(() => columnsOf(section, props.comparing, classified), [section, props.comparing, classified])
+  const columns = useMemo(() => columnsOf(section, props.comparing, side, classified), [section, props.comparing, side, classified])
   const items = useMemo(() => rows.map(toItemRow), [rows])
   return (
     <Group

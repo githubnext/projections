@@ -1,7 +1,7 @@
 //! The surface as `api/v0` declarations: a tool, prompt, resource or resource template each, with the contract facts
 //! the `api-compatibility` comparator's `mcp` rules read, and the estimated tokens of the definition a client lists.
 
-use crate::schema::{inputs, parameter, shape, type_ref};
+use crate::schema::{input_residue, inputs, parameter, residue, shape, type_ref};
 use crate::session::Surface;
 use anyhow::{Context as _, Result};
 use projections_extractor_sdk::{TokenEstimate, stable};
@@ -111,9 +111,10 @@ pub fn tool(definition: &Value, estimate: &Estimator) -> Result<Value> {
         Some(schema) if !schema.is_null() => type_ref(schema),
         _ => json!({"text": CONTENT}),
     };
-    let mut native = json!({"inputShape": stable(&shape(&input_schema))});
+    let mut native = json!({"inputShape": stable(&shape(&input_schema)), "inputResidue": input_residue(&input_schema)});
     if let Some(schema) = definition.get("outputSchema").filter(|schema| !schema.is_null()) {
         native["outputShape"] = json!(stable(&shape(schema)));
+        native["outputResidue"] = json!(stable(&residue(&shape(schema))));
     }
     let mut contract = json!({
         "declaration": "function",

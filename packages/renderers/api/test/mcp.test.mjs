@@ -5,7 +5,8 @@ import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {createNativeEngine} from '@githubnext/projections-engine/native'
 import {comparisonModel, extractionModel, stepEmphasis} from '@githubnext/projections-renderer-kit'
-import {fieldChanges, isMcpSurface, parameterChanges} from '../node_modules/.cache/test/mcp.js'
+import {isMcpSurface, paneParameterChanges, parameterChanges} from '../node_modules/.cache/test/mcp.js'
+import {detailChanges, fieldChanges} from '../node_modules/.cache/test/mcp-fields.js'
 import {apiFacts, apiNouns} from '../node_modules/.cache/test/summary.js'
 import {ApiView} from '../node_modules/.cache/test/view.js'
 
@@ -92,6 +93,41 @@ test('a changed declaration states each parameter and each other field it change
   ])
   assert.deepEqual(fieldChanges(byId(before, 'resource:notes://index'), byId(after, 'resource:notes://index')), [
     {key: 'Title', label: 'Title: `Note index`', was: 'Title: none', change: 'modified'},
+  ])
+})
+
+test("a held pane lists only its own revision's parameters, and a change states its defaults, constraints and residue", () => {
+  const [was, now] = [byId(before, 'tool:get_note'), byId(after, 'tool:get_note')]
+  assert.deepEqual(
+    paneParameterChanges(was, now, 'before').map(item => item.key),
+    ['id'],
+  )
+  assert.deepEqual(
+    paneParameterChanges(was, now, 'after').map(item => item.key),
+    ['format', 'id'],
+  )
+  const search = parameterChanges(byId(before, 'tool:search_notes'), byId(after, 'tool:search_notes'))
+  assert.equal(search.find(item => item.key === 'limit').label, 'limit?: integer = 10 (minimum: 1, maximum: 50)')
+  const tool = (description, residue, maximum) => ({
+    id: 't',
+    kind: 'tool',
+    label: 't',
+    data: {
+      inputSchema: {properties: {q: {description}}},
+      contract: {
+        signatures: [{parameters: [{name: 'q', type: {text: 'string'}, optional: false, attributes: [`maxLength: ${maximum}`]}]}],
+        native: {inputResidue: {schema: residue, properties: {q: '{}'}}},
+      },
+    },
+  })
+  const changed = tool('Words', '{"additionalProperties":false}', 80)
+  assert.deepEqual(
+    parameterChanges(tool('Words', '{}', 50), changed).map(item => [item.was, item.label]),
+    [['q: string (maxLength: 50)', 'q: string (maxLength: 80)']],
+  )
+  assert.deepEqual(detailChanges(tool('Text', '{}', 80), changed), [
+    {key: 'description:q', label: '`q`: Words', was: '`q`: Text', change: 'modified'},
+    {key: 'input-schema', label: 'Input schema: `{"additionalProperties":false}`', was: 'Input schema: none', change: 'modified'},
   ])
 })
 

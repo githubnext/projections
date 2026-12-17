@@ -28,6 +28,45 @@
     },
     {
       "after": [
+        "tool:filter"
+      ],
+      "before": [
+        "tool:filter"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "tool:filter",
+      "status": "modified",
+      "summary": "Breaking: Input `value` no longer accepts `any` (now `string`)."
+    },
+    {
+      "after": [
+        "tool:page"
+      ],
+      "before": [
+        "tool:page"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "tool:page",
+      "status": "modified",
+      "summary": "Breaking: Input `size` no longer accepts `number` (now `integer`)."
+    },
+    {
+      "after": [
+        "tool:rate"
+      ],
+      "before": [
+        "tool:rate"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "tool:rate",
+      "status": "modified",
+      "summary": "Additive: Input `stars` now also accepts `integer`."
+    },
+    {
+      "after": [
         "tool:search"
       ],
       "before": [
@@ -51,6 +90,19 @@
       "id": "tool:sort",
       "status": "modified",
       "summary": "Breaking: Input `order` no longer accepts `string` (now `\"asc\" | \"desc\"`); It no longer declares structured output (`{count: integer}`); clients reading it fail."
+    },
+    {
+      "after": [
+        "tool:strict"
+      ],
+      "before": [
+        "tool:strict"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "tool:strict",
+      "status": "modified",
+      "summary": "Unknown: Its input schema changed in a way the rules don't classify."
     }
   ],
   "metadata": {
@@ -83,6 +135,39 @@
           "level": "unknown",
           "reason": "Its MIME type changed from `text/markdown` to `text/plain`"
         },
+        "tool:filter": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Input `value` no longer accepts `any` (now `string`)",
+              "rule": "parameter-narrowed"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Input `value` no longer accepts `any` (now `string`)"
+        },
+        "tool:page": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Input `size` no longer accepts `number` (now `integer`)",
+              "rule": "parameter-narrowed"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Input `size` no longer accepts `number` (now `integer`)"
+        },
+        "tool:rate": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "Input `stars` now also accepts `integer`",
+              "rule": "parameter-widened"
+            }
+          ],
+          "level": "additive",
+          "reason": "Input `stars` now also accepts `integer`"
+        },
         "tool:search": {
           "findings": [
             {
@@ -109,13 +194,29 @@
           ],
           "level": "breaking",
           "reason": "Input `order` no longer accepts `string` (now `\"asc\" | \"desc\"`); It no longer declares structured output (`{count: integer}`); clients reading it fail"
+        },
+        "tool:strict": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "Optional input `n` was added",
+              "rule": "parameter-added"
+            },
+            {
+              "level": "unknown",
+              "reason": "Its input schema changed in a way the rules don't classify",
+              "rule": "input-schema"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Its input schema changed in a way the rules don't classify"
         }
       },
       "counts": {
-        "additive": 2,
-        "breaking": 1,
+        "additive": 3,
+        "breaking": 3,
         "compatible": 0,
-        "unknown": 1
+        "unknown": 2
       },
       "ecosystem": "mcp",
       "notices": [],
@@ -132,8 +233,12 @@
       "changes": [
         "prompt:review",
         "resource:notes://index",
+        "tool:filter",
+        "tool:page",
+        "tool:rate",
         "tool:search",
-        "tool:sort"
+        "tool:sort",
+        "tool:strict"
       ],
       "kind": "restructure"
     }

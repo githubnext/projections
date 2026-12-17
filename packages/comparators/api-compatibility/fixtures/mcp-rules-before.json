@@ -6,6 +6,189 @@
   },
   "entities": [
     {
+      "id": "prompt:review",
+      "kind": "prompt",
+      "label": "review",
+      "data": {
+        "signature": "review(diff: string, style: string)",
+        "contract": {
+          "declaration": "function",
+          "term": "prompt",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "diff",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string",
+                    "union": [
+                      {
+                        "text": "string",
+                        "primitive": "string"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "style",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string",
+                    "union": [
+                      {
+                        "text": "string",
+                        "primitive": "string"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "messages"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "resource:notes://index",
+      "kind": "resource",
+      "label": "index",
+      "data": {
+        "signature": "notes://index",
+        "description": "Every note.",
+        "contract": {
+          "declaration": "constant",
+          "term": "resource",
+          "visibility": "public",
+          "type": {
+            "text": "text/markdown"
+          }
+        }
+      }
+    },
+    {
+      "id": "tool:filter",
+      "kind": "tool",
+      "label": "filter",
+      "data": {
+        "signature": "filter",
+        "contract": {
+          "declaration": "function",
+          "term": "tool",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "value",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "any",
+                    "union": [
+                      {
+                        "text": "any"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "content"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "tool:page",
+      "kind": "tool",
+      "label": "page",
+      "data": {
+        "signature": "page",
+        "contract": {
+          "declaration": "function",
+          "term": "tool",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "size",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "number",
+                    "union": [
+                      {
+                        "text": "number",
+                        "primitive": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "content"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "tool:rate",
+      "kind": "tool",
+      "label": "rate",
+      "data": {
+        "signature": "rate",
+        "contract": {
+          "declaration": "function",
+          "term": "tool",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "stars",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "1 | 2",
+                    "union": [
+                      {
+                        "text": "1",
+                        "primitive": "number"
+                      },
+                      {
+                        "text": "2",
+                        "primitive": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "content"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
       "id": "tool:search",
       "kind": "tool",
       "label": "search",
@@ -95,35 +278,20 @@
       }
     },
     {
-      "id": "prompt:review",
-      "kind": "prompt",
-      "label": "review",
+      "id": "tool:strict",
+      "kind": "tool",
+      "label": "strict",
       "data": {
-        "signature": "review(diff: string, style: string)",
+        "signature": "strict",
         "contract": {
           "declaration": "function",
-          "term": "prompt",
+          "term": "tool",
           "visibility": "public",
           "signatures": [
             {
               "parameters": [
                 {
-                  "name": "diff",
-                  "optional": false,
-                  "variadic": false,
-                  "passing": "value",
-                  "type": {
-                    "text": "string",
-                    "union": [
-                      {
-                        "text": "string",
-                        "primitive": "string"
-                      }
-                    ]
-                  }
-                },
-                {
-                  "name": "style",
+                  "name": "q",
                   "optional": false,
                   "variadic": false,
                   "passing": "value",
@@ -139,26 +307,17 @@
                 }
               ],
               "returns": {
-                "text": "messages"
+                "text": "content"
               }
             }
-          ]
-        }
-      }
-    },
-    {
-      "id": "resource:notes://index",
-      "kind": "resource",
-      "label": "index",
-      "data": {
-        "signature": "notes://index",
-        "description": "Every note.",
-        "contract": {
-          "declaration": "constant",
-          "term": "resource",
-          "visibility": "public",
-          "type": {
-            "text": "text/markdown"
+          ],
+          "native": {
+            "inputResidue": {
+              "schema": "{}",
+              "properties": {
+                "q": "{}"
+              }
+            }
           }
         }
       }

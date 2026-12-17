@@ -23,14 +23,11 @@ fn proposals(scan: &Scan) -> Vec<Value> {
     let signal = detect::signals(files, &read).into_iter().next();
     let entries = detect::entry_points(files, &read);
     let several = entries.len() > 1;
+    let mut taken = std::collections::BTreeSet::new();
     entries
         .into_iter()
         .map(|entry| {
-            let id = if several {
-                format!("{EXTRACTOR}-{}", super::slug(&entry.name))
-            } else {
-                EXTRACTOR.to_owned()
-            };
+            let id = proposal_id(&entry, several, &mut taken);
             let mut definition = scan.descriptor["template"].clone();
             definition["id"] = json!(id);
             definition["title"] = json!(format!("MCP server: {}", entry.name));
@@ -47,4 +44,54 @@ fn proposals(scan: &Scan) -> Vec<Value> {
             super::candidate(scan.descriptor, &id, basis, adopted, definition)
         })
         .collect()
+}
+
+/// A proposal's ID, never one already `taken`: `mcp-server` for a project's only server; else its server's name, then
+/// that with the file it was found in (two packages can name their bins alike), then numbered.
+fn proposal_id(entry: &detect::EntryPoint, several: bool, taken: &mut std::collections::BTreeSet<String>) -> String {
+    let named = format!("{EXTRACTOR}-{}", super::slug(&entry.name));
+    let placed = format!("{named}-{}", super::slug(entry.file.trim_end_matches(".json")));
+    let first = if several { named } else { EXTRACTOR.to_owned() };
+    [first, placed.clone()]
+        .into_iter()
+        .chain((2..).map(|number| format!("{placed}-{number}")))
+        .find(|id| taken.insert(id.clone()))
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn servers_that_slug_alike_get_distinct_ids() {
+        let entry = |name: &str, file: &str| detect::EntryPoint {
+            name: name.to_owned(),
+            inputs: serde_json::Value::Null,
+            file: file.to_owned(),
+        };
+        let mut taken = std::collections::BTreeSet::new();
+        let ids: Vec<String> = [
+            entry("notes", "a/package.json"),
+            entry("Notes", "b/package.json"),
+            entry("notes", "b/package.json"),
+            entry("tasks", ".mcp.json"),
+        ]
+        .iter()
+        .map(|entry| proposal_id(entry, true, &mut taken))
+        .collect();
+        assert_eq!(
+            ids,
+            [
+                "mcp-server-notes",
+                "mcp-server-notes-b-package",
+                "mcp-server-notes-b-package-2",
+                "mcp-server-tasks"
+            ]
+        );
+        assert_eq!(
+            proposal_id(&entry("notes", ".vscode/mcp.json"), false, &mut Default::default()),
+            "mcp-server"
+        );
+    }
 }

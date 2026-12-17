@@ -40,8 +40,8 @@ pub use launch::{
 };
 pub use passes::{PASS_ENTITIES, PASS_LAUNCH, PASS_LIST, Pass, Passes, defaults};
 pub use schema::{
-    CONSTRAINT_KEYWORDS, Constituent, DOCUMENTATION_KEYWORDS, Input, constituents, constraints, inputs, parameter, shape, type_ref,
-    type_text,
+    CONSTRAINT_KEYWORDS, Constituent, DOCUMENTATION_KEYWORDS, Input, constituents, constraints, input_residue, inputs, parameter, residue,
+    shape, type_ref, type_text,
 };
 pub use session::{Exchange, Finished, MAX_PAGES, METHOD_NOT_FOUND, PROTOCOL_VERSION, RpcError, Stdio, Stopped, Surface, Timeouts, list};
 

@@ -46,9 +46,11 @@ serde_json = "1"
   person, and `envFile` are errors. A revision without the configuration file or
   `inputs.directory` is the subject's absence: `read_launch` returns `None`,
   nothing starts and the extraction is absent.
-- `Stdio::start` starts the server without a shell, in its own process group,
-  with exactly the environment it's given; `list(exchange, version)` speaks MCP
-  to it over any `Exchange`: `initialize` (`PROTOCOL_VERSION`), then
+- `Stdio::start` starts the server without a shell, in the extractor's own
+  process group (which the runner stops whole when the extractor finishes, times
+  out or is cancelled, so what the server starts stops too), with exactly the
+  environment it's given; `list(exchange, version)` speaks MCP to it over any
+  `Exchange`: `initialize` (`PROTOCOL_VERSION`), then
   `notifications/initialized`, then `tools/list`, `resources/list`,
   `resources/templates/list` and `prompts/list` for each capability the server
   declares, following every cursor (at most `MAX_PAGES`). A list method the
@@ -56,10 +58,10 @@ serde_json = "1"
   requests are answered as by a client without roots, sampling or elicitation
   (`ping` with an empty result). `Stdio::finish` ends the session as the
   protocol's stdio transport says: it closes the server's input, waits, asks it
-  to exit (`SIGTERM` to its process group) and then stops it, each after
-  `Timeouts::shutdown`. `Timeouts` also bound starting the server and answering
-  `initialize` (`startup`, 150 seconds, enough for a cold `go run`) and each
-  later request (`request`, 30 seconds).
+  to exit (`SIGTERM`) and then stops it, each after `Timeouts::shutdown`.
+  `Timeouts` also bound starting the server and answering `initialize`
+  (`startup`, 150 seconds, enough for a cold `go run`) and each later request
+  (`request`, 30 seconds).
 - `declarations(surface, estimate)` draws the `Surface` as `api/v0`
   declarations, in ID order: `tool`, `prompt`, `resource` and
   `resource_template`. Each records its definition as listed, the estimated
@@ -69,9 +71,11 @@ serde_json = "1"
   with an integer a number; constraints such as `maximum` as attributes,
   `constraints`), returning its output schema's type or `content`, its
   annotations as attributes, and the shape of its schemas (`shape`, without
-  `DOCUMENTATION_KEYWORDS`) as `native` facts; a prompt is a `function` of its
-  arguments returning `messages`; a resource a `constant` of its MIME type; a
-  template a `function` of its URI template's variables (`template_variables`).
+  `DOCUMENTATION_KEYWORDS`) and what they say beyond their types and parameters
+  (`input_residue`, `residue`) as `native` facts; a prompt is a `function` of
+  its arguments returning `messages`; a resource a `constant` of its MIME type;
+  a template a `function` of its URI template's variables
+  (`template_variables`).
 - `detect::signals(files, read)` finds a project's MCP SDK dependencies (the
   TypeScript, Python, Go, Rust, C# and Java SDKs) and server manifests
   (`server.json`); `detect::entry_points(files, read)` the stdio servers that

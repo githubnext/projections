@@ -3,6 +3,10 @@
 //! it. A server's own requests are answered as a client without roots, sampling or elicitation answers them. The
 //! session ends as the protocol's stdio transport says: its input closes, then, if it hasn't exited, it is asked to
 //! (`SIGTERM`), then stopped.
+//!
+//! The server stays in the extractor's own process group, which the runner supervises: it stops the whole group when
+//! the extractor finishes, times out or is cancelled, so whatever the server started (a worker under `npx` or `uv run`
+//! that outlives its launcher) stops with it, even when the extractor itself is killed.
 
 use anyhow::{Context as _, Result, anyhow, bail, ensure};
 use serde_json::{Value, json};
@@ -235,9 +239,6 @@ impl Stdio {
             .stdin(Piped::piped())
             .stdout(Piped::piped())
             .stderr(Piped::piped());
-        // Its own process group, so what it starts (`npx` its package, `uv run` its interpreter) stops with it.
-        #[cfg(unix)]
-        std::os::unix::process::CommandExt::process_group(&mut command, 0);
         let mut child = command.spawn().with_context(|| format!("Could not start {}", argv[0]))?;
         let stdin = child.stdin.take().context("Missing the server's stdin")?;
         let stdout = child.stdout.take().context("Missing the server's stdout")?;
@@ -300,7 +301,8 @@ impl Stdio {
     }
 
     /// Ends the session: closes the server's input, waits for it to exit, asks it to (`SIGTERM`) if it hasn't, and
-    /// stops it if it still hasn't. Whatever it started in its process group stops too.
+    /// stops it if it still hasn't. What the server started is the runner's to stop, with the extractor's process
+    /// group (see the module).
     pub fn finish(mut self) -> Finished {
         drop(self.stdin.take());
         let grace = self.timeouts.shutdown;
@@ -455,24 +457,27 @@ fn wait(child: &mut Child, grace: Duration) -> Option<ExitStatus> {
 }
 
 enum Signal {
-    /// Ask the server and its process group to exit.
+    /// Ask the server to exit.
     Terminate,
-    /// Stop the server and its process group.
+    /// Stop the server.
     Kill,
 }
 
 #[cfg(unix)]
 fn signal(child: &mut Child, signal: Signal) {
-    let Ok(group) = libc::pid_t::try_from(child.id()) else {
-        return;
-    };
-    let number = match signal {
-        Signal::Terminate => libc::SIGTERM,
-        Signal::Kill => libc::SIGKILL,
-    };
-    // SAFETY: `kill` only sends a signal; the group is the one the child was started as the leader of.
-    unsafe {
-        libc::kill(-group, number);
+    match signal {
+        Signal::Terminate => {
+            let Ok(pid) = libc::pid_t::try_from(child.id()) else {
+                return;
+            };
+            // SAFETY: `kill` only sends a signal, to the child this session started and hasn't reaped.
+            unsafe {
+                libc::kill(pid, libc::SIGTERM);
+            }
+        }
+        Signal::Kill => {
+            let _ = child.kill();
+        }
     }
 }
 

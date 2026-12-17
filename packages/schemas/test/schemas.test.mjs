@@ -398,6 +398,15 @@ test('the conventions schema takes the shared sections, and rejects an unknown o
   assert.equal(validate('conventions', {fields: {'1st': {on: ['column'], tag: 'pii'}}}), false)
 })
 
+test("a definition's conventions are checked against its built-in's own sections", () => {
+  const prisma = conventions => ({id: 'database', extractor: 'prisma-schema', renderer: 'database', inputs: {conventions}})
+  assert.equal(validate('definition', prisma({fields: {pii: {on: ['column', 'enum'], tag: 'pii'}}})), true)
+  assert.equal(validate('definition', prisma({fields: {pii: {on: ['index'], tag: 'pii'}}})), false)
+  assert.equal(validate('definition', prisma({naming: {tables: {prefix: 'shop_'}}})), false)
+  // Another extractor's inputs are its own.
+  assert.equal(validate('definition', {...prisma({}), extractor: 'repository-map', inputs: {conventions: {anything: 1}}}), true)
+})
+
 test("a definition's kinds present their fields: a phrase of 1 to 64 characters for each of at most 16 fields", () => {
   const presenting = fields => ({...definition, presentation: {kinds: {dependencies: {color: 'blue', fields}}}})
   const fields = count => Object.fromEntries(Array.from({length: count}, (_, index) => [`field${index}`, {phrase: 'requires'}]))

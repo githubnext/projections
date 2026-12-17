@@ -96,9 +96,35 @@ const TSQL_STARTS: [&str; 15] = [
     "CREATE", "ALTER", "DROP", "EXEC", "EXECUTE", "INSERT", "UPDATE", "DELETE", "MERGE", "PRINT", "DECLARE", "GRANT", "USE", "IF", "SET",
 ];
 
-/// Whether `word` starts a new T-SQL statement after a chunk that starts with `words`: `SET` continues an `UPDATE`.
-pub(crate) fn tsql_start(word: &str, words: &[String]) -> bool {
-    TSQL_STARTS.contains(&word) && !(word == "SET" && words.first().is_some_and(|w| matches!(w.as_str(), "UPDATE" | "MERGE")))
+/// What `ALTER`, `DROP` or `CREATE` acts on when it starts a new statement rather than continuing an `ALTER TABLE`'s
+/// `ALTER COLUMN`, `DROP COLUMN` or `DROP CONSTRAINT`.
+const TSQL_OBJECTS: [&str; 12] = [
+    "TABLE",
+    "VIEW",
+    "INDEX",
+    "PROCEDURE",
+    "PROC",
+    "FUNCTION",
+    "TRIGGER",
+    "SCHEMA",
+    "TYPE",
+    "SEQUENCE",
+    "SYNONYM",
+    "UNIQUE",
+];
+
+/// Whether `word`, followed by `next`, starts a new T-SQL statement after a chunk that starts with `words`. `SET`
+/// continues an `UPDATE`; in an `ALTER TABLE`, `ALTER` and `DROP` continue it (`ALTER COLUMN`, `DROP CONSTRAINT`)
+/// unless an object follows them (`ALTER TABLE`, `DROP INDEX`).
+pub(crate) fn tsql_start(word: &str, next: Option<&str>, words: &[String]) -> bool {
+    let first = |verbs: &[&str]| words.first().is_some_and(|w| verbs.contains(&w.as_str()));
+    let alter_table = first(&["ALTER"]) && words.get(1).is_some_and(|w| w == "TABLE");
+    let object = next.is_some_and(|next| TSQL_OBJECTS.contains(&next) || next == "NONCLUSTERED" || next == "CLUSTERED");
+    match word {
+        "SET" if first(&["UPDATE", "MERGE"]) => false,
+        "ALTER" | "DROP" if alter_table => object,
+        _ => TSQL_STARTS.contains(&word),
+    }
 }
 
 /// The first few words of a chunk, upper-cased: enough to tell what kind of statement it is.

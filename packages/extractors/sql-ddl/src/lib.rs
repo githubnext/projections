@@ -157,35 +157,63 @@ impl<'c> Database<'c> {
     /// (an unclosed string or comment) is a note, and the files after it are still applied.
     pub fn apply(&mut self) -> Result<()> {
         let dialect = self.dialect.unwrap_or(Dialect::Postgres);
-        for file in &self.files {
-            let script = match Script::parse(&file.sql, &file.path, dialect) {
-                Ok(script) => script,
-                Err(error) => {
-                    self.schema.notes.push(format!("{error}; the file isn't read"));
-                    continue;
-                }
-            };
-            for statement in script.statements() {
-                // A handler sees every statement, those the default passes over included.
-                if self
-                    .handlers
-                    .iter()
-                    .any(|handler| handler(&mut self.schema, &statement, &file.path))
-                    || ignorable(&statement.words())
-                {
-                    continue;
-                }
-                if !apply(&mut self.schema, &statement, &file.path, dialect, &self.rules) {
-                    self.schema.skip(&statement, &file.path);
-                }
+        // A declarative project's objects first, then every file in order, each statement once.
+        let declarative = self.files.iter().any(|file| file.kind == Kind::Declarative);
+        let phases: &[Phase] = if declarative {
+            &[Phase::Objects, Phase::Rest]
+        } else {
+            &[Phase::All]
+        };
+        let files = std::mem::take(&mut self.files);
+        for phase in phases {
+            for file in &files {
+                self.apply_file(file, dialect, *phase);
             }
         }
+        self.files = files;
         // A table renamed to an excluded name is left out too.
         let excluded = &self.rules.excluded;
         self.schema.tables.retain(|table| !excluded(&table.name));
         self.schema.foreign_keys.retain(|key| !excluded(&key.from) && !excluded(&key.to));
         self.schema.finish();
         Ok(())
+    }
+
+    /// Applies the statements of `file` that `phase` applies.
+    fn apply_file(&mut self, file: &SqlFile, dialect: Dialect, phase: Phase) {
+        let script = match Script::parse(&file.sql, &file.path, dialect) {
+            Ok(script) => script,
+            Err(error) => {
+                if phase != Phase::Rest {
+                    self.schema.notes.push(format!("{error}; the file isn't read"));
+                }
+                return;
+            }
+        };
+        let declarative = file.kind == Kind::Declarative;
+        for statement in script.statements() {
+            let object = declarative && statement.ast.as_ref().is_some_and(creates_object);
+            let applies = match phase {
+                Phase::All => true,
+                Phase::Objects => object,
+                Phase::Rest => !object,
+            };
+            if !applies {
+                continue;
+            }
+            // A handler sees every statement, those the default passes over included.
+            if self
+                .handlers
+                .iter()
+                .any(|handler| handler(&mut self.schema, &statement, &file.path))
+                || ignorable(&statement.words())
+            {
+                continue;
+            }
+            if !apply(&mut self.schema, &statement, &file.path, dialect, &self.rules) {
+                self.schema.skip(&statement, &file.path);
+            }
+        }
     }
 
     /// The tables pass: each enum, table and view, its columns, keys, indexes and checks, and the foreign keys.
@@ -235,7 +263,7 @@ impl<'c> Database<'c> {
             .filter(|file| file.kind == Kind::Migration)
             .map(|file| json!({"source": file.path, "version": file.version}))
             .collect();
-        let schemas: Vec<&String> = self.files.iter().filter(|f| f.kind == Kind::Schema).map(|f| &f.path).collect();
+        let schemas: Vec<&String> = self.files.iter().filter(|f| f.kind != Kind::Migration).map(|f| &f.path).collect();
         let ignored: Vec<Value> = self
             .ignored
             .iter()
@@ -274,6 +302,24 @@ impl<'c> Database<'c> {
             "metadata": metadata,
         }))
     }
+}
+
+/// Which statements an apply pass over the files applies: all of them, or a declarative project's objects and then
+/// the rest.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Phase {
+    All,
+    Objects,
+    Rest,
+}
+
+/// Whether a statement creates a table, view or type, which a declarative project's other files refer to.
+fn creates_object(statement: &sqlparser::ast::Statement) -> bool {
+    use sqlparser::ast::Statement as Sql;
+    matches!(
+        statement,
+        Sql::CreateTable(_) | Sql::CreateView(_) | Sql::CreateType { .. } | Sql::CreateSequence { .. }
+    )
 }
 
 /// The schema `files` (each a path and its SQL, in the order they run) declare in `dialect`, by `rules`: the apply

@@ -28,11 +28,14 @@ pub fn bookkeeping(table: &str) -> bool {
     BOOKKEEPING.contains(&name.as_str()) || name.starts_with("sqlite_")
 }
 
-/// Whether a file declares the schema or changes it.
+/// Whether a file declares the schema, changes it, or declares part of it in a project whose files have no order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Schema,
     Migration,
+    /// A file of a declarative project (SSDT's): its tables, views and types are created before any file's other
+    /// statements are applied, so a key, an index or a description in a file of its own finds its table.
+    Declarative,
 }
 
 /// One file to apply: its path, the SQL of it that runs (a migration's up section, the file's other lines blank), its
@@ -123,12 +126,24 @@ fn name(path: &str) -> &str {
 }
 
 /// `relative` joined to the directory `base` (`""` at the root), without `./`.
-fn join(base: &str, relative: &str) -> String {
-    let relative = relative.trim_start_matches("./").trim_end_matches('/');
-    match base {
-        "" => relative.to_owned(),
-        _ => format!("{base}/{relative}"),
+/// `relative` joined to the directory `base` (`""` at the root), its `.` and `..` resolved; a path that leaves the
+/// project fails.
+fn join(base: &str, relative: &str) -> Result<String> {
+    let mut parts: Vec<&str> = base.split('/').filter(|part| !part.is_empty()).collect();
+    for part in relative.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                ensure!(
+                    parts.pop().is_some(),
+                    "{relative} (from {}) is outside the project",
+                    if base.is_empty() { "." } else { base }
+                );
+            }
+            _ => parts.push(part),
+        }
     }
+    Ok(parts.join("/"))
 }
 
 /// The files directly in `directory`.
@@ -156,7 +171,7 @@ fn listed(value: &Value, label: &str) -> Result<Vec<String>> {
         other => strings(other, label)?,
     };
     ensure!(!paths.is_empty(), "{label} must name at least one path");
-    Ok(paths.into_iter().map(|path| join("", &path)).collect())
+    paths.iter().map(|path| join("", path)).collect()
 }
 
 /// Where sqlc reads the schema from, and its engine: the first `sql` (version 2) or `packages` (version 1) entry of a
@@ -182,7 +197,11 @@ fn sqlc(cx: &Context, path: &str) -> Result<(Vec<String>, Option<Dialect>)> {
     };
     let base = parent(path);
     let dialect = entry["engine"].as_str().and_then(Dialect::named);
-    Ok((schema.iter().map(|s| join(base, s)).collect(), dialect))
+    let paths = schema
+        .iter()
+        .map(|s| join(base, s).map_err(|error| anyhow::anyhow!("{path}'s schema: {error}")))
+        .collect::<Result<Vec<_>>>()?;
+    Ok((paths, dialect))
 }
 
 impl Database<'_> {
@@ -204,8 +223,13 @@ impl Database<'_> {
         }
         // Schema files, and groups of migrations, each a directory's files or the files sqlc names, ordered by layout.
         let (mut schemas, mut groups): (Vec<String>, Vec<Vec<String>>) = (Vec::new(), Vec::new());
+        let mut kind = crate::Kind::Schema;
         match (inputs.get("schema"), inputs.get("migrations")) {
-            (None, None) => self.discover(files, &mut schemas, &mut groups)?,
+            (None, None) => {
+                if self.discover(files, &mut schemas, &mut groups)? {
+                    kind = crate::Kind::Declarative;
+                }
+            }
             (schema, migrations) => {
                 for path in schema.map(|s| listed(s, "inputs.schema")).transpose()?.unwrap_or_default() {
                     match path.contains(['*', '?']) {
@@ -236,7 +260,7 @@ impl Database<'_> {
                 path,
                 sql,
                 version: None,
-                kind: crate::Kind::Schema,
+                kind,
             });
         }
         let layout = match inputs.get("layout") {
@@ -273,8 +297,9 @@ impl Database<'_> {
         Ok(())
     }
 
-    /// The schema files and groups of migrations found without inputs.
-    fn discover(&mut self, files: &[String], schemas: &mut Vec<String>, groups: &mut Vec<Vec<String>>) -> Result<()> {
+    /// The schema files and groups of migrations found without inputs; whether the schema files are a declarative
+    /// project's.
+    fn discover(&mut self, files: &[String], schemas: &mut Vec<String>, groups: &mut Vec<Vec<String>>) -> Result<bool> {
         let cx = self.cx;
         let configs: Vec<&String> = files.iter().filter(|f| SQLC.contains(&name(f)) && !ignored(f)).collect();
         if let [config] = configs.as_slice() {
@@ -295,13 +320,13 @@ impl Database<'_> {
             if !named.is_empty() {
                 groups.push(named);
             }
-            return Ok(());
+            return Ok(false);
         }
         let projects: Vec<&String> = files.iter().filter(|f| f.ends_with(SQLPROJ) && !ignored(f)).collect();
         if let [project] = projects.as_slice() {
             cx.subject_found(project, true);
             schemas.extend(ssdt(files, parent(project)));
-            return Ok(());
+            return Ok(true);
         }
         let found = migration_directories(files);
         let schema_files: Vec<&String> = files
@@ -330,7 +355,7 @@ impl Database<'_> {
                 several.join(", ")
             ),
         }
-        Ok(())
+        Ok(false)
     }
 }
 
@@ -358,6 +383,13 @@ mod tests {
         .map(str::to_owned)
         .to_vec();
         assert_eq!(migration_directories(&files), ["db/migrations", "src/main/resources/db/migration"]);
-        assert_eq!(join("api", "./db/schema.sql"), "api/db/schema.sql");
+        assert_eq!(join("api", "./db/schema.sql").unwrap(), "api/db/schema.sql");
+        assert_eq!(join("services/api", "../../db/migrations").unwrap(), "db/migrations");
+        assert!(
+            join("services/api", "../../../shared")
+                .unwrap_err()
+                .to_string()
+                .contains("outside the project")
+        );
     }
 }

@@ -161,7 +161,21 @@ impl<'a> Script<'a> {
                 chunk.after = after;
             }
         };
-        for mut token in tokens {
+        // The word after each token, for T-SQL's statements that need no semicolons.
+        let next_words: Vec<Option<String>> = {
+            let mut next = None;
+            let mut found = vec![None; tokens.len()];
+            for (at, token) in tokens.iter().enumerate().rev() {
+                found[at] = next.clone();
+                match &token.token {
+                    Token::Word(word) => next = Some(word.value.to_ascii_uppercase()),
+                    Token::Whitespace(_) => {}
+                    _ => next = None,
+                }
+            }
+            found
+        };
+        for (at, mut token) in tokens.into_iter().enumerate() {
             let offset = lines.offset(token.span.start);
             while boundaries.peek().is_some_and(|boundary| *boundary <= offset) {
                 let boundary = boundaries.next().expect("peeked");
@@ -191,7 +205,8 @@ impl<'a> Script<'a> {
                 {
                     let upper = word.value.to_ascii_uppercase();
                     let words = words();
-                    if word.quote_style.is_none() && tsql_start(&upper, &words) && !block(&words, dialect) {
+                    let next = next_words[at].as_deref();
+                    if word.quote_style.is_none() && tsql_start(&upper, next, &words) && !block(&words, dialect) {
                         let after = usize::try_from(last_line).unwrap_or_default();
                         flush(&mut chunk, &mut chunks, after);
                     }

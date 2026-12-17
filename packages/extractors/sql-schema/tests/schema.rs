@@ -451,3 +451,94 @@ fn reads_only_the_up_sections_of_migrations_sqlc_names_one_by_one() {
     );
     assert_eq!(extraction["metadata"]["layout"], "goose");
 }
+
+#[test]
+fn a_tsql_alter_table_continues_on_its_next_lines() {
+    let (extraction, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE dbo.X (Id INT NOT NULL CONSTRAINT PK_X PRIMARY KEY, Note NVARCHAR(50) NULL, Legacy INT NULL, Flag BIT NOT NULL CONSTRAINT DF_X_Flag DEFAULT 0)
+GO
+ALTER TABLE dbo.X
+    ALTER COLUMN Note NVARCHAR(200) NOT NULL
+ALTER TABLE dbo.X
+    DROP COLUMN Legacy
+ALTER TABLE dbo.X
+    DROP CONSTRAINT DF_X_Flag
+GO
+",
+        )],
+        json!({"dialect": "sqlserver"}),
+    );
+    let tables = entities(&extraction);
+    let note = &tables["column:table%3AX/Note"]["data"];
+    assert_eq!((&note["type"], &note["nullable"]), (&json!("nvarchar(200)"), &json!(false)));
+    assert!(!tables.contains_key("column:table%3AX/Legacy"), "{:?}", tables.keys());
+    assert_eq!(tables["column:table%3AX/Flag"]["data"]["hasDefault"], false);
+    assert_eq!(extraction["metadata"]["skippedCount"], 0, "{}", extraction["metadata"]["skipped"]);
+}
+
+#[test]
+fn sqlc_schema_paths_resolve_from_the_configuration_s_directory() {
+    let (extraction, _) = extract(
+        &[
+            (
+                "services/api/sqlc.yaml",
+                "version: \"2\"\nsql:\n  - engine: postgresql\n    schema: \"../../db/migrations\"\n",
+            ),
+            ("db/migrations/001_users.sql", "CREATE TABLE users (id bigint PRIMARY KEY);\n"),
+        ],
+        json!({}),
+    );
+    assert_eq!(extraction["presence"], "present");
+    assert!(entities(&extraction).contains_key("table:users"));
+    let root = tempfile::tempdir().unwrap();
+    write(
+        root.path(),
+        "services/api/sqlc.yaml",
+        "version: \"2\"\nsql:\n  - engine: postgresql\n    schema: \"../../../shared\"\n",
+    );
+    let definition = json!({"id": "schema", "extractor": "sql-schema", "inputs": {}});
+    let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
+    let error = testing::extract(&cx, collect).unwrap_err().to_string();
+    assert!(error.contains("outside the project"), "{error}");
+}
+
+#[test]
+fn an_ssdt_project_s_files_apply_whatever_their_order() {
+    let (extraction, _) = extract(
+        &[
+            ("Shop/Shop.sqlproj", "<Project />\n"),
+            (
+                "Shop/dbo/Tables/Customers.sql",
+                "CREATE TABLE [dbo].[Customers] ([Id] INT NOT NULL PRIMARY KEY)\n",
+            ),
+            (
+                "Shop/dbo/Tables/FK_Orders_Customers.sql",
+                "ALTER TABLE [dbo].[Orders] ADD CONSTRAINT [FK_Orders_Customers] FOREIGN KEY ([CustomerId]) REFERENCES [dbo].[Customers] ([Id])\n",
+            ),
+            (
+                "Shop/dbo/Tables/IX_Orders_CustomerId.sql",
+                "CREATE INDEX [IX_Orders_CustomerId] ON [dbo].[Orders] ([CustomerId])\n",
+            ),
+            (
+                "Shop/dbo/Tables/Orders.Description.sql",
+                "EXEC sp_addextendedproperty @name = N'MS_Description', @value = N'Each order', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'Orders'\n",
+            ),
+            (
+                "Shop/dbo/Tables/Orders.sql",
+                "CREATE TABLE [dbo].[Orders] ([Id] INT NOT NULL PRIMARY KEY, [CustomerId] INT NOT NULL)\n",
+            ),
+        ],
+        json!({}),
+    );
+    let tables = entities(&extraction);
+    assert!(
+        tables.values().any(|e| e["data"]["databaseName"] == "FK_Orders_Customers"),
+        "{:?}",
+        tables.keys()
+    );
+    assert!(tables.values().any(|e| e["data"]["databaseName"] == "IX_Orders_CustomerId"));
+    assert_eq!(tables["table:Orders"]["data"]["comment"], "Each order");
+    assert_eq!(extraction["metadata"]["skippedCount"], 0, "{}", extraction["metadata"]["skipped"]);
+}

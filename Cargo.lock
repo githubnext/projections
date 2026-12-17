@@ -2489,6 +2489,7 @@ dependencies = [
  "projections-engine",
  "projections-tokens",
  "regex",
+ "serde",
  "serde_json",
  "tempfile",
  "yaml-rust2",

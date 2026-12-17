@@ -6,8 +6,14 @@ import {readFileSync, writeFileSync} from 'node:fs'
 import {dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {readContract, readWeights} from './contract.mjs'
+import {domainKinds} from './domains.mjs'
+import {loadSchemas, Model} from './model.mjs'
+import {domainSchemas, opaqueTypes, protocolTypes} from './selection.mjs'
+import {pythonTypes} from './emit/python-types.mjs'
+import {rustTypes} from './emit/rust-types.mjs'
 import {conceptsPath, withConceptTable} from './concepts.mjs'
 import {go} from './emit/go.mjs'
+import {goTypes} from './emit/go-types.mjs'
 import {python} from './emit/python.mjs'
 import {rust} from './emit/rust.mjs'
 import {typescript} from './emit/typescript.mjs'
@@ -17,13 +23,23 @@ const contract = readContract(repository)
 const weights = readWeights(repository)
 
 checkTemplates(contract)
+const schemas = loadSchemas(repository)
+const protocol = new Model(schemas, {named: protocolTypes, opaque: opaqueTypes})
+/** Each domain schema that refines kinds, with the model of its kinds' data. */
+const domains = domainSchemas
+  .map(document => ({document, ...domainKinds(schemas, document)}))
+  .filter(({kinds}) => kinds.length)
+  .map(domain => ({...domain, model: new Model(schemas, {named: domain.named})}))
 
 /** Every file sdkgen writes, and its text. */
 const outputs = Object.entries({
   ...typescript(contract, weights),
   ...python(contract, weights),
   ...go(contract, weights),
+  ...goTypes(protocol),
   ...rust(contract),
+  ...rustTypes(protocol, domains),
+  ...pythonTypes(protocol, domains),
 }).map(([path, lines]) => [path, lines.join('\n')])
 outputs.push([conceptsPath, withConceptTable(readFileSync(join(repository, conceptsPath), 'utf8'), contract)])
 

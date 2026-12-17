@@ -14,6 +14,7 @@ mod paths;
 mod process;
 pub mod relevance;
 mod report;
+pub mod schema;
 mod source;
 #[cfg(feature = "testing")]
 pub mod testing;

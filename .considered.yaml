@@ -48,6 +48,9 @@ exclude:
     - 'packages/extractors/sdk-go/extractor/token_weights.go'
     - 'packages/extractors/sdk-go/extractor/contract.go'
     - 'packages/extractors/sdk/src/contract.rs'
+    - 'packages/extractors/sdk/src/schema.rs'
+    - 'packages/extractors/sdk-go/extractor/protocol.go'
+    - 'packages/cli/python/projections/schema.py'
     - '.github/workflows/release.yml'
     - '.github/ci-rules.schema.json'
     - 'tools/cli/test/ci-plan.cases.schema.json'
@@ -224,6 +227,12 @@ variances:
     metrics:
       filesystem.longest_line:
         max: 490
+  CONTRIBUTING.md:
+    kind: cohesion
+    reason: "The repository's contributor entry point, which GitHub links from every pull request and issue form; it stays one page, and links out to focused guides such as docs/guides/contribute-a-built-in-extractor.md rather than holding their detail."
+    metrics:
+      scc.code_lines:
+        max: 502
   packages/engine/verified/src/components.rs:
     kind: cohesion
     reason: &verus-proofs 'Verus proofs: scc counts every `&&`, `||`, `==>` and `if` in a `requires`, `ensures`, invariant or spec function as a branch, though these are logical formulas Verus checks and erases, not code that runs. A proof stays beside the function it proves, as Verus requires. packages/engine/VERIFICATION.md measures proof against code.'

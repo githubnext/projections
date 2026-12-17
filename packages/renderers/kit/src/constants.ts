@@ -419,6 +419,26 @@ export const redrawFade = {inFrom: 0.65, share: 0.35} as const
 /** A straight stretch slanted by more than this many degrees off both the axis and across it is a diagonal (`longestDiagonal`). */
 export const diagonalDegrees = 3
 
+// morph-clearance.ts
+
+/** The fewest frames a morph is checked at, evenly through its move: each must keep the route clear of every card. */
+export const morphSamples = 32
+/**
+ * How far, CSS px, any point of a morphing route may move relative to a card between two checked frames, and how far
+ * apart along the route each frame is sampled: every card but the route's own is checked grown by this, so nothing the
+ * route passes through between two samples can reach a card.
+ */
+export const morphStep = 4
+/** How far inside its own two cards' edges, CSS px, a morphing route may not pass: its ports sit on the edges themselves. */
+export const morphClearance = 1
+
+// graph-transition/turn-morph.ts
+
+/** How far, layout units, a route rebuilt from its corners may stray from the route itself before it's not the same drawing. */
+export const cornerFidelity = 1
+/** The side, layout units, of the square cells a route's course is indexed in to measure how near another runs: four samples. */
+export const cornerCell = 16
+
 // graph-transition/crossing.ts
 
 /** The side of the square cells cards are found in by where they go, in layout units: about a card's width. */
@@ -442,6 +462,8 @@ export const redrawReach = 4
  * which would otherwise make a transition and its mirror disagree by one frame.
  */
 export const VISIBLE = 1e-6
+/** Halvings `moveProgress` takes to find where a move reaches a mix: to a millionth of the move's window. */
+export const moveProgressSteps = 20
 
 // layout (several): what counts as the same position, and how a corner is drawn
 

@@ -157,6 +157,8 @@ export interface MountInspectorOptions {
   toolbarStart?: InspectorAppProps['toolbarStart']
   /** The stage's utility area in a bare view (see `InspectorAppProps.utilityArea`), such as the viewer's. */
   utilityArea?: InspectorAppProps['utilityArea']
+  /** How long a dismissed notice stays dismissed (see `InspectorAppProps.noticeStorage`): `page` for an exported page. */
+  noticeStorage?: InspectorAppProps['noticeStorage']
   /** `manual`: working-tree changes don't extract the shown pair again; the host refreshes (see `InspectorAppProps.refresh`). */
   refresh?: InspectorAppProps['refresh']
   /**
@@ -359,6 +361,7 @@ export function mountInspector(element: HTMLElement, options: MountInspectorOpti
           {...(options.detailsPanel ? {detailsPanel: true} : {})}
           {...(options.toolbarStart !== undefined ? {toolbarStart: options.toolbarStart} : {})}
           {...(options.utilityArea ? {utilityArea: options.utilityArea} : {})}
+          {...(options.noticeStorage ? {noticeStorage: options.noticeStorage} : {})}
           {...(options.refresh ? {refresh: options.refresh} : {})}
           {...(options.initialResults ? {initialResults: options.initialResults} : {})}
           {...(options.definitionRevision ? {definitionRevision: options.definitionRevision} : {})}

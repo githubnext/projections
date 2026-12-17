@@ -19,7 +19,7 @@ use sha2::{Digest, Sha256};
 
 mod pr_artifact;
 
-pub use pr_artifact::{PrArtifact, STILL_HEIGHT, STILL_SCALE, STILL_WIDTH};
+pub use pr_artifact::{PrArtifact, STILL_SCALE, STILL_WIDTH, still_height};
 
 use crate::{
     artifact, assets,

@@ -40,13 +40,13 @@ export function KindLine(props: {kind: KindLineText; text: string; note: string;
       <tspan {...kindAttributes} {...(props.kind.identifier ? identifier : {})}>
         {props.text}
       </tspan>
-      {keyed(noteParts(props.note ? ` · ${props.note}` : '', props.context && props.context + 3), part => String(part.context)).map(
-        ([key, part]) => (
-          <tspan key={key} {...(part.context ? contextNoteAttributes : kindNoteAttributes)}>
-            {part.text}
-          </tspan>
-        ),
-      )}
+      {keyed(noteParts(props.note ? ` · ${props.note}` : '', props.context && props.context + ' · '.length), part =>
+        String(part.context),
+      ).map(([key, part]) => (
+        <tspan key={key} {...(part.context ? contextNoteAttributes : kindNoteAttributes)}>
+          {part.text}
+        </tspan>
+      ))}
     </text>
   )
 }
@@ -91,7 +91,7 @@ export function DiffCardLines({card, top, left, fieldOffset = 0}: {card: DiffCar
                 key={at}
                 className={tones[span.tone]}
                 {...(span.tone === 'note' && line.className === 'node-kind' ? kindNoteOf(span) : {})}
-                {...(span.tone === 'was' || span.tone === 'now' ? changedValueFor(line) : {})}
+                {...(span.tone === 'was' || span.tone === 'now' || span.changed ? changedValueFor(line) : {})}
               >
                 {span.text}
               </tspan>

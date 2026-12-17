@@ -1,7 +1,8 @@
 import type {ReactNode} from 'react'
 import {changedValue, identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
 import {statusLabels} from '../emphasis.js'
-import {formatValue, listMembers, type ListMembers} from '../diff/lines.js'
+import {formatValue, listMembers, valueLiteral, type ListMembers} from '../diff/lines.js'
+import {sameValue} from '../diff/fields.js'
 import {cutChange} from '../cut.js'
 import {excerptMark, MemberChange, scalarList, type Scalar} from './value-change-parts.js'
 import {cutBoth, wholeChange, type Cut} from './value-cuts.js'
@@ -14,10 +15,10 @@ import {Chip} from './chip.js'
 import {Chips} from './chips.js'
 import {useHeldPane} from './shell/frame.js'
 import type {TextFont} from './type.js'
-import {valueChangeLimit} from '../constants.js'
+import {valueChangeLimit} from '../constants/react.js'
 
 export {ValueText} from './value-text.js'
-export {valueChangeLimit} from '../constants.js'
+export {valueChangeLimit} from '../constants/react.js'
 
 /**
  * A value that changed: the old one struck through in a removed pill, then
@@ -83,12 +84,16 @@ export function ValueChange({
   const lists = scalarList(before) && scalarList(after)
   const members = pane ? undefined : (given ?? (lists ? listMembers(before, after) : undefined))
   if (members) return <MemberChange members={members} variant={variant} code={isCode} limit={limit} className={className} />
-  // Lists read as their members, comma-separated; as JSON where that would read the same for different members (`1`, `'1'`).
+  // Lists read as their members, comma-separated; where that would read the same for different members (`1`, `'1'`),
+  // with every string quoted, so a member's type still shows however long the list is (`[1]`, `["1"]` as `valueLiteral`
+  // writes them where they fit).
   const listed = (value: readonly Scalar[]) => value.map(item => formatValue(item)).join(', ')
-  const ambiguous = lists && listed(before) === listed(after) && JSON.stringify(before) !== JSON.stringify(after)
+  const ambiguous = lists && listed(before) === listed(after) && !sameValue(before, after)
+  const typed = (value: readonly Scalar[]) =>
+    value.map(item => (typeof item === 'string' ? JSON.stringify(item) : formatValue(item))).join(', ')
   const asRead = (value: ReactNode | readonly Scalar[]): ReactNode => {
     if (!scalarList(value)) return value
-    return ambiguous ? JSON.stringify(value) : listed(value)
+    return ambiguous ? (valueLiteral(value) ?? typed(value)) : listed(value)
   }
   const [read, reread] = [asRead(before), asRead(after)]
   const [was, now] = limit === false ? wholeChange(read, reread) : cutBoth(read, reread, limit)

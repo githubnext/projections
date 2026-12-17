@@ -1,0 +1,1332 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "id": "table:/Edge",
+      "kind": "table",
+      "label": "Edge"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Edge",
+        "type": "Int",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FEdge/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": -1,
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Edge",
+        "type": "Int",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FEdge/neg",
+      "kind": "column",
+      "label": "neg"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": -2.5,
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Edge",
+        "type": "Float",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FEdge/negf",
+      "kind": "column",
+      "label": "negf"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": 1,
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Edge",
+        "type": "Float",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FEdge/f1",
+      "kind": "column",
+      "label": "f1"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": 1,
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Edge",
+        "type": "Decimal",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FEdge/dec",
+      "kind": "column",
+      "label": "dec"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": 1.25,
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Edge",
+        "type": "Decimal",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FEdge/decs",
+      "kind": "column",
+      "label": "decs"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": "-9007199254740993",
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Edge",
+        "type": "BigInt",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FEdge/big2",
+      "kind": "column",
+      "label": "big2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": "timestamptz(3)",
+        "default": "2020-01-01T00:00:00+00:00",
+        "hasDefault": true,
+        "list": false,
+        "nativeType": [
+          "Timestamptz",
+          [
+            "3"
+          ]
+        ],
+        "nullable": false,
+        "table": "table:/Edge",
+        "type": "DateTime",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FEdge/when",
+      "kind": "column",
+      "label": "when"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": "line\nbreak A \\ tab\t",
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Edge",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FEdge/s1",
+      "kind": "column",
+      "label": "s1"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": "",
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Edge",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FEdge/s2",
+      "kind": "column",
+      "label": "s2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [],
+          "name": "nanoid"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Edge",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 26
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FEdge/nano",
+      "kind": "column",
+      "label": "nano"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": {
+          "args": [],
+          "name": "dbgenerated"
+        },
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Edge",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 27
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FEdge/dbg",
+      "kind": "column",
+      "label": "dbg"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": "AQID",
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Edge",
+        "type": "Bytes",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FEdge/bytes",
+      "kind": "column",
+      "label": "bytes"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": "[1, 2]",
+        "hasDefault": true,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Edge",
+        "type": "Json",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 29
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FEdge/js",
+      "kind": "column",
+      "label": "js"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": [
+          1,
+          2
+        ],
+        "hasDefault": true,
+        "list": true,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Edge",
+        "type": "Int",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 30
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FEdge/ints",
+      "kind": "column",
+      "label": "ints"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": "varchar(20)",
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": [
+          "VarChar",
+          [
+            "20"
+          ]
+        ],
+        "nullable": false,
+        "table": "table:/Edge",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FEdge/e",
+      "kind": "column",
+      "label": "e"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Edge",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 32
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FEdge/g",
+      "kind": "column",
+      "label": "g"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": "varchar(200)",
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": [
+          "VarChar",
+          [
+            "200"
+          ]
+        ],
+        "nullable": false,
+        "table": "table:/Edge",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FEdge/h",
+      "kind": "column",
+      "label": "h"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/Edge",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FEdge/i",
+      "kind": "column",
+      "label": "i"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": true,
+        "table": "table:/Edge",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "id": "column:table%3A%2FEdge/quoted",
+      "kind": "column",
+      "label": "quoted"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": "edge_pk",
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "table": "table:/Edge",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FEdge/primary-key/edge_pk",
+      "kind": "constraint",
+      "label": "edge_pk"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": "edge_e_key",
+        "fields": [
+          {
+            "name": "e",
+            "sortOrder": "asc"
+          }
+        ],
+        "table": "table:/Edge",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FEdge/unique/edge_e_key",
+      "kind": "constraint",
+      "label": "edge_e_key"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": "g_key",
+        "fields": [
+          {
+            "name": "g"
+          }
+        ],
+        "table": "table:/Edge",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 32
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FEdge/unique/g_key",
+      "kind": "constraint",
+      "label": "g_key"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "algorithm": "Gin",
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "i",
+            "operatorClass": "gin_trgm_ops"
+          }
+        ],
+        "indexType": "normal",
+        "table": "table:/Edge",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 37
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FEdge/index/%5B%22i%22%5D",
+      "kind": "constraint",
+      "label": "index (i)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "algorithm": "BTree",
+        "databaseName": null,
+        "fields": [
+          {
+            "name": "h"
+          }
+        ],
+        "indexType": "normal",
+        "table": "table:/Edge",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FEdge/index/%5B%22h%22%5D",
+      "kind": "constraint",
+      "label": "index (h)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": "i_idx",
+        "fields": [
+          {
+            "name": "i",
+            "sortOrder": "desc"
+          }
+        ],
+        "indexType": "normal",
+        "table": "table:/Edge",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 39
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FEdge/index/i_idx",
+      "kind": "constraint",
+      "label": "i_idx"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": "hi",
+        "fields": [
+          {
+            "name": "h"
+          },
+          {
+            "name": "i"
+          }
+        ],
+        "table": "table:/Edge",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 40
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "id": "constraint:table%3A%2FEdge/unique/hi",
+      "kind": "constraint",
+      "label": "hi"
+    }
+  ],
+  "metadata": {
+    "authority": "Prisma schema language, parsed by Projections",
+    "framework": "prisma",
+    "limitations": [
+      "Desired Prisma model, not a live database or migration history; no database connection, generation or Prisma installation is involved.",
+      "Ignored (@ignore, @@ignore) and Unsupported fields are not columns; composite types are not relational columns.",
+      "Implicit many-to-many relations are relationships, not invented physical join tables.",
+      "Unnamed constraint identities use ordered database columns, not connector-generated SQL names; relationMode, mapped foreign-key names and implicit referential-action defaults are not inferred.",
+      "Connector-specific capability checks (supported native types, index types and arguments per database) are left to Prisma."
+    ],
+    "sources": [
+      "cases/defaults.prisma"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "table:/Edge",
+      "id": "contains:table%3A%2FEdge/column%3Atable%253A%252FEdge%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2FEdge/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "table:/Edge",
+      "id": "contains:table%3A%2FEdge/column%3Atable%253A%252FEdge%2Fneg/",
+      "kind": "contains",
+      "to": "column:table%3A%2FEdge/neg"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "table:/Edge",
+      "id": "contains:table%3A%2FEdge/column%3Atable%253A%252FEdge%2Fnegf/",
+      "kind": "contains",
+      "to": "column:table%3A%2FEdge/negf"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "table:/Edge",
+      "id": "contains:table%3A%2FEdge/column%3Atable%253A%252FEdge%2Ff1/",
+      "kind": "contains",
+      "to": "column:table%3A%2FEdge/f1"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "table:/Edge",
+      "id": "contains:table%3A%2FEdge/column%3Atable%253A%252FEdge%2Fdec/",
+      "kind": "contains",
+      "to": "column:table%3A%2FEdge/dec"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "table:/Edge",
+      "id": "contains:table%3A%2FEdge/column%3Atable%253A%252FEdge%2Fdecs/",
+      "kind": "contains",
+      "to": "column:table%3A%2FEdge/decs"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "table:/Edge",
+      "id": "contains:table%3A%2FEdge/column%3Atable%253A%252FEdge%2Fbig2/",
+      "kind": "contains",
+      "to": "column:table%3A%2FEdge/big2"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "table:/Edge",
+      "id": "contains:table%3A%2FEdge/column%3Atable%253A%252FEdge%2Fwhen/",
+      "kind": "contains",
+      "to": "column:table%3A%2FEdge/when"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "table:/Edge",
+      "id": "contains:table%3A%2FEdge/column%3Atable%253A%252FEdge%2Fs1/",
+      "kind": "contains",
+      "to": "column:table%3A%2FEdge/s1"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "table:/Edge",
+      "id": "contains:table%3A%2FEdge/column%3Atable%253A%252FEdge%2Fs2/",
+      "kind": "contains",
+      "to": "column:table%3A%2FEdge/s2"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 26
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "table:/Edge",
+      "id": "contains:table%3A%2FEdge/column%3Atable%253A%252FEdge%2Fnano/",
+      "kind": "contains",
+      "to": "column:table%3A%2FEdge/nano"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 27
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "table:/Edge",
+      "id": "contains:table%3A%2FEdge/column%3Atable%253A%252FEdge%2Fdbg/",
+      "kind": "contains",
+      "to": "column:table%3A%2FEdge/dbg"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "table:/Edge",
+      "id": "contains:table%3A%2FEdge/column%3Atable%253A%252FEdge%2Fbytes/",
+      "kind": "contains",
+      "to": "column:table%3A%2FEdge/bytes"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 29
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "table:/Edge",
+      "id": "contains:table%3A%2FEdge/column%3Atable%253A%252FEdge%2Fjs/",
+      "kind": "contains",
+      "to": "column:table%3A%2FEdge/js"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 30
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "table:/Edge",
+      "id": "contains:table%3A%2FEdge/column%3Atable%253A%252FEdge%2Fints/",
+      "kind": "contains",
+      "to": "column:table%3A%2FEdge/ints"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "table:/Edge",
+      "id": "contains:table%3A%2FEdge/column%3Atable%253A%252FEdge%2Fe/",
+      "kind": "contains",
+      "to": "column:table%3A%2FEdge/e"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 32
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "table:/Edge",
+      "id": "contains:table%3A%2FEdge/column%3Atable%253A%252FEdge%2Fg/",
+      "kind": "contains",
+      "to": "column:table%3A%2FEdge/g"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "table:/Edge",
+      "id": "contains:table%3A%2FEdge/column%3Atable%253A%252FEdge%2Fh/",
+      "kind": "contains",
+      "to": "column:table%3A%2FEdge/h"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "table:/Edge",
+      "id": "contains:table%3A%2FEdge/column%3Atable%253A%252FEdge%2Fi/",
+      "kind": "contains",
+      "to": "column:table%3A%2FEdge/i"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "table:/Edge",
+      "id": "contains:table%3A%2FEdge/column%3Atable%253A%252FEdge%2Fquoted/",
+      "kind": "contains",
+      "to": "column:table%3A%2FEdge/quoted"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "table:/Edge",
+      "id": "contains:table%3A%2FEdge/constraint%3Atable%253A%252FEdge%2Fprimary-key%2Fedge_pk/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FEdge/primary-key/edge_pk"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FEdge/primary-key/edge_pk",
+      "id": "constrains:constraint%3Atable%253A%252FEdge%2Fprimary-key%2Fedge_pk/column%3Atable%253A%252FEdge%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FEdge/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "table:/Edge",
+      "id": "contains:table%3A%2FEdge/constraint%3Atable%253A%252FEdge%2Funique%2Fedge_e_key/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FEdge/unique/edge_e_key"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FEdge/unique/edge_e_key",
+      "id": "constrains:constraint%3Atable%253A%252FEdge%2Funique%2Fedge_e_key/column%3Atable%253A%252FEdge%2Fe/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FEdge/e"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 32
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "table:/Edge",
+      "id": "contains:table%3A%2FEdge/constraint%3Atable%253A%252FEdge%2Funique%2Fg_key/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FEdge/unique/g_key"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 32
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FEdge/unique/g_key",
+      "id": "constrains:constraint%3Atable%253A%252FEdge%2Funique%2Fg_key/column%3Atable%253A%252FEdge%2Fg/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FEdge/g"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 37
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "table:/Edge",
+      "id": "contains:table%3A%2FEdge/constraint%3Atable%253A%252FEdge%2Findex%2F%255B%2522i%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FEdge/index/%5B%22i%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 37
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FEdge/index/%5B%22i%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FEdge%2Findex%2F%255B%2522i%2522%255D/column%3Atable%253A%252FEdge%2Fi/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FEdge/i"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "table:/Edge",
+      "id": "contains:table%3A%2FEdge/constraint%3Atable%253A%252FEdge%2Findex%2F%255B%2522h%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FEdge/index/%5B%22h%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FEdge/index/%5B%22h%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FEdge%2Findex%2F%255B%2522h%2522%255D/column%3Atable%253A%252FEdge%2Fh/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FEdge/h"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 39
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "table:/Edge",
+      "id": "contains:table%3A%2FEdge/constraint%3Atable%253A%252FEdge%2Findex%2Fi_idx/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FEdge/index/i_idx"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 39
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FEdge/index/i_idx",
+      "id": "constrains:constraint%3Atable%253A%252FEdge%2Findex%2Fi_idx/column%3Atable%253A%252FEdge%2Fi/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FEdge/i"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 40
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "table:/Edge",
+      "id": "contains:table%3A%2FEdge/constraint%3Atable%253A%252FEdge%2Funique%2Fhi/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FEdge/unique/hi"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 40
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FEdge/unique/hi",
+      "id": "constrains:constraint%3Atable%253A%252FEdge%2Funique%2Fhi/column%3Atable%253A%252FEdge%2Fh/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FEdge/h"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-schema",
+          "location": {
+            "line": 40
+          },
+          "source": "cases/defaults.prisma"
+        }
+      ],
+      "from": "constraint:table%3A%2FEdge/unique/hi",
+      "id": "constrains:constraint%3Atable%253A%252FEdge%2Funique%2Fhi/column%3Atable%253A%252FEdge%2Fi/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FEdge/i"
+    }
+  ],
+  "schema": "database/v0"
+}

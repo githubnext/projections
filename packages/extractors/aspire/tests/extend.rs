@@ -1,0 +1,147 @@
+//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's convention composed on top of the
+//! built-in's default composition, through the public library alone, without changing the built-in. Its pass is the
+//! example the README's "Extending" section shows.
+
+use projections_extractor_aspire::{PASS_EVALUATE, Pass, Passes, defaults, extract};
+use projections_extractor_sdk::testing;
+use serde_json::{Value, json};
+use std::fs;
+
+const PROJECT: &str = r#"<Project Sdk="Aspire.AppHost.Sdk/9.4.0">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+</Project>
+"#;
+
+const APP_HOST: &str = r#"var builder = DistributedApplication.CreateBuilder(args);
+
+var bus = builder.AddAcmeBus("bus");
+var ledger = builder.AddAcmeLedger("ledger");
+var cache = builder.AddRedis("cache");
+
+builder.AddProject("orders", "../Orders/Orders.csproj")
+    .WithReference(bus)
+    .WithReference(ledger)
+    .WaitFor(cache);
+
+builder.Build().Run();
+"#;
+
+/// The team's own integration package adds its message bus and its ledger database with methods Aspire doesn't name.
+fn integrations() -> Pass {
+    Pass::new("integrations", |model| {
+        model
+            .kinds
+            .define("AddAcmeBus", "broker")
+            .define("AddAcmeLedger", "database-server");
+        Ok(())
+    })
+}
+
+/// The convention on top of the built-in.
+fn compose() -> Passes {
+    defaults().before(PASS_EVALUATE, [integrations()])
+}
+
+fn collect(passes: Passes) -> anyhow::Result<Value> {
+    let root = tempfile::tempdir().unwrap();
+    for (path, text) in [
+        ("AppHost/AppHost.csproj", PROJECT),
+        ("AppHost/AppHost.cs", APP_HOST),
+        ("Orders/Orders.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\" />\n"),
+    ] {
+        let path = root.path().join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+    let root = root.path().canonicalize().unwrap();
+    let files = ["AppHost/AppHost.cs", "AppHost/AppHost.csproj", "Orders/Orders.csproj"]
+        .map(str::to_owned)
+        .to_vec();
+    let definition = json!({"id": "app-model", "extractor": "aspire-app-model", "inputs": {}});
+    testing::extract(&testing::context(&root, definition).with_files(files), |cx| extract(cx, passes))
+}
+
+fn entity<'a>(extraction: &'a Value, id: &str) -> &'a Value {
+    let entities = extraction["entities"].as_array().unwrap();
+    entities
+        .iter()
+        .find(|entity| entity["id"] == id)
+        .unwrap_or_else(|| panic!("no {id} in {entities:?}"))
+}
+
+#[test]
+fn a_teams_integrations_compose_on_the_built_in() {
+    let built_in = collect(defaults()).unwrap();
+    let extended = collect(compose()).unwrap();
+    for (id, kind) in [("AppHost:bus", "broker"), ("AppHost:ledger", "database-server")] {
+        let before = entity(&built_in, id);
+        assert_eq!(before["kind"], "resource", "{before}");
+        let after = entity(&extended, id);
+        assert_eq!(after["kind"], kind);
+        // What the built-in reads of the resource is kept: the method that adds it, where, its relationships.
+        assert_eq!(after["data"], before["data"]);
+        assert_eq!(after["evidence"], before["evidence"]);
+    }
+    // The rest of the model is the built-in's, as it draws it.
+    for id in ["app-host:AppHost", "AppHost:cache", "AppHost:orders"] {
+        assert_eq!(entity(&extended, id), entity(&built_in, id));
+    }
+    assert_eq!(extended["relationships"], built_in["relationships"]);
+    assert_eq!(extended["metadata"], built_in["metadata"]);
+}
+
+#[test]
+fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
+    let error = collect(defaults().before("parse", [integrations()])).unwrap_err();
+    assert!(
+        format!("{error:#}").contains("a pass before `parse`, which it doesn't have; its passes are hosts, evaluate, graph"),
+        "{error:#}"
+    );
+}
+
+const REDEFINED: &str = r#"var builder = DistributedApplication.CreateBuilder(args);
+
+var token = builder.AddParameter("token", "secret-value", secret: true);
+builder.AddProject("orders", "../Orders/Orders.csproj").WithReference(token);
+
+builder.Build().Run();
+"#;
+
+/// A kind a team defines for one of Aspire's own methods names the resource's kind only: its arguments are read, and
+/// a secret parameter's value redacted, as the method's own kind says.
+#[test]
+fn a_defined_kind_keeps_how_the_methods_arguments_are_read() {
+    let collect = |passes: Passes| {
+        let root = tempfile::tempdir().unwrap();
+        for (path, text) in [
+            ("AppHost/AppHost.csproj", PROJECT),
+            ("AppHost/AppHost.cs", REDEFINED),
+            ("Orders/Orders.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\" />\n"),
+        ] {
+            let path = root.path().join(path);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        }
+        let root = root.path().canonicalize().unwrap();
+        let files = ["AppHost/AppHost.cs", "AppHost/AppHost.csproj", "Orders/Orders.csproj"]
+            .map(str::to_owned)
+            .to_vec();
+        let definition = json!({"id": "app-model", "extractor": "aspire-app-model", "inputs": {}});
+        testing::extract(&testing::context(&root, definition).with_files(files), |cx| extract(cx, passes)).unwrap()
+    };
+    let redefine = Pass::new("redefine", |model| {
+        model.kinds.define("AddParameter", "credential").define("AddProject", "service");
+        Ok(())
+    });
+    let built_in = collect(defaults());
+    let redefined = collect(defaults().before(PASS_EVALUATE, [redefine]));
+    for (id, kind) in [("AppHost:token", "credential"), ("AppHost:orders", "service")] {
+        assert_eq!(entity(&redefined, id)["kind"], kind);
+        assert_eq!(entity(&redefined, id)["data"], entity(&built_in, id)["data"], "{id}");
+    }
+    assert_eq!(entity(&redefined, "AppHost:token")["data"]["secret"], true);
+    assert!(!redefined.to_string().contains("secret-value"), "{redefined}");
+    assert_eq!(entity(&redefined, "AppHost:orders")["data"]["project"], "Orders/Orders.csproj");
+}

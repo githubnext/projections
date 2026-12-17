@@ -1,0 +1,1 @@
+Workflow jobs form a needs cycle: build → test → lint → build

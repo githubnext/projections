@@ -1,4 +1,5 @@
 import {codeSpan} from '@githubnext/projections-schemas'
+import {formatValue} from '@githubnext/projections-renderer-kit'
 import {Chip as KitChip} from '@githubnext/projections-renderer-kit/react'
 import {proseOf, type Chip, type Item} from './model.js'
 import {chipPrefix} from './prose.js'
@@ -18,7 +19,7 @@ function coverage(chip: Chip): string {
   const verb = effectVerbs.get(effect) ?? 'declares no effect'
   const containers = chip.data?.containers
   if (!Array.isArray(containers) || !containers.length) return ` ${verb}`
-  return ` ${verb} on ${containers.map((name: unknown) => codeSpan(typeof name === 'string' ? name : JSON.stringify(name))).join(', ')}`
+  return ` ${verb} on ${containers.map((name: unknown) => codeSpan(formatValue(name))).join(', ')}`
 }
 
 /** A chip's subject, as prose: workloads in the extractor's words, binaries and policies as code. */

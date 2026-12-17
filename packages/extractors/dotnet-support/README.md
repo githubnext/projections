@@ -57,9 +57,15 @@ This crate runs the helper for those three extractors as
 `dotnet Projections.Dotnet.dll` with the repository's own `dotnet`; extraction
 never restores, builds or downloads anything for the helper. The helper consumes
 one complete protocol-v0 `ExtractorRequest` JSON document on stdin and writes
-one `Extraction` on stdout. Application console output and diagnostics go to
-stderr. Failures exit nonzero; failed builds, failed source generators or
-incomplete Roslyn compilations never produce partial graphs.
+one `Extraction` on stdout; for `dotnet-di`, it writes the facts of the service
+collection instead, which the public
+[`dotnet-services`](../dotnet-services/README.md) library draws the extraction
+from, so a team composes its own conventions on top. The extractor names what
+the helper reads in `PROJECTIONS_DOTNET_EXTRACTOR`, since an extension that
+composes the library is a custom extractor with an ID of its own. Application
+console output and diagnostics go to stderr. Failures exit nonzero; failed
+builds, failed source generators or incomplete Roslyn compilations never produce
+partial graphs.
 
 A failed `dotnet build`, `restore` or `publish` is reported by its errors first:
 its distinct error lines (`error CS0103: …`, `error NETSDK1147: …`,
@@ -243,6 +249,14 @@ which feeds, if any, may be contacted. Granting `NUGET_PACKAGES` through
 offline CI). Only when no home is granted does the restore fall back to a fresh,
 empty folder inside the materialization. `DOTNET_ROOT` likewise reaches the SDK
 only when granted.
+
+Because each extraction's CLI home is new, the SDK would run its first-run setup
+every time, and some of it outlives the extraction. Every `dotnet` an extraction
+runs turns those steps off, whatever the definition grants:
+`DOTNET_ADD_GLOBAL_TOOLS_TO_PATH=false` (no `.dotnet/tools` entry in the
+persistent user `PATH`), `DOTNET_GENERATE_ASPNET_CERTIFICATE=false` (no HTTPS
+development certificate in the user's certificate store) and
+`DOTNET_SKIP_WORKLOAD_INTEGRITY_CHECK=true` (no workload repair).
 
 NuGet restores take turns extracting a package into a shared folder through lock
 files in NuGet's scratch folder (`NUGET_SCRATCH`), which by default is under the

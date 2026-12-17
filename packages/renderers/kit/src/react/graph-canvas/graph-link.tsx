@@ -16,7 +16,7 @@ import type {LabelBox} from '../../graph-canvas/edge-label-placement.js'
 import {edgeDescription, type Drawing} from './drawing.js'
 import {isDrawn} from '../../policy/emphasis.js'
 import {presenceStatus} from '../../policy/presence.js'
-import {obstacleOpacity} from '../../constants.js'
+import {obstacleOpacity} from '../../constants/react.js'
 
 /** The defaults for optional list and set props: one each, so a default never changes between renders. */
 const none: readonly never[] = []

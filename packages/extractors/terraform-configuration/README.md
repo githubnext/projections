@@ -1,0 +1,105 @@
+---
+description: "The core of terraform-modules, public so a team composes its own conventions on top"
+---
+
+# Terraform configuration
+
+`projections-extractor-terraform-configuration` is the core of the
+[`terraform-modules`](../terraform-modules/README.md) built-in, public so a team
+can encode its own conventions on top of it rather than fork it. The built-in is
+this crate's default composition:
+
+```rust
+projections_extractor_terraform_configuration::extract(cx, projections_extractor_terraform_configuration::defaults())
+```
+
+An extension is a custom extractor in Rust: the same composition with passes of
+its own, run as an extractor process by `main`:
+
+```rust
+fn main() -> std::process::ExitCode {
+    projections_extractor_terraform_configuration::main(defaults().before(PASS_CONFIGURATION, [dsn()]))
+}
+```
+
+It parses HCL with `hcl-edit` and uses the
+[Rust extractor SDK](../sdk/README.md). Add it from this repository at the
+release of the Projections that runs it:
+
+```toml
+[dependencies]
+projections-extractor-terraform-configuration = { git = "https://github.com/githubnext/projections", tag = "v<version>" }
+projections-extractor-sdk = { git = "https://github.com/githubnext/projections", tag = "v<version>" }
+```
+
+## The core
+
+- `read(files, read, secret)` reads `.tf` files into a `Configuration`: each
+  directory's `Module`, with its `Declaration`s (resources, data sources, module
+  calls, variables, outputs and locals, each of a `Kind`, with its values as
+  written and the references it makes, its `Use`s), providers, `terraform`
+  settings and `moved` blocks, and the override files it skipped.
+- A value is written as its expression (`values`, `written`), but a string
+  written out in full under a name that holds a secret, and the default of a
+  sensitive or secret-named variable, read `SENSITIVE` (`(sensitive value)`).
+  `secret` decides which names hold one: `sensitive_name` is the built-in's
+  (`password`, `client_secret`, `auth_token`, …, but not `kms_key_id` or
+  `secret_name`).
+- `graph(configuration)` draws the modules and their declarations as
+  `architecture/v0` entities and the references between them; `entity_id` and
+  `module_id` are the IDs it draws them under. `configures_root(source)` says
+  whether a file configures a root module a plan can run in.
+
+## Passes
+
+A `Pass` is a named step over the `Database` passes share: the extractor's
+context (`cx`), the `.tf` `files`, the `secret` rule, the `configuration` read,
+and the `entities`, `relationships` and `metadata`. `defaults()` is, in order:
+
+| Pass            | What it does                                                                                                         |
+| --------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `files`         | Selects the `.tf` files `inputs.include` and `inputs.exclude` choose, never under `.terraform`.                      |
+| `configuration` | Reads them into modules and declarations, with the values of names that hold a secret (`Database::secret`) replaced. |
+| `graph`         | Draws each module and declaration, and the references between them.                                                  |
+
+Compose with `before`, `after`, `replace` and `without`, by pass name. A
+composition that names a pass it doesn't have fails, naming the passes it has.
+Set the secret rule before `configuration`; change the declarations read after
+it, or annotate the entities after `graph`.
+
+## Extending
+
+A team's secrets go by names of its own: a database DSN holds its password,
+though `reporting_dsn` doesn't sound like a secret, so the built-in copies it.
+This pass adds the team's names to the built-in's rule before the configuration
+is read:
+
+```rust
+use projections_extractor_terraform_configuration::{PASS_CONFIGURATION, Pass, defaults, sensitive_name};
+use std::rc::Rc;
+
+fn dsn() -> Pass {
+    Pass::new("dsn", |database| {
+        database.secret = Rc::new(|name| sensitive_name(name) || name.ends_with("_dsn"));
+        Ok(())
+    })
+}
+
+fn main() -> std::process::ExitCode {
+    projections_extractor_terraform_configuration::main(defaults().before(PASS_CONFIGURATION, [dsn()]))
+}
+```
+
+[`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
+test: it composes this pass on top of the default and checks that only the
+values under the team's names are replaced, in arguments, locals and variable
+defaults, and that every entity is otherwise the built-in's.
+
+## Tests
+
+```sh
+cargo test -p projections-extractor-terraform-configuration
+```
+
+The built-in's output, pinned on its fixtures, is
+[`terraform-modules`](../terraform-modules/README.md#tests)' test.

@@ -503,6 +503,25 @@ changed ones inline in their change hue, and keep the list's own gap. The
 `ChangePills` is a `Chips` list of signed chips for a list whose items arrive,
 leave or change.
 
+## HTTP routes
+
+`HttpRoute({method, path, was?, tint?})` draws a route as its method in a pill,
+then its path in the code font on one line, cut short where it doesn't fit (the
+whole route is its tooltip); `HttpMethod` is the pill alone. `parseHttpRoute`
+(framework-free) splits `GET /api/orders/{id}` into `{method, path}`, or returns
+`undefined` for a label that doesn't start with one of `httpMethods`. A route
+several methods share (`POST|PUT /webhooks/:provider`) gets a pill for each.
+
+- **Tint.** Neutral by default. `tint` colors writes (POST, PUT, PATCH) indigo
+  and deletes pink, from the categorical palette, which avoids the change hues;
+  reads stay neutral, and the method's name always says which it is.
+- **Change.** The route's change is its container's (a `ValueList` item's
+  `change`, an `EntityCard`'s `mark`); the pill never takes that hue. In a
+  removed item it follows the text around it: struck through, muted on a faint
+  neutral veil, its tint set aside.
+- **A changed method.** With `was`, the old pill is struck through, then the
+  change arrow and the new pill, said in words. A held pane shows its own side.
+
 ## Data tables
 
 `DataTable` draws entities that share comparable properties as a sortable table

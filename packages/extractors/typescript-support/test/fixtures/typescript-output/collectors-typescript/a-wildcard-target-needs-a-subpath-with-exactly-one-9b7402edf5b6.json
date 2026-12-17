@@ -1,0 +1,15 @@
+{
+  "test": "a wildcard target needs a subpath with exactly one `*`",
+  "runs": [
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "Package export `library` `./features` maps to wildcard `./features/*.ts` without exactly one `*` of its own; set `inputs.entrypoints`"
+        }
+      },
+      "stderr": "Package export `library` `./features` maps to wildcard `./features/*.ts` without exactly one `*` of its own; set `inputs.entrypoints`\n"
+    }
+  ]
+}

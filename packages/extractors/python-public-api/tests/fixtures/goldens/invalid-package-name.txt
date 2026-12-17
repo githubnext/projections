@@ -1,0 +1,1 @@
+inputs.packages names Python import names such as `acme` or `acme.client`, not "my-tool"

@@ -112,6 +112,7 @@ function exportForm(structured: boolean, isClass: boolean, isType: boolean, call
   return calls > 0 ? 'function' : 'value'
 }
 
+/** What an exported symbol declares, as `name`: its signature, contract facts and the surface conflicting exports compare. */
 export function describeExport(
   checker: ts.TypeChecker,
   render: Renderer,

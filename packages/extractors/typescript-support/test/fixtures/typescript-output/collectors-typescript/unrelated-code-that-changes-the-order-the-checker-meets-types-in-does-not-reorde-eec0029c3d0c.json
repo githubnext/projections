@@ -1,0 +1,471 @@
+{
+  "test": "unrelated code that changes the order the checker meets types in does not reorder printed types",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:ActionArgs",
+            "kind": "type",
+            "label": "ActionArgs",
+            "data": {
+              "signature": "interface ActionArgs",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ActionArgs:instance:action",
+            "kind": "member",
+            "label": "action",
+            "data": {
+              "signature": "action: true",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "true",
+                  "union": [
+                    {
+                      "text": "true",
+                      "primitive": "boolean"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 35
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:LoaderArgs",
+            "kind": "type",
+            "label": "LoaderArgs",
+            "data": {
+              "signature": "interface LoaderArgs",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:LoaderArgs:instance:loader",
+            "kind": "member",
+            "label": "loader",
+            "data": {
+              "signature": "loader: true",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "true",
+                  "union": [
+                    {
+                      "text": "true",
+                      "primitive": "boolean"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 35
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:state",
+            "kind": "export",
+            "label": "state",
+            "data": {
+              "signature": "state: null | { action: false | null | number; location: string; }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "null | { action: false | null | number; location: string; }",
+                  "union": [
+                    {
+                      "text": "null",
+                      "primitive": "null"
+                    },
+                    {
+                      "text": "{ action: false | null | number; location: string; }"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 26
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:useData",
+            "kind": "export",
+            "label": "useData",
+            "data": {
+              "signature": "useData<T>(): T extends (...args: infer Args) => unknown ? Args extends [ActionArgs | LoaderArgs] ? \"client\" : \"server\" : T",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "T extends (...args: infer Args) => unknown ? Args extends [ActionArgs | LoaderArgs] ? \"client\" : \"server\" : T",
+                      "union": [
+                        {
+                          "text": "T extends (...args: infer Args) => unknown ? Args extends [ActionArgs | LoaderArgs] ? \"client\" : \"server\" : T"
+                        }
+                      ]
+                    },
+                    "typeParameters": [
+                      {
+                        "name": "T",
+                        "constraints": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ActionArgs:ts-api:%40example%2Fapp:.:ActionArgs:instance:action",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ActionArgs",
+            "to": "ts-api:%40example%2Fapp:.:ActionArgs:instance:action"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:LoaderArgs:ts-api:%40example%2Fapp:.:LoaderArgs:instance:loader",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:LoaderArgs",
+            "to": "ts-api:%40example%2Fapp:.:LoaderArgs:instance:loader"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:ActionArgs",
+            "kind": "type",
+            "label": "ActionArgs",
+            "data": {
+              "signature": "interface ActionArgs",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ActionArgs:instance:action",
+            "kind": "member",
+            "label": "action",
+            "data": {
+              "signature": "action: true",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "true",
+                  "union": [
+                    {
+                      "text": "true",
+                      "primitive": "boolean"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 35
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:LoaderArgs",
+            "kind": "type",
+            "label": "LoaderArgs",
+            "data": {
+              "signature": "interface LoaderArgs",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:LoaderArgs:instance:loader",
+            "kind": "member",
+            "label": "loader",
+            "data": {
+              "signature": "loader: true",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "true",
+                  "union": [
+                    {
+                      "text": "true",
+                      "primitive": "boolean"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 35
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:state",
+            "kind": "export",
+            "label": "state",
+            "data": {
+              "signature": "state: null | { action: false | null | number; location: string; }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "null | { action: false | null | number; location: string; }",
+                  "union": [
+                    {
+                      "text": "null",
+                      "primitive": "null"
+                    },
+                    {
+                      "text": "{ action: false | null | number; location: string; }"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 26
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:useData",
+            "kind": "export",
+            "label": "useData",
+            "data": {
+              "signature": "useData<T>(): T extends (...args: infer Args) => unknown ? Args extends [ActionArgs | LoaderArgs] ? \"client\" : \"server\" : T",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "T extends (...args: infer Args) => unknown ? Args extends [ActionArgs | LoaderArgs] ? \"client\" : \"server\" : T",
+                      "union": [
+                        {
+                          "text": "T extends (...args: infer Args) => unknown ? Args extends [ActionArgs | LoaderArgs] ? \"client\" : \"server\" : T"
+                        }
+                      ]
+                    },
+                    "typeParameters": [
+                      {
+                        "name": "T",
+                        "constraints": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ActionArgs:ts-api:%40example%2Fapp:.:ActionArgs:instance:action",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ActionArgs",
+            "to": "ts-api:%40example%2Fapp:.:ActionArgs:instance:action"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:LoaderArgs:ts-api:%40example%2Fapp:.:LoaderArgs:instance:loader",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:LoaderArgs",
+            "to": "ts-api:%40example%2Fapp:.:LoaderArgs:instance:loader"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

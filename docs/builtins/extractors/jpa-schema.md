@@ -100,6 +100,19 @@ so every compared revision needs its own.
 
 <!-- end generated: inputs -->
 
+## Extending it with your conventions
+
+The built-in is composable: it is composed from the public
+[`jpa`](../../../packages/extractors/jpa/README.md) library. When your
+application names tables and columns with a `PhysicalNamingStrategy` of its own,
+such as one that prefixes every table or keeps a legacy naming for one schema,
+describe that strategy as the library's `Naming`: how it names tables, columns,
+schemas and join tables, on top of `jpa` or `spring-boot`. You write this in a
+small typed program, run as a custom extractor, without forking the built-in; it
+keeps every column, key and foreign key the built-in maps, on tables named your
+way. See
+[Extending](../../../packages/extractors/jpa-schema/README.md#extending).
+
 ## What a comparison shows
 
 The [`database`](../renderers/database.md) renderer draws each table as a card
@@ -143,7 +156,8 @@ it as a rename instead.
 - Only the annotations are read: `orm.xml` and other XML mappings, programmatic
   configuration, and schema migrations are not.
 - Custom physical or implicit naming strategies aren't applied; choose `jpa` or
-  `spring-boot` for the closest match.
+  `spring-boot` for the closest match, or apply your own (see
+  [Extending](#extending-it-with-your-conventions)).
 - Column types are the declared Java or Kotlin types, not the SQL types a
   particular database dialect would use.
 - Annotations on getters (property access) aren't read.

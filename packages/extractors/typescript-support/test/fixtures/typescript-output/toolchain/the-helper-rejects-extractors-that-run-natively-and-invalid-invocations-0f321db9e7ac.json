@@ -1,0 +1,15 @@
+{
+  "test": "the helper rejects extractors that run natively and invalid invocations",
+  "runs": [
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "Usage: extractor.mjs <extractor> <absolute repository checkout>"
+        }
+      },
+      "stderr": "Usage: extractor.mjs <extractor> <absolute repository checkout>\n"
+    }
+  ]
+}

@@ -1,12 +1,12 @@
 import {expect, test} from '@playwright/test'
 import {execFileSync, spawn} from 'node:child_process'
-import {mkdtempSync, rmSync} from 'node:fs'
+import {mkdtempSync, readdirSync, rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createInterface} from 'node:readline'
 import {startHarness} from '../../host/inspector/browser/harness.js'
 import {repository} from './starter.js'
-import {cliPath, isRecord} from './support.js'
+import {cliPath, isRecord, stop} from './support.js'
 import {controlHeaders} from './viewer-control.js'
 
 const cli = cliPath()
@@ -92,8 +92,15 @@ test('the viewer opens on a renderer package scenario', async ({page}) => {
     expect((await show({projection: 'service-map', scenario: 'single'})).status).toBe(200)
     await expect.poll(shown, {timeout: 15_000}).toMatchObject({scenario: 'single', source: 'artifact'})
     await expect(page.locator('.ph[data-mode="extraction"]')).toBeVisible()
+
+    // Stopped, it removes its record from the cache as it shuts down: the cache is removed only once it has exited
+    // (`stop`). Not on Windows, where `kill` terminates it without its shutdown.
+    await stop(viewer)
+    if (process.platform !== 'win32') {
+      expect(readdirSync(join(cache, 'views')).filter(name => name.endsWith('.json') && !name.endsWith('.address.json'))).toEqual([])
+    }
   } finally {
-    viewer.kill()
-    rmSync(cache, {recursive: true, force: true})
+    await stop(viewer)
+    rmSync(cache, {recursive: true, force: true, maxRetries: 10, retryDelay: 200})
   }
 })

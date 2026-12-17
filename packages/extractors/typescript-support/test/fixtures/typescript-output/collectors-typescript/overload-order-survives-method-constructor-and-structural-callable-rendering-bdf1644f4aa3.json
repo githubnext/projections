@@ -1,0 +1,1149 @@
+{
+  "test": "overload order survives method, constructor and structural callable rendering",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Builder",
+            "kind": "type",
+            "label": "Builder",
+            "data": {
+              "signature": "interface Builder",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Builder:construct",
+            "kind": "member",
+            "label": "construct",
+            "data": {
+              "signature": "new (x: any): \"wide\"; new (x: string): \"narrow\"",
+              "contract": {
+                "declaration": "construct",
+                "term": "construct",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "x",
+                        "type": {
+                          "text": "any",
+                          "union": [
+                            {
+                              "text": "any"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "\"wide\"",
+                      "union": [
+                        {
+                          "text": "\"wide\"",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "parameters": [
+                      {
+                        "name": "x",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "\"narrow\"",
+                      "union": [
+                        {
+                          "text": "\"narrow\"",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Callable",
+            "kind": "type",
+            "label": "Callable",
+            "data": {
+              "signature": "interface Callable",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Callable:call",
+            "kind": "member",
+            "label": "call",
+            "data": {
+              "signature": "(x: any): \"wide\"; (x: string): \"narrow\"",
+              "contract": {
+                "declaration": "call",
+                "term": "call",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "x",
+                        "type": {
+                          "text": "any",
+                          "union": [
+                            {
+                              "text": "any"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "\"wide\"",
+                      "union": [
+                        {
+                          "text": "\"wide\"",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "parameters": [
+                      {
+                        "name": "x",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "\"narrow\"",
+                      "union": [
+                        {
+                          "text": "\"narrow\"",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Callback",
+            "kind": "type",
+            "label": "Callback",
+            "data": {
+              "signature": "type Callback = { (x: any): \"wide\"; (x: string): \"narrow\" }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "alias",
+                "term": "alias",
+                "visibility": "public",
+                "type": {
+                  "text": "{ (x: any): \"wide\"; (x: string): \"narrow\" }",
+                  "union": [
+                    {
+                      "text": "Callback"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 13,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Composite",
+            "kind": "type",
+            "label": "Composite",
+            "data": {
+              "signature": "type Composite = ((x: any) => \"wide\") & ((x: string) => \"narrow\")",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "alias",
+                "term": "alias",
+                "visibility": "public",
+                "type": {
+                  "text": "((x: any) => \"wide\") & ((x: string) => \"narrow\")",
+                  "union": [
+                    {
+                      "text": "Composite"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 15,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Constructed",
+            "kind": "export",
+            "label": "Constructed",
+            "data": {
+              "signature": "class Constructed",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "class",
+                "term": "class",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 8,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Constructed:constructor",
+            "kind": "member",
+            "label": "constructor",
+            "data": {
+              "signature": "new (x: any): Constructed; new (x: string): Constructed",
+              "contract": {
+                "declaration": "constructor",
+                "term": "constructor",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "x",
+                        "type": {
+                          "text": "any",
+                          "union": [
+                            {
+                              "text": "any"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Constructed",
+                      "union": [
+                        {
+                          "text": "Constructed"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "parameters": [
+                      {
+                        "name": "x",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Constructed",
+                      "union": [
+                        {
+                          "text": "Constructed"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 8,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Methods",
+            "kind": "type",
+            "label": "Methods",
+            "data": {
+              "signature": "interface Methods",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Methods:instance:choose",
+            "kind": "member",
+            "label": "choose",
+            "data": {
+              "signature": "choose(x: any): \"wide\"; choose(x: string): \"narrow\"",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "x",
+                        "type": {
+                          "text": "any",
+                          "union": [
+                            {
+                              "text": "any"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "\"wide\"",
+                      "union": [
+                        {
+                          "text": "\"wide\"",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "parameters": [
+                      {
+                        "name": "x",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "\"narrow\"",
+                      "union": [
+                        {
+                          "text": "\"narrow\"",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 34
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:nested",
+            "kind": "export",
+            "label": "nested",
+            "data": {
+              "signature": "nested: { handler: { (x: any): \"wide\"; (x: string): \"narrow\" } }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "{ handler: { (x: any): \"wide\"; (x: string): \"narrow\" } }",
+                  "union": [
+                    {
+                      "text": "{ handler: { (x: any): \"wide\"; (x: string): \"narrow\" } }"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 16,
+                  "column": 28
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Builder:ts-api:%40example%2Fapp:.:Builder:construct",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Builder",
+            "to": "ts-api:%40example%2Fapp:.:Builder:construct"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Callable:ts-api:%40example%2Fapp:.:Callable:call",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Callable",
+            "to": "ts-api:%40example%2Fapp:.:Callable:call"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Constructed:ts-api:%40example%2Fapp:.:Constructed:constructor",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Constructed",
+            "to": "ts-api:%40example%2Fapp:.:Constructed:constructor"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Methods:ts-api:%40example%2Fapp:.:Methods:instance:choose",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Methods",
+            "to": "ts-api:%40example%2Fapp:.:Methods:instance:choose"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Builder",
+            "kind": "type",
+            "label": "Builder",
+            "data": {
+              "signature": "interface Builder",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Builder:construct",
+            "kind": "member",
+            "label": "construct",
+            "data": {
+              "signature": "new (x: string): \"narrow\"; new (x: any): \"wide\"",
+              "contract": {
+                "declaration": "construct",
+                "term": "construct",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "x",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "\"narrow\"",
+                      "union": [
+                        {
+                          "text": "\"narrow\"",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "parameters": [
+                      {
+                        "name": "x",
+                        "type": {
+                          "text": "any",
+                          "union": [
+                            {
+                              "text": "any"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "\"wide\"",
+                      "union": [
+                        {
+                          "text": "\"wide\"",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Callable",
+            "kind": "type",
+            "label": "Callable",
+            "data": {
+              "signature": "interface Callable",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Callable:call",
+            "kind": "member",
+            "label": "call",
+            "data": {
+              "signature": "(x: string): \"narrow\"; (x: any): \"wide\"",
+              "contract": {
+                "declaration": "call",
+                "term": "call",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "x",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "\"narrow\"",
+                      "union": [
+                        {
+                          "text": "\"narrow\"",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "parameters": [
+                      {
+                        "name": "x",
+                        "type": {
+                          "text": "any",
+                          "union": [
+                            {
+                              "text": "any"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "\"wide\"",
+                      "union": [
+                        {
+                          "text": "\"wide\"",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Callback",
+            "kind": "type",
+            "label": "Callback",
+            "data": {
+              "signature": "type Callback = { (x: string): \"narrow\"; (x: any): \"wide\" }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "alias",
+                "term": "alias",
+                "visibility": "public",
+                "type": {
+                  "text": "{ (x: string): \"narrow\"; (x: any): \"wide\" }",
+                  "union": [
+                    {
+                      "text": "Callback"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 13,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Composite",
+            "kind": "type",
+            "label": "Composite",
+            "data": {
+              "signature": "type Composite = ((x: string) => \"narrow\") & ((x: any) => \"wide\")",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "alias",
+                "term": "alias",
+                "visibility": "public",
+                "type": {
+                  "text": "((x: string) => \"narrow\") & ((x: any) => \"wide\")",
+                  "union": [
+                    {
+                      "text": "Composite"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 15,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Constructed",
+            "kind": "export",
+            "label": "Constructed",
+            "data": {
+              "signature": "class Constructed",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "class",
+                "term": "class",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 8,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Constructed:constructor",
+            "kind": "member",
+            "label": "constructor",
+            "data": {
+              "signature": "new (x: string): Constructed; new (x: any): Constructed",
+              "contract": {
+                "declaration": "constructor",
+                "term": "constructor",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "x",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Constructed",
+                      "union": [
+                        {
+                          "text": "Constructed"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "parameters": [
+                      {
+                        "name": "x",
+                        "type": {
+                          "text": "any",
+                          "union": [
+                            {
+                              "text": "any"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Constructed",
+                      "union": [
+                        {
+                          "text": "Constructed"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 8,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Methods",
+            "kind": "type",
+            "label": "Methods",
+            "data": {
+              "signature": "interface Methods",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 7
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Methods:instance:choose",
+            "kind": "member",
+            "label": "choose",
+            "data": {
+              "signature": "choose(x: string): \"narrow\"; choose(x: any): \"wide\"",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "x",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "\"narrow\"",
+                      "union": [
+                        {
+                          "text": "\"narrow\"",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "parameters": [
+                      {
+                        "name": "x",
+                        "type": {
+                          "text": "any",
+                          "union": [
+                            {
+                              "text": "any"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "\"wide\"",
+                      "union": [
+                        {
+                          "text": "\"wide\"",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 34
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:nested",
+            "kind": "export",
+            "label": "nested",
+            "data": {
+              "signature": "nested: { handler: { (x: string): \"narrow\"; (x: any): \"wide\" } }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "{ handler: { (x: string): \"narrow\"; (x: any): \"wide\" } }",
+                  "union": [
+                    {
+                      "text": "{ handler: { (x: string): \"narrow\"; (x: any): \"wide\" } }"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 16,
+                  "column": 28
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Builder:ts-api:%40example%2Fapp:.:Builder:construct",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Builder",
+            "to": "ts-api:%40example%2Fapp:.:Builder:construct"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Callable:ts-api:%40example%2Fapp:.:Callable:call",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Callable",
+            "to": "ts-api:%40example%2Fapp:.:Callable:call"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Constructed:ts-api:%40example%2Fapp:.:Constructed:constructor",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Constructed",
+            "to": "ts-api:%40example%2Fapp:.:Constructed:constructor"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Methods:ts-api:%40example%2Fapp:.:Methods:instance:choose",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Methods",
+            "to": "ts-api:%40example%2Fapp:.:Methods:instance:choose"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

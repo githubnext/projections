@@ -6,8 +6,21 @@ use std::{
 };
 
 use anyhow::{Context, Result, anyhow, ensure};
+use serde_json::Value;
 
 use super::{Browser, Capture, browser, fitting, hugging, page_state, readiness};
+
+/// The default time to paint `document`: a minute, and a second more for every
+/// five entities it holds (both sides of a comparison), at most ten minutes.
+pub fn paint_timeout(document: &Value) -> Duration {
+    let count = |extraction: &Value| extraction["entities"].as_array().map_or(0, Vec::len) as u64;
+    let entities = if document["format"] == "projections.comparison" {
+        count(&document["before"]["extraction"]) + count(&document["after"]["extraction"])
+    } else {
+        count(&document["extraction"])
+    };
+    Duration::from_secs((60 + entities / 5).min(600))
+}
 
 /// How long capturing a page as it stands may take, once its time to paint has run out.
 const AS_IT_STANDS: Duration = Duration::from_secs(30);

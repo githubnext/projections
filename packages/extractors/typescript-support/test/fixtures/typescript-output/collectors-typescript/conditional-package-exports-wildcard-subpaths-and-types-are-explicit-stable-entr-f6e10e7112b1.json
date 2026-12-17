@@ -1,0 +1,130 @@
+{
+  "test": "conditional package exports, wildcard subpaths and types are explicit stable entrypoints",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:library:.%2Ffeatures%2Fone:One",
+            "kind": "type",
+            "label": "One",
+            "data": {
+              "signature": "interface One",
+              "package": "library",
+              "subpath": "./features/one",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "features/one.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.%2Ffeatures%2Fone:One:instance:enabled",
+            "kind": "member",
+            "label": "enabled",
+            "data": {
+              "signature": "enabled: boolean",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "boolean",
+                  "union": [
+                    {
+                      "text": "false",
+                      "primitive": "boolean"
+                    },
+                    {
+                      "text": "true",
+                      "primitive": "boolean"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "features/one.ts",
+                "location": {
+                  "line": 1,
+                  "column": 24
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:library:.:main",
+            "kind": "export",
+            "label": "main",
+            "data": {
+              "signature": "main: number",
+              "package": "library",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:library:.%2Ffeatures%2Fone:One:ts-api:library:.%2Ffeatures%2Fone:One:instance:enabled",
+            "kind": "contains",
+            "from": "ts-api:library:.%2Ffeatures%2Fone:One",
+            "to": "ts-api:library:.%2Ffeatures%2Fone:One:instance:enabled"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape.",
+            "A wildcard subpath (`./*`) reaches every module it matches, except tests and tooling directories under its pattern, but each declaration is reported once: under a subpath of its own when one exports it, else under the wildcard subpath of the module declaring it, else under the first that re-exports it."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

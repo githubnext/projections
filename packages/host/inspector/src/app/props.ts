@@ -43,7 +43,8 @@ export interface InspectorAppProps {
   initial?: InspectorOpenedOn
   /**
    * `workbench` (the default) is the Inspector's own shell: title bar, Explorer, Details, panel and status bar. `none`
-   * presents only the projection and its notices, for a host whose own UI is the shell (an editor tab per projection).
+   * presents only the projection and its notices, the selection detailed in the view's own detail card, for a host whose
+   * own UI is the shell (an editor tab per projection, an HTML export).
    * `viewer` is `none` for a page an agent drives and a person watches (`projections view`): failures, trust and
    * comparison errors are said in plain words without paths, commands or diagnostics, which the agent reads instead.
    */
@@ -52,6 +53,11 @@ export interface InspectorAppProps {
   banner?: ReactNode
   /** In the viewer's page (`chrome` `viewer`), a pane at the start of what is under the banner: its projections pane. */
   aside?: ReactNode
+  /**
+   * In a bare view, detail the selection in a panel docked beside the view (`DetailPanel`), or under it on a narrow
+   * frame, instead of the view's card floating over the stage: a pull request artifact's page.
+   */
+  detailsPanel?: boolean
   /**
    * In a bare view, what a one-revision view shows, at its toolbar's start where a comparison's mode switch sits, so
    * the toolbar spans the view in every state (the viewer's shows a commit's short hash there, or nothing).

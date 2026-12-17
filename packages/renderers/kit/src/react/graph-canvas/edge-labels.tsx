@@ -2,7 +2,7 @@
 import {labelText, type EdgeLabel, type EdgeLabelPart} from '../../graph-canvas/edge-labels.js'
 import type {PlacedEdgeLabel} from '../../graph-canvas/edge-label-placement.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
-import {edgeLabelMetrics} from '../../constants.js'
+import {edgeLabelMetrics} from '../../constants/react.js'
 import {changeTextFill} from '../../emphasis.js'
 import {useRef} from 'react'
 import {useFilteredWith} from './filtered-with.js'

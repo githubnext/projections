@@ -1,2 +1,7 @@
-decomposed: {}
-pending: [extractors/prisma-schema]
+decomposed:
+  extractors/prisma-schema:
+    library: [packages/extractors/prisma]
+    entry: [packages/extractors/prisma-schema/src/lib.rs]
+    composition: defaults
+    conformance: packages/extractors/prisma/tests/extend.rs
+pending: []

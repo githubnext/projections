@@ -1,0 +1,554 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "directory": "modules/flow-log"
+      },
+      "id": "module:modules/flow-log",
+      "kind": "module",
+      "label": "modules/flow-log"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "aws_cloudwatch_log_group.this",
+        "module": "modules/flow-log",
+        "provider": "registry.terraform.io/hashicorp/aws",
+        "type": "aws_cloudwatch_log_group",
+        "values": {
+          "name": "\"/aws/vpc-flow-log/${var.vpc_id}\"",
+          "retention_in_days": "var.retention_in_days",
+          "tags": "var.tags"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 19
+          },
+          "source": "modules/flow-log/main.tf"
+        }
+      ],
+      "id": "modules/flow-log:aws_cloudwatch_log_group.this",
+      "kind": "resource",
+      "label": "this"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "aws_flow_log.this",
+        "module": "modules/flow-log",
+        "provider": "registry.terraform.io/hashicorp/aws",
+        "type": "aws_flow_log",
+        "values": {
+          "iam_role_arn": "aws_iam_role.this.arn",
+          "log_destination": "aws_cloudwatch_log_group.this.arn",
+          "tags": "var.tags",
+          "traffic_type": "var.traffic_type",
+          "vpc_id": "var.vpc_id"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 36
+          },
+          "source": "modules/flow-log/main.tf"
+        }
+      ],
+      "id": "modules/flow-log:aws_flow_log.this",
+      "kind": "resource",
+      "label": "this"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "aws_iam_role.this",
+        "module": "modules/flow-log",
+        "provider": "registry.terraform.io/hashicorp/aws",
+        "type": "aws_iam_role",
+        "values": {
+          "assume_role_policy": "data.aws_iam_policy_document.assume.json",
+          "name_prefix": "\"vpc-flow-log-\"",
+          "tags": "var.tags"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 25
+          },
+          "source": "modules/flow-log/main.tf"
+        }
+      ],
+      "id": "modules/flow-log:aws_iam_role.this",
+      "kind": "resource",
+      "label": "this"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "aws_iam_role_policy.this",
+        "module": "modules/flow-log",
+        "provider": "registry.terraform.io/hashicorp/aws",
+        "type": "aws_iam_role_policy",
+        "values": {
+          "policy": "data.aws_iam_policy_document.write.json",
+          "role": "aws_iam_role.this.id"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 31
+          },
+          "source": "modules/flow-log/main.tf"
+        }
+      ],
+      "id": "modules/flow-log:aws_iam_role_policy.this",
+      "kind": "resource",
+      "label": "this"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "data.aws_iam_policy_document.assume",
+        "module": "modules/flow-log",
+        "provider": "registry.terraform.io/hashicorp/aws",
+        "type": "aws_iam_policy_document",
+        "values": {
+          "statement[0].actions": "[\"sts:AssumeRole\"]",
+          "statement[0].principals[0].identifiers": "[\"vpc-flow-logs.amazonaws.com\"]",
+          "statement[0].principals[0].type": "\"Service\""
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 1
+          },
+          "source": "modules/flow-log/main.tf"
+        }
+      ],
+      "id": "modules/flow-log:data.aws_iam_policy_document.assume",
+      "kind": "data-source",
+      "label": "assume"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "data.aws_iam_policy_document.write",
+        "module": "modules/flow-log",
+        "provider": "registry.terraform.io/hashicorp/aws",
+        "type": "aws_iam_policy_document",
+        "values": {
+          "statement[0].actions": "[\"logs:CreateLogStream\", \"logs:PutLogEvents\"]",
+          "statement[0].resources": "[\"${aws_cloudwatch_log_group.this.arn}:*\"]"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 12
+          },
+          "source": "modules/flow-log/main.tf"
+        }
+      ],
+      "id": "modules/flow-log:data.aws_iam_policy_document.write",
+      "kind": "data-source",
+      "label": "write"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "output.log_group_arn",
+        "module": "modules/flow-log",
+        "values": {
+          "description": "\"The log group flow logs are written to\"",
+          "value": "aws_cloudwatch_log_group.this.arn"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 1
+          },
+          "source": "modules/flow-log/outputs.tf"
+        }
+      ],
+      "id": "modules/flow-log:output.log_group_arn",
+      "kind": "output",
+      "label": "log_group_arn"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "var.retention_in_days",
+        "module": "modules/flow-log",
+        "values": {
+          "default": "90",
+          "description": "\"Days to keep flow log events\"",
+          "type": "number"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 17
+          },
+          "source": "modules/flow-log/variables.tf"
+        }
+      ],
+      "id": "modules/flow-log:var.retention_in_days",
+      "kind": "variable",
+      "label": "retention_in_days"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "var.tags",
+        "module": "modules/flow-log",
+        "values": {
+          "default": "{}",
+          "description": "\"Tags added to every resource\"",
+          "type": "map(string)"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 23
+          },
+          "source": "modules/flow-log/variables.tf"
+        }
+      ],
+      "id": "modules/flow-log:var.tags",
+      "kind": "variable",
+      "label": "tags"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "var.traffic_type",
+        "module": "modules/flow-log",
+        "values": {
+          "default": "\"ALL\"",
+          "description": "\"ACCEPT, REJECT or ALL\"",
+          "type": "string",
+          "validation[0].condition": "contains([\"ACCEPT\", \"REJECT\", \"ALL\"], var.traffic_type)",
+          "validation[0].error_message": "\"traffic_type must be ACCEPT, REJECT or ALL.\""
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 6
+          },
+          "source": "modules/flow-log/variables.tf"
+        }
+      ],
+      "id": "modules/flow-log:var.traffic_type",
+      "kind": "variable",
+      "label": "traffic_type"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "address": "var.vpc_id",
+        "module": "modules/flow-log",
+        "values": {
+          "description": "\"The VPC whose traffic is logged\"",
+          "type": "string"
+        }
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 1
+          },
+          "source": "modules/flow-log/variables.tf"
+        }
+      ],
+      "id": "modules/flow-log:var.vpc_id",
+      "kind": "variable",
+      "label": "vpc_id"
+    }
+  ],
+  "metadata": {
+    "limitations": [
+      "This is what the code declares, not what a plan would change: count, for_each and conditions aren't evaluated, so each block is one entity however many instances it makes.",
+      "Values are the expressions as written; literal strings under secret-sounding names, and sensitive variables' defaults, are replaced.",
+      "References to a module call's outputs and arguments are followed into the called module when its source is a local directory the extraction reads.",
+      "JSON configuration files (.tf.json) and override files are not read."
+    ],
+    "modules": 1,
+    "planned": false,
+    "source": "Terraform configuration (.tf files)",
+    "unresolvedReferences": 0
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "from": "module:modules/flow-log",
+      "id": "contains:module%3Amodules%2Fflow-log:modules%2Fflow-log%3Aaws_cloudwatch_log_group.this",
+      "kind": "contains",
+      "to": "modules/flow-log:aws_cloudwatch_log_group.this"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:modules/flow-log",
+      "id": "contains:module%3Amodules%2Fflow-log:modules%2Fflow-log%3Aaws_flow_log.this",
+      "kind": "contains",
+      "to": "modules/flow-log:aws_flow_log.this"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:modules/flow-log",
+      "id": "contains:module%3Amodules%2Fflow-log:modules%2Fflow-log%3Aaws_iam_role.this",
+      "kind": "contains",
+      "to": "modules/flow-log:aws_iam_role.this"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:modules/flow-log",
+      "id": "contains:module%3Amodules%2Fflow-log:modules%2Fflow-log%3Aaws_iam_role_policy.this",
+      "kind": "contains",
+      "to": "modules/flow-log:aws_iam_role_policy.this"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:modules/flow-log",
+      "id": "contains:module%3Amodules%2Fflow-log:modules%2Fflow-log%3Adata.aws_iam_policy_document.assume",
+      "kind": "contains",
+      "to": "modules/flow-log:data.aws_iam_policy_document.assume"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:modules/flow-log",
+      "id": "contains:module%3Amodules%2Fflow-log:modules%2Fflow-log%3Adata.aws_iam_policy_document.write",
+      "kind": "contains",
+      "to": "modules/flow-log:data.aws_iam_policy_document.write"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:modules/flow-log",
+      "id": "contains:module%3Amodules%2Fflow-log:modules%2Fflow-log%3Aoutput.log_group_arn",
+      "kind": "contains",
+      "to": "modules/flow-log:output.log_group_arn"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:modules/flow-log",
+      "id": "contains:module%3Amodules%2Fflow-log:modules%2Fflow-log%3Avar.retention_in_days",
+      "kind": "contains",
+      "to": "modules/flow-log:var.retention_in_days"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:modules/flow-log",
+      "id": "contains:module%3Amodules%2Fflow-log:modules%2Fflow-log%3Avar.tags",
+      "kind": "contains",
+      "to": "modules/flow-log:var.tags"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:modules/flow-log",
+      "id": "contains:module%3Amodules%2Fflow-log:modules%2Fflow-log%3Avar.traffic_type",
+      "kind": "contains",
+      "to": "modules/flow-log:var.traffic_type"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "module:modules/flow-log",
+      "id": "contains:module%3Amodules%2Fflow-log:modules%2Fflow-log%3Avar.vpc_id",
+      "kind": "contains",
+      "to": "modules/flow-log:var.vpc_id"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "retention_in_days"
+        ]
+      },
+      "from": "modules/flow-log:aws_cloudwatch_log_group.this",
+      "id": "references:modules%2Fflow-log%3Aaws_cloudwatch_log_group.this:modules%2Fflow-log%3Avar.retention_in_days",
+      "kind": "references",
+      "to": "modules/flow-log:var.retention_in_days"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "tags"
+        ]
+      },
+      "from": "modules/flow-log:aws_cloudwatch_log_group.this",
+      "id": "references:modules%2Fflow-log%3Aaws_cloudwatch_log_group.this:modules%2Fflow-log%3Avar.tags",
+      "kind": "references",
+      "to": "modules/flow-log:var.tags"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "name"
+        ]
+      },
+      "from": "modules/flow-log:aws_cloudwatch_log_group.this",
+      "id": "references:modules%2Fflow-log%3Aaws_cloudwatch_log_group.this:modules%2Fflow-log%3Avar.vpc_id",
+      "kind": "references",
+      "to": "modules/flow-log:var.vpc_id"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "log_destination"
+        ]
+      },
+      "from": "modules/flow-log:aws_flow_log.this",
+      "id": "references:modules%2Fflow-log%3Aaws_flow_log.this:modules%2Fflow-log%3Aaws_cloudwatch_log_group.this",
+      "kind": "references",
+      "to": "modules/flow-log:aws_cloudwatch_log_group.this"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "iam_role_arn"
+        ]
+      },
+      "from": "modules/flow-log:aws_flow_log.this",
+      "id": "references:modules%2Fflow-log%3Aaws_flow_log.this:modules%2Fflow-log%3Aaws_iam_role.this",
+      "kind": "references",
+      "to": "modules/flow-log:aws_iam_role.this"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "tags"
+        ]
+      },
+      "from": "modules/flow-log:aws_flow_log.this",
+      "id": "references:modules%2Fflow-log%3Aaws_flow_log.this:modules%2Fflow-log%3Avar.tags",
+      "kind": "references",
+      "to": "modules/flow-log:var.tags"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "traffic_type"
+        ]
+      },
+      "from": "modules/flow-log:aws_flow_log.this",
+      "id": "references:modules%2Fflow-log%3Aaws_flow_log.this:modules%2Fflow-log%3Avar.traffic_type",
+      "kind": "references",
+      "to": "modules/flow-log:var.traffic_type"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "vpc_id"
+        ]
+      },
+      "from": "modules/flow-log:aws_flow_log.this",
+      "id": "references:modules%2Fflow-log%3Aaws_flow_log.this:modules%2Fflow-log%3Avar.vpc_id",
+      "kind": "references",
+      "to": "modules/flow-log:var.vpc_id"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "assume_role_policy"
+        ]
+      },
+      "from": "modules/flow-log:aws_iam_role.this",
+      "id": "references:modules%2Fflow-log%3Aaws_iam_role.this:modules%2Fflow-log%3Adata.aws_iam_policy_document.assume",
+      "kind": "references",
+      "to": "modules/flow-log:data.aws_iam_policy_document.assume"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "tags"
+        ]
+      },
+      "from": "modules/flow-log:aws_iam_role.this",
+      "id": "references:modules%2Fflow-log%3Aaws_iam_role.this:modules%2Fflow-log%3Avar.tags",
+      "kind": "references",
+      "to": "modules/flow-log:var.tags"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "role"
+        ]
+      },
+      "from": "modules/flow-log:aws_iam_role_policy.this",
+      "id": "references:modules%2Fflow-log%3Aaws_iam_role_policy.this:modules%2Fflow-log%3Aaws_iam_role.this",
+      "kind": "references",
+      "to": "modules/flow-log:aws_iam_role.this"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "policy"
+        ]
+      },
+      "from": "modules/flow-log:aws_iam_role_policy.this",
+      "id": "references:modules%2Fflow-log%3Aaws_iam_role_policy.this:modules%2Fflow-log%3Adata.aws_iam_policy_document.write",
+      "kind": "references",
+      "to": "modules/flow-log:data.aws_iam_policy_document.write"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "statement"
+        ]
+      },
+      "from": "modules/flow-log:data.aws_iam_policy_document.write",
+      "id": "references:modules%2Fflow-log%3Adata.aws_iam_policy_document.write:modules%2Fflow-log%3Aaws_cloudwatch_log_group.this",
+      "kind": "references",
+      "to": "modules/flow-log:aws_cloudwatch_log_group.this"
+    },
+    {
+      "confidence": "derived",
+      "data": {
+        "attributes": [
+          "value"
+        ]
+      },
+      "from": "modules/flow-log:output.log_group_arn",
+      "id": "references:modules%2Fflow-log%3Aoutput.log_group_arn:modules%2Fflow-log%3Aaws_cloudwatch_log_group.this",
+      "kind": "references",
+      "to": "modules/flow-log:aws_cloudwatch_log_group.this"
+    }
+  ],
+  "schema": "architecture/v0",
+  "vocabularies": [
+    "infrastructure/v0"
+  ]
+}

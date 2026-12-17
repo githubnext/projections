@@ -8,9 +8,10 @@ import {cardFooterHeight, cardHeight} from '../layout.js'
 import {nextLine, wrapIn, writeDetail, writeFields, writeKindLine, type CardLines, type KindLine} from './lines.js'
 import {fieldValueLength, phrasedLeadWidth} from './field-presence.js'
 import {diffCardMetrics, type DiffCardInput, type DiffCardText} from './metrics.js'
-import type {FieldLine} from '../diff/lines.js'
+import {summaryText, type FieldLine} from '../diff/lines.js'
 import {markOf, shownFields} from './of.js'
 import {transitionText} from './transition.js'
+import {cardTextMetrics, cardWidthStep} from '../constants.js'
 
 interface Label {
   text: string
@@ -59,7 +60,7 @@ function naturalWidth(
     ? kind.indent +
       kind.kind.length * (kind.identifier ? mono : prose) +
       kind.noteText.length * prose +
-      (kind.detail !== undefined ? 8 + kind.detail.length * mono : 0) +
+      (kind.detail !== undefined ? cardTextMetrics.detailGap + kind.detail.length * mono : 0) +
       reserve
     : 0
   const style = input.prose ? 'label' : 'mono'
@@ -72,7 +73,7 @@ function naturalWidth(
       .flatMap(field => [
         // A phrased field's lead, the card it comes from and the phrase, as its own line takes it (`writePhrased`).
         field.phrase === undefined
-          ? field.key.length * (field.prose || field.summary ? prose : mono)
+          ? (field.summary ? summaryText(field).length : field.key.length) * (field.prose || field.summary ? prose : mono)
           : phrasedLeadWidth(field, mono, prose),
         field.members
           ? (2 + Math.max(0, ...[...field.members.added, ...field.members.removed].map(member => member.length))) * mono
@@ -118,7 +119,7 @@ export function diffCardText(input: DiffCardInput): DiffCardText {
   const labelLeft = file ? left + reserve : left
   const labelRoom = labelRoomOn(input, widest, labelLeft)
   const natural = naturalWidth(input, kind, labels, left, labelRoom, reserve)
-  const cardWidth = input.width ?? Math.min(widest, Math.max(cardWidthRange.min, Math.ceil(natural / 4) * 4))
+  const cardWidth = input.width ?? Math.min(widest, Math.max(cardWidthRange.min, Math.ceil(natural / cardWidthStep) * cardWidthStep))
   const width = cardWidth - m.textInset - left
   const mono = m.charWidth * scale
   const card: CardLines = {

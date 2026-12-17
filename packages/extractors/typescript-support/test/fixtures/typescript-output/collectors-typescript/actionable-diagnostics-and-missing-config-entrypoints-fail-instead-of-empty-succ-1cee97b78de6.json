@@ -1,0 +1,57 @@
+{
+  "test": "actionable diagnostics and missing config/entrypoints fail instead of empty success",
+  "runs": [
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "TypeScript reported 1 error in the sources the public API reads",
+          "first": {
+            "message": "Type 'string' is not assignable to type 'number'.",
+            "path": "index.ts",
+            "line": 1,
+            "code": "TS2322"
+          }
+        }
+      },
+      "stderr": "TypeScript analysis failed. Fix the project or select `inputs.tsconfig` or `inputs.entrypoints`. Public API collection requires resolved dependencies and valid types. If the errors are in files the public API doesn't import, such as tests or scripts, set `inputs.entrypoints` to its source entry points (for example `{\".\": \"src/index.ts\"}`), so the program holds only what they import.\nindex.ts:1: TS2322: Type 'string' is not assignable to type 'number'.\n"
+    },
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "TypeScript reported 1 error in the sources the public API reads",
+          "first": {
+            "message": "Variable declaration expected.",
+            "path": "index.ts",
+            "line": 1,
+            "code": "TS1134"
+          }
+        }
+      },
+      "stderr": "TypeScript analysis failed. Fix the project or select `inputs.tsconfig` or `inputs.entrypoints`. Public API collection requires resolved dependencies and valid types. If the errors are in files the public API doesn't import, such as tests or scripts, set `inputs.entrypoints` to its source entry points (for example `{\".\": \"src/index.ts\"}`), so the program holds only what they import.\nindex.ts:1: TS1134: Variable declaration expected.\n"
+    },
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "ENOENT: no such file or directory, lstat '<fixtures>/typescript/.run-<id>/missing.json'"
+        }
+      },
+      "stderr": "ENOENT: no such file or directory, lstat '<fixtures>/typescript/.run-<id>/missing.json'\n"
+    },
+    {
+      "status": 1,
+      "stdout": {
+        "protocolVersion": 0,
+        "failure": {
+          "summary": "Cannot identify the public API. Define `package.json` `exports` or `types`, or `inputs.entrypoints` (an array of paths or a subpath-to-path object)."
+        }
+      },
+      "stderr": "Cannot identify the public API. Define `package.json` `exports` or `types`, or `inputs.entrypoints` (an array of paths or a subpath-to-path object).\n"
+    }
+  ]
+}

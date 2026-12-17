@@ -1,0 +1,186 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "events": [
+          {
+            "event": "push"
+          }
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "id": "trigger:on",
+      "kind": "trigger",
+      "label": "push"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "matrix": {
+          "expression": "${{ fromJSON(needs.plan.outputs.matrix) }}"
+        },
+        "runsOn": [
+          "ubuntu-latest"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "id": "job:dynamic",
+      "kind": "job",
+      "label": "dynamic"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "matrix": {
+          "dimensions": [
+            {
+              "key": "os",
+              "values": [
+                "ubuntu-latest"
+              ]
+            }
+          ],
+          "failFast": false,
+          "include": [
+            {
+              "os": "${{ inputs.os }}"
+            }
+          ],
+          "maxParallel": 2,
+          "unresolved": "include: os: ${{ inputs.os }}"
+        },
+        "runsOn": [
+          "${{ matrix.os }}"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "id": "job:unresolved",
+      "kind": "job",
+      "label": "unresolved"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "matrix": {
+          "dimensions": [
+            {
+              "key": "a",
+              "values": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+              ]
+            },
+            {
+              "key": "b",
+              "values": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+              ]
+            },
+            {
+              "key": "c",
+              "values": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6
+              ]
+            }
+          ],
+          "exceeds": 256
+        },
+        "runsOn": [
+          "ubuntu-latest"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "id": "job:wide",
+      "kind": "job",
+      "label": "wide"
+    }
+  ],
+  "metadata": {
+    "limitations": [
+      "Declaration graph only: a matrix expands and its values fill names and runners, but other expressions, reusable workflows' own jobs, conditions and runtime scheduling are not evaluated."
+    ],
+    "source": "GitHub Actions workflow declaration",
+    "workflow": ".github/workflows/ci.yml"
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "from": "trigger:on",
+      "id": "triggers:trigger%3Aon:job%3Adynamic",
+      "kind": "triggers",
+      "to": "job:dynamic"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "from": "trigger:on",
+      "id": "triggers:trigger%3Aon:job%3Aunresolved",
+      "kind": "triggers",
+      "to": "job:unresolved"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "github-actions-workflow",
+          "source": ".github/workflows/ci.yml"
+        }
+      ],
+      "from": "trigger:on",
+      "id": "triggers:trigger%3Aon:job%3Awide",
+      "kind": "triggers",
+      "to": "job:wide"
+    }
+  ],
+  "schema": "dag/v0"
+}

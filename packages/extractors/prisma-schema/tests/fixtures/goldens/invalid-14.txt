@@ -1,0 +1,1 @@
+Invalid Prisma schema at schema.prisma:6: @default requires a value of enum E

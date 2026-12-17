@@ -1,0 +1,911 @@
+{
+  "test": "contract facts record checker-resolved types for API compatibility",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40acme%2Fqueue:.:Job",
+            "kind": "type",
+            "label": "Job",
+            "data": {
+              "signature": "interface Job<T>",
+              "package": "@acme/queue",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 7,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fqueue:.:Job:instance:attempts",
+            "kind": "member",
+            "label": "attempts",
+            "data": {
+              "signature": "attempts: number",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 10,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fqueue:.:Job:instance:data",
+            "kind": "member",
+            "label": "data",
+            "data": {
+              "signature": "data: T",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "T",
+                  "union": [
+                    {
+                      "text": "T"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 9,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fqueue:.:Job:instance:id",
+            "kind": "member",
+            "label": "id",
+            "data": {
+              "signature": "id: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 8,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fqueue:.:JobOptions",
+            "kind": "type",
+            "label": "JobOptions",
+            "data": {
+              "signature": "interface JobOptions",
+              "package": "@acme/queue",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fqueue:.:JobOptions:instance:attempts",
+            "kind": "member",
+            "label": "attempts",
+            "data": {
+              "signature": "attempts?: number",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "number | undefined",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fqueue:.:JobOptions:instance:delay",
+            "kind": "member",
+            "label": "delay",
+            "data": {
+              "signature": "delay: number",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fqueue:.:JobOptions:instance:priority",
+            "kind": "member",
+            "label": "priority",
+            "data": {
+              "signature": "priority: \"high\" | \"low\" | \"normal\"",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "\"high\" | \"low\" | \"normal\"",
+                  "union": [
+                    {
+                      "text": "\"high\"",
+                      "primitive": "string"
+                    },
+                    {
+                      "text": "\"low\"",
+                      "primitive": "string"
+                    },
+                    {
+                      "text": "\"normal\"",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fqueue:.:Queue",
+            "kind": "export",
+            "label": "Queue",
+            "data": {
+              "signature": "class Queue<T>",
+              "package": "@acme/queue",
+              "subpath": ".",
+              "contract": {
+                "declaration": "class",
+                "term": "class",
+                "visibility": "public",
+                "native": {
+                  "nominalBrand": true
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 15,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fqueue:.:Queue:constructor",
+            "kind": "member",
+            "label": "constructor",
+            "data": {
+              "signature": "new (name: string): Queue<T>",
+              "contract": {
+                "declaration": "constructor",
+                "term": "constructor",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "name",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Queue<T>",
+                      "union": [
+                        {
+                          "text": "Queue<T>"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 15,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fqueue:.:Queue:instance:add",
+            "kind": "member",
+            "label": "add",
+            "data": {
+              "signature": "add(data: T, options?: JobOptions): Job<T>",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "data",
+                        "type": {
+                          "text": "T",
+                          "union": [
+                            {
+                              "text": "T"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      },
+                      {
+                        "name": "options",
+                        "type": {
+                          "text": "JobOptions | undefined",
+                          "union": [
+                            {
+                              "text": "JobOptions"
+                            },
+                            {
+                              "text": "undefined",
+                              "primitive": "undefined"
+                            }
+                          ]
+                        },
+                        "optional": true,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Job<T>",
+                      "union": [
+                        {
+                          "text": "Job<T>"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 23,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fqueue:.:Queue:instance:get",
+            "kind": "member",
+            "label": "get",
+            "data": {
+              "signature": "get(id: string): Job<T> | undefined",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "id",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Job<T> | undefined",
+                      "union": [
+                        {
+                          "text": "Job<T>"
+                        },
+                        {
+                          "text": "undefined",
+                          "primitive": "undefined"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 29,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fqueue:.:Queue:instance:name",
+            "kind": "member",
+            "label": "name",
+            "data": {
+              "signature": "readonly name: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "readonly": true,
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 16,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fqueue:.:Queue:instance:pause",
+            "kind": "member",
+            "label": "pause",
+            "data": {
+              "signature": "pause(): void",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "void",
+                      "union": [
+                        {
+                          "text": "void",
+                          "primitive": "void"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 37,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fqueue:.:Queue:instance:remove",
+            "kind": "member",
+            "label": "remove",
+            "data": {
+              "signature": "remove(id: string): boolean",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "id",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "boolean",
+                      "union": [
+                        {
+                          "text": "false",
+                          "primitive": "boolean"
+                        },
+                        {
+                          "text": "true",
+                          "primitive": "boolean"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 33,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fqueue:.:Status",
+            "kind": "type",
+            "label": "Status",
+            "data": {
+              "signature": "type Status = \"active\" | \"done\" | \"waiting\"",
+              "package": "@acme/queue",
+              "subpath": ".",
+              "contract": {
+                "declaration": "alias",
+                "term": "alias",
+                "visibility": "public",
+                "type": {
+                  "text": "\"active\" | \"done\" | \"waiting\"",
+                  "union": [
+                    {
+                      "text": "\"active\"",
+                      "primitive": "string"
+                    },
+                    {
+                      "text": "\"done\"",
+                      "primitive": "string"
+                    },
+                    {
+                      "text": "\"waiting\"",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 13,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fqueue:.:VERSION",
+            "kind": "export",
+            "label": "VERSION",
+            "data": {
+              "signature": "VERSION: string",
+              "package": "@acme/queue",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 48,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fqueue:.:createQueue",
+            "kind": "export",
+            "label": "createQueue",
+            "data": {
+              "signature": "createQueue<T>(name: string): Queue<T>",
+              "package": "@acme/queue",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "name",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Queue<T>",
+                      "union": [
+                        {
+                          "text": "Queue<T>"
+                        }
+                      ]
+                    },
+                    "typeParameters": [
+                      {
+                        "name": "T",
+                        "constraints": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 40,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40acme%2Fqueue:.:retry",
+            "kind": "export",
+            "label": "retry",
+            "data": {
+              "signature": "retry(job: Job<unknown>, attempts: number | string): void",
+              "package": "@acme/queue",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "job",
+                        "type": {
+                          "text": "Job<unknown>",
+                          "union": [
+                            {
+                              "text": "Job<unknown>"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      },
+                      {
+                        "name": "attempts",
+                        "type": {
+                          "text": "number | string",
+                          "union": [
+                            {
+                              "text": "number",
+                              "primitive": "number"
+                            },
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "void",
+                      "union": [
+                        {
+                          "text": "void",
+                          "primitive": "void"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 44,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40acme%2Fqueue:.:Job:ts-api:%40acme%2Fqueue:.:Job:instance:attempts",
+            "kind": "contains",
+            "from": "ts-api:%40acme%2Fqueue:.:Job",
+            "to": "ts-api:%40acme%2Fqueue:.:Job:instance:attempts"
+          },
+          {
+            "id": "contains:ts-api:%40acme%2Fqueue:.:Job:ts-api:%40acme%2Fqueue:.:Job:instance:data",
+            "kind": "contains",
+            "from": "ts-api:%40acme%2Fqueue:.:Job",
+            "to": "ts-api:%40acme%2Fqueue:.:Job:instance:data"
+          },
+          {
+            "id": "contains:ts-api:%40acme%2Fqueue:.:Job:ts-api:%40acme%2Fqueue:.:Job:instance:id",
+            "kind": "contains",
+            "from": "ts-api:%40acme%2Fqueue:.:Job",
+            "to": "ts-api:%40acme%2Fqueue:.:Job:instance:id"
+          },
+          {
+            "id": "contains:ts-api:%40acme%2Fqueue:.:JobOptions:ts-api:%40acme%2Fqueue:.:JobOptions:instance:attempts",
+            "kind": "contains",
+            "from": "ts-api:%40acme%2Fqueue:.:JobOptions",
+            "to": "ts-api:%40acme%2Fqueue:.:JobOptions:instance:attempts"
+          },
+          {
+            "id": "contains:ts-api:%40acme%2Fqueue:.:JobOptions:ts-api:%40acme%2Fqueue:.:JobOptions:instance:delay",
+            "kind": "contains",
+            "from": "ts-api:%40acme%2Fqueue:.:JobOptions",
+            "to": "ts-api:%40acme%2Fqueue:.:JobOptions:instance:delay"
+          },
+          {
+            "id": "contains:ts-api:%40acme%2Fqueue:.:JobOptions:ts-api:%40acme%2Fqueue:.:JobOptions:instance:priority",
+            "kind": "contains",
+            "from": "ts-api:%40acme%2Fqueue:.:JobOptions",
+            "to": "ts-api:%40acme%2Fqueue:.:JobOptions:instance:priority"
+          },
+          {
+            "id": "contains:ts-api:%40acme%2Fqueue:.:Queue:ts-api:%40acme%2Fqueue:.:Queue:constructor",
+            "kind": "contains",
+            "from": "ts-api:%40acme%2Fqueue:.:Queue",
+            "to": "ts-api:%40acme%2Fqueue:.:Queue:constructor"
+          },
+          {
+            "id": "contains:ts-api:%40acme%2Fqueue:.:Queue:ts-api:%40acme%2Fqueue:.:Queue:instance:add",
+            "kind": "contains",
+            "from": "ts-api:%40acme%2Fqueue:.:Queue",
+            "to": "ts-api:%40acme%2Fqueue:.:Queue:instance:add"
+          },
+          {
+            "id": "contains:ts-api:%40acme%2Fqueue:.:Queue:ts-api:%40acme%2Fqueue:.:Queue:instance:get",
+            "kind": "contains",
+            "from": "ts-api:%40acme%2Fqueue:.:Queue",
+            "to": "ts-api:%40acme%2Fqueue:.:Queue:instance:get"
+          },
+          {
+            "id": "contains:ts-api:%40acme%2Fqueue:.:Queue:ts-api:%40acme%2Fqueue:.:Queue:instance:name",
+            "kind": "contains",
+            "from": "ts-api:%40acme%2Fqueue:.:Queue",
+            "to": "ts-api:%40acme%2Fqueue:.:Queue:instance:name"
+          },
+          {
+            "id": "contains:ts-api:%40acme%2Fqueue:.:Queue:ts-api:%40acme%2Fqueue:.:Queue:instance:pause",
+            "kind": "contains",
+            "from": "ts-api:%40acme%2Fqueue:.:Queue",
+            "to": "ts-api:%40acme%2Fqueue:.:Queue:instance:pause"
+          },
+          {
+            "id": "contains:ts-api:%40acme%2Fqueue:.:Queue:ts-api:%40acme%2Fqueue:.:Queue:instance:remove",
+            "kind": "contains",
+            "from": "ts-api:%40acme%2Fqueue:.:Queue",
+            "to": "ts-api:%40acme%2Fqueue:.:Queue:instance:remove"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

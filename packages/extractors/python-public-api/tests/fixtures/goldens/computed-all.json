@@ -1,0 +1,86 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "module",
+          "term": "module",
+          "visibility": "public"
+        },
+        "signature": "module dyn"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 1
+          },
+          "source": "dyn.py"
+        }
+      ],
+      "id": "python:dyn",
+      "kind": "module",
+      "label": "dyn"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "function",
+          "native": {
+            "parameterKinds": [
+              []
+            ]
+          },
+          "signatures": [
+            {
+              "parameters": [],
+              "returns": {
+                "text": ""
+              }
+            }
+          ],
+          "term": "function",
+          "visibility": "public"
+        },
+        "signature": "def a()"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "location": {
+            "line": 3
+          },
+          "source": "dyn.py"
+        }
+      ],
+      "id": "python:dyn.a",
+      "kind": "function",
+      "label": "a"
+    }
+  ],
+  "metadata": {
+    "analysis": "Python source parsed with ast, never imported: __all__, else names not starting with _, of public modules",
+    "ecosystem": "python",
+    "packages": [
+      {
+        "foundBy": "project.name",
+        "name": "dyn",
+        "path": "dyn"
+      }
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "from": "python:dyn",
+      "id": "contains:python:dyn->python:dyn.a",
+      "kind": "contains",
+      "to": "python:dyn.a"
+    }
+  ],
+  "schema": "api/v0"
+}

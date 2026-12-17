@@ -17,16 +17,18 @@ const drawing = new Set(['graph', 'dependency-injection', 'database'])
 /** Every arrowhead those renderers draw, whether or not `arrowContacts` can judge it. */
 const heads = '.graph-link-head path.graph-arrowhead, [data-to-id] path[marker-end], path.database-arrowhead[data-head-of-link]'
 
-// One test per scenario, so each has its own time: a large graph never takes another scenario's.
+// One test per scenario and mode, so each has its own time (a large graph never takes another scenario's) and its own
+// page. Diff mode used to follow the animated checks in the same page, its renderer frame replacing theirs: tearing a
+// renderer frame down mid-test sometimes stops Linux Chromium's compositor (Playwright's headless shell) for good, on
+// the first commit after it, and the page with it. Arrowheads, not that teardown, are this check's subject.
 for (const scale of [1, 2]) {
   test.describe(`at a device pixel ratio of ${scale}`, () => {
     test.use({deviceScaleFactor: scale})
     for (const {key} of scenarios.filter(item => drawing.has(item.directory) && !item.customComparator)) {
-      test(`${key}: arrowheads touch their card's border without covering it, animated and in diff mode`, async ({page}) => {
+      test(`${key}: arrowheads touch their card's border without covering it, animated`, async ({page}) => {
         test.slow()
-        const inspector = harnessInspector()
         let measured = 0
-        const stage = await openStage(page, inspector, {scenario: key, progress: 0, comparisonMode: 'animated'})
+        const stage = await openStage(page, harnessInspector(), {scenario: key, progress: 0, comparisonMode: 'animated'})
         for (const progress of [0, 0.5, 1]) {
           await stage.seek(progress)
           const contacts = await stage.frame.locator('.pk').evaluate(arrowContacts)
@@ -37,7 +39,10 @@ for (const scale of [1, 2]) {
         if (!measured) {
           expect(await stage.frame.locator(heads).count(), `${key}: arrowheads drawn but not measured`).toBe(0)
         }
-        const diff = await openStage(page, inspector, {scenario: key, comparisonMode: 'diff'})
+      })
+      test(`${key}: arrowheads touch their card's border without covering it, in diff mode`, async ({page}) => {
+        test.slow()
+        const diff = await openStage(page, harnessInspector(), {scenario: key, comparisonMode: 'diff'})
         if ((await diff.state()).comparisonMode !== 'diff') return
         await diff.measure('settle')
         const contacts = await diff.frame.locator('.pk').evaluate(arrowContacts)

@@ -1,0 +1,14 @@
+{
+  "entities": [],
+  "metadata": {
+    "authority": "pre-exported database schema",
+    "snapshot": "exported/schema.json"
+  },
+  "missingInputs": [
+    "exported/schema.json"
+  ],
+  "presence": "absent",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "database/v0"
+}

@@ -1,0 +1,1125 @@
+{
+  "test": "meaningful signatures, overloads and reachable type shapes change API",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Box",
+            "kind": "type",
+            "label": "Box",
+            "data": {
+              "signature": "interface Box<T extends string = string>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Box:instance:transform",
+            "kind": "member",
+            "label": "transform",
+            "data": {
+              "signature": "transform<U>(fn: (value: T) => U): U",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "fn",
+                        "type": {
+                          "text": "(value: T) => U",
+                          "union": [
+                            {
+                              "text": "(value: T) => U"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "U",
+                      "union": [
+                        {
+                          "text": "U"
+                        }
+                      ]
+                    },
+                    "typeParameters": [
+                      {
+                        "name": "U",
+                        "constraints": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Box:instance:value",
+            "kind": "member",
+            "label": "value",
+            "data": {
+              "signature": "readonly value: T",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "readonly": true,
+                "type": {
+                  "text": "T",
+                  "union": [
+                    {
+                      "text": "T"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Service",
+            "kind": "export",
+            "label": "Service",
+            "data": {
+              "signature": "class Service<T extends string = string>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "class",
+                "term": "class",
+                "visibility": "public",
+                "native": {
+                  "nominalBrand": true
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 11,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Service:constructor",
+            "kind": "member",
+            "label": "constructor",
+            "data": {
+              "signature": "new (name: T): Service<T>",
+              "contract": {
+                "declaration": "constructor",
+                "term": "constructor",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "name",
+                        "type": {
+                          "text": "T",
+                          "union": [
+                            {
+                              "text": "T"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Service<T>",
+                      "union": [
+                        {
+                          "text": "Service<T>"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 11,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Service:instance:name",
+            "kind": "member",
+            "label": "name",
+            "data": {
+              "signature": "readonly name: T",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "readonly": true,
+                "type": {
+                  "text": "T",
+                  "union": [
+                    {
+                      "text": "T"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 14,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Service:instance:run",
+            "kind": "member",
+            "label": "run",
+            "data": {
+              "signature": "run(input: string): string; run(input: number): number",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "input",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "string",
+                      "union": [
+                        {
+                          "text": "string",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "parameters": [
+                      {
+                        "name": "input",
+                        "type": {
+                          "text": "number",
+                          "union": [
+                            {
+                              "text": "number",
+                              "primitive": "number"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "number",
+                      "union": [
+                        {
+                          "text": "number",
+                          "primitive": "number"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 16,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Service:static:version",
+            "kind": "member",
+            "label": "version",
+            "data": {
+              "signature": "static version: number",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "static": true,
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 13,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Wrapped",
+            "kind": "type",
+            "label": "Wrapped",
+            "data": {
+              "signature": "type Wrapped<T> = { [K in keyof T]?: T[K] | undefined; }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "alias",
+                "term": "alias",
+                "visibility": "public",
+                "type": {
+                  "text": "{ [K in keyof T]?: T[K] | undefined; }",
+                  "union": [
+                    {
+                      "text": "Wrapped<T>"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:choose",
+            "kind": "export",
+            "label": "choose",
+            "data": {
+              "signature": "choose(input: string): string; choose(input: number): number",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "input",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "string",
+                      "union": [
+                        {
+                          "text": "string",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "parameters": [
+                      {
+                        "name": "input",
+                        "type": {
+                          "text": "number",
+                          "union": [
+                            {
+                              "text": "number",
+                              "primitive": "number"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "number",
+                      "union": [
+                        {
+                          "text": "number",
+                          "primitive": "number"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 7,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:result",
+            "kind": "export",
+            "label": "result",
+            "data": {
+              "signature": "result(): { count: number; name: string }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "{ count: number; name: string }",
+                      "union": [
+                        {
+                          "text": "{ count: number; name: string }"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 10,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Box:ts-api:%40example%2Fapp:.:Box:instance:transform",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Box",
+            "to": "ts-api:%40example%2Fapp:.:Box:instance:transform"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Box:ts-api:%40example%2Fapp:.:Box:instance:value",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Box",
+            "to": "ts-api:%40example%2Fapp:.:Box:instance:value"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Service:ts-api:%40example%2Fapp:.:Service:constructor",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Service",
+            "to": "ts-api:%40example%2Fapp:.:Service:constructor"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Service:ts-api:%40example%2Fapp:.:Service:instance:name",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Service",
+            "to": "ts-api:%40example%2Fapp:.:Service:instance:name"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Service:ts-api:%40example%2Fapp:.:Service:instance:run",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Service",
+            "to": "ts-api:%40example%2Fapp:.:Service:instance:run"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Service:ts-api:%40example%2Fapp:.:Service:static:version",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Service",
+            "to": "ts-api:%40example%2Fapp:.:Service:static:version"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Box",
+            "kind": "type",
+            "label": "Box",
+            "data": {
+              "signature": "interface Box<T extends string = string>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Box:instance:transform",
+            "kind": "member",
+            "label": "transform",
+            "data": {
+              "signature": "transform<U>(fn: (value: T) => U): U",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "fn",
+                        "type": {
+                          "text": "(value: T) => U",
+                          "union": [
+                            {
+                              "text": "(value: T) => U"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "U",
+                      "union": [
+                        {
+                          "text": "U"
+                        }
+                      ]
+                    },
+                    "typeParameters": [
+                      {
+                        "name": "U",
+                        "constraints": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Box:instance:value",
+            "kind": "member",
+            "label": "value",
+            "data": {
+              "signature": "readonly value: T",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "readonly": true,
+                "type": {
+                  "text": "T",
+                  "union": [
+                    {
+                      "text": "T"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Service",
+            "kind": "export",
+            "label": "Service",
+            "data": {
+              "signature": "class Service<T extends string = string>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "class",
+                "term": "class",
+                "visibility": "public",
+                "native": {
+                  "nominalBrand": true
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 11,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Service:constructor",
+            "kind": "member",
+            "label": "constructor",
+            "data": {
+              "signature": "new (name: T): Service<T>",
+              "contract": {
+                "declaration": "constructor",
+                "term": "constructor",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "name",
+                        "type": {
+                          "text": "T",
+                          "union": [
+                            {
+                              "text": "T"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Service<T>",
+                      "union": [
+                        {
+                          "text": "Service<T>"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 11,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Service:instance:name",
+            "kind": "member",
+            "label": "name",
+            "data": {
+              "signature": "readonly name: T",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "readonly": true,
+                "type": {
+                  "text": "T",
+                  "union": [
+                    {
+                      "text": "T"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 14,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Service:instance:run",
+            "kind": "member",
+            "label": "run",
+            "data": {
+              "signature": "run(input: string): string; run(input: number): number",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "input",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "string",
+                      "union": [
+                        {
+                          "text": "string",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "parameters": [
+                      {
+                        "name": "input",
+                        "type": {
+                          "text": "number",
+                          "union": [
+                            {
+                              "text": "number",
+                              "primitive": "number"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "number",
+                      "union": [
+                        {
+                          "text": "number",
+                          "primitive": "number"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 16,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Service:static:version",
+            "kind": "member",
+            "label": "version",
+            "data": {
+              "signature": "static version: number",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "static": true,
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 13,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Wrapped",
+            "kind": "type",
+            "label": "Wrapped",
+            "data": {
+              "signature": "type Wrapped<T> = { [K in keyof T]?: T[K] | undefined; }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "alias",
+                "term": "alias",
+                "visibility": "public",
+                "type": {
+                  "text": "{ [K in keyof T]?: T[K] | undefined; }",
+                  "union": [
+                    {
+                      "text": "Wrapped<T>"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:choose",
+            "kind": "export",
+            "label": "choose",
+            "data": {
+              "signature": "choose(input: string): string; choose(input: number): number",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "input",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "string",
+                      "union": [
+                        {
+                          "text": "string",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "parameters": [
+                      {
+                        "name": "input",
+                        "type": {
+                          "text": "number",
+                          "union": [
+                            {
+                              "text": "number",
+                              "primitive": "number"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "number",
+                      "union": [
+                        {
+                          "text": "number",
+                          "primitive": "number"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 7,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:result",
+            "kind": "export",
+            "label": "result",
+            "data": {
+              "signature": "result(): { count: null | number; name: string }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "{ count: null | number; name: string }",
+                      "union": [
+                        {
+                          "text": "{ count: null | number; name: string }"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 10,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Box:ts-api:%40example%2Fapp:.:Box:instance:transform",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Box",
+            "to": "ts-api:%40example%2Fapp:.:Box:instance:transform"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Box:ts-api:%40example%2Fapp:.:Box:instance:value",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Box",
+            "to": "ts-api:%40example%2Fapp:.:Box:instance:value"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Service:ts-api:%40example%2Fapp:.:Service:constructor",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Service",
+            "to": "ts-api:%40example%2Fapp:.:Service:constructor"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Service:ts-api:%40example%2Fapp:.:Service:instance:name",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Service",
+            "to": "ts-api:%40example%2Fapp:.:Service:instance:name"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Service:ts-api:%40example%2Fapp:.:Service:instance:run",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Service",
+            "to": "ts-api:%40example%2Fapp:.:Service:instance:run"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Service:ts-api:%40example%2Fapp:.:Service:static:version",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Service",
+            "to": "ts-api:%40example%2Fapp:.:Service:static:version"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

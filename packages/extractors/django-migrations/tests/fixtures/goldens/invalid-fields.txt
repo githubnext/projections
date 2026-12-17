@@ -1,0 +1,1 @@
+inputs.fields.x.Y must be a Django field class, such as ForeignKey, not Money

@@ -8,7 +8,7 @@ import {displayed, groupHeading} from './cards.js'
 import {plainBorderProps} from './card-change.js'
 import {CardIcon} from './card-icon.js'
 import {cardIconRoom, hasIcon} from '../../card-icons.js'
-import {groupHeadingAt, groupLabelHalo} from '../../constants.js'
+import {groupCard, groupLabelHalo} from '../../constants/react.js'
 import {labelGrounds} from '../../graph-canvas/label-grounds.js'
 import {useFilteredWith} from './filtered-with.js'
 import {useRef, type CSSProperties} from 'react'
@@ -60,7 +60,7 @@ export function GroupNode({node, drawing, holdsChanges = false}: {node: Transiti
           y={node.y - node.height / 2 + inset}
           width={node.width - 2 * inset}
           height={node.height - 2 * inset}
-          rx={Math.max(0, 8 - inset)}
+          rx={Math.max(0, groupCard.cornerRadius - inset)}
           opacity={emphasis}
         />
       )}
@@ -74,8 +74,8 @@ export function GroupNode({node, drawing, holdsChanges = false}: {node: Transiti
         change={node}
         emphasis={emphasis}
         parts={statusOf(node)}
-        x={node.x - node.width / 2 + 16}
-        y={node.y + node.height / 2 - 8}
+        x={node.x - node.width / 2 + groupCard.inset}
+        y={node.y + node.height / 2 - groupCard.statusLift}
         band
       />
     </g>
@@ -102,8 +102,8 @@ const haloText = {
 function GroupHeading({node, drawing, halo = false}: {node: TransitionNode; drawing: Drawing; halo?: boolean}) {
   const {props, diff, kindOf} = drawing
   const entity = displayed(node)
-  const left = node.x - node.width / 2 + groupHeadingAt.x
-  const baseline = node.y - node.height / 2 + groupHeadingAt.baseline
+  const left = node.x - node.width / 2 + groupCard.inset
+  const baseline = node.y - node.height / 2 + groupCard.headingBaseline
   const icon = <CardIcon node={node} icon={props.icon} diff={diff} x={left} baseline={baseline} />
   return (
     <>

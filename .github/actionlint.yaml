@@ -3,11 +3,11 @@ paths:
   # The workflows run this repository's composite actions (and pull-request.yml the Action's commands, at its own
   # commit) with the self-repository syntax, `uses: $/<path>`, so the workflow dependency lockfile
   # (.github/workflows/actions.lock) locks the actions they use; actionlint rejects only that form of the step.
-  .github/workflows/{ci,engine-quality,pull-request,pull-request-run}.yml:
+  .github/workflows/{ci,engine-quality,projections,projections-pull-request,projections-pull-request-run,pull-request,pull-request-run}.yml:
     ignore:
       - 'specifying action "\$/[\w./-]+" in invalid format because ref is missing'
-  # A never-run step locks, for ci.yml, the actions of the GitHub Action that action-e2e runs as `uses: ./`.
-  .github/workflows/ci.yml:
+  # A never-run step locks, for ci.yml and projections.yml, the actions of the GitHub Action they run as `uses: ./`.
+  .github/workflows/{ci,projections}.yml:
     ignore:
       - 'constant expression "false" in condition'
   # dist 0.34.0 (dist-workspace.toml) calls the release's custom jobs with GitHub's self-repository syntax,
@@ -15,8 +15,8 @@ paths:
   # (https://github.blog/changelog/2026-07-30-reference-same-repository-actions-with-self-repository-syntax/).
   # actionlint 1.7.12 doesn't know it yet (rhysd/actionlint#711) and rejects only that form of the call;
   # every other check of release.yml still applies.
-  # The pull request workflow calls its per-run workflow the same way, at its own commit, for each run it compares.
-  .github/workflows/pull-request.yml:
+  # Pull request workflows call their per-run workflows the same way, at their own commit, for each run they compare.
+  .github/workflows/{projections-pull-request,pull-request}.yml:
     ignore:
       - 'reusable workflow call "\$/\.github/workflows/[\w.-]+\.ya?ml" at "uses" is not following the format'
   .github/workflows/release.yml:

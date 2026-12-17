@@ -131,6 +131,7 @@ export const checkTitles: Record<CheckId, string> = {
   'chip-density': 'Chips used sparingly',
   'mixed-treatments': 'One emphasis per line',
   'changes-shown': 'Every modification shows what changed',
+  'change-values': 'Changed values read as values, never JSON',
   'code-font': 'Code in monospace, words in sans',
 }
 
@@ -293,6 +294,11 @@ export const checkDescriptions: Record<CheckId, string> = {
     "Advice: one emphasis per line. Reported for a line of a unit (text on one baseline in one block) that adds a decorative color (a hue that isn't a change's or a category's, such as the accent) to code or bold, or that uses all three of code, bold and color. Muted text is plain, and change marks and status words are left out. Pick one emphasis, and keep color for changes, focus and categories.",
   'changes-shown':
     "In diff mode, every modified item the renderer draws, entity or relationship, shows what changed in it, not only that it changed: a visible part of its own (not of an item drawn inside it) shows an old and a new value, or a list member gained, lost or changed. The kit's `ValueChange`, `ValueText`, `SvgValueChange`, `ValueList`, `ChangePills`, a graph card's field lines and a relationship's change label mark theirs (`data-projections-changed-value`, the SDK's `changedValue`); `<del>` and `<ins>` count too. Only changes to what a person reads count: the label, the kind and each data field changed beyond its tolerance. Items the diff doesn't draw are passed by.",
+  'change-values':
+    "In diff mode, every changed value the renderer draws (an `<ins>` or `<del>`, a kit pill's side, a part marked `data-projections-changed-value`) reads as a value. " +
+    'It is never serialized JSON (compact JSON of an object or of lists inside a list, `{"` or `[{`, or JSON holding a list or object inside another), and never a list or object written out (in brackets or braces) longer than 80 characters. ' +
+    "Text an item's label or data holds as a string is the author's and passes as it is. " +
+    'Write values as the kit\'s `formatValue` does: a scalar as itself, a short list or flat object as a literal (`["web", "api"]`, `{ cpu: 2 }`), and anything deeper or longer by the paths that changed in it (`changedDetails`: `details changed: signatures[0].returns`).',
   'code-font':
     'Advice: monospace for code, the UI font for words. Reported for text in the UI font that holds code, a token that is ' +
     'a path (`/api/embeds/{embed}`, `./src`, `src/app/main.ts`, `a/b/c`, `@scope/name`), a handler or package reference ' +

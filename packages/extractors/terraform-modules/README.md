@@ -33,6 +33,12 @@ rather than as plan actions. The data model is
 
 No input needs `--trust`.
 
+The built-in is composable: it is the default composition of the public
+[`terraform-configuration`](../terraform-configuration/README.md) library's
+passes, and this crate only describes it. A team's own conventions, such as the
+names its secrets go by, are passes it adds in a small custom extractor; see
+[Extending](#extending).
+
 ## What is extracted
 
 - **Modules:** every directory with `.tf` files is a `module` entity drawn as a
@@ -84,7 +90,8 @@ No input needs `--trust`.
 - **Secrets:** values are code, not state, but a string written out in full
   under a secret-sounding argument or local name (`password`, `client_secret`,
   `auth_token`, …) and the default of a `sensitive` (or secret-named) variable
-  read `(sensitive value)`.
+  read `(sensitive value)`. Names your team uses for secrets that don't sound
+  like one are a rule of your own (see [Extending](#extending)).
 
 Override files (`override.tf`, `*_override.tf`) are listed in `metadata.skipped`
 and not read; JSON configuration (`.tf.json`) is not read. A file that doesn't
@@ -99,7 +106,48 @@ configure a `backend`, HCP Terraform (`cloud`) or a `provider`, or that holds
 `.tfvars` files. Examples and tests are not considered, so a module library
 whose examples configure providers is still a module library.
 
+## Extending
+
+A string written out in full under a name your team uses for secrets, but that
+doesn't sound like one (`reporting_dsn`, `webhook_signing`), is copied by the
+built-in. Add your names to the rule with a pass of your own before
+`configuration`. The extension is a custom extractor: a small Rust program that
+runs the library's `main` with the default composition and your pass. It draws
+every module, declaration and reference the built-in draws, with the values
+under your names replaced:
+
+```rust
+use projections_extractor_terraform_configuration::{PASS_CONFIGURATION, Pass, defaults, sensitive_name};
+use std::rc::Rc;
+
+fn main() -> std::process::ExitCode {
+    let dsn = Pass::new("dsn", |database| {
+        database.secret = Rc::new(|name| sensitive_name(name) || name.ends_with("_dsn"));
+        Ok(())
+    });
+    projections_extractor_terraform_configuration::main(defaults().before(PASS_CONFIGURATION, [dsn]))
+}
+```
+
+```json
+{
+  "id": "modules",
+  "extractor": {
+    "command": ["cargo", "run", "--quiet", "--manifest-path", "tools/modules/Cargo.toml"],
+    "sources": ["tools/modules"]
+  },
+  "renderer": "infrastructure"
+}
+```
+
+The [`terraform-configuration` README](../terraform-configuration/README.md)
+describes the core (the configuration model, the secret rule, the graph), the
+passes, and the example its extension conformance test runs.
+
 ## Tests
+
+`tests/output.rs` pins the extraction (or failure) the built-in writes for each
+fixture and input in `tests/fixtures/goldens`, byte for byte.
 
 `cargo test -p projections-extractor-terraform-modules` reads a module library
 (`tests/fixtures/network`: a root module, `modules/flow-log` and

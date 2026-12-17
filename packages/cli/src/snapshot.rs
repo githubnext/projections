@@ -55,7 +55,8 @@ pub use drawn::{Drawn, measure_with};
 pub use page::{PageRequest, page};
 pub use recording::{PlaybackFrame, Recording, record};
 
-pub use settings::{Focus, FocusOn, Frame, MAX_PIXELS, Mode, Theme, matte, validate_settings};
+pub use late::paint_timeout;
+pub use settings::{Focus, FocusOn, Frame, Look, MAX_PIXELS, Mode, Theme, matte, validate_settings};
 pub use size::{Extent, Size};
 pub use themes::render_themes;
 pub use width::{NARROWEST, READABLE};
@@ -85,6 +86,11 @@ pub struct Request {
     /// Where the renderers open their view.
     pub focus: Focus,
     pub theme: Theme,
+    /// Whose look it is drawn in.
+    pub look: Look,
+    /// Whether a card or bare frame is fitted to its content: hugging it, or drawn smaller to fit an exact size. False
+    /// draws a bare frame at exactly its size, as a viewer opens it, whatever its content asks for.
+    pub fitted: bool,
     pub frame: Frame,
     /// A card frame's corners in this colour (see `matte`) instead of transparent.
     pub matte: Option<String>,
@@ -113,21 +119,10 @@ pub struct Snapshot {
     pub incomplete: Option<String>,
 }
 
-/// The default time to paint `document`: a minute, and a second more for every
-/// five entities it holds (both sides of a comparison), at most ten minutes.
-pub fn paint_timeout(document: &Value) -> Duration {
-    let count = |extraction: &Value| extraction["entities"].as_array().map_or(0, Vec::len) as u64;
-    let entities = if document["format"] == "projections.comparison" {
-        count(&document["before"]["extraction"]) + count(&document["after"]["extraction"])
-    } else {
-        count(&document["extraction"])
-    };
-    Duration::from_secs((60 + entities / 5).min(600))
-}
-
 /// Rejects settings that can't apply to the document, before any work.
 pub fn validate(request: &Request) -> Result<()> {
     validate_settings(request.size, request.scale, request.progress, request.timeout)?;
+    size::check_fitted(request.size, request.frame, request.fitted)?;
     if let Some(color) = &request.matte {
         matte(color)?;
         ensure!(request.frame == Frame::Card, "--matte fills the corners of --frame card");
@@ -245,6 +240,9 @@ async fn prepare(request: Request) -> Result<Prepared> {
         query("theme", request.theme.name()),
         query("frame", request.frame.name())
     );
+    if request.look == Look::Github {
+        parameters += "&look=github";
+    }
     if let Some(matte) = &request.matte {
         parameters += &query("matte", matte);
     }
@@ -303,6 +301,7 @@ async fn prepare(request: Request) -> Result<Prepared> {
         })
         .await?,
     );
+    let first = request.size.first(size::hugs(request.frame, request.fitted));
     let options = Capture {
         url: format!("{}/{parameters}", headless::ORIGIN),
         host: Some(host.clone()),
@@ -312,8 +311,8 @@ async fn prepare(request: Request) -> Result<Prepared> {
         sandbox: request.sandbox,
         theme: request.theme,
         transparent: request.frame == Frame::Card && request.matte.is_none(),
-        width: request.size.first(request.frame != Frame::Page)[0],
-        height: request.size.first(request.frame != Frame::Page)[1],
+        width: first[0],
+        height: first[1],
         scale: request.scale,
         zoom: 1.0,
         projection: hugging::projection(&request.document),
@@ -506,9 +505,25 @@ fn navigate(browser: &mut Browser, session: &str, url: &str, deadline: Instant) 
     Ok(())
 }
 
-/// Opens `url` and captures it once it has painted; returns the PNG and whether two consecutive captures matched.
+/// Has every process of the browser collect its garbage now (a critical memory-pressure notification), as a recording
+/// does before each frame's navigation. The browser keeps the renderer frame's process across those navigations, and
+/// the earlier frames' documents are garbage there that V8 doesn't collect as fast as a playback makes it: a three-step
+/// comparison at 12 frames a second ran the frame out of memory partway through, so it never painted.
+fn release_memory(browser: &mut Browser, session: &str, deadline: Instant) -> Result<()> {
+    browser.call(
+        "Memory.simulatePressureNotification",
+        json!({"level": "critical"}),
+        Some(session),
+        deadline,
+    )?;
+    Ok(())
+}
+
+/// Opens `url` and captures it once it has painted; returns the PNG and whether two consecutive captures matched. Each
+/// frame of a recording is one such navigation, so the previous frame's documents are released first (`release_memory`).
 fn shoot(browser: &mut Browser, session: &str, url: &str, options: &Capture) -> Result<(Vec<u8>, bool)> {
     let deadline = Instant::now() + options.timeout;
+    release_memory(browser, session, deadline)?;
     navigate(browser, session, url, deadline)?;
     wait_ready(browser, session, options, deadline)?;
     stable_capture(browser, session, options, deadline)

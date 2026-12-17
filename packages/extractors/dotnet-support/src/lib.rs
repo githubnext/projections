@@ -18,7 +18,7 @@ mod failure;
 mod output;
 mod toolchain;
 pub use output::{abridged, said_in_full, without_credentials};
-pub use toolchain::Dotnet;
+pub use toolchain::{Dotnet, FIRST_RUN};
 
 /// The prebuilt helper's entry assembly, run as `dotnet Projections.Dotnet.dll`.
 const HELPER: &str = "Projections.Dotnet.dll";
@@ -121,12 +121,37 @@ pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("snapshot").is_none()
 }
 
+/// What the helper read for an extractor whose passes draw its extraction ([`read`]).
+pub enum Read {
+    /// An extraction as it is: a pre-exported snapshot, or the empty one of a revision without what the inputs name.
+    Extraction(Value),
+    /// The facts the helper wrote, which the extractor's passes draw the extraction from.
+    Facts(Value),
+}
+
+/// The variable naming what the helper reads (`Constants.ExtractorVariable` in `helper/`): the contract's built-in,
+/// whatever the ID of the definition that runs it, since an extension that composes a built-in's library is a custom
+/// extractor with an ID of its own.
+const EXTRACTOR_VARIABLE: &str = "PROJECTIONS_DOTNET_EXTRACTOR";
+
 pub fn collect(cx: &Context, contract: &Contract) -> Result<Value> {
+    match run(cx, contract, false)? {
+        Read::Extraction(value) | Read::Facts(value) => Ok(value),
+    }
+}
+
+/// [`collect`] for an extractor whose passes draw its extraction: the facts the helper writes, unchecked, or an
+/// extraction that needs no drawing.
+pub fn read(cx: &Context, contract: &Contract) -> Result<Read> {
+    run(cx, contract, true)
+}
+
+fn run(cx: &Context, contract: &Contract, facts: bool) -> Result<Read> {
     let (root, d) = (cx.root(), cx.definition());
-    let parse = |value| -> Result<Value> {
+    let parse = |value| -> Result<Read> {
         let value = exported(value, contract.schema)?;
         (contract.validate)(&value)?;
-        Ok(value)
+        Ok(Read::Extraction(value))
     };
     // A revision without the declared snapshot, project or assembly (before it was
     // added) describes nothing.
@@ -267,13 +292,15 @@ pub fn collect(cx: &Context, contract: &Contract) -> Result<Value> {
     dotnet
         .env
         .insert("PROJECTIONS_DOTNET_ARTIFACTS".into(), artifacts.to_string_lossy().into_owned());
+    dotnet.env.insert(EXTRACTOR_VARIABLE.into(), contract.id.into());
     let request = serde_json::to_string(&cx.request())?;
     // The prebuilt framework-dependent helper runs directly on the repository's
     // own .NET installation; it is never restored or built here.
     let output = dotnet
         .run(cx, root, vec![helper.to_string_lossy().into_owned()], Some(&request))
         .map_err(output::helper_summary_first)?;
-    parse(parse_json(&output)?)
+    let value = parse_json(&output)?;
+    if facts { Ok(Read::Facts(value)) } else { parse(value) }
 }
 
 /// The prebuilt helper entry assembly: `collectors/helpers/dotnet` in an

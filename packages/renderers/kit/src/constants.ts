@@ -83,6 +83,15 @@ export const emphasisThresholds = {drawn: 0.01, announced: 0.05, present: 0.001}
 export const arrowHeadLength = 8.5
 /** Radius of the head's rounded corners. */
 export const arrowHeadCornerRadius = 1.25
+/**
+ * Shrinking an equilateral triangle by a distance on every side shortens its height by this many times it: the
+ * arrowhead's inner outline is the head shrunk by its corner radius.
+ */
+export const insetHeightFactor = 3
+/** √3: an equilateral triangle's height is √3/2 of its side, and its half base its height over √3. */
+export const rootThree = Math.sqrt(3)
+/** The side of `arrowheadPath`'s arrowhead by default. */
+export const arrowheadSide = 7
 
 // card-icons.ts
 
@@ -156,6 +165,30 @@ export const kindLineLength = 25
  */
 export const titleLines = 3
 
+// diff/values.ts and diff/lines.ts
+
+/**
+ * The most characters a list or an object written as a literal may take (`valueLiteral`: `["web", "api"]`,
+ * `{ cpu: 2, memory: "4Gi" }`): past it, the value is named by its shape (`list of 40 items`), and a change between two
+ * such values by the paths that changed in it (`changedDetails`), never drawn as JSON or as an unbounded string.
+ */
+export const changeValueLength = 80
+
+/** The most paths within a value a change names (`changedDetails`) before it counts the rest (`and 3 more`). */
+export const changedPathLimit = 3
+
+// card-text.ts, react/graph-canvas/canvas.tsx and react/graph-canvas/entity-card.tsx
+
+/** The type scale's default extra-small size, CSS px: card text's advances are measured at it, and a theme's scales them. */
+export const defaultTextSize = 12
+/** Room beside an expander on a card, past its own size. */
+export const expanderGap = 4
+
+// content-start.ts and react/graph-canvas/framing.ts
+
+/** How far from the view's edge, CSS px, content opens by default (`contentStart`). */
+export const contentStartMargin = 12
+
 // cut.ts
 
 /**
@@ -173,10 +206,65 @@ export const cutCardMargin = 8
 
 export const clearance = 12
 
+// diff-card/lines.ts and diff-card/metrics.ts
+
+/** A changed value's excerpt keeps at most `most` characters of context either side, and at most a quarter of its budget. */
+export const excerptContext = {most: 12, budgetParts: 4} as const
+/** Excerpt budgets shrink by `shrink` each try while the change doesn't fit, down to `least` characters. */
+export const excerptBudget = {least: 4, shrink: 0.75} as const
+/**
+ * A diff card's spacing in card units: its line pitch, the extra space above the label and above the field changes,
+ * the space under its last line, and how many lines a field and a field value take before the detail panel shows them.
+ */
+export const diffCardSpacing = {line: 14, labelGap: 6, fieldsGap: 6, bottom: 15, fieldLineLimit: 3, valueLineLimit: 6} as const
+
+// emphasis.ts and zoom.ts
+
+/** Values written into CSS or a style (an emphasis's stroke weight, the dot grid's opacity) are rounded to a thousandth. */
+export const cssPrecision = 1000
+/** A `color-mix` share is a percentage of this whole, and a `vh` length a hundredth of the viewport's height. */
+export const percentWhole = 100
+
 // emphasis.ts
 
 /** How much heavier than a border a graph's relationship line is drawn, at rest: every graph renderer's edges. */
 export const graphEdgeWeight = 1.4
+
+// motion.ts
+
+/** The easing polynomials' coefficients, by term: smoothstep is 3t² − 2t³ (`two` is literal), settle 6t² − 8t³ + 3t⁴, smootherstep 6t⁵ − 15t⁴ + 10t³. */
+export const smoothstepTerms = {t2: 3} as const
+export const settleTerms = {t2: 6, t3: 8, t4: 3} as const
+export const smootherstepTerms = {t5: 6, t4: 15, t3: 10} as const
+
+// stages.ts
+
+/**
+ * How a step's window is shared out (`stepWindows`). A step that removes and adds at once fades out over its first
+ * `fade` and in over its last, `fadeAt` of the window from its middle, and moves over the middle `move`. A step that
+ * only removes or only adds fades for `fade` at its start or end and moves for `move` at the other.
+ */
+export const restructureWindow = {fadeAt: 0.8, fade: 0.2, move: 0.6} as const
+export const oneWayWindow = {fadeAt: 0.65, fade: 0.35, moveAt: 0.35, move: 0.65} as const
+
+// summary.ts, surfaces.ts, svg-status.ts, table-controls.ts and wrap.ts
+
+/** Room a summary message keeps for its envelope, under the protocol's message limit, in bytes. */
+export const summaryEnvelopeBytes = 512
+/** How far apart a route is sampled to find the cards it crosses: well under a card's height, so a route through one has samples inside it. */
+export const crossedSampleSpacing = 8
+/**
+ * Icon size, gap after an icon, gap between parts of an SVG status line, and the estimated advance of a status word's
+ * character at the type scale's default size (12), in user units.
+ */
+export const svgIcon = 12,
+  svgIconGap = 2.5,
+  svgPartGap = 10,
+  svgWordAdvance = 6.5
+/** The most columns `tableSortControls` offers sorts by, and the longest a sort's label is before it is shortened. */
+export const tableSortLimits = {columns: 24, label: 80} as const
+/** The balanced wrap search is exhaustive, so it runs only on rows of at most `widths` items wrapped onto at most `lines` lines. */
+export const balancedWrapLimits = {widths: 40, lines: 6} as const
 
 // fit.ts
 
@@ -185,8 +273,28 @@ export const contentMinimumCap = 360
 /** The space kept between a fitted drawing and a cover above it, CSS px. */
 export const coverGap = 8
 
+// fit.ts (continued)
+
+/** The padding `fitPadding`, `fitPaddingDown` and a fit keep round content by default, CSS px. */
+export const defaultFitPadding = 16
+/** A stage cover is written as four numbers: x, y, width and height. */
+export const coverRectValues = 4
+/** How many times `coveredPadding` raises the padding at both ends before it keeps it: it settles in a few. */
+export const coveredPaddingSteps = 4
+
 // graph-canvas/badges.ts
 
+/** The widest a badge makes a graph's cards: this many times the card range's most. */
+export const badgeWidthGrowth = 1.5
+/** A card's width, sized to its text or widened for a badge, is rounded up to a multiple of this. */
+export const cardWidthStep = 4
+
+// graph-canvas/edges.ts
+
+/** A card's drawn scale at its presence: `least` at none, growing by `growth` to full size at full (`cardBox`). */
+export const presenceScale = {least: 0.9, growth: 0.1} as const
+/** The points that move together at a route's target end as its card scales: the arrowhead's lead-in segment and the handle before it. */
+export const leadInPoints = 5
 /**
  * A pill around one line of card text at the type scale's default size (12), aligned optically rather than by its box:
  * the space above a capital E's top, below its baseline, left of its stem and right of a last capital H's right stem is
@@ -296,6 +404,21 @@ export const heldLineSweepMost = 240
  */
 export const heldTravelMixes = [0.25, 0.75] as const
 
+// graph-transition (several)
+
+/** A scrubbed transition is checked at every fortieth of its move: a route that clips a card for that long is seen doing it. */
+export const scrubSamples = 40
+/** How far apart a morphed route is sampled to check it against cards. */
+export const morphSampleSpacing = 4
+/** A morph may turn this many degrees more than either end does, and slant a run this much longer, before it counts as wiggling. */
+export const wiggleSlack = {degrees: 5, slant: 12} as const
+/** While cards close a gap, a morphed route's bend keeps at least this much of the span straight. */
+export const bendRoom = 4
+/** A redrawn route fades out over the first `share` of the move and back in from `inFrom`, absent in between. */
+export const redrawFade = {inFrom: 0.65, share: 0.35} as const
+/** A straight stretch slanted by more than this many degrees off both the axis and across it is a diagonal (`longestDiagonal`). */
+export const diagonalDegrees = 3
+
 // graph-transition/crossing.ts
 
 /** The side of the square cells cards are found in by where they go, in layout units: about a card's width. */
@@ -320,6 +443,25 @@ export const redrawReach = 4
  */
 export const VISIBLE = 1e-6
 
+// layout (several): what counts as the same position, and how a corner is drawn
+
+/**
+ * Two route or corner positions, lengths or offsets within this many layout units are the same one: a leg this short is
+ * no leg, and a point this far off a line is on it.
+ */
+export const positionTolerance = 0.01
+/** A quarter circle's cubic handles are this share of its radius (4/3 · tan(π/8)): how routes and self-loops round a corner. */
+export const quarterCircleHandle = 0.5523
+/** The index of a list's second-to-last item, for `Array.prototype.at`. */
+export const penultimate = -2
+/** A polyline needs this many points (two legs) to have a corner to round. */
+export const cornerPoints = 3
+
+// layout/back-edge-ports.ts
+
+/** `slots` scans offsets over up to this many times a face's half breadth; it leaves the face, and stops, well before. */
+export const slotScanSpan = 4
+
 // layout/back-edge-runs.ts
 
 /** Space between a back edge's runs or lanes and another route beside it. */
@@ -328,6 +470,10 @@ export const laneSpacing = 8
 export const runClearance = 10
 /** A boundary's heading band (see `boundaryPadding`), which back edges keep clear of. */
 export const headingBand = 52
+/** A run with more than this many of another route's course samples beside it runs along that course, not across it. */
+export const onCourseSamples = 3
+/** The most places `runPast` steps through looking for a run clear of cards and courses. */
+export const runPastAttempts = 64
 
 // layout/blocks.ts
 
@@ -339,11 +485,22 @@ export const blockGap = 16
 export const blockPadding = {top: 40, side: 16, bottom: 16}
 /** How much wider than deep (across the layers, then along them) a block's grid aims to be. */
 export const blockAspect = 3
+/** A block's ID writes its hash in base 36: digits and lowercase letters. */
+export const blockIdRadix = 36
 
 // layout/elk-run.ts
 
 /** An empty boundary's height: its heading band and its footer. */
 export const emptyBoundaryHeight = 52 + 24
+
+// layout/layout-graph.ts
+
+/** Above this many cards, a graph with boundaries grows its layer gap only once (see `layOutFitting`). */
+export const compoundGrowthLimit = 80
+/** Crowding, in pixels, a layout lets be rather than grow its layer gap for. */
+export const redoneAbove = 0.5
+/** How many recent layouts are kept by input, so a new step order or direction reuses them instead of laying out again. */
+export const recentLayouts = 24
 
 // layout/model.ts
 
@@ -351,6 +508,8 @@ export const emptyBoundaryHeight = 52 + 24
 export const cardWidth = 200
 /** The band at the bottom of every card in a comparison reserved for its change status, so status never resizes a card. */
 export const cardFooterHeight = 18
+/** A card's text height (`cardHeight`): one line for a file, a kind line and a label otherwise. */
+export const cardTextHeight = {file: 36, other: 56} as const
 
 // layout/placement.ts
 
@@ -379,6 +538,44 @@ export const rootPadding = 32
  * ordering pass (see `layOut`), so the largest graphs open as fast as they did before the tidier placement.
  */
 export const alignedEdgeLimit = 300
+/** Room `columnGap` leaves to spare between two columns' route clearances, so columns read apart. */
+export const columnGapSpare = 8
+
+// layout/routing (several)
+
+/** The narrowest open stretch between rows of cards a route may make its turn in. */
+export const openGapLeast = 12
+/** A route's tail, before it turns, is at most this fraction (a quarter) of its span: the divisor. */
+export const tailSpanParts = 4
+/** Sample spacing, in layout units, of routes checked for crossings: routes keep a track (10) apart, so 6-unit samples find every crossing. */
+export const crossingSampleSpacing = 6
+/**
+ * How near a crossing may come to a route end two routes share before it counts: routes from the same source leave
+ * one port together, so a crossing near their start is theirs; other routes only share their ends.
+ */
+export const sharedEndRadius = {sameSource: 6, other: 3} as const
+/** Neighbouring bundles are swapped for at most this many rounds, and only in a bundle of at most `most` runs. */
+export const bundleSwaps = {rounds: 4, most: 16} as const
+/** The index of a corridor `Score`'s length: its last part, the only one compared with slack. */
+export const scoreLengthIndex = 4
+/** Runs along each other overlapping by more than this many layout units hide one another. */
+export const hidingOverlap = 2
+/** Two crossing runs within this many layout units of each other run on one line. */
+export const sameRunReach = 1.5
+/** The most corridor positions tried for a route, nearest its ends first. */
+export const corridorCandidates = 8
+/** A corridor's first jog keeps this much more than a turn's radius from the route's start. */
+export const firstJogRoom = 8
+/** Without a crossing or a hidden line at stake, only the few least crowded jog and turn pairs are tried. */
+export const crowdedPairsTried = 6
+/** The tracks either side a corridor is also tried at when a route drawn differently already takes its lane, in turn. */
+export const sharedLaneShifts: readonly number[] = [1, -1, 2, -2]
+/** The tracks either side a corridor's jog and turn are tried at, nearest first. */
+export const jogShifts: readonly number[] = [0, -1, 1, -2, 2]
+/** A run placed within this many layout units of the position asked for is at it. */
+export const runPositionTolerance = 0.05
+/** The most places a trunk is tried at, each failing, before it stays where it is. */
+export const trunkMoveFailures = 6
 
 // layout/routing/clearance.ts
 
@@ -386,6 +583,15 @@ export const alignedEdgeLimit = 300
 export const routeClearance = 8
 /** The side of the square cells cards are indexed in, in layout units: about a card's width. */
 export const routingCellSize = 256
+/**
+ * Cells are keyed by one number: the column and row each shifted by the offset, so negative ones stay positive, and the
+ * column times the stride, which leaves room for every row.
+ */
+export const cellKeyOffset = 0x100000
+export const cellKeyStride = 0x200000
+/** Sample spacing, in layout units, of a route checked for clearance from cards, and how many samples each bounded run holds. */
+export const clearanceSampleSpacing = 4
+export const clearanceRunSamples = 16
 
 // layout/routing/converge.ts
 
@@ -412,6 +618,8 @@ export const loopSpacing = 6
 export const loopClearance = 10
 /** How far a self-loop's ends stay from its card's corners. */
 export const loopInset = 4
+/** A card's first self-loop reaches this much past its arrowhead before it turns back: room for its lead-in. */
+export const loopLeadIn = 3
 
 // layout/wraps.ts
 
@@ -421,6 +629,13 @@ export const loopInset = 4
  * units wide. It is a count, not a width, so a card keeps its cell when the other revision's cards are a different width.
  */
 export const wrapAcross = 6
+
+// layout/unlinked.ts and layout/unlinked-columns.ts
+
+/** Each later layer costs this fraction (a third) of what one more row of cards across the layout would add: the divisor. */
+export const layerCostParts = 3
+/** How many passes `alignColumns` makes moving unlinked cards into the columns of the rest. */
+export const columnPasses = 3
 
 // mass-fold/model.ts
 
@@ -451,16 +666,6 @@ export const paletteAlike = 0.02
 /** How far (OKLab ΔE) a calm slot must stand from the colors in use before the change-hued slots are considered. */
 export const paletteDistinctClearance = 0.09
 
-// react/absent.tsx
-
-/** At most this many missing inputs are named in an absent state. */
-export const absentNamed = 3
-
-// react/breakable.tsx
-
-/** Segments at least this long are set whole, cut with an ellipsis where a line is narrower (see `BreakableText`). */
-export const longSegment = 12
-
 // diff-card/metrics.ts and diff-card/lines.ts
 
 /**
@@ -485,74 +690,6 @@ export const hashMinLength = 32
  */
 export const hashShownLength = 12
 
-// react/components.tsx
-
-/** How much of an SVG status line's width lies before its `x`, by its anchor: none at the start, half in the middle, all at the end. */
-export const textAnchorShare: Record<'start' | 'middle' | 'end', number> = {start: 0, middle: 0.5, end: 1}
-
-// react/diff-components.tsx
-
-/**
- * How many characters of a word set whole a change shows before where its two values first differ, where they differ
- * inside a word longer than `valueChangeLimit` (`wholeChange`): enough to read the word's end as a continuation, few
- * enough that the difference shows on the narrowest line.
- */
-export const changeLead = 4
-/**
- * Most characters an SVG changed value shows by default on its one line (`SvgValueChange` `limit`); longer ones end in
- * an ellipsis. `ValueChange` shows its values whole by default, wrapped; pass this as its `limit` to cut a dense row.
- */
-export const valueChangeLimit = 48
-
-// react/drag-pan.ts
-
-/** How far, CSS px, a pointer moves before a press on the stage becomes a drag that pans it rather than a click. */
-export const dragPanThreshold = 4
-/** How far, CSS px, an arrow key pans a stage that pans by dragging. */
-export const keyPanStep = 40
-
-// react/fit.ts
-
-/** How long a paint acknowledgement waits for the frame to take the height asked for, ms: a host may never resize it. */
-export const arrivalTimeout = 1000
-
-// react/graph-canvas/block-tray.tsx
-
-/** The caption's baseline below the tray's top edge: centred in the band above the cards. */
-export const captionBaseline = 24
-
-// react/graph-canvas/card-change.tsx
-
-/**
- * The corner radius a graph card's shape is drawn with, in card units, where the theme's radius (`rx` in CSS,
- * `--projections-radius`) doesn't reach: a shape's CSS `rx` wins over it.
- */
-export const cardCornerRadius = 6
-
-// react/graph-canvas/card-icon.tsx
-
-/** How far a 12px line's cap height is centred above its baseline (Projector Sans's capitals are 0.729 em): an icon's middle sits there. */
-export const capMiddle = 4.4
-
-// react/graph-canvas/group-node.tsx
-
-/** A boundary's heading (its icon, kind and name), from the boundary's top-left corner: its left edge and baseline. */
-export const groupHeadingAt = {x: 16, baseline: 28} as const
-/**
- * How far a boundary's heading's halo reaches past its letters and icon, in the drawing's units: the ground the
- * boundary draws there, painted round them over the relationships that cross it, so a line reads as passing behind
- * the words.
- */
-export const groupLabelHalo = 3
-
-// react/graph-canvas/card-lines.tsx
-
-/** How far a renamed card's old name rises out, and its new one rises in from below, as they crossfade. */
-export const relabelRise = 8
-/** Fewest characters a kind line keeps beside its detail (see `kindText`), and of a note shown: with less room, the note is left to the tooltip. */
-export const minimumKind = 6
-export const minimumNote = 4
-
 // version-roll.ts
 
 /**
@@ -569,41 +706,6 @@ export const versionRoll = {
   /** A glyph's position and opacity are rounded to multiples of one over this, so a frame's markup is the same however it was reached. */
   rounding: 10_000,
 } as const
-
-// react/graph-canvas/edge-origins.tsx
-
-/** The radius of an edge's origin dot, in the drawing's units. */
-export const edgeOriginRadius = 2.6
-
-// react/graph-canvas/entity-card.tsx
-
-/** The expander a card that opens or closes a group draws in its top-right corner: its size and inset. */
-export const expanderMetrics = {size: 14, inset: 10}
-
-// react/graph-canvas/framing.ts
-
-/** Space between the frame and a fitted graph, CSS px, unless the host sets a `stage-inset` across. */
-export const graphPadding = 16
-/** Room for strokes, rings and arrowheads past the cards, content units. */
-export const strokeRoom = 12
-
-// react/graph-canvas/props.ts
-
-/**
- * The playback pace graph canvases read best at, for `capabilities.pace`:
- * cards travel and fade over most of each step, which needs time to follow.
- */
-export const graphCanvasPace = {stepMs: 1800}
-/** Most entities a graph lays out; beyond this the canvas asks for a narrower view. */
-export const graphEntityLimit = 500
-
-// react/shell/kit-renderer.tsx
-
-/**
- * The height a state drawn in place of the renderer (an absent revision's, or a comparison's without changes) asks a
- * host that sizes its frame to the content for, CSS px.
- */
-export const stateHeight = 320
 
 // routes/courses.ts
 
@@ -625,8 +727,16 @@ export const crossingBoundsMargin = 1e-6
 
 /** Most space between the ports of neighbouring routes on one side of a card. */
 export const portSpacing = 16
+/** The port spacings `freePorts` tries in turn: `portSpacing`, then closer ones when a face can't fit its bundles. */
+export const portSpacings: readonly number[] = [portSpacing, 12, 8, 6]
 /** Least distance from a port to the corners of its side. */
 export const portInset = 16
+
+// routes/crossings.ts
+
+/** Each segment's bounds take this many slots in a sampled route's `bounds`, in this order. */
+export const boundsStride = 4
+export const boundsSlot = {left: 0, right: 1, top: 2, bottom: 3} as const
 
 // routes/s-bend.ts
 
@@ -648,6 +758,21 @@ export const shortestStretch = 0.5
 /** Space between the crossing runs of S routes that share a gap and would otherwise lie on one another. */
 export const trackSpacing = 10
 
+// routes/s-bend.ts (arcs) and routes/turns.ts
+
+/**
+ * A circular arc turning by an angle is drawn as a cubic whose handles are (4/3) · tan(angle / 4) of its radius: the
+ * standard approximation.
+ */
+export const arcHandleFactor = 4 / 3
+export const arcAngleParts = 4
+/** The most room an S's middle keeps from either end of its band, so both turns fit however far a track moves it. */
+export const sBendMargin = 4
+/** Degrees in a half turn, to read a turn in radians as degrees. */
+export const halfTurnDegrees = 180
+/** Runs of turns smaller than this many degrees in all are the imperceptible bends of a nearly straight stretch (`inflections`). */
+export const inflectionThreshold = 3
+
 // splines.ts
 
 /** Fractions of a route's length closer than this are the same breakpoint. */
@@ -657,6 +782,8 @@ export const cutTolerance = 1e-6
 
 // zoom.ts
 
+/** A wheel's `deltaY` is divided by this before it becomes a zoom factor (`Math.exp(-deltaY / wheelZoomScale)`). */
+export const wheelZoomScale = 400
 /**
  * Zoom as a multiple of the fitted scale: 1 fits everything (the minimum, and
  * the opening view unless that draws text below `openingFloorPx`), each Zoom in or out multiplies or divides by `step`, and
@@ -673,6 +800,8 @@ export const floorTolerancePx = 0.05
  * out between `fade.from` and `fade.to` CSS px apart, before it is dense enough to be noise.
  */
 export const dotGridSpacing = {units: 16, fade: {from: 10, to: 5}}
+/** A zoom is rounded to a millionth, so stepping in and back out lands exactly where it began. */
+export const zoomPrecision = 1e6
 
 /**
  * How near a shared point two routes converging on one card may pass without crossing there (`routesCross`'s
@@ -725,57 +854,6 @@ export const smoothKinkDegrees = 0.5
 
 /** Window for rows a comparison does not place in any step. */
 export const unscheduledWindow: Window = {time: 0.5, radius: 0.16}
-
-// react/zoom.ts
-
-/** The fraction of a view's extent at its middle: where a view with nothing to scroll keeps its centre. */
-export const viewCentre = 0.5
-
-// react/graph-canvas/graph-link.tsx
-
-/** The least opacity at which a card is an obstacle that routes keep clear of: drawn more than half in. */
-export const obstacleOpacity = 0.5
-
-/** The fewest relationship kinds joining two cards one way that leave which arrow is which ambiguous (`kindsAmbiguous`). */
-export const ambiguousKinds = 2
-
-/**
- * Edge labels (`placeEdgeLabels`): a pill on a relationship's longest straight run, in card units. The pill's text is
- * sans at the theme's extra-small size, so its advance is the kit's prose advance at that size.
- */
-export const edgeLabelMetrics = {
-  /** Advance of a character of the pill's text, where it can't be measured (outside a browser). */
-  advance: 6.6,
-  /** The pill's height: one line of text and its padding, at `fontSize`; it grows with the theme's text size. */
-  height: 18,
-  /** The text size, px, the pill's height and baseline are set for: the theme's extra-small size by default. */
-  fontSize: 12,
-  /** Space between the pill's sides and its text. */
-  inset: 6,
-  /** Space a pill keeps from every card and from every other pill. */
-  gap: 4,
-  /** Space a pill keeps from the ends of the run it sits on, so it never sits on a card's face or an arrowhead. */
-  endClearance: 10,
-  /** How far a pill slides along its run between the places tried, from the run's middle outward. */
-  slide: 8,
-  /** How far a cubic's handles may stray from its chord, as a share of the stroke, for it to count as straight. */
-  straightTolerance: 0.75,
-  /** The cosine above which two consecutive straight segments run the same way, and so form one run. */
-  sameDirection: 0.999,
-  /** Spacing of the points a route is sampled at, to tell a pill that would sit on another relationship's line. */
-  sampleSpacing: 4,
-  /** The baseline of the pill's text below its centre. */
-  baseline: 4,
-  /** How many points a cubic adds to a route's chain (`Spline`): two handles and its end. */
-  cubicStride: 3,
-} as const
-
-/**
- * How many lines a `DataTable` heading wraps onto before it ends in an ellipsis, its whole text its tooltip
- * (`DataTableProps.headingLines`, `DataTableColumn.headingLines`): enough for a heading of a few words in a narrow
- * column, so a long one never makes the header taller than the rows it heads.
- */
-export const tableHeadingLines = 3
 
 // palette.ts
 
@@ -851,11 +929,6 @@ export const endsPoints = 3 * segmentPoints + 1
 export const runPoints = 2 * segmentPoints + 1
 /** How far off an arrowhead's axis a run's points may lie and still be on it. */
 export const onAxisTolerance = 0.25
-
-// react/layout-fit.ts
-
-/** How far a box's width may move without what is laid out in it being measured again: less than any line's room changes by. */
-export const layoutFitWidthSlack = 0.01
 
 // change-arrow.ts
 

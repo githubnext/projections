@@ -357,12 +357,16 @@ mod tests {
 
     #[test]
     fn an_unclosed_template_opening_is_plain_text() {
-        for password in ["a${b", "a%{b", "a${b}c"] {
+        for (case, password) in ["a${b", "a%{b", "a${b}c"].into_iter().enumerate() {
             let url = format!("https://user:{password}@example.test/x");
-            assert_eq!(url_without_credentials(&url), "https://example.test/x", "{password}");
-            assert_eq!(without_credentials(&url), "https://example.test/x", "{password}");
-            assert_eq!(template_url_without_credentials(&url), "https://example.test/x", "{password}");
-            assert_eq!(template_without_credentials(&url), "https://example.test/x", "{password}");
+            assert_eq!(url_without_credentials(&url), "https://example.test/x", "password case {case}");
+            assert_eq!(without_credentials(&url), "https://example.test/x", "password case {case}");
+            assert_eq!(
+                template_url_without_credentials(&url),
+                "https://example.test/x",
+                "password case {case}"
+            );
+            assert_eq!(template_without_credentials(&url), "https://example.test/x", "password case {case}");
         }
         // Outside a template language, `${` is no template, so an `@` after it still ends user information.
         assert_eq!(

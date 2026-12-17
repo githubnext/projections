@@ -164,6 +164,89 @@ test("embedRenderer can choose what to present from the nested renderer's capabi
   nested.dispose()
 })
 
+test('an environment without a pane, the static medium or the read-only flag replays a single, live, selectable init', async () => {
+  const f = fixture()
+  const nested = embedRenderer(f.client, f.container, {
+    renderer: 'graph',
+    title: 'Platform',
+    init: {...init, pane: 'before', medium: 'static', selectable: false},
+  })
+  await new Promise(setImmediate)
+  nested.setEnvironment({...environment, locale: 'fr-FR'})
+  f.fromFrame({type: 'ready', capabilities: {changeHighlighting: 'supported'}})
+  await nested.ready
+  const replayed = f.sent.find(({data}) => data.type === 'init').data
+  assert.equal(replayed.locale, 'fr-FR')
+  assert.equal(replayed.pane, undefined, 'no longer a held pane')
+  assert.equal(replayed.medium, undefined, 'no longer static')
+  assert.equal(replayed.selectable, undefined, 'no longer read-only')
+  nested.dispose()
+})
+
+test('an environment sent before a capability-based init is ready is applied to it', async () => {
+  const f = fixture()
+  const nested = embedRenderer(f.client, f.container, {
+    renderer: 'graph',
+    title: 'Platform',
+    init: () => ({...init, pane: 'after', sizing: 'content'}),
+  })
+  await new Promise(setImmediate)
+  nested.setEnvironment({...environment, locale: 'fr-FR', reducedMotion: true})
+  f.fromFrame({type: 'ready', capabilities: {changeHighlighting: 'supported'}})
+  await nested.ready
+  const sent = f.sent.find(({data}) => data.type === 'init').data
+  assert.equal(sent.locale, 'fr-FR')
+  assert.equal(sent.reducedMotion, true)
+  assert.equal(sent.sizing, 'content', "the init's sizing stays when the environment doesn't say")
+  assert.equal(sent.pane, undefined, 'the environment holds no pane')
+  nested.dispose()
+})
+
+test('a later environment queued before ready keeps the sizing an earlier one asked for', async () => {
+  const f = fixture()
+  const nested = embedRenderer(f.client, f.container, {renderer: 'graph', title: 'Platform', init: () => init})
+  await new Promise(setImmediate)
+  nested.setEnvironment({...environment, sizing: 'content'})
+  nested.setEnvironment({...environment, locale: 'fr-FR'})
+  f.fromFrame({type: 'ready', capabilities: {changeHighlighting: 'supported'}})
+  await nested.ready
+  const sent = f.sent.find(({data}) => data.type === 'init').data
+  assert.deepEqual([sent.locale, sent.sizing], ['fr-FR', 'content'])
+  nested.dispose()
+})
+
+test('a setInit before ready replaces a capability-based init and an environment queued for it', async () => {
+  const f = fixture()
+  const nested = embedRenderer(f.client, f.container, {
+    renderer: 'graph',
+    title: 'Platform',
+    init: () => ({...init, comparisonMode: 'diff'}),
+  })
+  await new Promise(setImmediate)
+  nested.setEnvironment({...environment, medium: 'static', selectable: false})
+  nested.setInit({...init, projection: {...init.projection, title: 'Live'}})
+  nested.setEnvironment({...environment, locale: 'fr-FR'})
+  f.fromFrame({type: 'ready', capabilities: {changeHighlighting: 'supported'}})
+  await nested.ready
+  const sent = f.sent.find(({data}) => data.type === 'init').data
+  assert.equal(sent.projection.title, 'Live', 'the document setInit gave, not the callback')
+  assert.equal(sent.comparisonMode, undefined)
+  assert.deepEqual([sent.medium, sent.selectable, sent.locale], [undefined, undefined, 'fr-FR'])
+  nested.dispose()
+})
+
+test('an environment queued as static and content-sized before ready keeps both', async () => {
+  const f = fixture()
+  const nested = embedRenderer(f.client, f.container, {renderer: 'graph', title: 'Platform', init: () => init})
+  await new Promise(setImmediate)
+  nested.setEnvironment({...environment, medium: 'static', selectable: false, sizing: 'content'})
+  f.fromFrame({type: 'ready', capabilities: {changeHighlighting: 'supported'}})
+  await nested.ready
+  const sent = f.sent.find(({data}) => data.type === 'init').data
+  assert.deepEqual([sent.medium, sent.selectable, sent.sizing], ['static', false, 'content'])
+  nested.dispose()
+})
+
 test('the fragment script carries the nonce the host gave the document, so a nonce policy runs it', async () => {
   const {withFragment} = await import('../dist/embed.js')
   const fragment = 'channel=abcdefghijklmnop0123&origin=null'

@@ -5,6 +5,7 @@ import type {Side} from './modes.js'
 import type {PaneState} from './pane.js'
 import type {PaneEdge, PaneLabels} from './stage/layout.js'
 import {ProjectionLegend} from './stage/legend.js'
+import {Medium} from '@githubnext/projections-renderer-sdk/react'
 
 /** The props of `ProjectionStage`: the controller to present and how the stage lays out and labels its panes. */
 export interface ProjectionStageProps {
@@ -82,13 +83,23 @@ const defaultPaneEdge: PaneEdge = {border: '0 none', radius: '0', between: '1px 
  * and after panes with shared selection, hover and (when the host turns on
  * `connector`) a connector in side by side;
  * stacked layers behind a divider in swipe. Structure only, styled inline with
- * the theme tokens, so it needs no stylesheet. Controls belong to the embedding UI.
+ * the theme tokens, so it needs no stylesheet. Controls belong to the embedding UI. In a static medium
+ * (`ProjectionOptions.medium`) it draws no control of its own: swipe's divider is a line, without its thumb.
  *
  * The after pane keeps its place in the document in every mode, so the
  * animated frame becomes the after pane (and back) without reloading: a mode
  * switch loads at most the before frame.
  */
-export function ProjectionStage({
+export function ProjectionStage(props: ProjectionStageProps) {
+  return (
+    <Medium value={props.projection.medium}>
+      <StageContent {...props} />
+    </Medium>
+  )
+}
+
+/** What `ProjectionStage` draws, in its view's medium. */
+function StageContent({
   projection,
   labels,
   paneLabels = 'visible',

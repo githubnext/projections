@@ -5844,6 +5844,7 @@ A table row: one item across a comparison, as the kit's model pairs it (`EntityC
 | Member | Signature | Description |
 |---|---|---|
 | `after` | `after?: T \| undefined` | The item in After; absent for a removal. |
+| `aliases` | `aliases?: Array<string> \| undefined` | The other selection IDs the row presents besides its own (its `data-entity-aliases`, the SDK's `entityAliasesAttribute`): a row that stands for more than one entity or relationship, such as one whose cells are relationships. The host's hover, selection and filter of an alias find the row, and the renderer checks count the aliases as drawn by it, its status and changed cells included. |
 | `before` | `before?: T \| undefined` | The item in Before; absent for an addition. |
 | `id` | `id: string` | The row's selection ID, its `data-entity-id`. |
 | `renamed` | `renamed?: boolean \| undefined` | True when the item kept its identity under another ID. |
@@ -6882,7 +6883,7 @@ gets the same by giving it the class `pk-stage`.
 ### `DataTable`
 
 ```ts
-DataTable<T>({ label, columns, rows, comparing, diff, progress, rowProgress, emphasis, tone, selectedId, onSelect, sort, changesFirst, onSortChange, locale, frozen, striped, headingLines, scope, noun, group }: DataTableProps<T>): Element
+DataTable<T>({ label, columns, rows, comparing, statusPlacement, diff, progress, rowProgress, emphasis, tone, selectedId, onSelect, sort, changesFirst, onSortChange, locale, frozen, striped, headingLines, scope, noun, group }: DataTableProps<T>): Element
 ```
 
 A data table: a row per item and a column per property, the first column frozen when it scrolls sideways, every
@@ -6929,7 +6930,7 @@ Props of `DataTable`.
 |---|---|---|
 | `changesFirst` | `changesFirst?: boolean` | Changed rows before the rest. |
 | `columns` | `columns: Array<DataTableColumn<T>>` | The columns, in order; the first is the row's heading, frozen when the table scrolls sideways. |
-| `comparing` | `comparing?: boolean` | A comparison: a status column says each row's change in words. |
+| `comparing` | `comparing?: boolean` | A comparison: each row says its change, in a status column by default (`statusPlacement`). |
 | `diff` | `diff?: boolean` | Diff mode: both versions at once, changed values as was/now pills and added and removed rows marked. |
 | `emphasis` | `emphasis?: (row: TableRow<T>) => number` | A row's change emphasis (`RendererProps.emphasis`): 0 at both endpoints and before its step. |
 | `frozen` | `frozen?: boolean` | Keep the first column in view when the table scrolls sideways; on by default. |
@@ -6946,6 +6947,7 @@ Props of `DataTable`.
 | `scope` | `scope?: ChangesScope \| undefined` | The Changes scope (`RendererProps.scope`): each run of rows it doesn't show, in the sorted order, folds into one row that opens in place. |
 | `selectedId` | `selectedId?: null \| string` | The host's selection (`RendererProps.selectedId`). |
 | `sort` | `sort?: TableSort` | The sort; the rows' own order when `null` or absent. |
+| `statusPlacement` | `statusPlacement?: TableStatusPlacement` | Where a comparison says each row's change: `column` (the default), in words, in a Change column at the table's right edge; `heading`, as its icon (`ChangeGlyph`) at the end of the row's heading cell, for a table with no room for a column of words. The icon's words are its tooltip and what assistive technology hears, and its room is reserved on every row, so nothing moves as it fades in or out. |
 | `striped` | `striped?: boolean` | Stripe every other row on the subtle canvas, for reading across a long table; on by default. Styling only: a stripe says nothing about a row, and a row in a change's hue keeps its own surface. |
 | `tone` | `tone?: (item: T) => Tone` | A row's tone (`Tone`), from the version it shows: `quiet` mutes a lesser row's text, `flag` sets a flagged row's text semibold. A changed cell's value change keeps its own colors. |
 
@@ -7063,7 +7065,7 @@ and `children` explaining why, for example that a search matched nothing.
 ### `EntityCard`
 
 ```ts
-EntityCard({ id, label, titleFont, kind, icon, subtitle, subtitleFont, aside, identifier, selected, onSelect, change: given, emphasis, mark, presence, holdsChanges, joinsChanges, children }: EntityCardProps): Element
+EntityCard({ id, aliases, label, titleFont, kind, icon, subtitle, subtitleFont, aside, identifier, selected, onSelect, change: given, emphasis, mark, presence, holdsChanges, joinsChanges, children }: EntityCardProps): Element
 ```
 
 One entity as a card: a unit the host rings on hover, focus and selection, a button that selects it, its name and
@@ -7084,6 +7086,7 @@ Props of `EntityCard`: one entity's card, its selection and its change.
 
 | Member | Signature | Description |
 |---|---|---|
+| `aliases` | `aliases?: Array<string> \| undefined` | The other selection IDs the card presents besides its own (its `data-entity-aliases`, the SDK's `entityAliasesAttribute`), as a graph card's `aliases` does: a card that stands for more than one entity or relationship. The host's hover, selection and filter of an alias find the card, and the renderer checks count the aliases as drawn by it; what the card reports (a click) is still its own `id`. |
 | `aside` | `aside?: ReactNode` | A muted fact at the end of the card's first line (the `meta` role), such as a timeout ("40 min"). |
 | `change` | `change?: { renamed?: boolean \| undefined; status: ChangeStatus }` | The row, for its change status: stated in words in the footer, and its edge and fill in its hue, in proportion to `emphasis` (in a held pane, only for a change on its side). |
 | `children` | `children?: ReactNode` | Relationships and fields, below the name. |
@@ -7510,6 +7513,17 @@ Inline({ children, gap, align, as: As }: { align?: "baseline" | "center" | "end"
 ```
 
 Children in a row that wraps, `gap` steps of the space scale apart.
+
+### `Interactive`
+
+```ts
+Interactive({ children, still }: { children: ReactNode; still?: ReactNode }): ReactNode
+```
+
+UI that only means something to a person who can act on it, such as Show all, an expand glyph or a menu's trigger.
+In a static medium (`useMedium`) it draws `still`, its static form (what the control says, without the call to act on
+it), or nothing. The choice is made as it renders, not hidden afterwards, so the layout is the medium's own. HTML and
+SVG alike: wrap a `<g>` as readily as a `<button>`.
 
 ### `KindLegend`
 
@@ -8089,6 +8103,14 @@ What `useTableProps` reads from a kit renderer's props.
 | `selectedId` | `selectedId: null \| string` | The host's selection (`RendererProps.selectedId`). |
 | `setControl` | `setControl: (id: string, value: ControlValue) => void` | Sets a control from the content, as a heading does the sort (`RendererProps.setControl`). |
 
+### `TableStatusPlacement`
+
+```ts
+type TableStatusPlacement = "column" | "heading"
+```
+
+Where a `DataTable` says each row's change in a comparison (`statusPlacement`).
+
 ### `Tag`
 
 ```ts
@@ -8367,8 +8389,8 @@ database schema's tables, by status and kind alone (`MassFoldOptions.byNeighbour
 useMedium(): RendererMedium
 ```
 
-The medium the frame is drawn for (`RendererEnvironment.medium`): `static` in a static image or recording, where
-nothing can be clicked, zoomed or scrolled; else `interactive`. Read it, never guess it.
+What the view is drawn for (`Medium`): `static` in an image or recording, where nothing can be clicked, zoomed or
+scrolled, else `interactive`. Read it, never guess it.
 
 ### `useOpeningFloor`
 

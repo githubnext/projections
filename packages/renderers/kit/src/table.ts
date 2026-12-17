@@ -46,6 +46,13 @@ export interface TableRow<T> {
   status: ChangeStatus
   /** True when the item kept its identity under another ID. */
   renamed?: boolean | undefined
+  /**
+   * The other selection IDs the row presents besides its own (its `data-entity-aliases`, the SDK's
+   * `entityAliasesAttribute`): a row that stands for more than one entity or relationship, such as one whose cells are
+   * relationships. The host's hover, selection and filter of an alias find the row, and the renderer checks count the
+   * aliases as drawn by it, its status and changed cells included.
+   */
+  aliases?: readonly string[] | undefined
 }
 
 /** The version of a row a table sorts and labels it by: After's, or Before's for a removed row. */

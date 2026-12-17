@@ -6,7 +6,7 @@
 // schema (a custom renderer is code the artifacts don't carry). It extracts nothing and needs no repository. It writes the images, each
 // comparison, comparison.json for the comment command and snapshots.json, which lists the images for the publish
 // command. With apng, it also records each changed projection's comparison as it plays, one animated PNG a theme.
-import {spawn, spawnSync} from 'node:child_process'
+import {spawnSync} from 'node:child_process'
 import {appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {randomUUID} from 'node:crypto'
 import {tmpdir} from 'node:os'
@@ -32,6 +32,7 @@ import {
   savedDocumentPath,
 } from './lib.mjs'
 import {comparatorJudge} from './comparators.mjs'
+import {cliFailure as failure, runBounded} from './run-cli.mjs'
 import {writePrArtifact} from './pr-artifact-page.mjs'
 
 const environment = process.env
@@ -117,36 +118,6 @@ function printUntrusted(text) {
   console.log(`::${token}::`)
 }
 
-/** The CLI's own error line, without its prefix. */
-function failure(result) {
-  const lines = (result.stderr || `exit status ${result.status}`).trim().split(/\r?\n/u)
-  return (lines.findLast(line => /^projections: (?!(?:note|warning): )/u.test(line)) ?? lines.at(-1)).replace(/^projections: /u, '')
-}
-
-/**
- * Runs the CLI, keeping at most maxCliOutput bytes of each of its output streams and draining the rest: it prints a
- * whole extraction or change list before it draws, which can be far larger than a buffer should hold.
- * @returns {Promise<{status: number | null, stdout: string, stderr: string}>}
- */
-function runBounded(args, options) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(cli, args, {...options, stdio: ['ignore', 'pipe', 'pipe']})
-    const kept = {stdout: [], stderr: []}
-    const sizes = {stdout: 0, stderr: 0}
-    for (const stream of ['stdout', 'stderr']) {
-      child[stream].on('data', chunk => {
-        const room = maxCliOutput - sizes[stream]
-        if (room > 0) kept[stream].push(chunk.subarray(0, room))
-        sizes[stream] += chunk.length
-      })
-    }
-    child.on('error', reject)
-    child.on('close', status =>
-      resolve({status, stdout: Buffer.concat(kept.stdout).toString('utf8'), stderr: Buffer.concat(kept.stderr).toString('utf8')}),
-    )
-  })
-}
-
 /**
  * Runs the CLI's `show` on `document` with `drawing`, the options saying what to draw where, logging what it says.
  * With a `timeout` in milliseconds, the run is stopped once it passes it.
@@ -155,7 +126,7 @@ async function show(document, drawing, {timeout} = {}) {
   // Never --trust or --browser-no-sandbox: renderer code draws in the browser's sandbox.
   const args = ['show', '--from', document, ...drawing]
   console.log(`projections ${args.join(' ')}`)
-  const result = await runBounded(args, {cwd: work, env: {...environment, NO_COLOR: '1'}, timeout})
+  const result = await runBounded(cli, args, {cwd: work, env: {...environment, NO_COLOR: '1'}, timeout})
   if (result.stderr && !refusedOption(result)) printUntrusted(result.stderr)
   return result
 }
@@ -201,7 +172,7 @@ async function exportHtml(id, document) {
   const name = htmlName(id)
   const args = ['show', '--from', document, '--html', path.join(htmlOut, name)]
   console.log(`projections ${args.join(' ')}`)
-  const result = await runBounded(args, {cwd: work, env: {...environment, NO_COLOR: '1'}})
+  const result = await runBounded(cli, args, {cwd: work, env: {...environment, NO_COLOR: '1'}})
   if (result.stderr) printUntrusted(result.stderr)
   if (result.status !== 0 || !existsSync(path.join(htmlOut, name))) {
     console.log(annotation('warning', `Projection ${id}`, `Couldn't export its viewer: ${failure(result)}`))

@@ -15,7 +15,8 @@ const overrun = `it was still recording at the end of the comparison's ${maxAnim
 
 /**
  * Records the comparison `id` light and dark into `directory` with `show` (the CLI's `show --from` on its comparison,
- * given what to draw where and the `timeout` that stops it at `deadline`, a `performance.now()` time) and `maxWidth`,
+ * given what to draw where and the `timeout` that stops it at `deadline`, a `performance.now()` time, after which its
+ * result says `timedOut`) and `maxWidth`,
  * as its images are drawn (lib.mjs's `drawAnimations`): `{animations}`, both themes' (each with the `bytes`
  * publishedAnimations weighs) or none, as one theme alone would show the other theme's readers the wrong one. What
  * the CLI said is added to `notes`, and why it couldn't, which is warned about. `{refused: true}` when the CLI is from
@@ -29,7 +30,8 @@ async function recordAnimations(directory, id, show, {maxWidth, notes, failure, 
   for (const {theme, result} of await drawAnimations(directory, id, bounded, {maxWidth})) {
     if (predatesAnimation(result)) return {animations, refused: true}
     if (result.status !== 0) {
-      const message = performance.now() >= deadline ? overrun : failure(result)
+      // Whether the timeout stopped it, as the run says: a timer can fire a little before the clock reaches the deadline.
+      const message = result.timedOut ? overrun : failure(result)
       console.log(annotation('warning', `Projection ${id}`, `Couldn't animate it (${theme}): ${message}`))
       notes.push(`Couldn't animate it: ${message}`)
       break

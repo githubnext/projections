@@ -194,25 +194,25 @@ func Normalize(e Extraction) (Extraction, error) {
 		e.Schema = DefaultSchema
 	}
 	if !strings.Contains(e.Schema, "/") {
-		return e, fmt.Errorf("schema must name a domain schema, such as %s, not %s", quoted(DefaultSchema), quoted(e.Schema))
+		return e, errors.New(say(messageSchemaNotDomain, "defaultSchema", quoted(DefaultSchema), "schema", quoted(e.Schema)))
 	}
 	e.Entities = slices.Clone(e.Entities)
 	e.Relationships = slices.Clone(e.Relationships)
 	for _, entity := range e.Entities {
 		if entity.ID == "" {
-			return e, errors.New(`An entity's id must be a nonempty string, not ""`)
+			return e, errors.New(say(messageItemIdNotString, "item", "An entity", "id", quoted("")))
 		}
 		if entity.Kind == "" {
-			return e, fmt.Errorf("The entity %s needs kind, a string", quoted(entity.ID))
+			return e, errors.New(say(messageItemNeedsField, "item", "entity", "id", quoted(entity.ID), "field", "kind"))
 		}
 	}
 	for _, relationship := range e.Relationships {
 		if relationship.ID == "" {
-			return e, errors.New(`A relationship's id must be a nonempty string, not ""`)
+			return e, errors.New(say(messageItemIdNotString, "item", "A relationship", "id", quoted("")))
 		}
 		for _, field := range [...]struct{ name, value string }{{"kind", relationship.Kind}, {"from", relationship.From}, {"to", relationship.To}} {
 			if field.value == "" {
-				return e, fmt.Errorf("The relationship %s needs %s, a string", quoted(relationship.ID), field.name)
+				return e, errors.New(say(messageItemNeedsField, "item", "relationship", "id", quoted(relationship.ID), "field", field.name))
 			}
 		}
 	}
@@ -228,7 +228,7 @@ func Normalize(e Extraction) (Extraction, error) {
 	}
 	for _, id := range ids {
 		if seen[id] {
-			return e, fmt.Errorf("Two items have the id %s; entities and relationships share one set of IDs", quoted(id))
+			return e, errors.New(say(messageDuplicateId, "id", quoted(id)))
 		}
 		seen[id] = true
 	}
@@ -280,7 +280,7 @@ func Result(e Extraction) (Extraction, error) {
 	resultOnce.Lock()
 	defer resultOnce.Unlock()
 	if resultWritten {
-		return e, errors.New("Result already wrote this extractor's extraction; call it once, with everything")
+		return e, errors.New(say(messageResultWrittenTwice, "function", "Result"))
 	}
 	normalized, err := Write(os.Stdout, e)
 	if err == nil {

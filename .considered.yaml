@@ -41,10 +41,13 @@ exclude:
     - 'docs/agents/**'
     - 'packages/comparators/rules/language.json'
     # The token estimator's fitted weight tables, written by tools/scripts/tokens/calibrate.py, which is measured, and
-    # their copies in the SDKs, written by tools/scripts/token-weights.mjs.
+    # their copies in the SDKs, and the SDK contract's constants and messages, written by tools/sdkgen, which is measured.
     - 'packages/tokens/weights/**'
     - 'packages/cli/python/projections/_token_weights.py'
+    - 'packages/cli/python/projections/_contract.py'
     - 'packages/extractors/sdk-go/extractor/token_weights.go'
+    - 'packages/extractors/sdk-go/extractor/contract.go'
+    - 'packages/extractors/sdk/src/contract.rs'
     - '.github/workflows/release.yml'
     - '.github/ci-rules.schema.json'
     - 'tools/cli/test/ci-plan.cases.schema.json'

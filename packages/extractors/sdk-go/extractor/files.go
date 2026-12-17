@@ -3,7 +3,7 @@ package extractor
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -73,7 +73,7 @@ func listedBefore(file string) ([]string, error) {
 	}
 	var names []string
 	if err := json.Unmarshal(text, &names); err != nil {
-		return nil, fmt.Errorf("The revision's file list %s is not an array of paths", file)
+		return nil, errors.New(say(messageFileListNotPaths, "file", file))
 	}
 	return names, nil
 }

@@ -8,9 +8,3 @@
 // It is the Go counterpart of @githubnext/projections-sdk/extractor and the projections-extractor-sdk crate, and uses
 // only the standard library. See the module's README for a complete extractor.
 package extractor
-
-// ProtocolVersion is the extractor protocol's version, of requests and extractions.
-const ProtocolVersion = 0
-
-// DefaultSchema is the domain schema an [Extraction] declares unless it names another: the general one.
-const DefaultSchema = "graph/v0"

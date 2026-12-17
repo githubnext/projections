@@ -388,8 +388,13 @@ Each shared concept has a name in every SDK. A `—` cell is a deliberate gap an
 says why. This table is also the checklist for a new SDK, and
 `packages/cli/test/extractor-sdks.test.mjs` fails when an SDK doesn't declare a
 name the table gives it, a cell is empty, or an SDK column has no sources to
-check:
+check. It is generated, with each SDK's shared constants and messages, from the
+SDK contract
+([`contract.json`](../../packages/schemas/fixtures/sdk/contract.json), written
+from `packages/schemas/src/sdk.ts`) by `tools/sdkgen`, so edit the contract
+rather than the table:
 
+<!-- generated: sdk-concepts -->
 <!-- prettier-ignore -->
 | Concept | TypeScript | Python | Rust | Go |
 |---|---|---|---|---|
@@ -410,8 +415,8 @@ check:
 | The extraction, checked and sorted | `extraction()` | `extraction()` | `extraction`, `normalize_extraction` | `Extraction`, `Normalize` |
 | Write it, once | `result()` | `result()` | `main` | `Result`, `Write` |
 | Run the extractor process | — a script reads `request` and calls `result()` | — a script reads `request` and calls `result()` | `main`, `serve` | `Main` |
-| The protocol's version | `PROTOCOL_VERSION` | `PROTOCOL_VERSION` | — `extraction` writes it | `ProtocolVersion` |
-| The default schema | `DEFAULT_SCHEMA` | `DEFAULT_SCHEMA` | — `extraction` takes the schema | `DefaultSchema` |
+| The protocol's version | `PROTOCOL_VERSION` | `PROTOCOL_VERSION` | `PROTOCOL_VERSION` | `ProtocolVersion` |
+| The default schema | `DEFAULT_SCHEMA` | `DEFAULT_SCHEMA` | `DEFAULT_SCHEMA` | `DefaultSchema` |
 | A generated value's basis | `basis()` | — not yet: the module has no generated-value helpers | `Basis` | `NewBasis` |
 | Its digest | `basisDigest()` | — not yet | `basis_digest` | `BasisDigest` |
 | The generation store | `generations()` | — not yet | `Context::generations` | `LoadGenerations` |
@@ -427,6 +432,8 @@ check:
 | Estimate tokens, with a named estimator | `estimateTokens()` | `estimate_tokens()` | `estimate_tokens` | `EstimateTokens` |
 | The token estimator versions | `TOKEN_ESTIMATORS` | `TOKEN_ESTIMATORS` | `token_estimators` | `TokenEstimators` |
 
+<!-- end generated: sdk-concepts -->
+
 Where a name differs beyond case, the language requires it. In Go, `NewBasis`,
 `LoadGenerations` and `Normalize` avoid colliding with the `Basis` type, the
 `Request.Generations` field and the `Extraction` type (`Normalize` is Rust's
@@ -435,8 +442,8 @@ Where a name differs beyond case, the language requires it. In Go, `NewBasis`,
 `fail()` exits. `Generate` is a function because Go methods can't take type
 parameters. `Request.Finish` (Rust's `Context::finish`) is a separate step
 because Go keeps the subject checks on the request rather than in package state;
-`Main` applies it. A new SDK adds a column, its sources in the test, and case
-runners for `extractor-helpers.json` and the token estimator's
+`Main` applies it. A new SDK adds a column to the contract, its sources in the
+test, and case runners for `extractor-helpers.json` and the token estimator's
 [`token-estimates.json`](../../packages/schemas/fixtures/token-estimates.json).
 Rust's token helpers are the reference estimator's own
 ([`projections-tokens`](../../packages/tokens/README.md)); the others port it,

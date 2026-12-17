@@ -16,7 +16,7 @@ import {
 } from './protocol.js'
 import type {RendererClient} from './client.js'
 import {hexRadix, tokenBytes} from './constants.js'
-import {queuedEnvironment, withEnvironment} from './embed/environment.js'
+import {queuedEnvironment, readyInit, withEnvironment} from './embed/environment.js'
 
 const noop = () => undefined
 
@@ -197,7 +197,7 @@ export function embedRenderer(
       if (capabilities) return
       capabilities = message.capabilities
       view.clearTimeout(timer)
-      if (typeof initial === 'function') init = withEnvironment({sizing: 'fill', ...initial(capabilities)}, pendingEnvironment)
+      init = readyInit(init, initial, capabilities, pendingEnvironment)
       pendingEnvironment = undefined
       if (typeof options.progress === 'function') progress = options.progress(capabilities)
       readiness.resolve(capabilities)
@@ -238,6 +238,7 @@ export function embedRenderer(
     ready,
     setInit(next, position) {
       init = {sizing: 'fill', ...next}
+      pendingEnvironment = undefined
       progress = position
       send({type: 'init', ...init})
       if (position) send({type: 'progress', ...position})

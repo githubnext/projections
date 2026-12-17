@@ -215,6 +215,26 @@ test('a later environment queued before ready keeps the sizing an earlier one as
   nested.dispose()
 })
 
+test('a setInit before ready replaces a capability-based init and an environment queued for it', async () => {
+  const f = fixture()
+  const nested = embedRenderer(f.client, f.container, {
+    renderer: 'graph',
+    title: 'Platform',
+    init: () => ({...init, comparisonMode: 'diff'}),
+  })
+  await new Promise(setImmediate)
+  nested.setEnvironment({...environment, medium: 'static', selectable: false})
+  nested.setInit({...init, projection: {...init.projection, title: 'Live'}})
+  nested.setEnvironment({...environment, locale: 'fr-FR'})
+  f.fromFrame({type: 'ready', capabilities: {changeHighlighting: 'supported'}})
+  await nested.ready
+  const sent = f.sent.find(({data}) => data.type === 'init').data
+  assert.equal(sent.projection.title, 'Live', 'the document setInit gave, not the callback')
+  assert.equal(sent.comparisonMode, undefined)
+  assert.deepEqual([sent.medium, sent.selectable, sent.locale], [undefined, undefined, 'fr-FR'])
+  nested.dispose()
+})
+
 test('an environment queued as static and content-sized before ready keeps both', async () => {
   const f = fixture()
   const nested = embedRenderer(f.client, f.container, {renderer: 'graph', title: 'Platform', init: () => init})

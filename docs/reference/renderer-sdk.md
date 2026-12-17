@@ -72,7 +72,7 @@ A nested renderer frame, from `embedRenderer`: what to send it, and how to stop 
 | `iframe` | `readonly iframe: HTMLIFrameElement` | The sandboxed frame, transparent until the nested renderer has painted. |
 | `ready` | `readonly ready: Promise<RendererCapabilities>` | Resolves with the nested renderer's capabilities once it is ready; rejects when it fails. |
 | `select` | `select: (id: null \| string) => void` | Selects an item, by the nested renderer's own selection ID, or clears the selection (`null`). |
-| `setEnvironment` | `setEnvironment: (environment: RendererEnvironment) => void` | Sends a new theme, motion preference, locale or pane; `sizing` stays `fill` unless it says otherwise. |
+| `setEnvironment` | `setEnvironment: (environment: RendererEnvironment) => void` | Sends a new theme, motion preference, locale or pane; `sizing` stays `fill` unless it says otherwise, and a view it doesn't hold to a pane, mark `static` or make unselectable is a single, live and selectable view again. |
 | `setInit` | `setInit: (init: InitPayload, progress?: ProgressPayload) => void` | Replaces what it presents (a new `init`), and optionally the position. |
 | `setOptions` | `setOptions: (options: RendererOptions) => void` | Replaces its settings. |
 | `setProgress` | `setProgress: (progress: ProgressPayload) => void` | Sends a new position to draw. |

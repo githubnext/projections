@@ -3,7 +3,7 @@ import {routeRadius} from '../../routes/s-bend.js'
 import {trackSpacing} from '../../routes/tracks.js'
 import {courseIndex} from '../../routes/courses.js'
 import {routing, type RoutingContext, type RoutingGeometry, type RoutingState, type Segment} from './context.js'
-import {build} from './build.js'
+import {build, restoreDrawing} from './build.js'
 import {drawnAs} from './keys.js'
 import {acceptance, accepts} from './objective.js'
 import {moveRun, restoreRun, runAt} from './runs.js'
@@ -78,8 +78,8 @@ function reroute(ctx: RoutingContext, segment: Segment, clear: () => boolean): b
   if (clear()) return true
   // The route drawn before, leaving where the new one does.
   const now = segment.drawn
-  if (now) segment.drawn = {...saved, route: saved?.route ?? now.route, ...(now.start ? {start: now.start} : {})}
-  if (corridor) ctx.state.corridors.set(segment, corridor)
+  const restored = now && {...saved, route: saved?.route ?? now.route, ...(now.start ? {start: now.start} : {})}
+  restoreDrawing(ctx, segment, restored, corridor)
   clear()
   return false
 }

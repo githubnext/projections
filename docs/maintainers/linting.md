@@ -206,6 +206,11 @@ Left out:
   `no-restricted-syntax` bans starting `git` or `gh` everywhere in them, the
   allowlist included. When a host needs a new fact, add a CLI endpoint; when
   surfaces should differ, make the difference an input to it.
+- Routing segments' drawn routes come from `build` (the kit's
+  `layout/routing/build.ts`): `no-restricted-imports` bans importing
+  `keepDrawing` from `segment.js` anywhere else in the kit, so a drawn route is
+  always one `draw` made from the segment's plan. A move tried and undone puts
+  the old drawing back with `restoreDrawing`.
 - `considered/regex-backtick` (`tools/scripts/considered-rule.mjs`): a backtick
   in a regular expression literal is written `\x60`. Considered's scc provider
   reads a bare one as the start of a template string and stops counting the

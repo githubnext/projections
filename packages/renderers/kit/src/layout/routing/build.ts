@@ -16,6 +16,7 @@ import {
   type Segment,
 } from './context.js'
 import {corridorRoute} from './corridor.js'
+import {keepDrawing} from './segment.js'
 import {tailSpanParts, pixelTolerance, layoutEpsilon, openGapLeast, positionTolerance} from '../../constants.js'
 
 /**
@@ -139,7 +140,16 @@ export function buildAll(geometry: RoutingGeometry, state: RoutingState): Routin
 export function build(ctx: RoutingContext, segment: Segment): void {
   const {drawn, corridor: found} = draw(ctx, segment)
   if (found) ctx.state.corridors.set(segment, found)
-  segment.drawn = drawn
+  keepDrawing(segment, drawn)
+}
+
+/**
+ * Puts back a drawing `build` kept before, with the corridor it looked for (a move tried and undone): the route as it
+ * was drawn, which drawing it again would give too.
+ */
+export function restoreDrawing(ctx: RoutingContext, segment: Segment, drawn: DrawnRoute | undefined, found?: Corridor): void {
+  if (drawn) keepDrawing(segment, drawn)
+  if (found) ctx.state.corridors.set(segment, found)
 }
 
 /**

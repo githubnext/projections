@@ -305,6 +305,26 @@ export default defineConfig(
     },
   },
   {
+    // A routing segment's drawn route is one `draw` made: only build.ts keeps one (see the kit's layout/routing/segment.ts).
+    files: ['packages/renderers/kit/src/**/*.{ts,tsx}'],
+    ignores: ['packages/renderers/kit/src/layout/routing/build.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [rendererCatalogImport],
+          patterns: [
+            {
+              group: ['**/segment.js'],
+              importNames: ['keepDrawing'],
+              message: 'Only build.ts keeps a segment’s drawn route: draw it again with build, or put one back with restoreDrawing.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // A local host starts no process but the CLI, from the files that launch it.
     files: localHosts,
     ignores: launchesTheCli,

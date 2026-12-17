@@ -6,7 +6,7 @@ import {trackSpacing} from '../../routes/tracks.js'
 import type {Point} from '../../edge-arrows.js'
 import {routing, type RoutingContext, type RoutingGeometry, type RoutingState, type Segment} from './context.js'
 import {replan} from './segment.js'
-import {build} from './build.js'
+import {build, restoreDrawing} from './build.js'
 import {keepsPort} from './kept-ports.js'
 import {acceptance, accepts} from './objective.js'
 import {assign, byLeaving} from './ports.js'
@@ -132,7 +132,6 @@ function recorridor(ctx: RoutingContext, segment: Segment, fixed: () => boolean)
   ctx.state.corridors.delete(segment)
   build(ctx, segment)
   if (fixed()) return true
-  if (saved.route && segment.drawn) segment.drawn = {...segment.drawn, route: saved.route}
-  if (saved.corridor) ctx.state.corridors.set(segment, saved.corridor)
+  restoreDrawing(ctx, segment, saved.route && segment.drawn ? {...segment.drawn, route: saved.route} : undefined, saved.corridor)
   return false
 }

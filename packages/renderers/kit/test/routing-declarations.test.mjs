@@ -18,10 +18,10 @@ const rendererOptions = {
   infrastructure: {compound: ['module', 'resource-group', 'resource']},
 }
 /**
- * The modules that touch a segment's whole plan or drawn route: segment.ts holds them, build.ts keeps each drawing,
- * pipeline.ts checks drawings are current, and converge.ts and unhide.ts put back the one a rejected move replaced.
+ * The modules that touch a segment's whole plan or drawn route: segment.ts holds them, pipeline.ts checks drawings are
+ * current, and converge.ts and unhide.ts put back the one a rejected move replaced (through build.ts's restoreDrawing).
  */
-const WHOLE_READS = ['segment.ts', 'build.ts', 'pipeline.ts', 'converge.ts', 'unhide.ts']
+const WHOLE_READS = ['segment.ts', 'pipeline.ts', 'converge.ts', 'unhide.ts']
 /** Too large to lay out in a unit test: its routing alone walks hundreds of millions of samples. */
 const stress = new Set(['large-workspace'])
 

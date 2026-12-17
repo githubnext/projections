@@ -330,3 +330,40 @@ export const ExtractorHelpersSchema = Closed({
     {minItems: 1},
   ),
 })
+
+const Camel = Type.String({pattern: '^[a-z][a-zA-Z0-9]*$'})
+const Language = Type.Enum(['typescript', 'python', 'rust', 'go'])
+const Cell = Type.Union([Type.Array(Type.String({minLength: 1}), {minItems: 1}), Closed({gap: Text})])
+
+/**
+ * `packages/schemas/fixtures/sdk/contract.json`: the extractor SDK contract (src/sdk.ts), the constants, codes, shared
+ * messages and concept names every SDK shares besides the published schemas, which tools/sdkgen generates them from.
+ */
+export const SdkContractSchema = Closed({
+  version: Type.Literal(0),
+  description: Text,
+  languages: Type.Array(Closed({language: Language, title: Text}), {minItems: 1}),
+  constants: Type.Array(
+    Closed({
+      name: Camel,
+      description: Text,
+      value: Type.Union([Type.String({minLength: 1}), Type.Integer({minimum: 0}), Closed({bytes: Type.Integer({minimum: 1})})]),
+    }),
+  ),
+  codes: Type.Array(Closed({code: Type.String({pattern: '^[A-Z][A-Z_]*$'}), description: Text})),
+  messages: Type.Array(
+    Closed({name: Camel, when: Text, template: Text, placeholders: Dictionary(Text, {propertyNames: {pattern: '^[a-zA-Z]+$'}})}),
+  ),
+  concepts: Type.Array(
+    Type.Union([
+      Closed({concept: Text, cells: Closed({typescript: Cell, python: Cell, rust: Cell, go: Cell})}),
+      Closed({
+        concept: Text,
+        constants: Type.Array(Camel, {minItems: 1}),
+        gaps: Type.Optional(
+          Closed({typescript: Type.Optional(Text), python: Type.Optional(Text), rust: Type.Optional(Text), go: Type.Optional(Text)}),
+        ),
+      }),
+    ]),
+  ),
+})

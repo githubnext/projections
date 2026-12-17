@@ -1,0 +1,1751 @@
+{
+  "changes": [
+    {
+      "after": [
+        "directive:audit"
+      ],
+      "before": [
+        "directive:audit"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "directive:audit",
+      "status": "modified",
+      "summary": "Additive: Became repeatable."
+    },
+    {
+      "after": [
+        "directive:cost"
+      ],
+      "before": [
+        "directive:cost"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "directive:cost",
+      "status": "modified",
+      "summary": "Breaking: Is no longer repeatable; places that apply it more than once fail; Can no longer be used on `OBJECT`."
+    },
+    {
+      "after": [],
+      "before": [
+        "directive:legacy"
+      ],
+      "collection": "entities",
+      "correspondence": "none",
+      "id": "directive:legacy",
+      "status": "removed",
+      "summary": "Breaking: `@legacy` was removed."
+    },
+    {
+      "after": [
+        "directive:rate"
+      ],
+      "before": [
+        "directive:rate"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "directive:rate",
+      "status": "modified",
+      "summary": "Breaking: Argument `per` lost its default `60`, so it is now required; requests that leave it out fail."
+    },
+    {
+      "after": [
+        "directive:trace"
+      ],
+      "before": [
+        "directive:trace"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "directive:trace",
+      "status": "modified",
+      "summary": "Additive: Can now be used on `OBJECT`."
+    },
+    {
+      "after": [
+        "schema"
+      ],
+      "before": [
+        "schema"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "schema",
+      "status": "modified",
+      "summary": "Breaking: Its mutation root type changed from `Mutation` to `Changes`."
+    },
+    {
+      "after": [
+        "type:Attachment"
+      ],
+      "before": [
+        "type:Attachment"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "type:Attachment",
+      "status": "modified",
+      "summary": "Breaking: `Video` was removed from the union; fragments on it no longer match."
+    },
+    {
+      "after": [
+        "type:Author"
+      ],
+      "before": [
+        "type:Author"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "type:Author",
+      "status": "modified",
+      "summary": "Breaking: Changed from `object` to `interface`."
+    },
+    {
+      "after": [
+        "type:Changes"
+      ],
+      "before": [],
+      "collection": "entities",
+      "correspondence": "none",
+      "id": "type:Changes",
+      "status": "added",
+      "summary": "Additive: `Changes` was added."
+    },
+    {
+      "after": [
+        "type:Changes.publish"
+      ],
+      "before": [],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AChanges:type%3AChanges.publish",
+          "type:Changes"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "type:Changes.publish",
+      "status": "added",
+      "summary": "Additive: `publish` was added."
+    },
+    {
+      "after": [
+        "type:Date"
+      ],
+      "before": [
+        "type:Date"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "type:Date",
+      "status": "modified",
+      "summary": "Unknown: Its directives changed from none to `@specifiedBy(url: \"https://example.com/date\")`; the rules don't know what they mean."
+    },
+    {
+      "after": [
+        "type:Image"
+      ],
+      "before": [
+        "type:Image"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "type:Image",
+      "status": "modified",
+      "summary": "Unknown: Its directives changed from `@tag(name: \"media\") (name: \"public\")` to `@tag(name: \"media\") (name: \"partner\")`; the rules don't know what they mean."
+    },
+    {
+      "after": [
+        "type:Image.url"
+      ],
+      "before": [
+        "type:Image.url"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AImage:type%3AImage.url",
+          "type:Image"
+        ],
+        "before": [
+          "contains:type%3AImage:type%3AImage.url",
+          "type:Image"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Image.url",
+      "status": "modified",
+      "summary": "Compatible: Only its arguments' descriptions changed."
+    },
+    {
+      "after": [
+        "type:Media"
+      ],
+      "before": [
+        "type:Media"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "type:Media",
+      "status": "modified",
+      "summary": "Compatible: Only the presentation of the signature changed."
+    },
+    {
+      "after": [],
+      "before": [
+        "type:Mutation"
+      ],
+      "collection": "entities",
+      "correspondence": "none",
+      "id": "type:Mutation",
+      "status": "removed",
+      "summary": "Breaking: `Mutation` was removed."
+    },
+    {
+      "after": [],
+      "before": [
+        "type:Mutation.publish"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [],
+        "before": [
+          "contains:type%3AMutation:type%3AMutation.publish",
+          "type:Mutation"
+        ]
+      },
+      "correspondence": "none",
+      "id": "type:Mutation.publish",
+      "status": "removed",
+      "summary": "Breaking: `publish` was removed with `Mutation`."
+    },
+    {
+      "after": [
+        "type:Post"
+      ],
+      "before": [
+        "type:Post"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "type:Post",
+      "status": "modified",
+      "summary": "Breaking: No longer implements `Timestamped`; fragments on it no longer match."
+    },
+    {
+      "after": [
+        "type:Post.author"
+      ],
+      "before": [
+        "type:Post.author"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3APost:type%3APost.author",
+          "type:Post"
+        ],
+        "before": [
+          "contains:type%3APost:type%3APost.author",
+          "type:Post"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Post.author",
+      "status": "modified",
+      "summary": "Compatible: Its type narrowed from `Author` to `Author!`."
+    },
+    {
+      "after": [
+        "type:Post.labels"
+      ],
+      "before": [
+        "type:Post.labels"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3APost:type%3APost.labels",
+          "type:Post"
+        ],
+        "before": [
+          "contains:type%3APost:type%3APost.labels",
+          "type:Post"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Post.labels",
+      "status": "modified",
+      "summary": "Compatible: Its type narrowed from `[String!]` to `[String!]!`."
+    },
+    {
+      "after": [
+        "type:Post.likes"
+      ],
+      "before": [
+        "type:Post.likes"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3APost:type%3APost.likes",
+          "type:Post"
+        ],
+        "before": [
+          "contains:type%3APost:type%3APost.likes",
+          "type:Post"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Post.likes",
+      "status": "modified",
+      "summary": "Breaking: Its type changed from `Int` to `Float`."
+    },
+    {
+      "after": [
+        "type:Post.score"
+      ],
+      "before": [
+        "type:Post.score"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3APost:type%3APost.score",
+          "type:Post"
+        ],
+        "before": [
+          "contains:type%3APost:type%3APost.score",
+          "type:Post"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Post.score",
+      "status": "modified",
+      "summary": "Breaking: Its type changed from `Int` to `Float`."
+    },
+    {
+      "after": [
+        "type:Post.summary"
+      ],
+      "before": [
+        "type:Post.summary"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3APost:type%3APost.summary",
+          "type:Post"
+        ],
+        "before": [
+          "contains:type%3APost:type%3APost.summary",
+          "type:Post"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Post.summary",
+      "status": "modified",
+      "summary": "Compatible: Is no longer deprecated."
+    },
+    {
+      "after": [
+        "type:Post.title"
+      ],
+      "before": [
+        "type:Post.title"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3APost:type%3APost.title",
+          "type:Post"
+        ],
+        "before": [
+          "contains:type%3APost:type%3APost.title",
+          "type:Post"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Post.title",
+      "status": "modified",
+      "summary": "Breaking: Its type changed from `String!` to `String`."
+    },
+    {
+      "after": [
+        "type:Post.views"
+      ],
+      "before": [
+        "type:Post.views"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3APost:type%3APost.views",
+          "type:Post"
+        ],
+        "before": [
+          "contains:type%3APost:type%3APost.views",
+          "type:Post"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Post.views",
+      "status": "modified",
+      "summary": "Compatible: Its deprecation reason changed."
+    },
+    {
+      "after": [
+        "type:PostInput.body"
+      ],
+      "before": [
+        "type:PostInput.body"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3APostInput:type%3APostInput.body",
+          "type:PostInput"
+        ],
+        "before": [
+          "contains:type%3APostInput:type%3APostInput.body",
+          "type:PostInput"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:PostInput.body",
+      "status": "modified",
+      "summary": "Compatible: Its type widened from `String!` to `String`."
+    },
+    {
+      "after": [
+        "type:PostInput.draft"
+      ],
+      "before": [],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3APostInput:type%3APostInput.draft",
+          "type:PostInput"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "type:PostInput.draft",
+      "status": "added",
+      "summary": "Additive: Optional input field `draft` was added to `PostInput`."
+    },
+    {
+      "after": [],
+      "before": [
+        "type:PostInput.excerpt"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [],
+        "before": [
+          "contains:type%3APostInput:type%3APostInput.excerpt",
+          "type:PostInput"
+        ]
+      },
+      "correspondence": "none",
+      "id": "type:PostInput.excerpt",
+      "status": "removed",
+      "summary": "Breaking: `excerpt` was removed from `PostInput`."
+    },
+    {
+      "after": [
+        "type:PostInput.pinned"
+      ],
+      "before": [
+        "type:PostInput.pinned"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3APostInput:type%3APostInput.pinned",
+          "type:PostInput"
+        ],
+        "before": [
+          "contains:type%3APostInput:type%3APostInput.pinned",
+          "type:PostInput"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:PostInput.pinned",
+      "status": "modified",
+      "summary": "Unknown: Its default changed from `false` to none; requests that leave it out get the new one."
+    },
+    {
+      "after": [
+        "type:PostInput.priority"
+      ],
+      "before": [
+        "type:PostInput.priority"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3APostInput:type%3APostInput.priority",
+          "type:PostInput"
+        ],
+        "before": [
+          "contains:type%3APostInput:type%3APostInput.priority",
+          "type:PostInput"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:PostInput.priority",
+      "status": "modified",
+      "summary": "Breaking: It lost its default `0`, so it is now required; requests that leave it out fail."
+    },
+    {
+      "after": [
+        "type:PostInput.tags"
+      ],
+      "before": [
+        "type:PostInput.tags"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3APostInput:type%3APostInput.tags",
+          "type:PostInput"
+        ],
+        "before": [
+          "contains:type%3APostInput:type%3APostInput.tags",
+          "type:PostInput"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:PostInput.tags",
+      "status": "modified",
+      "summary": "Compatible: Its type widened from `[String!]` to `[String]`."
+    },
+    {
+      "after": [
+        "type:PostInput.title"
+      ],
+      "before": [
+        "type:PostInput.title"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3APostInput:type%3APostInput.title",
+          "type:PostInput"
+        ],
+        "before": [
+          "contains:type%3APostInput:type%3APostInput.title",
+          "type:PostInput"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:PostInput.title",
+      "status": "modified",
+      "summary": "Compatible: Only its description changed."
+    },
+    {
+      "after": [
+        "type:PostInput.topics"
+      ],
+      "before": [
+        "type:PostInput.topics"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3APostInput:type%3APostInput.topics",
+          "type:PostInput"
+        ],
+        "before": [
+          "contains:type%3APostInput:type%3APostInput.topics",
+          "type:PostInput"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:PostInput.topics",
+      "status": "modified",
+      "summary": "Breaking: It lost its default `[]`, so it is now required; requests that leave it out fail."
+    },
+    {
+      "after": [
+        "type:PostInput.visibility"
+      ],
+      "before": [
+        "type:PostInput.visibility"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3APostInput:type%3APostInput.visibility",
+          "type:PostInput"
+        ],
+        "before": [
+          "contains:type%3APostInput:type%3APostInput.visibility",
+          "type:PostInput"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:PostInput.visibility",
+      "status": "modified",
+      "summary": "Unknown: Its default changed from `PUBLIC` to `PRIVATE`; requests that leave it out get the new one."
+    },
+    {
+      "after": [
+        "type:Query.byIds"
+      ],
+      "before": [
+        "type:Query.byIds"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AQuery:type%3AQuery.byIds",
+          "type:Query"
+        ],
+        "before": [
+          "contains:type%3AQuery:type%3AQuery.byIds",
+          "type:Query"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Query.byIds",
+      "status": "modified",
+      "summary": "Breaking: Argument `ids` lost its default `[]`, so it is now required; requests that leave it out fail."
+    },
+    {
+      "after": [
+        "type:Query.feed"
+      ],
+      "before": [
+        "type:Query.feed"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AQuery:type%3AQuery.feed",
+          "type:Query"
+        ],
+        "before": [
+          "contains:type%3AQuery:type%3AQuery.feed",
+          "type:Query"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Query.feed",
+      "status": "modified",
+      "summary": "Breaking: Argument `tag`'s type changed from `String` to `[String!]`."
+    },
+    {
+      "after": [],
+      "before": [
+        "type:Query.legacyFeed"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [],
+        "before": [
+          "contains:type%3AQuery:type%3AQuery.legacyFeed",
+          "type:Query"
+        ]
+      },
+      "correspondence": "none",
+      "id": "type:Query.legacyFeed",
+      "status": "removed",
+      "summary": "Breaking: `legacyFeed` was removed from `Query`, after it was deprecated."
+    },
+    {
+      "after": [
+        "type:Query.marked"
+      ],
+      "before": [
+        "type:Query.marked"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AQuery:type%3AQuery.marked",
+          "type:Query"
+        ],
+        "before": [
+          "contains:type%3AQuery:type%3AQuery.marked",
+          "type:Query"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Query.marked",
+      "status": "modified",
+      "summary": "Compatible: Is no longer deprecated."
+    },
+    {
+      "after": [
+        "type:Query.mixed"
+      ],
+      "before": [
+        "type:Query.mixed"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AQuery:type%3AQuery.mixed",
+          "type:Query"
+        ],
+        "before": [
+          "contains:type%3AQuery:type%3AQuery.mixed",
+          "type:Query"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Query.mixed",
+      "status": "modified",
+      "summary": "Compatible: Only the presentation of the signature changed."
+    },
+    {
+      "after": [
+        "type:Query.oldest"
+      ],
+      "before": [
+        "type:Query.oldest"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AQuery:type%3AQuery.oldest",
+          "type:Query"
+        ],
+        "before": [
+          "contains:type%3AQuery:type%3AQuery.oldest",
+          "type:Query"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Query.oldest",
+      "status": "modified",
+      "summary": "Unknown: Its directives changed from `@legacy` to none; the rules don't know what they mean."
+    },
+    {
+      "after": [
+        "type:Query.post"
+      ],
+      "before": [
+        "type:Query.post"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AQuery:type%3AQuery.post",
+          "type:Query"
+        ],
+        "before": [
+          "contains:type%3AQuery:type%3AQuery.post",
+          "type:Query"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Query.post",
+      "status": "modified",
+      "summary": "Unknown: Its directives changed from `@cost(weight: 1)` to `@cost(weight: 2)`; the rules don't know what they mean."
+    },
+    {
+      "after": [
+        "type:Query.recent"
+      ],
+      "before": [
+        "type:Query.recent"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AQuery:type%3AQuery.recent",
+          "type:Query"
+        ],
+        "before": [
+          "contains:type%3AQuery:type%3AQuery.recent",
+          "type:Query"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Query.recent",
+      "status": "modified",
+      "summary": "Unknown: Argument `limit`'s default changed from `5` to none; requests that leave it out get the new one."
+    },
+    {
+      "after": [
+        "type:Query.search"
+      ],
+      "before": [
+        "type:Query.search"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AQuery:type%3AQuery.search",
+          "type:Query"
+        ],
+        "before": [
+          "contains:type%3AQuery:type%3AQuery.search",
+          "type:Query"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Query.search",
+      "status": "modified",
+      "summary": "Breaking: Argument `text`'s type changed from `String` to `String!`."
+    },
+    {
+      "after": [
+        "type:Query.steps"
+      ],
+      "before": [
+        "type:Query.steps"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AQuery:type%3AQuery.steps",
+          "type:Query"
+        ],
+        "before": [
+          "contains:type%3AQuery:type%3AQuery.steps",
+          "type:Query"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Query.steps",
+      "status": "modified",
+      "summary": "Unknown: Its directives are applied in another order; the rules don't know what that means."
+    },
+    {
+      "after": [
+        "type:Query.stream"
+      ],
+      "before": [
+        "type:Query.stream"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AQuery:type%3AQuery.stream",
+          "type:Query"
+        ],
+        "before": [
+          "contains:type%3AQuery:type%3AQuery.stream",
+          "type:Query"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Query.stream",
+      "status": "modified",
+      "summary": "Unknown: Its directives are applied in another order; the rules don't know what that means."
+    },
+    {
+      "after": [
+        "type:Query.tagged"
+      ],
+      "before": [
+        "type:Query.tagged"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AQuery:type%3AQuery.tagged",
+          "type:Query"
+        ],
+        "before": [
+          "contains:type%3AQuery:type%3AQuery.tagged",
+          "type:Query"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Query.tagged",
+      "status": "modified",
+      "summary": "Compatible: Its deprecation reason changed."
+    },
+    {
+      "after": [
+        "type:Query.top"
+      ],
+      "before": [
+        "type:Query.top"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AQuery:type%3AQuery.top",
+          "type:Query"
+        ],
+        "before": [
+          "contains:type%3AQuery:type%3AQuery.top",
+          "type:Query"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Query.top",
+      "status": "modified",
+      "summary": "Breaking: Argument `limit` lost its default `10`, so it is now required; requests that leave it out fail."
+    },
+    {
+      "after": [
+        "type:Timestamped"
+      ],
+      "before": [
+        "type:Timestamped"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "type:Timestamped",
+      "status": "modified",
+      "summary": "Additive: Now implements `Node`."
+    },
+    {
+      "after": [
+        "type:Timestamped.id"
+      ],
+      "before": [],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3ATimestamped:type%3ATimestamped.id",
+          "type:Timestamped"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "type:Timestamped.id",
+      "status": "added",
+      "summary": "Additive: `id` was added."
+    },
+    {
+      "after": [],
+      "before": [
+        "type:Visibility.INTERNAL"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [],
+        "before": [
+          "contains:type%3AVisibility:type%3AVisibility.INTERNAL",
+          "type:Visibility"
+        ]
+      },
+      "correspondence": "none",
+      "id": "type:Visibility.INTERNAL",
+      "status": "removed",
+      "summary": "Breaking: `INTERNAL` was removed from `Visibility`."
+    },
+    {
+      "after": [
+        "contains:type%3AChanges:type%3AChanges.publish"
+      ],
+      "before": [],
+      "collection": "relationships",
+      "context": {
+        "after": [
+          "type:Changes",
+          "type:Changes.publish"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "contains:type%3AChanges:type%3AChanges.publish",
+      "status": "added"
+    },
+    {
+      "after": [],
+      "before": [
+        "contains:type%3AMutation:type%3AMutation.publish"
+      ],
+      "collection": "relationships",
+      "context": {
+        "after": [],
+        "before": [
+          "type:Mutation",
+          "type:Mutation.publish"
+        ]
+      },
+      "correspondence": "none",
+      "id": "contains:type%3AMutation:type%3AMutation.publish",
+      "status": "removed"
+    },
+    {
+      "after": [
+        "contains:type%3APostInput:type%3APostInput.draft"
+      ],
+      "before": [],
+      "collection": "relationships",
+      "context": {
+        "after": [
+          "type:PostInput",
+          "type:PostInput.draft"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "contains:type%3APostInput:type%3APostInput.draft",
+      "status": "added"
+    },
+    {
+      "after": [],
+      "before": [
+        "contains:type%3APostInput:type%3APostInput.excerpt"
+      ],
+      "collection": "relationships",
+      "context": {
+        "after": [],
+        "before": [
+          "type:PostInput",
+          "type:PostInput.excerpt"
+        ]
+      },
+      "correspondence": "none",
+      "id": "contains:type%3APostInput:type%3APostInput.excerpt",
+      "status": "removed"
+    },
+    {
+      "after": [],
+      "before": [
+        "contains:type%3AQuery:type%3AQuery.legacyFeed"
+      ],
+      "collection": "relationships",
+      "context": {
+        "after": [],
+        "before": [
+          "type:Query",
+          "type:Query.legacyFeed"
+        ]
+      },
+      "correspondence": "none",
+      "id": "contains:type%3AQuery:type%3AQuery.legacyFeed",
+      "status": "removed"
+    },
+    {
+      "after": [
+        "contains:type%3ATimestamped:type%3ATimestamped.id"
+      ],
+      "before": [],
+      "collection": "relationships",
+      "context": {
+        "after": [
+          "type:Timestamped",
+          "type:Timestamped.id"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "contains:type%3ATimestamped:type%3ATimestamped.id",
+      "status": "added"
+    },
+    {
+      "after": [],
+      "before": [
+        "contains:type%3AVisibility:type%3AVisibility.INTERNAL"
+      ],
+      "collection": "relationships",
+      "context": {
+        "after": [],
+        "before": [
+          "type:Visibility",
+          "type:Visibility.INTERNAL"
+        ]
+      },
+      "correspondence": "none",
+      "id": "contains:type%3AVisibility:type%3AVisibility.INTERNAL",
+      "status": "removed"
+    }
+  ],
+  "metadata": {
+    "compatibility": {
+      "changes": {
+        "directive:audit": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "Became repeatable",
+              "rule": "directive-repeatable-added"
+            }
+          ],
+          "level": "additive",
+          "reason": "Became repeatable"
+        },
+        "directive:cost": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "Optional argument `max` was added",
+              "rule": "optional-directive-arg-added"
+            },
+            {
+              "level": "breaking",
+              "reason": "Is no longer repeatable; places that apply it more than once fail",
+              "rule": "DIRECTIVE_REPEATABLE_REMOVED"
+            },
+            {
+              "level": "breaking",
+              "reason": "Can no longer be used on `OBJECT`",
+              "rule": "DIRECTIVE_LOCATION_REMOVED"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Is no longer repeatable; places that apply it more than once fail; Can no longer be used on `OBJECT`"
+        },
+        "directive:legacy": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "`@legacy` was removed",
+              "rule": "DIRECTIVE_REMOVED"
+            }
+          ],
+          "level": "breaking",
+          "reason": "`@legacy` was removed"
+        },
+        "directive:rate": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Argument `burst`'s default changed from `10` to none; requests that leave it out get the new one",
+              "rule": "ARG_DEFAULT_VALUE_CHANGE"
+            },
+            {
+              "level": "breaking",
+              "reason": "Argument `per` lost its default `60`, so it is now required; requests that leave it out fail",
+              "rule": "default-removed"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Argument `per` lost its default `60`, so it is now required; requests that leave it out fail"
+        },
+        "directive:trace": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "Can now be used on `OBJECT`",
+              "rule": "directive-location-added"
+            }
+          ],
+          "level": "additive",
+          "reason": "Can now be used on `OBJECT`"
+        },
+        "schema": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Its mutation root type changed from `Mutation` to `Changes`",
+              "rule": "root-changed"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Its mutation root type changed from `Mutation` to `Changes`"
+        },
+        "type:Attachment": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "`Video` was removed from the union; fragments on it no longer match",
+              "rule": "TYPE_REMOVED_FROM_UNION"
+            }
+          ],
+          "level": "breaking",
+          "reason": "`Video` was removed from the union; fragments on it no longer match"
+        },
+        "type:Author": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Changed from `object` to `interface`",
+              "rule": "TYPE_CHANGED_KIND"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Changed from `object` to `interface`"
+        },
+        "type:Changes": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "`Changes` was added",
+              "rule": "added"
+            }
+          ],
+          "level": "additive",
+          "reason": "`Changes` was added"
+        },
+        "type:Changes.publish": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "`publish` was added",
+              "rule": "added"
+            }
+          ],
+          "level": "additive",
+          "reason": "`publish` was added"
+        },
+        "type:Date": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Its directives changed from none to `@specifiedBy(url: \"https://example.com/date\")`; the rules don't know what they mean",
+              "rule": "directives"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Its directives changed from none to `@specifiedBy(url: \"https://example.com/date\")`; the rules don't know what they mean"
+        },
+        "type:Image": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Its directives changed from `@tag(name: \"media\") (name: \"public\")` to `@tag(name: \"media\") (name: \"partner\")`; the rules don't know what they mean",
+              "rule": "directives"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Its directives changed from `@tag(name: \"media\") (name: \"public\")` to `@tag(name: \"media\") (name: \"partner\")`; the rules don't know what they mean"
+        },
+        "type:Image.url": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Only its arguments' descriptions changed",
+              "rule": "description"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Only its arguments' descriptions changed"
+        },
+        "type:Media": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Only the presentation of the signature changed",
+              "rule": "presentation"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Only the presentation of the signature changed"
+        },
+        "type:Mutation": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "`Mutation` was removed",
+              "rule": "TYPE_REMOVED"
+            }
+          ],
+          "level": "breaking",
+          "reason": "`Mutation` was removed"
+        },
+        "type:Mutation.publish": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "`publish` was removed with `Mutation`",
+              "rule": "FIELD_REMOVED"
+            }
+          ],
+          "level": "breaking",
+          "reason": "`publish` was removed with `Mutation`"
+        },
+        "type:Post": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "No longer implements `Timestamped`; fragments on it no longer match",
+              "rule": "IMPLEMENTED_INTERFACE_REMOVED"
+            }
+          ],
+          "level": "breaking",
+          "reason": "No longer implements `Timestamped`; fragments on it no longer match"
+        },
+        "type:Post.author": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Its type narrowed from `Author` to `Author!`",
+              "rule": "FIELD_CHANGED_KIND"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Its type narrowed from `Author` to `Author!`"
+        },
+        "type:Post.labels": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Its type narrowed from `[String!]` to `[String!]!`",
+              "rule": "FIELD_CHANGED_KIND"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Its type narrowed from `[String!]` to `[String!]!`"
+        },
+        "type:Post.likes": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Its type changed from `Int` to `Float`",
+              "rule": "FIELD_CHANGED_KIND"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Its type changed from `Int` to `Float`"
+        },
+        "type:Post.score": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Its type changed from `Int` to `Float`",
+              "rule": "FIELD_CHANGED_KIND"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Its type changed from `Int` to `Float`"
+        },
+        "type:Post.summary": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Is no longer deprecated",
+              "rule": "deprecated"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Is no longer deprecated"
+        },
+        "type:Post.title": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Its type changed from `String!` to `String`",
+              "rule": "FIELD_CHANGED_KIND"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Its type changed from `String!` to `String`"
+        },
+        "type:Post.views": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Its deprecation reason changed",
+              "rule": "deprecated"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Its deprecation reason changed"
+        },
+        "type:PostInput.body": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Its type widened from `String!` to `String`",
+              "rule": "FIELD_CHANGED_KIND"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Its type widened from `String!` to `String`"
+        },
+        "type:PostInput.draft": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "Optional input field `draft` was added to `PostInput`",
+              "rule": "OPTIONAL_INPUT_FIELD_ADDED"
+            }
+          ],
+          "level": "additive",
+          "reason": "Optional input field `draft` was added to `PostInput`"
+        },
+        "type:PostInput.excerpt": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "`excerpt` was removed from `PostInput`",
+              "rule": "FIELD_REMOVED"
+            }
+          ],
+          "level": "breaking",
+          "reason": "`excerpt` was removed from `PostInput`"
+        },
+        "type:PostInput.pinned": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Its default changed from `false` to none; requests that leave it out get the new one",
+              "rule": "input-field-default-changed"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Its default changed from `false` to none; requests that leave it out get the new one"
+        },
+        "type:PostInput.priority": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "It lost its default `0`, so it is now required; requests that leave it out fail",
+              "rule": "default-removed"
+            }
+          ],
+          "level": "breaking",
+          "reason": "It lost its default `0`, so it is now required; requests that leave it out fail"
+        },
+        "type:PostInput.tags": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Its type widened from `[String!]` to `[String]`",
+              "rule": "FIELD_CHANGED_KIND"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Its type widened from `[String!]` to `[String]`"
+        },
+        "type:PostInput.title": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Only its description changed",
+              "rule": "description"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Only its description changed"
+        },
+        "type:PostInput.topics": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Its type widened from `[String!]!` to `[String]!`",
+              "rule": "FIELD_CHANGED_KIND"
+            },
+            {
+              "level": "breaking",
+              "reason": "It lost its default `[]`, so it is now required; requests that leave it out fail",
+              "rule": "default-removed"
+            }
+          ],
+          "level": "breaking",
+          "reason": "It lost its default `[]`, so it is now required; requests that leave it out fail"
+        },
+        "type:PostInput.visibility": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Its default changed from `PUBLIC` to `PRIVATE`; requests that leave it out get the new one",
+              "rule": "input-field-default-changed"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Its default changed from `PUBLIC` to `PRIVATE`; requests that leave it out get the new one"
+        },
+        "type:Query.byIds": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Argument `ids`'s type widened from `[Int!]!` to `[Int]!`",
+              "rule": "ARG_CHANGED_KIND"
+            },
+            {
+              "level": "breaking",
+              "reason": "Argument `ids` lost its default `[]`, so it is now required; requests that leave it out fail",
+              "rule": "default-removed"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Argument `ids` lost its default `[]`, so it is now required; requests that leave it out fail"
+        },
+        "type:Query.feed": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Its type narrowed from `[Post]` to `[Post!]`",
+              "rule": "FIELD_CHANGED_KIND"
+            },
+            {
+              "level": "compatible",
+              "reason": "Argument `first`'s type widened from `Int!` to `Int`",
+              "rule": "ARG_CHANGED_KIND"
+            },
+            {
+              "level": "breaking",
+              "reason": "Argument `tag`'s type changed from `String` to `[String!]`",
+              "rule": "ARG_CHANGED_KIND"
+            },
+            {
+              "level": "compatible",
+              "reason": "Argument `sort` was deprecated",
+              "rule": "deprecated"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Argument `tag`'s type changed from `String` to `[String!]`"
+        },
+        "type:Query.legacyFeed": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "`legacyFeed` was removed from `Query`, after it was deprecated",
+              "rule": "FIELD_REMOVED"
+            }
+          ],
+          "level": "breaking",
+          "reason": "`legacyFeed` was removed from `Query`, after it was deprecated"
+        },
+        "type:Query.marked": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Is no longer deprecated",
+              "rule": "deprecated"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Is no longer deprecated"
+        },
+        "type:Query.mixed": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Only the presentation of the signature changed",
+              "rule": "presentation"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Only the presentation of the signature changed"
+        },
+        "type:Query.oldest": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Was deprecated",
+              "rule": "deprecated"
+            },
+            {
+              "level": "unknown",
+              "reason": "Its directives changed from `@legacy` to none; the rules don't know what they mean",
+              "rule": "directives"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Its directives changed from `@legacy` to none; the rules don't know what they mean"
+        },
+        "type:Query.post": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Its directives changed from `@cost(weight: 1)` to `@cost(weight: 2)`; the rules don't know what they mean",
+              "rule": "directives"
+            },
+            {
+              "level": "compatible",
+              "reason": "Argument `draft` is no longer deprecated",
+              "rule": "deprecated"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Its directives changed from `@cost(weight: 1)` to `@cost(weight: 2)`; the rules don't know what they mean"
+        },
+        "type:Query.recent": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Argument `limit`'s default changed from `5` to none; requests that leave it out get the new one",
+              "rule": "ARG_DEFAULT_VALUE_CHANGE"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Argument `limit`'s default changed from `5` to none; requests that leave it out get the new one"
+        },
+        "type:Query.search": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Argument `text`'s type changed from `String` to `String!`",
+              "rule": "ARG_CHANGED_KIND"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Argument `text`'s type changed from `String` to `String!`"
+        },
+        "type:Query.steps": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Its directives are applied in another order; the rules don't know what that means",
+              "rule": "directives"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Its directives are applied in another order; the rules don't know what that means"
+        },
+        "type:Query.stream": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Its directives are applied in another order; the rules don't know what that means",
+              "rule": "directives"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Its directives are applied in another order; the rules don't know what that means"
+        },
+        "type:Query.tagged": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Its deprecation reason changed",
+              "rule": "deprecated"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Its deprecation reason changed"
+        },
+        "type:Query.top": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Argument `limit` lost its default `10`, so it is now required; requests that leave it out fail",
+              "rule": "default-removed"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Argument `limit` lost its default `10`, so it is now required; requests that leave it out fail"
+        },
+        "type:Timestamped": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "Now implements `Node`",
+              "rule": "IMPLEMENTED_INTERFACE_ADDED"
+            }
+          ],
+          "level": "additive",
+          "reason": "Now implements `Node`"
+        },
+        "type:Timestamped.id": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "`id` was added",
+              "rule": "added"
+            }
+          ],
+          "level": "additive",
+          "reason": "`id` was added"
+        },
+        "type:Visibility.INTERNAL": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "`INTERNAL` was removed from `Visibility`",
+              "rule": "VALUE_REMOVED_FROM_ENUM"
+            }
+          ],
+          "level": "breaking",
+          "reason": "`INTERNAL` was removed from `Visibility`"
+        }
+      },
+      "counts": {
+        "additive": 7,
+        "breaking": 21,
+        "compatible": 12,
+        "unknown": 9
+      },
+      "ecosystem": "graphql",
+      "notices": [],
+      "rules": "graphql-js findBreakingChanges, reproduced",
+      "version": 0
+    }
+  },
+  "order": {
+    "reverse": "mirror"
+  },
+  "protocolVersion": 0,
+  "steps": [
+    {
+      "changes": [
+        "type:PostInput.excerpt",
+        "type:Query.legacyFeed",
+        "type:Visibility.INTERNAL",
+        "contains:type%3APostInput:type%3APostInput.excerpt",
+        "contains:type%3AQuery:type%3AQuery.legacyFeed",
+        "contains:type%3AVisibility:type%3AVisibility.INTERNAL"
+      ],
+      "kind": "remove"
+    },
+    {
+      "changes": [
+        "directive:legacy",
+        "type:Mutation",
+        "type:Mutation.publish",
+        "contains:type%3AMutation:type%3AMutation.publish"
+      ],
+      "kind": "remove"
+    },
+    {
+      "changes": [
+        "directive:audit",
+        "directive:cost",
+        "directive:rate",
+        "directive:trace",
+        "schema",
+        "type:Attachment",
+        "type:Author",
+        "type:Date",
+        "type:Image",
+        "type:Image.url",
+        "type:Media",
+        "type:Post",
+        "type:Post.author",
+        "type:Post.labels",
+        "type:Post.likes",
+        "type:Post.score",
+        "type:Post.summary",
+        "type:Post.title",
+        "type:Post.views",
+        "type:PostInput.body",
+        "type:PostInput.pinned",
+        "type:PostInput.priority",
+        "type:PostInput.tags",
+        "type:PostInput.title",
+        "type:PostInput.topics",
+        "type:PostInput.visibility",
+        "type:Query.byIds",
+        "type:Query.feed",
+        "type:Query.marked",
+        "type:Query.mixed",
+        "type:Query.oldest",
+        "type:Query.post",
+        "type:Query.recent",
+        "type:Query.search",
+        "type:Query.steps",
+        "type:Query.stream",
+        "type:Query.tagged",
+        "type:Query.top",
+        "type:Timestamped"
+      ],
+      "kind": "restructure"
+    },
+    {
+      "changes": [
+        "type:Changes",
+        "type:Changes.publish",
+        "contains:type%3AChanges:type%3AChanges.publish"
+      ],
+      "kind": "add"
+    },
+    {
+      "changes": [
+        "type:PostInput.draft",
+        "type:Timestamped.id",
+        "contains:type%3APostInput:type%3APostInput.draft",
+        "contains:type%3ATimestamped:type%3ATimestamped.id"
+      ],
+      "kind": "add"
+    }
+  ]
+}

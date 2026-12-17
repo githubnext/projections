@@ -43,14 +43,21 @@ pub const PRIMARY_KEY: &str = "primary-key"
 
 A constraint's `type` for a primary key.
 
+### `DEFAULT_SCHEMA`
+
+```rust
+pub const DEFAULT_SCHEMA: &str = "graph/v0"
+```
+
+The domain schema an extraction declares unless it names another: the general one.
+
 ### `DEFAULT_STDOUT`
 
 ```rust
 pub const DEFAULT_STDOUT: usize = _
 ```
 
-What a tool may write to stdout unless the definition's
-`execution.maxOutputBytes` raises it: what the extractor itself may write.
+What a tool may write to stdout unless the definition's `execution.maxOutputBytes` raises it: what the extractor itself may write.
 
 ### `EXTRACTOR_CACHE`
 
@@ -64,7 +71,7 @@ The variable naming a custom extractor's own cache directory for its projection,
 ### `MAX_BASIS_PART_BYTES`
 
 ```rust
-pub const MAX_BASIS_PART_BYTES: usize = projections_engine::volatility::MAX_BASIS_PART_BYTES
+pub const MAX_BASIS_PART_BYTES: usize = 256
 ```
 
 The longest value of one basis part, in UTF-8 bytes.
@@ -72,10 +79,10 @@ The longest value of one basis part, in UTF-8 bytes.
 ### `MAX_BASIS_PARTS`
 
 ```rust
-pub const MAX_BASIS_PARTS: usize = projections_engine::volatility::MAX_BASIS_PARTS
+pub const MAX_BASIS_PARTS: usize = 16
 ```
 
-The most named parts one basis may have.
+The most named parts one generated value's basis may have.
 
 ### `MAX_REQUEST_BYTES`
 
@@ -96,11 +103,10 @@ How much of a tool's stderr is kept: its end, as a build's warnings can run far 
 ### `MAX_STDOUT`
 
 ```rust
-pub const MAX_STDOUT: usize = projections_engine::MAX_EXTRACTION_BYTES
+pub const MAX_STDOUT: usize = _
 ```
 
-The most a tool may write to stdout: the Engine's extraction limit, the most
-`execution.maxOutputBytes` may allow.
+The most a tool may write to stdout: the Engine's extraction limit, the most `execution.maxOutputBytes` may allow.
 
 ### `MAX_UPSTREAM_BYTES`
 
@@ -108,8 +114,7 @@ The most a tool may write to stdout: the Engine's extraction limit, the most
 pub const MAX_UPSTREAM_BYTES: usize = _
 ```
 
-Room for upstream extractions: up to eight, together twice the 128 MiB the
-largest extractor output may be.
+Room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be.
 
 ### `MAX_WARNINGS`
 
@@ -118,6 +123,14 @@ pub const MAX_WARNINGS: usize = 20
 ```
 
 The most warnings one extraction reports; the rest are dropped.
+
+### `PROTOCOL_VERSION`
+
+```rust
+pub const PROTOCOL_VERSION: usize = 0
+```
+
+The extractor protocol's version, of requests and extractions.
 
 ### `TOOLCHAIN_CACHES`
 

@@ -1,0 +1,103 @@
+{
+  "protocolVersion": 0,
+  "schema": "api/v0",
+  "metadata": {
+    "ecosystem": "graphql"
+  },
+  "entities": [
+    {
+      "id": "schema",
+      "kind": "schema",
+      "label": "schema",
+      "data": {
+        "signature": "schema { query: Query }",
+        "contract": {
+          "declaration": "module",
+          "visibility": "public",
+          "term": "schema",
+          "native": {
+            "roots": {
+              "query": "Query"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "schema:admin",
+      "kind": "schema",
+      "label": "admin",
+      "data": {
+        "signature": "schema",
+        "contract": {
+          "declaration": "module",
+          "visibility": "public",
+          "term": "schema",
+          "native": {
+            "roots": "Query"
+          }
+        }
+      }
+    },
+    {
+      "id": "schema:old",
+      "kind": "schema",
+      "label": "old",
+      "data": {
+        "signature": "schema { query: Old }",
+        "contract": {
+          "declaration": "module",
+          "visibility": "public",
+          "term": "schema",
+          "native": {
+            "roots": {
+              "query": "Old"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "type:Result",
+      "kind": "union",
+      "label": "Result",
+      "data": {
+        "signature": "union Result = A | B",
+        "contract": {
+          "declaration": "union",
+          "visibility": "public",
+          "term": "union",
+          "type": {
+            "text": "A | B",
+            "union": [
+              {
+                "text": "A"
+              },
+              {
+                "text": "B"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "directive:tag",
+      "kind": "directive",
+      "label": "@tag",
+      "data": {
+        "signature": "@tag on OBJECT",
+        "contract": {
+          "declaration": "macro",
+          "visibility": "public",
+          "term": "directive",
+          "native": {
+            "repeatable": false,
+            "locations": "OBJECT"
+          }
+        }
+      }
+    }
+  ],
+  "relationships": []
+}

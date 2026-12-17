@@ -1,0 +1,37 @@
+"""
+The storefront's public API.
+"""
+schema {
+  query: Query
+  mutation: Mutation
+}
+
+"Only callers with at least this role may read it."
+directive @auth(requires: Role = CUSTOMER) on OBJECT | INTERFACE | FIELD_DEFINITION
+
+"A date and time, as an ISO 8601 string."
+scalar DateTime @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc3339")
+
+enum Role {
+  CUSTOMER
+  STAFF
+  ADMIN
+}
+
+interface Node {
+  id: ID!
+}
+
+type Query {
+  node(id: ID!): Node
+  product(id: ID!): Product
+  products(first: Int = 25, after: String, categoryId: ID): ProductConnection!
+  search(text: String!, limit: Int!): [SearchResult!]!
+  viewer: Customer @auth
+}
+
+type Mutation {
+  addToCart(productId: ID!, quantity: Int = 1): Cart! @auth
+  checkout(input: CheckoutInput!): Order! @auth
+  cancelOrder(id: ID!): Order! @auth
+}

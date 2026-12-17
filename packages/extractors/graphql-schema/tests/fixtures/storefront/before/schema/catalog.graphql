@@ -1,0 +1,32 @@
+type Product implements Node {
+  id: ID!
+  name: String!
+  "The price, in cents."
+  price: Int!
+  description: String
+  category: String
+  inStock: Boolean!
+}
+
+type ProductConnection {
+  edges: [ProductEdge!]!
+  pageInfo: PageInfo!
+}
+
+type ProductEdge {
+  cursor: String!
+  node: Product!
+}
+
+type PageInfo {
+  hasNextPage: Boolean!
+  endCursor: String
+}
+
+type Category implements Node {
+  id: ID!
+  name: String!
+  products(first: Int = 20, after: String): ProductConnection!
+}
+
+union SearchResult = Product | Category

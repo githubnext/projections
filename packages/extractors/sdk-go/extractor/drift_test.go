@@ -4,15 +4,15 @@ import (
 	"encoding/json"
 	"os"
 	"reflect"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 )
 
-// These tests hold the package to the sources the other SDKs and the Engine share, so it can't drift from them. They
-// read the repository around the module and are skipped where it isn't there, as in the module cache.
+// These tests hold the package's types to the published schemas, so it can't drift from them. They read the repository
+// around the module and are skipped where it isn't there, as in the module cache. Its constants and messages are
+// generated from the SDK contract (contract.go), as the other SDKs' are.
 const packages = "../../../"
 
 func source(t *testing.T, path string) string {
@@ -25,36 +25,6 @@ func source(t *testing.T, path string) string {
 		t.Fatal(err)
 	}
 	return string(text)
-}
-
-// constant is the value a source assigns to name, as written: `NAME = 16` in Go, `const NAME = 16` in TypeScript or
-// `pub const NAME: usize = 16;` in Rust.
-func constant(t *testing.T, path, name string) string {
-	t.Helper()
-	pattern := regexp.MustCompile(`\b` + name + `\b(?::\s*\w+)?\s*=\s*([^;\n]+)`)
-	match := pattern.FindStringSubmatch(source(t, path))
-	if match == nil {
-		t.Fatalf("%s no longer assigns %s", path, name)
-	}
-	return strings.Trim(strings.TrimSpace(match[1]), `'"`)
-}
-
-func TestConstantsMatchTheOtherSDKsAndTheEngine(t *testing.T) {
-	for _, check := range []struct {
-		path, name string
-		want       string
-	}{
-		{"sdk/src/extractor/result.ts", "PROTOCOL_VERSION", strconv.Itoa(ProtocolVersion)},
-		{"sdk/src/extractor/result.ts", "DEFAULT_SCHEMA", DefaultSchema},
-		{"sdk/src/extractor.ts", "MAX_BASIS_PARTS", strconv.Itoa(MaxBasisParts)},
-		{"sdk/src/extractor.ts", "MAX_BASIS_PART_BYTES", strconv.Itoa(MaxBasisPartBytes)},
-		{"engine/src/volatility/mod.rs", "MAX_BASIS_PARTS", strconv.Itoa(MaxBasisParts)},
-		{"engine/src/volatility/mod.rs", "MAX_BASIS_PART_BYTES", strconv.Itoa(MaxBasisPartBytes)},
-	} {
-		if got := constant(t, check.path, check.name); got != check.want {
-			t.Errorf("%s has %s = %s; this package has %s", check.path, check.name, got, check.want)
-		}
-	}
 }
 
 type schema struct {

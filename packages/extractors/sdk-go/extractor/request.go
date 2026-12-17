@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -118,8 +119,7 @@ type ExtractorCache struct {
 func ReadRequest(r io.Reader) (*Request, error) {
 	if file, ok := r.(*os.File); ok {
 		if info, err := file.Stat(); err == nil && info.Mode()&os.ModeCharDevice != 0 {
-			return nil, errors.New("No extractor request on stdin. Projections sends one when it runs this extractor " +
-				"(projections show -p <id> --trust); to run it by hand, pipe a request in")
+			return nil, errors.New(say(messageNoRequest))
 		}
 	}
 	text, err := io.ReadAll(r)
@@ -134,20 +134,18 @@ func ReadRequest(r io.Reader) (*Request, error) {
 		err = errors.New("more than one JSON value")
 	}
 	if err != nil {
-		return nil, fmt.Errorf("The extractor request on stdin is not JSON: %w", err)
+		return nil, sayWrapping(messageRequestNotJson, err)
 	}
 	object, ok := value.(map[string]any)
 	if !ok {
-		return nil, errors.New("The extractor request on stdin is not a JSON object")
+		return nil, errors.New(say(messageRequestNotObject))
 	}
 	version, present := object["protocolVersion"]
 	if number, isNumber := version.(json.Number); !isNumber || !isZero(number) {
-		described := "no protocolVersion"
-		if present {
-			described = "protocolVersion " + quoted(version)
+		if !present {
+			return nil, errors.New(say(messageRequestNoProtocolVersion, "protocolVersion", strconv.Itoa(ProtocolVersion)))
 		}
-		return nil, fmt.Errorf("The extractor request has %s; this module speaks %d. Use the module of the Projections "+
-			"that runs the extractor", described, ProtocolVersion)
+		return nil, errors.New(say(messageRequestProtocolVersion, "version", quoted(version), "protocolVersion", strconv.Itoa(ProtocolVersion)))
 	}
 	var request Request
 	if err := decodeNumbers(text, &request); err != nil {
@@ -170,7 +168,7 @@ func (r *Request) Project() string {
 // none, which is an error.
 func (r *Request) RepositoryRoot() (string, error) {
 	if r.Repository.Root == "" {
-		return "", errors.New("This request has no repository.root, so the extractor can't read the examined revision")
+		return "", errors.New(say(messageNoRoot))
 	}
 	return r.Repository.Root, nil
 }

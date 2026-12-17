@@ -1,5 +1,6 @@
 // Two direct routes into one card that cross, swapped with their trunks.
 import type {RoutingContext, Segment} from './context.js'
+import {replan} from './segment.js'
 import {build} from './build.js'
 import {runAt} from './runs.js'
 import {drawnDifferently, sameTrunk, spansOverlap} from './keys.js'
@@ -44,8 +45,8 @@ export function swapTrunks(ctx: RoutingContext, a: Segment, b: Segment): boolean
   const hiddenBefore = hidden(ctx, moving)
   const saved = moving.map(segment => segment.run)
   const [ra, rb] = [runAt(ctx, a), runAt(ctx, b)]
-  for (const segment of trunkA) segment.run = rb - along(segment.start)
-  for (const segment of trunkB) segment.run = ra - along(segment.start)
+  for (const segment of trunkA) replan(segment, {run: rb - along(segment.start)})
+  for (const segment of trunkB) replan(segment, {run: ra - along(segment.start)})
   moving.forEach(segment => build(ctx, segment))
   const swapped = accepts(
     acceptance.trunkSwap,
@@ -54,8 +55,7 @@ export function swapTrunks(ctx: RoutingContext, a: Segment, b: Segment): boolean
   )
   if (swapped) return true
   moving.forEach((segment, index) => {
-    if (saved[index] === undefined) delete segment.run
-    else segment.run = saved[index]
+    replan(segment, {run: saved[index]})
     build(ctx, segment)
   })
   return false

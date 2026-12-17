@@ -4,7 +4,7 @@
 // `projections compare --trust`. Requires the CLI (`cargo build -p projections-cli`),
 // the built comparator module and the ecosystem's toolchain.
 //
-//   node packages/renderers/api/scripts/fixtures.mjs dotnet typescript rust go
+//   node packages/renderers/api/scripts/fixtures.mjs dotnet typescript rust go graphql
 import {spawnSync} from 'node:child_process'
 import {cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
@@ -41,6 +41,12 @@ const ecosystems = {
     extractor: 'go-public-api',
     inputs: {},
     environment: ['HOME', 'GOCACHE', 'GOMODCACHE'],
+  },
+  graphql: {
+    source: 'packages/extractors/graphql-schema/tests/fixtures/storefront',
+    extractor: 'graphql-schema',
+    inputs: {paths: ['schema/*.graphql']},
+    environment: [],
   },
 }
 

@@ -1,5 +1,6 @@
 // Counting crossings while bundles of runs take their tracks (see `separateBundles`), within the pass's polish budget.
 import {polylineCrossings} from '../../routes/crossings.js'
+import type {CrossingMeter} from '../../routes/crossing-work.js'
 import {sampleSpline, type Spline} from '../../splines.js'
 import type {Point} from '../../edge-arrows.js'
 import {bundleCrossingCell, bundleCrossingRadius, bundleSampleSpacing} from '../../constants.js'
@@ -22,15 +23,15 @@ function sampled(route: Spline): {points: Point[]; box: readonly [number, number
   return value
 }
 
-/** Where two routes cross, away from `shared` points (see `polylineCrossings`), kept while both live. */
-function crossingsBetween(a: Spline, b: Spline, shared: readonly Point[]): Point[] {
+/** Where two routes cross, away from `shared` points (see `polylineCrossings`), kept while both live: work counted on `meter`. */
+function crossingsBetween(a: Spline, b: Spline, shared: readonly Point[], meter: CrossingMeter): Point[] {
   let pairs = crossingsOf.get(a)
   if (!pairs) crossingsOf.set(a, (pairs = new WeakMap<Spline, Map<string, Point[]>>()))
   let answers = pairs.get(b)
   if (!answers) pairs.set(b, (answers = new Map<string, Point[]>()))
   const key = shared.map(point => `${point.x},${point.y}`).join(';')
   let found = answers.get(key)
-  if (!found) answers.set(key, (found = polylineCrossings(sampled(a).points, sampled(b).points, shared, bundleCrossingRadius)))
+  if (!found) answers.set(key, (found = polylineCrossings(sampled(a).points, sampled(b).points, shared, bundleCrossingRadius, meter)))
   return found
 }
 
@@ -54,7 +55,7 @@ export function bundleCrossings(ctx: RoutingContext, order: readonly Segment[][]
           if (p[1] < q[0] || q[1] < p[0] || p[3] < q[2] || q[3] < p[2]) continue
           const [from, to] = [a.segment.from === b.segment.from, a.segment.to === b.segment.to]
           const ends = [a.segment.end, b.segment.end].filter((point): point is Point => point !== undefined)
-          const found = crossingsBetween(a.route, b.route, [...(from ? [a.segment.start] : []), ...(to ? ends : [])])
+          const found = crossingsBetween(a.route, b.route, [...(from ? [a.segment.start] : []), ...(to ? ends : [])], ctx.state.meter)
           if (found.length && (to || from)) converging++
           for (const point of found) places.add(`${Math.round(point.x / bundleCrossingCell)},${Math.round(point.y / bundleCrossingCell)}`)
         }
@@ -86,7 +87,7 @@ export function relatedCrossings(ctx: RoutingContext, all: readonly Segment[], g
         const ignored = [end, other.end, ...(other.from === segment.from ? [segment.start] : [])].filter(
           (point): point is Point => point !== undefined,
         )
-        if (ctx.quickCross(route, theirs, ignored, bundleCrossingRadius)) count++
+        if (ctx.state.quickCross(route, theirs, ignored, bundleCrossingRadius)) count++
       }
     }
     return count

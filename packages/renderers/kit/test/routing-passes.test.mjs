@@ -5,7 +5,7 @@ import {passes} from '../dist/layout/routing/pipeline.js'
 import {runAt} from '../dist/layout/routing/runs.js'
 import {replan} from '../dist/layout/routing/segment.js'
 import {courseIndex} from '../dist/routes/courses.js'
-import {routesCross} from '../dist/routes/crossings.js'
+import {routesCross} from '../dist/routes/crossings-public.js'
 import {trackSpacing} from '../dist/index.js'
 import {explorePasses, routingInput, segmentOf, stateBefore} from './routing-states.mjs'
 

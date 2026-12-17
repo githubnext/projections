@@ -90,7 +90,7 @@ export function swapCrossingTrunks(geometry: RoutingGeometry, state: RoutingStat
       for (let j = i + 1; j < list.length; j++) {
         if (!ctx.state.polishing()) return state
         const [a, b] = [list[i]!, list[j]!]
-        if (a.band && b.band && ctx.quickCross(a.route!, b.route!, [a.end!, b.end!], sharedEndRadius.other)) swapTrunks(ctx, a, b)
+        if (a.band && b.band && ctx.state.quickCross(a.route!, b.route!, [a.end!, b.end!], sharedEndRadius.other)) swapTrunks(ctx, a, b)
       }
     }
   }

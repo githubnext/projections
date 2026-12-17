@@ -43,6 +43,9 @@ function tablePage() {
   return page
 }
 
+/** A layout unit, the finest step an engine lays boxes out in (WebKit and Blink: 1/64 CSS px). */
+const layoutUnit = 1 / 64
+
 /** The tallest holder the centred-pixels check measures a centred box in, CSS px (its `wholePixelLargest`). */
 const centredRoom = 48
 
@@ -855,7 +858,10 @@ test("columns that share a width are as wide as each other, centred columns cent
     // One width, though "Version" is a longer heading than "Files" and versions longer than counts: one track each (a
     // row's right edge is drawn inside its last track, so its cells there are that much narrower).
     const tracks = await target.locator('.pk-table').evaluate(table => getComputedStyle(table).gridTemplateColumns.split(' '))
-    expect(tracks[1], JSON.stringify(mode)).toBe(tracks[2])
+    // WebKit splits the shared width in whole layout units (1/64 px), so the tracks may differ by one.
+    expect(Math.abs(Number.parseFloat(tracks[1] ?? '') - Number.parseFloat(tracks[2] ?? '')), JSON.stringify(mode)).toBeLessThan(
+      layoutUnit * 2,
+    )
     for (const [index, cell] of version.entries()) {
       expect(Math.abs(cell.width - (files[index]?.width ?? 0)), JSON.stringify(mode)).toBeLessThan(1.02)
     }
@@ -972,7 +978,7 @@ test('columns that share a width stay as wide as each other in a frame too narro
     bare: true,
   } satisfies TableMode)
   const wide = await target.locator('.pk-table').evaluate(table => getComputedStyle(table).gridTemplateColumns.split(' '))
-  expect(wide[1]).toBe(wide[2])
+  expect(Math.abs(Number.parseFloat(wide[1] ?? '') - Number.parseFloat(wide[2] ?? ''))).toBeLessThan(layoutUnit * 2)
 })
 
 test("a tinted first column keeps the frame's left edge, as an untinted one draws it", async ({page: target}) => {

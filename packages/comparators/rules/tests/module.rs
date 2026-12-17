@@ -302,3 +302,36 @@ rules:
     // Only the structural entry points are reachable this way.
     assert!(module.structural("projections_compare", &input, &Limits::rules()).is_err());
 }
+
+/// Extractors evaluate hooks natively, with the interpreter linked in; the module gives the same results, and fails
+/// where they fail.
+#[test]
+fn hooks_give_the_same_results_natively_and_in_the_sandbox() {
+    use projections_comparator_rules::hook;
+    let module = ComparatorModule::load(&std::fs::read(build()).unwrap()).unwrap();
+    let field = json!({"name": "sessionToken", "dbName": "session_token", "optional": true,
+        "docs": ["The session's token.", "@retention 30"], "tags": {"retention": "30"}});
+    let hooks = [
+        "field.name.upperAscii()",
+        "has(field.tags.retention) ? int(field.tags.retention) : null",
+        "has(field.tags.pii) ? true : null",
+        "field.docs.filter(line, line.startsWith('@')).map(line, line.substring(1).split(' ')[0])",
+        "{'column': field.dbName, 'nullable': field.optional, 'share': 2.5 / 4.0}",
+        "match(field.name, {'id': 'key', 'sessionToken': 'secret'}, 'other')",
+        "prose.number(size(field.docs) * 12500)",
+        "int(field.name)",
+    ];
+    for source in hooks {
+        let input = json!({"source": source, "variables": {"field": field}});
+        let sandboxed = module
+            .structural(projections_comparator_runtime::RULES_HOOK_EXPORT, &input, &Limits::rules())
+            .map(Value::Object)
+            .unwrap_or_else(|error| json!({"error": error.to_string()}));
+        let native: Value = serde_json::from_slice(&hook(input.to_string().as_bytes())).unwrap();
+        match (&sandboxed.get("value"), &native.get("value")) {
+            (Some(sandboxed), Some(native)) => assert_eq!(sandboxed, native, "{source}"),
+            (None, None) => {}
+            _ => panic!("{source}: the module gave {sandboxed}, natively {native}"),
+        }
+    }
+}

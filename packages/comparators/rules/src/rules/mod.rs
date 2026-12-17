@@ -62,6 +62,34 @@ pub struct Reading {
     pub sites: Vec<Site>,
 }
 
+/// One CEL expression outside a rules file, such as an extractor's hook, compiled as a rules file's are: parsed, its
+/// macros expanded and its calls instrumented for cost. Its problems name `path`, where it is written.
+pub fn expression(source: &str, path: &str, env: &Env) -> Result<Expression, Failure> {
+    let document = Document {
+        value: serde_json::Value::String(source.to_owned()),
+        ..Default::default()
+    };
+    let mut reader = Reader {
+        env,
+        #[cfg(feature = "editing")]
+        tolerant: false,
+        #[cfg(feature = "editing")]
+        sites: Vec::new(),
+        source: Source { document: &document },
+        text: Arc::from(source),
+        errors: Vec::new(),
+        warnings: Vec::new(),
+        chains: 0,
+        params: Vec::new(),
+        coverage: None,
+    };
+    let expression = reader.compile(&document.value, path);
+    match expression {
+        Some(expression) if reader.errors.is_empty() => Ok(expression),
+        _ => Err(reader.errors),
+    }
+}
+
 impl Rules {
     pub fn parse(document: &Document, env: &Env) -> Result<Self, Failure> {
         let (rules, reader) = Rules::read_with(document, env, false, false);

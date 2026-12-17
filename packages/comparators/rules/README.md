@@ -48,7 +48,13 @@ and the equivalence results); the
   It links this crate with the `editing` feature and without `abi`.
 - [`src/module_abi.rs`](src/module_abi.rs), [`src/wasm.rs`](src/wasm.rs): The
   comparator module ABI (the default `abi` feature): `projections_compare`,
-  `projections_rules_inspect` and `projections_rules_cover`.
+  `projections_rules_inspect`, `projections_rules_cover` and
+  `projections_rules_hook`.
+- [`src/hooks.rs`](src/hooks.rs): Extractors' hooks, single expressions over one
+  item for a built-in's conventions, checked against what each kind of item sees
+  and run under the cost meter. Extractors link it natively, through the Rust
+  extractor SDK's `hooks` feature; `projections_rules_hook` and
+  `tests/module.rs` hold it to the module's results.
 - [`tests/`](tests): Agreement with every comparator the rules replaced (their
   recorded comparisons in [`tests/golden`](tests/golden)), the default
   comparator's order as rules, determinism, cost, the sandbox and regression

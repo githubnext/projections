@@ -69,3 +69,9 @@ test('each pass polishes within a budget of its own: one that overspends never s
   assert.equal(polishing.untangle, true)
   assert.equal(polishing.unhide, true)
 })
+
+test('the passes’ budgets, each counted for every run, come to the budget routing has outside the pipeline', async () => {
+  const {passPolishSamples, routePolishSamples} = await import('../dist/constants.js')
+  const total = pipeline.reduce((sum, step) => sum + ('pass' in step ? passPolishSamples[step.pass] : 0), 0)
+  assert.equal(total, routePolishSamples)
+})

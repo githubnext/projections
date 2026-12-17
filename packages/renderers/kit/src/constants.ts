@@ -56,6 +56,11 @@ export const passPolishSamples = {
   trunks: 15_000_000,
   unhide: 13_000_000,
 } as const
+/**
+ * Every pass's budget together, `separate`'s counted for each of its two runs: what a routing context has outside the
+ * pipeline, which gives each pass its own (`passPolishSamples`). The pipeline's test checks the two agree.
+ */
+export const routePolishSamples = 300_000_000
 
 /** Sample spacing, in layout units, of the routes `separateBundles` counts crossings of. */
 export const bundleSampleSpacing = 8

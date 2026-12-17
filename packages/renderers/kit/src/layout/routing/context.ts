@@ -2,7 +2,7 @@
 import type {Point} from '../../edge-arrows.js'
 import {polylinesCross} from '../../routes/crossings.js'
 import {crossingWork} from '../../routes/crossing-work.js'
-import {crossingSampleSpacing, positionTolerance, passPolishSamples, sharedEndRadius} from '../../constants.js'
+import {crossingSampleSpacing, positionTolerance, routePolishSamples, sharedEndRadius} from '../../constants.js'
 import {sampleSpline, type Spline} from '../../splines.js'
 import type {LayoutEdge} from '../model.js'
 import {straightRuns} from '../geometry.js'
@@ -88,7 +88,8 @@ export interface RoutingContext {
   crowding: number
   /**
    * The polish budget of the pass running now: from `crossingWork.walked` at `from`, `samples` more (see
-   * `passPolishSamples`). The pipeline gives each pass its own; outside it, routing has every pass's together.
+   * `passPolishSamples`). The pipeline gives each pass its own; outside it, routing has every pass's together
+   * (`routePolishSamples`).
    */
   budget: PolishBudget
   /**
@@ -264,7 +265,7 @@ export function routingContext(input: RoutingInput): RoutingContext {
     firstGap,
     previousLayer,
     crowding: 0,
-    budget: {from: crossingWork.walked, samples: Object.values(passPolishSamples).reduce((sum, samples) => sum + samples, 0)},
+    budget: {from: crossingWork.walked, samples: routePolishSamples},
     polishing: () => crossingWork.walked - ctx.budget.from < ctx.budget.samples,
   }
   return ctx

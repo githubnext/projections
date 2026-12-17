@@ -5,6 +5,7 @@ import {routeCrossings, routesCross} from '../../routes/crossings.js'
 import {trackSpacing} from '../../routes/tracks.js'
 import type {Point} from '../../edge-arrows.js'
 import type {RoutingContext, Segment} from './context.js'
+import {replan} from './segment.js'
 import {build} from './build.js'
 import {keepsPort} from './kept-ports.js'
 import {acceptance, accepts} from './objective.js'
@@ -88,12 +89,11 @@ function stagger(ctx: RoutingContext, a: Segment, b: Segment): boolean {
   for (const flag of ['late', 'around'] as const) {
     for (const segment of [a, b]) {
       if (segment[flag]) continue
-      segment[flag] = true
+      replan(segment, flag === 'late' ? {late: true} : {around: true})
       build(ctx, segment)
       // A later gap may be wider than the first: its own early or late turns may clear what its middle doesn't.
       if (fixed() || (flag === 'late' && shift(ctx, segment, segment === a ? b : a, fixed))) return true
-      if (flag === 'late') delete segment.late
-      else delete segment.around
+      replan(segment, flag === 'late' ? {late: undefined} : {around: undefined})
       build(ctx, segment)
     }
   }
@@ -111,12 +111,11 @@ function shift(ctx: RoutingContext, segment: Segment, other: Segment, fixed: () 
   // Early or late in its band, keeping full turns, at least a track from where it is.
   for (const run of [Math.min(middle, low + routeRadius), Math.max(middle, high - routeRadius)]) {
     if (Math.abs(run - now) < trackSpacing) continue
-    segment.run = run
+    replan(segment, {run})
     build(ctx, segment)
     if (fixed() || recorridor(ctx, other, fixed)) return true
   }
-  if (saved === undefined) delete segment.run
-  else segment.run = saved
+  replan(segment, {run: saved})
   build(ctx, segment)
   return false
 }
@@ -131,7 +130,7 @@ function recorridor(ctx: RoutingContext, segment: Segment, fixed: () => boolean)
   ctx.corridors.delete(segment)
   build(ctx, segment)
   if (fixed()) return true
-  if (saved.route) segment.route = saved.route
+  if (saved.route && segment.drawn) segment.drawn = {...segment.drawn, route: saved.route}
   if (saved.corridor) ctx.corridors.set(segment, saved.corridor)
   return false
 }

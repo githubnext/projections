@@ -69,18 +69,14 @@ function moveOff(ctx: RoutingContext, segment: Segment, clear: () => boolean): b
  * else put back as it was. Whether it moved.
  */
 function reroute(ctx: RoutingContext, segment: Segment, clear: () => boolean): boolean {
-  const saved = {...segment}
+  const saved = segment.drawn
   const corridor = ctx.corridors.get(segment)
   ctx.corridors.delete(segment)
   build(ctx, segment)
   if (clear()) return true
-  if (saved.route) segment.route = saved.route
-  if (saved.bend) segment.bend = saved.bend
-  else delete segment.bend
-  if (saved.band) segment.band = saved.band
-  else delete segment.band
-  if (saved.track === undefined) delete segment.track
-  else segment.track = saved.track
+  // The route drawn before, leaving where the new one does.
+  const now = segment.drawn
+  if (now) segment.drawn = {...saved, route: saved?.route ?? now.route, ...(now.start ? {start: now.start} : {})}
   if (corridor) ctx.corridors.set(segment, corridor)
   clear()
   return false

@@ -3,6 +3,7 @@ import {routeRadius} from '../../routes/s-bend.js'
 import {trackSpacing} from '../../routes/tracks.js'
 import {compareIds} from '../model.js'
 import type {RoutingContext, Segment} from './context.js'
+import {replan} from './segment.js'
 import {build} from './build.js'
 import {restoreRun, type Run} from './runs.js'
 import {bundleCrossings, relatedCrossings} from './bundle-crossings.js'
@@ -60,7 +61,7 @@ export function separateBundles(ctx: RoutingContext, all: readonly Segment[], ru
         const run = centre + (index - (order.length - 1) / 2) * trackSpacing - along(segment.start)
         // A route already built for its run stays as it is: only the bundles that moved are built again.
         if (segment.run === run && segment.route && built.get(segment) === segment.route) continue
-        segment.run = run
+        replan(segment, {run})
         build(ctx, segment)
         built.set(segment, segment.route)
       }

@@ -35,9 +35,16 @@ export interface Attempt {
 }
 
 /** Corridor routes for one segment along the corridor at `value`, turning at `jog` and `turn`, scored. */
-export function corridorAttempt(ctx: RoutingContext, segment: Segment, own: readonly string[], first: number, last: number, end: Point) {
+export function corridorAttempt(
+  ctx: RoutingContext,
+  segment: Segment,
+  own: readonly string[],
+  first: number,
+  last: number,
+  start: Point,
+  end: Point,
+) {
   const {across, at, axis, clear, crossRuns, quickCross} = ctx
-  const start = segment.start
   // Routes sharing an end with this one, with their routes and ends.
   const others = ctx
     .sharingAnEnd(segment)

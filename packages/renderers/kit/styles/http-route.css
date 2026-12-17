@@ -131,7 +131,8 @@
 }
 .pk:not([data-pane])
   :is([data-change='removed'] .pk-svg-http-verb:has(+ .pk-diff-text), .pk-svg-http-verb[data-change='removed']:not([data-replaced])) {
-  --pk-chip-strength: var(--pk-chip-struck);
+  /* Lighter with its change's emphasis, as its hue fades with it (surface-chips.css). */
+  --pk-chip-strength: calc(var(--pk-chip-neutral) + (var(--pk-chip-struck) - var(--pk-chip-neutral)) * var(--emphasis, 1));
 }
 .pk:not([data-pane])
   :is([data-change='removed'] .pk-svg-http-verb:has(+ .pk-diff-text), .pk-svg-http-verb[data-change='removed']:not([data-replaced]))

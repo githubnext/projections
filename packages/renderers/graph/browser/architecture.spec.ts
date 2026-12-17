@@ -918,7 +918,9 @@ test("a label its card holds stays on one line in the diff when another card's m
       options: {reaches: true, metrics},
     })
     const route = renderer.frame.locator('.graph-node[data-entity-id="route:GET /api/forecast"]')
-    await expect(route.locator('.node-label')).toHaveText(label)
+    // The route's method is its pill (`SvgHttpMethod`), its path the label's text.
+    await expect(route.locator('.pk-svg-http-verb')).toHaveText('GET')
+    await expect(route.locator('.node-label')).toHaveText(label.slice('GET '.length))
     // One line however it is drawn (a diff card's line per element, a playback label's wrapped lines as tspans): the
     // label's text spans the height of one line, in card units, well under two lines apart (16).
     const height = await route.evaluate(card => {

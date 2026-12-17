@@ -395,13 +395,15 @@ const shaftContrast = 24
 const shapePaint = [255, 0, 255]
 
 /**
- * A boundary's heading region, captured as drawn and in pieces, its outline, its tint's edge and the stage's dot grid (a texture the halo's flat
- * ground covers) left out: the ground (no relationships,
- * no headings), the halo alone, the relationships with no headings, the heading's halo over them (its words left out),
- * the same at full opacity, and the halo's shape in `shapePaint`.
+ * A boundary's heading region, scrolled into view and captured in pieces, its outline, its tint's edge and the stage's
+ * dot grid (a texture the halo's flat ground covers) left out: the ground (no relationships, no headings), the halo
+ * alone, the relationships with no headings, the heading's halo over them (its words left out), the same at full
+ * opacity, and the halo's shape in `shapePaint`.
  */
 async function haloCaptures(page: Page, renderer: Awaited<ReturnType<typeof openRenderer>>, id: string) {
   const box = await renderer.frame.locator(`.graph-group[data-entity-id="${id}"] .pk-group-heading-hit`).evaluate(heading => {
+    // On a phone's narrow view the heading may start out of sight.
+    heading.scrollIntoView({block: 'center', inline: 'center'})
     const {x, y, width, height} = heading.getBoundingClientRect()
     return {x, y, width, height}
   })

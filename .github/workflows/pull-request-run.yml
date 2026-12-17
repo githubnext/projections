@@ -109,6 +109,8 @@ jobs:
     permissions:
       # The compared run, when a base branch's run triggered the comparison.
       actions: read
+      # Only fetches this repository's own actions ($/), which a private copy of it needs.
+      contents: read
       pull-requests: write
     steps:
       # The artifacts first, so the comment links them; in this job, which has the one permission they need.

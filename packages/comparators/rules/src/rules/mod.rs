@@ -224,6 +224,15 @@ mod tests {
     use super::{MAX_EXPANDED_NODES, too_large};
 
     #[test]
+    fn only_a_match_or_a_template_is_sized_by_its_copies() {
+        let size = |source: &str| super::expanded_size(&super::environment().parser().parse(source).unwrap());
+        // A conditional has three arguments, as a `match` does, and none is copied: its four nodes.
+        assert_eq!(size("true ? 1 : 2"), 4);
+        // A `match` copies its subject (one node) into a test per case (two nodes each, with the test).
+        assert_eq!(size("match(x, {'a': 1, 'b': 2}, 0)"), 2 * (1 + 2) + 5 + 1 + 1);
+    }
+
+    #[test]
     fn the_expansion_bound_admits_exactly_its_maximum() {
         assert!(!too_large(MAX_EXPANDED_NODES));
         assert!(too_large(MAX_EXPANDED_NODES + 1));

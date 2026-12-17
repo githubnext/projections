@@ -561,8 +561,6 @@ export const crossingSampleSpacing = 6
 export const sharedEndRadius = {sameSource: 6, other: 3} as const
 /** Neighbouring bundles are swapped for at most this many rounds, and only in a bundle of at most `most` runs. */
 export const bundleSwaps = {rounds: 4, most: 16} as const
-/** The index of a corridor `Score`'s length: its last part, the only one compared with slack. */
-export const scoreLengthIndex = 4
 /**
  * Parallel runs overlapping by more than this many layout units lie on one another (`spansOverlap`): drawn differently,
  * one hides the other; drawn alike, they crowd one track.

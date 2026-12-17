@@ -5,6 +5,7 @@ import {courseIndex} from '../../routes/courses.js'
 import type {RoutingContext, Segment} from './context.js'
 import {build} from './build.js'
 import {drawnAs} from './keys.js'
+import {acceptance, accepts} from './objective.js'
 import {moveRun, restoreRun, runAt} from './runs.js'
 import {positionTolerance, unhideAttempts} from '../../constants.js'
 
@@ -20,10 +21,13 @@ export function unhide(ctx: RoutingContext): void {
   for (const segment of all) index.set(segment, segment.route ?? [])
   const tried = new Set<Segment>()
   // Whether a segment, indexed again where it now runs, runs along none drawn differently.
-  const clear = (segment: Segment) => {
-    index.set(segment, segment.route ?? [])
-    return index.along(segment).length === 0
-  }
+  const clear = (segment: Segment) =>
+    accepts(acceptance.unhide, undefined, {
+      hidden: () => {
+        index.set(segment, segment.route ?? [])
+        return index.along(segment).length
+      },
+    })
   for (const a of all) {
     if (!ctx.polishing()) return
     for (const b of index.along(a)) {

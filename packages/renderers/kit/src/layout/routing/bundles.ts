@@ -7,6 +7,7 @@ import {build} from './build.js'
 import {restoreRun, type Run} from './runs.js'
 import {bundleCrossings, relatedCrossings} from './bundle-crossings.js'
 import {drawnAs, samePort, trunkKey} from './keys.js'
+import {acceptance, accepts, spotless} from './objective.js'
 import {bundleSwaps, positionTolerance} from '../../constants.js'
 
 /**
@@ -75,13 +76,13 @@ export function separateBundles(ctx: RoutingContext, all: readonly Segment[], ru
   let best = bundleCrossings(ctx, order)
   if (best === undefined) return
   // Neighbouring swaps until none helps; a very large bundle of runs keeps the rule's order.
-  for (let round = 0; round < Math.min(order.length, bundleSwaps.rounds) && best > 0 && order.length <= bundleSwaps.most; round++) {
+  for (let round = 0; round < Math.min(order.length, bundleSwaps.rounds) && !spotless(best) && order.length <= bundleSwaps.most; round++) {
     let improved = false
     for (let index = 0; index + 1 < order.length; index++) {
       ;[order[index], order[index + 1]] = [order[index + 1]!, order[index]!]
       place()
       const count = bundleCrossings(ctx, order)
-      if (count !== undefined && count < best) {
+      if (count !== undefined && accepts(acceptance.bundleOrder, best, count)) {
         best = count
         improved = true
       } else {
@@ -96,7 +97,8 @@ export function separateBundles(ctx: RoutingContext, all: readonly Segment[], ru
   // one painted under is hidden. Runs drawn alike go back if parting them crosses more.
   const drawnAlike = new Set(group.map(drawnAs)).size < 2
   const relatedAfter = drawnAlike ? related() : undefined
-  if (relatedAfter !== undefined && relatedAfter > relatedBefore) for (const [segment, run] of saved) restoreRun(ctx, segment, run)
+  const placed = relatedAfter === undefined || accepts(acceptance.bundlePlacing, {converging: relatedBefore}, {converging: relatedAfter})
+  if (!placed) for (const [segment, run] of saved) restoreRun(ctx, segment, run)
 }
 
 /** Where a route through a corridor from the same port as `segment` first runs across: the jog its trunk keeps. */

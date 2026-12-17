@@ -113,16 +113,14 @@ test("a job's nextest slices are exactly 1/n to n/n of one n, so no slice's test
   assert.ok(product && 'matrix' in product)
   product.matrix = product.matrix.filter(entry => entry.with.partition !== 'slice:2/2')
   assert.equal(ruleProblems(broken, suites).length, 1)
-  // The Windows Rust suites' slices are the workflow's own matrix.
-  const workflow = readFileSync(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8')
-  const windows = present(/^ {2}windows:\n(?: {4}.*\n)*? {8}slice: \[(.+)\]$/mu.exec(workflow)?.[1], "windows' slices")
-  assert.deepEqual(
-    sliceProblems(
-      windows.split(',').map(slice => slice.trim().replaceAll("'", '')),
-      'windows',
-    ),
-    [],
-  )
+  // Slices chosen under different conditions aren't one set: a pull request could run one without the other.
+  const split = structuredClone<CiRules>(rules)
+  const splitProduct = split.jobs['public-product']
+  assert.ok(splitProduct && 'matrix' in splitProduct)
+  const second = splitProduct.matrix.find(entry => entry.with.partition === 'slice:2/2')
+  assert.ok(second)
+  second.when = 'never'
+  assert.equal(ruleProblems(split, suites).length, 2)
 })
 
 test('the workflow gates each job on the rules decision of the same name', () => {
@@ -277,7 +275,7 @@ test("a job the workflow shards is one check per shard, and a job limited to som
       Array.from({length: definition.shards}, (_, index) => index),
       `${job}'s matrix`,
     )
-    assert.match(block, new RegExp(`shard: \\$\\{\\{ matrix\\.shard \\}\\}/${definition.shards}`), `${job}'s shard argument`)
+    assert.match(block, new RegExp(`shard: \\$\\{\\{ matrix\\.shard \\}\\}/${definition.shards}`, 'i'), `${job}'s shard argument`)
   }
   const engine = ciPlan(facts, rules, {paths: ['packages/engine/src/lib.rs']})
   assert.deepEqual(

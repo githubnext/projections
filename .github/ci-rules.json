@@ -235,10 +235,11 @@
       }
     },
     "windows": {
-      "description": "The Rust suites on Windows",
+      "description": "The Rust suites on Windows, in 2 shards: each one nextest slice, the doctests with the first",
       "when": {
         "if": "rust"
-      }
+      },
+      "shards": 2
     },
     "windows-node": {
       "description": "The Node suites and file-system checks on Windows",

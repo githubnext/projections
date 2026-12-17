@@ -47,12 +47,13 @@ export function ruleProblems(rules: CiRules, suites: readonly string[]): string[
       continue
     }
     definition.matrix.forEach((item, index) => visit(item.when, `jobs.${job}.matrix[${index}]`))
-    // A matrix entry with a nextest `partition` is one slice of the entries with the same other values.
+    // A matrix entry with a nextest `partition` is one slice of the entries with the same other values and the same
+    // `when`: slices chosen under different conditions could run without each other.
     const sliced = new Map<string, string[]>()
-    for (const {with: values} of definition.matrix) {
+    for (const {with: values, when} of definition.matrix) {
       const {partition, ...rest} = values
       if (partition === undefined) continue
-      const key = JSON.stringify(Object.entries(rest).toSorted(([a], [b]) => a.localeCompare(b)))
+      const key = JSON.stringify([Object.entries(rest).toSorted(([a], [b]) => a.localeCompare(b)), when])
       sliced.set(key, [...(sliced.get(key) ?? []), partition.replace(/^slice:/u, '')])
     }
     for (const [key, slices] of sliced) problems.push(...sliceProblems(slices, `jobs.${job}.matrix ${key}`))

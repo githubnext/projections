@@ -325,19 +325,19 @@ jobs:
         shell: bash
         run: dist plan && node tools/scripts/release-notes.mjs check
   # Native Windows: Job Object supervision, no-follow artifact I/O and the Rust suites
-  # that don't run POSIX shell scripts (those are ignored on Windows with their reason). The suites run in two jobs,
-  # each one nextest slice (https://nexte.st/docs/ci-features/partitioning/), and the doctests run with the first: the
-  # suites alone took 28 minutes after a 24-minute build. Each entry names its own `m/n`; the slices must be exactly
-  # 1..n of one n, which ci-plan.test.ts checks.
+  # that don't run POSIX shell scripts (those are ignored on Windows with their reason). The suites run in two jobs, the
+  # rules' `shards` for windows in .github/ci-rules.json, each one nextest slice
+  # (https://nexte.st/docs/ci-features/partitioning/), and the doctests run with the first: the suites alone took 28
+  # minutes after a 24-minute build. ci-plan.test.ts keeps the matrix and the shard count the rules'.
   windows:
     needs: changes
     if: needs.changes.outputs.windows == 'true'
-    name: windows (${{ matrix.slice }})
+    name: windows (${{ matrix.shard }})
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        slice: ['1/2', '2/2']
+        shard: [0, 1]
     runs-on: windows-2025
     steps:
       - shell: bash
@@ -353,15 +353,17 @@ jobs:
           tool: cargo-nextest@0.9.152
       - shell: bash
         env:
-          SLICE: ${{ matrix.slice }}
+          SHARD: ${{ matrix.shard }}/2
         run: |
           # Which Python launchers this runner has: the Python suites run python3 through the CLI's resolution
           # (packages/cli/src/python.rs), which finds python or py -3 where python3 is missing.
           for launcher in python3 python py; do echo "$launcher: $(command -v "$launcher" || echo none)"; done
           # Each test in its own process, in parallel across the test binaries (.config/nextest.toml), this job's slice
-          # of them; then, with the first slice, the doctests, which nextest doesn't run.
-          cargo nextest run --locked --workspace --no-fail-fast --partition "slice:$SLICE"
-          if [[ "$SLICE" == 1/* ]]; then
+          # of them (shard i of n is nextest's slice i+1 of n); then, with the first, the doctests, which nextest doesn't
+          # run.
+          index=${SHARD%/*} count=${SHARD#*/}
+          cargo nextest run --locked --workspace --no-fail-fast --partition "slice:$((index + 1))/$count"
+          if [ "$index" = 0 ]; then
             cargo test --locked --workspace --doc
           fi
   # Native Windows, Node: every workspace's Node suites, the CLI's own (its Rust suites run in `windows`), the installed

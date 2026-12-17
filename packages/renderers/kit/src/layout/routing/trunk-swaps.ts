@@ -3,6 +3,7 @@ import type {RoutingContext, Segment} from './context.js'
 import {build} from './build.js'
 import {runAt} from './runs.js'
 import {drawnDifferently, sameTrunk, spansOverlap} from './keys.js'
+import {acceptance, accepts} from './objective.js'
 import {sameRunReach, sharedEndRadius} from '../../constants.js'
 
 /** A route's trunk: every route leaving the same port the same way, turning at the same place. */
@@ -46,8 +47,12 @@ export function swapTrunks(ctx: RoutingContext, a: Segment, b: Segment): boolean
   for (const segment of trunkA) segment.run = rb - along(segment.start)
   for (const segment of trunkB) segment.run = ra - along(segment.start)
   moving.forEach(segment => build(ctx, segment))
-  const after = crossingsWithin(ctx, moving)
-  if (after !== undefined && after < before && hidden(ctx, moving) <= hiddenBefore) return true
+  const swapped = accepts(
+    acceptance.trunkSwap,
+    {converging: before, hidden: hiddenBefore},
+    {converging: () => crossingsWithin(ctx, moving), hidden: () => hidden(ctx, moving)},
+  )
+  if (swapped) return true
   moving.forEach((segment, index) => {
     if (saved[index] === undefined) delete segment.run
     else segment.run = saved[index]

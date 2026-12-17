@@ -2,8 +2,9 @@
 import {polylineCrossings} from '../../routes/crossings.js'
 import {sampleSpline, type Spline} from '../../splines.js'
 import type {Point} from '../../edge-arrows.js'
-import {bundleCrossingCell, bundleCrossingRadius, bundleSampleSpacing, convergingCrossingWeight} from '../../constants.js'
+import {bundleCrossingCell, bundleCrossingRadius, bundleSampleSpacing} from '../../constants.js'
 import type {RoutingContext, Segment} from './context.js'
+import type {Score} from './objective.js'
 
 // Routes are counted again after every swap, most of them unchanged: their samples and crossings are kept while they live.
 const samplesOf = new WeakMap<Spline, {points: Point[]; box: readonly [number, number, number, number]}>()
@@ -34,10 +35,11 @@ function crossingsBetween(a: Spline, b: Spline, shared: readonly Point[]): Point
 }
 
 /**
- * Distinct places where the bundles' routes cross: a trunk crossing a bundle's run is one crossing, not one per route
- * pair. Undefined once the pass's polish budget is spent (`RoutingContext.polishing`).
+ * Distinct places where the bundles' routes cross (`crossings`: a trunk crossing a bundle's run is one crossing, not one
+ * per route pair), and how many pairs sharing an end cross (`converging`). Undefined once the pass's polish budget is
+ * spent (`RoutingContext.polishing`).
  */
-export function bundleCrossings(ctx: RoutingContext, order: readonly Segment[][]): number | undefined {
+export function bundleCrossings(ctx: RoutingContext, order: readonly Segment[][]): Score<'converging' | 'crossings'> | undefined {
   const routed = order.map(bundle => bundle.flatMap(segment => (segment.route ? [{segment, route: segment.route}] : [])))
   const places = new Set<string>()
   // Routes into one card or out of one must never cross: any such crossing outweighs every other.
@@ -59,7 +61,7 @@ export function bundleCrossings(ctx: RoutingContext, order: readonly Segment[][]
       }
     }
   }
-  return places.size + converging * convergingCrossingWeight
+  return {converging, crossings: places.size}
 }
 
 /**

@@ -7,6 +7,7 @@ import type {Point} from '../../edge-arrows.js'
 import type {RoutingContext, Segment} from './context.js'
 import {build} from './build.js'
 import {keepsPort} from './kept-ports.js'
+import {acceptance, accepts} from './objective.js'
 import {assign, byLeaving} from './ports.js'
 import {swapTrunks} from './trunk-swaps.js'
 
@@ -39,7 +40,7 @@ export function untangleConverging(ctx: RoutingContext): void {
             ordered[i] = b
             ordered[j] = a
             assign(ctx, target, ordered)
-            if (crossings(b, a) < was) {
+            if (accepts(acceptance.portSwap, {converging: was}, {converging: () => crossings(b, a)})) {
               changed = true
               continue
             }
@@ -74,8 +75,12 @@ function crossings(a: Segment, b: Segment): number {
 function stagger(ctx: RoutingContext, a: Segment, b: Segment): boolean {
   // A move that untangles the pair but crosses another route sharing an end with either is no move.
   const others = () => ctx.crossingsOf(a) + ctx.crossingsOf(b) - 2 * Number(crosses(a, b))
-  const before = others()
-  const fixed = () => !crosses(a, b) && others() <= before && keepsPort(ctx, a) && keepsPort(ctx, b)
+  const before = {converging: others()}
+  // Ports given up (see `keepsPort`): each hides a line.
+  const portsLost = () => [a, b].filter(segment => !keepsPort(ctx, segment)).length
+  const fixed = () =>
+    accepts(acceptance.untangled, undefined, {converging: () => Number(crosses(a, b))}) &&
+    accepts(acceptance.stagger, before, {converging: others, hidden: portsLost})
   for (const segment of [a, b]) if (shift(ctx, segment, segment === a ? b : a, fixed)) return true
   // Or their trunks change places, so the routes leaving each port the same way still turn together.
   if (a.band && b.band && swapTrunks(ctx, a, b) && fixed()) return true

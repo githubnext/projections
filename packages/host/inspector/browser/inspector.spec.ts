@@ -949,9 +949,9 @@ test("a hugging snapshot marks its content's own width and wraps its summary bar
 
 /**
  * A comparison that leaves unchanged services out of the Changes scope, read as a saved document: the Inspector, in
- * its interactive view and its snapshot page.
+ * its interactive view and its snapshot page. `presentation` is the definition's (`presentation` in a definition file).
  */
-async function hidingHarness(context: BrowserContext) {
+async function hidingHarness(context: BrowserContext, presentation?: object) {
   // The CLI refuses artifact paths through a symlink, as a temporary directory's can be (macOS's /var).
   const directory = await realpath(await mkdtemp(join(tmpdir(), 'projections-static-medium-')))
   const service = (id: string, layer = 'Application') => ({id, kind: 'service', label: id, data: {layer}})
@@ -960,7 +960,13 @@ async function hidingHarness(context: BrowserContext) {
   await mkdir(join(directory, '.projections'))
   await writeFile(
     join(directory, '.projections/architecture.json'),
-    JSON.stringify({id: 'architecture', title: 'Shop architecture', renderer: 'architecture', extractor: {command: ['node', '-e', '']}}),
+    JSON.stringify({
+      id: 'architecture',
+      title: 'Shop architecture',
+      renderer: 'architecture',
+      extractor: {command: ['node', '-e', '']},
+      ...(presentation ? {presentation} : {}),
+    }),
   )
   // The definition only names the renderer: the comparison is of the two extractions written here.
   const git = (...args: string[]) =>
@@ -1036,6 +1042,57 @@ test('a snapshot says what the Changes scope hides as one of its figures, with n
     await expect(frame.locator('button[data-entity-id], [role="button"][data-entity-id], [aria-pressed]')).toHaveCount(0)
   } finally {
     await hiding.close()
+  }
+})
+
+/** A noun for the shop's services longer than a narrow page is wide, as a definition may name its kinds. */
+const longServiceNoun = {
+  kinds: {
+    service: {
+      noun: {singular: 'customer-facing payment reconciliation service', plural: 'customer-facing payment reconciliation services'},
+    },
+  },
+}
+
+test('a narrow page-frame snapshot wraps a figure wider than the page within its summary bar, cutting none of its words', async ({
+  page,
+  context,
+}) => {
+  const named = await hidingHarness(context, longServiceNoun)
+  try {
+    // Narrower than the first figure on one line ("6 customer-facing payment reconciliation services ~1"); the page frame
+    // takes the size it is given rather than hug its content.
+    await page.setViewportSize({width: 240, height: 640})
+    await page.goto(named.url.replace('/#', '/?view=snapshot&frame=page#'))
+    await expect(page.locator('html')).toHaveAttribute('data-projections-snapshot', 'ready')
+    const bar = page.getByRole('group', {name: 'Summary'})
+    await expect(bar).toHaveAttribute('data-medium', 'static')
+    const figures = bar.locator('.ph-summary-figures > [data-summary-figure], [data-summary-trail] [data-summary-fixed]')
+    await expect(figures.first()).toContainText('customer-facing payment reconciliation services')
+    // Each figure's whole visible text, not just its element, lies inside the bar: its words wrap rather than run past an
+    // edge (the words for assistive technology are clipped to nothing by design).
+    const outside = await bar.evaluate(element => {
+      const edge = element.getBoundingClientRect()
+      const beyond = (box: DOMRect) => box.left < edge.left - 0.5 || box.right > edge.right + 0.5 || box.bottom > edge.bottom + 0.5
+      const cut = (figure: Element) => {
+        const texts = document.createTreeWalker(figure, NodeFilter.SHOW_TEXT)
+        for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+          if (text.parentElement?.closest('.pj\\:sr-only')) continue
+          const range = document.createRange()
+          range.selectNodeContents(text)
+          if ([...range.getClientRects()].some(beyond)) return true
+        }
+        return false
+      }
+      return [...element.querySelectorAll('.ph-summary-figures > [data-summary-figure], [data-summary-trail] [data-summary-fixed]')]
+        .filter(cut)
+        .map(figure => figure.textContent)
+    })
+    expect(outside).toEqual([])
+    // The figure wraps its words onto more than one line, taller than a figure's one-line 20px.
+    expect((await figures.first().boundingBox())?.height ?? 0).toBeGreaterThan(20)
+  } finally {
+    await named.close()
   }
 })
 

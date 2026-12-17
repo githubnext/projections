@@ -25,7 +25,7 @@ import {
 import {Popover, PopoverAnchor, PopoverContent, PopoverTrigger} from './components/popover.js'
 import {scopeHiddenFigure, scopeHiddenShort, scopeHiddenText} from '../scope.js'
 import {cn} from './lib/utils.js'
-import {figureButton, figureButtonBase, figureStill} from './summary-button.js'
+import {figureButton, figureButtonBase, figureStill, fixedFigure} from './summary-button.js'
 import {VerificationFigure, verificationFitKey} from './verification.js'
 
 const deltaTone: Record<SummaryDelta, string> = {
@@ -38,13 +38,24 @@ const deltaTone: Record<SummaryDelta, string> = {
 const Separator = () => <span aria-hidden="true" className="ph-summary-separator" />
 
 /**
- * A figure's row: inline in the bar, or in the "…" popover (`menu`) a full-width row of its grid, highlighted as a
- * whole on hover, its total in the first column and its change counts in one column each, aligned down the rows.
+ * A figure's row in the "…" popover: a full-width row of its grid, highlighted as a whole on hover, its total in the
+ * first column and its change counts in one column each, aligned down the rows.
  */
-const rowClass = (menu: boolean | undefined) =>
-  menu
-    ? 'ph-summary-figure ph-summary-row pj:col-span-full pj:grid pj:grid-cols-subgrid pj:items-center pj:rounded-sm pj:pr-1 pj:transition-colors pj:hover:bg-accent pj:hover:text-foreground'
-    : 'ph-summary-figure pj:flex pj:shrink-0 pj:items-center'
+const menuRow =
+  'ph-summary-figure ph-summary-row pj:col-span-full pj:grid pj:grid-cols-subgrid pj:items-center pj:rounded-sm pj:pr-1 pj:transition-colors pj:hover:bg-accent pj:hover:text-foreground'
+
+/**
+ * A figure's row inline in the bar: never narrower than its words, except in a static medium (`still`), where it may be
+ * narrower than the bar, its words wrapping (`figureStill`) rather than running past the bar's edge.
+ */
+const inlineRow = (still: boolean) => cn('ph-summary-figure pj:flex pj:items-center', still ? 'pj:min-w-0' : 'pj:shrink-0')
+
+/** A figure's row: inline in the bar, or in the "…" popover (`menu`). */
+const rowClass = (menu: boolean | undefined, still: boolean) => (menu ? menuRow : inlineRow(still))
+
+/** Marks a static figure as one whose words may wrap, so `summaryBarLeast` measures its longest word (`data-summary-wraps`). */
+const wraps = (still: boolean) => (still ? '' : undefined)
+
 /** In the popover, its buttons leave the hover to their row. */
 const buttonClass = (menu: boolean | undefined) => (menu ? `${figureButtonBase} pj:justify-self-start` : figureButton)
 
@@ -132,8 +143,15 @@ function Fact({
     </>
   )
   const filterable = summaryFilterable(figure)
+  const still = p.medium === 'static'
   return (
-    <li className={rowClass(menu)} data-summary-figure="" data-summary-key={figure.key} data-summary-fact="">
+    <li
+      className={rowClass(menu, still)}
+      data-summary-figure=""
+      data-summary-wraps={wraps(still)}
+      data-summary-key={figure.key}
+      data-summary-fact=""
+    >
       {!first && <Separator />}
       {filterable ? (
         <Interactive still={<FactText figure={figure} tone={tone} content={content} />}>
@@ -207,10 +225,12 @@ function Figure({
   const pressed = (status?: SummaryDelta) => summaryToggle(p.summaryFilter, figure, status).pressed
   const total = figureText(figure, figure.count)
   const tab = measure ? -1 : undefined
+  const still = p.medium === 'static'
   return (
     <li
-      className={rowClass(menu)}
+      className={rowClass(menu, still)}
       data-summary-figure=""
+      data-summary-wraps={wraps(still)}
       data-summary-key={figure.key}
       data-kinds={figure.kinds.map(kind => kind.kind).join(' ')}
     >
@@ -239,7 +259,7 @@ function Figure({
           <Interactive
             key={delta}
             still={
-              <span className={cn(figureStill, 'pj:px-0.5 pj:tabular-nums', deltaTone[delta])} data-summary-delta={delta}>
+              <span className={cn(figureStill, 'pj:shrink-0 pj:px-0.5 pj:tabular-nums', deltaTone[delta])} data-summary-delta={delta}>
                 <span aria-hidden="true" className="ph-cap">
                   {summaryDeltaText(delta, figure[delta])}
                 </span>
@@ -403,8 +423,9 @@ function SummaryBarContent({
       className={cn(
         'ph-summary-bar pj:relative pj:flex pj:h-[calc(1.75rem_+_1px)] pj:min-w-0 pj:shrink-0 pj:items-center pj:gap-1 pj:overflow-hidden pj:border-t pj:border-divider pj:bg-surface-header pj:[--pj-summary-surface:var(--pj-surface-header)] pj:px-[calc((1.75rem_-_1cap)/2_-_0.25rem_-_0.1em)] pj:text-xs pj:text-muted-foreground',
         className,
-        // Wrapping, the fixed content at the end takes a line of its own when the figures leave it no room.
-        wrapping && 'pj:h-auto pj:min-h-[calc(1.75rem_+_1px)] pj:flex-wrap pj:py-0.5',
+        // Wrapping, the fixed content at the end takes a line of its own when the figures leave it no room, and the bar
+        // grows to every line, even where its container sets the height of its first row (`StageFoot`'s `first:h-7`).
+        wrapping && 'pj:h-auto pj:min-h-[calc(1.75rem_+_1px)] pj:flex-wrap pj:py-0.5 pj:first:h-auto',
       )}
       data-wrap={wrapping ? '' : undefined}
       data-medium={still ? 'static' : undefined}
@@ -484,6 +505,8 @@ function SummaryBarContent({
           'ph-summary-trail pj:flex pj:flex-1 pj:items-center pj:justify-end pj:gap-1 pj:whitespace-nowrap pj:has-[*]:ps-2',
           // Tight, its words give way to the "…"; wrapping, there is none: it keeps them whole, wrapping its figures too.
           wrapping ? 'pj:flex-wrap' : 'pj:in-data-tight:min-w-0',
+          // Static, it is never wider than the bar: a figure wider than that wraps its words instead (`fixedFigure`).
+          still && 'pj:max-w-full',
           // As wide as its content (in the stage's foot), the bar keeps as much after its end as the lead's gap before
           // the figures, so it sits evenly around them.
           room && 'pj:has-[*]:pe-1',
@@ -492,7 +515,7 @@ function SummaryBarContent({
         {!still && <ScopeHiddenFigure projection={p} />}
         <VerificationFigure projection={p} />
         {regenerated > 0 && (
-          <span data-summary-fixed="" className="pj:flex pj:shrink-0">
+          <span data-summary-fixed="" data-summary-wraps={wraps(still)} className={fixedFigure(still)}>
             <Interactive
               still={
                 <span className={cn(figureStill, 'pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')} data-regenerated={regenerated}>
@@ -518,7 +541,7 @@ function SummaryBarContent({
           </span>
         )}
         {within > 0 && (
-          <span data-summary-fixed="" className="pj:flex pj:shrink-0">
+          <span data-summary-fixed="" data-summary-wraps={wraps(still)} className={fixedFigure(still)}>
             <Interactive
               still={
                 <span className={cn(figureStill, 'pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')} data-varied-within={within}>

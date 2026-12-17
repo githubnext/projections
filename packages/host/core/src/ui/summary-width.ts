@@ -3,9 +3,28 @@
 /** A computed length, CSS px: 0 when unset. */
 const px = (value: string | undefined) => Number.parseFloat(value ?? '') || 0
 
-/** The summed widths, CSS px, of `elements`, each with `gap` after it. */
-const widths = (elements: Iterable<HTMLElement>, gap = 0) =>
-  [...elements].reduce((sum, element) => sum + element.getBoundingClientRect().width + gap, 0)
+/** The width, CSS px, `item` takes at the CSS width `width`, unshrunk, measured and put back. */
+function widthAt(item: HTMLElement, width: 'min-content' | 'max-content'): number {
+  const {width: was, flexShrink} = item.style
+  item.style.width = width
+  item.style.flexShrink = '0'
+  const measured = item.getBoundingClientRect().width
+  item.style.width = was
+  item.style.flexShrink = flexShrink
+  return measured
+}
+
+/** Whether `item`'s words may wrap (`data-summary-wraps`: a static medium's figures, and what the Changes scope hides). */
+const mayWrap = (item: HTMLElement) => item.matches('[data-summary-wraps]')
+
+/** The least width, CSS px, of a summary figure: its own, or its longest word's when its words may wrap. */
+const figureLeast = (item: HTMLElement) => (mayWrap(item) ? widthAt(item, 'min-content') : item.getBoundingClientRect().width)
+
+/** The width, CSS px, of a summary figure on one line, even while the bar wraps its words. */
+const figureWhole = (item: HTMLElement) => (mayWrap(item) ? widthAt(item, 'max-content') : item.getBoundingClientRect().width)
+
+/** The summed widths, CSS px, of `elements` on one line each (`figureWhole`), each with `gap` after it. */
+const widths = (elements: Iterable<HTMLElement>, gap = 0) => [...elements].reduce((sum, element) => sum + figureWhole(element) + gap, 0)
 
 /**
  * The width, CSS px, the summary bar `bar` (a `SummaryBar`'s `[data-summary-bar]`) takes with every figure on one line,
@@ -29,22 +48,10 @@ export function summaryBarWidth(bar: HTMLElement): number {
   return Math.ceil(figures + lead + 2 * gap + 2 * end + sides)
 }
 
-/** The least width, CSS px, `item` takes when its words may wrap (`data-summary-wraps`): its longest word's. */
-function wrappedWidth(item: HTMLElement): number {
-  const was = item.style.width
-  item.style.width = 'min-content'
-  const width = item.getBoundingClientRect().width
-  item.style.width = was
-  return width
-}
-
-/** The least width, CSS px, of a summary figure: its own, or its longest word's when its words may wrap. */
-const figureLeast = (item: HTMLElement) => (item.matches('[data-summary-wraps]') ? wrappedWidth(item) : item.getBoundingClientRect().width)
-
 /**
- * The least width, CSS px, the summary bar `bar` takes when it wraps (`SummaryBar`'s `wrap`): its widest figure (a
- * figure that wraps its own words, at its longest word), or of its fixed content at its end, plus the bar's padding and
- * borders. A narrower box would cut that figure off.
+ * The least width, CSS px, the summary bar `bar` takes when it wraps (`SummaryBar`'s `wrap`): its widest figure, or of
+ * its fixed content at its end (a figure that wraps its own words, as a static medium's do, at its longest word), plus
+ * the bar's padding and borders. A narrower box would cut that figure off, or break its longest word.
  */
 export function summaryBarLeast(bar: HTMLElement): number {
   const view = bar.ownerDocument.defaultView
@@ -54,13 +61,10 @@ export function summaryBarLeast(bar: HTMLElement): number {
   const trailStyle = trail ? view?.getComputedStyle(trail) : undefined
   // The fixed content sits in the trail, with the trail's own padding around it.
   const fixed = trail ? [...trail.querySelectorAll<HTMLElement>('[data-summary-fixed]')] : []
-  const widestOf = (items: HTMLElement[]) => items.reduce((most, item) => Math.max(most, item.getBoundingClientRect().width), 0)
+  const widestOf = (items: HTMLElement[]) => items.reduce((most, item) => Math.max(most, figureLeast(item)), 0)
   const fixedWidest = widestOf(fixed)
   const trailRoom = fixedWidest > 0 ? px(trailStyle?.paddingLeft) + px(trailStyle?.paddingRight) : 0
-  const widest = Math.max(
-    figures.reduce((most, item) => Math.max(most, figureLeast(item)), 0),
-    fixedWidest + trailRoom,
-  )
+  const widest = Math.max(widestOf(figures), fixedWidest + trailRoom)
   const sides = px(style?.paddingLeft) + px(style?.paddingRight) + px(style?.borderLeftWidth) + px(style?.borderRightWidth)
   return Math.ceil(widest + sides)
 }

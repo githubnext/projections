@@ -25,7 +25,7 @@ import {
 import {Popover, PopoverAnchor, PopoverContent, PopoverTrigger} from './components/popover.js'
 import {scopeHiddenFigure, scopeHiddenShort, scopeHiddenText} from '../scope.js'
 import {cn} from './lib/utils.js'
-import {figureButton, figureButtonBase, figureStill, fixedFigure} from './summary-button.js'
+import {figureButton, figureButtonBase, figureStill, figureStillLabel, fixedFigure} from './summary-button.js'
 import {VerificationFigure, verificationFitKey} from './verification.js'
 
 const deltaTone: Record<SummaryDelta, string> = {
@@ -46,9 +46,10 @@ const menuRow =
 
 /**
  * A figure's row inline in the bar: never narrower than its words, except in a static medium (`still`), where it may be
- * narrower than the bar, its words wrapping (`figureStill`) rather than running past the bar's edge.
+ * narrower than the bar, its words wrapping (`figureStill`) rather than running past the bar's edge, and its change
+ * counts, each whole, taking lines of their own when even one beside its words leaves no room.
  */
-const inlineRow = (still: boolean) => cn('ph-summary-figure pj:flex pj:items-center', still ? 'pj:min-w-0' : 'pj:shrink-0')
+const inlineRow = (still: boolean) => cn('ph-summary-figure pj:flex pj:items-center', still ? 'pj:min-w-0 pj:flex-wrap' : 'pj:shrink-0')
 
 /** A figure's row: inline in the bar, or in the "…" popover (`menu`). */
 const rowClass = (menu: boolean | undefined, still: boolean) => (menu ? menuRow : inlineRow(still))
@@ -97,10 +98,21 @@ const factIcon = (icon: string, variant: IconVariant | undefined): CSSProperties
 })
 
 /** A fact figure that doesn't filter, or any in a static medium: its icon, count and noun as text, in its tone. */
-function FactText({figure, tone, content}: {figure: SummaryFigure; tone: string | undefined; content: ReactNode}) {
+function FactText({
+  figure,
+  tone,
+  content,
+  still,
+}: {
+  figure: SummaryFigure
+  tone: string | undefined
+  content: ReactNode
+  /** In a static medium, beside change counts it may wrap around (`figureStillLabel`). */
+  still: boolean
+}) {
   return (
     <span
-      className={cn(figureStill, 'pj:gap-1', tone)}
+      className={cn(figureStill, still && figureStillLabel, 'pj:gap-1', tone)}
       title={summaryFactTitle(figure)}
       data-summary-total={figure.count}
       data-tone={figure.tone}
@@ -154,7 +166,7 @@ function Fact({
     >
       {!first && <Separator />}
       {filterable ? (
-        <Interactive still={<FactText figure={figure} tone={tone} content={content} />}>
+        <Interactive still={<FactText figure={figure} tone={tone} content={content} still />}>
           <button
             type="button"
             className={cn(buttonClass(menu), 'pj:gap-1', tone)}
@@ -175,7 +187,7 @@ function Fact({
           </button>
         </Interactive>
       ) : (
-        <FactText figure={figure} tone={tone} content={content} />
+        <FactText figure={figure} tone={tone} content={content} still={still} />
       )}
       {p.comparing &&
         deltaCells(figure, menu, delta => (
@@ -237,7 +249,7 @@ function Figure({
       {!first && <Separator />}
       <Interactive
         still={
-          <span className={figureStill} data-summary-total={figure.count}>
+          <span className={cn(figureStill, figureStillLabel)} data-summary-total={figure.count}>
             <span className="ph-cap">{total}</span>
           </span>
         }

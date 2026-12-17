@@ -3,28 +3,30 @@
 /** A computed length, CSS px: 0 when unset. */
 const px = (value: string | undefined) => Number.parseFloat(value ?? '') || 0
 
-/** The width, CSS px, `item` takes at the CSS width `width`, unshrunk, measured and put back. */
-function widthAt(item: HTMLElement, width: 'min-content' | 'max-content'): number {
-  const {width: was, flexShrink} = item.style
-  item.style.width = width
-  item.style.flexShrink = '0'
-  const measured = item.getBoundingClientRect().width
-  item.style.width = was
-  item.style.flexShrink = flexShrink
-  return measured
-}
-
 /** Whether `item`'s words may wrap (`data-summary-wraps`: a static medium's figures, and what the Changes scope hides). */
 const mayWrap = (item: HTMLElement) => item.matches('[data-summary-wraps]')
 
-/** The least width, CSS px, of a summary figure: its own, or its longest word's when its words may wrap. */
-const figureLeast = (item: HTMLElement) => (mayWrap(item) ? widthAt(item, 'min-content') : item.getBoundingClientRect().width)
+/** The inline styles `widthsAt` overrides, to put back. */
+const pick = ({width, flexShrink, flexWrap}: CSSStyleDeclaration) => ({width, flexShrink, flexWrap})
 
-/** The width, CSS px, of a summary figure on one line, even while the bar wraps its words. */
-const figureWhole = (item: HTMLElement) => (mayWrap(item) ? widthAt(item, 'max-content') : item.getBoundingClientRect().width)
+/**
+ * The widths, CSS px, of `items`, those whose words may wrap at the CSS width `width` on one row (unshrunk, their
+ * change counts beside their words) and the rest as they are: every override is set before any box is read, so the
+ * page lays out once, and then put back.
+ */
+function widthsAt(items: readonly HTMLElement[], width: 'min-content' | 'max-content'): number[] {
+  const wrapping = items.filter(mayWrap).map(item => ({item, style: pick(item.style)}))
+  for (const {item} of wrapping) Object.assign(item.style, {width, flexShrink: '0', flexWrap: 'nowrap'})
+  const measured = items.map(item => item.getBoundingClientRect().width)
+  for (const {item, style} of wrapping) Object.assign(item.style, style)
+  return measured
+}
 
-/** The summed widths, CSS px, of `elements` on one line each (`figureWhole`), each with `gap` after it. */
-const widths = (elements: Iterable<HTMLElement>, gap = 0) => [...elements].reduce((sum, element) => sum + figureWhole(element) + gap, 0)
+/** The sum of `widths`, CSS px, each with `gap` after it. */
+const sum = (widths: readonly number[], gap = 0) => widths.reduce((total, width) => total + width + gap, 0)
+
+/** The widest of `widths`, CSS px, or 0. */
+const widest = (widths: readonly number[]) => widths.reduce((most, width) => Math.max(most, width), 0)
 
 /**
  * The width, CSS px, the summary bar `bar` (a `SummaryBar`'s `[data-summary-bar]`) takes with every figure on one line,
@@ -36,12 +38,15 @@ const widths = (elements: Iterable<HTMLElement>, gap = 0) => [...elements].reduc
 export function summaryBarWidth(bar: HTMLElement): number {
   const style = bar.ownerDocument.defaultView?.getComputedStyle(bar)
   const gap = px(style?.columnGap)
-  const figures = widths(bar.querySelectorAll<HTMLElement>('[data-summary-measure] [data-summary-figure]'))
+  // The measuring row lays every figure out on one line, as wide as its words.
+  const figures = sum(
+    [...bar.querySelectorAll<HTMLElement>('[data-summary-measure] [data-summary-figure]')].map(item => item.getBoundingClientRect().width),
+  )
   const presence = bar.querySelector<HTMLElement>('[data-summary-presence]')
   const lead = presence ? presence.scrollWidth : 0
   const trail = bar.querySelector<HTMLElement>('[data-summary-trail]')
   const trailStyle = trail ? bar.ownerDocument.defaultView?.getComputedStyle(trail) : undefined
-  const fixed = trail ? widths(trail.querySelectorAll<HTMLElement>('[data-summary-fixed]'), gap) : 0
+  const fixed = trail ? sum(widthsAt([...trail.querySelectorAll<HTMLElement>('[data-summary-fixed]')], 'max-content'), gap) : 0
   const end = fixed > 0 ? fixed + px(trailStyle?.paddingLeft) + px(trailStyle?.paddingRight) : 0
   const sides = px(style?.paddingLeft) + px(style?.paddingRight) + px(style?.borderLeftWidth) + px(style?.borderRightWidth)
   // The lead spacer, the figures and the trail sit in a row, two gaps apart.
@@ -61,10 +66,9 @@ export function summaryBarLeast(bar: HTMLElement): number {
   const trailStyle = trail ? view?.getComputedStyle(trail) : undefined
   // The fixed content sits in the trail, with the trail's own padding around it.
   const fixed = trail ? [...trail.querySelectorAll<HTMLElement>('[data-summary-fixed]')] : []
-  const widestOf = (items: HTMLElement[]) => items.reduce((most, item) => Math.max(most, figureLeast(item)), 0)
-  const fixedWidest = widestOf(fixed)
+  const fixedWidest = widest(widthsAt(fixed, 'min-content'))
   const trailRoom = fixedWidest > 0 ? px(trailStyle?.paddingLeft) + px(trailStyle?.paddingRight) : 0
-  const widest = Math.max(widestOf(figures), fixedWidest + trailRoom)
+  const least = Math.max(widest(widthsAt(figures, 'min-content')), fixedWidest + trailRoom)
   const sides = px(style?.paddingLeft) + px(style?.paddingRight) + px(style?.borderLeftWidth) + px(style?.borderRightWidth)
-  return Math.ceil(widest + sides)
+  return Math.ceil(least + sides)
 }

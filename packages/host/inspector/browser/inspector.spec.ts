@@ -949,14 +949,21 @@ test("a hugging snapshot marks its content's own width and wraps its summary bar
 
 /**
  * A comparison that leaves unchanged services out of the Changes scope, read as a saved document: the Inspector, in
- * its interactive view and its snapshot page. `presentation` is the definition's (`presentation` in a definition file).
+ * its interactive view and its snapshot page. `presentation` is the definition's (`presentation` in a definition file);
+ * with `varied`, the unchanged services' latency, declared volatile, varies within its tolerance.
  */
-async function hidingHarness(context: BrowserContext, presentation?: object) {
+async function hidingHarness(context: BrowserContext, {presentation, varied = false}: {presentation?: object; varied?: boolean} = {}) {
   // The CLI refuses artifact paths through a symlink, as a temporary directory's can be (macOS's /var).
   const directory = await realpath(await mkdtemp(join(tmpdir(), 'projections-static-medium-')))
-  const service = (id: string, layer = 'Application') => ({id, kind: 'service', label: id, data: {layer}})
-  const unchanged = ['billing', 'catalog', 'search', 'shipping', 'reviews'].map(id => service(id))
-  const extraction = (entities: object[]) => ({protocolVersion: 0, schema: 'architecture/v0', entities, relationships: []})
+  const service = (id: string, layer = 'Application', latencyMs?: number) => ({
+    id,
+    kind: 'service',
+    label: id,
+    data: {layer, ...(varied && latencyMs !== undefined ? {latencyMs} : {})},
+  })
+  const names = ['billing', 'catalog', 'search', 'shipping', 'reviews']
+  const volatile = varied ? {volatile: [{kinds: ['service'], path: '/data/latencyMs', tolerance: {relative: 0.2}}]} : {}
+  const extraction = (entities: object[]) => ({protocolVersion: 0, schema: 'architecture/v0', ...volatile, entities, relationships: []})
   await mkdir(join(directory, '.projections'))
   await writeFile(
     join(directory, '.projections/architecture.json'),
@@ -984,8 +991,10 @@ async function hidingHarness(context: BrowserContext, presentation?: object) {
   git('init', '--quiet')
   git('add', '.')
   git('commit', '--quiet', '-m', 'definition')
-  await writeFile(join(directory, 'before.json'), JSON.stringify(extraction([...unchanged, service('checkout')])))
-  await writeFile(join(directory, 'after.json'), JSON.stringify(extraction([...unchanged, service('checkout', 'Storage')])))
+  const before = names.map(id => service(id, 'Application', 100))
+  const after = names.map(id => service(id, 'Application', 110))
+  await writeFile(join(directory, 'before.json'), JSON.stringify(extraction([...before, service('checkout')])))
+  await writeFile(join(directory, 'after.json'), JSON.stringify(extraction([...after, service('checkout', 'Storage')])))
   const comparison = execFileSync(
     cli(),
     [
@@ -1054,21 +1063,24 @@ const longServiceNoun = {
   },
 }
 
-test('a narrow page-frame snapshot wraps a figure wider than the page within its summary bar, cutting none of its words', async ({
+test('a narrow page-frame snapshot wraps figures wider than the page within its summary bar, cutting none of their words', async ({
   page,
   context,
 }) => {
-  const named = await hidingHarness(context, longServiceNoun)
+  const named = await hidingHarness(context, {presentation: longServiceNoun, varied: true})
   try {
-    // Narrower than the first figure on one line ("6 customer-facing payment reconciliation services ~1"); the page frame
-    // takes the size it is given rather than hug its content.
-    await page.setViewportSize({width: 240, height: 640})
+    // Narrower than the first figure on one line ("6 customer-facing payment reconciliation services ~1") and than the
+    // one at the bar's end ("5 varied within tolerance"); the page frame takes the size it is given rather than hug its
+    // content.
+    await page.setViewportSize({width: 150, height: 640})
     await page.goto(named.url.replace('/#', '/?view=snapshot&frame=page#'))
     await expect(page.locator('html')).toHaveAttribute('data-projections-snapshot', 'ready')
     const bar = page.getByRole('group', {name: 'Summary'})
     await expect(bar).toHaveAttribute('data-medium', 'static')
     const figures = bar.locator('.ph-summary-figures > [data-summary-figure], [data-summary-trail] [data-summary-fixed]')
     await expect(figures.first()).toContainText('customer-facing payment reconciliation services')
+    const varied = bar.locator('[data-summary-trail] [data-summary-fixed]').filter({has: page.locator('[data-varied-within]')})
+    await expect(varied).toHaveText('5 varied within tolerance')
     // Each figure's whole visible text, not just its element, lies inside the bar: its words wrap rather than run past an
     // edge (the words for assistive technology are clipped to nothing by design).
     const outside = await bar.evaluate(element => {
@@ -1089,8 +1101,9 @@ test('a narrow page-frame snapshot wraps a figure wider than the page within its
         .map(figure => figure.textContent)
     })
     expect(outside).toEqual([])
-    // The figure wraps its words onto more than one line, taller than a figure's one-line 20px.
+    // Both wrap their words onto more than one line, taller than a figure's one-line 20px.
     expect((await figures.first().boundingBox())?.height ?? 0).toBeGreaterThan(20)
+    expect((await varied.boundingBox())?.height ?? 0).toBeGreaterThan(20)
   } finally {
     await named.close()
   }

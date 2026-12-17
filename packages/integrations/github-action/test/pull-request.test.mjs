@@ -1001,6 +1001,22 @@ test(
     assert.deepEqual(await animateProjection(directory, late, show, {notes, failure: String, spent: maxAnimationSeconds}), {seconds: 0})
     assert.equal(late.animations, undefined)
     assert.deepEqual(notes, ['Not animated: the comparison spent its 15 minutes of recording on earlier projections.'])
+    // One still recording when that time runs out is stopped, as the CLI is at its timeout: neither theme is kept.
+    const overrunNotes = []
+    const overrun = {id: 'teams', status: 'changed', images: [{theme: 'light'}]}
+    const timeouts = []
+    const stopped = (drawing, {timeout}) => {
+      timeouts.push(timeout)
+      return new Promise(resolve => {
+        setTimeout(() => resolve({status: null, stdout: '', stderr: ''}), timeout)
+      })
+    }
+    const options = {notes: overrunNotes, failure: String, spent: maxAnimationSeconds - 0.05}
+    await animateProjection(directory, overrun, stopped, options)
+    assert.equal(timeouts.length, 1)
+    assert.ok(timeouts[0] > 0 && timeouts[0] <= 50, `timeout ${timeouts[0]}`)
+    assert.equal(overrun.animations, undefined)
+    assert.deepEqual(overrunNotes, ["Couldn't animate it: it was still recording at the end of the comparison's 15 minutes of recording"])
     rmSync(directory, {recursive: true, force: true})
   },
 )

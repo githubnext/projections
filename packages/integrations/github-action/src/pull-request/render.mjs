@@ -147,12 +147,15 @@ function runBounded(args, options) {
   })
 }
 
-/** Runs the CLI's `show` on `document` with `drawing`, the options saying what to draw where, logging what it says. */
-async function show(document, drawing) {
+/**
+ * Runs the CLI's `show` on `document` with `drawing`, the options saying what to draw where, logging what it says.
+ * With a `timeout` in milliseconds, the run is stopped once it passes it.
+ */
+async function show(document, drawing, {timeout} = {}) {
   // Never --trust or --browser-no-sandbox: renderer code draws in the browser's sandbox.
   const args = ['show', '--from', document, ...drawing]
   console.log(`projections ${args.join(' ')}`)
-  const result = await runBounded(args, {cwd: work, env: {...environment, NO_COLOR: '1'}})
+  const result = await runBounded(args, {cwd: work, env: {...environment, NO_COLOR: '1'}, timeout})
   if (result.stderr && !refusedOption(result)) printUntrusted(result.stderr)
   return result
 }
@@ -286,7 +289,7 @@ for (const id of ids) {
     if (images.length) projection.images = images
     if (text && projection.status === 'changed') projection.text = changeList(text).slice(0, maxChangeText)
     if (animates) {
-      const recorded = await animateProjection(out, projection, options => show(drawing, options), {
+      const recorded = await animateProjection(out, projection, (options, limits) => show(drawing, options, limits), {
         maxWidth,
         notes,
         failure,

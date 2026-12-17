@@ -10,20 +10,26 @@ import {animationName, annotation, keepNotes, maxAnimationSeconds, themes} from 
 const megabyte = 1024 * 1024
 const megabytes = bytes => `${(bytes / megabyte).toFixed(1)} MB`
 
+/** Why a recording stopped: it reached the end of the run's maxAnimationSeconds. */
+const overrun = `it was still recording at the end of the comparison's ${maxAnimationSeconds / 60} minutes of recording`
+
 /**
  * Records the comparison `id` light and dark into `directory` with `show` (the CLI's `show --from` on its comparison,
- * given what to draw where) and `maxWidth`, as its images are drawn (lib.mjs's `drawAnimations`): `{animations}`, both
- * themes' (each with the `bytes` publishedAnimations weighs) or none, as one theme alone would show the other theme's
- * readers the wrong one. What the CLI said is added to `notes`, and why it couldn't, which is warned about.
- * `{refused: true}` when the CLI is from before --apng.
- * @param {{maxWidth?: string, notes: string[], failure: (result: any) => string}} options
+ * given what to draw where and the `timeout` that stops it at `deadline`, a `performance.now()` time) and `maxWidth`,
+ * as its images are drawn (lib.mjs's `drawAnimations`): `{animations}`, both themes' (each with the `bytes`
+ * publishedAnimations weighs) or none, as one theme alone would show the other theme's readers the wrong one. What
+ * the CLI said is added to `notes`, and why it couldn't, which is warned about. `{refused: true}` when the CLI is from
+ * before --apng.
+ * @param {{maxWidth?: string, notes: string[], failure: (result: any) => string, deadline: number}} options
  */
-async function recordAnimations(directory, id, show, {maxWidth, notes, failure}) {
+async function recordAnimations(directory, id, show, {maxWidth, notes, failure, deadline}) {
   const animations = []
-  for (const {theme, result} of await drawAnimations(directory, id, show, {maxWidth})) {
+  // At least a millisecond: a timeout of 0 is none at all.
+  const bounded = drawing => show(drawing, {timeout: Math.max(1, Math.ceil(deadline - performance.now()))})
+  for (const {theme, result} of await drawAnimations(directory, id, bounded, {maxWidth})) {
     if (predatesAnimation(result)) return {animations, refused: true}
     if (result.status !== 0) {
-      const message = failure(result)
+      const message = performance.now() >= deadline ? overrun : failure(result)
       console.log(annotation('warning', `Projection ${id}`, `Couldn't animate it (${theme}): ${message}`))
       notes.push(`Couldn't animate it: ${message}`)
       break
@@ -40,7 +46,8 @@ async function recordAnimations(directory, id, show, {maxWidth, notes, failure})
 /**
  * Records `projection`'s comparison (recordAnimations), into its `animations`, when it plays: only a comparison does,
  * and one whose stills couldn't be drawn won't record either. None starts once the run has spent `spent` of its
- * maxAnimationSeconds, which a note says. `{refused}` when the CLI is from before --apng, and the `seconds` it took.
+ * maxAnimationSeconds, which a note says, and one still recording when the run reaches it is stopped, so the stills
+ * are written in time. `{refused}` when the CLI is from before --apng, and the `seconds` it took.
  * @param {{maxWidth?: string, notes: string[], failure: (result: any) => string, spent: number}} options
  */
 export async function animateProjection(directory, projection, show, options) {
@@ -50,7 +57,8 @@ export async function animateProjection(directory, projection, show, options) {
     return {seconds: 0}
   }
   const started = performance.now()
-  const {animations, refused} = await recordAnimations(directory, projection.id, show, options)
+  const deadline = started + (maxAnimationSeconds - options.spent) * 1000
+  const {animations, refused} = await recordAnimations(directory, projection.id, show, {...options, deadline})
   if (animations.length) projection.animations = animations
   return {refused, seconds: (performance.now() - started) / 1000}
 }

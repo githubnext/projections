@@ -69,7 +69,8 @@ pub fn expression(source: &str, path: &str, env: &Env) -> Result<Expression, Fai
     if let Ok(parsed) = env.parser().parse(source) {
         let size = expanded_size(&parsed);
         if size > MAX_EXPANDED_NODES {
-            let message = format!("This expression expands to more than {MAX_EXPANDED_NODES} nodes; simplify its nested `match`es");
+            let message =
+                format!("This expression expands to more than {MAX_EXPANDED_NODES} nodes; simplify its nested `match`es or `template`s");
             return Err(vec![projections_engine::Diagnostic::new("invalid-rules", path, &message)]);
         }
     }
@@ -101,7 +102,8 @@ pub fn expression(source: &str, path: &str, env: &Env) -> Result<Expression, Fai
 /// The most nodes a single expression outside a rules file may expand to.
 pub const MAX_EXPANDED_NODES: u64 = 100_000;
 
-/// How many nodes `expr` has once its macros are expanded: a `match` copies its subject into a test per case.
+/// How many nodes `expr` has once its macros are expanded, at most: a `match` copies its subject into a test per case,
+/// and a `template` its fields' values into each placeholder.
 fn expanded_size(expr: &cel::common::ast::IdedExpr) -> u64 {
     use cel::common::ast::Expr;
     if let Expr::Call(call) = &expr.expr
@@ -119,6 +121,28 @@ fn expanded_size(expr: &cel::common::ast::IdedExpr) -> u64 {
             .saturating_mul(subject.saturating_add(2))
             .saturating_add(rest)
             .saturating_add(1);
+    }
+    // A `template` copies a field's value for each of its placeholders.
+    if let Expr::Call(call) = &expr.expr
+        && call.target.is_none()
+        && call.func_name == "template"
+        && let Some(Expr::Literal(cel::common::ast::LiteralValue::String(text))) = call.args.first().map(|arg| &arg.expr)
+    {
+        let placeholders = text.inner().matches('{').count() as u64;
+        let largest = match call.args.get(1).map(|map| &map.expr) {
+            Some(Expr::Map(map)) => map
+                .entries
+                .iter()
+                .filter_map(|entry| match &entry.expr {
+                    cel::common::ast::EntryExpr::MapEntry(entry) => Some(expanded_size(&entry.value)),
+                    _ => None,
+                })
+                .max()
+                .unwrap_or(1),
+            _ => 1,
+        };
+        let rest = call.args.iter().fold(1, |total: u64, arg| total.saturating_add(expanded_size(arg)));
+        return placeholders.saturating_mul(largest).saturating_add(rest);
     }
     crate::children::children(expr).fold(1, |total: u64, child| total.saturating_add(expanded_size(child)))
 }

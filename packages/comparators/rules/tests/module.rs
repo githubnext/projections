@@ -323,15 +323,13 @@ fn hooks_give_the_same_results_natively_and_in_the_sandbox() {
     ];
     for source in hooks {
         let input = json!({"source": source, "variables": {"field": field}});
-        let sandboxed = module
-            .structural(projections_comparator_runtime::RULES_HOOK_EXPORT, &input, &Limits::rules())
-            .map(Value::Object)
-            .unwrap_or_else(|error| json!({"error": error.to_string()}));
         let native: Value = serde_json::from_slice(&hook(input.to_string().as_bytes())).unwrap();
-        match (&sandboxed.get("value"), &native.get("value")) {
-            (Some(sandboxed), Some(native)) => assert_eq!(sandboxed, native, "{source}"),
-            (None, None) => {}
-            _ => panic!("{source}: the module gave {sandboxed}, natively {native}"),
-        }
+        // A hook's own failure is the module's `{"error"}`; a trap, fuel or a malformed result is a failure of the test.
+        let sandboxed = match module.structural(projections_comparator_runtime::RULES_HOOK_EXPORT, &input, &Limits::rules()) {
+            Ok(output) => Value::Object(output),
+            Err(ComparatorError::Comparator(message)) => json!({"error": message}),
+            Err(error) => panic!("{source}: the module failed: {error}"),
+        };
+        assert_eq!(sandboxed, native, "{source}");
     }
 }

@@ -21,6 +21,7 @@ pub use crate::types::Ty;
 pub use crate::types::{list, map};
 use crate::value::{to_cel, to_json};
 use cel::common::ast::{Expr, IdedExpr};
+use cel::objects::Key;
 use cel::{Context, Env, Value as Cel};
 use projections_engine::fail;
 pub use projections_engine::{Diagnostic, Failure};
@@ -189,10 +190,11 @@ fn jsonless(ty: &Ty) -> Option<String> {
     }
 }
 
-/// Charges `meter` one unit per value in `value` and per byte of its strings, stopping as soon as it is past its
-/// budget: whether converting it fits.
-fn within(value: &Cel, meter: &Meter) -> bool {
-    let mut pending = vec![value];
+/// Charges `meter` what copying `values` costs, one unit per value and per byte of its strings and map keys, before
+/// anything copies them. It stops as soon as they are past the budget, and charges what it counted then too, so every
+/// later charge on the meter fails as well: whether copying them fits.
+fn within<'v>(values: impl IntoIterator<Item = &'v Cel>, meter: &Meter) -> bool {
+    let mut pending: Vec<&Cel> = values.into_iter().collect();
     let mut units: u64 = 0;
     let remaining = meter.remaining();
     while let Some(value) = pending.pop() {
@@ -200,14 +202,32 @@ fn within(value: &Cel, meter: &Meter) -> bool {
         match value {
             Cel::String(text) => units = units.saturating_add(text.len() as u64),
             Cel::List(items) => pending.extend(items.iter()),
-            Cel::Map(map) => pending.extend(map.map.values()),
+            Cel::Map(map) => {
+                for (key, item) in map.map.iter() {
+                    if let Key::String(key) = key {
+                        units = units.saturating_add(key.len() as u64);
+                    }
+                    pending.push(item);
+                }
+            }
             _ => {}
         }
         if units > remaining {
-            return false;
+            break;
         }
     }
     meter.charge(units).is_ok()
+}
+
+/// What a function a hook calls costs before it runs: copying its arguments, which the library's functions and the
+/// extractor's helpers may do (`json` writes its argument out whole), so a large value named many times fails the
+/// budget before it is copied.
+fn charged(meter: &Arc<Meter>, args: &[Cel]) -> Result<(), String> {
+    if within(args, meter) {
+        Ok(())
+    } else {
+        Err("The hook exceeded its cost budget".into())
+    }
 }
 
 fn retag(failure: Failure, code: &str) -> Failure {
@@ -230,6 +250,11 @@ impl Hook {
         &self.expression.source
     }
 
+    /// Where it is written, which its failures name: the path it was compiled at.
+    pub fn path(&self) -> &str {
+        &self.expression.location.path
+    }
+
     /// The hook's value with `variables` bound, charged to `meter`, which an extraction's hooks share. A value without a
     /// JSON form, a failure while it runs, or a meter past its budget, here or before, is an [`EVALUATION`] failure
     /// that names the hook.
@@ -249,12 +274,17 @@ impl Hook {
         root.set_variable_resolver(&vars);
         for function in LIBRARY {
             if let Some(run) = function.run {
-                operator(&mut root, function.name, run);
+                let meter = meter.clone();
+                operator(&mut root, function.name, move |args: &[Cel]| {
+                    charged(&meter, args)?;
+                    run(args)
+                });
             }
         }
         for helper in self.helpers.iter() {
-            let run = helper.run.clone();
+            let (run, meter) = (helper.run.clone(), meter.clone());
             operator(&mut root, helper.name, move |args: &[Cel]| {
+                charged(&meter, args)?;
                 let args = args.iter().map(to_json).collect::<Result<Vec<_>, _>>()?;
                 run(&args).map(|value| to_cel(&value))
             });
@@ -266,7 +296,7 @@ impl Hook {
             Ok(value) => {
                 // Building the result copies nothing, but converting it does: an expression can name one large value
                 // many times. Charge its size first, so a large result fails its budget rather than the process.
-                if !within(&value, meter) {
+                if !within([&value], meter) {
                     return Err(fail_with("The hook exceeded its cost budget"));
                 }
                 to_json(&value).map_err(|message| fail_with(&message))

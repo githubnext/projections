@@ -262,6 +262,38 @@ fn a_hook_cant_outgrow_its_bounds() {
         failure[0].message
     );
     assert!(hook.evaluate(&[("model", &large)], &Meter::new(DEFAULT_BUDGET)).is_ok());
+    // A result past the budget uses it up: a cheap hook after it fails too.
+    let meter = Meter::new(1_000_000);
+    assert!(hook.evaluate(&[("model", &large)], &meter).is_err());
+    let cheap = Environment::new().compile("1", "/hook", &scopes()[..1], &Ty::Dyn).unwrap();
+    assert!(cheap.evaluate(&[("model", &large)], &meter).is_err());
+    // Map keys are copied too.
+    let keyed = json!({"name": "", "dbName": "", "docs": [], "tags": {"k".repeat(10_000): ""}});
+    let tags = format!("[{}]", vec!["model.tags"; 500].join(", "));
+    let hook = Environment::new().compile(&tags, "/hook", &scopes()[..1], &Ty::Dyn).unwrap();
+    assert!(hook.evaluate(&[("model", &keyed)], &Meter::new(1_000_000)).is_err());
+    // So are a function's arguments, before it runs: `json` writes its argument out whole, and a helper's are copied.
+    let written = format!("size(json([{}]))", vec!["model"; 500].join(", "));
+    let hook = Environment::new().compile(&written, "/hook", &scopes()[..1], &Ty::Dyn).unwrap();
+    let failure = hook.evaluate(&[("model", &large)], &Meter::new(1_000_000)).unwrap_err();
+    assert!(
+        failure[0].message.starts_with("The hook exceeded its cost budget"),
+        "{}",
+        failure[0].message
+    );
+    let helper = Environment::new().helper("ignore", vec![Ty::Dyn], Ty::Null, |_| Ok(Value::Null));
+    let passed = format!("ignore([{}])", vec!["model"; 500].join(", "));
+    let hook = helper.compile(&passed, "/hook", &scopes()[..1], &Ty::Dyn).unwrap();
+    assert!(hook.evaluate(&[("model", &large)], &Meter::new(1_000_000)).is_err());
+    assert_eq!(hook.evaluate(&[("model", &large)], &Meter::new(DEFAULT_BUDGET)), Ok(Value::Null));
+    assert_eq!(hook.path(), "/hook");
+    // A `template` copies a field into each placeholder: nested ones can't outgrow the bound either.
+    let mut source = "model.name".to_owned();
+    for _ in 0..6 {
+        source = format!("template('{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}', {{'a': {source}}})");
+    }
+    let found = problems(&source, &Ty::Dyn);
+    assert!(found.iter().any(|message| message.contains("expands to more than")), "{found:?}");
 }
 
 /// The module's hook entry point, natively: the input `tests/module.rs` holds the sandbox to.

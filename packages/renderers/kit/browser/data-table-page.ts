@@ -64,6 +64,10 @@ export interface TableMode {
   endFirst?: boolean
   /** The first column centres its cells (`align: 'center'`). */
   centerFirst?: boolean
+  /** The width of the box the table is drawn in, CSS px, narrower than the table wants. */
+  frameWidth?: number
+  /** The first column is tinted (`tint`). */
+  tintFirst?: boolean
   /** The table on the stage on its own, as a renderer of one table draws it, not in a `Group`. */
   bare?: boolean
   /** Nine columns whose headings are longer than their values, wider together than the frame. */
@@ -404,7 +408,8 @@ globalThis.showTable = mode => {
     columns: columnsOf(mode)
       .map(column => (fit ? {...column, width: 'fit' as const} : column))
       .map((column, index) => (mode.endFirst && index === 0 ? {...column, align: 'end' as const} : column))
-      .map((column, index) => (mode.centerFirst && index === 0 ? {...column, align: 'center' as const} : column)),
+      .map((column, index) => (mode.centerFirst && index === 0 ? {...column, align: 'center' as const} : column))
+      .map((column, index) => (mode.tintFirst && index === 0 ? {...column, tint: true} : column)),
     rows: extraction
       ? rowsOf(mode)
           .filter(row => row.after)
@@ -430,7 +435,9 @@ globalThis.showTable = mode => {
         {className: 'pk', ...(folded ? {'data-mode': 'comparison', 'data-scope': 'changes'} : {})},
         h(ContentView, {
           children: [
-            bare ? h('div', {key: 'group'}, table) : h(Group, {key: 'group', title: 'Packages', children: table}),
+            bare
+              ? h('div', {key: 'group', ...(mode.frameWidth === undefined ? {} : {style: {width: `${mode.frameWidth}px`}})}, table)
+              : h(Group, {key: 'group', title: 'Packages', children: table}),
             ...(folded ? [models(emphasis)] : []),
             // Tags beside it, in words and as code.
             h('p', {key: 'tags'}, h(Tag, {code: true, children: 'net/http'}), ' ', h(Tag, {children: 'Singleton'})),

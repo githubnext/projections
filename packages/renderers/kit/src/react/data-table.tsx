@@ -1,4 +1,4 @@
-import {useCallback, useMemo, type ReactNode} from 'react'
+import {useCallback, useMemo, useRef, type ReactNode} from 'react'
 import type {ControlValue} from '@githubnext/projections-renderer-sdk/protocol'
 import {groupRows, isSortable, nextSort, sortTableRows, type SortableColumn, type TableRow, type TableSort} from '../table.js'
 import {foldList, type ChangesScope, type Folded} from '../scope.js'
@@ -7,7 +7,8 @@ import {useScopeKept} from './shell/scope.js'
 import {tableSortOf, tableSortValue} from '../table-controls.js'
 import {Row} from './data-table-row.js'
 import {columnMarks} from './data-table-cell.js'
-import {reachesFrameEnd, tableTracks} from './data-table-tracks.js'
+import {equalColumns, reachesFrameEnd, tableTracks} from './data-table-tracks.js'
+import {useEqualColumns} from './data-table-equal.js'
 import {absentAt, groupPresence, rowPresence} from './data-table-presence.js'
 import {Fold, useFoldState} from './fold.js'
 import {useSelectable} from './shell/frame.js'
@@ -292,11 +293,16 @@ export function DataTable<T>({
   const template = tableTracks(columns, statusColumn)
   // The last column reaches the frame's right edge when no Change column or spare track follows it.
   const framed = reachesFrameEnd(columns, statusColumn)
+  // Columns that share one width keep it however narrow the frame.
+  const table = useRef<HTMLDivElement>(null)
+  const equal = useMemo(() => equalColumns(columns), [columns])
+  useEqualColumns(table, equal, entries)
   const sorted = sort && columns.some(column => column.id === sort.column && isSortable(column)) ? sort : null
   return (
     <div className="pk-table-frame">
       <div className="pk-table-scroll">
         <div
+          ref={table}
           role="table"
           aria-label={label}
           className="pk-table"

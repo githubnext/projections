@@ -168,10 +168,13 @@ test("columns that share a width take the spare width between them; a column's a
     {...columns[2], width: 'equal', tint: true},
   ]
   // The first column fits its content beside them, and no spare track follows: the shared columns take it.
-  assert.equal(tableTracks(layout, false), 'fit-content(var(--pk-table-fit-max)) minmax(min-content, 1fr) minmax(min-content, 1fr)')
+  assert.equal(
+    tableTracks(layout, false),
+    'fit-content(var(--pk-table-fit-max)) minmax(var(--pk-table-equal-min, min-content), 1fr) minmax(var(--pk-table-equal-min, min-content), 1fr)',
+  )
   assert.equal(
     tableTracks(layout, true),
-    'fit-content(var(--pk-table-fit-max)) minmax(min-content, 1fr) minmax(min-content, 1fr) max-content',
+    'fit-content(var(--pk-table-fit-max)) minmax(var(--pk-table-equal-min, min-content), 1fr) minmax(var(--pk-table-equal-min, min-content), 1fr) max-content',
   )
   const heading = table({columns: layout, statusPlacement: 'heading'})
   assert.equal(heading.match(/role="columnheader"[^>]*data-align="center"[^>]*data-divider=""/gu)?.length, 1)

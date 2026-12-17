@@ -33,16 +33,24 @@ function widthOf<T>(column: DataTableColumn<T>, index: number, spareTaken: boole
 }
 
 /**
+ * The custom property holding the least width `equal` columns share (`useEqualColumns`), where the frame is too narrow
+ * for them to share one by themselves.
+ */
+export const equalMinimum = '--pk-table-equal-min'
+
+/**
  * The grid track of each width: fill the spare width; fit the content, up to `longestCell`; wrap in the spare width;
  * or share it equally. Flexible tracks (`fr`) all take one size where the table is as wide as its content, the widest
  * one's content over its share (CSS grid's flex fraction), and divide the width to spare evenly where it is wider; so
- * `equal` columns are each as wide as the widest of them, and stay as wide as each other.
+ * `equal` columns are each as wide as the widest of them, and stay as wide as each other. Where the frame is narrower
+ * than that, grid sizes each from its own content, so the table sets the widest one's as the least of all of them
+ * (`equalMinimum`), and scrolls sideways instead.
  */
 const tracks: Record<TrackWidth, string> = {
   fill: 'minmax(max-content, 1fr)',
   fit: `fit-content(${longestCell})`,
   wrap: `minmax(${wrapMinimum}, 1fr)`,
-  equal: 'minmax(min-content, 1fr)',
+  equal: `minmax(var(${equalMinimum}, min-content), 1fr)`,
 }
 
 /** Whether the spare width is an empty track of its own (`tableTracks`): every column fits its content. */
@@ -69,4 +77,9 @@ function columnWidths<T>(columns: readonly DataTableColumn<T>[]): TrackWidth[] {
 /** Whether a table's last column reaches the frame's right edge: no Change column or empty spare track follows it. */
 export function reachesFrameEnd<T>(columns: readonly DataTableColumn<T>[], statusColumn: boolean): boolean {
   return !statusColumn && !sparesTrack(columnWidths(columns))
+}
+
+/** The indexes of the columns that share one width (`width: 'equal'`, and not wrapping). */
+export function equalColumns<T>(columns: readonly DataTableColumn<T>[]): number[] {
+  return columnWidths(columns).flatMap((width, index) => (width === 'equal' ? [index] : []))
 }

@@ -60,6 +60,10 @@
 .pk .pk-table > .pk-table-row > .pk-table-cell[data-tint]:has(+ :is([data-tint], [data-divider])) {
   --pk-table-trail: 0 0 transparent;
 }
+/* A tinted first column's start is the frame's left edge, which it draws in place of a hairline, as any first cell does. */
+.pk .pk-table > .pk-table-row > .pk-table-cell[data-tint]:first-child {
+  --pk-table-lead: inset var(--stroke) 0 0 var(--pk-table-edge);
+}
 /*
  * A tinted column that reaches the frame's right edge (`data-frame-end`) draws that edge itself, over its tint, in
  * place of its row's (which it covers), and follows the frame's bottom right corner in the last row, as the frozen first

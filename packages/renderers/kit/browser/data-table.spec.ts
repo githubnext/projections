@@ -942,3 +942,53 @@ test("columns that share a width are as wide as each other, centred columns cent
     }
   }
 })
+
+test('columns that share a width stay as wide as each other in a frame too narrow for the table, which scrolls instead', async ({
+  page: target,
+}) => {
+  await target.setContent(await tablePage())
+  for (const mode of [
+    {diff: false, progress: 1, emphasis: 0, columnar: true, bare: true, frameWidth: 240},
+    {diff: true, progress: 1, emphasis: 1, columnar: true, bare: true, frameWidth: 240},
+  ] satisfies TableMode[]) {
+    await target.evaluate(shown => globalThis.showTable(shown), mode)
+    await target.evaluate(() => document.fonts.ready)
+    const {tracks, scrolls} = await target.locator('.pk-table').evaluate(table => ({
+      tracks: getComputedStyle(table)
+        .gridTemplateColumns.split(' ')
+        .map(track => Number.parseFloat(track)),
+      scrolls: (table.parentElement?.scrollWidth ?? 0) > (table.parentElement?.clientWidth ?? 0),
+    }))
+    // The table is wider than its frame: it scrolls, and its two shared columns are one width.
+    expect(scrolls, JSON.stringify(mode)).toBe(true)
+    expect(Math.abs((tracks[1] ?? 0) - (tracks[2] ?? Number.NaN)), JSON.stringify({mode, tracks})).toBeLessThan(0.5)
+  }
+  // Given room again, they share it: the least width they were held to is gone.
+  await target.evaluate(shown => globalThis.showTable(shown), {
+    diff: false,
+    progress: 1,
+    emphasis: 0,
+    columnar: true,
+    bare: true,
+  } satisfies TableMode)
+  const wide = await target.locator('.pk-table').evaluate(table => getComputedStyle(table).gridTemplateColumns.split(' '))
+  expect(wide[1]).toBe(wide[2])
+})
+
+test("a tinted first column keeps the frame's left edge, as an untinted one draws it", async ({page: target}) => {
+  await target.setContent(await tablePage())
+  const firstShadow = async (mode: TableMode) => {
+    await target.evaluate(shown => globalThis.showTable(shown), mode)
+    return target
+      .locator('.pk-table-row[data-entity-id="edges"] > .pk-table-cell')
+      .first()
+      .evaluate(cell => getComputedStyle(cell).boxShadow)
+  }
+  for (const frozen of [false, true]) {
+    const plain = await firstShadow({diff: false, progress: 1, emphasis: 0, frozen})
+    const tinted = await firstShadow({diff: false, progress: 1, emphasis: 0, frozen, tintFirst: true})
+    const edge = plain.split(', rgb')[0] ?? ''
+    expect(edge, `frozen ${frozen}`).toContain('1px 0px 0px 0px inset')
+    expect(tinted.startsWith(edge), `frozen ${frozen}: ${tinted}`).toBe(true)
+  }
+})

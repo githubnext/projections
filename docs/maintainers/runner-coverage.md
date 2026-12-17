@@ -308,6 +308,18 @@ but missing tools or broken native tests fail explicitly when enabled.
   dump's tables with only later migrations applied, plus unresolved raw SQL and
   dump statements, skipped row changes, applications found by
   `laravel/framework` and an absent subject.
+- `sql-schema`: Static DDL replay of synthetic projects: golang-migrate
+  migrations of a PostgreSQL billing service at two revisions, Flyway migrations
+  of a MySQL catalog (versions in numeric order, a repeatable view, an ignored
+  undo file, `MODIFY`, `CHANGE` and `RENAME TABLE`), dbmate's up sections on
+  SQLite (`STRICT`, `WITHOUT ROWID`, a composite key), a hand-written PostgreSQL
+  `schema.sql` (identity and generated columns, enum types, partial and
+  expression indexes, another schema's table, views and a materialized view,
+  plus a skipped function and trigger), and goose migrations an sqlc
+  configuration names with its engine; plus Liquibase and Atlas directories,
+  renames and drops that keys follow, bounded diagnostics for unread statements,
+  an untokenizable file, dialect assumptions, several candidates and an absent
+  subject.
 - `ecto-schema`: Static reading of a Phoenix storefront's Ecto schemas and
   migrations at two revisions: `__using__` defaults, binary IDs, composite and
   absent primary keys, `source:` columns, `Ecto.Enum`, `belongs_to` with

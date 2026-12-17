@@ -1,0 +1,302 @@
+//! The core of the `sql-schema` built-in, public so a team composes its own schema conventions on top of it rather than
+//! fork it, and the SQL reader `rails-schema` reads `db/structure.sql` with: the tables, views, columns, keys, indexes,
+//! checks, foreign keys and enum types a schema written in SQL declares, read statically without a database.
+//!
+//! Its parts are public and typed, each usable on its own:
+//!
+//! - **parse** ([`Script`]): a file's SQL, in a [`Dialect`] (PostgreSQL, MySQL or SQLite), as its statements, each with
+//!   its tokens, its comments and sqlparser's tree; a statement the parser doesn't know has no tree, and the next one
+//!   still parses.
+//! - **order** ([`Layout`]): the migrations a tool runs from a directory, in its order: Flyway, golang-migrate, dbmate,
+//!   goose, Liquibase formatted SQL, Atlas and plain numbered files.
+//! - **apply** ([`apply()`]): one statement's change to the [`Schema`] so far, by [`Rules`]; `CREATE`, `ALTER` and
+//!   `DROP` of tables, views, indexes and enum types, renames, `COMMENT ON` and extensions.
+//! - **model** ([`model`]): the schema as `database/v0` entities and relationships, the `database` renderer's.
+//!
+//! The built-in is [`defaults`], a composition of named passes over a [`Database`]: [`PASS_FILES`] finds the schema
+//! files and migrations and orders them, [`PASS_DIALECT`] chooses the dialect, [`PASS_APPLY`] applies each statement
+//! and [`PASS_TABLES`] draws the tables. A team's conventions are passes of its own: a statement only it writes is a
+//! [`Handler`] it adds before [`PASS_APPLY`]; what its comments or names mean is a pass after it that reads
+//! [`Database::schema`]. [`main`] runs a composition as an extractor. Nothing here executes SQL or connects to a
+//! database.
+//!
+//! ```no_run
+//! use projections_extractor_sql_ddl::{PASS_APPLY, Pass, defaults};
+//!
+//! fn main() -> std::process::ExitCode {
+//!     // `-- @owner payments` above a `CREATE TABLE` names the team that owns the table.
+//!     let owners = Pass::new("owners", |database| {
+//!         for table in &mut database.schema.tables {
+//!             let owner = table.comments.iter().find_map(|c| c.strip_prefix("@owner ")).map(str::to_owned);
+//!             if let Some(owner) = owner {
+//!                 table.data.insert("owner".into(), owner.into());
+//!             }
+//!         }
+//!         Ok(())
+//!     });
+//!     projections_extractor_sql_ddl::main(defaults().after(PASS_APPLY, [owners]))
+//! }
+//! ```
+
+pub mod apply;
+pub mod constants;
+pub mod dialect;
+mod files;
+pub mod layout;
+pub mod model;
+mod passes;
+pub mod schema;
+pub mod script;
+pub mod text;
+pub mod values;
+
+pub use apply::{Rules, apply, ignorable, is_data};
+pub use dialect::{Detection, Dialect};
+pub use files::{BOOKKEEPING, Kind, SqlFile, bookkeeping};
+pub use layout::{Layout, Migration, Ordered};
+pub use passes::{PASS_APPLY, PASS_DIALECT, PASS_FILES, PASS_TABLES, Pass, Passes, defaults};
+pub use schema::{Column, Constraint, Default, ForeignKey, Generated, Identity, Named, Origin, Schema, Skipped, Table};
+pub use script::{Comment, Script, Statement};
+pub use sqlparser;
+
+use anyhow::{Result, bail};
+use constants::{MAX_DIAGNOSTICS, MAX_LISTED_SKIPPED};
+use projections_extractor_sdk::database::Emitter;
+use projections_extractor_sdk::{Context, database_extraction, text as input_text};
+use serde_json::{Map, Value, json};
+use std::process::ExitCode;
+
+/// The built-in's name, which its evidence and failures are reported under.
+pub const EXTRACTOR: &str = "sql-schema";
+
+/// What the extraction always leaves out, listed in `metadata.limitations`.
+pub const LIMITATIONS: [&str; 4] = [
+    "The schema the SQL files declare, applied in order without a database: not a live database's, and nothing is executed.",
+    "Functions, procedures, triggers, policies, sequences, grants and statements that change rows are listed in metadata.skipped, not interpreted; so are statements the PostgreSQL, MySQL or SQLite parser doesn't read.",
+    "Column types and defaults are shown as the SQL writes them, types lower-cased; a type a domain or another statement defines isn't resolved.",
+    "A migration tool's own bookkeeping tables (flyway_schema_history, schema_migrations, goose_db_version and the like) are left out.",
+];
+
+/// A statement of a team's own that the default applier doesn't know: given the schema so far, the statement and the
+/// file it's in, it applies it and says whether it read it. Handlers are tried in order before [`apply()`].
+pub type Handler = Box<dyn Fn(&mut Schema, &Statement, &str) -> bool>;
+
+/// What passes share: the revision they read, its SQL files in order, the dialect, the rules and handlers statements
+/// are applied with, the schema applied, and the items drawn.
+pub struct Database<'c> {
+    /// The extractor's context: the revision's files and the definition's inputs.
+    pub cx: &'c Context,
+    /// The files to apply, in order, by [`PASS_FILES`]: schema files, then migrations as their layout orders them.
+    pub files: Vec<SqlFile>,
+    /// The migrations' layout, when there are migrations.
+    pub layout: Option<Layout>,
+    /// Files in a migration directory that don't run, each with why.
+    pub ignored: Vec<(String, String)>,
+    /// The dialect, by [`PASS_DIALECT`] unless an earlier pass or the files pass (from sqlc's `engine`) set it.
+    pub dialect: Option<Dialect>,
+    /// How [`PASS_DIALECT`] chose it, when it detected it.
+    pub detection: Option<Detection>,
+    /// What [`PASS_APPLY`] applies: by default every statement it knows, without [`BOOKKEEPING`] tables or those
+    /// `inputs.exclude` names.
+    pub rules: Rules,
+    /// The team's own statements, tried before the default applier.
+    pub handlers: Vec<Handler>,
+    /// The schema after every file, by [`PASS_APPLY`].
+    pub schema: Schema,
+    /// The extraction's items, drawn by [`PASS_TABLES`].
+    pub emitter: Emitter,
+    /// More metadata of the extraction.
+    pub metadata: Map<String, Value>,
+}
+
+impl<'c> Database<'c> {
+    /// What passes start from for the revision `cx` examines.
+    pub fn new(cx: &'c Context) -> Self {
+        Database {
+            cx,
+            files: vec![],
+            layout: None,
+            ignored: vec![],
+            dialect: None,
+            detection: None,
+            rules: Rules::default().excluding(bookkeeping),
+            handlers: vec![],
+            schema: Schema::default(),
+            emitter: Emitter::new(),
+            metadata: Map::new(),
+        }
+    }
+
+    /// The dialect pass: `inputs.dialect`, else one already chosen, else the one the files' syntax shows.
+    pub fn choose_dialect(&mut self) -> Result<()> {
+        if let Some(name) = self.cx.definition()["inputs"].get("dialect") {
+            let name = input_text(name, "inputs.dialect")?;
+            let Some(dialect) = Dialect::named(name) else {
+                bail!("inputs.dialect is {name}; it can be postgresql, mysql or sqlite");
+            };
+            self.dialect = Some(dialect);
+        }
+        if self.dialect.is_none() {
+            let mut detection = Dialect::detect(self.files.iter().map(|file| file.sql.as_str()));
+            if self.files.is_empty() {
+                detection.assumed = None;
+            }
+            if let Some(assumed) = &detection.assumed {
+                self.cx.diagnose(&format!("Dialect: {assumed}; set inputs.dialect to choose one"));
+            }
+            self.dialect = Some(detection.dialect);
+            self.detection = Some(detection);
+        }
+        Ok(())
+    }
+
+    /// The apply pass: each file's statements in order, each by the first [`Database::handlers`] that reads it, else
+    /// (unless [`ignorable`]) [`apply()`] by [`Database::rules`]. A statement neither reads is listed; a file whose text can't be tokenized
+    /// (an unclosed string or comment) is a note, and the files after it are still applied.
+    pub fn apply(&mut self) -> Result<()> {
+        let dialect = self.dialect.unwrap_or(Dialect::Postgres);
+        for file in &self.files {
+            let script = match Script::parse(&file.sql, &file.path, dialect) {
+                Ok(script) => script,
+                Err(error) => {
+                    self.schema.notes.push(format!("{error}; the file isn't read"));
+                    continue;
+                }
+            };
+            for statement in script.statements() {
+                // A handler sees every statement, those the default passes over included.
+                if self
+                    .handlers
+                    .iter()
+                    .any(|handler| handler(&mut self.schema, &statement, &file.path))
+                    || ignorable(&statement.words())
+                {
+                    continue;
+                }
+                if !apply(&mut self.schema, &statement, &file.path, dialect, &self.rules) {
+                    self.schema.skip(&statement, &file.path);
+                }
+            }
+        }
+        // A table renamed to an excluded name is left out too.
+        let excluded = &self.rules.excluded;
+        self.schema.tables.retain(|table| !excluded(&table.name));
+        self.schema.foreign_keys.retain(|key| !excluded(&key.from) && !excluded(&key.to));
+        self.schema.finish();
+        Ok(())
+    }
+
+    /// The tables pass: each enum, table and view, its columns, keys, indexes and checks, and the foreign keys.
+    pub fn draw(&mut self) -> Result<()> {
+        model::draw(&self.schema, EXTRACTOR, &mut self.emitter);
+        Ok(())
+    }
+
+    /// The extraction, with bounded diagnostics for what wasn't read.
+    fn extraction(self) -> Result<Value> {
+        let cx = self.cx;
+        let skipped = &self.schema.skipped;
+        for item in skipped.iter().take(MAX_DIAGNOSTICS) {
+            cx.diagnose(&format!(
+                "{}:{}: not a schema statement Projections reads ({}): {}",
+                item.origin.source, item.origin.line, item.kind, item.text
+            ));
+        }
+        if skipped.len() > MAX_DIAGNOSTICS {
+            cx.diagnose(&format!(
+                "{} more statements aren't read; metadata.skipped lists them",
+                skipped.len() - MAX_DIAGNOSTICS
+            ));
+        }
+        for note in self.schema.notes.iter().take(MAX_DIAGNOSTICS) {
+            cx.diagnose(note);
+        }
+        let mut metadata = self.metadata;
+        let mut limitations: Vec<String> = LIMITATIONS.iter().map(|l| (*l).to_owned()).collect();
+        limitations.extend(self.schema.unread());
+        let dialect = self.dialect.unwrap_or(Dialect::Postgres);
+        let mut chosen = json!({"name": dialect.name(), "detected": self.detection.is_some()});
+        if let Some(detection) = &self.detection {
+            chosen["signals"] = json!(detection.signals.iter().map(|s| s.trim()).collect::<Vec<_>>());
+            if let Some(assumed) = &detection.assumed {
+                chosen["assumed"] = json!(assumed);
+            }
+        }
+        let listed: Vec<Value> = skipped
+            .iter()
+            .take(MAX_LISTED_SKIPPED)
+            .map(|s| json!({"source": s.origin.source, "line": s.origin.line, "kind": s.kind, "text": s.text}))
+            .collect();
+        let migrations: Vec<Value> = self
+            .files
+            .iter()
+            .filter(|file| file.kind == Kind::Migration)
+            .map(|file| json!({"source": file.path, "version": file.version}))
+            .collect();
+        let schemas: Vec<&String> = self.files.iter().filter(|f| f.kind == Kind::Schema).map(|f| &f.path).collect();
+        let ignored: Vec<Value> = self
+            .ignored
+            .iter()
+            .map(|(source, reason)| json!({"source": source, "reason": reason}))
+            .collect();
+        let extensions: Vec<Value> = self
+            .schema
+            .extensions
+            .iter()
+            .map(|e| json!({"source": e.origin.source, "name": e.name}))
+            .collect();
+        metadata.insert("authority".into(), json!("SQL DDL, read by Projections with sqlparser"));
+        metadata.insert("dialect".into(), chosen);
+        metadata.insert("layout".into(), json!(self.layout.map(Layout::name)));
+        metadata.insert("sources".into(), json!(schemas));
+        metadata.insert("migrations".into(), json!(migrations));
+        metadata.insert("ignored".into(), json!(ignored));
+        metadata.insert("extensions".into(), json!(extensions));
+        metadata.insert("skipped".into(), json!(listed));
+        metadata.insert("skippedCount".into(), json!(skipped.len()));
+        metadata.insert("notes".into(), json!(self.schema.notes));
+        metadata.insert("limitations".into(), json!(limitations));
+        let (entities, relationships) = self.emitter.finish();
+        database_extraction(json!({
+            "protocolVersion": 0,
+            "schema": "database/v0",
+            "entities": entities,
+            "relationships": relationships,
+            "metadata": metadata,
+        }))
+    }
+}
+
+/// The schema `files` (each a path and its SQL, in the order they run) declare in `dialect`, by `rules`: the apply
+/// pass without a revision to read.
+pub fn read(files: &[(String, String)], dialect: Dialect, rules: &Rules) -> Schema {
+    let mut schema = Schema::default();
+    for (path, sql) in files {
+        let Ok(script) = Script::parse(sql, path, dialect) else {
+            schema.notes.push(format!("{path} can't be tokenized; it isn't read"));
+            continue;
+        };
+        for statement in script.statements() {
+            if !ignorable(&statement.words()) && !apply(&mut schema, &statement, path, dialect, rules) {
+                schema.skip(&statement, path);
+            }
+        }
+    }
+    schema.finish();
+    schema
+}
+
+/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
+    let mut database = Database::new(cx);
+    for pass in &passes.0 {
+        pass.run(&mut database)?;
+    }
+    database.extraction()
+}
+
+/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// [`projections_extractor_sdk::main`]).
+pub fn main(passes: Passes) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+}

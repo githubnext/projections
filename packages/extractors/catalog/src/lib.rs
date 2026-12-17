@@ -144,6 +144,7 @@ registry!(
     projections_extractor_laravel_schema => STATIC_TIMEOUT_MS,
     projections_extractor_laravel_routes => STATIC_TIMEOUT_MS,
     projections_extractor_go_orm_schema => STATIC_TIMEOUT_MS,
+    projections_extractor_sql_schema => STATIC_TIMEOUT_MS,
     projections_extractor_openapi_spec => STATIC_TIMEOUT_MS,
     projections_extractor_renderer_scenarios => STATIC_TIMEOUT_MS,
     projections_extractor_scip_file_references => 180_000,

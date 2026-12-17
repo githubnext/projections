@@ -1,0 +1,7 @@
+decomposed:
+  extractors/sql-schema:
+    library: [packages/extractors/sql-ddl]
+    entry: [packages/extractors/sql-schema/src/lib.rs]
+    composition: defaults
+    conformance: packages/extractors/sql-ddl/tests/extend.rs
+pending: []

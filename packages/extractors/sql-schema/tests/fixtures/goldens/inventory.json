@@ -1,0 +1,1243 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "values": [
+          "in_stock",
+          "reserved",
+          "shipped"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "enum:stock_state",
+      "kind": "enum",
+      "label": "stock_state"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "comment": "Where stock is kept"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "table:warehouses",
+      "kind": "table",
+      "label": "warehouses"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "default": null,
+        "hasDefault": false,
+        "identity": true,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:warehouses",
+        "type": "integer"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Awarehouses/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:warehouses",
+        "type": "citext"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Awarehouses/code",
+      "kind": "column",
+      "label": "code"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:warehouses",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Awarehouses/city",
+      "kind": "column",
+      "label": "city"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": "1000",
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:warehouses",
+        "type": "integer"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Awarehouses/capacity",
+      "kind": "column",
+      "label": "capacity"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:warehouses",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Awarehouses/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "code"
+        ],
+        "databaseName": "warehouses_code_key",
+        "table": "table:warehouses",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Awarehouses/unique/warehouses_code_key",
+      "kind": "constraint",
+      "label": "warehouses_code_key"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "table:items",
+      "kind": "table",
+      "label": "items"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:items",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Aitems/sku",
+      "kind": "column",
+      "label": "sku"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:items",
+        "type": "integer"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Aitems/warehouse_id",
+      "kind": "column",
+      "label": "warehouse_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": "'in_stock'",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:items",
+        "type": "stock_state"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Aitems/state",
+      "kind": "column",
+      "label": "state"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:items",
+        "type": "numeric(10,2)"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Aitems/weight_grams",
+      "kind": "column",
+      "label": "weight_grams"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": "'{}'::text[]",
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:items",
+        "type": "text[]"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Aitems/tags",
+      "kind": "column",
+      "label": "tags"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "generated": "weight_grams / 1000",
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "stored": true,
+        "table": "table:items",
+        "type": "numeric"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Aitems/volume",
+      "kind": "column",
+      "label": "volume"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "sku"
+        ],
+        "databaseName": null,
+        "table": "table:items",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Aitems/primary-key/%5B%22sku%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (sku)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [],
+        "databaseName": "items_weight_positive",
+        "expression": "weight_grams > 0",
+        "table": "table:items",
+        "type": "check"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Aitems/check/items_weight_positive",
+      "kind": "constraint",
+      "label": "items_weight_positive"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "state"
+        ],
+        "databaseName": "items_state_idx",
+        "table": "table:items",
+        "type": "index",
+        "where": "state <> 'shipped'"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Aitems/index/items_state_idx",
+      "kind": "constraint",
+      "label": "items_state_idx"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [],
+        "databaseName": "items_lower_sku_idx",
+        "expression": "lower(sku)",
+        "table": "table:items",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 29
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Aitems/unique/items_lower_sku_idx",
+      "kind": "constraint",
+      "label": "items_lower_sku_idx"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "table:audit.events",
+      "kind": "table",
+      "label": "audit.events"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:audit.events",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 32
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Aaudit.events/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:audit.events",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Aaudit.events/item_sku",
+      "kind": "column",
+      "label": "item_sku"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": "CURRENT_TIMESTAMP",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:audit.events",
+        "type": "timestamp with time zone"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Aaudit.events/at",
+      "kind": "column",
+      "label": "at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:audit.events",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Aaudit.events/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "definition": "SELECT sku, warehouse_id FROM public.items WHERE state = 'shipped'"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 47
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "view:shipped_items",
+      "kind": "view",
+      "label": "shipped_items"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "definition": "SELECT warehouse_id, count(*) AS items FROM public.items GROUP BY warehouse_id",
+        "materialized": true
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 50
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "view:warehouse_load",
+      "kind": "view",
+      "label": "warehouse_load"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "warehouse_id"
+        ],
+        "databaseName": null,
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:items",
+        "target": "table:warehouses",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Aitems/foreign-key/%5B%22warehouse_id%22%5D%2Ftable%3Awarehouses",
+      "kind": "constraint",
+      "label": "foreign-key (warehouse_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "item_sku"
+        ],
+        "databaseName": null,
+        "onDelete": "set null",
+        "onUpdate": null,
+        "references": [
+          "sku"
+        ],
+        "table": "table:audit.events",
+        "target": "table:items",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Aaudit.events/foreign-key/%5B%22item_sku%22%5D%2Ftable%3Aitems",
+      "kind": "constraint",
+      "label": "foreign-key (item_sku)"
+    }
+  ],
+  "metadata": {
+    "authority": "SQL DDL, read by Projections with sqlparser",
+    "dialect": {
+      "detected": true,
+      "name": "postgresql",
+      "signals": [
+        "::",
+        "CREATE EXTENSION",
+        "AS ENUM",
+        "AS IDENTITY"
+      ]
+    },
+    "extensions": [
+      {
+        "name": "citext",
+        "source": "db/schema.sql"
+      }
+    ],
+    "ignored": [],
+    "layout": null,
+    "limitations": [
+      "The schema the SQL files declare, applied in order without a database: not a live database's, and nothing is executed.",
+      "Functions, procedures, triggers, policies, sequences, grants and statements that change rows are listed in metadata.skipped, not interpreted; so are statements the PostgreSQL, MySQL or SQLite parser doesn't read.",
+      "Column types and defaults are shown as the SQL writes them, types lower-cased; a type a domain or another statement defines isn't resolved.",
+      "A migration tool's own bookkeeping tables (flyway_schema_history, schema_migrations, goose_db_version and the like) are left out.",
+      "2 statements aren't read (1 CREATE FUNCTION, 1 CREATE TRIGGER); metadata.skipped lists each."
+    ],
+    "migrations": [],
+    "notes": [],
+    "skipped": [
+      {
+        "kind": "CREATE FUNCTION",
+        "line": 38,
+        "source": "db/schema.sql",
+        "text": "CREATE FUNCTION audit.record() RETURNS trigger LANGUAGE plpgsql AS $$"
+      },
+      {
+        "kind": "CREATE TRIGGER",
+        "line": 45,
+        "source": "db/schema.sql",
+        "text": "CREATE TRIGGER items_audit AFTER UPDATE ON public.items FOR EACH ROW EXECUTE FUNCTION audit.record();"
+      }
+    ],
+    "skippedCount": 2,
+    "sources": [
+      "db/schema.sql"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:warehouses",
+      "id": "contains:table%3Awarehouses/column%3Atable%253Awarehouses%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Awarehouses/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:warehouses",
+      "id": "contains:table%3Awarehouses/column%3Atable%253Awarehouses%2Fcode/",
+      "kind": "contains",
+      "to": "column:table%3Awarehouses/code"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:warehouses",
+      "id": "contains:table%3Awarehouses/column%3Atable%253Awarehouses%2Fcity/",
+      "kind": "contains",
+      "to": "column:table%3Awarehouses/city"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:warehouses",
+      "id": "contains:table%3Awarehouses/column%3Atable%253Awarehouses%2Fcapacity/",
+      "kind": "contains",
+      "to": "column:table%3Awarehouses/capacity"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:warehouses",
+      "id": "contains:table%3Awarehouses/constraint%3Atable%253Awarehouses%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Awarehouses/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Awarehouses/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Awarehouses%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Awarehouses%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Awarehouses/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:warehouses",
+      "id": "contains:table%3Awarehouses/constraint%3Atable%253Awarehouses%2Funique%2Fwarehouses_code_key/",
+      "kind": "contains",
+      "to": "constraint:table%3Awarehouses/unique/warehouses_code_key"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Awarehouses/unique/warehouses_code_key",
+      "id": "constrains:constraint%3Atable%253Awarehouses%2Funique%2Fwarehouses_code_key/column%3Atable%253Awarehouses%2Fcode/",
+      "kind": "constrains",
+      "to": "column:table%3Awarehouses/code"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:items",
+      "id": "contains:table%3Aitems/column%3Atable%253Aitems%2Fsku/",
+      "kind": "contains",
+      "to": "column:table%3Aitems/sku"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:items",
+      "id": "contains:table%3Aitems/column%3Atable%253Aitems%2Fwarehouse_id/",
+      "kind": "contains",
+      "to": "column:table%3Aitems/warehouse_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:items",
+      "id": "contains:table%3Aitems/column%3Atable%253Aitems%2Fstate/",
+      "kind": "contains",
+      "to": "column:table%3Aitems/state"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "column:table%3Aitems/state",
+      "id": "enum-type:column%3Atable%253Aitems%2Fstate/enum%3Astock_state/",
+      "kind": "enum-type",
+      "to": "enum:stock_state"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:items",
+      "id": "contains:table%3Aitems/column%3Atable%253Aitems%2Fweight_grams/",
+      "kind": "contains",
+      "to": "column:table%3Aitems/weight_grams"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:items",
+      "id": "contains:table%3Aitems/column%3Atable%253Aitems%2Ftags/",
+      "kind": "contains",
+      "to": "column:table%3Aitems/tags"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:items",
+      "id": "contains:table%3Aitems/column%3Atable%253Aitems%2Fvolume/",
+      "kind": "contains",
+      "to": "column:table%3Aitems/volume"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:items",
+      "id": "contains:table%3Aitems/constraint%3Atable%253Aitems%2Fprimary-key%2F%255B%2522sku%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aitems/primary-key/%5B%22sku%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Aitems/primary-key/%5B%22sku%22%5D",
+      "id": "constrains:constraint%3Atable%253Aitems%2Fprimary-key%2F%255B%2522sku%2522%255D/column%3Atable%253Aitems%2Fsku/",
+      "kind": "constrains",
+      "to": "column:table%3Aitems/sku"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:items",
+      "id": "contains:table%3Aitems/constraint%3Atable%253Aitems%2Fcheck%2Fitems_weight_positive/",
+      "kind": "contains",
+      "to": "constraint:table%3Aitems/check/items_weight_positive"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:items",
+      "id": "contains:table%3Aitems/constraint%3Atable%253Aitems%2Findex%2Fitems_state_idx/",
+      "kind": "contains",
+      "to": "constraint:table%3Aitems/index/items_state_idx"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Aitems/index/items_state_idx",
+      "id": "constrains:constraint%3Atable%253Aitems%2Findex%2Fitems_state_idx/column%3Atable%253Aitems%2Fstate/",
+      "kind": "constrains",
+      "to": "column:table%3Aitems/state"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 29
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:items",
+      "id": "contains:table%3Aitems/constraint%3Atable%253Aitems%2Funique%2Fitems_lower_sku_idx/",
+      "kind": "contains",
+      "to": "constraint:table%3Aitems/unique/items_lower_sku_idx"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 32
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:audit.events",
+      "id": "contains:table%3Aaudit.events/column%3Atable%253Aaudit.events%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Aaudit.events/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:audit.events",
+      "id": "contains:table%3Aaudit.events/column%3Atable%253Aaudit.events%2Fitem_sku/",
+      "kind": "contains",
+      "to": "column:table%3Aaudit.events/item_sku"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:audit.events",
+      "id": "contains:table%3Aaudit.events/column%3Atable%253Aaudit.events%2Fat/",
+      "kind": "contains",
+      "to": "column:table%3Aaudit.events/at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:audit.events",
+      "id": "contains:table%3Aaudit.events/constraint%3Atable%253Aaudit.events%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aaudit.events/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Aaudit.events/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aaudit.events%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Aaudit.events%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Aaudit.events/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:items",
+      "id": "contains:table%3Aitems/constraint%3Atable%253Aitems%2Fforeign-key%2F%255B%2522warehouse_id%2522%255D%252Ftable%253Awarehouses/",
+      "kind": "contains",
+      "to": "constraint:table%3Aitems/foreign-key/%5B%22warehouse_id%22%5D%2Ftable%3Awarehouses"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Aitems/foreign-key/%5B%22warehouse_id%22%5D%2Ftable%3Awarehouses",
+      "id": "constrains:constraint%3Atable%253Aitems%2Fforeign-key%2F%255B%2522warehouse_id%2522%255D%252Ftable%253Awarehouses/column%3Atable%253Aitems%2Fwarehouse_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aitems/warehouse_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Aitems/foreign-key/%5B%22warehouse_id%22%5D%2Ftable%3Awarehouses",
+      "id": "references:constraint%3Atable%253Aitems%2Fforeign-key%2F%255B%2522warehouse_id%2522%255D%252Ftable%253Awarehouses/table%3Awarehouses/",
+      "kind": "references",
+      "to": "table:warehouses"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "column:table%3Aitems/warehouse_id",
+      "id": "foreign-key:column%3Atable%253Aitems%2Fwarehouse_id/column%3Atable%253Awarehouses%2Fid/constraint%3Atable%253Aitems%2Fforeign-key%2F%255B%2522warehouse_id%2522%255D%252Ftable%253Awarehouses",
+      "kind": "foreign-key",
+      "to": "column:table%3Awarehouses/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:audit.events",
+      "id": "contains:table%3Aaudit.events/constraint%3Atable%253Aaudit.events%2Fforeign-key%2F%255B%2522item_sku%2522%255D%252Ftable%253Aitems/",
+      "kind": "contains",
+      "to": "constraint:table%3Aaudit.events/foreign-key/%5B%22item_sku%22%5D%2Ftable%3Aitems"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Aaudit.events/foreign-key/%5B%22item_sku%22%5D%2Ftable%3Aitems",
+      "id": "constrains:constraint%3Atable%253Aaudit.events%2Fforeign-key%2F%255B%2522item_sku%2522%255D%252Ftable%253Aitems/column%3Atable%253Aaudit.events%2Fitem_sku/",
+      "kind": "constrains",
+      "to": "column:table%3Aaudit.events/item_sku"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Aaudit.events/foreign-key/%5B%22item_sku%22%5D%2Ftable%3Aitems",
+      "id": "references:constraint%3Atable%253Aaudit.events%2Fforeign-key%2F%255B%2522item_sku%2522%255D%252Ftable%253Aitems/table%3Aitems/",
+      "kind": "references",
+      "to": "table:items"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "column:table%3Aaudit.events/item_sku",
+      "id": "foreign-key:column%3Atable%253Aaudit.events%2Fitem_sku/column%3Atable%253Aitems%2Fsku/constraint%3Atable%253Aaudit.events%2Fforeign-key%2F%255B%2522item_sku%2522%255D%252Ftable%253Aitems",
+      "kind": "foreign-key",
+      "to": "column:table%3Aitems/sku"
+    }
+  ],
+  "schema": "database/v0"
+}

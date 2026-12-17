@@ -1,0 +1,1 @@
+inputs.dialect is oracle; it can be postgresql, mysql or sqlite

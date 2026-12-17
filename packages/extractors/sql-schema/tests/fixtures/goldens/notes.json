@@ -1,0 +1,894 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/migrations/20240101000000_create_notes.sql"
+        }
+      ],
+      "id": "table:notes",
+      "kind": "table",
+      "label": "notes"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:notes",
+        "type": "integer"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/migrations/20240101000000_create_notes.sql"
+        }
+      ],
+      "id": "column:table%3Anotes/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:notes",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/migrations/20240101000000_create_notes.sql"
+        }
+      ],
+      "id": "column:table%3Anotes/title",
+      "kind": "column",
+      "label": "title"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:notes",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/migrations/20240101000000_create_notes.sql"
+        }
+      ],
+      "id": "column:table%3Anotes/content",
+      "kind": "column",
+      "label": "content"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": "CURRENT_TIMESTAMP",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:notes",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/migrations/20240101000000_create_notes.sql"
+        }
+      ],
+      "id": "column:table%3Anotes/created_at",
+      "kind": "column",
+      "label": "created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:notes",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/migrations/20240101000000_create_notes.sql"
+        }
+      ],
+      "id": "constraint:table%3Anotes/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "title"
+        ],
+        "databaseName": "notes_title",
+        "table": "table:notes",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/migrations/20240101000000_create_notes.sql"
+        }
+      ],
+      "id": "constraint:table%3Anotes/index/notes_title",
+      "kind": "constraint",
+      "label": "notes_title"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "strict": true
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "id": "table:tags",
+      "kind": "table",
+      "label": "tags"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:tags",
+        "type": "integer"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "id": "column:table%3Atags/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:tags",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "id": "column:table%3Atags/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:tags",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "id": "constraint:table%3Atags/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "name"
+        ],
+        "databaseName": null,
+        "table": "table:tags",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "id": "constraint:table%3Atags/unique/%5B%22name%22%5D",
+      "kind": "constraint",
+      "label": "unique (name)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "withoutRowid": true
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "id": "table:note_tags",
+      "kind": "table",
+      "label": "note_tags"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:note_tags",
+        "type": "integer"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "id": "column:table%3Anote_tags/note_id",
+      "kind": "column",
+      "label": "note_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:note_tags",
+        "type": "integer"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "id": "column:table%3Anote_tags/tag_id",
+      "kind": "column",
+      "label": "tag_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "note_id",
+          "tag_id"
+        ],
+        "databaseName": null,
+        "table": "table:note_tags",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "id": "constraint:table%3Anote_tags/primary-key/%5B%22note_id%22%2C%22tag_id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (note_id, tag_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "note_id"
+        ],
+        "databaseName": null,
+        "onDelete": "cascade",
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:note_tags",
+        "target": "table:notes",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "id": "constraint:table%3Anote_tags/foreign-key/%5B%22note_id%22%5D%2Ftable%3Anotes",
+      "kind": "constraint",
+      "label": "foreign-key (note_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "tag_id"
+        ],
+        "databaseName": null,
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:note_tags",
+        "target": "table:tags",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "id": "constraint:table%3Anote_tags/foreign-key/%5B%22tag_id%22%5D%2Ftable%3Atags",
+      "kind": "constraint",
+      "label": "foreign-key (tag_id)"
+    }
+  ],
+  "metadata": {
+    "authority": "SQL DDL, read by Projections with sqlparser",
+    "dialect": {
+      "detected": true,
+      "name": "sqlite",
+      "signals": [
+        "AUTOINCREMENT",
+        "WITHOUT ROWID",
+        ") STRICT"
+      ]
+    },
+    "extensions": [],
+    "ignored": [],
+    "layout": "dbmate",
+    "limitations": [
+      "The schema the SQL files declare, applied in order without a database: not a live database's, and nothing is executed.",
+      "Functions, procedures, triggers, policies, sequences, grants and statements that change rows are listed in metadata.skipped, not interpreted; so are statements the PostgreSQL, MySQL or SQLite parser doesn't read.",
+      "Column types and defaults are shown as the SQL writes them, types lower-cased; a type a domain or another statement defines isn't resolved.",
+      "A migration tool's own bookkeeping tables (flyway_schema_history, schema_migrations, goose_db_version and the like) are left out."
+    ],
+    "migrations": [
+      {
+        "source": "db/migrations/20240101000000_create_notes.sql",
+        "version": "20240101000000"
+      },
+      {
+        "source": "db/migrations/20240201000000_tags.sql",
+        "version": "20240201000000"
+      }
+    ],
+    "notes": [],
+    "skipped": [],
+    "skippedCount": 0,
+    "sources": []
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/migrations/20240101000000_create_notes.sql"
+        }
+      ],
+      "from": "table:notes",
+      "id": "contains:table%3Anotes/column%3Atable%253Anotes%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Anotes/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/migrations/20240101000000_create_notes.sql"
+        }
+      ],
+      "from": "table:notes",
+      "id": "contains:table%3Anotes/column%3Atable%253Anotes%2Ftitle/",
+      "kind": "contains",
+      "to": "column:table%3Anotes/title"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/migrations/20240101000000_create_notes.sql"
+        }
+      ],
+      "from": "table:notes",
+      "id": "contains:table%3Anotes/column%3Atable%253Anotes%2Fcontent/",
+      "kind": "contains",
+      "to": "column:table%3Anotes/content"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/migrations/20240101000000_create_notes.sql"
+        }
+      ],
+      "from": "table:notes",
+      "id": "contains:table%3Anotes/column%3Atable%253Anotes%2Fcreated_at/",
+      "kind": "contains",
+      "to": "column:table%3Anotes/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/migrations/20240101000000_create_notes.sql"
+        }
+      ],
+      "from": "table:notes",
+      "id": "contains:table%3Anotes/constraint%3Atable%253Anotes%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Anotes/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/migrations/20240101000000_create_notes.sql"
+        }
+      ],
+      "from": "constraint:table%3Anotes/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Anotes%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Anotes%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Anotes/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/migrations/20240101000000_create_notes.sql"
+        }
+      ],
+      "from": "table:notes",
+      "id": "contains:table%3Anotes/constraint%3Atable%253Anotes%2Findex%2Fnotes_title/",
+      "kind": "contains",
+      "to": "constraint:table%3Anotes/index/notes_title"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/migrations/20240101000000_create_notes.sql"
+        }
+      ],
+      "from": "constraint:table%3Anotes/index/notes_title",
+      "id": "constrains:constraint%3Atable%253Anotes%2Findex%2Fnotes_title/column%3Atable%253Anotes%2Ftitle/",
+      "kind": "constrains",
+      "to": "column:table%3Anotes/title"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "from": "table:tags",
+      "id": "contains:table%3Atags/column%3Atable%253Atags%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Atags/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "from": "table:tags",
+      "id": "contains:table%3Atags/column%3Atable%253Atags%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3Atags/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "from": "table:tags",
+      "id": "contains:table%3Atags/constraint%3Atable%253Atags%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Atags/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "from": "constraint:table%3Atags/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Atags%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Atags%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Atags/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "from": "table:tags",
+      "id": "contains:table%3Atags/constraint%3Atable%253Atags%2Funique%2F%255B%2522name%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Atags/unique/%5B%22name%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "from": "constraint:table%3Atags/unique/%5B%22name%22%5D",
+      "id": "constrains:constraint%3Atable%253Atags%2Funique%2F%255B%2522name%2522%255D/column%3Atable%253Atags%2Fname/",
+      "kind": "constrains",
+      "to": "column:table%3Atags/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "from": "table:note_tags",
+      "id": "contains:table%3Anote_tags/column%3Atable%253Anote_tags%2Fnote_id/",
+      "kind": "contains",
+      "to": "column:table%3Anote_tags/note_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "from": "table:note_tags",
+      "id": "contains:table%3Anote_tags/column%3Atable%253Anote_tags%2Ftag_id/",
+      "kind": "contains",
+      "to": "column:table%3Anote_tags/tag_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "from": "table:note_tags",
+      "id": "contains:table%3Anote_tags/constraint%3Atable%253Anote_tags%2Fprimary-key%2F%255B%2522note_id%2522%252C%2522tag_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Anote_tags/primary-key/%5B%22note_id%22%2C%22tag_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "from": "constraint:table%3Anote_tags/primary-key/%5B%22note_id%22%2C%22tag_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Anote_tags%2Fprimary-key%2F%255B%2522note_id%2522%252C%2522tag_id%2522%255D/column%3Atable%253Anote_tags%2Fnote_id/",
+      "kind": "constrains",
+      "to": "column:table%3Anote_tags/note_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "from": "constraint:table%3Anote_tags/primary-key/%5B%22note_id%22%2C%22tag_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Anote_tags%2Fprimary-key%2F%255B%2522note_id%2522%252C%2522tag_id%2522%255D/column%3Atable%253Anote_tags%2Ftag_id/",
+      "kind": "constrains",
+      "to": "column:table%3Anote_tags/tag_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "from": "table:note_tags",
+      "id": "contains:table%3Anote_tags/constraint%3Atable%253Anote_tags%2Fforeign-key%2F%255B%2522note_id%2522%255D%252Ftable%253Anotes/",
+      "kind": "contains",
+      "to": "constraint:table%3Anote_tags/foreign-key/%5B%22note_id%22%5D%2Ftable%3Anotes"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "from": "constraint:table%3Anote_tags/foreign-key/%5B%22note_id%22%5D%2Ftable%3Anotes",
+      "id": "constrains:constraint%3Atable%253Anote_tags%2Fforeign-key%2F%255B%2522note_id%2522%255D%252Ftable%253Anotes/column%3Atable%253Anote_tags%2Fnote_id/",
+      "kind": "constrains",
+      "to": "column:table%3Anote_tags/note_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "from": "constraint:table%3Anote_tags/foreign-key/%5B%22note_id%22%5D%2Ftable%3Anotes",
+      "id": "references:constraint%3Atable%253Anote_tags%2Fforeign-key%2F%255B%2522note_id%2522%255D%252Ftable%253Anotes/table%3Anotes/",
+      "kind": "references",
+      "to": "table:notes"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "from": "column:table%3Anote_tags/note_id",
+      "id": "foreign-key:column%3Atable%253Anote_tags%2Fnote_id/column%3Atable%253Anotes%2Fid/constraint%3Atable%253Anote_tags%2Fforeign-key%2F%255B%2522note_id%2522%255D%252Ftable%253Anotes",
+      "kind": "foreign-key",
+      "to": "column:table%3Anotes/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "from": "table:note_tags",
+      "id": "contains:table%3Anote_tags/constraint%3Atable%253Anote_tags%2Fforeign-key%2F%255B%2522tag_id%2522%255D%252Ftable%253Atags/",
+      "kind": "contains",
+      "to": "constraint:table%3Anote_tags/foreign-key/%5B%22tag_id%22%5D%2Ftable%3Atags"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "from": "constraint:table%3Anote_tags/foreign-key/%5B%22tag_id%22%5D%2Ftable%3Atags",
+      "id": "constrains:constraint%3Atable%253Anote_tags%2Fforeign-key%2F%255B%2522tag_id%2522%255D%252Ftable%253Atags/column%3Atable%253Anote_tags%2Ftag_id/",
+      "kind": "constrains",
+      "to": "column:table%3Anote_tags/tag_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "from": "constraint:table%3Anote_tags/foreign-key/%5B%22tag_id%22%5D%2Ftable%3Atags",
+      "id": "references:constraint%3Atable%253Anote_tags%2Fforeign-key%2F%255B%2522tag_id%2522%255D%252Ftable%253Atags/table%3Atags/",
+      "kind": "references",
+      "to": "table:tags"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/migrations/20240201000000_tags.sql"
+        }
+      ],
+      "from": "column:table%3Anote_tags/tag_id",
+      "id": "foreign-key:column%3Atable%253Anote_tags%2Ftag_id/column%3Atable%253Atags%2Fid/constraint%3Atable%253Anote_tags%2Fforeign-key%2F%255B%2522tag_id%2522%255D%252Ftable%253Atags",
+      "kind": "foreign-key",
+      "to": "column:table%3Atags/id"
+    }
+  ],
+  "schema": "database/v0"
+}

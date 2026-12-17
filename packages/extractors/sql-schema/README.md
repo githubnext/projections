@@ -1,0 +1,196 @@
+---
+description: The tables a schema written in SQL declares, or its migrations build (database/v0)
+---
+
+# SQL schema — `database/v0`
+
+`sql-schema` describes the tables a database has after its SQL: a schema file
+written in DDL, or migrations replayed in the order their tool runs them. It
+draws one `table` or `view` entity per table and view with its `column`
+entities, an `enum` per enum type, and a `constraint` entity per primary key,
+unique key, index, check and foreign key, linked as the
+[`database`](../../renderers/database/README.md) renderer draws them. It's for
+teams whose schema is SQL rather than an ORM's models.
+
+```json
+{
+  "id": "schema",
+  "extractor": "sql-schema",
+  "inputs": {"migrations": "db/migrations", "layout": "golang-migrate", "dialect": "postgresql"}
+}
+```
+
+- `inputs.schema`: schema files to read first, or globs of them.
+- `inputs.migrations`: migration directories to replay, after the schema files.
+- `inputs.layout`: how the migrations are named and run (below); otherwise the
+  layout their files show.
+- `inputs.dialect`: `postgresql`, `mysql` (or `mariadb`) or `sqlite`; otherwise
+  sqlc's `engine`, or the dialect the files' syntax shows.
+- `inputs.exclude`: globs of more table names to leave out.
+- Without `schema` or `migrations`: what the repository's one sqlc configuration
+  (`sqlc.yaml`, `sqlc.yml` or `sqlc.json`) names as its `schema`; else its one
+  `migrations` or `migration` directory with SQL files in it; else its one
+  `schema.sql`. Test, fixture and vendored directories are left out, and more
+  than one candidate is an error that asks you to choose.
+
+It's files-only (`access: files`): it reads the SQL and never runs it, connects
+to a database or runs the migration tool, so it needs no trust.
+
+## Migration layouts
+
+| Layout           | Files and order                                                                                                                                                       |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `flyway`         | `V<version>__<name>.sql` by version (`1.10` after `1.9`), then repeatable `R__<name>.sql` by name; from the latest `B<version>__` baseline; `U` undo files don't run. |
+| `golang-migrate` | `<version>_<name>.up.sql` by version; `.down.sql` files don't run.                                                                                                    |
+| `dbmate`         | `<version>_<name>.sql` by version, each its `-- migrate:up` section.                                                                                                  |
+| `goose`          | `<version>_<name>.sql` by version, each its `-- +goose Up` section; Go migrations are listed, not run.                                                                |
+| `liquibase`      | Formatted SQL changelogs (`--liquibase formatted sql`) by path, as `includeAll` runs them.                                                                            |
+| `atlas`          | A directory with `atlas.sum`, its `<version>_<name>.sql` files by version.                                                                                            |
+| `numbered`       | Files with a leading number by it, then the others by name.                                                                                                           |
+
+A migration's lines outside the section that runs are read as blank, so every
+item's evidence points at its line in the file.
+
+## Dialects
+
+sqlparser reads each file in one dialect. With `inputs.dialect` unset (and no
+sqlc `engine`), the dialect is the one whose syntax the files hold the most of,
+outside comments and strings: backticks, `ENGINE=`, `AUTO_INCREMENT` and
+`UNSIGNED` are MySQL's; `::` casts, `bigserial`, `jsonb`, `AS ENUM` and
+`AS IDENTITY` PostgreSQL's; `AUTOINCREMENT`, `WITHOUT ROWID` and `STRICT`
+SQLite's. When none or more than one dialect's syntax shows, it reads the files
+as PostgreSQL (or the one with the most), says so in a diagnostic, and records
+the assumption in `metadata.dialect.assumed`. Configure `dialect` to settle it.
+
+## What it applies
+
+Each statement is parsed on its own and applied to the schema so far:
+
+- `CREATE TABLE` with its columns (type, `NULL`/`NOT NULL`, `DEFAULT`,
+  `PRIMARY KEY`, `UNIQUE`, `REFERENCES`, `CHECK`, `COLLATE`, `COMMENT`,
+  identity, `AUTO_INCREMENT`/`AUTOINCREMENT` and generated columns) and its
+  table constraints (primary, unique, foreign and exclusion keys, checks and
+  MySQL's inline `KEY`/`INDEX`), plus MySQL's table options and SQLite's
+  `WITHOUT ROWID` and `STRICT`. `IF NOT EXISTS` on a table that exists changes
+  nothing.
+- `ALTER TABLE`: add, drop, rename and retype columns (`ALTER COLUMN ... TYPE`,
+  MySQL's `MODIFY` and `CHANGE` with `FIRST`/`AFTER`), set and drop defaults and
+  `NOT NULL`, add and drop constraints, foreign keys, indexes and the primary
+  key, rename constraints and the table. Keys to a renamed table or column
+  follow it, and a dropped column takes its indexes and keys with it.
+- `CREATE INDEX` (unique, partial, expression, `USING`, `INCLUDE`, per-column
+  order), `ALTER INDEX ... RENAME`, `DROP INDEX`.
+- `CREATE VIEW` and `CREATE MATERIALIZED VIEW` as `view` entities with their
+  `definition`; `DROP VIEW`.
+- `CREATE TYPE ... AS ENUM`, `ALTER TYPE ... ADD VALUE` (with `BEFORE`/`AFTER`),
+  `RENAME VALUE` and `RENAME TO`; `DROP TYPE`.
+- `RENAME TABLE`, `DROP TABLE`, `COMMENT ON` tables, views, columns, indexes and
+  types, and `CREATE EXTENSION` (in `metadata.extensions`).
+
+Session settings, transactions, grants, ownership, schemas and sequences are
+passed over. Anything else (functions, procedures, triggers, policies, rows
+changed by `INSERT` or `UPDATE`, and statements the parser can't read) is listed
+in `metadata.skipped` with its `source`, `line`, `kind` and first line, up to
+500 (`metadata.skippedCount` counts them all). The first 20 are diagnostics, and
+one more sums up the rest. A file that can't be tokenized at all (an unclosed
+string) is a note, and the files after it are still applied. A change to
+something that doesn't exist (dropping a missing table, adding a column twice)
+is a note in `metadata.notes` and a diagnostic, never a failure.
+
+Migration tools' bookkeeping tables are left out: `flyway_schema_history`,
+`schema_version`, `schema_migrations`, `goose_db_version`,
+`atlas_schema_revisions`, `databasechangelog`, `databasechangeloglock`,
+`__diesel_schema_migrations`, `_sqlx_migrations`, `knex_migrations`,
+`knex_migrations_lock`, `ar_internal_metadata` and SQLite's `sqlite_*`.
+
+## What the extraction contains
+
+- `table` and `view`: `table:customers`, `view:active_products`, a name in
+  another schema kept whole (`table:audit.events`); PostgreSQL's `public.` is
+  left out. Data: the table's `comment`, `charset`, `collation`, `temporary`,
+  `unlogged`, `withoutRowid`, `strict` and other `options` as written; a view's
+  `definition` and `materialized`.
+- `column`: `column:table%3Acustomers/email`. Data: `table`, `type` (the SQL
+  type lower-cased, an enum type by its own name: `varchar(64)`, `timestamptz`,
+  `text[]`, `invoice_status`), `nullable`, `primaryKey`, `hasDefault`, `default`
+  (as written: `now()`, `'draft'`), `autoIncrement` (`identity` too for
+  `GENERATED ... AS IDENTITY`), a generated column's `generated` and `stored`,
+  `comment` and `collation`. A column of an enum type links to it (`enum-type`).
+- `enum`: `enum:invoice_status`, its `values` in order.
+- `constraint`: `constraint:table%3Ainvoices/unique/invoices_number_key`, an
+  unnamed one by its expression or columns. Data: `table`, `type`
+  (`primary-key`, `unique`, `index`, `check`, `exclusion` or `foreign-key`),
+  `columns`, `databaseName`, and `expression`, `where`, `using`, `include`,
+  `order`, `opclass`, `length`, `indexType`, `nullsNotDistinct`, `deferrable`
+  and `notValid` as declared; a foreign key's `target`, `references`, `onDelete`
+  and `onUpdate` (`cascade`, `set null`, `restrict`, ...).
+- Relationships: `contains`, `constrains`, `references`, `foreign-key` and
+  `enum-type`.
+- `metadata`: `authority`, `dialect` (its `name`, whether it was `detected`, the
+  `signals` it was detected by and any `assumed`), `layout`, `sources` (schema
+  files), `migrations` (each `source` and `version`, in order), `ignored` (files
+  that don't run, with why), `extensions`, `skipped`, `skippedCount`, `notes`
+  and `limitations`.
+
+## Extending
+
+Teams often encode conventions in their SQL that no database knows: an owner in
+a comment above each table, a tag beside each column that holds personal data, a
+helper function their migrations call. Read them with a pass of your own on top
+of the built-in. The extension is a custom extractor: a small Rust program that
+runs the library's `main` with the default composition and your passes. It draws
+every table, column and key the built-in draws, under the same IDs, plus what
+your passes add:
+
+```rust
+use projections_extractor_sql_ddl::{PASS_APPLY, Pass, defaults};
+
+fn main() -> std::process::ExitCode {
+    // `-- @owner growth` above a CREATE TABLE, and `-- @pii` beside a column.
+    let tags = Pass::new("tags", |database| {
+        for table in &mut database.schema.tables {
+            let owner = table.comments.iter().find_map(|c| c.strip_prefix("@owner ")).map(str::to_owned);
+            if let Some(owner) = owner {
+                table.data.insert("owner".into(), owner.into());
+            }
+            for column in &mut table.columns {
+                if column.comments.iter().any(|c| c == "@pii") {
+                    column.options.insert("pii".into(), true.into());
+                }
+            }
+        }
+        Ok(())
+    });
+    projections_extractor_sql_ddl::main(defaults().after(PASS_APPLY, [tags]))
+}
+```
+
+```json
+{
+  "id": "schema",
+  "extractor": {
+    "command": ["cargo", "run", "--quiet", "--manifest-path", "tools/schema/Cargo.toml"],
+    "sources": ["tools/schema"]
+  },
+  "renderer": "database"
+}
+```
+
+The [`sql-ddl` README](../sql-ddl/README.md) describes the library (parse,
+order, apply and model), the passes, statement handlers, and the complete
+example its extension conformance test runs.
+
+## Tests
+
+```sh
+npm run tools -- test projections-extractor-sql-schema
+```
+
+`tests/fixtures` holds synthetic projects: `billing` (golang-migrate,
+PostgreSQL) at two revisions, `catalog` (Flyway, MySQL), `notes` (dbmate,
+SQLite), `inventory` (a hand-written PostgreSQL `schema.sql`) and `sqlc` (goose
+migrations an sqlc configuration names). The `database` renderer's `sql-billing`
+scenario fixtures are the billing extractions; regenerate them with
+`PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-sql-schema`.
+`tests/output.rs` pins the extraction (or failure) and diagnostics for each
+fixture and input in `tests/fixtures/goldens`, byte for byte.

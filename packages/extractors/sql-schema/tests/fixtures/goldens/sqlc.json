@@ -1,0 +1,514 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema/00001_create_authors.sql"
+        }
+      ],
+      "id": "table:authors",
+      "kind": "table",
+      "label": "authors"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:authors",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/schema/00001_create_authors.sql"
+        }
+      ],
+      "id": "column:table%3Aauthors/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:authors",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/schema/00001_create_authors.sql"
+        }
+      ],
+      "id": "column:table%3Aauthors/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:authors",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/schema/00001_create_authors.sql"
+        }
+      ],
+      "id": "column:table%3Aauthors/bio",
+      "kind": "column",
+      "label": "bio"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:authors",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema/00001_create_authors.sql"
+        }
+      ],
+      "id": "constraint:table%3Aauthors/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/schema/00002_create_books.sql"
+        }
+      ],
+      "id": "table:books",
+      "kind": "table",
+      "label": "books"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:books",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/schema/00002_create_books.sql"
+        }
+      ],
+      "id": "column:table%3Abooks/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:books",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/schema/00002_create_books.sql"
+        }
+      ],
+      "id": "column:table%3Abooks/author_id",
+      "kind": "column",
+      "label": "author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:books",
+        "type": "varchar(255)"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/schema/00002_create_books.sql"
+        }
+      ],
+      "id": "column:table%3Abooks/title",
+      "kind": "column",
+      "label": "title"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:books",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/schema/00002_create_books.sql"
+        }
+      ],
+      "id": "constraint:table%3Abooks/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "author_id"
+        ],
+        "databaseName": null,
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:books",
+        "target": "table:authors",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "db/schema/00002_create_books.sql"
+        }
+      ],
+      "id": "constraint:table%3Abooks/foreign-key/%5B%22author_id%22%5D%2Ftable%3Aauthors",
+      "kind": "constraint",
+      "label": "foreign-key (author_id)"
+    }
+  ],
+  "metadata": {
+    "authority": "SQL DDL, read by Projections with sqlparser",
+    "dialect": {
+      "detected": false,
+      "name": "mysql"
+    },
+    "extensions": [],
+    "ignored": [],
+    "layout": "goose",
+    "limitations": [
+      "The schema the SQL files declare, applied in order without a database: not a live database's, and nothing is executed.",
+      "Functions, procedures, triggers, policies, sequences, grants and statements that change rows are listed in metadata.skipped, not interpreted; so are statements the PostgreSQL, MySQL or SQLite parser doesn't read.",
+      "Column types and defaults are shown as the SQL writes them, types lower-cased; a type a domain or another statement defines isn't resolved.",
+      "A migration tool's own bookkeeping tables (flyway_schema_history, schema_migrations, goose_db_version and the like) are left out."
+    ],
+    "migrations": [
+      {
+        "source": "db/schema/00001_create_authors.sql",
+        "version": "00001"
+      },
+      {
+        "source": "db/schema/00002_create_books.sql",
+        "version": "00002"
+      }
+    ],
+    "notes": [],
+    "skipped": [],
+    "skippedCount": 0,
+    "sources": []
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/schema/00001_create_authors.sql"
+        }
+      ],
+      "from": "table:authors",
+      "id": "contains:table%3Aauthors/column%3Atable%253Aauthors%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Aauthors/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/schema/00001_create_authors.sql"
+        }
+      ],
+      "from": "table:authors",
+      "id": "contains:table%3Aauthors/column%3Atable%253Aauthors%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3Aauthors/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/schema/00001_create_authors.sql"
+        }
+      ],
+      "from": "table:authors",
+      "id": "contains:table%3Aauthors/column%3Atable%253Aauthors%2Fbio/",
+      "kind": "contains",
+      "to": "column:table%3Aauthors/bio"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema/00001_create_authors.sql"
+        }
+      ],
+      "from": "table:authors",
+      "id": "contains:table%3Aauthors/constraint%3Atable%253Aauthors%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aauthors/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema/00001_create_authors.sql"
+        }
+      ],
+      "from": "constraint:table%3Aauthors/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aauthors%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Aauthors%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Aauthors/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/schema/00002_create_books.sql"
+        }
+      ],
+      "from": "table:books",
+      "id": "contains:table%3Abooks/column%3Atable%253Abooks%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Abooks/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/schema/00002_create_books.sql"
+        }
+      ],
+      "from": "table:books",
+      "id": "contains:table%3Abooks/column%3Atable%253Abooks%2Fauthor_id/",
+      "kind": "contains",
+      "to": "column:table%3Abooks/author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/schema/00002_create_books.sql"
+        }
+      ],
+      "from": "table:books",
+      "id": "contains:table%3Abooks/column%3Atable%253Abooks%2Ftitle/",
+      "kind": "contains",
+      "to": "column:table%3Abooks/title"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/schema/00002_create_books.sql"
+        }
+      ],
+      "from": "table:books",
+      "id": "contains:table%3Abooks/constraint%3Atable%253Abooks%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Abooks/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/schema/00002_create_books.sql"
+        }
+      ],
+      "from": "constraint:table%3Abooks/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Abooks%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Abooks%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Abooks/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "db/schema/00002_create_books.sql"
+        }
+      ],
+      "from": "table:books",
+      "id": "contains:table%3Abooks/constraint%3Atable%253Abooks%2Fforeign-key%2F%255B%2522author_id%2522%255D%252Ftable%253Aauthors/",
+      "kind": "contains",
+      "to": "constraint:table%3Abooks/foreign-key/%5B%22author_id%22%5D%2Ftable%3Aauthors"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "db/schema/00002_create_books.sql"
+        }
+      ],
+      "from": "constraint:table%3Abooks/foreign-key/%5B%22author_id%22%5D%2Ftable%3Aauthors",
+      "id": "constrains:constraint%3Atable%253Abooks%2Fforeign-key%2F%255B%2522author_id%2522%255D%252Ftable%253Aauthors/column%3Atable%253Abooks%2Fauthor_id/",
+      "kind": "constrains",
+      "to": "column:table%3Abooks/author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "db/schema/00002_create_books.sql"
+        }
+      ],
+      "from": "constraint:table%3Abooks/foreign-key/%5B%22author_id%22%5D%2Ftable%3Aauthors",
+      "id": "references:constraint%3Atable%253Abooks%2Fforeign-key%2F%255B%2522author_id%2522%255D%252Ftable%253Aauthors/table%3Aauthors/",
+      "kind": "references",
+      "to": "table:authors"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "db/schema/00002_create_books.sql"
+        }
+      ],
+      "from": "column:table%3Abooks/author_id",
+      "id": "foreign-key:column%3Atable%253Abooks%2Fauthor_id/column%3Atable%253Aauthors%2Fid/constraint%3Atable%253Abooks%2Fforeign-key%2F%255B%2522author_id%2522%255D%252Ftable%253Aauthors",
+      "kind": "foreign-key",
+      "to": "column:table%3Aauthors/id"
+    }
+  ],
+  "schema": "database/v0"
+}

@@ -1,0 +1,812 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "charset": "utf8mb4",
+        "options": "ENGINE=InnoDB"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "id": "table:product_categories",
+      "kind": "table",
+      "label": "product_categories"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:product_categories",
+        "type": "int unsigned"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "id": "column:table%3Aproduct_categories/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:product_categories",
+        "type": "varchar(100)"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "id": "column:table%3Aproduct_categories/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:product_categories",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "id": "constraint:table%3Aproduct_categories/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "name"
+        ],
+        "databaseName": "uk_categories_name",
+        "table": "table:product_categories",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "id": "constraint:table%3Aproduct_categories/unique/uk_categories_name",
+      "kind": "constraint",
+      "label": "uk_categories_name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "charset": "utf8mb4",
+        "comment": "Everything we sell",
+        "options": "ENGINE=InnoDB"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "id": "table:products",
+      "kind": "table",
+      "label": "products"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:products",
+        "type": "bigint unsigned"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "id": "column:table%3Aproducts/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:products",
+        "type": "int unsigned"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "id": "column:table%3Aproducts/category_id",
+      "kind": "column",
+      "label": "category_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:products",
+        "type": "varchar(40)"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "id": "column:table%3Aproducts/code",
+      "kind": "column",
+      "label": "code"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:products",
+        "type": "varchar(255)"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "id": "column:table%3Aproducts/title",
+      "kind": "column",
+      "label": "title"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": "'0.00'",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:products",
+        "type": "decimal(10,2)"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "id": "column:table%3Aproducts/price",
+      "kind": "column",
+      "label": "price"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": "0",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:products",
+        "type": "int"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "src/main/resources/db/migration/V2__stock.sql"
+        }
+      ],
+      "id": "column:table%3Aproducts/stock",
+      "kind": "column",
+      "label": "stock"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:products",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "id": "constraint:table%3Aproducts/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "category_id"
+        ],
+        "databaseName": "idx_products_category",
+        "table": "table:products",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "id": "constraint:table%3Aproducts/index/idx_products_category",
+      "kind": "constraint",
+      "label": "idx_products_category"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "code"
+        ],
+        "databaseName": "idx_products_code",
+        "table": "table:products",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "src/main/resources/db/migration/V2__stock.sql"
+        }
+      ],
+      "id": "constraint:table%3Aproducts/index/idx_products_code",
+      "kind": "constraint",
+      "label": "idx_products_code"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "definition": "SELECT `id`, `title` FROM `products` WHERE `stock` > 0"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "src/main/resources/db/migration/R__active_products.sql"
+        }
+      ],
+      "id": "view:active_products",
+      "kind": "view",
+      "label": "active_products"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "category_id"
+        ],
+        "databaseName": "fk_products_category",
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:products",
+        "target": "table:product_categories",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "id": "constraint:table%3Aproducts/foreign-key/%5B%22category_id%22%5D%2Ftable%3Aproduct_categories",
+      "kind": "constraint",
+      "label": "foreign-key (category_id)"
+    }
+  ],
+  "metadata": {
+    "authority": "SQL DDL, read by Projections with sqlparser",
+    "dialect": {
+      "detected": true,
+      "name": "mysql",
+      "signals": [
+        "`",
+        "ENGINE=",
+        "AUTO_INCREMENT",
+        "UNSIGNED",
+        "CHARSET"
+      ]
+    },
+    "extensions": [],
+    "ignored": [
+      {
+        "reason": "an undo migration, which doesn't run",
+        "source": "src/main/resources/db/migration/U2__stock.sql"
+      }
+    ],
+    "layout": "flyway",
+    "limitations": [
+      "The schema the SQL files declare, applied in order without a database: not a live database's, and nothing is executed.",
+      "Functions, procedures, triggers, policies, sequences, grants and statements that change rows are listed in metadata.skipped, not interpreted; so are statements the PostgreSQL, MySQL or SQLite parser doesn't read.",
+      "Column types and defaults are shown as the SQL writes them, types lower-cased; a type a domain or another statement defines isn't resolved.",
+      "A migration tool's own bookkeeping tables (flyway_schema_history, schema_migrations, goose_db_version and the like) are left out.",
+      "1 statement isn't read (1 INSERT); metadata.skipped lists each."
+    ],
+    "migrations": [
+      {
+        "source": "src/main/resources/db/migration/V1__create_products.sql",
+        "version": "1"
+      },
+      {
+        "source": "src/main/resources/db/migration/V2__stock.sql",
+        "version": "2"
+      },
+      {
+        "source": "src/main/resources/db/migration/V10__retire_status.sql",
+        "version": "10"
+      },
+      {
+        "source": "src/main/resources/db/migration/R__active_products.sql",
+        "version": null
+      }
+    ],
+    "notes": [],
+    "skipped": [
+      {
+        "kind": "INSERT",
+        "line": 3,
+        "source": "src/main/resources/db/migration/V10__retire_status.sql",
+        "text": "INSERT INTO `product_categories` (`name`) VALUES ('Uncategorized');"
+      }
+    ],
+    "skippedCount": 1,
+    "sources": []
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "from": "table:product_categories",
+      "id": "contains:table%3Aproduct_categories/column%3Atable%253Aproduct_categories%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Aproduct_categories/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "from": "table:product_categories",
+      "id": "contains:table%3Aproduct_categories/column%3Atable%253Aproduct_categories%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3Aproduct_categories/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "from": "table:product_categories",
+      "id": "contains:table%3Aproduct_categories/constraint%3Atable%253Aproduct_categories%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aproduct_categories/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "from": "constraint:table%3Aproduct_categories/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aproduct_categories%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Aproduct_categories%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Aproduct_categories/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "from": "table:product_categories",
+      "id": "contains:table%3Aproduct_categories/constraint%3Atable%253Aproduct_categories%2Funique%2Fuk_categories_name/",
+      "kind": "contains",
+      "to": "constraint:table%3Aproduct_categories/unique/uk_categories_name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "from": "constraint:table%3Aproduct_categories/unique/uk_categories_name",
+      "id": "constrains:constraint%3Atable%253Aproduct_categories%2Funique%2Fuk_categories_name/column%3Atable%253Aproduct_categories%2Fname/",
+      "kind": "constrains",
+      "to": "column:table%3Aproduct_categories/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "from": "table:products",
+      "id": "contains:table%3Aproducts/column%3Atable%253Aproducts%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Aproducts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "from": "table:products",
+      "id": "contains:table%3Aproducts/column%3Atable%253Aproducts%2Fcategory_id/",
+      "kind": "contains",
+      "to": "column:table%3Aproducts/category_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "from": "table:products",
+      "id": "contains:table%3Aproducts/column%3Atable%253Aproducts%2Fcode/",
+      "kind": "contains",
+      "to": "column:table%3Aproducts/code"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "from": "table:products",
+      "id": "contains:table%3Aproducts/column%3Atable%253Aproducts%2Ftitle/",
+      "kind": "contains",
+      "to": "column:table%3Aproducts/title"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "from": "table:products",
+      "id": "contains:table%3Aproducts/column%3Atable%253Aproducts%2Fprice/",
+      "kind": "contains",
+      "to": "column:table%3Aproducts/price"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "src/main/resources/db/migration/V2__stock.sql"
+        }
+      ],
+      "from": "table:products",
+      "id": "contains:table%3Aproducts/column%3Atable%253Aproducts%2Fstock/",
+      "kind": "contains",
+      "to": "column:table%3Aproducts/stock"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "from": "table:products",
+      "id": "contains:table%3Aproducts/constraint%3Atable%253Aproducts%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aproducts/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "from": "constraint:table%3Aproducts/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aproducts%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Aproducts%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Aproducts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "from": "table:products",
+      "id": "contains:table%3Aproducts/constraint%3Atable%253Aproducts%2Findex%2Fidx_products_category/",
+      "kind": "contains",
+      "to": "constraint:table%3Aproducts/index/idx_products_category"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "from": "constraint:table%3Aproducts/index/idx_products_category",
+      "id": "constrains:constraint%3Atable%253Aproducts%2Findex%2Fidx_products_category/column%3Atable%253Aproducts%2Fcategory_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aproducts/category_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "src/main/resources/db/migration/V2__stock.sql"
+        }
+      ],
+      "from": "table:products",
+      "id": "contains:table%3Aproducts/constraint%3Atable%253Aproducts%2Findex%2Fidx_products_code/",
+      "kind": "contains",
+      "to": "constraint:table%3Aproducts/index/idx_products_code"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "src/main/resources/db/migration/V2__stock.sql"
+        }
+      ],
+      "from": "constraint:table%3Aproducts/index/idx_products_code",
+      "id": "constrains:constraint%3Atable%253Aproducts%2Findex%2Fidx_products_code/column%3Atable%253Aproducts%2Fcode/",
+      "kind": "constrains",
+      "to": "column:table%3Aproducts/code"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "from": "table:products",
+      "id": "contains:table%3Aproducts/constraint%3Atable%253Aproducts%2Fforeign-key%2F%255B%2522category_id%2522%255D%252Ftable%253Aproduct_categories/",
+      "kind": "contains",
+      "to": "constraint:table%3Aproducts/foreign-key/%5B%22category_id%22%5D%2Ftable%3Aproduct_categories"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "from": "constraint:table%3Aproducts/foreign-key/%5B%22category_id%22%5D%2Ftable%3Aproduct_categories",
+      "id": "constrains:constraint%3Atable%253Aproducts%2Fforeign-key%2F%255B%2522category_id%2522%255D%252Ftable%253Aproduct_categories/column%3Atable%253Aproducts%2Fcategory_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aproducts/category_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "from": "constraint:table%3Aproducts/foreign-key/%5B%22category_id%22%5D%2Ftable%3Aproduct_categories",
+      "id": "references:constraint%3Atable%253Aproducts%2Fforeign-key%2F%255B%2522category_id%2522%255D%252Ftable%253Aproduct_categories/table%3Aproduct_categories/",
+      "kind": "references",
+      "to": "table:product_categories"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "src/main/resources/db/migration/V1__create_products.sql"
+        }
+      ],
+      "from": "column:table%3Aproducts/category_id",
+      "id": "foreign-key:column%3Atable%253Aproducts%2Fcategory_id/column%3Atable%253Aproduct_categories%2Fid/constraint%3Atable%253Aproducts%2Fforeign-key%2F%255B%2522category_id%2522%255D%252Ftable%253Aproduct_categories",
+      "kind": "foreign-key",
+      "to": "column:table%3Aproduct_categories/id"
+    }
+  ],
+  "schema": "database/v0"
+}

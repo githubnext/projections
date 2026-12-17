@@ -64,6 +64,7 @@ timeout that applies.
 | [`laravel-schema`](#laravel-schema) | `database/v0` | `database` | No (`none`) |
 | [`laravel-routes`](#laravel-routes) | `api/v0` | `api` | No (`none`) |
 | [`go-orm-schema`](#go-orm-schema) | `database/v0` | `database` | No (`none`) |
+| [`sql-schema`](#sql-schema) | `database/v0` | `database` | No (`none`) |
 | [`openapi-spec`](#openapi-spec) | `api/v0` | `api` | No (`none`) |
 | [`renderer-scenarios`](#renderer-scenarios) | `graph/v0` | `gallery` | No (`none`) |
 | [`scip-file-references`](#scip-file-references) | `graph/v0` | `graph` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
@@ -1492,6 +1493,34 @@ A definition to start from:
   "id": "go-orm-schema",
   "renderer": "database",
   "title": "Go ORM schema"
+}
+```
+
+## `sql-schema`
+
+**SQL schema.** The tables a schema written in SQL declares, or its migrations build: columns, keys, indexes, checks, foreign keys, views and enums. See [its page](../builtins/extractors/sql-schema.md).
+
+- Schema: `database/v0`
+- Default renderer: `database`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `dialect` | postgresql, mysql or sqlite; otherwise sqlc's engine, or detected from the files' syntax. |
+| `exclude` | Globs of more table names to leave out, beside the migration tools' bookkeeping tables. |
+| `layout` | How the migrations are named and run: flyway, golang-migrate, dbmate, goose, liquibase, atlas or numbered; otherwise detected from the files. |
+| `migrations` | Migration directories to replay in order; otherwise the repository's one migrations or migration directory. |
+| `schema` | Schema files to read, or globs of them; otherwise the repository's one schema.sql, unless it has a migration directory. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "sql-schema",
+  "id": "sql-schema",
+  "renderer": "database",
+  "title": "SQL schema"
 }
 ```
 

@@ -1,0 +1,328 @@
+//! Columns: those a `CREATE TABLE` or `ALTER TABLE ... ADD` declares, their options, and the changes `ALTER TABLE`
+//! makes to them.
+
+use super::Applier;
+use super::tables::primary;
+use crate::dialect::Dialect;
+use crate::schema::{Column, Constraint, Default, Generated, Identity, Table};
+use crate::values::{is_null, is_sequence, line_of};
+use serde_json::{Map, json};
+use sqlparser::ast::{
+    AlterColumnOperation, ColumnDef, ColumnOption, DataType, Expr, ForeignKeyConstraint, GeneratedAs, GeneratedExpressionMode, Ident,
+    MySQLColumnPosition,
+};
+use sqlparser::keywords::Keyword;
+use sqlparser::tokenizer::Token;
+
+/// Sets a column's default: none for `NULL`, its sequence for `nextval(...)`, else the expression and its text.
+pub(super) fn set_default(column: &mut Column, expr: &Expr, text: Option<String>) {
+    if is_null(expr) {
+        column.default = None;
+    } else if is_sequence(expr) {
+        column.identity = Some(Identity::Sequence);
+    } else {
+        column.default = Some(Default {
+            expr: expr.clone(),
+            text: text.unwrap_or_else(|| expr.to_string()),
+        });
+    }
+}
+
+/// Adds `column` to `table` where MySQL's `FIRST` or `AFTER` places it, else last.
+fn place(table: &mut Table, column: Column, position: Option<&MySQLColumnPosition>) {
+    let at = match position {
+        Some(MySQLColumnPosition::First) => Some(0),
+        Some(MySQLColumnPosition::After(after)) => table.columns.iter().position(|c| c.name == after.value).map(|at| at + 1),
+        None => None,
+    };
+    match at {
+        Some(at) => table.columns.insert(at, column),
+        None => table.columns.push(column),
+    }
+}
+
+/// What a column's options declare beside the column itself: its keys and checks, and the foreign keys it references.
+#[derive(Default)]
+pub(super) struct Declared {
+    pub constraints: Vec<Constraint>,
+    /// Each column's `REFERENCES`: the column, its line and the key.
+    pub foreign_keys: Vec<(String, usize, ForeignKeyConstraint)>,
+}
+
+impl Declared {
+    pub(super) fn add_keys(self, applier: &mut Applier, table: &str) -> Vec<Constraint> {
+        for (column, line, key) in self.foreign_keys {
+            applier.foreign_key(table, &key, vec![column], line, false);
+        }
+        self.constraints
+    }
+}
+
+impl<'x, 's, 'a> Applier<'x, 's, 'a> {
+    /// A column `definition` declares, whose text is `item` of the statement's tokens. Its keys, checks and references
+    /// are added to `declared`.
+    pub(super) fn column(&self, definition: &ColumnDef, item: Option<(usize, usize)>, declared: &mut Declared) -> Column {
+        let line = line_of(&definition.name, self.tokens().line());
+        let mut column = Column {
+            name: definition.name.value.clone(),
+            origin: self.origin(line),
+            data_type: definition.data_type.clone(),
+            nullable: true,
+            primary_key: false,
+            default: None,
+            identity: None,
+            generated: None,
+            options: Map::new(),
+            comments: vec![],
+        };
+        let options: Vec<(Option<&Ident>, &ColumnOption)> = definition.options.iter().map(|o| (o.name.as_ref(), &o.option)).collect();
+        self.column_options(&mut column, &options, item, declared);
+        column
+    }
+
+    /// Applies a column's `options` to it, adding what they declare beside it to `declared`.
+    pub(super) fn column_options(
+        &self,
+        column: &mut Column,
+        options: &[(Option<&Ident>, &ColumnOption)],
+        item: Option<(usize, usize)>,
+        declared: &mut Declared,
+    ) {
+        let tokens = self.tokens();
+        // The text after a keyword of the column's item, up to the next option.
+        let after = |keyword: Keyword| {
+            let (start, end) = item?;
+            let at = tokens.find_keyword(start, end, keyword)?;
+            Some((at, end))
+        };
+        for (name, option) in options {
+            let name = name.map(|name| name.value.clone());
+            match option {
+                ColumnOption::Null => column.nullable = true,
+                ColumnOption::NotNull => column.nullable = false,
+                ColumnOption::Default(expr) => {
+                    let text = after(Keyword::DEFAULT).map(|(at, end)| {
+                        let stop = tokens
+                            .find(at + 2, end, |token| {
+                                matches!(token, Token::Word(word) if matches!(word.keyword,
+                                    Keyword::NOT | Keyword::NULL | Keyword::CONSTRAINT | Keyword::CHECK | Keyword::PRIMARY
+                                    | Keyword::UNIQUE | Keyword::REFERENCES | Keyword::GENERATED | Keyword::COLLATE
+                                    | Keyword::COMMENT | Keyword::ON | Keyword::AUTO_INCREMENT | Keyword::AUTOINCREMENT
+                                    | Keyword::CHARACTER | Keyword::INVISIBLE | Keyword::AFTER | Keyword::FIRST))
+                            })
+                            .unwrap_or(end);
+                        tokens.text(at + 1, stop - 1)
+                    });
+                    set_default(column, expr, text);
+                }
+                ColumnOption::PrimaryKey(_) => {
+                    column.primary_key = true;
+                    column.nullable = false;
+                }
+                ColumnOption::Unique(_) => declared.constraints.push(Constraint {
+                    kind: "unique",
+                    name,
+                    columns: vec![column.name.clone()],
+                    origin: column.origin.clone(),
+                    data: Map::new(),
+                }),
+                ColumnOption::ForeignKey(key) => declared.foreign_keys.push((column.name.clone(), column.origin.line, key.clone())),
+                ColumnOption::Check(check) => {
+                    let nested = matches!(*check.expr, Expr::Nested(_));
+                    let expression = after(Keyword::CHECK)
+                        .and_then(|(at, end)| tokens.inside(tokens.open(at, end)?, nested))
+                        .unwrap_or_else(|| check.expr.to_string());
+                    declared.constraints.push(Constraint {
+                        kind: "check",
+                        name: name.or_else(|| check.name.as_ref().map(|name| name.value.clone())),
+                        columns: vec![],
+                        origin: column.origin.clone(),
+                        data: Map::from_iter([("expression".to_owned(), json!(expression))]),
+                    });
+                }
+                ColumnOption::Comment(comment) => {
+                    column.options.insert("comment".into(), json!(comment));
+                }
+                ColumnOption::Collation(name) => {
+                    column
+                        .options
+                        .insert("collation".into(), json!(name.to_string().trim_matches('"')));
+                }
+                ColumnOption::DialectSpecific(words)
+                    if words.iter().any(|token| {
+                        matches!(token, Token::Word(word) if matches!(word.keyword, Keyword::AUTO_INCREMENT | Keyword::AUTOINCREMENT))
+                    }) =>
+                {
+                    column.identity = Some(Identity::AutoIncrement);
+                }
+                ColumnOption::Generated {
+                    generation_expr: Some(expr),
+                    generation_expr_mode,
+                    generated_as,
+                    ..
+                } => {
+                    let expression = after(Keyword::GENERATED)
+                        .and_then(|(at, end)| tokens.inside(tokens.open(at, end)?, false))
+                        .unwrap_or_else(|| expr.to_string());
+                    let stored = *generation_expr_mode == Some(GeneratedExpressionMode::Stored) || *generated_as == GeneratedAs::ExpStored;
+                    column.generated = Some(Generated { expression, stored });
+                }
+                ColumnOption::Generated { generation_expr: None, .. } | ColumnOption::Identity(_) => {
+                    column.identity = Some(Identity::Identity);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    pub(super) fn alter_column(&mut self, table: &str, name: &Ident, op: &AlterColumnOperation, item: Option<(usize, usize)>) -> bool {
+        let tokens = self.tokens();
+        let text = item.and_then(|(start, end)| {
+            let at = tokens.find_keyword(start, end, Keyword::DEFAULT)?;
+            Some(tokens.text(at + 1, end - 1))
+        });
+        let Some(column) = self.schema.table_mut(table).and_then(|t| t.column_mut(&name.value)) else {
+            return false;
+        };
+        match op {
+            AlterColumnOperation::SetDefault { value } => set_default(column, value, text),
+            AlterColumnOperation::DropDefault => column.default = None,
+            AlterColumnOperation::SetNotNull => column.nullable = false,
+            AlterColumnOperation::DropNotNull => column.nullable = true,
+            AlterColumnOperation::SetDataType { data_type, .. } => column.data_type = data_type.clone(),
+            AlterColumnOperation::AddGenerated { .. } => column.identity = Some(Identity::Identity),
+            _ => return false,
+        }
+        true
+    }
+
+    pub(super) fn add_column(
+        &mut self,
+        table: &str,
+        definition: &ColumnDef,
+        if_not_exists: bool,
+        position: Option<&MySQLColumnPosition>,
+        item: Option<(usize, usize)>,
+    ) -> bool {
+        if self.schema.table(table).and_then(|t| t.column(&definition.name.value)).is_some() {
+            if !if_not_exists {
+                let line = line_of(&definition.name, self.tokens().line());
+                self.note(line, format!("adds column {table}.{}, which already exists", definition.name.value));
+            }
+            return true;
+        }
+        let mut declared = Declared::default();
+        let column = self.column(definition, item, &mut declared);
+        let (name, key, origin) = (column.name.clone(), column.primary_key, column.origin.clone());
+        let constraints = declared.add_keys(self, table);
+        let Some(target) = self.schema.table_mut(table) else { return false };
+        place(target, column, position);
+        if key {
+            target.constraints.retain(|c| c.kind != "primary-key");
+            target.constraints.insert(0, primary(vec![name], origin));
+        }
+        target.constraints.extend(constraints);
+        true
+    }
+
+    /// MySQL's `CHANGE` and `MODIFY`: the column `names.0` defined again, as `names.1`, with its new type and options.
+    pub(super) fn redefine_column(
+        &mut self,
+        table: &str,
+        (from, to): (&str, &str),
+        data_type: &DataType,
+        options: &[ColumnOption],
+        position: Option<&MySQLColumnPosition>,
+        item: Option<(usize, usize)>,
+    ) -> bool {
+        let Some(existing) = self.schema.table(table).and_then(|t| t.column(from)) else {
+            return false;
+        };
+        let mut column = Column {
+            name: to.to_owned(),
+            data_type: data_type.clone(),
+            nullable: true,
+            default: None,
+            identity: None,
+            generated: None,
+            options: Map::new(),
+            ..existing.clone()
+        };
+        let mut declared = Declared::default();
+        let options: Vec<(Option<&Ident>, &ColumnOption)> = options.iter().map(|option| (None, option)).collect();
+        self.column_options(&mut column, &options, item, &mut declared);
+        if from != to {
+            self.rename_column(table, from, to);
+        }
+        let constraints = declared.add_keys(self, table);
+        let Some(target) = self.schema.table_mut(table) else { return false };
+        match position {
+            Some(_) => {
+                target.columns.retain(|c| c.name != to);
+                place(target, column, position);
+            }
+            None => {
+                if let Some(slot) = target.column_mut(to) {
+                    *slot = column;
+                }
+            }
+        }
+        target.constraints.extend(constraints);
+        true
+    }
+
+    pub(super) fn drop_column(&mut self, table: &str, name: &str, if_exists: bool, line: usize) -> bool {
+        let mysql = self.dialect == Dialect::Mysql;
+        let Some(target) = self.schema.table_mut(table) else { return false };
+        let before = target.columns.len();
+        target.columns.retain(|c| c.name != name);
+        if target.columns.len() == before {
+            if !if_exists {
+                self.note(line, format!("drops column {table}.{name}, which doesn't exist"));
+            }
+            return true;
+        }
+        // MySQL takes the column out of each index, and drops an index left with none; PostgreSQL and SQLite drop
+        // every index and key that has it.
+        if mysql {
+            for constraint in &mut target.constraints {
+                constraint.columns.retain(|c| c != name);
+            }
+        }
+        target.constraints.retain(|c| {
+            let empty = c.columns.is_empty() && c.kind != "check" && !c.data.contains_key("expression");
+            !empty && !c.columns.iter().any(|column| column == name)
+        });
+        self.schema.foreign_keys.retain(|key| {
+            let from = key.from == table && key.columns.iter().any(|c| c == name);
+            let to = key.to == table && key.references.iter().any(|c| c == name);
+            !from && !to
+        });
+        true
+    }
+
+    pub(super) fn rename_column(&mut self, table: &str, from: &str, to: &str) -> bool {
+        let Some(target) = self.schema.table_mut(table) else { return false };
+        let Some(column) = target.column_mut(from) else {
+            return false;
+        };
+        column.name = to.to_owned();
+        let rename = |columns: &mut Vec<String>| {
+            for column in columns.iter_mut().filter(|c| *c == from) {
+                *column = to.to_owned();
+            }
+        };
+        for constraint in &mut target.constraints {
+            rename(&mut constraint.columns);
+        }
+        for key in &mut self.schema.foreign_keys {
+            if key.from == table {
+                rename(&mut key.columns);
+            }
+            if key.to == table {
+                rename(&mut key.references);
+            }
+        }
+        true
+    }
+}

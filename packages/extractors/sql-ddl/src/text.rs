@@ -1,13 +1,12 @@
-//! One statement's tokens, from sqlparser's tokenizer, and the source text
-//! between them. The parser's tree says what a statement declares; the
-//! tokens give back an expression exactly as the dump writes it, which the
-//! tree's own rendering would reformat (`::text` as `::TEXT`).
+//! One statement's tokens, from sqlparser's tokenizer, and the source text between them. The parser's tree says what a
+//! statement declares; the tokens give back an expression exactly as the file writes it, which the tree's own
+//! rendering would reformat (`::text` as `::TEXT`).
 
 use sqlparser::keywords::Keyword;
 use sqlparser::tokenizer::{Location, Token, TokenWithSpan};
 
 /// The source without its comments, string literals and PostgreSQL dollar-quoted bodies, to look for what only one
-/// dump tool writes outside them. MySQL's `/*!...*/` comments hold statements mysqldump runs, so they stay.
+/// dialect writes outside them. MySQL's `/*!...*/` comments hold statements mysqldump runs, so they stay.
 pub fn code(source: &str) -> String {
     let mut code = String::with_capacity(source.len());
     let mut rest = source;
@@ -69,7 +68,7 @@ impl<'a> Source<'a> {
     }
 
     /// The byte offset of a 1-based line and character column.
-    fn offset(&self, location: Location) -> usize {
+    pub fn offset(&self, location: Location) -> usize {
         let start = usize::try_from(location.line)
             .ok()
             .and_then(|line| line.checked_sub(1))
@@ -84,13 +83,13 @@ impl<'a> Source<'a> {
             .map_or(self.text.len(), |(at, _)| start + at)
     }
 
-    fn between(&self, from: Location, to: Location) -> &'a str {
+    pub fn between(&self, from: Location, to: Location) -> &'a str {
         let (from, to) = (self.offset(from), self.offset(to));
         self.text.get(from..to.max(from)).unwrap_or_default()
     }
 
     /// The rest of the line from `location`, trimmed.
-    fn line_from(&self, location: Location) -> &'a str {
+    pub fn line_from(&self, location: Location) -> &'a str {
         let from = self.offset(location);
         self.text[from..].lines().next().unwrap_or_default().trim()
     }
@@ -109,6 +108,10 @@ impl<'s, 'a> Tokens<'s, 'a> {
 
     pub fn len(&self) -> usize {
         self.tokens.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.tokens.is_empty()
     }
 
     /// The line the statement starts on.
@@ -142,7 +145,7 @@ impl<'s, 'a> Tokens<'s, 'a> {
         }
     }
 
-    fn is(&self, at: usize, token: &Token) -> bool {
+    pub fn is(&self, at: usize, token: &Token) -> bool {
         self.tokens.get(at).is_some_and(|t| &t.token == token)
     }
 
@@ -170,7 +173,7 @@ impl<'s, 'a> Tokens<'s, 'a> {
 
     /// The indexes in `from..to` outside any parentheses opened in that range;
     /// a `(` at the top level is itself included.
-    fn top_level(&self, from: usize, to: usize) -> Vec<usize> {
+    pub fn top_level(&self, from: usize, to: usize) -> Vec<usize> {
         let mut depth = 0usize;
         let mut found = Vec::new();
         for at in from..to.min(self.tokens.len()) {

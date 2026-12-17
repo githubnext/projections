@@ -5,6 +5,7 @@ package publicapi
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
@@ -55,4 +56,10 @@ func ReadOptions(request *extractor.Request) (Options, error) {
 		}
 	}
 	return options, nil
+}
+
+// own is options with slices of their own, for a composition to change without changing what the extraction loads.
+func (o Options) own() Options {
+	o.Patterns = slices.Clone(o.Patterns)
+	return o
 }

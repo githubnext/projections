@@ -1,7 +1,7 @@
 import type {Meta, StoryObj} from '@storybook/react-vite'
 import {hostTheme} from '@githubnext/projections-host'
 import {SummaryBar, vscodeColorMode, vscodeThemeKindOf, vscodeThemeTokens} from '@githubnext/projections-host-vscode'
-import {IconGallery, type IconPanel} from '../../src/icon-gallery.js'
+import {IconGallery, IconVariantGallery, type IconPanel} from '../../src/icon-gallery.js'
 import {badgeGroups, outlineGroups} from '../../src/icon-vocabulary.js'
 import {iconUses} from '../icon-uses.js'
 import {VscodeThemeFrame, vscodeThemes, withVscodeFrame} from '../../src/vscode-frame.js'
@@ -42,6 +42,12 @@ export const Badges: Story = {
 export const OtherIcons: Story = {
   name: 'Other icons',
   render: () => <IconGallery groups={outlineGroups} panels={panels} SummaryBar={SummaryBar} />,
+}
+
+/** Every icon the SDK draws itself in each of its variants: filled (its badge), outline (in a ring) and bare. */
+export const Variants: Story = {
+  name: 'Variants',
+  render: () => <IconVariantGallery panels={panels} />,
 }
 
 export const InRenderers: Story = {

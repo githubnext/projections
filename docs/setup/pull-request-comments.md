@@ -98,6 +98,35 @@ command's input of the same name. The workflow passes `html` and
 several pull requests, one comparison's), and compare's `cli-path` output names
 the CLI it installed, for later steps of its job.
 
+**Animated comparisons.** With `apng: true` (an input of the workflow and of the
+compare command), compare also records each projection the pull request changes
+as the viewer plays it, from before to after and back, as a looping animated
+PNG, light and dark (`<id>.<theme>.animated.png`), with the same built-in
+renderer, sandbox and `max-width` as the still images. They go where the stills
+go: into the comparison directory and artifact, listed in `comparison.json`
+(each projection's `animations`, `[{theme, path, sha256}]`, like its `images`)
+and in `snapshots.json` (marked `animated: true`), so publish commits them
+beside the stills and its `images` output maps their names to their URLs. The
+comment shows the animation in place of the still image, with a **Still image**
+link under it: one image a projection keeps the comment short, and a reader that
+doesn't play animated PNGs, such as an email client, shows the first frame, the
+before side. A reader who asks for reduced motion sees the light still image in
+place of the animation, whatever their theme. A projection drawn at the head
+alone (new, or redefined) doesn't play, so it stays still. It's off by default
+because it costs time: each theme is a recording of its own, about a second for
+each frame it records at 12 frames a second, so a few minutes a projection. The
+[saved comparison example](../../examples/saved-comparison/README.md), 111
+frames a theme, took four minutes for both on a busy machine. compare starts no
+recording after 15 minutes, so the job finishes with its stills well within its
+30-minute timeout; later projections stay still, with a note. The files are
+small, since each frame after the first holds only what changed: that example's
+are 79 KB and 76 KB, and a 22-job CI graph's 136 frames are 266 KB, though a
+very wide diagram's can be several MB. An animation over the 10 MB publish
+commits of one image, or past the 100 MB it commits at once, stays in the
+artifact, and the comment shows that projection still, saying why. It needs
+Projections 0.7.0 or later: with an older CLI, the comment notes it wasn't
+animated.
+
 **Image width.** Each image hugs what it draws, up to the CLI's limit of 4000
 CSS pixels. `max-width` (an input of the workflow and of the compare command)
 caps it, in CSS pixels, scaling wider content down to fit; the workflow's

@@ -251,10 +251,10 @@ display order, each with a `type`:
   `rendererLimits.summaryDescription` characters) provides a one-sentence
   tooltip and accessible description, such as the rules behind the
   classification. Hosts render facts as sent—with muted icon and text unless
-  `tone` is set, and badge icons (`badgeIconNames`) on their disc as in a frame
-  (`iconMaskStyle`). Renderer checks verify each fact's shape, confirm its `ids`
-  exist, ensure single-extraction facts carry no changes, and check that added
-  or modified counts don't exceed `count`.
+  `tone` is set, and the SDK's drawn icons (`variantIconNames`) in their bare
+  variant (`iconMaskStyle(name, 'bare')`). Renderer checks verify each fact's
+  shape, confirm its `ids` exist, ensure single-extraction facts carry no
+  changes, and check that added or modified counts don't exceed `count`.
 
 The summary represents the entire document rather than a single pane or
 animation timestamp: renderers emit the same summary at every progress value,

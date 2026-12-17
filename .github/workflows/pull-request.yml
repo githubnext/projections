@@ -45,6 +45,13 @@ on:
           projections-comparison-<run ID>-html artifact
         type: boolean
         default: false
+      apng:
+        description: >-
+          Also record each projection the pull request changes as it plays, from before to after and back, as a
+          looping animated PNG, light and dark, which the comment shows in place of its still images. Off by default:
+          recording takes longer and the images are larger (docs/setup/pull-request-comments.md)
+        type: boolean
+        default: false
       pr-artifacts:
         description: >-
           Also publish each projection the pull request changes as a pull request artifact, an interactive viewer in its
@@ -102,5 +109,6 @@ jobs:
       snapshots-branch: ${{ inputs.snapshots-branch }}
       retention-days: ${{ inputs.retention-days }}
       html: ${{ inputs.html }}
+      apng: ${{ inputs.apng }}
       pr-artifacts: ${{ inputs.pr-artifacts }}
       max-width: ${{ inputs.max-width }}

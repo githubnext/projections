@@ -534,6 +534,16 @@ properties—referencing the icon token, and for badges combining the disc
 glyph. Give the element explicit dimensions and a `currentColor` background;
 unknown icon names render nothing.
 
+Icons the SDK draws itself (`variantIconNames`: change kinds, version changes,
+planned actions, `breaking`) come in three variants (`iconVariants`): `filled`,
+the default badge; `outline`, the glyph in a ring at the outline icons' stroke;
+and `bare`, a second glyph set on Lucide's grid (`bareIconValues`) that matches
+the Lucide icons beside it. Ask with `data-icon-variant="bare"`, the kit's
+`<Icon variant>` and `<SvgIcon variant>`, or `iconMaskStyle(name, variant)`;
+other icons ignore it. Hosts can replace the ring (`--projections-icon-ring`)
+and bare glyphs (`--projections-icon-<name>-bare`). Summary bars draw their
+facts' icons bare; a card's status keeps its filled badge.
+
 By default, the SDK ships Lucide icons (ISC) alongside its badge glyphs. Hosts
 with their own icon set swap in their outline icons—VS Code supplies codicons—so
 renderer icons blend right into the host UI. Hosts override icons like any other

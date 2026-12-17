@@ -1,11 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {spawn, spawnSync} from 'node:child_process'
-import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {sha256, snapshotIndex} from '../src/lib.mjs'
+import {checkSnapshots, maxImageBytes} from '../src/publish-target.mjs'
+import {animateProjection} from '../src/pull-request/animations.mjs'
 import {unzip} from '../src/zip.mjs'
 import {checkComparators} from '../src/pull-request/comparators.mjs'
 import {
@@ -18,6 +20,7 @@ import {
   comparatorPath,
   comparisonIndex,
   manifestProblem,
+  maxAnimationSeconds,
   maxBaseRuns,
   mergeParents,
   notable,
@@ -392,6 +395,42 @@ test('the comment shows each changed projection, theme-aware, with its changes, 
   assert.equal(comparisonComment(viewers, {images}), comparisonComment(index, {images}))
   // A URL but no viewers (the comparison exported none) links nothing.
   assert.equal(comparisonComment(index, {images, htmlArtifactUrl: 'https://viewers'}), comparisonComment(index, {images}))
+  // With apng, a changed projection's published animations show in place of its stills, linked to the still, and a
+  // reader who prefers reduced motion sees the light still, by a source whose query names no colour scheme (which
+  // GitHub would rewrite by the site's theme); one without them (unpublished, or not recorded) shows its stills as it did.
+  const animated = checkIndex({
+    ...index,
+    projections: index.projections.map(projection =>
+      projection.id === 'teams'
+        ? {
+            ...projection,
+            animations: ['light', 'dark'].map(theme => ({
+              theme,
+              path: `teams.${theme}.animated.png`,
+              sha256: sha('f').slice(0, 32).repeat(2),
+            })),
+          }
+        : projection,
+    ),
+  })
+  const animationUrls = {
+    ...images,
+    'teams.light.animated.png': 'https://github.com/octo-org/delivery/raw/1/pull/4/compare/teams.light.animated.png',
+    'teams.dark.animated.png': 'https://github.com/octo-org/delivery/raw/1/pull/4/compare/teams.dark.animated.png',
+  }
+  const playing = comparisonComment(animated, {images: animationUrls})
+  assert.ok(
+    playing.includes(
+      '<a href="https://github.com/octo-org/delivery/raw/1/pull/4/compare/teams.light.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://github.com/octo-org/delivery/raw/1/pull/4/compare/teams.light.png"><source media="(prefers-color-scheme: dark)" srcset="https://github.com/octo-org/delivery/raw/1/pull/4/compare/teams.dark.animated.png"><img src="https://github.com/octo-org/delivery/raw/1/pull/4/compare/teams.light.animated.png" alt="Teams &lt;script&gt;@everyone: what this pull request changes, played from before to after and back"></picture></a>\n\n<sub>It plays from before to after and back. <a href="https://github.com/octo-org/delivery/raw/1/pull/4/compare/teams.light.png">Still image</a></sub>',
+    ),
+    playing,
+  )
+  // services has no animation: its stills, as before.
+  assert.match(playing, /srcset="[^"]+services\.dark\.png"><img src="[^"]+services\.light\.png"/u)
+  assert.equal(comparisonComment(animated, {images}), comparisonComment(index, {images}))
+  // Only one theme's animation published: the stills, so neither theme's readers see the other's.
+  const {'teams.dark.animated.png': _dark, ...lightOnly} = animationUrls
+  assert.equal(comparisonComment(animated, {images: lightOnly}), comparisonComment(index, {images}))
   // Too long: change lists go first, then whole projections, with a note.
   const long = {
     ...index,
@@ -660,6 +699,20 @@ if (args.includes('--png')) {
   const files = themes.length > 1 ? themes.map(theme => png.replace(/\\.png$/u, '.' + theme + '.png')) : [png]
   for (const file of files) writeFileSync(file, Buffer.from('\\x89PNG\\r\\n\\x1a\\n', 'latin1'))
 }
+if (args.includes('--apng')) {
+  // STAND_IN_APNG: old refuses --apng as a CLI from before it does; fail-<theme> fails recording that theme.
+  if (process.env.STAND_IN_APNG === 'old') {
+    process.stderr.write("error: unexpected argument '--apng' found\\n")
+    process.exit(2)
+  }
+  if (process.env.STAND_IN_APNG === 'fail-' + themes[0]) {
+    process.stderr.write('projections: The renderer did not finish painting\\n')
+    process.exit(1)
+  }
+  const bytes = Buffer.alloc(Number(process.env.STAND_IN_APNG_BYTES || 16))
+  Buffer.from('\\x89PNG\\r\\n\\x1a\\n', 'latin1').copy(bytes)
+  writeFileSync(args[args.indexOf('--apng') + 1], bytes)
+}
 if (args.includes('--html') && process.env.STAND_IN_HTML === 'fail') {
   process.stderr.write('projections: the viewer could not be written\\n')
   process.exit(1)
@@ -807,6 +860,165 @@ test(
     assert.notEqual(invalid.status, 0)
     assert.match(invalid.stderr, /max-width must be a positive whole number of CSS pixels, not "1600px"/u)
     assert.doesNotMatch(invalid.stdout, /projections show/u)
+    rmSync(directory, {recursive: true, force: true})
+  },
+)
+
+test(
+  'render records each changed projection as an animated PNG with apng, and changes nothing without it',
+  {skip: process.platform === 'win32' && 'Stands in for the CLI with a Node script'},
+  async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'projections-render-'))
+    const document = JSON.stringify({projection: {title: 'Teams'}})
+    // teams changes (the stand-in's compare adds an item); services is new, drawn at the head alone, which doesn't play.
+    const render = (name, extra) =>
+      script('pull-request/render.mjs', {
+        PROJECTIONS_INPUTS: renderInputs(
+          path.join(directory, name),
+          [
+            ['teams', document],
+            ['services', document],
+          ],
+          1,
+          {base: [['teams', document]]},
+        ),
+        RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+        ...extra,
+      })
+    const read = (result, file) => readFileSync(path.join(result.outputs.directory, file), 'utf8')
+    const files = result => readdirSync(result.outputs.directory).toSorted()
+
+    // Off, by default or as 'false': nothing is recorded, and the comparison is what it was.
+    const unset = await render('unset', {})
+    const off = await render('off', {INPUT_APNG: 'false'})
+    for (const result of [unset, off]) {
+      assert.equal(result.status, 0, result.stderr)
+      assert.doesNotMatch(result.stdout, /--apng|Animated/u)
+    }
+    assert.deepEqual(files(off), [
+      'comparison.json',
+      'comparisons',
+      'services.dark.png',
+      'services.light.png',
+      'snapshots.json',
+      'teams.dark.png',
+      'teams.light.png',
+    ])
+    assert.deepEqual(files(off), files(unset))
+    assert.equal(read(off, comparisonIndex), read(unset, comparisonIndex))
+    assert.equal(read(off, snapshotIndex), read(unset, snapshotIndex))
+    assert.doesNotMatch(read(off, comparisonIndex), /animat/u)
+    assert.doesNotMatch(read(off, snapshotIndex), /animat/u)
+    assert.deepEqual(off.outputs, {...unset.outputs, directory: off.outputs.directory, 'html-directory': off.outputs['html-directory']})
+
+    // On: the changed projection's playback, one theme a run, capped at max-width as its images are.
+    const on = await render('on', {INPUT_APNG: 'true', INPUT_MAX_WIDTH: '1600'})
+    assert.equal(on.status, 0, on.stderr)
+    for (const theme of ['light', 'dark']) {
+      assert.match(
+        on.stdout,
+        new RegExp(
+          `^projections show --from \\S+teams\\.json --apng \\S+teams\\.${theme}\\.animated\\.png --theme ${theme} --max-width 1600$`,
+          'mu',
+        ),
+      )
+    }
+    assert.doesNotMatch(on.stdout, /--apng \S+services/u)
+    assert.match(on.stdout, /^Animated 1 of 2 projections, 0\.0 MB in \d+ s$/mu)
+    const index = JSON.parse(read(on, comparisonIndex))
+    const teams = index.projections.find(projection => projection.id === 'teams')
+    const animation = theme => ({
+      theme,
+      path: `teams.${theme}.animated.png`,
+      sha256: sha256(readFileSync(path.join(on.outputs.directory, `teams.${theme}.animated.png`))),
+    })
+    assert.deepEqual(teams.animations, [animation('light'), animation('dark')])
+    assert.equal(index.projections.find(projection => projection.id === 'services').animations, undefined)
+    assert.doesNotThrow(() => checkIndex({...comparison([]), projections: index.projections}))
+    assert.throws(
+      () => checkIndex({...comparison([]), projections: [{...teams, animations: [{...animation('light'), path: 'teams.light.png'}]}]}),
+      /invalid animation/u,
+    )
+    // Anything but a list is refused as invalid, never a TypeError.
+    for (const animations of [{}, [null], 'teams.light.animated.png']) {
+      assert.throws(() => checkIndex({...comparison([]), projections: [{...teams, animations}]}), /invalid animation/u)
+    }
+    // snapshots.json lists them beside the stills, for publish, which checks them as it does the stills.
+    const snapshots = JSON.parse(read(on, snapshotIndex))
+    assert.deepEqual(
+      snapshots.snapshots.filter(snapshot => snapshot.animated),
+      ['light', 'dark'].map(theme => ({id: 'teams', ...animation(theme), animated: true})),
+    )
+    const check = listed =>
+      checkSnapshots(
+        listed,
+        name => readFileSync(path.join(on.outputs.directory, name)),
+        name => statSync(path.join(on.outputs.directory, name)).size,
+      )
+    assert.deepEqual(
+      check(snapshots).map(file => file.name),
+      [
+        'services.light.png',
+        'services.dark.png',
+        'teams.light.png',
+        'teams.dark.png',
+        'teams.light.animated.png',
+        'teams.dark.animated.png',
+      ],
+    )
+    // Only a comparison's snapshots are animated, and only under an animation's own name.
+    assert.throws(() => check({...snapshots, of: 'run'}), /teams\.light\.animated\.png is not a comparison's animation/u)
+    const misnamed = snapshots.snapshots.map(snapshot =>
+      snapshot.animated ? {...snapshot, path: snapshot.path.replace('.animated', '')} : snapshot,
+    )
+    assert.throws(() => check({...snapshots, snapshots: misnamed}), /is not teams's light animation/u)
+
+    // A CLI from before --apng: tried once, said once in the comment's notes; the stills stand.
+    const old = await render('old', {INPUT_APNG: 'true', STAND_IN_APNG: 'old'})
+    assert.equal(old.status, 0, old.stderr)
+    assert.equal(old.stdout.match(/ --apng /gu).length, 1)
+    assert.doesNotMatch(old.stdout, /unexpected argument/u)
+    const oldIndex = JSON.parse(read(old, comparisonIndex))
+    assert.deepEqual(oldIndex.notes, ['Not animated: apng needs Projections 0.7.0 or later, and this comparison used 0.5.0.'])
+    assert.ok(oldIndex.projections.every(projection => !projection.animations && projection.images.length === 2))
+    // A theme that fails records neither: both themes' readers see the stills, with a note why.
+    const failed = await render('failed', {INPUT_APNG: 'true', STAND_IN_APNG: 'fail-dark'})
+    assert.equal(failed.status, 0, failed.stderr)
+    assert.match(failed.stdout, /::warning title=Projection teams::Couldn't animate it \(dark\): The renderer did not finish painting/u)
+    const failedTeams = JSON.parse(read(failed, comparisonIndex)).projections.find(projection => projection.id === 'teams')
+    assert.equal(failedTeams.animations, undefined)
+    assert.ok(failedTeams.notes.includes("Couldn't animate it: The renderer did not finish painting"))
+    assert.ok(!files(failed).some(file => file.includes('animated')))
+    // Too large for publish to take: in the artifact and the index, not in snapshots.json, with a note.
+    const large = await render('large', {INPUT_APNG: 'true', STAND_IN_APNG_BYTES: String(maxImageBytes + 1)})
+    assert.equal(large.status, 0, large.stderr)
+    const largeTeams = JSON.parse(read(large, comparisonIndex)).projections.find(projection => projection.id === 'teams')
+    assert.equal(largeTeams.animations.length, 2)
+    assert.ok(largeTeams.notes.some(note => /^Shown still: its animated images, 20\.0 MB together, are too large to publish/u.test(note)))
+    assert.ok(!JSON.parse(read(large, snapshotIndex)).snapshots.some(snapshot => snapshot.animated))
+    // Past the run's recording time, no recording starts: the projection stays still, saying why.
+    const notes = []
+    const late = {id: 'teams', status: 'changed', images: [{theme: 'light'}]}
+    const show = () => assert.fail('no recording starts')
+    assert.deepEqual(await animateProjection(directory, late, show, {notes, failure: String, spent: maxAnimationSeconds}), {seconds: 0})
+    assert.equal(late.animations, undefined)
+    assert.deepEqual(notes, ['Not animated: the comparison spent its 15 minutes of recording on earlier projections.'])
+    // One still recording when that time runs out is stopped, as the CLI is at its timeout: neither theme is kept.
+    const overrunNotes = []
+    const overrun = {id: 'teams', status: 'changed', images: [{theme: 'light'}]}
+    const timeouts = []
+    const stopped = (drawing, {timeout}) => {
+      timeouts.push(timeout)
+      return new Promise(resolve => {
+        setTimeout(() => resolve({status: null, stdout: '', stderr: ''}), timeout)
+      })
+    }
+    const options = {notes: overrunNotes, failure: String, spent: maxAnimationSeconds - 0.05}
+    await animateProjection(directory, overrun, stopped, options)
+    assert.equal(timeouts.length, 1)
+    assert.ok(timeouts[0] > 0 && timeouts[0] <= 50, `timeout ${timeouts[0]}`)
+    assert.equal(overrun.animations, undefined)
+    assert.deepEqual(overrunNotes, ["Couldn't animate it: it was still recording at the end of the comparison's 15 minutes of recording"])
     rmSync(directory, {recursive: true, force: true})
   },
 )
@@ -971,7 +1183,7 @@ test('end to end: compare joins a pull request run with its base run and draws w
     // Chrome won't start as root with its sandbox: only a container running these tests as root turns it off.
     ...(process.getuid?.() === 0 ? {PROJECTIONS_BROWSER_NO_SANDBOX: '1'} : {}),
   }
-  const rendered = await script('pull-request/render.mjs', {...environment, INPUT_HTML: 'true'})
+  const rendered = await script('pull-request/render.mjs', {...environment, INPUT_HTML: 'true', INPUT_APNG: 'true'})
   assert.equal(rendered.status, 0, rendered.stderr + rendered.stdout)
   assert.doesNotMatch(rendered.stdout, /^projections .*(?:--trust|--browser-no-sandbox)/mu)
   const index = JSON.parse(readFileSync(path.join(rendered.outputs.directory, comparisonIndex), 'utf8'))
@@ -1001,6 +1213,18 @@ test('end to end: compare joins a pull request run with its base run and draws w
       assert.equal(sha256(bytes), file.sha256)
     }
   }
+  // With apng, the real CLI's playback of what changed: an animated PNG (its acTL chunk) a theme, and only teams's.
+  assert.deepEqual(
+    byId.teams.animations.map(file => file.path),
+    ['teams.light.animated.png', 'teams.dark.animated.png'],
+  )
+  assert.equal(byId.stable.animations, undefined)
+  for (const file of byId.teams.animations) {
+    const bytes = readFileSync(path.join(rendered.outputs.directory, file.path))
+    assert.ok(bytes.subarray(0, 8).equals(Buffer.from('\x89PNG\r\n\x1a\n', 'latin1')))
+    assert.ok(bytes.includes(Buffer.from('acTL')), `${file.path} isn't animated`)
+    assert.equal(sha256(bytes), file.sha256)
+  }
 
   // publish: the images on the snapshots branch, as the compare command's snapshots.json lists them.
   const snapshots = JSON.parse(readFileSync(path.join(rendered.outputs.directory, snapshotIndex), 'utf8'))
@@ -1016,6 +1240,7 @@ test('end to end: compare joins a pull request run with its base run and draws w
   assert.equal(published.status, 0, published.stderr + published.stdout)
   const commit = api.state.refs.get('projections-snapshots')
   assert.ok(api.committed(commit).includes('pull/4/compare/teams.dark.png'))
+  assert.ok(api.committed(commit).includes('pull/4/compare/teams.dark.animated.png'))
   assert.equal(published.outputs.commit, commit)
 
   // comment: one comment showing them.
@@ -1033,6 +1258,9 @@ test('end to end: compare joins a pull request run with its base run and draws w
   const [comment] = api.state.comments
   assert.ok(comment.body.startsWith(comparisonMarker))
   assert.match(comment.body, new RegExp(`raw/${commit}/pull/4/compare/teams\\.light\\.png`, 'u'))
+  // The animation plays in place of the still, which it links.
+  assert.match(comment.body, new RegExp(`<img src="[^"]+raw/${commit}/pull/4/compare/teams\\.light\\.animated\\.png"`, 'u'))
+  assert.match(comment.body, new RegExp(`<a href="[^"]+raw/${commit}/pull/4/compare/teams\\.light\\.png">Still image</a>`, 'u'))
   // Again: the same comment is updated, never a second one.
   assert.equal((await script('pull-request/post.mjs', commentEnvironment)).status, 0)
   assert.equal(api.state.comments.length, 1)

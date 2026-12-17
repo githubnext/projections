@@ -77,7 +77,7 @@ pub fn expression(source: &str, path: &str, env: &Env) -> Result<Expression, Fai
                 format!("This expression expands to more than {MAX_EXPANDED_NODES} nodes; simplify its nested `match`es or `template`s");
             return Err(vec![projections_engine::Diagnostic::new("invalid-rules", path, &message)]);
         }
-        if expanded.depth > MAX_EXPANDED_DEPTH {
+        if too_deep(expanded.depth) {
             let message = format!(
                 "This expression nests more than {MAX_EXPANDED_DEPTH} levels once its macros are expanded; split its long `cond`, `collect` or `match` into functions"
             );
@@ -111,6 +111,11 @@ pub fn expression(source: &str, path: &str, env: &Env) -> Result<Expression, Fai
 
 /// The most nodes a single expression outside a rules file may expand to.
 pub const MAX_EXPANDED_NODES: u64 = 100_000;
+
+/// Whether an expression nested `depth` levels is past [`MAX_EXPANDED_DEPTH`].
+fn too_deep(depth: u64) -> bool {
+    depth > MAX_EXPANDED_DEPTH
+}
 
 /// Whether an expression of `size` nodes is past [`MAX_EXPANDED_NODES`].
 fn too_large(size: u64) -> bool {
@@ -183,9 +188,17 @@ fn expansion(expr: &cel::common::ast::IdedExpr) -> Expansion {
                 .saturating_add(total);
             Expansion::of(nodes, deepest.saturating_add(cases).saturating_add(2), &children)
         }
-        "cond" | "collect" => {
-            let depth = deepest.saturating_add(entries(0)).saturating_add(2);
-            Expansion::of(total.saturating_mul(2).saturating_add(1), depth, &children)
+        // `cond({c: v, …}, d)` is `c ? v : …`, a conditional per entry around the default; `collect({c: v, …})` is
+        // `(c ? [v] : []) + …`, a conditional, a list and an empty list per entry, joined by `+`. Their map is dropped.
+        "cond" => {
+            let chained = entries(0);
+            let depth = deepest.saturating_add(chained).saturating_add(2);
+            Expansion::of(total.saturating_add(chained), depth, &children)
+        }
+        "collect" => {
+            let chained = entries(0);
+            let depth = deepest.saturating_add(chained.saturating_mul(2)).saturating_add(2);
+            Expansion::of(total.saturating_add(chained.saturating_mul(4)), depth, &children)
         }
         _ => plain(),
     }
@@ -196,7 +209,12 @@ fn expansion(expr: &cel::common::ast::IdedExpr) -> Expansion {
 fn template(call: &cel::common::ast::CallExpr) -> Expansion {
     use cel::common::ast::{EntryExpr, Expr, LiteralValue};
     let mut parts = Vec::new();
-    let mut largest = Expansion::default();
+    // Without a map, a placeholder is the parameter or `variables.<name>` it names: two nodes at most.
+    let mut largest = if matches!(call.args.get(1).map(|arg| &arg.expr), Some(Expr::Map(_))) {
+        0
+    } else {
+        2
+    };
     for arg in &call.args {
         match &arg.expr {
             Expr::Map(map) => {
@@ -204,9 +222,7 @@ fn template(call: &cel::common::ast::CallExpr) -> Expansion {
                     if let EntryExpr::MapEntry(entry) = &entry.expr {
                         parts.push(expansion(&entry.key));
                         let value = expansion(&entry.value);
-                        if value.nodes > largest.nodes {
-                            largest = value;
-                        }
+                        largest = largest.max(value.nodes);
                         parts.push(value);
                     }
                 }
@@ -219,16 +235,7 @@ fn template(call: &cel::common::ast::CallExpr) -> Expansion {
         _ => 0,
     };
     let deepest = parts.iter().map(|part| part.depth).max().unwrap_or(0);
-    Expansion::of(
-        copies.saturating_mul(largest.nodes).saturating_add(3),
-        deepest.saturating_add(3),
-        &parts,
-    )
-}
-
-/// How many nodes `expr` has once its macros are expanded, at most, as it is expanded.
-fn expanded_size(expr: &cel::common::ast::IdedExpr) -> u64 {
-    expansion(expr).peak
+    Expansion::of(copies.saturating_mul(largest).saturating_add(3), deepest.saturating_add(3), &parts)
 }
 
 /// The most comprehensions (`map`, `filter`, `all`, `exists`…) an expression outside a rules file may nest: the checker
@@ -299,19 +306,34 @@ impl Rules {
 
 #[cfg(test)]
 mod tests {
-    use super::{MAX_EXPANDED_NODES, too_large};
+    use super::{MAX_EXPANDED_DEPTH, MAX_EXPANDED_NODES, too_deep, too_large};
 
     #[test]
     fn only_a_match_or_a_template_is_sized_by_its_copies() {
-        let size = |source: &str| super::expanded_size(&super::environment().parser().parse(source).unwrap());
+        let expanded = |source: &str| super::expansion(&super::environment().parser().parse(source).unwrap());
+        let size = |source: &str| expanded(source).peak;
+        let depth = |source: &str| expanded(source).depth;
         // A conditional has three arguments, as a `match` does, and none is copied: its four nodes.
         assert_eq!(size("true ? 1 : 2"), 4);
         // A `match` copies its subject (one node) into a test per case (two nodes each, with the test).
         assert_eq!(size("match(x, {'a': 1, 'b': 2}, 0)"), 2 * (1 + 2) + 5 + 1 + 1);
+        // A method, or a `match` without its three arguments, isn't a macro.
+        assert_eq!(size("x.cond({'a': 1}, 0)"), 6);
+        assert_eq!(size("match(x, {'a': 1})"), 5);
+        // A `cond` is a conditional per entry around its default (7 nodes here); a `collect` a conditional, a list and an
+        // empty list per entry, joined by `+` (11). The estimate also counts the map each drops, as an upper bound.
+        assert_eq!(size("cond({true: 1, false: 2}, 0)"), 7 + 1);
+        assert_eq!(size("collect({true: 1, false: 2})"), 11 + 2);
+        // A template without a map copies a two-node name per placeholder.
+        assert_eq!(size("template('{a}{b}')"), 2 * 2 + 3);
+        assert_eq!(depth("1"), 1);
+        assert_eq!(depth("[[1]]"), 3);
     }
 
     #[test]
     fn the_expansion_bound_admits_exactly_its_maximum() {
+        assert!(!too_deep(MAX_EXPANDED_DEPTH));
+        assert!(too_deep(MAX_EXPANDED_DEPTH + 1));
         assert!(!too_large(MAX_EXPANDED_NODES));
         assert!(too_large(MAX_EXPANDED_NODES + 1));
     }

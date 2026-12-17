@@ -450,21 +450,21 @@
             {
               "parameters": [
                 {
+                  "name": "after",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "String"
+                  },
+                  "variadic": false
+                },
+                {
                   "default": "20",
                   "name": "first",
                   "optional": true,
                   "passing": "value",
                   "type": {
                     "text": "Int"
-                  },
-                  "variadic": false
-                },
-                {
-                  "name": "after",
-                  "optional": true,
-                  "passing": "value",
-                  "type": {
-                    "text": "String"
                   },
                   "variadic": false
                 }
@@ -1730,16 +1730,6 @@
             {
               "parameters": [
                 {
-                  "default": "20",
-                  "name": "first",
-                  "optional": true,
-                  "passing": "value",
-                  "type": {
-                    "text": "Int"
-                  },
-                  "variadic": false
-                },
-                {
                   "name": "after",
                   "optional": true,
                   "passing": "value",
@@ -1754,6 +1744,16 @@
                   "passing": "value",
                   "type": {
                     "text": "String"
+                  },
+                  "variadic": false
+                },
+                {
+                  "default": "20",
+                  "name": "first",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "Int"
                   },
                   "variadic": false
                 }
@@ -1936,13 +1936,13 @@
           "declaration": "union",
           "term": "union",
           "type": {
-            "text": "Product | Category",
+            "text": "Category | Product",
             "union": [
               {
-                "text": "Product"
+                "text": "Category"
               },
               {
-                "text": "Category"
+                "text": "Product"
               }
             ]
           },
@@ -1970,8 +1970,8 @@
           "declaration": "macro",
           "native": {
             "locations": [
-              "OBJECT",
-              "FIELD_DEFINITION"
+              "FIELD_DEFINITION",
+              "OBJECT"
             ],
             "repeatable": false
           },

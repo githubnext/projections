@@ -50,9 +50,11 @@ file. A file that doesn't parse fails the extraction, naming the file and line.
   directives applied to a declaration are its attributes: `@deprecated` as
   `deprecated` with its reason, every other one by its name with its arguments
   (`@key` `fields: "id"`). A directive applied more than once is one attribute
-  holding each application's arguments (`(fields: "id") (fields: "sku")`). An
-  argument's directives are attributes of the field that declares it
-  (`first deprecated`).
+  holding each application's arguments (`(fields: "id") (fields: "sku")`), and
+  the declaration's `data.directives` lists every application in order, so
+  moving one among the others shows. `@deprecated(reason: null)` reads as an
+  empty reason, unlike `@deprecated`'s default. An argument's directives are
+  attributes of the field that declares it (`first deprecated`).
 - **The schema.** The `schema` declaration lists the root operation types
   (`schema { query: Query, mutation: Mutation }`), those a schema definition
   names or else the types named `Query`, `Mutation` and `Subscription`, with any
@@ -69,7 +71,10 @@ file. A file that doesn't parse fails the extraction, naming the file and line.
   input field's optionality, a union's members, the interfaces a type implements
   and, in `native`, an input field's default, a directive's locations and
   repeatability and the schema's roots. The rules read applied directives from
-  the attributes, so a change to one shows once. The extraction declares
+  the attributes, so a change to one shows once. Arguments, union members,
+  interfaces and directive locations are listed by name, since GraphQL ignores
+  their order, so reordering them in the source changes only the signature,
+  which the rules read as presentation. The extraction declares
   `metadata.ecosystem: "graphql"`.
 
 ## Extending

@@ -181,6 +181,19 @@
       "summary": "Compatible: Only its arguments' descriptions changed."
     },
     {
+      "after": [
+        "type:Media"
+      ],
+      "before": [
+        "type:Media"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "type:Media",
+      "status": "modified",
+      "summary": "Compatible: Only the presentation of the signature changed."
+    },
+    {
       "after": [],
       "before": [
         "type:Mutation"
@@ -738,6 +751,29 @@
     },
     {
       "after": [
+        "type:Query.stream"
+      ],
+      "before": [
+        "type:Query.stream"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AQuery:type%3AQuery.stream",
+          "type:Query"
+        ],
+        "before": [
+          "contains:type%3AQuery:type%3AQuery.stream",
+          "type:Query"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Query.stream",
+      "status": "modified",
+      "summary": "Unknown: Its directives are applied in another order; the rules don't know what that means."
+    },
+    {
+      "after": [
         "type:Query.top"
       ],
       "before": [
@@ -977,14 +1013,14 @@
         "directive:rate": {
           "findings": [
             {
-              "level": "breaking",
-              "reason": "Argument `per` lost its default `60`, so it is now required; requests that leave it out fail",
-              "rule": "default-removed"
-            },
-            {
               "level": "unknown",
               "reason": "Argument `burst`'s default changed from `10` to none; requests that leave it out get the new one",
               "rule": "ARG_DEFAULT_VALUE_CHANGE"
+            },
+            {
+              "level": "breaking",
+              "reason": "Argument `per` lost its default `60`, so it is now required; requests that leave it out fail",
+              "rule": "default-removed"
             }
           ],
           "level": "breaking",
@@ -1088,6 +1124,17 @@
           ],
           "level": "compatible",
           "reason": "Only its arguments' descriptions changed"
+        },
+        "type:Media": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Only the presentation of the signature changed",
+              "rule": "presentation"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Only the presentation of the signature changed"
         },
         "type:Mutation": {
           "findings": [
@@ -1410,6 +1457,17 @@
           "level": "breaking",
           "reason": "Argument `text`'s type changed from `String` to `String!`"
         },
+        "type:Query.stream": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Its directives are applied in another order; the rules don't know what that means",
+              "rule": "directives"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Its directives are applied in another order; the rules don't know what that means"
+        },
         "type:Query.top": {
           "findings": [
             {
@@ -1458,8 +1516,8 @@
       "counts": {
         "additive": 7,
         "breaking": 21,
-        "compatible": 8,
-        "unknown": 7
+        "compatible": 9,
+        "unknown": 8
       },
       "ecosystem": "graphql",
       "notices": [],
@@ -1504,6 +1562,7 @@
         "type:Date",
         "type:Image",
         "type:Image.url",
+        "type:Media",
         "type:Post",
         "type:Post.author",
         "type:Post.labels",
@@ -1525,6 +1584,7 @@
         "type:Query.post",
         "type:Query.recent",
         "type:Query.search",
+        "type:Query.stream",
         "type:Query.top",
         "type:Timestamped"
       ],

@@ -4,7 +4,7 @@
 //! `api-compatibility` comparator's GraphQL rules read with its attributes.
 
 use crate::api::Declaration;
-use crate::print::{argument_list_text, arguments_text, input_value_text, type_text, value_text};
+use crate::print::{argument_list_text, arguments_text, directive_text, input_value_text, type_text, value_text};
 use crate::schema::Schema;
 use crate::syntax::{Directive, DirectiveDefinition, EnumValue, Field, InputValue, Location, TypeDefinition, TypeKind};
 use projections_extractor_sdk::relationship;
@@ -37,12 +37,15 @@ pub fn evidence(at: &Location) -> Value {
     json!([{"kind": "graphql", "source": at.file, "location": {"line": at.line}}])
 }
 
-/// The reason a declaration is deprecated for (`@deprecated(reason: …)`), when it is.
+/// The reason a declaration is deprecated for (`@deprecated(reason: …)`), when it is: the specification's default
+/// when it names none, and empty for an explicit `reason: null`.
 pub fn deprecation(directives: &[Directive]) -> Option<String> {
     let directive = directives.iter().find(|directive| directive.name == "deprecated")?;
     let reason = directive.arguments.iter().find(|(name, _)| name == "reason");
     Some(match reason.map(|(_, value)| value) {
         Some(crate::syntax::ConstValue::String(reason)) => reason.clone(),
+        // `reason: null` deprecates it without a reason, unlike leaving the reason out, which gives the default.
+        Some(crate::syntax::ConstValue::Null) => String::new(),
         _ => DEFAULT_DEPRECATION.to_owned(),
     })
 }
@@ -122,7 +125,16 @@ fn argument_descriptions(data: &mut Value, arguments: &[InputValue]) {
     }
 }
 
-fn declaration(entity: Value, directives: &[Directive], description: Option<&String>) -> Declaration {
+/// A declaration, with the directives applied to it in order (`data.directives`) when one is applied more than once:
+/// its attribute holds every application, but not how they interleave with the others, which can matter to a server.
+fn declaration(mut entity: Value, directives: &[Directive], description: Option<&String>) -> Declaration {
+    let repeats = directives
+        .iter()
+        .enumerate()
+        .any(|(index, directive)| directives[..index].iter().any(|earlier| earlier.name == directive.name));
+    if repeats {
+        entity["data"]["directives"] = json!(directives.iter().map(directive_text).collect::<Vec<_>>());
+    }
     Declaration {
         entity,
         directives: directives.to_vec(),
@@ -189,16 +201,16 @@ pub fn types(schema: &Schema) -> (Vec<Declaration>, Vec<Value>) {
         let id = type_id(&definition.name);
         let mut facts = contract(declaration_kind(definition.kind), definition.kind.word());
         if !definition.interfaces.is_empty() {
-            let supertypes: Vec<Value> = definition
-                .interfaces
+            let supertypes: Vec<Value> = sorted(&definition.interfaces)
                 .iter()
                 .map(|interface| json!({"relation": "implements", "type": interface}))
                 .collect();
             facts.insert("supertypes".into(), json!(supertypes));
         }
         if definition.kind == TypeKind::Union {
-            let union: Vec<Value> = definition.members.iter().map(|member| json!({"text": member})).collect();
-            facts.insert("type".into(), json!({"text": definition.members.join(" | "), "union": union}));
+            let members = sorted(&definition.members);
+            let union: Vec<Value> = members.iter().map(|member| json!({"text": member})).collect();
+            facts.insert("type".into(), json!({"text": members.join(" | "), "union": union}));
         }
         let entity = json!({
             "id": id, "kind": definition.kind.word(), "label": definition.name, "confidence": "authoritative",
@@ -221,6 +233,21 @@ pub fn types(schema: &Schema) -> (Vec<Declaration>, Vec<Value>) {
         }
     }
     (declarations, relationships)
+}
+
+/// Names in order, for contract facts whose order GraphQL ignores (arguments, union members, interfaces, directive
+/// locations), so reordering them in the source changes only the signature, which compatibility reads as presentation.
+fn sorted(names: &[String]) -> Vec<String> {
+    let mut names = names.to_vec();
+    names.sort();
+    names
+}
+
+/// Arguments as a contract's parameters, by name: GraphQL passes them by name, so their order isn't part of the contract.
+fn parameters(arguments: &[InputValue]) -> Vec<Value> {
+    let mut arguments: Vec<&InputValue> = arguments.iter().collect();
+    arguments.sort_by(|a, b| a.name.cmp(&b.name));
+    arguments.into_iter().map(parameter).collect()
 }
 
 /// An argument as a contract's parameter: optional unless a request must give it.
@@ -255,7 +282,7 @@ pub fn field(type_name: &str, field: &Field) -> Declaration {
     let mut facts = contract("field", "field");
     facts.insert("type".into(), json!({"text": ty}));
     if !field.arguments.is_empty() {
-        let parameters: Vec<Value> = field.arguments.iter().map(parameter).collect();
+        let parameters = parameters(&field.arguments);
         facts.insert("signatures".into(), json!([{"parameters": parameters, "returns": {"text": ty}}]));
     }
     let mut attributes = directive_attributes(&field.directives);
@@ -318,11 +345,11 @@ pub fn directives(schema: &Schema) -> Vec<Declaration> {
         .map(|directive| {
             let mut facts = contract("macro", "directive");
             if !directive.arguments.is_empty() {
-                let parameters: Vec<Value> = directive.arguments.iter().map(parameter).collect();
+                let parameters = parameters(&directive.arguments);
                 facts.insert("signatures".into(), json!([{"parameters": parameters, "returns": {"text": ""}}]));
             }
             native(&mut facts, "repeatable", json!(directive.repeatable));
-            native(&mut facts, "locations", json!(directive.locations));
+            native(&mut facts, "locations", json!(sorted(&directive.locations)));
             let mut data = data(
                 directive_signature(directive),
                 argument_attributes(&directive.arguments),

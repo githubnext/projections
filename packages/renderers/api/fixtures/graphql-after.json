@@ -7,9 +7,9 @@
           "declaration": "macro",
           "native": {
             "locations": [
-              "OBJECT",
+              "FIELD_DEFINITION",
               "INTERFACE",
-              "FIELD_DEFINITION"
+              "OBJECT"
             ],
             "repeatable": false
           },
@@ -582,21 +582,21 @@
             {
               "parameters": [
                 {
+                  "name": "after",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "String"
+                  },
+                  "variadic": false
+                },
+                {
                   "default": "20",
                   "name": "first",
                   "optional": true,
                   "passing": "value",
                   "type": {
                     "text": "Int"
-                  },
-                  "variadic": false
-                },
-                {
-                  "name": "after",
-                  "optional": true,
-                  "passing": "value",
-                  "type": {
-                    "text": "String"
                   },
                   "variadic": false
                 }
@@ -2119,16 +2119,6 @@
             {
               "parameters": [
                 {
-                  "default": "25",
-                  "name": "first",
-                  "optional": true,
-                  "passing": "value",
-                  "type": {
-                    "text": "Int"
-                  },
-                  "variadic": false
-                },
-                {
                   "name": "after",
                   "optional": true,
                   "passing": "value",
@@ -2143,6 +2133,16 @@
                   "passing": "value",
                   "type": {
                     "text": "ID"
+                  },
+                  "variadic": false
+                },
+                {
+                  "default": "25",
+                  "name": "first",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "Int"
                   },
                   "variadic": false
                 }
@@ -2182,20 +2182,20 @@
             {
               "parameters": [
                 {
-                  "name": "text",
-                  "optional": false,
-                  "passing": "value",
-                  "type": {
-                    "text": "String!"
-                  },
-                  "variadic": false
-                },
-                {
                   "name": "limit",
                   "optional": false,
                   "passing": "value",
                   "type": {
                     "text": "Int!"
+                  },
+                  "variadic": false
+                },
+                {
+                  "name": "text",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "String!"
                   },
                   "variadic": false
                 }
@@ -2357,16 +2357,16 @@
           "declaration": "union",
           "term": "union",
           "type": {
-            "text": "Product | Category | Brand",
+            "text": "Brand | Category | Product",
             "union": [
               {
-                "text": "Product"
+                "text": "Brand"
               },
               {
                 "text": "Category"
               },
               {
-                "text": "Brand"
+                "text": "Product"
               }
             ]
           },

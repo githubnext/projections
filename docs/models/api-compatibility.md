@@ -495,9 +495,12 @@ Contract (`graphql`):
 | `native.repeatable`, `native.locations` | directives | Whether it is repeatable; where it can be used |
 | `native.roots` | `schema` | Each root operation type, by operation |
 
-The directives applied to a declaration aren't contract facts: they are its
-attributes (`data.attributes`), `deprecated` with its reason, so a change to one
-shows once, and the rules read them there.
+Arguments, union members, interfaces and directive locations are written in name
+order, since GraphQL ignores their order: reordering them in the source changes
+only the signature, a `presentation` change. The directives applied to a
+declaration aren't contract facts: they are its attributes (`data.attributes`),
+`deprecated` with its reason, so a change to one shows once, and the rules read
+them there.
 
 <!-- prettier-ignore -->
 | Rule | Change | Level |
@@ -514,7 +517,7 @@ shows once, and the rules read them there.
 | `VALUE_ADDED_TO_ENUM`, `TYPE_ADDED_TO_UNION`, `OPTIONAL_ARG_ADDED`, `OPTIONAL_INPUT_FIELD_ADDED`, `IMPLEMENTED_INTERFACE_ADDED` | graphql-js's dangerous additions | `additive` |
 | `default-removed` | A non-null argument (a field's or a directive's) or input field loses its default, so requests that leave it out fail | `breaking` |
 | `ARG_DEFAULT_VALUE_CHANGE`, `input-field-default-changed` | Any other change to an argument's or input field's default | `unknown` |
-| `directives` | The directives applied to a declaration change | `unknown`: they are the server's to interpret |
+| `directives` | The directives applied to a declaration change, or a repeated one moves among the others | `unknown`: they are the server's to interpret |
 | `deprecated`, `description` | A declaration or an argument is deprecated or no longer is, or only its description or its arguments' change | `compatible` |
 | `added` | Anything else is added | `additive` |
 

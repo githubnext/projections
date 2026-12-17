@@ -138,15 +138,15 @@ fn every_kind_of_definition_reads_as_sdl_writes_it() {
     );
     assert_eq!(
         entities["type:Result"]["data"]["contract"]["type"],
-        json!({"text": "User | Post", "union": [{"text": "User"}, {"text": "Post"}]})
+        json!({"text": "Post | User", "union": [{"text": "Post"}, {"text": "User"}]})
     );
     assert_eq!(
         entities["type:User"]["data"]["contract"]["supertypes"],
-        json!([{"relation": "implements", "type": "Node"}, {"relation": "implements", "type": "Entity"}])
+        json!([{"relation": "implements", "type": "Entity"}, {"relation": "implements", "type": "Node"}])
     );
     assert_eq!(
         entities["directive:auth"]["data"]["contract"]["native"],
-        json!({"repeatable": true, "locations": ["OBJECT", "FIELD_DEFINITION"]})
+        json!({"repeatable": true, "locations": ["FIELD_DEFINITION", "OBJECT"]})
     );
     assert_eq!(
         entities["schema"]["data"]["contract"]["native"]["roots"],
@@ -325,4 +325,38 @@ fn a_directive_definition_keeps_its_description_for_passes() {
     )
     .unwrap();
     assert_eq!(extraction["entities"][0]["data"]["description"], "Who may read it.");
+}
+
+#[test]
+fn reordering_what_graphql_ignores_the_order_of_changes_only_the_signature() {
+    let read = |sdl: &str| entities(&[source("schema.graphql", sdl)]).0;
+    let before = read(
+        "interface A { id: ID }\ninterface B { id: ID }\ntype T implements A & B { id: ID f(x: Int, y: Int): Int }\n\
+         union U = T | V\ntype V { id: ID }\ndirective @d(p: Int, q: Int) on FIELD_DEFINITION | OBJECT",
+    );
+    let after = read(
+        "interface A { id: ID }\ninterface B { id: ID }\ntype T implements B & A { id: ID f(y: Int, x: Int): Int }\n\
+         union U = V | T\ntype V { id: ID }\ndirective @d(q: Int, p: Int) on OBJECT | FIELD_DEFINITION",
+    );
+    for id in ["type:T", "type:T.f", "type:U", "directive:d"] {
+        assert_eq!(before[id]["data"]["contract"], after[id]["data"]["contract"], "{id}");
+        assert_ne!(before[id]["data"]["signature"], after[id]["data"]["signature"], "{id}");
+    }
+}
+
+#[test]
+fn repeated_directives_keep_their_order_and_a_null_reason_is_no_reason() {
+    let (entities, _) = entities(&[source(
+        "schema.graphql",
+        "type Q { a: Int @step(n: 1) @other @step(n: 2)\n b: Int @deprecated(reason: null)\n c: Int @deprecated @other }",
+    )]);
+    assert_eq!(
+        entities["type:Q.a"]["data"]["directives"],
+        json!(["@step(n: 1)", "@other", "@step(n: 2)"])
+    );
+    assert!(entities["type:Q.c"]["data"].get("directives").is_none());
+    assert_eq!(
+        entities["type:Q.b"]["data"]["attributes"],
+        json!([{"name": "deprecated", "value": ""}])
+    );
 }

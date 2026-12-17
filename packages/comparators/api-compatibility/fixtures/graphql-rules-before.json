@@ -54,7 +54,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 41
+            "line": 42
           },
           "source": "schema.graphql"
         }
@@ -77,7 +77,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 39
+            "line": 40
           },
           "source": "schema.graphql"
         }
@@ -103,7 +103,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 39
+            "line": 40
           },
           "source": "schema.graphql"
         }
@@ -129,7 +129,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 39
+            "line": 40
           },
           "source": "schema.graphql"
         }
@@ -175,13 +175,17 @@
           "term": "object",
           "visibility": "public"
         },
+        "directives": [
+          "@tag(name: \"media\")",
+          "@tag(name: \"public\")"
+        ],
         "signature": "type Image"
       },
       "evidence": [
         {
           "kind": "graphql",
           "location": {
-            "line": 42
+            "line": 44
           },
           "source": "schema.graphql"
         }
@@ -230,7 +234,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 43
+            "line": 45
           },
           "source": "schema.graphql"
         }
@@ -238,6 +242,40 @@
       "id": "type:Image.url",
       "kind": "field",
       "label": "url"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "union",
+          "term": "union",
+          "type": {
+            "text": "Image | Video",
+            "union": [
+              {
+                "text": "Image"
+              },
+              {
+                "text": "Video"
+              }
+            ]
+          },
+          "visibility": "public"
+        },
+        "signature": "union Media = Image | Video"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 43
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Media",
+      "kind": "union",
+      "label": "Media"
     },
     {
       "confidence": "authoritative",
@@ -253,7 +291,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 24
+            "line": 25
           },
           "source": "schema.graphql"
         }
@@ -297,7 +335,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 24
+            "line": 25
           },
           "source": "schema.graphql"
         }
@@ -379,7 +417,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 26
+            "line": 27
           },
           "source": "schema.graphql"
         }
@@ -405,7 +443,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 27
+            "line": 28
           },
           "source": "schema.graphql"
         }
@@ -431,7 +469,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 28
+            "line": 29
           },
           "source": "schema.graphql"
         }
@@ -457,7 +495,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 29
+            "line": 30
           },
           "source": "schema.graphql"
         }
@@ -483,7 +521,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 30
+            "line": 31
           },
           "source": "schema.graphql"
         }
@@ -509,7 +547,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 31
+            "line": 32
           },
           "source": "schema.graphql"
         }
@@ -535,7 +573,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 32
+            "line": 33
           },
           "source": "schema.graphql"
         }
@@ -561,7 +599,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 33
+            "line": 34
           },
           "source": "schema.graphql"
         }
@@ -593,7 +631,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 34
+            "line": 35
           },
           "source": "schema.graphql"
         }
@@ -625,7 +663,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 35
+            "line": 36
           },
           "source": "schema.graphql"
         }
@@ -657,7 +695,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 36
+            "line": 37
           },
           "source": "schema.graphql"
         }
@@ -680,7 +718,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 49
+            "line": 51
           },
           "source": "schema.graphql"
         }
@@ -706,7 +744,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 50
+            "line": 52
           },
           "source": "schema.graphql"
         }
@@ -733,7 +771,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 51
+            "line": 53
           },
           "source": "schema.graphql"
         }
@@ -763,7 +801,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 52
+            "line": 54
           },
           "source": "schema.graphql"
         }
@@ -789,7 +827,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 53
+            "line": 55
           },
           "source": "schema.graphql"
         }
@@ -819,7 +857,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 54
+            "line": 56
           },
           "source": "schema.graphql"
         }
@@ -846,7 +884,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 55
+            "line": 57
           },
           "source": "schema.graphql"
         }
@@ -876,7 +914,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 56
+            "line": 58
           },
           "source": "schema.graphql"
         }
@@ -906,7 +944,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 57
+            "line": 59
           },
           "source": "schema.graphql"
         }
@@ -956,7 +994,7 @@
                   "variadic": false
                 },
                 {
-                  "name": "tag",
+                  "name": "sort",
                   "optional": true,
                   "passing": "value",
                   "type": {
@@ -965,7 +1003,7 @@
                   "variadic": false
                 },
                 {
-                  "name": "sort",
+                  "name": "tag",
                   "optional": true,
                   "passing": "value",
                   "type": {
@@ -1019,20 +1057,20 @@
             {
               "parameters": [
                 {
-                  "name": "id",
-                  "optional": false,
-                  "passing": "value",
-                  "type": {
-                    "text": "ID!"
-                  },
-                  "variadic": false
-                },
-                {
                   "name": "draft",
                   "optional": true,
                   "passing": "value",
                   "type": {
                     "text": "Boolean"
+                  },
+                  "variadic": false
+                },
+                {
+                  "name": "id",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "ID!"
                   },
                   "variadic": false
                 }
@@ -1309,6 +1347,74 @@
     {
       "confidence": "authoritative",
       "data": {
+        "attributes": [
+          {
+            "name": "@trace",
+            "value": "(level: 1) (level: 2)"
+          },
+          {
+            "name": "@audit",
+            "value": ""
+          }
+        ],
+        "contract": {
+          "declaration": "field",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "a",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "Int"
+                  },
+                  "variadic": false
+                },
+                {
+                  "name": "b",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "Int"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "[Post]"
+              }
+            }
+          ],
+          "term": "field",
+          "type": {
+            "text": "[Post]"
+          },
+          "visibility": "public"
+        },
+        "directives": [
+          "@trace(level: 1)",
+          "@audit",
+          "@trace(level: 2)"
+        ],
+        "signature": "stream(b: Int, a: Int): [Post]"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 22
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Query.stream",
+      "kind": "field",
+      "label": "stream"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
         "contract": {
           "declaration": "interface",
           "term": "interface",
@@ -1369,7 +1475,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 45
+            "line": 47
           },
           "source": "schema.graphql"
         }
@@ -1395,7 +1501,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 45
+            "line": 47
           },
           "source": "schema.graphql"
         }
@@ -1418,7 +1524,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 47
+            "line": 49
           },
           "source": "schema.graphql"
         }
@@ -1441,7 +1547,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 47
+            "line": 49
           },
           "source": "schema.graphql"
         }
@@ -1464,7 +1570,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 47
+            "line": 49
           },
           "source": "schema.graphql"
         }
@@ -1487,7 +1593,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 47
+            "line": 49
           },
           "source": "schema.graphql"
         }
@@ -1617,22 +1723,22 @@
             {
               "parameters": [
                 {
-                  "default": "60",
-                  "name": "per",
-                  "optional": true,
-                  "passing": "value",
-                  "type": {
-                    "text": "Int!"
-                  },
-                  "variadic": false
-                },
-                {
                   "default": "10",
                   "name": "burst",
                   "optional": true,
                   "passing": "value",
                   "type": {
                     "text": "Int"
+                  },
+                  "variadic": false
+                },
+                {
+                  "default": "60",
+                  "name": "per",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "Int!"
                   },
                   "variadic": false
                 }
@@ -1920,6 +2026,13 @@
       "id": "contains:type%3AQuery:type%3AQuery.recent",
       "kind": "contains",
       "to": "type:Query.recent"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Query",
+      "id": "contains:type%3AQuery:type%3AQuery.stream",
+      "kind": "contains",
+      "to": "type:Query.stream"
     },
     {
       "confidence": "authoritative",

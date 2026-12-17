@@ -17,6 +17,7 @@ type Query {
   oldest: Post @deprecated(reason: "Sort the feed instead.")
   top(limit: Int!): [Post]
   recent(limit: Int): [Post]
+  stream(a: Int, b: Int): [Post] @trace(level: 1) @trace(level: 2) @audit
 }
 
 type Changes { publish(input: PostInput!): Post }
@@ -37,6 +38,7 @@ type Post implements Node {
 interface Author { id: ID! name: String }
 
 union Attachment = Image
+union Media = Video | Image
 type Image @tag(name: "media") @tag(name: "partner") {
   url("Its width, in CSS pixels." width: Int): String!
 }

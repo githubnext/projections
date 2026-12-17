@@ -1485,6 +1485,9 @@ functions:
         graphqlDirectives(before) != graphqlDirectives(after): unknown('directives', fill(
           "Its directives changed from {old} to {new}; the rules don't know what they mean",
           {'old': graphqlDirectivesText(graphqlDirectives(before)), 'new': graphqlDirectivesText(graphqlDirectives(after))})),
+        graphqlDirectives(before) == graphqlDirectives(after)
+          && before.item.data.?directives.orValue([]) != after.item.data.?directives.orValue([]): unknown('directives',
+          "Its directives are applied in another order; the rules don't know what that means"),
       })
       + missing(graphqlDeprecatedArguments(after), graphqlDeprecatedArguments(before)).map(name,
         compatible('deprecated', fill('Argument {name} was deprecated', {'name': prose.code(name)})))

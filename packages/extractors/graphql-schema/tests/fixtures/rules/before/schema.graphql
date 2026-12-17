@@ -19,6 +19,7 @@ type Query {
   oldest: Post @legacy
   top(limit: Int! = 10): [Post]
   recent(limit: Int = 5): [Post]
+  stream(b: Int, a: Int): [Post] @trace(level: 1) @audit @trace(level: 2)
 }
 
 type Mutation { publish(input: PostInput!): Post }
@@ -39,6 +40,7 @@ type Post implements Node & Timestamped {
 type Author { id: ID! name: String }
 
 union Attachment = Image | Video
+union Media = Image | Video
 type Image @tag(name: "media") @tag(name: "public") {
   url("Its width, in pixels." width: Int): String!
 }

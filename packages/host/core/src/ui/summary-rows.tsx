@@ -73,6 +73,8 @@ export function useSummaryRowStarts(
     return () => {
       observer.disconnect()
       fonts?.removeEventListener('loadingdone', loaded)
+      // Unobserved, the width may change unseen: wrapping again, the figures are measured again.
+      setLayout(count => count + 1)
     }
   }, [active, room])
   return current ? measured.starts : none

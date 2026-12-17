@@ -59,7 +59,7 @@ fn capitalized(word: &str) -> String {
     let mut chars = word.chars();
     chars
         .next()
-        .map(|first| first.to_ascii_uppercase().to_string() + chars.as_str())
+        .map(|first| first.to_uppercase().chain(chars).collect())
         .unwrap_or_default()
 }
 
@@ -77,12 +77,12 @@ fn words(name: &str) -> Vec<String> {
         }
         let previous = index.checked_sub(1).map(|at| chars[at]);
         let next = chars.get(index + 1).copied();
-        let lower_before = previous.is_some_and(|p| p.is_ascii_lowercase() || p.is_ascii_digit());
-        let acronym_ends = previous.is_some_and(|p| p.is_ascii_uppercase()) && next.is_some_and(|n| n.is_ascii_lowercase());
-        if c.is_ascii_uppercase() && !word.is_empty() && (lower_before || acronym_ends) {
+        let lower_before = previous.is_some_and(|p| p.is_lowercase() || p.is_numeric());
+        let acronym_ends = previous.is_some_and(char::is_uppercase) && next.is_some_and(char::is_lowercase);
+        if c.is_uppercase() && !word.is_empty() && (lower_before || acronym_ends) {
             words.push(std::mem::take(&mut word));
         }
-        word.push(c.to_ascii_lowercase());
+        word.extend(c.to_lowercase());
     }
     if !word.is_empty() {
         words.push(word);
@@ -262,6 +262,10 @@ mod tests {
         assert_eq!(Case::Camel.apply("order_line"), "orderLine");
         assert_eq!(Case::Pascal.apply("order-line"), "OrderLine");
         assert_eq!(Case::Snake.apply("users"), "users");
+        // Beyond ASCII too.
+        assert_eq!(Case::Snake.apply("caféPrice"), "café_price");
+        assert_eq!(Case::Pascal.apply("über_name"), "ÜberName");
+        assert_eq!(Case::Camel.apply("Ärger_größe"), "ärgerGröße");
     }
 
     #[test]

@@ -1,0 +1,220 @@
+// Draws each routed renderer scenario in the revision's own Inspector, as `tools visual-diff` does (its CLI, its built
+// renderer bundles, Chromium with the same switches, at its desktop width), and reads what each view draws (page.mjs).
+import {readFileSync} from 'node:fs'
+import {createRequire} from 'node:module'
+import {basename, dirname, join} from 'node:path'
+import {pathToFileURL} from 'node:url'
+import {
+  animationSteps,
+  chromiumSwitches,
+  frameWidth,
+  knownFadesFile,
+  midway,
+  routedRenderers,
+  sampleSpacing,
+  viewportHeight,
+  viewportSlack,
+  workers,
+} from './constants.mjs'
+import {estimateText, readDrawing, readOpacities} from './page.mjs'
+
+/** Each document a stage draws: its frame and the frames nested in it (the gallery's examples), with a name each. */
+async function documents(stage) {
+  const top = await (await stage.iframe.elementHandle())?.contentFrame()
+  if (!top) throw new Error('The stage has no renderer frame')
+  const found = []
+  const walk = async (frame, name) => {
+    found.push({frame, name})
+    let index = 0
+    for (const child of frame.childFrames()) {
+      const title = await (await child.frameElement()).getAttribute('title')
+      await walk(child, `${name}${name ? '/' : ''}${title || `frame ${index}`}`)
+      index++
+    }
+  }
+  await walk(top, '')
+  return found
+}
+
+/** What a stage draws now: its routes, placed and hidden labels, across its documents, keys prefixed by document. */
+async function drawn(stage) {
+  const result = {routes: [], placed: [], hidden: []}
+  for (const {frame, name} of await documents(stage)) {
+    const prefix = name ? `${name}/` : ''
+    const read = await frame.evaluate(readDrawing, sampleSpacing)
+    result.routes.push(...read.routes.map(route => ({...route, key: prefix + route.key, drawing: `${name}#${route.drawing}`})))
+    result.placed.push(...read.placed.map(label => ({...label, key: prefix + label.key})))
+    result.hidden.push(...read.hidden.map(key => prefix + key))
+  }
+  return result
+}
+
+/** Each routed relationship's opacity across the stage's documents, by prefixed key. */
+async function opacities(stage) {
+  const result = {}
+  for (const {frame, name} of await documents(stage)) {
+    const prefix = name ? `${name}/` : ''
+    for (const [key, value] of Object.entries(await frame.evaluate(readOpacities))) result[prefix + key] = value
+  }
+  return result
+}
+
+/** The views of a scenario that are drawn as still pictures, as `tools visual-diff` loads them (`visual-frames.mjs`). */
+function stillViews(subject, modes) {
+  if (subject !== 'comparison') return [{name: 'drawn', load: {progress: 1}}]
+  const views = []
+  const paned = modes.find(mode => mode === 'side-by-side' || mode === 'swipe')
+  if (paned) {
+    views.push({name: 'before', load: {progress: 0, highlighting: 1, comparisonMode: paned, pane: 'before'}})
+    views.push({name: 'after', load: {progress: 1, highlighting: 1, comparisonMode: paned, pane: 'after'}})
+  }
+  if (modes.includes('diff')) views.push({name: 'diff', load: {progress: 1, comparisonMode: 'diff'}})
+  return views
+}
+
+/**
+ * Draws one scenario: each still view, and for an animated comparison every 1% step from progress 0 to 1, recording
+ * each routed relationship's opacity at each step and what is drawn halfway.
+ */
+async function drawScenario(page, inspector, openStage, key) {
+  const open = load => openStage(page, inspector, {scenario: key, width: frameWidth, ...load})
+  const first = await open({progress: 1})
+  const subject = first.subject.mode
+  const declared = (await first.state()).capabilities?.comparisonModes
+  const modes = declared?.length ? declared : ['animated', 'side-by-side', 'swipe']
+  const views = {}
+  for (const view of stillViews(subject, modes)) {
+    const stage = await open(view.load)
+    await stage.measure('settle')
+    views[view.name] = await drawn(stage)
+  }
+  const scenario = {key, subject, views}
+  if (subject === 'comparison' && modes.includes('animated')) {
+    const stage = await open({progress: 0, comparisonMode: 'animated'})
+    await stage.measure('settle')
+    const steps = []
+    for (let step = 0; step <= animationSteps; step++) {
+      const progress = step / animationSteps
+      await stage.seek(progress)
+      steps.push(await opacities(stage))
+      if (progress === midway) scenario.midway = await drawn(stage)
+    }
+    scenario.steps = steps
+  }
+  return scenario
+}
+
+/** Whether an error says the page's renderer process died, as a scenario can make it under memory pressure. */
+const crashed = error => /Target crashed|Target closed|has been closed/u.test(error instanceof Error ? error.message : String(error))
+
+/**
+ * Runs `draw` in a page of its own, closed after: each scenario starts with a fresh document. When the page's renderer
+ * process dies, once more in another.
+ */
+async function inFreshPage(context, draw) {
+  for (let attempt = 0; ; attempt++) {
+    const page = await context.newPage()
+    try {
+      return await draw(page)
+    } catch (error) {
+      if (attempt > 0 || !crashed(error)) throw error
+    } finally {
+      await page.close().catch(() => undefined)
+    }
+  }
+}
+
+/** The scenario keys of the routed renderers' scenarios files, stress scenarios left out, `filter` kept. */
+function scenarioKeys(fixtures, scenarioKeysOf, stress, filter) {
+  return fixtures
+    .filter(path => routedRenderers.includes(basename(dirname(path))))
+    .flatMap(path => scenarioKeysOf(path))
+    .filter(key => !stress.has(key) && (!filter || key.includes(filter)))
+}
+
+/**
+ * Draws every routed scenario of the checkout at `root` and resolves with what each draws. `estimate` measures edge
+ * label text with the kit's estimate outside a browser instead of the page's font (`estimateText`), to compare the two.
+ * `cli` serves the Inspector instead of the checkout's own CLI, as `tools visual-diff` draws a base revision's bundles.
+ */
+export async function drawScenarios(root, {filter, estimate = false, cli: inspectorCli, log = () => undefined} = {}) {
+  const harness = join(root, 'packages/renderers/harness/scripts/inspector.mjs')
+  const {cli, inspectorArguments, stressScenarios} = await import(pathToFileURL(harness).href)
+  const {fixtures, bundles, unbuilt} = inspectorArguments(join(root, 'packages/renderers'))
+  if (unbuilt.length) throw new Error(`Build the renderers first (npm run tools -- build packages/cli): ${unbuilt.join(', ')} unbuilt`)
+  // The checkout's own stage helpers and the Playwright its harness installs, which they share: one copy of each.
+  const testing = join(root, 'packages/renderers/testing/dist/playwright/index.js')
+  const {openStage, scenarioKeys: scenarioKeysOf, startInspector} = await import(pathToFileURL(testing).href)
+  const {chromium} = createRequire(join(root, 'packages/renderers/harness/package.json'))('@playwright/test')
+  const keys = scenarioKeys(fixtures, scenarioKeysOf, stressScenarios, filter)
+  const browser = await chromium.launch({args: chromiumSwitches})
+  try {
+    const context = await browser.newContext({viewport: {width: frameWidth + viewportSlack, height: viewportHeight}})
+    if (estimate) {
+      // The kit's constants aren't one of its entry points: read from its build, as the kit itself is.
+      const constants = join(root, 'packages/renderers/kit/dist/constants/react.js')
+      const {edgeLabelMetrics} = await import(pathToFileURL(constants).href)
+      await context.addInitScript(estimateText, edgeLabelMetrics.advance)
+    }
+    const inspector = await startInspector({fixtures, renderers: bundles, cli: inspectorCli ?? cli, cwd: root})
+    try {
+      const results = new Map()
+      const queue = [...keys]
+      await Promise.all(
+        Array.from({length: Math.min(workers, keys.length)}, async () => {
+          for (let key = queue.shift(); key !== undefined; key = queue.shift()) {
+            log(`drawing ${key}`)
+            results.set(key, await inFreshPage(context, page => drawScenario(page, inspector, openStage, key)))
+          }
+        }),
+      )
+      return keys.map(key => results.get(key))
+    } finally {
+      await inspector.close()
+    }
+  } finally {
+    await browser.close()
+  }
+}
+
+/**
+ * The known fades (`knownFadesFile`) of the revision at `root`, by scenario key then edge key: each one's reason. None
+ * when the revision has no such file.
+ */
+export function knownFades(root) {
+  let document
+  try {
+    document = JSON.parse(readFileSync(join(root, knownFadesFile), 'utf8'))
+  } catch (error) {
+    if (error.code === 'ENOENT') return new Map()
+    throw error
+  }
+  return new Map(
+    Object.entries(document.scenarios ?? {}).map(([scenario, edges]) => [
+      scenario,
+      new Map(Object.entries(edges).map(([key, entry]) => [key, entry.reason])),
+    ]),
+  )
+}
+
+/**
+ * Each scenario's renderer and its relationships' kinds by ID, by scenario key, from the routed renderers' scenarios
+ * files and their fixtures.
+ */
+export function scenarioSources(root) {
+  const sources = new Map()
+  for (const directory of routedRenderers) {
+    const folder = join(root, 'packages/renderers', directory)
+    const document = JSON.parse(readFileSync(join(folder, 'scenarios.json'), 'utf8'))
+    for (const scenario of document.scenarios ?? []) {
+      const kinds = new Map()
+      for (const source of [scenario.extraction, scenario.before, scenario.after].filter(Boolean)) {
+        // A scenario names a fixture file, or holds its extraction inline.
+        const extraction = typeof source === 'string' ? JSON.parse(readFileSync(join(folder, source), 'utf8')) : source
+        for (const relationship of extraction.relationships ?? []) kinds.set(relationship.id, relationship.kind)
+      }
+      sources.set(`${directory}/${scenario.id}`, {renderer: scenario.renderer ?? document.renderer ?? directory, kinds})
+    }
+  }
+  return sources
+}

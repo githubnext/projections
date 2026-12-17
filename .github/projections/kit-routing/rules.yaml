@@ -1,0 +1,83 @@
+# yaml-language-server: $schema=../../../packages/schemas/schemas/rules/v0.json
+# What the kit's routing must keep, judged on each revision's kit-routing extraction on its own
+# (docs/guides/structural-verification.md): never against another revision's. A change shows in the comparison too,
+# but only these rules fail a pull request. A label known to be left out is an exception here, by scenario and key,
+# with why; an edge known to fade is listed, with why, in the kit's known fades
+# (packages/renderers/kit/browser/invariants/known-fades.json), which its scrub suite reads too.
+format: projections.rules
+version: 0
+
+selectors:
+  entities:
+    labelled:
+      description: Relationships that carry an edge label, the names of their pair's kinds.
+      kind: property
+      where: has(item.data.label)
+    drawn-throughout:
+      description: Relationships an animated comparison draws at both ends, progress 0 and 1.
+      kind: property
+      where: has(item.data.leastOpacity)
+    scenarios:
+      description: The scenarios, each with the known fades that name no relationship it draws.
+      kind: class
+
+rules:
+  - id: labels-kept
+    description: >-
+      Every edge label is placed in every view that draws its relationships: the canvas never leaves one out for want
+      of room. A label that loses its room is a regression to fix, not an exception to add; one that finds it again
+      means removing its exception.
+    enforcement: required
+    must:
+      select: labelled
+      expression: size(item.data.label.?hidden.orValue([])) == 0
+      message: >-
+        'The edge label ' + prose.code(item.data.label.text) + ' of ' + prose.code(item.data.signature) + ' in '
+        + prose.code(item.data.scenario) + ' is left out in ' + item.data.label.hidden.join(', ') + ' (labels-kept).'
+    exceptions:
+      - entity: graph/aspire-branches/references:src%2FAppHost%3Aweb:src%2FAppHost%3AAppDb%20%5Belse%5D
+        reason: >-
+          Left out in every view on main when this rule was adopted: the canvas finds no place for the pill on web's
+          route to the `else` branch's database.
+      - entity: graph/aspire-ordering/references:src%2FShop.AppHost%3Acatalog-migrations:src%2FShop.AppHost%3Acatalogdb:after
+        reason: >-
+          Left out in the after pane on main when this rule was adopted (the diff places it): no place for the pill on
+          catalog-migrations' route to catalogdb.
+      - entity: graph/aspire-ordering/references:src%2FShop.AppHost%3Aordering-api:src%2FShop.AppHost%3Aorderingdb:after
+        reason: >-
+          Left out in the after pane on main when this rule was adopted (the diff places it): no place for the pill on
+          ordering-api's route to orderingdb.
+      - entity: graph/aspire-ordering/waits-for:src%2FShop.AppHost%3Abasket-api:src%2FShop.AppHost%3Acache:after
+        reason: >-
+          Left out in every view that draws it on main when this rule was adopted: basket-api's second label onto cache
+          finds no place beside the first.
+      - entity: graph/aspire-ordering/waits-for:src%2FShop.AppHost%3Acatalog-api:src%2FShop.AppHost%3Acatalogdb:before
+        reason: >-
+          Left out in the before pane on main when this rule was adopted (the diff places it): no place for the pill on
+          catalog-api's route to catalogdb.
+
+  - id: edges-continuous
+    description: >-
+      A relationship an animated comparison draws at both ends stays fully drawn throughout: its opacity never falls
+      below 0.999 at any 1% step of the animation (the kit's scrub suite's own bar), unless the kit's known fades list
+      it (`knownFade`, its reason).
+    enforcement: required
+    must:
+      select: drawn-throughout
+      expression: has(item.data.knownFade) || item.data.leastOpacity >= 0.999
+      message: >-
+        prose.code(item.data.signature) + ' in ' + prose.code(item.data.scenario) + ' fades to opacity '
+        + string(item.data.leastOpacity) + ' mid-animation though it is drawn at both ends (edges-continuous).'
+
+  - id: known-fades-current
+    description: >-
+      Every known fade of a scenario this projection draws names a relationship it draws: a renamed or removed edge's
+      entry is removed from the kit's known fades. Whether a listed edge still fades is the scrub suite's to judge, at
+      every viewport.
+    enforcement: required
+    must:
+      select: scenarios
+      expression: size(item.data.?unknownFades.orValue([])) == 0
+      message: >-
+        "The kit's known fades list " + item.data.unknownFades.map(key, prose.code(key)).join(', ') + ' for '
+        + prose.code(item.id) + ', which draws no such relationship (known-fades-current).'

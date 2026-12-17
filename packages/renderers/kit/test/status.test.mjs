@@ -73,6 +73,9 @@ test('a fitting status breaks its explanation only between words, its icon on th
   const cut = status({change: {status: 'modified'}, parts: flag, x: 0, room: 170, lines: 2})
   assert.deepEqual(words(cut), ['Modified · behind flag…'])
   assert.match(cut, /<title>Modified · behind flag enable_experimental_bulk_processing<\/title>/u)
+  // A last word that fits but leaves no room for the ellipsis isn't cut inside: the line before it ends instead.
+  const alphabet = [{...ported[0], label: 'Modified · abcdefghijklmnopqrstuvwxyz more'}]
+  assert.deepEqual(words(status({change: {status: 'modified'}, parts: alphabet, x: 0, room: 184.5, lines: 2})), ['Modified…'])
   const one = status({change: {status: 'modified'}, parts: ported, x: 0, room: 140, lines: 1})
   assert.deepEqual(words(one), ['Modified · ported…'])
 })

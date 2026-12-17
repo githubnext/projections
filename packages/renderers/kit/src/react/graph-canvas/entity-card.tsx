@@ -6,6 +6,7 @@ import type {TransitionNode} from '../../graph-transition.js'
 import {diffCardMetrics} from '../../diff-card/metrics.js'
 import {displayed, DiffCardLines} from './cards.js'
 import {CardChangeMarks, plainBorderProps} from './card-change.js'
+import {statusFooterHeight} from './card-growth.js'
 import {CardAccentBand, CardBadges} from './facts.js'
 import {CardSection} from './section.js'
 import {CardLines, cardLinesLayout} from './card-lines.js'
@@ -40,6 +41,8 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
   const action = opens ? (props.syntheticAction?.(entity) ?? {label: `Show ${entity.label}`}) : undefined
   const expander = action?.expanded !== undefined
   const compact = props.compact?.(node) ?? false
+  // The lines a fitting status takes: as the diff card laid them out, else as the card grew for them.
+  const lines = card?.statusLines ?? props.statusLines?.get(node.id)
   const text = cardLinesLayout(node, entity, drawing, Boolean(card), expander ? expanderMetrics.size + expanderGap : 0)
   const {fileNode, top, labelY} = text
   const numbers = compact ? '' : metricWords(text.metrics, Boolean(card), mix)
@@ -106,9 +109,9 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
             change={node}
             classification={classifyChange(node)}
             parts={drawing.statusOf(node)}
-            footer={props.sections?.get(node.id)?.footer ?? card?.footer}
+            footer={props.sections?.get(node.id)?.footer ?? statusFooterHeight(lines)}
             fit={props.statusFit}
-            lines={card?.statusLines}
+            lines={lines}
             emphasis={emphasis}
             x={-width / 2}
             y={-height / 2}

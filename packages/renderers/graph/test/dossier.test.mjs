@@ -56,16 +56,22 @@ test("in the diff, a card's status leaves out a mechanical reason its body alrea
   })
   const language = row({language: 'Python'}, {language: 'Go'})
   const code = row({implementationDigest: 'old'}, {implementationDigest: 'new'})
-  const diff = architectureStatus(() => undefined, undefined, true)
+  const diff = architectureStatus(() => undefined, undefined, {diff: true})
   // The body lists `language Python → Go`, so the status says only Modified; a changed implementation it never lists.
   assert.equal(diff(language), undefined)
   assert.equal(diff(code)[0].label, 'Code changed')
+  // The body moves a changed object after its plain fields before its three-line limit: a reason naming it stays.
+  const object = row({aConfig: {retries: 1}, b: 1, c: 1, d: 1}, {aConfig: {retries: 2}, b: 2, c: 2, d: 2})
+  assert.equal(diff(object)[0].label, 'Field a config changed')
+  // A boundary draws no field body, so its reason stays in the diff too.
+  const boundary = architectureStatus(() => undefined, undefined, {diff: true, bodyless: () => true})
+  assert.equal(boundary(language)[0].label, 'Field language changed')
   // Played or side by side, the body lists no fields, so the reason stays.
   assert.equal(architectureStatus(() => undefined)(language)[0].label, 'Field language changed')
   // The definition's and the comparator's own words stay in the diff too.
-  assert.equal(architectureStatus(() => 'ported', undefined, true)(language)[0].label, 'Modified · ported')
+  assert.equal(architectureStatus(() => 'ported', undefined, {diff: true})(language)[0].label, 'Modified · ported')
   const changes = [{id: 'api', status: 'modified', collection: 'entities', summary: 'ported to Go'}]
-  assert.equal(architectureStatus(() => undefined, {changes}, true)(language)[0].label, 'Modified · ported to Go')
+  assert.equal(architectureStatus(() => undefined, {changes}, {diff: true})(language)[0].label, 'Modified · ported to Go')
 })
 
 /**

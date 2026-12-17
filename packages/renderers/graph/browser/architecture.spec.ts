@@ -1373,4 +1373,19 @@ test("a modified card's status says only Modified when its body lists the change
     Number(node.querySelector('text')?.getAttribute('y')),
   ])
   expect(iconY).toBe(firstBaseline - 12 + 2)
+  // Played, the body lists no fields: the reason stays, and the card grows for its second line rather than cutting it.
+  const region = (value: string) =>
+    schemaExtraction('architecture/v0', [service('api', {deploymentRegion: value}), service('web', {language: 'TypeScript'})])
+  const played = await openRenderer(page, {
+    renderer: 'architecture',
+    before: region('us-east-1'),
+    after: region('eu-west-1'),
+    comparisonMode: 'animated',
+    progress: 1,
+    highlighting: 1,
+  })
+  const band = card(played).locator('.node-status text')
+  await expect(band).toHaveCount(2)
+  expect((await band.allTextContents()).join(' ')).toBe('Field deployment region changed')
+  await expect(card(played).locator('.node-status title')).toHaveCount(0)
 })

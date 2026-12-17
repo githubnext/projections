@@ -23,8 +23,6 @@ export interface DiffCardText {
   width: number
   /** The card's height: its kind's own height, or taller for its text, footer included. */
   height: number
-  /** The status footer's height, when its explanation takes more lines than one (`StatusFit` `fit`). */
-  footer?: number
   /** The lines the status footer holds its explanation on, when it fits it (`StatusFit` `fit`). */
   statusLines?: number
   /**

@@ -1,21 +1,25 @@
 // A status whose lone explanation fits its band (`StatusFit` `fit`): broken between words, never cut inside one.
 import type {RefObject} from 'react'
-import {changedValue} from '@githubnext/projections-renderer-sdk/presentation'
+import {changedValue, variedBeyond, variedBeyondLabel} from '@githubnext/projections-renderer-sdk/presentation'
 import type {StatusPart} from '../emphasis.js'
 import {SvgIcon} from './icons.js'
 import {surfaceMark} from '../surfaces.js'
 import {isAnnounced} from '../policy/emphasis.js'
-import {statusIconTop, svgIcon, svgIconGap, wordLines} from '../svg-status.js'
+import {statusIconTop, svgIcon, svgIconGap, wordLines, type StatusChange} from '../svg-status.js'
 import {statusFitMetrics} from '../constants.js'
+import {textAnchorShare} from '../constants/react.js'
 
 /**
  * A lone status part's explanation on at most `lines` lines no wider than `room`, broken between words at the drawn
- * font's widths (`wordLines`): its icon on the first line, as a one-line status has it, and every line starting after
- * the icon, the block centred on `x`. The last line the band holds is on `y`; fewer lines than it holds sit in its
+ * font's widths (`wordLines`): its icon on the first line, as a one-line status has it, every line starting after the
+ * icon, and the volatile marker after the first line, as after a one-line status; the block starts at `x`, ends there
+ * or is centred on it (`anchor`). The last line the band holds is on `y`; fewer lines than it holds sit in its
  * middle. Only the last line can end in an ellipsis, after a whole word, and then the whole explanation is its tooltip.
  */
 export function FittedStatus({
   part,
+  change,
+  anchor,
   lines,
   emphasis,
   x,
@@ -26,6 +30,8 @@ export function FittedStatus({
   word,
 }: {
   part: StatusPart
+  change: StatusChange
+  anchor: keyof typeof textAnchorShare
   lines: number
   emphasis: number
   x: number
@@ -36,9 +42,14 @@ export function FittedStatus({
   word: RefObject<SVGTextElement | null>
 }) {
   const lead = svgIcon + svgIconGap
-  const drawn = room === undefined ? {lines: [part.label], cut: false} : wordLines(part.label, room - lead, lines, width)
+  const marker = variedBeyond(change)
+  // Every line keeps the marker's room, so whichever line it follows, it fits.
+  const markerWidth = marker ? svgIconGap * 2 + svgIcon : 0
+  const drawn = room === undefined ? {lines: [part.label], cut: false} : wordLines(part.label, room - lead - markerWidth, lines, width)
   const first = y - (lines - 1) * statusFitMetrics.line + ((lines - drawn.lines.length) * statusFitMetrics.line) / 2
-  const left = x - (lead + Math.max(...drawn.lines.map(width))) / 2
+  const [firstLine = ''] = drawn.lines
+  const block = lead + Math.max(width(firstLine) + markerWidth, ...drawn.lines.map(width))
+  const left = x - block * textAnchorShare[anchor]
   return (
     <g
       className="pk-svg-status"
@@ -65,6 +76,12 @@ export function FittedStatus({
           )
         })}
       </g>
+      {marker && (
+        <g className="pk-varied" data-varied="beyond" role="img" aria-label={variedBeyondLabel}>
+          <title>{variedBeyondLabel}</title>
+          <SvgIcon name="varied" x={left + lead + width(firstLine) + svgIconGap * 2} y={statusIconTop(first)} size={svgIcon} />
+        </g>
+      )}
     </g>
   )
 }

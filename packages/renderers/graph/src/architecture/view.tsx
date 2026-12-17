@@ -18,7 +18,7 @@ import type {Entity} from '@githubnext/projections-schemas'
 import {defineControls, type SubjectIconName} from '@githubnext/projections-renderer-sdk/protocol'
 import {FactGraph} from '../fact-graph.js'
 import {drawnKinds, withRelationships} from '../facts.js'
-import {architectureBoundaryKinds, architectureView, foldKey} from './collapse.js'
+import {architectureBoundaryKinds, architectureView, foldKey, isBoundaryRow} from './collapse.js'
 import {collapseLimit} from './limits.js'
 import {loneAliases, standIn, withoutLoneBoundaries} from './lone-boundaries.js'
 import {aspireSubtitle, conditionFields} from './conditions.js'
@@ -165,7 +165,12 @@ export function ArchitectureRenderer(props: RendererProps) {
   const phrase = use(DefinedFieldPhrases)
   const comparison = comparisonOf(props.init)
   const diffing = props.diff && props.comparing
-  const describeStatus = useMemo(() => architectureStatus(phrase, comparison, diffing), [phrase, comparison, diffing])
+  const aspire = useMemo(() => model.entities.some(row => (row.after ?? row.before)?.kind === 'app-host'), [model])
+  const leading = aspire ? conditionFields : undefined
+  const describeStatus = useMemo(
+    () => architectureStatus(phrase, comparison, {diff: diffing, bodyless: isBoundaryRow, leading}),
+    [phrase, comparison, diffing, leading],
+  )
   const extraControls = useMemo(() => {
     const controls = [...(reach ? viewControls : []), ...(view.collapsible ? componentsControls : []), ...dossier.controls]
     return controls.length ? controls : undefined
@@ -219,7 +224,6 @@ export function ArchitectureRenderer(props: RendererProps) {
   )
   // The boundaries the presentation knows lead with their subject (`kindIcon`), and so does a summary card that names one;
   // so do an Aspire app model's resources.
-  const aspire = useMemo(() => model.entities.some(row => (row.after ?? row.before)?.kind === 'app-host'), [model])
   const kindIcon = useMemo(
     () => (entity: Entity) => {
       const card = view.cards.get(entity.id)
@@ -277,7 +281,7 @@ export function ArchitectureRenderer(props: RendererProps) {
         describeStatus={describeStatus}
         statusFit="fit"
         sourceSubtitle={source ? isSource : undefined}
-        leadingFields={aspire ? conditionFields : undefined}
+        leadingFields={leading}
         prose={prose}
         compact={compact}
         synthetic={synthetic}

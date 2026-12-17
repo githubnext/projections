@@ -62,24 +62,31 @@ export function wordLines(label: string, room: number, max: number, width: (text
       line = word
       continue
     }
-    return {lines: [...lines, ending(line || word, room, width)], cut: true}
+    return {lines: ended(lines, line || word, room, width), cut: true}
   }
   lines.push(line)
   return {lines: lines.length === 2 ? balanced(lines, room, width) : lines, cut: false}
 }
 
-/** A last line's whole words that fit before an ellipsis, a trailing separator dropped; a lone word too wide is cut inside. */
-function ending(line: string, room: number, width: (text: string) => number): string {
-  const kept = line.split(' ')
-  while (kept.length > 1 && width(`${kept.join(' ')}…`) > room) kept.pop()
-  const words = kept
-    .join(' ')
-    .replace(/[,;:·]$/u, '')
-    .trimEnd()
-  if (width(`${words}…`) <= room) return `${words}…`
-  const characters = Array.from(words)
+/**
+ * `lines`, then `last` ended with an ellipsis after the whole words that fit with it, a trailing separator dropped.
+ * When none of `last` does, the line before it ends instead; only a first word too wide for a line is cut inside.
+ */
+function ended(lines: readonly string[], last: string, room: number, width: (text: string) => number): string[] {
+  const kept = last.split(' ')
+  while (kept.length) {
+    const words = kept
+      .join(' ')
+      .replace(/[,;:·]$/u, '')
+      .trimEnd()
+    if (words && width(`${words}…`) <= room) return [...lines, `${words}…`]
+    kept.pop()
+  }
+  const previous = lines.at(-1)
+  if (previous !== undefined) return ended(lines.slice(0, -1), previous, room, width)
+  const characters = Array.from(last)
   while (characters.length > 1 && width(`${characters.join('')}…`) > room) characters.pop()
-  return `${characters.join('')}…`
+  return [`${characters.join('')}…`]
 }
 
 /** Two lines of words broken where the wider is narrowest, each still within `room`. */

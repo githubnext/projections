@@ -306,7 +306,21 @@ export function SvgChangeStatus({
   const width = (text: string) => measuredWidth(font, text) ?? text.length * svgWordAdvance
   const [lone] = parts
   if (lines !== undefined && lone?.explainsChange && parts.length === 1) {
-    return <FittedStatus part={lone} lines={lines} emphasis={emphasis} x={x} y={y} room={room} width={width} band={band} word={word} />
+    return (
+      <FittedStatus
+        part={lone}
+        change={change}
+        anchor={anchor}
+        lines={lines}
+        emphasis={emphasis}
+        x={x}
+        y={y}
+        room={room}
+        width={width}
+        band={band}
+        word={word}
+      />
+    )
   }
   const marker = variedBeyond(change)
   const markerWidth = marker ? svgIconGap * 2 + svgIcon : 0

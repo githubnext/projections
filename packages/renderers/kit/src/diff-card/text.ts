@@ -184,6 +184,5 @@ export function diffCardText(input: DiffCardInput): DiffCardText {
     height: Math.max(cardHeight(entity.kind), card.y + m.bottom + footer),
     cut: card.cut,
     ...(input.statusFit === 'fit' ? {statusLines} : {}),
-    ...(statusLines > 1 ? {footer} : {}),
   }
 }

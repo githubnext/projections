@@ -2,7 +2,7 @@ import {diffCardSpacing, fieldLines, statusParts} from '@githubnext/projections-
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Comparison, Entity} from '@githubnext/projections-schemas'
 import type {InitPayload} from '@githubnext/projections-renderer-sdk/protocol'
-import {fieldWords} from '../facts/changes.js'
+import {cardChanges, fieldWords} from '../facts/changes.js'
 import {fieldPointer} from '../facts/fields.js'
 import {recordedReasons} from './recorded-reasons.js'
 
@@ -11,14 +11,28 @@ type Phrase = (kind: string, field: string) => string | undefined
 
 /**
  * A mechanical reason: its words, and whether a diff card's body already shows what it names (the field it names is
- * among those the body lists, see `diffCardSpacing.fieldLineLimit`; a changed implementation and a kind never are).
+ * among the lines the body lists, see `listedFields`; a changed implementation and a kind never are).
  */
 interface Reason {
   text: string
   shown: boolean
 }
 
-function reason(row: Row, phrase: Phrase): Reason | undefined {
+/**
+ * The data fields a modified card's diff body lists: its field changes as the body words and orders them
+ * (`cardChanges`, an implementation digest left out and `leading` first), up to `diffCardSpacing.fieldLineLimit`
+ * lines. A line names its field in words (`deployment region`), as a summary (`config changed`) or as a place in it
+ * (`ports[1]`).
+ */
+function listedFields(row: Row, keys: readonly string[], leading: readonly string[]): Set<string> {
+  const lines = cardChanges(row, ['implementationDigest'], undefined, leading).slice(0, diffCardSpacing.fieldLineLimit)
+  const names = (key: string) => [fieldWords(key), `${fieldWords(key)} changed`]
+  const lists = (key: string) =>
+    lines.some(line => names(key).includes(line.key) || line.key.startsWith(`${key}[`) || line.key.startsWith(`${key}.`))
+  return new Set(keys.filter(lists))
+}
+
+function reason(row: Row, phrase: Phrase, leading: readonly string[]): Reason | undefined {
   const {before, after} = row
   if (!before || !after) return undefined
   const fields = fieldLines(row).filter(line => !row.varied?.some(item => item.within && item.path === fieldPointer(line.key)))
@@ -27,11 +41,10 @@ function reason(row: Row, phrase: Phrase): Reason | undefined {
     const declared = phrase(after.kind, key)
     if (declared) return {text: `Modified · ${declared}`, shown: false}
   }
-  const listed = new Set(
-    fields
-      .filter(line => line.key !== 'implementationDigest')
-      .slice(0, diffCardSpacing.fieldLineLimit)
-      .map(line => line.key),
+  const listed = listedFields(
+    row,
+    fields.map(line => line.key),
+    leading,
   )
   const said = (text: string, key?: string): Reason => ({text, shown: key === undefined || listed.has(key)})
   const signature = fields.find(({key}) => key === 'signature' || key === 'parameters')
@@ -57,19 +70,31 @@ export function comparisonOf(init: InitPayload) {
   return init.mode === 'comparison' ? init.comparison : undefined
 }
 
+/** Where a card's status is drawn: whether in the diff, which rows draw no field body there, and its leading fields. */
+export interface StatusContext {
+  /** The diff, where a modified card's body lists its changed fields. */
+  diff?: boolean
+  /** Rows drawn without a field body even in the diff (an expanded boundary, drawn as a heading). */
+  bodyless?: (row: Row) => boolean
+  /** The fields a modified card lists first (`FactGraph`'s `leadingFields`). */
+  leading?: readonly string[] | undefined
+}
+
 /**
  * Keep the comparator's status and any rename. A derived fact alone never promotes an unchanged row. A modified card's
- * status explains its change: in the comparator's words, the definition's, or a mechanical reason. In the diff (`diff`),
- * where a modified card's body lists its changed fields, a mechanical reason naming one it lists is left out, so the
- * status says only `Modified` rather than repeating the body.
+ * status explains its change: in the comparator's words, the definition's, or a mechanical reason. In the diff, where a
+ * modified card's body lists its changed fields, a mechanical reason naming one it lists is left out, so the status
+ * says only `Modified` rather than repeating the body.
  */
-export function architectureStatus(phrase: Phrase, comparison?: Comparison, diff = false) {
+export function architectureStatus(phrase: Phrase, comparison?: Comparison, context: StatusContext = {}) {
   const recorded = recordedReasons(comparison)
+  const {diff = false, bodyless = () => false, leading = []} = context
   return (row: Row) => {
     if (row.status === 'unchanged') return undefined
     const authored = recorded(row)
-    const found = !authored && row.status === 'modified' ? reason(row, phrase) : undefined
-    const mechanical = found && !(diff && found.shown) ? found.text : undefined
+    const found = !authored && row.status === 'modified' ? reason(row, phrase, leading) : undefined
+    const repeats = diff && found?.shown === true && !bodyless(row)
+    const mechanical = repeats ? undefined : found?.text
     if (!authored && !mechanical) return undefined
     return statusParts(row).map(part => {
       if (part.status !== row.status) return part

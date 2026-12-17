@@ -567,7 +567,6 @@ test('a fitting status widens a diff card for its explanation on one line, then 
     diffCardText({before: service({}), after: service({}), kind: {text: 'Service'}, status: explained(label), statusFit: 'fit'})
   const short = card('Code changed')
   assert.equal(short.statusLines, 1)
-  assert.equal(short.footer, undefined)
   // Cut short by default, the card keeps the width its text needs.
   const cutCard = diffCardText({before: service({}), after: service({}), kind: {text: 'Service'}, status: explained('Code changed')})
   assert.equal(cutCard.statusLines, undefined)
@@ -575,6 +574,6 @@ test('a fitting status widens a diff card for its explanation on one line, then 
   const long = card('Modified · ported to Go, same API')
   assert.equal(long.width, cardWidthRange.max)
   assert.equal(long.statusLines, 2)
-  assert.equal(long.footer, cardFooterHeight + 14)
+  // Its footer grows a line, the card with it.
   assert.equal(long.height - short.height, 14)
 })

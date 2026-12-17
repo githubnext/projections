@@ -27,6 +27,8 @@ export type LaidOutGraphProps = GraphCanvasProps & {
   sections?: ReadonlyMap<string, MeasuredSection> | undefined
   /** How much each card grows for its subtitle (see `GraphCanvasProps.subtitle`). */
   subtitleGrowth: ReadonlyMap<string, number> | undefined
+  /** The lines each card's fitting status takes outside the diff, where more than one (see `statusLineCounts`). */
+  statusLines?: ReadonlyMap<string, number> | undefined
   /**
    * Whether `transition` is the layout of earlier props, drawn while the current ones are laid out: a new scope, say,
    * whose items the layout may not place yet. The view keeps the focus it opened on until its own layout arrives.

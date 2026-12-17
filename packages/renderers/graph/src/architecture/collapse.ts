@@ -27,6 +27,12 @@ const linkPrefix = 'boundary-link:'
  */
 export const architectureBoundaryKinds: readonly string[] = ['module', 'package', 'app-host']
 
+/** A boundary row: drawn as a heading round its members, with no field body, even in the diff. */
+export function isBoundaryRow(row: {before?: {kind: string}; after?: {kind: string}}): boolean {
+  const kind = (row.after ?? row.before)?.kind
+  return kind !== undefined && architectureBoundaryKinds.includes(kind)
+}
+
 /** Which boundaries the person expanded: every one, or these. */
 export type Expansion = 'all' | ReadonlySet<string>
 

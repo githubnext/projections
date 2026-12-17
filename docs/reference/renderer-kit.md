@@ -1794,7 +1794,6 @@ the card's top-left corner.
 | Member | Signature | Description |
 |---|---|---|
 | `cut` | `cut: Array<string>` | Text the card cut short with an ellipsis, whole, for its tooltip: a word longer than a line, which no line breaks inside (see `wrapText`). |
-| `footer` | `footer?: number` | The status footer's height, when its explanation takes more lines than one (`StatusFit` `fit`). |
 | `height` | `height: number` | The card's height: its kind's own height, or taller for its text, footer included. |
 | `lines` | `lines: Array<DiffCardLine>` | Every line of text, top to bottom, each at its own position: draw them as they are (see `DiffCardLines`). |
 | `statusLines` | `statusLines?: number` | The lines the status footer holds its explanation on, when it fits it (`StatusFit` `fit`). |

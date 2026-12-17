@@ -73,9 +73,9 @@ mod tests {
 
     #[test]
     fn a_password_may_hold_what_running_text_ends_with() {
-        for password in ["a,b", "it's", "a)b", "a]b", "a;b", "(a)"] {
+        for (case, password) in ["a,b", "it's", "a)b", "a]b", "a;b", "(a)"].into_iter().enumerate() {
             let url = format!("https://user:{password}@example.test/repo.git");
-            assert_eq!(without_credentials(&url), "https://example.test/repo.git", "{password}");
+            assert_eq!(without_credentials(&url), "https://example.test/repo.git", "password case {case}");
         }
     }
 

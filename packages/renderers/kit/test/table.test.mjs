@@ -15,7 +15,7 @@ import {
   tableSortValue,
 } from '../dist/index.js'
 import {DataTable, useTableProps} from '../dist/react.js'
-import {drawnBeyondScope} from '../dist/react/data-table.js'
+import {drawnBeyondScope, tableTracks} from '../dist/react/data-table.js'
 
 const noop = () => undefined
 
@@ -150,6 +150,41 @@ test('the Changes scope shows a row whose alias it shows, and reports every ID a
     drawnBeyondScope([item(a), {type: 'fold', key: 'b', items: [b, c, d], open: true}, item(b), item(c), item(d), item(e)], shown),
     [],
   )
+})
+
+test('changes come first with the status in the heading too, as with the Change column', () => {
+  const order = props =>
+    [...table({sort: {column: 'name', direction: 'ascending'}, changesFirst: true, ...props}).matchAll(/data-entity-id="(\w+)"/gu)].map(
+      match => match[1],
+    )
+  assert.deepEqual(order({statusPlacement: 'heading'}), ['a', 'r', 'm', 'b', 'n'])
+  assert.deepEqual(order({statusPlacement: 'heading'}), order({}))
+})
+
+test("columns that share a width take the spare width between them; a column's alignment, surface and divider mark its cells", () => {
+  const layout = [
+    {...columns[0]},
+    {...columns[1], width: 'equal', align: 'center', divider: true},
+    {...columns[2], width: 'equal', surface: 'inset'},
+  ]
+  // The first column fits its content beside them, and no spare track follows: the shared columns take it.
+  assert.equal(tableTracks(layout, false), 'fit-content(var(--pk-table-fit-max)) minmax(min-content, 1fr) minmax(min-content, 1fr)')
+  assert.equal(
+    tableTracks(layout, true),
+    'fit-content(var(--pk-table-fit-max)) minmax(min-content, 1fr) minmax(min-content, 1fr) max-content',
+  )
+  const heading = table({columns: layout, statusPlacement: 'heading'})
+  assert.equal(heading.match(/role="columnheader"[^>]*data-align="center"[^>]*data-divider=""/gu)?.length, 1)
+  assert.equal(heading.match(/role="cell" class="pk-table-cell" data-align="center" data-divider=""/gu)?.length, rows.length)
+  // The surface is the body cells' only; the column reaches the frame's right edge, with no Change column after it.
+  assert.equal(heading.match(/data-surface="inset" data-frame-end=""/gu)?.length, rows.length)
+  assert.doesNotMatch(heading, /role="columnheader"[^>]*data-surface/u)
+  assert.doesNotMatch(table({columns: layout}), /data-frame-end/u)
+  // The first column's leading edge is the frame's: it draws no divider.
+  assert.doesNotMatch(table({columns: [{...columns[0], divider: true}, columns[1]]}), /data-divider/u)
+  // Where every column fits, a spare track follows the last, which then doesn't reach the frame's edge.
+  const fitted = layout.map(column => ({...column, width: 'fit'}))
+  assert.doesNotMatch(table({columns: fitted, statusPlacement: 'heading'}), /data-frame-end/u)
 })
 
 test('a row presents its aliases to the host, and a row without them draws as before', () => {

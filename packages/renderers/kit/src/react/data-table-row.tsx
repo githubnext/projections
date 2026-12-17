@@ -10,10 +10,10 @@ import {sortedVersion, type TableRow, type TableValue} from '../table.js'
 import {toneAttributes, type Tone} from '../tone.js'
 import {ChangeGlyph, ChangeStatus} from './components.js'
 import {aliasesMark} from './aliases-mark.js'
-import type {DataTableColumn} from './data-table.js'
+import type {DataTableColumn, TableAlign} from './data-table.js'
 import {codeCell, wrapping} from './data-table-font.js'
 import {absentAt, rowPresence} from './data-table-presence.js'
-import {CellChange, CellReserve, ValuePill, plainText, wrapMark} from './data-table-cell.js'
+import {CellChange, CellReserve, ValuePill, columnMarks, plainText, wrapMark} from './data-table-cell.js'
 
 const join = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
 
@@ -47,6 +47,7 @@ export function Row<T>({
   columns,
   statusColumn,
   headingStatus,
+  framed,
   diff,
   progress,
   emphasis,
@@ -63,6 +64,8 @@ export function Row<T>({
   statusColumn: boolean
   /** The row says its change as an icon at the end of its heading cell (`statusPlacement: 'heading'`). */
   headingStatus: boolean
+  /** Its last column reaches the frame's right edge: no Change column or spare track follows it (`tableTracks`). */
+  framed: boolean
   diff: boolean
   progress: number
   emphasis: number
@@ -183,13 +186,14 @@ export function Row<T>({
           )
         }
         const align = column.align ?? (column.sort === 'number' ? 'end' : 'start')
+        const marks = {...wrapMark(column), ...columnMarks(column, index, framed && index === columns.length - 1)}
         if (index === 0) {
           return (
             <HeadingCell
               key={column.id}
               row={row}
               align={align}
-              wrap={wrapMark(column)}
+              marks={marks}
               status={headingStatus}
               emphasis={emphasis}
               selected={selected}
@@ -200,7 +204,7 @@ export function Row<T>({
           )
         }
         return (
-          <div key={column.id} role="cell" className="pk-table-cell" data-align={align} {...wrapMark(column)}>
+          <div key={column.id} role="cell" className="pk-table-cell" data-align={align} {...marks}>
             {content}
           </div>
         )
@@ -223,7 +227,7 @@ export function Row<T>({
 function HeadingCell<T>({
   row,
   align,
-  wrap,
+  marks,
   status,
   emphasis,
   selected,
@@ -231,8 +235,9 @@ function HeadingCell<T>({
   children,
 }: {
   row: TableRow<T>
-  align: 'start' | 'end'
-  wrap: {'data-wrap'?: ''}
+  align: TableAlign
+  /** The column's marks on its cells: `data-wrap`, `data-surface` and `data-divider`. */
+  marks: Record<string, string>
   status: boolean
   emphasis: number
   selected: boolean
@@ -253,7 +258,7 @@ function HeadingCell<T>({
       className="pk-table-cell pk-table-first"
       data-align={align}
       {...(status ? {'data-status': 'heading'} : {})}
-      {...wrap}
+      {...marks}
     >
       {onSelect ? (
         <button type="button" className="pk-table-select" aria-pressed={selected} onClick={() => onSelect(row.id)}>

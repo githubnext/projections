@@ -29,6 +29,17 @@ export function View(props: RendererProps) {
   `fit` column of words or code narrows to its longest word before the table
   scrolls; figures never wrap. A cell counts as changed when `value` differs
   between revisions or when `changed(before, after)` returns true.
+- **Column layout** — Peer columns (one per environment, one per platform) take
+  `width: 'equal'` to share one width, each as wide as the widest one's content
+  whatever their headings say, and take the width the table has to spare between
+  them; the other `fill` columns then fit their content. A table has one set of
+  them. `align: 'center'` centres a column's cells and heading, for short marks
+  read down the column. `surface: 'inset'` sets a column apart on a quiet
+  surface, under the rows' lines and the frame's edges; a row in a change's hue
+  (added, removed, renamed) takes no surface, so no hue is drawn on it, while a
+  row neutral around its changed cells keeps it. `divider: true` draws a line at
+  a column's leading edge in the frame's edge color, in every row and its
+  heading; the first column's leading edge is the frame's.
 - **Rows** — Pass `model.entities` or any compatible `TableRow` list (`id`,
   `before`, `after`, `status`). Each row is a ring unit with `data-entity-id`,
   and its first cell serves as the select button. `tone(item)` gives a row a
@@ -94,6 +105,7 @@ export function View(props: RendererProps) {
   icon's words are its tooltip and what assistive technology hears, so the
   `status-text` check still reads them, and its room is reserved on every row,
   so nothing moves as it fades. The default, `column`, is the Change column.
+  Either way the table is comparing, so `changesFirst` puts changed rows first.
 - **Rendered content** — A cell's plain text (from `value`, or a string from
   `render`) is a label, centred on its capitals and padded to whole line
   heights. Content `render` draws itself (an element, a `ValueList`) keeps its

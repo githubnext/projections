@@ -91,6 +91,14 @@ const modes: TableMode[] = [
   {diff: true, progress: 1, emphasis: 1, headingStatus: true, long: true},
   {diff: true, progress: 1, emphasis: 1, headingStatus: true, rendered: 'element'},
   {diff: false, progress: 0.25, emphasis: 0.5, headingStatus: true, rendered: 'element'},
+  // Columns that share one width, centred, one with a divider at its leading edge and one on a quiet surface: in every
+  // mode, with the Change column or the status in the heading, and in an extraction.
+  {diff: true, progress: 1, emphasis: 1, columnar: true},
+  {diff: false, progress: 0.25, emphasis: 0.5, columnar: true},
+  {diff: false, progress: 1, emphasis: 0, columnar: true},
+  {diff: true, progress: 1, emphasis: 1, columnar: true, headingStatus: true},
+  {diff: false, progress: 1, emphasis: 0, extraction: true, columnar: true},
+  {diff: false, progress: 1, emphasis: 0, extraction: true, bare: true, columnar: true},
   // A summary drawn by `render` that one version lacks: nothing on one side, text on the other, still a label.
   {diff: false, progress: 1, emphasis: 0, rendered: 'text', long: true},
   // Headings longer than their values, wrapping so the table fits its frame.
@@ -812,4 +820,73 @@ test("a row's status at the end of its heading: its icon at the cell's end, its 
   const off = await shown({diff: true, progress: 1, emphasis: 0, headingStatus: true})
   expect(off.rows.map(row => [row.height, row.glyph])).toEqual(on.rows.map(row => [row.height, row.glyph]))
   expect(off.rows.every(row => row.icon === null)).toBe(true)
+})
+
+test("columns that share a width are as wide as each other, centred columns centre their values, and a column's surface and divider are its own", async ({
+  page: target,
+}) => {
+  await target.setContent(await tablePage())
+  const measure = () =>
+    target.evaluate(() => {
+      const column = (index: number) =>
+        [...document.querySelectorAll('.pk-table-row')].map(row => {
+          const cell = row.children.item(index)
+          if (!cell) throw new Error('A row is missing a cell')
+          const box = cell.getBoundingClientRect()
+          const content = cell.querySelector('.pk-table-text, .pk-change-pill, .pk-value-change, .pk-label')?.getBoundingClientRect()
+          const style = getComputedStyle(cell)
+          return {
+            id: row.getAttribute('data-entity-id'),
+            width: box.width,
+            offCentre: content ? content.left + content.width / 2 - (box.left + box.width / 2) : 0,
+            background: style.backgroundImage,
+            shadow: style.boxShadow,
+          }
+        })
+      return {version: column(1), files: column(2)}
+    })
+  for (const mode of [
+    {diff: true, progress: 1, emphasis: 1, columnar: true},
+    {diff: false, progress: 1, emphasis: 0, columnar: true, headingStatus: true},
+  ] satisfies TableMode[]) {
+    await target.evaluate(shown => globalThis.showTable(shown), mode)
+    await target.evaluate(() => document.fonts.ready)
+    const {version, files} = await measure()
+    // One width, though "Version" is a longer heading than "Files" and versions longer than counts: one track each (a
+    // row's right edge is drawn inside its last track, so its cells there are that much narrower).
+    const tracks = await target.locator('.pk-table').evaluate(table => getComputedStyle(table).gridTemplateColumns.split(' '))
+    expect(tracks[1], JSON.stringify(mode)).toBe(tracks[2])
+    for (const [index, cell] of version.entries()) {
+      expect(Math.abs(cell.width - (files[index]?.width ?? 0)), JSON.stringify(mode)).toBeLessThan(1.02)
+    }
+    // Centred, headings and values, a changed value's pills included.
+    for (const cell of [...version, ...files]) expect(Math.abs(cell.offCentre), `${cell.id} ${JSON.stringify(mode)}`).toBeLessThan(1)
+    // The divider in every row, its heading's included, a line inside its leading edge; none in the files column, whose
+    // cells draw only the frame's right edge where they reach it. The surface only under the files column's body cells.
+    const leading = (shadow: string) => ` ${shadow}`.includes(' 1px 0px 0px 0px inset')
+    expect(version.every(cell => leading(cell.shadow))).toBe(true)
+    expect(files.some(cell => leading(cell.shadow))).toBe(false)
+    expect(files.filter(cell => cell.id !== null).every(cell => cell.background !== 'none')).toBe(true)
+    expect(version.filter(cell => cell.id !== null).every(cell => cell.background === 'none')).toBe(true)
+  }
+  // In the diff a row in a change's hue takes no surface: its cell paints the raised surface under the row's tint, as
+  // the row does; an unchanged row, and a row neutral around its changed cells, keep the inset surface.
+  await target.evaluate(shown => globalThis.showTable(shown), {diff: true, progress: 1, emphasis: 1, columnar: true} satisfies TableMode)
+  const surfaces: Record<string, string> = {}
+  for (const row of await target.locator('.pk-table-row[data-entity-id]').all()) {
+    const id = (await row.getAttribute('data-entity-id')) ?? ''
+    surfaces[id] = await row
+      .locator('> :nth-child(3)')
+      .evaluate(cell => getComputedStyle(cell).getPropertyValue('--pk-table-surface').trim())
+  }
+  const token = (name: string) =>
+    target
+      .locator('.pk')
+      .first()
+      .evaluate((root, property) => getComputedStyle(root).getPropertyValue(property).trim(), name)
+  const [raised, inset] = [await token('--raised'), await token('--inset')]
+  // The modified and renamed rows hold changed cells, so they are neutral around them.
+  expect(surfaces).toMatchObject({edges: inset, engine: inset, export: inset})
+  expect(surfaces.events).toContain('color-mix')
+  expect(raised).not.toBe(inset)
 })

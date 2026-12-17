@@ -53,6 +53,11 @@ export interface TableMode {
    * of the renderer's own holding the name (`element`), as a custom renderer wraps a name to give it a tooltip.
    */
   rendered?: 'code' | 'text' | 'element'
+  /**
+   * The version and files columns share one width (`width: 'equal'`), centred (`align: 'center'`); the version column
+   * has a divider at its leading edge and the files column a quiet surface (`surface: 'inset'`).
+   */
+  columnar?: boolean
   /** Each row says its change at the end of its heading (`statusPlacement: 'heading'`), not in a Change column. */
   headingStatus?: boolean
   /** The first column aligns its cells to their end (`align: 'end'`), as a numeric one does by default. */
@@ -283,6 +288,7 @@ const wideColumns: DataTableColumn<Package>[] = [
 
 /** The columns a mode shows: with the exports list, with the summary, nine wide ones, or the plain ones. */
 function columnsOf({
+  columnar = false,
   long = false,
   listed = false,
   headed = false,
@@ -290,6 +296,13 @@ function columnsOf({
   rendered,
   columnLines,
 }: TableMode): DataTableColumn<Package>[] {
+  if (columnar) {
+    const layout: Record<string, Partial<DataTableColumn<Package>>> = {
+      version: {width: 'equal', align: 'center', divider: true},
+      files: {width: 'equal', align: 'center', surface: 'inset'},
+    }
+    return columns.map(column => ({...column, ...layout[column.id]}))
+  }
   if (wide) {
     // The connection column's own heading limit, when given.
     return wideColumns.map(column =>

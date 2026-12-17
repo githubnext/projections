@@ -1,0 +1,63 @@
+/*
+ * A data table column's own layout (`DataTableColumn`): centred cells and heading (`align: 'center'`), a quiet surface
+ * under its cells (`surface: 'inset'`) and a line at its leading edge (`divider`).
+ */
+
+/*
+ * Centred: the cell's content and the heading's words in the middle of the column. A changed value's pills reach into
+ * the cell's padding on both sides, so its text stays centred where an unchanged value's is; a sortable heading keeps
+ * room for its sort mark (8px and its gap, table.css) before its words too, so the words, not words and mark, centre.
+ */
+.pk .pk-table-cell[data-align='center'],
+.pk .pk-table-cell[data-align='center'] > .pk-table-select {
+  justify-content: center;
+  text-align: center;
+}
+.pk .pk-table-cell[data-align='center'] .pk-table-reserve {
+  justify-items: center;
+}
+.pk .pk-table-cell[data-align='center'] > .pk-value-change,
+.pk .pk-table-cell[data-align='center'] > .pk-table-select > .pk-value-change {
+  margin-inline: calc(-1 * (var(--projections-label-padding-x) + var(--stroke)));
+}
+.pk .pk-table-heading[data-align='center'] .pk-table-sort {
+  padding-inline-start: calc(8px + var(--projections-space-1));
+}
+
+/*
+ * A column's surface (`surface: 'inset'`): the cells' own, under the row's fill, so a hover or ring tints it as it does
+ * the row, and under the row's lines and the frame's edges, which the row and the frame draw over it. A row in a
+ * change's hue keeps the raised surface under its tint, so no hue is drawn on the column's: its cells' surface turns
+ * from the column's to the raised one as the hue comes in (`--pk-region-amount`). A row drawn neutral around its changed
+ * cells is no hued row, and keeps the column's surface. Its last row follows the frame's bottom right corner.
+ */
+.pk .pk-table > .pk-table-row > .pk-table-cell[data-surface='inset'] {
+  --pk-table-surface: var(--inset);
+  background: linear-gradient(var(--pk-table-fill), var(--pk-table-fill)), var(--pk-table-surface);
+}
+.pk .pk-table > .pk-table-row.pk-region[data-change]:not(:has([data-change])) > .pk-table-cell[data-surface='inset'] {
+  --pk-table-surface: color-mix(in srgb, var(--raised) var(--pk-region-amount), var(--inset));
+}
+/*
+ * A column on its surface that reaches the frame's right edge (`data-frame-end`) draws that edge itself, over its
+ * surface, in place of its row's (which it covers), and follows the frame's bottom right corner in the last row, as the
+ * frozen first column does its left: so the frame's edge is drawn over what fills its corner.
+ */
+.pk .pk-table > .pk-table-row > .pk-table-cell[data-surface='inset'][data-frame-end] {
+  margin-right: calc(-1 * var(--stroke));
+  box-shadow:
+    inset calc(-1 * var(--stroke)) 0 0 var(--pk-table-edge),
+    var(--pk-table-lead, 0 0 transparent);
+}
+.pk .pk-table > .pk-table-row:last-child > .pk-table-cell[data-surface='inset'][data-frame-end] {
+  border-bottom-right-radius: var(--projections-radius);
+}
+
+/*
+ * A column's divider (`divider`): a line at its leading edge, in the frame's edge color, in every row and its heading,
+ * drawn inside the cell, so the row's lines and the frame's edges are drawn over its ends.
+ */
+.pk .pk-table > .pk-table-row > .pk-table-cell[data-divider] {
+  --pk-table-lead: inset var(--stroke) 0 0 var(--pk-table-edge);
+  box-shadow: var(--pk-table-lead);
+}

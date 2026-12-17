@@ -60,6 +60,15 @@ test('dismissals are kept in storage across pages, the latest few, and for the p
     dismissNoticeKinds({key: 'kept', storage: 'local'}, ['notices:a'])
     dismissNoticeKinds({key: 'kept', storage: 'local'}, ['notices:b', 'notices:a'])
     assert.deepEqual(JSON.parse(items.get('projections:dismissed-notices:kept')), ['notices:b', 'notices:a'])
+    // Another tab's dismissal, saved since this page read storage, is kept when this one dismisses.
+    items.set('projections:dismissed-notices:kept', JSON.stringify(['notices:b', 'notices:a', 'notices:other-tab']))
+    dismissNoticeKinds({key: 'kept', storage: 'local'}, ['notices:c'])
+    assert.deepEqual(JSON.parse(items.get('projections:dismissed-notices:kept')), [
+      'notices:b',
+      'notices:a',
+      'notices:other-tab',
+      'notices:c',
+    ])
     for (let index = 0; index < 40; index++) dismissNoticeKinds({key: 'many', storage: 'local'}, [`notices:${index}`])
     const many = JSON.parse(items.get('projections:dismissed-notices:many'))
     assert.ok(many.length < 40 && many.at(-1) === 'notices:39', String(many.length))

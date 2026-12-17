@@ -9,26 +9,40 @@ import {noticeKindLength, rememberedNoticeKinds} from './constants.js'
  */
 export type NoticeBand = 'attribution' | 'renderer' | 'notices'
 
-/**
- * What varies between notices of one kind, each with what stands in for it: inline code and quoted names, paths and
- * file names, commit hashes and digests, then numbers. In this order, so a path's digits go with the path.
- */
-const varying: readonly (readonly [RegExp, string])[] = [
+/** Inline code and quoted names, which may hold anything, a colon included: taken out before a notice is read. */
+const quoted: readonly (readonly [RegExp, string])[] = [
   [/\x60[^\x60]*\x60/gu, '\x60…\x60'],
   [/"[^"]*"/gu, '"…"'],
+]
+
+/**
+ * What else varies between notices of one kind, each with what stands in for it: paths, file names, commit hashes and
+ * digests, then numbers. In this order, so a path's digits go with the path.
+ */
+const varying: readonly (readonly [RegExp, string])[] = [
   [/\S*[/\\]\S*/gu, '…'],
   [/[\w-]+(?:\.[A-Za-z]\w*)+/gu, '…'],
   [/\b(?:sha256:)?[0-9a-f]{7,}…?/giu, '…'],
   [/\d+(?:[.,]\d+)*/gu, '#'],
 ]
 
+/** Where a notice that opens with what it is about says it, before a colon: "Compared saved extractions: …". */
+const opening = ': '
+
+const replaced = (text: string, patterns: readonly (readonly [RegExp, string])[]) =>
+  patterns.reduce((said, [pattern, stand]) => said.replace(pattern, stand), text)
+
 /**
- * A notice's kind: its band and its words, with what varies between runs (inline code, quoted names, paths, file
- * names, hashes and numbers) taken out. "The custom renderer `a/dist` is not available here." and the same about
- * `b/dist` are one kind, and dismissing one dismisses the other.
+ * A notice's kind: its band and its words, with what varies between runs taken out. A notice that opens with what it
+ * is about, then a colon, is known by that opening alone ("Compared saved extractions: before is …", whatever the
+ * files are called); in any other, inline code, quoted names, paths, file names, hashes and numbers are taken out.
+ * "The custom renderer `a/dist` is not available here." and the same about `b/dist` are one kind, and dismissing one
+ * dismisses the other.
  */
 export function noticeKind(band: NoticeBand, text: string): string {
-  const words = varying.reduce((said, [pattern, stand]) => said.replace(pattern, stand), text.trim())
+  const unquoted = replaced(text.trim(), quoted)
+  const colon = unquoted.indexOf(opening)
+  const words = replaced(colon > 0 ? unquoted.slice(0, colon) : unquoted, varying)
   return `${band}:${words}`.slice(0, noticeKindLength)
 }
 
@@ -91,7 +105,10 @@ function dismissedKinds({key, storage}: NoticeMemory): readonly string[] {
 
 /** Remembers `kinds` as dismissed under `memory`, the latest `rememberedNoticeKinds`, and tells every view. */
 export function dismissNoticeKinds(memory: NoticeMemory, kinds: readonly string[]): void {
-  const before = dismissedKinds(memory)
+  // What another tab saved since this one read storage is kept too.
+  const cached = dismissedKinds(memory)
+  const saved = memory.storage === 'local' ? stored(memory.key) : none
+  const before = [...saved, ...cached.filter(kind => !saved.includes(kind))]
   const after = [...before.filter(kind => !kinds.includes(kind)), ...kinds].slice(-rememberedNoticeKinds)
   remembered.set(`${memory.storage}:${memory.key}`, after)
   if (memory.storage === 'local') {

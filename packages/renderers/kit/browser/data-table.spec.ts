@@ -789,6 +789,25 @@ test("a row's status at the end of its heading: its icon at the cell's end, its 
     )
   expect(textOf('events')).toMatch(/\bAdded\b/u)
   expect(textOf('engine')).toMatch(/\bModified\b/u)
+  // An end-aligned heading ends its content against the icon, both at the cell's end.
+  await target.evaluate(table => globalThis.showTable(table), {
+    diff: false,
+    progress: 1,
+    emphasis: 0,
+    headingStatus: true,
+    endFirst: true,
+  } satisfies TableMode)
+  const gaps = await target.locator('.pk-table-row[data-entity-id] > .pk-table-first').evaluateAll(cells =>
+    cells.map(cell => {
+      const text = cell.querySelector('.pk-table-text')?.getBoundingClientRect()
+      const glyph = cell.querySelector('.pk-table-glyph')?.getBoundingClientRect()
+      return text && glyph ? glyph.left - text.right : Number.NaN
+    }),
+  )
+  for (const gap of gaps) {
+    expect(gap).toBeGreaterThan(0)
+    expect(gap).toBeLessThan(16)
+  }
   // With highlighting off nothing moves: every row and its icon's room stay where they were.
   const off = await shown({diff: true, progress: 1, emphasis: 0, headingStatus: true})
   expect(off.rows.map(row => [row.height, row.glyph])).toEqual(on.rows.map(row => [row.height, row.glyph]))

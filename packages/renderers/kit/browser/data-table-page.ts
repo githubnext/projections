@@ -55,6 +55,8 @@ export interface TableMode {
   rendered?: 'code' | 'text' | 'element'
   /** Each row says its change at the end of its heading (`statusPlacement: 'heading'`), not in a Change column. */
   headingStatus?: boolean
+  /** The first column aligns its cells to their end (`align: 'end'`), as a numeric one does by default. */
+  endFirst?: boolean
   /** The table on the stage on its own, as a renderer of one table draws it, not in a `Group`. */
   bare?: boolean
   /** Nine columns whose headings are longer than their values, wider together than the frame. */
@@ -384,7 +386,9 @@ globalThis.showTable = mode => {
   const {extraction = false, bare = false, frozen = true, sortable = false} = mode
   const table = h(DataTable<Package>, {
     label: 'Packages',
-    columns: columnsOf(mode).map(column => (fit ? {...column, width: 'fit' as const} : column)),
+    columns: columnsOf(mode)
+      .map(column => (fit ? {...column, width: 'fit' as const} : column))
+      .map((column, index) => (mode.endFirst && index === 0 ? {...column, align: 'end' as const} : column)),
     rows: extraction
       ? rowsOf(mode)
           .filter(row => row.after)

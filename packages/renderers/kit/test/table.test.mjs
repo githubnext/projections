@@ -15,6 +15,7 @@ import {
   tableSortValue,
 } from '../dist/index.js'
 import {DataTable, useTableProps} from '../dist/react.js'
+import {drawnBeyondScope} from '../dist/react/data-table.js'
 
 const noop = () => undefined
 
@@ -127,6 +128,28 @@ test("a row's status at the end of its heading takes no column, says its change 
   assert.doesNotMatch(column, /pk-table-glyph|data-status="heading"/u)
   // An extraction says no change anywhere.
   assert.doesNotMatch(table({statusPlacement: 'heading', comparing: false}), /pk-table-glyph|pk-table-status/u)
+})
+
+test('the Changes scope shows a row whose alias it shows, and reports every ID a drawn row presents beyond it', () => {
+  const ordered = ['a', 'b', 'c', 'd', 'e'].map(id => unchanged(id, {name: id, lines: 1, owner: 'x'}))
+  const aliased = ordered.map(row => (row.id === 'c' ? {...row, aliases: ['c->d']} : row))
+  const shown = new Set(['a', 'c->d', 'e'])
+  const scoped = props => table({rows: aliased, comparing: true, scope: {changes: shown, context: new Set(), shown}, ...props})
+  const markup = scoped()
+  // Shown through its alias, "c" is a row of its own; "b" and "d" are each a lone row between shown ones.
+  assert.match(markup, /data-entity-id="c" data-entity-aliases/u)
+  assert.doesNotMatch(markup, /data-fold=/u)
+  // Without the alias "b", "c" and "d" fold together.
+  assert.match(table({rows: ordered, scope: {changes: shown, context: new Set(), shown}}), /data-fold="closed"/u)
+  // What the host hears is drawn beyond its scope: the lone rows, and the shown row's own ID, but nothing in an opened
+  // fold.
+  const item = row => ({type: 'item', item: row})
+  assert.deepEqual(drawnBeyondScope(aliased.map(item), shown), ['b', 'c', 'd'])
+  const [a, b, c, d, e] = aliased
+  assert.deepEqual(
+    drawnBeyondScope([item(a), {type: 'fold', key: 'b', items: [b, c, d], open: true}, item(b), item(c), item(d), item(e)], shown),
+    [],
+  )
 })
 
 test('a row presents its aliases to the host, and a row without them draws as before', () => {

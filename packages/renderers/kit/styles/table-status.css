@@ -19,3 +19,13 @@
   height: round(nearest, 1em, 2px);
   margin-inline-start: auto;
 }
+/*
+ * In an end-aligned heading (`align: 'end'`, a numeric first column's default) the heading's content ends against the
+ * icon, both at the cell's end, rather than the icon taking the spare width before it.
+ */
+.pk .pk-table-first[data-status='heading'][data-align='end'] > .pk-table-select {
+  justify-content: flex-end;
+}
+.pk .pk-table-first[data-status='heading'][data-align='end'] .pk-table-glyph {
+  margin-inline-start: 0;
+}

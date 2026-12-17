@@ -29,6 +29,7 @@ pub fn descriptor() -> Descriptor {
             "paths": "Directories or files of Go source to read models from; otherwise every .go file but tests, vendor and testdata",
             "exclude": "Directories or files of Go source not to read, such as migrations that sync snapshots of tables the models already declare",
             "inferForeignKeys": "Set false to draw only the foreign keys GORM associations declare, without those inferred from <table>_id column names; default true",
+            "conventions": "How the ORM names the tables it derives, such as a prefix (naming.tables)",
         }),
         template_inputs: None,
         template_execution: None,
@@ -36,8 +37,14 @@ pub fn descriptor() -> Descriptor {
     }
 }
 
+/// Conventions are data and CEL hooks, which read nothing but names: none needs trust.
 pub fn requires_trust(_inputs: &Value) -> bool {
     false
+}
+
+/// Checks `inputs` when the definition loads: its conventions ([`projections_extractor_go_orm::conventions`]).
+pub fn check_inputs(inputs: &Value) -> Result<(), projections_extractor_go_orm::conventions::Problems> {
+    projections_extractor_go_orm::conventions::check(inputs)
 }
 
 /// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the

@@ -62,16 +62,28 @@ whether to `infer` foreign keys, the `models` and the `unresolved` references,
 and the `entities`, `relationships` and more `metadata`. `defaults()` is, in
 order:
 
-| Pass       | What it does                                                                                  |
-| ---------- | --------------------------------------------------------------------------------------------- |
-| `files`    | Reads the selected Go sources and the modules `go.mod` files declare.                         |
-| `models`   | Resolves the registered models into tables, named by their `TableName()` or the ORM's naming. |
-| `entities` | Draws each table, its columns, keys and indexes, and the foreign keys between them.           |
+| Pass          | What it does                                                                                  |
+| ------------- | --------------------------------------------------------------------------------------------- |
+| `files`       | Reads the selected Go sources and the modules `go.mod` files declare.                         |
+| `models`      | Resolves the registered models into tables, named by their `TableName()` or the ORM's naming. |
+| `conventions` | Applies the definition's `inputs.conventions` (a table naming rule); nothing without them.    |
+| `entities`    | Draws each table, its columns, keys and indexes, and the foreign keys between them.           |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
 composition that names a pass it doesn't have fails, naming the passes it has.
 Rename tables, or change their columns, after `models`; change the entities
 after `entities`.
+
+## Conventions
+
+The built-in's tier 1 and 2 conventions (`inputs.conventions`; see the
+[`go-orm-schema` README](../go-orm-schema/README.md#conventions)) are the
+`conventions` module: `conventions::read` checks a definition's, and each rule
+builds a pass, `conventions::table_prefix(prefix, suffix, case)` for data and
+`conventions::table_hook(source)` for a CEL hook, which a custom extractor
+composes as it would its own. The `conventions` pass runs a definition's. The
+extension conformance test checks each against the hand-written pass it stands
+for.
 
 ## Extending
 

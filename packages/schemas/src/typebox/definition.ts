@@ -28,7 +28,7 @@ import {
   minDurationMs,
   type BuiltinComparatorId as BuiltinId,
 } from '../constants.js'
-import {PrismaSchemaConventionsSchema} from './conventions.js'
+import {GoOrmSchemaConventionsSchema, PrismaSchemaConventionsSchema} from './conventions.js'
 import {Data} from './extraction.js'
 import {Closed, define, Dictionary, MaxTimeoutMs, NonBlank} from './support.js'
 
@@ -82,7 +82,10 @@ function builtinConventions(extractor: string, conventions: TSchema) {
 }
 
 /** The built-ins that read conventions, each with its own sections: for a definition and each upstream entry alike. */
-const builtinConventionChecks = [builtinConventions('prisma-schema', PrismaSchemaConventionsSchema)]
+const builtinConventionChecks = [
+  builtinConventions('prisma-schema', PrismaSchemaConventionsSchema),
+  builtinConventions('go-orm-schema', GoOrmSchemaConventionsSchema),
+]
 
 /**
  * The JSON Schema of one of a command extractor's `upstream` entries, the definition schema's `$defs/upstream`: a

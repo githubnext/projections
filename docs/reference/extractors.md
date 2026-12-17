@@ -1481,6 +1481,7 @@ A definition to start from:
 
 | Input | Meaning |
 |---|---|
+| `conventions` | How the ORM names the tables it derives, such as a prefix (naming.tables). |
 | `exclude` | Directories or files of Go source not to read, such as migrations that sync snapshots of tables the models already declare. |
 | `inferForeignKeys` | Set false to draw only the foreign keys GORM associations declare, without those inferred from <table>_id column names; default true. |
 | `paths` | Directories or files of Go source to read models from; otherwise every .go file but tests, vendor and testdata. |

@@ -1971,6 +1971,7 @@ name = "projections-extractor-go-orm"
 version = "0.8.0"
 dependencies = [
  "anyhow",
+ "projections-extractor-conventions",
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",

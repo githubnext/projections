@@ -1,8 +1,12 @@
 //! The extension conformance test (docs/design/decomposable-built-ins.md): a team's naming convention composed on top
 //! of the built-in's default composition, through the public library alone, without changing the built-in. Its pass is
 //! the example the README's "Extending" section shows.
+//!
+//! It is also the equivalence test of the built-in's conventions (docs/contracts/conventions.md): the `naming`
+//! convention in a definition gives the same extraction as the hand-written pass it stands for, and as the pass the
+//! library exports for it.
 
-use projections_extractor_go_orm::{PASS_MODELS, Pass, Passes, defaults, extract};
+use projections_extractor_go_orm::{PASS_MODELS, Pass, Passes, conventions, defaults, extract};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Value, json};
 use std::fs;
@@ -70,13 +74,18 @@ fn extraction(passes: Passes) -> Value {
 
 /// The extraction `passes` make of an application of `files`.
 fn extraction_of(files: &[(&str, &str)], passes: Passes) -> Value {
+    extraction_with(files, passes, json!({}))
+}
+
+/// The extraction `passes` make of an application of `files`, for a definition with `inputs`.
+fn extraction_with(files: &[(&str, &str)], passes: Passes, inputs: Value) -> Value {
     let root = tempfile::tempdir().unwrap();
     for (path, text) in files {
         let path = root.path().join(path);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, text).unwrap();
     }
-    let definition = json!({"id": "schema", "extractor": "go-orm-schema", "inputs": {}});
+    let definition = json!({"id": "schema", "extractor": "go-orm-schema", "inputs": inputs});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
     testing::extract(&cx, |cx| extract(cx, passes)).unwrap()
 }
@@ -142,7 +151,7 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, defaults().after("tables", [table_prefix()])).unwrap_err().to_string();
     assert!(
-        error.contains("a pass after `tables`") && error.contains("files, models, entities"),
+        error.contains("a pass after `tables`") && error.contains("files, models, conventions, entities"),
         "{error}"
     );
 }
@@ -180,4 +189,91 @@ fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
         assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
+}
+
+/// The shop's entities and relationships `passes` draw for a definition with `inputs`.
+fn drawn(passes: Passes, inputs: Value) -> Value {
+    let extraction = extraction_with(
+        &[("go.mod", GO_MOD), ("cmd/server/main.go", MAIN), ("models/models.go", MODELS)],
+        passes,
+        inputs,
+    );
+    json!({"entities": extraction["entities"], "relationships": extraction["relationships"]})
+}
+
+#[test]
+fn the_naming_convention_gives_the_extraction_of_the_pass_it_stands_for() {
+    let hand_written = drawn(compose(), json!({}));
+    let convention = json!({"conventions": {"naming": {"tables": {"prefix": "shop_"}}}});
+    assert_eq!(drawn(defaults(), convention), hand_written);
+    // And of the pass the library exports for it, composed in code.
+    let exported = defaults().after(PASS_MODELS, [conventions::table_prefix("shop_", "", None)]);
+    assert_eq!(drawn(exported, json!({})), hand_written);
+}
+
+#[test]
+fn a_naming_hook_gives_the_extraction_of_the_pass_it_stands_for() {
+    // Hand-written: the tables of types whose name ends in `Order` get a `sales_` prefix; the rest keep the ORM's name.
+    let sales = Pass::new("sales", |database| {
+        for model in database
+            .models
+            .iter_mut()
+            .filter(|model| !model.named && model.key.1.ends_with("Order"))
+        {
+            model.table = format!("sales_{}", model.table);
+        }
+        Ok(())
+    });
+    let hand_written = drawn(defaults().after(PASS_MODELS, [sales]), json!({}));
+    let hook = "logical.endsWith('Order') ? 'sales_' + name : null";
+    let convention = json!({"conventions": {"naming": {"tables": {"name": hook}}}});
+    let by_convention = drawn(defaults(), convention);
+    assert_eq!(by_convention, hand_written);
+    assert!(by_convention.to_string().contains("sales_orders"), "{by_convention}");
+    let exported = defaults().after(PASS_MODELS, [conventions::table_hook(hook).unwrap()]);
+    assert_eq!(drawn(exported, json!({})), hand_written);
+}
+
+#[test]
+fn without_conventions_the_extraction_is_the_built_ins() {
+    let built_in = extraction(defaults().without(projections_extractor_go_orm::PASS_CONVENTIONS));
+    assert_eq!(extraction(defaults()), built_in);
+    assert_eq!(
+        drawn(defaults(), json!({"conventions": {"naming": {}}})),
+        drawn(defaults(), json!({}))
+    );
+}
+
+#[test]
+fn a_naming_convention_that_isnt_one_fails_to_load_naming_it() {
+    let problems = |conventions: Value| -> Vec<String> {
+        match conventions::check(&json!({"conventions": conventions})) {
+            Ok(()) => vec![],
+            Err(problems) => problems.0.iter().map(|p| format!("{}: {}", p.pointer, p.message)).collect(),
+        }
+    };
+    let found = problems(json!({"naming": {"columns": {"case": "snake"}, "tables": {"case": "kebab"}}, "fields": {}}));
+    assert!(
+        found
+            .iter()
+            .any(|p| p.starts_with("/inputs/conventions/naming/columns: ") && p.contains("tables only")),
+        "{found:?}"
+    );
+    assert!(
+        found.iter().any(|p| p.starts_with("/inputs/conventions/naming/tables/case: ")),
+        "{found:?}"
+    );
+    assert!(
+        found
+            .iter()
+            .any(|p| p.starts_with("/inputs/conventions/fields: ") && p.contains("its conventions are `naming`")),
+        "{found:?}"
+    );
+    let found = problems(json!({"naming": {"tables": {"name": "logical.size()"}}}));
+    assert!(
+        found
+            .iter()
+            .any(|p| p.starts_with("/inputs/conventions/naming/tables/name: ") && p.contains("returns int")),
+        "{found:?}"
+    );
 }

@@ -9,9 +9,10 @@
 //! table they name, marked inferred.
 //!
 //! The built-in is [`defaults`], a composition of named passes over a [`Database`]: [`PASS_FILES`] reads the Go
-//! sources and modules, [`PASS_MODELS`] resolves the registered models into tables and [`PASS_ENTITIES`] draws them. A
-//! team's conventions are passes of its own: a table prefix or a naming strategy of its own renames the tables the
-//! ORM named ([`Model::named`] says which a `TableName()` named) after [`PASS_MODELS`], with the ORMs' own naming
+//! sources and modules, [`PASS_MODELS`] resolves the registered models into tables, [`PASS_CONVENTIONS`] applies the
+//! definition's [`conventions`] (a table naming rule, as data or a CEL hook) and [`PASS_ENTITIES`] draws them. Beyond
+//! what a convention says, a team's conventions are passes of its own: a naming strategy of its own renames the tables
+//! the ORM named ([`Model::named`] says which a `TableName()` named) after [`PASS_MODELS`], with the ORMs' own naming
 //! ([`gorm_name`], [`plural`], [`Mapper`]) at hand. [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
@@ -30,6 +31,7 @@
 //! ```
 
 mod build;
+pub mod conventions;
 mod lex;
 mod model;
 mod naming;
@@ -40,7 +42,7 @@ mod tags;
 pub use build::extraction;
 pub use model::{Association, Column, Index, Key, Model, Models, Module, Shape, models};
 pub use naming::{Mapper, gorm as gorm_name, plural};
-pub use passes::{PASS_ENTITIES, PASS_FILES, PASS_MODELS, Pass, Passes, defaults};
+pub use passes::{PASS_CONVENTIONS, PASS_ENTITIES, PASS_FILES, PASS_MODELS, Pass, Passes, defaults};
 pub use read::{Field, File, MapperTarget, Orm, Registration, Struct, declares, read};
 pub use tags::{Spec, orm_of, spec as tag_spec, value as tag_value};
 

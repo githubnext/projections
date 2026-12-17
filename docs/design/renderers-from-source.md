@@ -365,9 +365,19 @@ job's job, as it is for the application:
   workspace it belongs to, has a `package-lock.json` (other lockfiles can
   follow). Every bare import must resolve to a package the lockfile pins, and
   the copy under `node_modules` must have the version and `integrity` the
-  lockfile records (npm writes both into `node_modules/.package-lock.json`, so
-  the check reads no tarballs). The CLI reads those files and nothing else; it
-  never installs, never runs lifecycle scripts and never writes `node_modules`.
+  lockfile records, as npm writes both into `node_modules/.package-lock.json`.
+  That check is about metadata only: it says the installed package is the one
+  the lockfile pins, not that its files are still the bytes npm unpacked
+  (`integrity` hashes the tarball, which isn't kept, and editing an installed
+  file changes neither record). The bytes count another way: every installed
+  file the build bundles is an input, hashed into the build's identity like a
+  repository file (see [The cache](#the-cache)), so a changed file makes a
+  different build, never a cache hit on the old one. Verifying installed bytes
+  against the registry would need the tarball, which is a download, so the
+  design doesn't: what's installed is the person's or the CI job's
+  responsibility, as for the application itself. The CLI reads those files and
+  nothing else; it never installs, never runs lifecycle scripts and never writes
+  `node_modules`.
 - **Only what's imported.** It checks what the entry's import graph reaches, not
   the whole lockfile, so a missing development dependency (Vite, Playwright,
   type packages) never stops a build.
@@ -417,13 +427,25 @@ workspace package from source, so in-repository sharing needs nothing installed.
 ### The cache
 
 The cache key is the digest of the build's inputs: every file the build read
-(repository-relative path and bytes), the `integrity` of every third-party
-package it bundled, the renderer's `renderer.json` (its `runtime` included), and
-the CLI's version (which fixes the bundler and the runtimes). A build records
-its input list beside its output, so a later lookup checks the listed files
-rather than rebuilding: for a commit, by comparing Git blob IDs without reading
-files; for the working tree, by hashing them, as `renderer_builds` already scans
-sources (`packages/cli/src/renderer_builds/sources.rs`).
+(its path and bytes, installed third-party files included), every import's
+resolution (see below), the renderer's `renderer.json` (its `runtime` included),
+and the CLI's version (which fixes the bundler and the runtimes).
+
+A build records its inputs beside its output, so a later lookup can reuse it
+without transforming or bundling anything. Checking the files it read isn't
+enough, because the set of files can change which file an import picks: after
+`./helper` resolved to `src/helper/index.js`, adding `src/helper.js` changes
+nothing the build read, yet a fresh build would bundle the new file. So the
+record also holds each import's resolution, and a lookup first resolves every
+recorded import again, with the same resolver and its full candidate order
+(extensions, `index` files, `package.json` `exports`, `tsconfig.json` `paths`),
+which reads directory listings and manifests but transforms no code. The entry
+is reused only if every import resolves to the same file and every file has the
+same bytes: for a commit, compared as Git blob IDs without reading the files;
+for the working tree and installed packages, by hashing them, as
+`renderer_builds` already scans sources
+(`packages/cli/src/renderer_builds/sources.rs`). Any difference is a miss and a
+fresh build, never a stale renderer.
 
 Entries live in the per-user cache directory ([caches](../runner/caches.md)),
 under `renderers/<key>/`: the module, its manifest, its notices and the input

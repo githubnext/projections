@@ -2,7 +2,7 @@
 // reached at any step of the pipeline, and `explorePasses`, which runs the pipeline checking invariants after every pass
 // (as the machine kit's `explore` checks a machine's), so a failure names the pass that broke one.
 import {routingContext} from '../dist/layout/routing/context.js'
-import {passes, pipeline, runPipeline} from '../dist/layout/routing/pipeline.js'
+import {passes, pipeline, routingChecks, runPipeline} from '../dist/layout/routing/pipeline.js'
 
 /**
  * A routing input for a top-to-bottom layout: `cards` by ID as `[x, y, width, height]` (centres), and `edges` as
@@ -40,9 +40,19 @@ export const segmentOf = (ctx, id) => ctx.segments.get(id)[0]
 
 /**
  * Runs the whole pipeline on `input`, checking every named invariant (`(state, pass) => boolean`) after every pass, and
- * returns the state it leaves. An invariant that fails throws, naming itself and the pass that broke it.
+ * that no pass leaves a stale drawing (`routingChecks.drawn`), and returns the state it leaves. An invariant that fails
+ * throws, naming itself and the pass that broke it.
  */
 export function explorePasses(input, invariants) {
+  routingChecks.drawn = true
+  try {
+    return explore(input, invariants)
+  } finally {
+    routingChecks.drawn = false
+  }
+}
+
+function explore(input, invariants) {
   const {ctx} = runPipeline(routingContext(input), {
     after: (pass, state, step) => {
       for (const [name, holds] of Object.entries(invariants)) {
@@ -51,4 +61,78 @@ export function explorePasses(input, invariants) {
     },
   })
   return ctx
+}
+
+/** A segment's fields that come from its plan or its drawn route, by the name `Pass.reads` and `Pass.writes` use. */
+const planFields = ['start', 'end', 'run', 'late', 'around', 'slides']
+const drawnFields = ['route', 'bend', 'band', 'track', 'start']
+const derived = ['start', 'end', 'run', 'late', 'around', 'slides', 'route', 'bend', 'band', 'track']
+
+/** Whether two field values are the same: points, pairs and routes compared number for number. */
+function same(a, b) {
+  if (a === b) return true
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((value, index) => same(value, b[index]))
+  if (a && b && typeof a === 'object' && typeof b === 'object') return a.x === b.x && a.y === b.y
+  return false
+}
+
+/** Every segment's plan and drawn fields now. */
+const snapshot = ctx =>
+  new Map(
+    ctx
+      .all()
+      .map(segment => [
+        segment,
+        [...planFields.map(field => [field, segment.plan[field]]), ...drawnFields.map(field => [`drawn.${field}`, segment.drawn?.[field]])],
+      ]),
+  )
+
+/**
+ * Watches every pass of every routing run while `work` runs: the fields each pass writes (a plan or drawn field it
+ * left changed) and reads (through the segment's fields, `Segment.prototype`'s getters), by pass. Every pass must also
+ * leave each segment drawn as its plan draws (`routingChecks.drawn`).
+ */
+export async function auditPasses(work) {
+  const {Segment} = await import('../dist/layout/routing/segment.js')
+  const reads = {},
+    writes = {}
+  // The pass running now, whose reads the getters record.
+  const running = {pass: undefined}
+  const getters = derived.map(field => [field, Object.getOwnPropertyDescriptor(Segment.prototype, field)])
+  for (const [field, descriptor] of getters) {
+    Object.defineProperty(Segment.prototype, field, {
+      ...descriptor,
+      get() {
+        if (running.pass) (reads[running.pass] ??= new Set()).add(field)
+        return descriptor.get.call(this)
+      },
+    })
+  }
+  let before
+  const observer = {
+    before: (pass, ctx) => {
+      running.pass = pass
+      before = snapshot(ctx)
+    },
+    after: (pass, ctx) => {
+      running.pass = undefined
+      const after = snapshot(ctx)
+      for (const [segment, fields] of before) {
+        const now = new Map(after.get(segment))
+        for (const [field, value] of fields) {
+          if (!same(value, now.get(field))) (writes[pass] ??= new Set()).add(field.replace('drawn.', ''))
+        }
+      }
+    },
+  }
+  routingChecks.observers.push(observer)
+  routingChecks.drawn = true
+  try {
+    await work()
+  } finally {
+    routingChecks.observers.splice(routingChecks.observers.indexOf(observer), 1)
+    routingChecks.drawn = false
+    for (const [field, descriptor] of getters) Object.defineProperty(Segment.prototype, field, descriptor)
+  }
+  return {reads, writes}
 }

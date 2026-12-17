@@ -51,8 +51,6 @@ sections. A built-in that adopts conventions adds its own sections as a `$defs`
 entry named for it (`prismaSchema`, `goOrmSchema`), which the
 [definition schema](../reference/schemas/definition.md) applies to a definition
 that names the built-in, so an editor completes and checks them.
-[definition schema](../reference/schemas/definition.md) applies to a definition
-that names the built-in, so an editor completes and checks them.
 
 ### When a definition loads
 

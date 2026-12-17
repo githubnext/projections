@@ -100,8 +100,9 @@ jobs:
   compare:
     runs-on: ubuntu-latest
     permissions:
-      actions: read
-      pull-requests: read
+      actions: read # the runs and their artifacts
+      contents: read # historical merges and v0/v1 custom comparators
+      pull-requests: read # the pull request and its current merge
     outputs:
       skip: ${{ steps.compare.outputs.skip }}
       artifact-url: ${{ steps.compare.outputs.artifact-url }}
@@ -126,7 +127,10 @@ jobs:
 ```
 
 Keep compare in a job of its own, without write permissions, as here: only the
-job that publishes needs `pull-requests: write`. The artifact command also needs
+job that publishes needs `pull-requests: write`. Compare reads commits
+(`contents: read`) to check what an older merge commit, not the pull request's
+current one, merges into, and to read a v0/v1 custom comparator; without it,
+those comparisons fail in a private repository. The artifact command also needs
 `actions: read` when the run it compared isn't the one that triggered the
 workflow (a base branch run's completion, say), to read that run, as the comment
 command does.

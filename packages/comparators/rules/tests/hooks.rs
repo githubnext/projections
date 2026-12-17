@@ -308,15 +308,27 @@ fn a_hook_cant_outgrow_its_bounds() {
     }
     assert_eq!(problems(&once, &Ty::Dyn), Vec::<String>::new());
     // Comprehensions nest only so deep: the checker reads each one's body several times.
-    let mut deep = "1".to_owned();
-    for _ in 0..20 {
-        deep = format!("[1].map(x, {deep})");
-    }
+    let comprehensions = |levels: usize| (0..levels).fold("1".to_owned(), |inner, _| format!("[1].map(x, {inner})"));
+    assert_eq!(problems(&comprehensions(6), &Ty::Dyn), Vec::<String>::new());
+    let deep = comprehensions(7);
     let found = problems(&deep, &Ty::Dyn);
     assert!(found.iter().any(|message| message.contains("comprehensions")), "{found:?}");
     assert_eq!(
         problems("model.docs.map(line, line.size()).filter(n, n > 0)", &Ty::Dyn),
         Vec::<String>::new()
+    );
+    // Escaped braces aren't placeholders: ten single copies load.
+    let braced = (0..10).fold("'x'".to_owned(), |inner, _| format!("template('{{{{{{a}}}}}}', {{'a': {inner}}})"));
+    assert_eq!(problems(&braced, &Ty::Dyn), Vec::<String>::new());
+    // A template's every argument is expanded, whether it uses it or not.
+    let found = problems(&format!("template('', {{}}, {nested})"), &Ty::Dyn);
+    assert!(found.iter().any(|message| message.contains("expands to more than")), "{found:?}");
+    // A long `cond` expands to a chain as deep as its entries.
+    let conditions: Vec<String> = (0..300).map(|n| format!("model.name == '{n}': {n}")).collect();
+    let found = problems(&format!("cond({{{}}}, 0)", conditions.join(", ")), &Ty::Dyn);
+    assert!(
+        found.iter().any(|message| message.contains("levels once its macros are expanded")),
+        "{found:?}"
     );
     // A map whose keys aren't literal is a map, not a record: its values must have a JSON form too.
     assert!(problems("{model.name: bytes(model.name)}", &Ty::Dyn)[0].contains("JSON form"));

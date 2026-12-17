@@ -71,9 +71,16 @@ pub fn expression(source: &str, path: &str, env: &Env) -> Result<Expression, Fai
             let message = format!("This expression nests more than {MAX_COMPREHENSION_DEPTH} `map`s, `filter`s or other comprehensions");
             return Err(vec![projections_engine::Diagnostic::new("invalid-rules", path, &message)]);
         }
-        if too_large(expanded_size(&parsed)) {
+        let expanded = expansion(&parsed);
+        if too_large(expanded.peak) {
             let message =
                 format!("This expression expands to more than {MAX_EXPANDED_NODES} nodes; simplify its nested `match`es or `template`s");
+            return Err(vec![projections_engine::Diagnostic::new("invalid-rules", path, &message)]);
+        }
+        if expanded.depth > MAX_EXPANDED_DEPTH {
+            let message = format!(
+                "This expression nests more than {MAX_EXPANDED_DEPTH} levels once its macros are expanded; split its long `cond`, `collect` or `match` into functions"
+            );
             return Err(vec![projections_engine::Diagnostic::new("invalid-rules", path, &message)]);
         }
     }
@@ -110,47 +117,118 @@ fn too_large(size: u64) -> bool {
     size > MAX_EXPANDED_NODES
 }
 
-/// How many nodes `expr` has once its macros are expanded, at most: a `match` copies its subject into a test per case
-/// (and expands it even with none), and a `template` copies its fields' values into its placeholders, its map of
-/// fields discarded. Each node is sized once.
-fn expanded_size(expr: &cel::common::ast::IdedExpr) -> u64 {
-    use cel::common::ast::{EntryExpr, Expr, LiteralValue};
-    let Expr::Call(call) = &expr.expr else {
-        return crate::children::children(expr).fold(1, |total: u64, child| total.saturating_add(expanded_size(child)));
-    };
-    if call.target.is_none() && call.func_name == "match" && call.args.len() == 3 {
-        let cases = match &call.args[1].expr {
-            Expr::Map(map) => map.entries.len() as u64,
-            _ => 0,
-        };
-        let subject = expanded_size(&call.args[0]);
-        let rest = expanded_size(&call.args[1]).saturating_add(expanded_size(&call.args[2]));
-        return cases
-            .max(1)
-            .saturating_mul(subject.saturating_add(2))
-            .saturating_add(rest)
-            .saturating_add(1);
+/// The most levels an expression outside a rules file may nest once its macros are expanded: the passes after
+/// expansion recurse once per level, on the extractor's own stack.
+pub const MAX_EXPANDED_DEPTH: u64 = 256;
+
+/// What expanding an expression's macros builds, at most: the nodes of its result, the most it holds at once while
+/// expanding (a macro's arguments are expanded before it, then copied or dropped), and how deeply its result nests.
+#[derive(Clone, Copy, Default)]
+struct Expansion {
+    nodes: u64,
+    peak: u64,
+    depth: u64,
+}
+
+impl Expansion {
+    /// A node of `nodes` nested `depth` deep, built from `children`.
+    fn of(nodes: u64, depth: u64, children: &[Expansion]) -> Self {
+        let held = children.iter().fold(0, |total: u64, child| total.saturating_add(child.nodes));
+        let peak = children.iter().map(|child| child.peak).fold(nodes.max(held), u64::max);
+        Expansion { nodes, peak, depth }
     }
-    if call.target.is_none()
+}
+
+/// How many placeholders a `template` text has: each `{` that doesn't open a literal `{{`.
+fn placeholders(text: &str) -> u64 {
+    let mut count = 0;
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '{' && chars.next_if_eq(&'{').is_none() {
+            count += 1;
+        }
+    }
+    count
+}
+
+/// What expanding `expr`'s macros builds, each node sized once: a `match` copies its subject into a test per case and
+/// a `cond` or `collect` chains its entries, each as deep as it has them; a `template` copies its fields' values into
+/// its placeholders, its map discarded.
+fn expansion(expr: &cel::common::ast::IdedExpr) -> Expansion {
+    use cel::common::ast::Expr;
+    if let Expr::Call(call) = &expr.expr
+        && call.target.is_none()
         && call.func_name == "template"
-        && let Some(Expr::Literal(LiteralValue::String(text))) = call.args.first().map(|arg| &arg.expr)
     {
-        let placeholders = text.inner().matches('{').count() as u64;
-        let largest = match call.args.get(1).map(|map| &map.expr) {
-            Some(Expr::Map(map)) => map
-                .entries
-                .iter()
-                .filter_map(|entry| match &entry.expr {
-                    EntryExpr::MapEntry(entry) => Some(expanded_size(&entry.value)),
-                    _ => None,
-                })
-                .max()
-                .unwrap_or(1),
-            _ => 1,
-        };
-        return placeholders.max(1).saturating_mul(largest).saturating_add(2);
+        return template(call);
     }
-    crate::children::children(expr).fold(1, |total: u64, child| total.saturating_add(expanded_size(child)))
+    let children: Vec<Expansion> = crate::children::children(expr).map(expansion).collect();
+    let deepest = children.iter().map(|child| child.depth).max().unwrap_or(0);
+    let total = children.iter().fold(0, |sum: u64, child| sum.saturating_add(child.nodes));
+    let plain = || Expansion::of(total.saturating_add(1), deepest + 1, &children);
+    let Expr::Call(call) = &expr.expr else {
+        return plain();
+    };
+    let entries = |at: usize| match call.args.get(at).map(|arg| &arg.expr) {
+        Some(Expr::Map(map)) => map.entries.len() as u64,
+        _ => 0,
+    };
+    match call.func_name.as_str() {
+        _ if call.target.is_some() => plain(),
+        "match" if call.args.len() == 3 => {
+            let cases = entries(1);
+            let nodes = cases
+                .max(1)
+                .saturating_mul(children[0].nodes.saturating_add(2))
+                .saturating_add(total);
+            Expansion::of(nodes, deepest.saturating_add(cases).saturating_add(2), &children)
+        }
+        "cond" | "collect" => {
+            let depth = deepest.saturating_add(entries(0)).saturating_add(2);
+            Expansion::of(total.saturating_mul(2).saturating_add(1), depth, &children)
+        }
+        _ => plain(),
+    }
+}
+
+/// What expanding a `template` call builds: its arguments, each expanded (and held) once, and a copy of a field's
+/// value for each placeholder, its map of fields discarded.
+fn template(call: &cel::common::ast::CallExpr) -> Expansion {
+    use cel::common::ast::{EntryExpr, Expr, LiteralValue};
+    let mut parts = Vec::new();
+    let mut largest = Expansion::default();
+    for arg in &call.args {
+        match &arg.expr {
+            Expr::Map(map) => {
+                for entry in &map.entries {
+                    if let EntryExpr::MapEntry(entry) = &entry.expr {
+                        parts.push(expansion(&entry.key));
+                        let value = expansion(&entry.value);
+                        if value.nodes > largest.nodes {
+                            largest = value;
+                        }
+                        parts.push(value);
+                    }
+                }
+            }
+            _ => parts.push(expansion(arg)),
+        }
+    }
+    let copies = match call.args.first().map(|arg| &arg.expr) {
+        Some(Expr::Literal(LiteralValue::String(text))) => placeholders(text.inner()),
+        _ => 0,
+    };
+    let deepest = parts.iter().map(|part| part.depth).max().unwrap_or(0);
+    Expansion::of(
+        copies.saturating_mul(largest.nodes).saturating_add(3),
+        deepest.saturating_add(3),
+        &parts,
+    )
+}
+
+/// How many nodes `expr` has once its macros are expanded, at most, as it is expanded.
+fn expanded_size(expr: &cel::common::ast::IdedExpr) -> u64 {
+    expansion(expr).peak
 }
 
 /// The most comprehensions (`map`, `filter`, `all`, `exists`…) an expression outside a rules file may nest: the checker

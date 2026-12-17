@@ -26,11 +26,13 @@ test('MSBuild, C# compiler and dotnet format diagnostics, each once', () => {
     '/repo/sdk-dotnet/Lib/Say.cs(14,13): error CS0219: The variable x is assigned but never used [/repo/sdk-dotnet/Lib/Lib.csproj]',
     '  /repo/sdk-dotnet/Lib/Say.cs(15,1): warning IDE0055: Fix formatting [/repo/sdk-dotnet/Lib/Lib.csproj]',
     '/repo/sdk-dotnet/Lib/Say.cs(14,13): error CS0219: The variable x is assigned but never used [/repo/sdk-dotnet/Lib/Lib.csproj]',
+    '/repo/sdk-dotnet/Lib/Lib.csproj : error NU1004: The package reference Foo is not in the lock file. [/repo/sdk-dotnet/x.slnx]',
     'Build failed with exit code: 1.',
   ].join('\n')
   assert.deepEqual(parseProblems(output, root), [
     {file: 'sdk-dotnet/Lib/Say.cs', line: 14, message: 'CS0219: The variable x is assigned but never used'},
     {file: 'sdk-dotnet/Lib/Say.cs', line: 15, message: 'IDE0055: Fix formatting'},
+    {file: 'sdk-dotnet/Lib/Lib.csproj', line: undefined, message: 'NU1004: The package reference Foo is not in the lock file.'},
   ])
 })
 

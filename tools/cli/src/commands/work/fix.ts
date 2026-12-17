@@ -74,7 +74,14 @@ export function fixPlan(
     dotnetTargets.length
       ? {
           name: 'dotnet-format',
-          commands: dotnetTargets.map(unit => ({argv: ['dotnet', 'format', solutionIn(root, unit.path)], cwd: unit.path})),
+          // Restored with the lock files enforced first, so formatting never changes what a restore resolves.
+          commands: dotnetTargets.flatMap(unit => {
+            const solution = solutionIn(root, unit.path)
+            return [
+              {argv: ['dotnet', 'restore', solution, '-p:RestoreLockedMode=true'], cwd: unit.path},
+              {argv: ['dotnet', 'format', solution, '--no-restore'], cwd: unit.path},
+            ]
+          }),
         }
       : {name: 'dotnet-format', commands: [], reason: scoped ? 'no .NET solution changed' : 'no .NET solution'},
   )

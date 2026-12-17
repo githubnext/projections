@@ -72,6 +72,12 @@ export function parseProblems(output: string, root: string, cwd = ''): Problem[]
       push(problems, seen, {file: normalizePath(located.file, root, directory), line: located.line, message: located.message})
       continue
     }
+    // A project's own MSBuild or NuGet diagnostic, without a line: /repo/x/A.csproj : error NU1004: message
+    match = /^\s*(\S.*?\.(?:csproj|props|targets|slnx)) : (?:error|warning) ([A-Z]\w*: .+?)(?: \[[^\]]+\])?$/u.exec(line)
+    if (match?.[1] !== undefined && match[2] !== undefined) {
+      push(problems, seen, {file: normalizePath(match[1], root, directory), line: undefined, message: match[2]})
+      continue
+    }
     // TypeScript (pretty) and vite/esbuild: src/a.ts:12:5 - error TS2322: message
     match = /^(.+?\.[cm]?[jt]sx?):(\d+):\d+ - error (TS\d+: .+)$/u.exec(line)
     located = fileLineMessage(match)
